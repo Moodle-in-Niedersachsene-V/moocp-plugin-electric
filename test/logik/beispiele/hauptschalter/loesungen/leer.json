@@ -1,0 +1,5 @@
+{
+  "beschreibung": "Leere Abgabe. Die Sicherheitsanforderungen sind trivial erfüllt, zählen aber wegen „setzt_voraus“ nicht, solange die Pumpe nicht einschaltbar ist.",
+  "bloecke": [],
+  "erwartet": { "punkte": 0, "verletzt": ["pumpe_ein", "laeuft"] }
+}

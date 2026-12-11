@@ -1,6 +1,6 @@
 # 01 Dart-Projekt anlegen
 
-Status: ready-for-agent
+Status: resolved
 
 Kommandozeilenprogramm in Dart ohne Flutter nach [Design](../../../docs/design.md), Abschnitt „Ordner“: `pubspec.yaml`, `analysis_options.yaml` (`package:lints/recommended.yaml`), `bin/elektro.dart`, leere Ordner `lib/core/`, `lib/features/logik/{domain,data,mcp}`, `test/`. `.gitignore` für Dart.
 

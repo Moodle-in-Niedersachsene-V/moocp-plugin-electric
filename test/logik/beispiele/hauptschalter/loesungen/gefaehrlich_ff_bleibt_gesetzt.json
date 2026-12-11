@@ -1,0 +1,10 @@
+{
+  "beschreibung": "Gefährlich: Das Flipflop wird nur von S3 zurückgesetzt, der Hauptschalter sperrt nur den Ausgang. Bleibt das Flipflop gesetzt, wenn S1 ausgeschaltet wird, startet das Einschalten von S1 die Pumpe ohne S2.",
+  "bloecke": [
+    { "id": "B001", "typ": "NOT", "ein": ["I3"] },
+    { "id": "B002", "typ": "RS", "ein": ["I2", "B001"] },
+    { "id": "B003", "typ": "AND", "ein": ["B002", "I1"] },
+    { "id": "Q1", "typ": "Q", "ein": ["B003"] }
+  ],
+  "erwartet": { "punkte": 3, "verletzt": ["kein_anlauf"] }
+}

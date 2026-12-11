@@ -1,0 +1,4 @@
+0 von 12 Punkten   [1 Zustände, 0 ms in JS]
+  ✗ Keine Bewertung möglich: Die Schaltung schwingt. B001, B002, Q1 schalten ständig hin und her (Rückkopplung). (0/0)
+        0. Einschalten → M1=0 M2=0
+        1. S1 betätigen → Schaltung schwingt

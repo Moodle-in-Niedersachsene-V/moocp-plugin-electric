@@ -1,0 +1,28 @@
+/*
+ * Vergleichsfunktion für test/orakel.test.js: das Einschwingen ohne Optimierung.
+ *
+ * kern/logo-kern.mac rechnet nach einem Tastendruck nur die „schmutzigen“
+ * Bausteine durch (lk_einschwingen mit todo und vb). Das darf das Ergebnis nicht
+ * ändern. lk_einschwingen_voll rechnet dagegen jeden Durchlauf alle Bausteine
+ * 1..m in Listenreihenfolge durch, genau wie `einschwingen` in kern/logo-sim.js
+ * (jeder Baustein sieht die aktuellsten Werte), bis ein Durchlauf nichts ändert.
+ * Der Test legt beide Fassungen und die JS-Simulation nebeneinander.
+ *
+ * Aufruf wie lk_einschwingen ohne todo0 und vb:
+ *   bl   Bausteine in der inneren Form von lk_intern (mit Negationen)
+ *   sig  LOGO-Signale der Eingänge (lk_sig(lk_oe(art), p))
+ *   w0   Bausteinwerte vor dem Einschwingen
+ * Ergebnis: neue Bausteinwerte, oder false, wenn nach 2m+4 Durchläufen noch
+ * kein ruhiger Durchlauf erreicht ist (die Schaltung schwingt).
+ */
+
+lk_einschwingen_voll(bl, sig, w0) := block([w, m, geaendert, z, j, b, t, e, neu],
+  w: copylist(w0), m: length(bl), geaendert: true, z: 0,
+  while geaendert and z < 2*m + 4 do (
+    geaendert: false, z: z + 1,
+    for j: 1 thru m do (
+      b: bl[j], t: b[1],
+      e: makelist(if q = 0 then lk_offen(t) elseif q < 0 then sig[-q] else w[q], q, b[2]),
+      neu: if b[5] then lk_fneg(t, e, w[j], b[3], b[4]) else lk_f(t, e, w[j]),
+      if neu # w[j] then (w[j]: neu, geaendert: true))),
+  if geaendert then false else w);

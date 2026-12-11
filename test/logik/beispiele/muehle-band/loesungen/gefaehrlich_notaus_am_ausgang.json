@@ -1,0 +1,15 @@
+{
+  "beschreibung": "Gefährlich: Not-Aus sperrt nur den Ausgang, das Mühlen-Flipflop bleibt gesetzt. Nach Entriegeln des Not-Aus läuft die Mühle von selbst wieder an.",
+  "bloecke": [
+    { "id": "B001", "typ": "NOT", "ein": ["I3"] },
+    { "id": "B002", "typ": "RS", "ein": ["I1", "B001"] },
+    { "id": "B003", "typ": "AND", "ein": ["B002", "I4"] },
+    { "id": "B004", "typ": "AND", "ein": ["I2", "Q1"] },
+    { "id": "B005", "typ": "NOT", "ein": ["Q1"] },
+    { "id": "B006", "typ": "OR", "ein": ["B001", "B005"] },
+    { "id": "B007", "typ": "RS", "ein": ["B004", "B006"] },
+    { "id": "Q1", "typ": "Q", "ein": ["B003"] },
+    { "id": "Q2", "typ": "Q", "ein": ["B007"] }
+  ],
+  "erwartet": { "punkte": 9, "verletzt": ["kein_wiederanlauf_muehle"] }
+}

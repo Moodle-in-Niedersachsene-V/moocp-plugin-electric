@@ -1,0 +1,128 @@
+import 'dart:async';
+
+import 'package:elektro/core/mcp/startparameter.dart';
+import 'package:elektro/core/mcp/werkzeug.dart';
+import 'package:elektro/plugin_start.dart';
+import 'package:elektro/werkzeuge.dart';
+import 'package:test/test.dart';
+
+import 'support/mcp_client.dart';
+
+void main() {
+  /// Startet das Plugin wie moocp es tut und zeichnet auf, mit welchem Code
+  /// `beenden` gerufen wird.
+  Future<({List<int> codes, StreamController<List<int>> eingabe})> starten(
+    List<String> argumente,
+    Map<String, String> umgebung, {
+    List<Werkzeug>? werkzeuge,
+  }) async {
+    final codes = <int>[];
+    final eingabe = StreamController<List<int>>();
+    addTearDown(() {
+      // Ohne Zuhörer (der Start scheiterte) erfüllt sich close() nie.
+      if (!eingabe.isClosed) unawaited(eingabe.close());
+    });
+    final server = await startePlugin(
+      argumente,
+      umgebung: umgebung,
+      werkzeuge: werkzeuge ?? ausgelieferteWerkzeuge(),
+      eingabe: eingabe.stream,
+      beenden: codes.add,
+    );
+    if (server != null) addTearDown(server.stop);
+    return (codes: codes, eingabe: eingabe);
+  }
+
+  group('Start', () {
+    test('mit Port und Schlüssel bietet das Plugin MCP an', () async {
+      final port = await freierPort();
+      final lauf = await starten(
+        ['--port', '$port'],
+        {schluesselVariable: testSchluessel},
+      );
+      final verbindung = await TestVerbindung.verbinden(port);
+      addTearDown(verbindung.schliessen);
+      expect(
+        (await verbindung.werkzeuge()).map((w) => w.name),
+        contains('elektro_info'),
+      );
+      expect(lauf.codes, isEmpty);
+    });
+
+    test('ohne Schlüssel endet es mit Code 2 und bietet nichts an', () async {
+      final port = await freierPort();
+      final lauf = await starten(['--port', '$port'], {});
+      expect(lauf.codes, [2]);
+      await expectLater(TestVerbindung.verbinden(port), throwsA(anything));
+    });
+
+    test('mit leerem Schlüssel endet es mit Code 2', () async {
+      final port = await freierPort();
+      final lauf = await starten(['--port', '$port'], {schluesselVariable: ''});
+      expect(lauf.codes, [2]);
+    });
+
+    test('ohne oder mit ungültigem Port endet es mit Code 2', () async {
+      for (final argumente in [
+        <String>[],
+        ['--port'],
+        ['--port', 'x'],
+        ['--port', '70000'],
+      ]) {
+        final lauf = await starten(argumente, {
+          schluesselVariable: testSchluessel,
+        });
+        expect(lauf.codes, [2], reason: '$argumente');
+      }
+    });
+
+    test('mit falschem Schlüssel verbindet sich kein Client', () async {
+      final port = await freierPort();
+      await starten(['--port', '$port'], {schluesselVariable: 'richtig'});
+      await expectLater(
+        TestVerbindung.verbinden(port, schluessel: 'falsch'),
+        throwsA(anything),
+      );
+    });
+  });
+
+  group('Ende', () {
+    test('es endet mit Code 0, wenn die Standardeingabe endet', () async {
+      final port = await freierPort();
+      final lauf = await starten(
+        ['--port', '$port'],
+        {schluesselVariable: testSchluessel},
+      );
+      await lauf.eingabe.close();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(lauf.codes, [0]);
+      await expectLater(TestVerbindung.verbinden(port), throwsA(anything));
+    });
+
+    test('Eingegebenes beendet es nicht', () async {
+      final port = await freierPort();
+      final lauf = await starten(
+        ['--port', '$port'],
+        {schluesselVariable: testSchluessel},
+      );
+      lauf.eingabe.add([1, 2, 3]);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(lauf.codes, isEmpty);
+    });
+
+    test('mit --entwicklung endet es nicht mit der Eingabe', () async {
+      final port = await freierPort();
+      final lauf = await starten(
+        ['--port', '$port', '--entwicklung'],
+        {schluesselVariable: testSchluessel},
+      );
+      // Niemand hört zu: close() erfüllt sich dann nie, daher nicht abwarten.
+      unawaited(lauf.eingabe.close());
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(lauf.codes, isEmpty);
+      final verbindung = await TestVerbindung.verbinden(port);
+      addTearDown(verbindung.schliessen);
+      expect(await verbindung.werkzeuge(), isNotEmpty);
+    });
+  });
+}

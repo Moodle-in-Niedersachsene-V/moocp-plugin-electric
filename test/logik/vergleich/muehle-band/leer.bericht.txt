@@ -1,0 +1,14 @@
+0 von 12 Punkten   [16 Zustände, 0 ms in JS]
+  ✗ Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt). (0/0)
+  ✗ Das Band läuft überhaupt einmal (Hilfsanforderung). (0/0)
+  ✗ S1 schaltet die Mühle ein. (0/1)
+        0. Einschalten → M1=0 M2=0
+        1. S1 betätigen → M1=0 M2=0
+  ○ Die Mühle läuft nach dem Loslassen von S1 weiter (Selbsthaltung). (0/1) – nicht angerechnet: „Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).“ ist nicht erfüllt.
+  ○ S2 schaltet das Band ein, wenn die Mühle läuft. (0/1) – nicht angerechnet: „Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).“ ist nicht erfüllt.
+  ○ Das Band läuft nach dem Loslassen von S2 weiter, solange die Mühle läuft. (0/1) – nicht angerechnet: „Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).“ ist nicht erfüllt.
+  ○ S3 schaltet Mühle und Band ab. (0/1) – nicht angerechnet: „Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).“ ist nicht erfüllt.
+  ○ Not-Aus schaltet Mühle und Band sofort ab. (0/2) – nicht angerechnet: „Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).“ ist nicht erfüllt.
+  ○ Das Band läuft nie ohne die Mühle. (0/2) – nicht angerechnet: „Das Band läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.
+  ○ Die Mühle läuft nur an, wenn S1 betätigt wird. (0/1) – nicht angerechnet: „Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).“ ist nicht erfüllt.
+  ○ Das Band läuft nur an, wenn S2 betätigt wird. (0/2) – nicht angerechnet: „Das Band läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.

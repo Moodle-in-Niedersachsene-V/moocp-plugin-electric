@@ -1,0 +1,14 @@
+{
+  "beschreibung": "Gefährlich: Das Band-Flipflop wird nur vom Not-Aus zurückgesetzt, die Verriegelung sitzt im UND dahinter. Nach S3 bleibt es gesetzt; startet die Mühle wieder, läuft das Band ohne S2 mit an. Bei normalen Prüfabläufen fällt das nicht auf.",
+  "bloecke": [
+    { "id": "B001", "typ": "NOT", "ein": ["I3"] },
+    { "id": "B002", "typ": "NOT", "ein": ["I4"] },
+    { "id": "B003", "typ": "OR", "ein": ["B001", "B002"] },
+    { "id": "B004", "typ": "RS", "ein": ["I1", "B003"] },
+    { "id": "B005", "typ": "RS", "ein": ["I2", "B002"] },
+    { "id": "B006", "typ": "AND", "ein": ["B005", "B004"] },
+    { "id": "Q1", "typ": "Q", "ein": ["B004"] },
+    { "id": "Q2", "typ": "Q", "ein": ["B006"] }
+  ],
+  "erwartet": { "punkte": 8, "verletzt": ["kein_wiederanlauf_band"] }
+}

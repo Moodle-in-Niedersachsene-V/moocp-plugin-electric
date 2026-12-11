@@ -1,0 +1,60 @@
+import 'ausdruck.dart';
+import 'logikaufgabe.dart';
+import 'schaltung.dart';
+import 'bericht.dart';
+
+/// Der Prüfkern, wie ihn die Bewertung braucht. Die Fassung des Plugins ist
+/// JavaScript (`web/logik/kern/`), ausgeführt in QuickJS; die Domäne kennt
+/// davon nur diese Schnittstelle.
+///
+/// Alle Methoden werfen [PruefkernFehler], wenn der Kern selbst scheitert.
+abstract interface class Pruefkern {
+  /// Bewertet [schaltungen] gegen [aufgabe]; ein Bericht je Schaltung in
+  /// derselben Reihenfolge. Eine ungültige Schaltung ergibt einen Bericht mit
+  /// `gueltig == false`, keine Ausnahme.
+  List<Bericht> bewerte(Logikaufgabe aufgabe, List<Schaltung> schaltungen);
+
+  /// Fehler beim Übersetzen von [schaltung] in ein Netz (leer = in Ordnung).
+  List<String> uebersetzungsfehler(Logikaufgabe aufgabe, Schaltung schaltung);
+
+  /// Meldung, falls die Eingänge oder Anforderungen von [aufgabe] der Kern
+  /// nicht verarbeiten kann (unbekannte Art, unbekannte Voraussetzung,
+  /// Syntaxfehler in einem Ausdruck); sonst `null`.
+  String? aufgabeFehler(Logikaufgabe aufgabe);
+
+  /// Indizes (ab 0) der Ausgänge, die in [ausdruck] unter `steigt(...)`
+  /// vorkommen. Ein Ausdruck mit Syntaxfehler ergibt eine leere Menge; den
+  /// Fehler meldet [aufgabeFehler].
+  Set<int> steigendeAusgaenge(Logikaufgabe aufgabe, String ausdruck);
+
+  /// Der Ausdrucksbaum von [ausdruck] mit den Namen aus [aufgabe]. Wirft
+  /// [LogikFormatFehler] mit der Meldung des Parsers, wenn der Ausdruck
+  /// ungültig ist (Syntaxfehler, unbekannter Name).
+  Ausdruck ausdruck(Logikaufgabe aufgabe, String ausdruck);
+
+  /// Die Antwort für den Maxima-Kern: Bausteinliste (je Baustein Typcode,
+  /// Quellen, Negationsmaske) und je Ausgang der Aufgabe der Bausteinindex
+  /// (ab 1). Wirft [LogikFormatFehler], wenn die Schaltung ungültig ist.
+  Antwortliste antwortliste(Logikaufgabe aufgabe, Schaltung schaltung);
+
+  /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
+  void freigeben();
+}
+
+/// Die Zahlenliste `[bl, aus]`, die `lk_bewerte` als Antwort erwartet.
+class Antwortliste {
+  final List<List<int>> bloecke;
+  final List<int> ausgaenge;
+
+  const Antwortliste(this.bloecke, this.ausgaenge);
+}
+
+/// Der Prüfkern konnte nicht geladen werden oder ist bei der Arbeit gescheitert.
+class PruefkernFehler implements Exception {
+  final String meldung;
+
+  const PruefkernFehler(this.meldung);
+
+  @override
+  String toString() => 'PruefkernFehler: $meldung';
+}

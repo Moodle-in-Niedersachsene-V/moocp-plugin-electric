@@ -1,0 +1,15 @@
+10 von 12 Punkten   [24 Zustände, 0 ms in JS]
+  ✓ Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt). (0/0)
+  ✓ Das Band läuft überhaupt einmal (Hilfsanforderung). (0/0)
+  ✓ S1 schaltet die Mühle ein. (1/1)
+  ✓ Die Mühle läuft nach dem Loslassen von S1 weiter (Selbsthaltung). (1/1)
+  ✓ S2 schaltet das Band ein, wenn die Mühle läuft. (1/1)
+  ✓ Das Band läuft nach dem Loslassen von S2 weiter, solange die Mühle läuft. (1/1)
+  ✓ S3 schaltet Mühle und Band ab. (1/1)
+  ✗ Not-Aus schaltet Mühle und Band sofort ab. (0/2)
+        0. Einschalten → M1=0 M2=0
+        1. S1 betätigen → M1=1 M2=0
+        2. S0 betätigen → M1=1 M2=0
+  ✓ Das Band läuft nie ohne die Mühle. (2/2)
+  ✓ Die Mühle läuft nur an, wenn S1 betätigt wird. (1/1)
+  ✓ Das Band läuft nur an, wenn S2 betätigt wird. (2/2)

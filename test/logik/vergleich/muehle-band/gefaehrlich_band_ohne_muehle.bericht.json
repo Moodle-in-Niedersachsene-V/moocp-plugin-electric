@@ -1,0 +1,106 @@
+{
+  "gueltig": true,
+  "fehler": [],
+  "punkte": 10,
+  "hoechstpunkte": 12,
+  "zustaende": 21,
+  "ms": 0,
+  "schwingt": false,
+  "ergebnisse": [
+    {
+      "id": "stabil",
+      "text": "Die Schaltung schwingt nicht (kein Ausgang schaltet ständig hin und her).",
+      "punkte": 0,
+      "erfuellt": true,
+      "erreicht": 0
+    },
+    {
+      "id": "muehle_laeuft",
+      "text": "Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).",
+      "punkte": 0,
+      "erfuellt": true,
+      "erreicht": 0
+    },
+    {
+      "id": "band_laeuft",
+      "text": "Das Band läuft überhaupt einmal (Hilfsanforderung).",
+      "punkte": 0,
+      "erfuellt": true,
+      "erreicht": 0
+    },
+    {
+      "id": "muehle_ein",
+      "text": "S1 schaltet die Mühle ein.",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 1
+    },
+    {
+      "id": "muehle_haelt",
+      "text": "Die Mühle läuft nach dem Loslassen von S1 weiter (Selbsthaltung).",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 1
+    },
+    {
+      "id": "band_ein",
+      "text": "S2 schaltet das Band ein, wenn die Mühle läuft.",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 1
+    },
+    {
+      "id": "band_haelt",
+      "text": "Das Band läuft nach dem Loslassen von S2 weiter, solange die Mühle läuft.",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 1
+    },
+    {
+      "id": "aus",
+      "text": "S3 schaltet Mühle und Band ab.",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 1
+    },
+    {
+      "id": "notaus",
+      "text": "Not-Aus schaltet Mühle und Band sofort ab.",
+      "punkte": 2,
+      "erfuellt": true,
+      "erreicht": 2
+    },
+    {
+      "id": "band_nur_mit_muehle",
+      "text": "Das Band läuft nie ohne die Mühle.",
+      "punkte": 2,
+      "erfuellt": false,
+      "erreicht": 0,
+      "start": [],
+      "ablauf": [
+        [
+          2,
+          1
+        ]
+      ],
+      "gegenbeispiel": [
+        "Einschalten → M1=0 M2=0",
+        "S2 betätigen → M1=0 M2=1"
+      ]
+    },
+    {
+      "id": "kein_wiederanlauf_muehle",
+      "text": "Die Mühle läuft nur an, wenn S1 betätigt wird.",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 1
+    },
+    {
+      "id": "kein_wiederanlauf_band",
+      "text": "Das Band läuft nur an, wenn S2 betätigt wird.",
+      "punkte": 2,
+      "erfuellt": true,
+      "erreicht": 2
+    }
+  ]
+}

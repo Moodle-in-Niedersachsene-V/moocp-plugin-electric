@@ -1,0 +1,8 @@
+{
+  "beschreibung": "Gefährlich: Die Pumpe läuft, sobald S1 an ist und S3 nicht betätigt wird, ganz ohne S2. Das fällt auch beim Einschalten der Anlage auf, wenn S1 schon auf Ein steht.",
+  "bloecke": [
+    { "id": "B001", "typ": "AND", "ein": ["I1", "I3"] },
+    { "id": "Q1", "typ": "Q", "ein": ["B001"] }
+  ],
+  "erwartet": { "punkte": 3, "verletzt": ["kein_anlauf"], "start": [1] }
+}

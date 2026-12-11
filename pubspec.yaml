@@ -1,0 +1,30 @@
+name: elektro
+description: Plugin für moocp mit Erweiterungen für Elektrotechnik und Mechatronik.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+# Lizenzen der neuen Abhängigkeiten (Stand der pubspec.lock): hooks, code_assets,
+# native_toolchain_c, ffi, logging sowie die indirekten Pakete (collection,
+# crypto, pub_semver, source_span, term_glyph, string_scanner, path, meta, file,
+# glob, async, platform, process, record_use) stehen unter der BSD-3-Clause-
+# Lizenz der Dart-Projektautoren; yaml unter MIT. Keine ist copyleft.
+#
+# mcp_dart (MCP-Server, dieselbe Bibliothek wie in moocp und moocp-grade) steht
+# unter MIT. Seine indirekten Pakete http, http_parser, typed_data und web
+# stehen unter der BSD-3-Clause-Lizenz der Dart-Projektautoren (geprüft an den
+# LICENSE-Dateien der Versionen aus pubspec.lock; crypto und meta s. o.).
+dependencies:
+  code_assets: ^2.2.0
+  ffi: ^2.2.0
+  hooks: ^2.2.0
+  logging: ^1.3.0
+  mcp_dart: ^2.4.2
+  native_toolchain_c: ^0.19.6
+  path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LOGO-Editor – Erstellmodus</title>
+  <link rel="stylesheet" href="editor.css">
+  <style>
+    .seite-ende { max-width: 40rem; margin: 4rem auto; padding: 1.5rem 2rem; border: 1px solid #9DB8E0; border-radius: 6px; background: #E8F1FB; color: #0D3B73; }
+    .seite-ende h1 { margin-top: 0; }
+    .seite-band { margin: 0 0 .75rem; padding: .6rem 1rem; border: 1px solid #C62828; border-radius: 4px; background: #FFE9E9; color: #8E0000; font-weight: 700; }
+  </style>
+</head>
+<body class="seite">
+  <div class="seite-breite" id="seite">
+    <header class="seite-kopf">
+      <h1>LOGO-Editor – Erstellmodus</h1>
+      <span class="seite-fehler" id="fehler" hidden></span>
+    </header>
+
+    <div class="seite-band" id="band" role="status" hidden></div>
+
+    <details class="seite-erklaerung">
+      <summary>So geht es (Ein- und Ausgänge, Fertigstellen)</summary>
+      <p>Hier baust du Ausgangsstellung und Musterlösung einer Aufgabe selbst. Die Ein- und Ausgänge legst du dabei fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten); sie gelten für die ganze Aufgabe.</p>
+      <p>„Fertig – an die KI geben“ schickt deinen Entwurf an die KI; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI, nicht du.</p>
+    </details>
+
+    <div id="editor"></div>
+  </div>
+
+  <script src="../kern/logo-sim.js"></script>
+  <script src="../kern/logo-pruef.js"></script>
+  <script src="hilfe.js"></script>
+  <script src="editor.js"></script>
+  <script>
+    // Erstellmodus starten. Der Entwurf kommt vom Plugin (api/entwurf), der fertige Stand geht dorthin zurück
+    // (api/fertig), ebenso der Abbruch (api/abbrechen). Die Adresse trägt den Schlüssel des Plugins im Pfad
+    // (/<Schlüssel>/logik/editor/erstellen.html); relative Adressen übernehmen ihn.
+    // Neu und Laden startet der Editor selbst neu; window.logoEditor zeigt immer auf den aktuellen Editor.
+    (function () {
+      'use strict';
+      const fehler = document.getElementById('fehler');
+      const band = document.getElementById('band');
+      const api = (name) => new URL('../../api/' + name, window.location.href);
+      let beendetMeldung = '';   // gesetzt, sobald die Sitzung nicht mehr offen ist
+
+      function zeigeEnde(titel, text) {
+        beendetMeldung = titel;   // hält auch die Überwachung an
+        if (window.logoEditor) window.logoEditor.beende();
+        const kasten = document.createElement('div');
+        kasten.className = 'seite-ende';
+        kasten.setAttribute('role', 'status');
+        const h = document.createElement('h1');
+        h.textContent = titel;
+        const p = document.createElement('p');
+        p.textContent = text;
+        kasten.append(h, p);
+        document.body.replaceChildren(kasten);
+      }
+
+      // Die Sitzung ist ohne Stand zu Ende (neuer Aufruf, Abbruch durch die KI, Plugin beendet): Der Editor bleibt
+      // sichtbar, damit nichts verschwindet, was die Lehrkraft gebaut hat; es kommt aber nichts mehr bei der KI an.
+      function sitzungEnde(text) {
+        if (beendetMeldung) return;
+        beendetMeldung = text;
+        band.textContent = text;
+        band.hidden = false;
+      }
+
+      async function sende(name, inhalt) {
+        if (beendetMeldung) throw new Error(beendetMeldung);
+        let antwort;
+        try {
+          antwort = await fetch(api(name), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(inhalt === undefined ? null : inhalt) });
+        } catch (f) {
+          throw new Error('Das Plugin ist nicht erreichbar.');
+        }
+        if (antwort.status === 410) {
+          sitzungEnde('Dieser Editor ist beendet: Die KI hat ihn beendet oder einen neuen geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+          throw new Error(beendetMeldung);
+        }
+        if (!antwort.ok) {
+          const grund = antwort.status === 400 ? await antwort.text() : '';
+          throw new Error(grund || 'Das Plugin hat die Anfrage abgelehnt (' + antwort.status + ').');
+        }
+      }
+
+      // Fragt jede Sekunde, ob die Sitzung noch offen ist; ein einzelner Fehlschlag zählt nicht, zwei in Folge schon.
+      function ueberwache() {
+        let fehlgeschlagen = 0;
+        const takt = window.setInterval(async function () {
+          if (beendetMeldung) { window.clearInterval(takt); return; }
+          try {
+            const antwort = await fetch(api('status'));
+            const zustand = antwort.ok ? (await antwort.json()).zustand : 'beendet';
+            fehlgeschlagen = 0;
+            if (zustand === 'ersetzt') sitzungEnde('Dieser Editor ist beendet: Die KI hat einen neuen Editor geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+            else if (zustand !== 'offen') sitzungEnde('Dieser Editor ist beendet: Die KI hat ihn beendet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+          } catch (f) {
+            fehlgeschlagen += 1;
+            if (fehlgeschlagen >= 2) sitzungEnde('Dieser Editor ist beendet: Das Plugin läuft nicht mehr. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+          }
+        }, 1000);
+      }
+
+      async function start() {
+        let entwurf = null;
+        try {
+          const antwort = await fetch(api('entwurf'));
+          if (antwort.status === 410) { zeigeEnde('Dieser Editor ist beendet', 'Die KI hat ihn beendet oder einen neuen geöffnet. Das Fenster lässt sich schließen.'); return; }
+          if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
+          entwurf = await antwort.json();
+        } catch (f) {
+          zeigeEnde('Der Editor ist nicht erreichbar', 'Das Plugin läuft nicht mehr oder hat den Editor beendet. Das Fenster lässt sich schließen; die KI kann einen neuen Editor öffnen.');
+          return;
+        }
+        entwurf = entwurf && typeof entwurf === 'object' ? entwurf : null;
+        try {
+          LogoEditor.starte(document.getElementById('editor'), entwurf || {}, {
+            modus: 'erstellen',
+            startMeldung: entwurf ? 'Entwurf der KI geladen.' : '',
+            beiStart: function (editor) { window.logoEditor = editor; },
+            beiFertig: async function (stand) {
+              await sende('fertig', stand);
+              zeigeEnde('Fertig – der Entwurf ist bei der KI', 'Du kannst dieses Fenster jetzt schließen und mit der KI weiterarbeiten.');
+            },
+            beiAbbruch: async function () {
+              await sende('abbrechen');
+              zeigeEnde('Abgebrochen', 'Die KI hat keinen Entwurf bekommen. Du kannst dieses Fenster jetzt schließen.');
+            },
+          });
+        } catch (f) {
+          document.getElementById('editor').textContent = '';
+          fehler.textContent = 'Der Editor konnte nicht gestartet werden: ' + f.message;
+          fehler.hidden = false;
+          return;
+        }
+        ueberwache();
+      }
+
+      start();
+    })();
+  </script>
+</body>
+</html>

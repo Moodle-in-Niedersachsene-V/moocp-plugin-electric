@@ -1,0 +1,14 @@
+{
+  "beschreibung": "Gefährlich: Not-Aus ist nicht angeschlossen, nur S3 schaltet ab.",
+  "bloecke": [
+    { "id": "B001", "typ": "NOT", "ein": ["I3"] },
+    { "id": "B004", "typ": "RS",  "ein": ["I1", "B001"] },
+    { "id": "B005", "typ": "AND", "ein": ["I2", "B004"] },
+    { "id": "B006", "typ": "NOT", "ein": ["B004"] },
+    { "id": "B007", "typ": "OR",  "ein": ["B001", "B006"] },
+    { "id": "B008", "typ": "RS",  "ein": ["B005", "B007"] },
+    { "id": "Q1",   "typ": "Q",   "ein": ["B004"] },
+    { "id": "Q2",   "typ": "Q",   "ein": ["B008"] }
+  ],
+  "erwartet": { "punkte": 10, "verletzt": ["notaus"] }
+}

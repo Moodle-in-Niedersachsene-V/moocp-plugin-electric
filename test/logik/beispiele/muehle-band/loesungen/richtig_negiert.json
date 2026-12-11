@@ -1,0 +1,13 @@
+{
+  "beschreibung": "Richtige Lösung mit Negationen statt NOT-Bausteinen: Stopp über ein UND mit negiertem Ausgang (S3 oder S0 betätigt), Band-Rücksetzen über ein ODER mit negiertem Eingang (Mühle steht).",
+  "bloecke": [
+    { "id": "B001", "typ": "AND", "ein": ["I3", "I4"], "neg_aus": true },
+    { "id": "B002", "typ": "RS",  "ein": ["I1", "B001"] },
+    { "id": "B003", "typ": "AND", "ein": ["I2", "B002"] },
+    { "id": "B004", "typ": "OR",  "ein": ["B001", "B002"], "neg_ein": [2] },
+    { "id": "B005", "typ": "RS",  "ein": ["B003", "B004"] },
+    { "id": "Q1",   "typ": "Q",   "ein": ["B002"] },
+    { "id": "Q2",   "typ": "Q",   "ein": ["B005"] }
+  ],
+  "erwartet": { "punkte": 12, "verletzt": [] }
+}

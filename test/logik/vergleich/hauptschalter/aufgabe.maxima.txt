@@ -1,0 +1,7 @@
+[[2, 0, 1], 1, [
+  [2, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 0, []],
+  [1, lambda([betV, ausV, betN, ausN], is(((not (((betN[2] = 1) and (betN[1] = 1)) and (not (betN[3] = 1)))) or (ausN[1] = 1)))), 1, [6]],
+  [1, lambda([betV, ausV, betN, ausN], is(((not (((ausV[1] = 1) and (betN[1] = 1)) and (not (betN[3] = 1)))) or (ausN[1] = 1)))), 1, [2]],
+  [1, lambda([betV, ausV, betN, ausN], is(((not (betN[3] = 1)) or (not (ausN[1] = 1))))), 1, [1]],
+  [1, lambda([betV, ausV, betN, ausN], is(((not (not (betN[1] = 1))) or (not (ausN[1] = 1))))), 2, [1]],
+  [1, lambda([betV, ausV, betN, ausN], is(((not (ausV[1] = 0 and ausN[1] = 1)) or (betN[2] = 1)))), 2, [1]]]]

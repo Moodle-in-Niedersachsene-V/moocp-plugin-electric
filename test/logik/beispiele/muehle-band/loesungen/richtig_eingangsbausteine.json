@@ -1,0 +1,22 @@
+{
+  "beschreibung": "Musterlösung mit Eingangsbausteinen statt direkter Eingangs-Ids; S3 und S0 liegen je zweimal auf der Fläche (wie im Editor erlaubt). Muss genau wie die Musterlösung bewertet werden.",
+  "bloecke": [
+    { "id": "E1",  "typ": "I", "eingang": "I1" },
+    { "id": "E2",  "typ": "I", "eingang": "I2" },
+    { "id": "E3a", "typ": "I", "eingang": "I3" },
+    { "id": "E3b", "typ": "I", "eingang": "I3" },
+    { "id": "E4a", "typ": "I", "eingang": "I4" },
+    { "id": "E4b", "typ": "I", "eingang": "I4" },
+    { "id": "B001", "typ": "NOT", "ein": ["E3a"] },
+    { "id": "B002", "typ": "NOT", "ein": ["E4a"] },
+    { "id": "B003", "typ": "OR",  "ein": ["B001", "B002"] },
+    { "id": "B004", "typ": "RS",  "ein": ["E1", "B003"] },
+    { "id": "B005", "typ": "AND", "ein": ["E2", "B004", "E3b", "E4b"] },
+    { "id": "B006", "typ": "NOT", "ein": ["B004"] },
+    { "id": "B007", "typ": "OR",  "ein": ["B003", "B006"] },
+    { "id": "B008", "typ": "RS",  "ein": ["B005", "B007"] },
+    { "id": "Q1",   "typ": "Q",   "ein": ["B004"] },
+    { "id": "Q2",   "typ": "Q",   "ein": ["B008"] }
+  ],
+  "erwartet": { "punkte": 12, "verletzt": [] }
+}

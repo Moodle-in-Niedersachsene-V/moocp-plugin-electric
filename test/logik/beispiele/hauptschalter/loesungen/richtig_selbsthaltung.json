@@ -1,0 +1,9 @@
+{
+  "beschreibung": "Richtige Lösung ohne Flipflop: Selbsthaltung über ODER mit Rückführung des Ausgangs, Hauptschalter und Öffner direkt im UND.",
+  "bloecke": [
+    { "id": "B001", "typ": "OR", "ein": ["I2", "Q1"] },
+    { "id": "B002", "typ": "AND", "ein": ["B001", "I1", "I3"] },
+    { "id": "Q1", "typ": "Q", "ein": ["B002"] }
+  ],
+  "erwartet": { "punkte": 7, "verletzt": [] }
+}

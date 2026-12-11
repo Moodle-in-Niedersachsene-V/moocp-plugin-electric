@@ -1,0 +1,177 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+import '../../../core/js/js_engine.dart';
+import '../domain/ausdruck.dart';
+import '../domain/bericht.dart';
+import '../domain/json_lesen.dart';
+import '../domain/logikaufgabe.dart';
+import '../domain/pruefkern.dart';
+import '../domain/schaltung.dart';
+import 'kern_klebstoff.dart';
+import 'web_ordner.dart';
+
+/// Der Prüfkern des Baukastens (`logo-sim.js`, `logo-pruef.js`), ausgeführt in
+/// einer eigenen [JsEngine].
+///
+/// Eine Instanz besitzt ihre Engine; wer sie anlegt, ruft [freigeben]. Die
+/// Engine ist nicht für nebenläufigen Zugriff gedacht, die Aufrufe laufen
+/// nacheinander.
+class JsPruefkern implements Pruefkern {
+  final JsEngine _engine;
+
+  JsPruefkern._(this._engine);
+
+  /// Lädt den Prüfkern aus `web/logik/kern/` im Ordner [webOrdner]; ohne Angabe
+  /// wird der Ordner neben dem Programm gesucht ([findeWebOrdner]).
+  ///
+  /// Wirft [PruefkernFehler], wenn der Ordner oder eine Datei fehlt oder der
+  /// Kern sich nicht laden lässt.
+  static Future<JsPruefkern> laden({Directory? webOrdner}) async {
+    final web = webOrdner ?? await findeWebOrdner();
+    final engine = JsEngine();
+    try {
+      for (final datei in ['logo-sim.js', 'logo-pruef.js']) {
+        _auswerten(
+          engine,
+          _dateiLesen(p.join(web.path, 'logik', 'kern', datei)),
+        );
+      }
+      _auswerten(engine, kernKlebstoff);
+      return JsPruefkern._(engine);
+    } catch (_) {
+      engine.freigeben();
+      rethrow;
+    }
+  }
+
+  @override
+  List<Bericht> bewerte(Logikaufgabe aufgabe, List<Schaltung> schaltungen) {
+    final antwort = _rufe('bewerte', [
+      aufgabe.alsJson(),
+      [for (final s in schaltungen) s.alsJson()],
+    ]);
+    if (antwort is! List) {
+      throw const PruefkernFehler('Der Prüfkern lieferte keine Berichte.');
+    }
+    return [
+      for (final (i, b) in antwort.indexed)
+        _alsAntwort(() => Bericht.ausJson(JsonObjekt.von(b, 'Bericht $i'))),
+    ];
+  }
+
+  @override
+  List<String> uebersetzungsfehler(Logikaufgabe aufgabe, Schaltung schaltung) =>
+      _texte(
+        _rufe('uebersetzungsfehler', [aufgabe.alsJson(), schaltung.alsJson()]),
+      );
+
+  @override
+  String? aufgabeFehler(Logikaufgabe aufgabe) {
+    final antwort = _rufe('aufgabeFehler', [aufgabe.alsJson()]);
+    return antwort is String ? antwort : null;
+  }
+
+  @override
+  Set<int> steigendeAusgaenge(Logikaufgabe aufgabe, String ausdruck) {
+    final antwort = _rufe('steigendeAusgaenge', [aufgabe.alsJson(), ausdruck]);
+    return {
+      if (antwort is List)
+        for (final k in antwort)
+          if (k is int) k,
+    };
+  }
+
+  @override
+  Ausdruck ausdruck(Logikaufgabe aufgabe, String ausdruck) {
+    final antwort = _rufe('ausdrucksbaum', [aufgabe.alsJson(), ausdruck]);
+    _wirfFehlerDesKerns(antwort);
+    return _alsAntwort(
+      () => Ausdruck.ausJson(
+        JsonObjekt.von((antwort as Map)['baum'], 'Ausdrucksbaum'),
+      ),
+    );
+  }
+
+  @override
+  Antwortliste antwortliste(Logikaufgabe aufgabe, Schaltung schaltung) {
+    final antwort = _rufe('antwortliste', [
+      aufgabe.alsJson(),
+      schaltung.alsJson(),
+    ]);
+    _wirfFehlerDesKerns(antwort);
+    final liste = (antwort as Map)['liste'];
+    if (liste is! List || liste.length != 2) {
+      throw const PruefkernFehler('Der Prüfkern lieferte keine Antwortliste.');
+    }
+    return Antwortliste(
+      [
+        for (final baustein in liste[0] as List)
+          [for (final q in baustein as List) q as int],
+      ],
+      [for (final a in liste[1] as List) a as int],
+    );
+  }
+
+  /// Der Kern meldet erwartbare Fehler (ungültiger Ausdruck, ungültige
+  /// Schaltung) als `{fehler: text}`; sie gehören in die Meldung an die
+  /// Lehrkraft, nicht in eine Panne des Kerns.
+  static void _wirfFehlerDesKerns(Object? antwort) {
+    if (antwort is Map && antwort['fehler'] is String) {
+      throw LogikFormatFehler(antwort['fehler'] as String);
+    }
+  }
+
+  @override
+  void freigeben() => _engine.freigeben();
+
+  Object? _rufe(String funktion, List<Object?> argumente) {
+    // Die Argumente gehen als JSON-Text durch einen JS-Zeichenkettenliteral
+    // hinein: jsonEncode eines Textes ist ein gültiges Literal.
+    final literal = jsonEncode(jsonEncode(argumente));
+    final ergebnis = _engine.auswerten(
+      'JSON.stringify(ElektroKern.$funktion(...JSON.parse($literal)))'
+      ' ?? "null"',
+    );
+    if (ergebnis.istFehler) {
+      throw PruefkernFehler('Der Prüfkern ist gescheitert: ${ergebnis.text}');
+    }
+    return jsonDecode(ergebnis.text);
+  }
+
+  static List<String> _texte(Object? antwort) => [
+    if (antwort is List)
+      for (final t in antwort) '$t',
+  ];
+
+  static T _alsAntwort<T>(T Function() lesen) {
+    try {
+      return lesen();
+    } on LogikFormatFehler catch (e) {
+      throw PruefkernFehler(
+        'Der Prüfkern lieferte etwas Unerwartetes: ${e.meldung}',
+      );
+    }
+  }
+
+  static String _dateiLesen(String pfad) {
+    try {
+      return File(pfad).readAsStringSync();
+    } on FileSystemException catch (e) {
+      throw PruefkernFehler(
+        'Die Datei des Prüfkerns lässt sich nicht lesen: $pfad (${e.message}).',
+      );
+    }
+  }
+
+  static void _auswerten(JsEngine engine, String code) {
+    final ergebnis = engine.auswerten(code);
+    if (ergebnis.istFehler) {
+      throw PruefkernFehler(
+        'Der Prüfkern lässt sich nicht laden: ${ergebnis.text}',
+      );
+    }
+  }
+}

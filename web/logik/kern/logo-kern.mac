@@ -1,0 +1,263 @@
+/*
+ * LOGO-Prüfkern in Maxima – der einzige Prüfkern des Projekts. Er läuft im
+ * STACK-Rückmeldebaum auf dem Server und lokal für Werkzeuge und Tests
+ * (werkzeuge/maxima.js). Die Simulation im Browser (kern/logo-sim.js) muss
+ * genauso einschwingen wie lk_einschwingen; test/orakel.test.js prüft das.
+ *
+ * Aufruf: lk_bewerte(aufgabe, antwort)
+ *
+ * aufgabe = [art, nAus, anf]             (erzeugt von werkzeuge/maxima.js)
+ *   art      Liste je Eingang: 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
+ *   nAus     Anzahl Ausgänge der Aufgabe
+ *   anf      Liste [typ, f, punkte, voraus]
+ *              typ    1 = immer, 2 = erreichbar
+ *              f      lambda([betV, ausV, betN, ausN], …) -> true/false
+ *                     betV/betN: betätigt (Schalter: eingeschaltet) vor/nach dem Schritt je Eingang (0/1)
+ *                     ausV/ausN: Ausgänge vor/nach dem Schritt in Aufgabenreihenfolge
+ *              punkte ganze Zahl, voraus Liste von Indizes in anf
+ *
+ * antwort = [bl, aus]                    (erzeugt vom Editor)
+ *   bl   Liste der Bausteine [typ, q1, …, qK, neg] in Auswertereihenfolge
+ *        typ: 1 AND, 2 NAND, 3 OR, 4 NOR, 5 XOR, 6 NOT, 7 RS [S,R], 8 Q
+ *        K = Eingangszahl des Typs (4,4,4,4,2,1,2,1)
+ *        q: 0 unbeschaltet, -i Eingang i, j Baustein j (ab 1)
+ *        neg: Negationen als Bitmaske, Bit k-1 = Eingang k, Bit K = Ausgang
+ *             (0 = keine). Ein negierter Eingang kehrt den ankommenden Wert
+ *             um, auch den Wert eines offenen Eingangs. Ein negierter Ausgang
+ *             kehrt den Ausgang um; beim RS bleibt der gespeicherte Zustand
+ *             der unnegierte.
+ *   aus  Bausteinindex je Ausgang der Aufgabe
+ *
+ * Ergebnis: false bei ungültiger Antwort, sonst
+ *   [punkte, [[erfuellt, erreicht, start, ablauf], …], zustaende]
+ *   erster Eintrag = eingebaute Anforderung „stabil“ (schwingt nicht, 0 Punkte), danach anf.
+ *   start  = Eingänge (Schalter), die beim Einschalten auf „Ein“ stehen, im Gegenbeispiel
+ *   ablauf = [[eingang, 1=betätigen/0=loslassen], …] bis zum Fehler; ohne Fehler start = ablauf = [].
+ *   zustaende = Zahl der untersuchten Zustände.
+ *
+ * Modell:
+ *   Zustand  = betätigte Eingänge + Ausgang jedes Bausteins.
+ *   Schritt  = genau ein Eingang wechselt, danach Einschwingen bis zur Ruhe.
+ *   Start    = Taster in Ruhestellung, Schalter in jeder Stellung (jede
+ *              Kombination ein Startzustand, aufsteigend nach Stellungsmaske
+ *              mit Eingang 1 als niedrigstem Bit); Bausteine 0, eingeschwungen.
+ *              „immer“-Anforderungen gelten auch für das Einschalten selbst,
+ *              mit vorher = alle Ausgänge 0, Eingänge wie im Startzustand.
+ *   Suche    = Breitensuche über alle Startzustände, deshalb ist jedes
+ *              Gegenbeispiel ein kürzester Ablauf. Beim ersten Schwingen endet
+ *              sie; die Schaltung bekommt dann keine Punkte.
+ */
+
+lk_ne: [4, 4, 4, 4, 2, 1, 2, 1];
+lk_gen: 0;
+lk_grenze: 100000;
+
+/* Wert eines unbeschalteten Eingangs: AND/NAND 1, sonst 0 (wie LOGO). */
+lk_offen(t) := if t = 1 or t = 2 then 1 else 0;
+
+lk_f(t, e, alt) :=
+  if t = 1 then (if apply("+", e) = length(e) then 1 else 0)
+  elseif t = 2 then (if apply("+", e) = length(e) then 0 else 1)
+  elseif t = 3 then (if apply("+", e) > 0 then 1 else 0)
+  elseif t = 4 then (if apply("+", e) > 0 then 0 else 1)
+  elseif t = 5 then (if e[1] # e[2] then 1 else 0)
+  elseif t = 6 then 1 - e[1]
+  elseif t = 7 then (if e[2] = 1 then 0 elseif e[1] = 1 then 1 else alt)
+  else e[1];
+
+/* LOGO-Signal aus „betätigt“: Taster-Öffner liefert 1 in Ruhestellung, alle anderen 1 wenn betätigt. */
+/* oe = lk_oe(art): 1 je Taster-Öffner, sonst 0; einmal je Bewertung berechnet,
+   weil lk_sig in jedem Schritt läuft und eine Fallunterscheidung darin den
+   Kern deutlich bremst (gemessen 2,6-fach). */
+lk_oe(art) := makelist(if a = 1 then 1 else 0, a, art);
+lk_sig(oe, p) := makelist(abs(p[i] - oe[i]), i, 1, length(p));
+
+/*
+ * Bausteine in Listenreihenfolge durchrechnen, bis sich nichts mehr ändert;
+ * jeder Baustein sieht die aktuellsten Werte. false = schwingt (kein ruhiger
+ * Durchlauf innerhalb von 2m+4 Durchläufen).
+ *
+ * Ausgewertet werden nur „schmutzige“ Bausteine: solche, deren Quelle sich
+ * seit ihrer letzten Auswertung geändert hat. Ein Baustein mit unveränderten
+ * Eingängen ändert sich nicht (auch RS nicht), daher sind Durchläufe,
+ * Ruhezustand und Schwing-Erkennung bitgleich mit dem vollen Durchrechnen
+ * (test/orakel.test.js vergleicht beides). Schmutzige Bausteine stehen in zwei
+ * aufsteigend sortierten Listen: `todo` für den laufenden Durchlauf
+ * (Verbraucher hinter j sehen den neuen Wert noch in diesem Durchlauf) und
+ * `nxt` für den nächsten (Verbraucher vor oder gleich j).
+ *   bl    Bausteine in der inneren Form von lk_intern
+ *   todo0 aufsteigende Liste der anfangs schmutzigen Bausteine
+ *   vb    vb[j] = aufsteigende Liste der Bausteine, die Baustein j lesen
+ * w[j] ist der Ausgang von Baustein j nach einer etwaigen Negation.
+ */
+lk_einschwingen(bl, sig, w0, todo0, vb) := block([w, todo, nxt, m, geaendert, z, j, b, t, e, neu],
+  w: copylist(w0), todo: todo0, m: length(bl), geaendert: true, z: 0,
+  while geaendert and z < 2*m + 4 do (
+    geaendert: false, z: z + 1, nxt: [],
+    while todo # [] do (
+      j: first(todo), todo: rest(todo), b: bl[j], t: b[1],
+      e: makelist(if q = 0 then lk_offen(t) elseif q < 0 then sig[-q] else w[q], q, b[2]),
+      neu: if b[5] then lk_fneg(t, e, w[j], b[3], b[4]) else lk_f(t, e, w[j]),
+      if neu # w[j] then (
+        w[j]: neu, geaendert: true,
+        for c in vb[j] do
+          if c > j then (if not member(c, todo) then todo: sort(cons(c, todo)))
+          elseif not member(c, nxt) then nxt: cons(c, nxt))),
+    todo: sort(nxt)),
+  if geaendert then false else w);
+
+/* Baustein mit Negationen: Eingänge umkehren, Funktion auf dem unnegierten
+   Zustand rechnen (alt zurückdrehen), Ausgang umkehren. Getrennt von lk_f,
+   damit Bausteine ohne Negation keine Zusatzarbeit haben. */
+lk_fneg(t, e, alt, negE, negA) := block([r],
+  r: lk_f(t, makelist(abs(e[k] - negE[k]), k, 1, length(e)), abs(alt - negA)),
+  abs(r - negA));
+
+/*
+ * Innere Form eines Bausteins [typ, q1..qK, neg] → [typ, [q1..qK], negE, negA, hatNeg]
+ * mit negE = Liste 0/1 je Eingang, negA = 0/1, hatNeg = true, wenn eine Negation gesetzt ist.
+ */
+lk_intern(bl) := makelist(
+  block([t: b[1], k0, qs, neg],
+    k0: lk_ne[t], qs: makelist(b[k + 1], k, 1, k0), neg: b[k0 + 2],
+    [t, qs, makelist(mod(floor(neg / 2^(k - 1)), 2), k, 1, k0), mod(floor(neg / 2^k0), 2), is(neg > 0)]),
+  b, bl);
+
+/* Bausteinwerte beim Einschalten: jeder Baustein im Zustand 0, ein negierter Ausgang zeigt also 1. */
+lk_startwerte(bl) := makelist(b[4], b, bl);
+
+/* Verbraucherlisten: vb[j] liest Baustein j, ve[i] liest Eingang i (aufsteigend, ohne Doppelte); bl in innerer Form. */
+lk_verbraucher(bl, n) := block([m: length(bl), vb, ve],
+  vb: makelist(sublist(makelist(c, c, 1, m), lambda([c], member(j, bl[c][2]))), j, 1, m),
+  ve: makelist(sublist(makelist(c, c, 1, m), lambda([c], member(-i, bl[c][2]))), i, 1, n),
+  [vb, ve]);
+
+/* Stellungen beim Einschalten: Taster 0, Schalter in jeder Kombination, aufsteigend. */
+lk_startstellungen(art) := block([n: length(art), pos, s, p],
+  pos: sublist(makelist(i, i, 1, n), lambda([i], art[i] = 2)),
+  s: length(pos),
+  makelist(
+    (p: makelist(0, n),
+     for j: 1 thru s do p[pos[j]]: mod(floor(k / 2^(j - 1)), 2),
+     p),
+    k, 0, 2^s - 1));
+
+/* Die Liste selbst ist der Schlüssel im Hash-Feld lk_bes; eine daraus
+   berechnete Zahl wäre in interpretiertem Maxima rund 40-mal langsamer. */
+lk_schluessel(p, w) := append(p, w);
+
+lk_aus(w, aus) := makelist(w[j], j, aus);
+
+lk_ein(p) := sublist(makelist(i, i, 1, length(p)), lambda([i], p[i] = 1));
+
+/* Besuchte Zustände: lk_bes[schluessel] = [gen, vorgängerschlüssel (-1 = Start), eingang, betätigt]. */
+lk_besucht(sl, gen) := listp(lk_bes[sl]) and lk_bes[sl][1] = gen;
+
+/* Weg vom Startzustand bis sl: [start, schritte]; start aus den ersten n Stellen des Startschlüssels. */
+lk_weg(sl, n) := block([s: [], k: sl, e: lk_bes[sl]],
+  while e[2] # -1 do (s: cons([e[3], e[4]], s), k: e[2], e: lk_bes[k]),
+  [lk_ein(makelist(k[i], i, 1, n)), s]);
+
+lk_gueltig(art, nAus, bl, aus) := block([m, n, ok: true],
+  if not (listp(bl) and listp(aus)) then return(false),
+  m: length(bl), n: length(art),
+  for b in bl do (
+    if not (listp(b) and length(b) >= 1 and integerp(b[1]) and b[1] >= 1 and b[1] <= 8) then ok: false
+    elseif length(b) # 2 + lk_ne[b[1]] then ok: false
+    elseif not (integerp(last(b)) and last(b) >= 0 and last(b) < 2^(1 + lk_ne[b[1]])) then ok: false
+    else for k: 2 thru 1 + lk_ne[b[1]] do if not (integerp(b[k]) and b[k] >= -n and b[k] <= m) then ok: false),
+  if length(aus) # nAus then ok: false
+  else for j in aus do if not (integerp(j) and j >= 1 and j <= m) then ok: false,
+  ok);
+
+/* Hülle der Voraussetzungen von k: alle direkt oder über andere vorausgesetzten
+   Anforderungen. Kreise sind erlaubt (z. B. „S2 startet“ und „läuft nicht ohne
+   S2 an“ setzen sich gegenseitig voraus). */
+lk_huelle(k, anf) := block([h: [], offen: anf[k][4], v],
+  while offen # [] do (
+    v: first(offen), offen: rest(offen),
+    if not member(v, h) then (h: cons(v, h), offen: append(offen, anf[v][4]))),
+  h);
+
+/* Angerechnet: erfüllt, und jede Anforderung in der Hülle der Voraussetzungen ist erfüllt. */
+lk_ang(k, erfl, anf) := erfl[k] = 1 and every(lambda([v], erfl[v] = 1), lk_huelle(k, anf));
+
+lk_bewerte(aufgabe, antwort) := block(
+  [art, oe, nAus, anf, bl, aus, n, m, na, gen, vb, ve, wurzeln, p0, w0, sl0, aus0,
+   verl, gef, instab, ebene, naechste, p, w, sl, ausV, p2, r, sl2, ausN, anzahl, weg,
+   schwingt, erfl, erg, punkte],
+  [art, nAus, anf]: aufgabe,
+  if not (listp(antwort) and length(antwort) = 2) then return(false),
+  [bl, aus]: antwort,
+  if not lk_gueltig(art, nAus, bl, aus) then return(false),
+  bl: lk_intern(bl),
+  n: length(art), m: length(bl), na: length(anf), oe: lk_oe(art),
+  lk_gen: lk_gen + 1, gen: lk_gen,
+  [vb, ve]: lk_verbraucher(bl, n),
+
+  /* verl[k]: false = bisher nicht verletzt, sonst [start, ablauf] bis zum Fehler. */
+  verl: makelist(false, na), gef: makelist(false, na), instab: false,
+
+  /* Startzustände einschwingen; schwingt einer, ist nichts prüfbar: 0 Punkte. */
+  wurzeln: [],
+  for p0 in lk_startstellungen(art) do (
+    if instab = false then (
+      w0: lk_einschwingen(bl, lk_sig(oe, p0), lk_startwerte(bl), makelist(j, j, 1, m), vb),
+      if w0 = false then instab: [lk_ein(p0), []]
+      else wurzeln: endcons([p0, w0], wurzeln))),
+  if instab # false then
+    return([0, cons([0, 0, instab[1], []], makelist([1, 0, [], []], na)), 0]),
+
+  /* Startzustände anlegen und prüfen: für jede Anforderung der erste Start, der sie verletzt.
+     Das Einschalten ist ein Schritt aus „Anlage aus“: vorher sind alle Ausgänge 0,
+     die Stellungen der Eingänge wie im Startzustand. So ist ein Anlauf beim
+     Einschalten ein steigt(…) und fällt unter „kein Anlauf ohne Befehl“. */
+  ebene: [],
+  for z in wurzeln do (
+    [p0, w0]: z, sl0: lk_schluessel(p0, w0), lk_bes[sl0]: [gen, -1, 0, 0],
+    aus0: lk_aus(w0, aus),
+    for k: 1 thru na do (
+      if anf[k][1] = 1 and verl[k] = false and not apply(anf[k][2], [p0, makelist(0, nAus), p0, aus0]) then verl[k]: [lk_ein(p0), []],
+      if anf[k][1] = 2 and not gef[k] and apply(anf[k][2], [p0, aus0, p0, aus0]) then gef[k]: true),
+    ebene: endcons([p0, w0, sl0], ebene)),
+  anzahl: length(ebene),
+
+  /* Breitensuche Ebene für Ebene. */
+  while ebene # [] do (
+    naechste: [],
+    for z in ebene do (
+      [p, w, sl]: z, ausV: lk_aus(w, aus),
+      for i: 1 thru n do (
+        p2: copylist(p), p2[i]: 1 - p2[i],
+        r: if instab = false then lk_einschwingen(bl, lk_sig(oe, p2), w, ve[i], vb) else false,
+        if r = false then (
+          if instab = false then (weg: lk_weg(sl, n), instab: [weg[1], endcons([i, p2[i]], weg[2])], naechste: []),
+          return(0))
+        else (
+          ausN: lk_aus(r, aus), sl2: lk_schluessel(p2, r),
+          for k: 1 thru na do
+            if anf[k][1] = 1 and verl[k] = false and not apply(anf[k][2], [p, ausV, p2, ausN])
+              then (weg: lk_weg(sl, n), verl[k]: [weg[1], endcons([i, p2[i]], weg[2])]),
+          if not lk_besucht(sl2, gen) then (
+            lk_bes[sl2]: [gen, sl, i, p2[i]],
+            anzahl: anzahl + 1,
+            if anzahl > lk_grenze then return(false),
+            for k: 1 thru na do
+              if anf[k][1] = 2 and not gef[k] and apply(anf[k][2], [p2, ausN, p2, ausN]) then gef[k]: true,
+            naechste: cons([p2, r, sl2], naechste)))),
+      if instab # false then return(0)),
+    if anzahl > lk_grenze then return(false),
+    ebene: if instab # false then [] else reverse(naechste)),
+  if anzahl > lk_grenze then return(false),
+
+  /* Bewerten: Voraussetzungen und Schwingen (schwingt die Schaltung, zählt nichts). */
+  schwingt: instab # false,
+  erfl: makelist(if anf[k][1] = 1 then (if verl[k] = false then 1 else 0) else (if gef[k] then 1 else 0), k, 1, na),
+  erg: makelist(
+    [erfl[k],
+     if not schwingt and lk_ang(k, erfl, anf) then anf[k][3] else 0,
+     if anf[k][1] = 1 and verl[k] # false then verl[k][1] else [],
+     if anf[k][1] = 1 and verl[k] # false then verl[k][2] else []],
+    k, 1, na),
+  punkte: apply("+", cons(0, makelist(e[2], e, erg))),
+  [punkte, cons(if schwingt then [0, 0, instab[1], instab[2]] else [1, 0, [], []], erg), anzahl]);

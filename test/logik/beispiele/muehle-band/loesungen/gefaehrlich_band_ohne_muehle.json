@@ -1,0 +1,13 @@
+{
+  "beschreibung": "Gefährlich: Das Band hat ein eigenes Flipflop ohne Bezug zur Mühle und läuft auch bei stehender Mühle.",
+  "bloecke": [
+    { "id": "B001", "typ": "NOT", "ein": ["I3"] },
+    { "id": "B002", "typ": "NOT", "ein": ["I4"] },
+    { "id": "B003", "typ": "OR",  "ein": ["B001", "B002"] },
+    { "id": "B004", "typ": "RS",  "ein": ["I1", "B003"] },
+    { "id": "B005", "typ": "RS",  "ein": ["I2", "B003"] },
+    { "id": "Q1",   "typ": "Q",   "ein": ["B004"] },
+    { "id": "Q2",   "typ": "Q",   "ein": ["B005"] }
+  ],
+  "erwartet": { "punkte": 10, "verletzt": ["band_nur_mit_muehle"] }
+}

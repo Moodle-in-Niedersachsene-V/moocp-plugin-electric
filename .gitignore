@@ -1,0 +1,6 @@
+# https://dart.dev/tools/private-files
+# Von dart pub angelegt
+.dart_tool/
+
+# Bauergebnis von dart build cli
+/build/

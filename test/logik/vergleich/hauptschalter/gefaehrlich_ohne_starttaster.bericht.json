@@ -1,0 +1,86 @@
+{
+  "gueltig": true,
+  "fehler": [],
+  "punkte": 2,
+  "hoechstpunkte": 7,
+  "zustaende": 8,
+  "ms": 0,
+  "schwingt": false,
+  "ergebnisse": [
+    {
+      "id": "stabil",
+      "text": "Die Schaltung schwingt nicht (kein Ausgang schaltet ständig hin und her).",
+      "punkte": 0,
+      "erfuellt": true,
+      "erreicht": 0
+    },
+    {
+      "id": "laeuft",
+      "text": "Die Pumpe läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt).",
+      "punkte": 0,
+      "erfuellt": true,
+      "erreicht": 0
+    },
+    {
+      "id": "pumpe_ein",
+      "text": "S2 startet die Pumpe, wenn der Hauptschalter S1 eingeschaltet ist.",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Die Pumpe läuft nur an, wenn S2 betätigt wird, auch nicht beim Einschalten der Anlage oder von S1.“ ist nicht erfüllt.",
+      "grund_id": "kein_anlauf"
+    },
+    {
+      "id": "haelt",
+      "text": "Die Pumpe läuft nach dem Loslassen von S2 weiter, solange S1 eingeschaltet ist und S3 nicht betätigt wird.",
+      "punkte": 1,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Die Pumpe läuft nur an, wenn S2 betätigt wird, auch nicht beim Einschalten der Anlage oder von S1.“ ist nicht erfüllt.",
+      "grund_id": "kein_anlauf"
+    },
+    {
+      "id": "stopp",
+      "text": "S3 stoppt die Pumpe.",
+      "punkte": 1,
+      "erfuellt": false,
+      "erreicht": 0,
+      "start": [
+        1
+      ],
+      "ablauf": [
+        [
+          3,
+          1
+        ]
+      ],
+      "gegenbeispiel": [
+        "Einschalten (S1 steht auf Ein) → M1=1",
+        "S3 betätigen → M1=1"
+      ]
+    },
+    {
+      "id": "hauptschalter_aus",
+      "text": "Bei ausgeschaltetem Hauptschalter S1 steht die Pumpe.",
+      "punkte": 2,
+      "erfuellt": true,
+      "erreicht": 2
+    },
+    {
+      "id": "kein_anlauf",
+      "text": "Die Pumpe läuft nur an, wenn S2 betätigt wird, auch nicht beim Einschalten der Anlage oder von S1.",
+      "punkte": 2,
+      "erfuellt": false,
+      "erreicht": 0,
+      "start": [
+        1
+      ],
+      "ablauf": [],
+      "gegenbeispiel": [
+        "Einschalten (S1 steht auf Ein) → M1=1"
+      ]
+    }
+  ]
+}

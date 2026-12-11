@@ -1,0 +1,38 @@
+{
+  "titel": "Pumpe mit Hauptschalter",
+  "aufgabentext": "Der Hauptschalter S1 gibt die Anlage frei. Mit dem Taster S2 startet die Pumpe M1, wenn S1 eingeschaltet ist. Der Taster S3 (Öffner) stoppt sie. Wird S1 ausgeschaltet, steht die Pumpe. Weder beim Einschalten der Anlage noch beim Einschalten von S1 darf die Pumpe von selbst anlaufen.",
+  "eingaenge": [
+    { "id": "I1", "name": "S1", "art": "schalter", "text": "Hauptschalter" },
+    { "id": "I2", "name": "S2", "art": "taster_schliesser", "text": "Start" },
+    { "id": "I3", "name": "S3", "art": "taster_oeffner", "text": "Stopp" }
+  ],
+  "ausgaenge": [
+    { "id": "Q1", "name": "M1", "text": "Pumpe" }
+  ],
+  "anforderungen": [
+    { "id": "laeuft", "art": "erreichbar", "ausdruck": "M1", "punkte": 0,
+      "text": "Die Pumpe läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt)." },
+    { "id": "pumpe_ein", "art": "immer", "ausdruck": "S2 und S1 und nicht S3 -> M1", "punkte": 1, "setzt_voraus": ["kein_anlauf"],
+      "text": "S2 startet die Pumpe, wenn der Hauptschalter S1 eingeschaltet ist." },
+    { "id": "haelt", "art": "immer", "ausdruck": "vorher(M1) und S1 und nicht S3 -> M1", "punkte": 1, "setzt_voraus": ["pumpe_ein"],
+      "text": "Die Pumpe läuft nach dem Loslassen von S2 weiter, solange S1 eingeschaltet ist und S3 nicht betätigt wird." },
+    { "id": "stopp", "art": "immer", "ausdruck": "S3 -> nicht M1", "punkte": 1, "setzt_voraus": ["laeuft"],
+      "text": "S3 stoppt die Pumpe." },
+    { "id": "hauptschalter_aus", "art": "immer", "ausdruck": "nicht S1 -> nicht M1", "punkte": 2, "setzt_voraus": ["laeuft"],
+      "text": "Bei ausgeschaltetem Hauptschalter S1 steht die Pumpe." },
+    { "id": "kein_anlauf", "art": "immer", "ausdruck": "steigt(M1) -> S2", "punkte": 2, "setzt_voraus": ["laeuft"],
+      "text": "Die Pumpe läuft nur an, wenn S2 betätigt wird, auch nicht beim Einschalten der Anlage oder von S1." }
+  ],
+  "anzeige": { "feedback": false, "musterloesung": false, "export": false },
+  "ausgangsstellung": { "beschreibung": "Leere Fläche.", "bloecke": [] },
+  "musterloesung": {
+    "beschreibung": "Ein RS-Flipflop. Es wird zurückgesetzt, sobald S1 aus ist oder S3 betätigt wird, und gesetzt nur durch S2 bei freigegebener Anlage.",
+    "bloecke": [
+      { "id": "B001", "typ": "AND", "ein": ["I1", "I3"] },
+      { "id": "B002", "typ": "NOT", "ein": ["B001"] },
+      { "id": "B003", "typ": "AND", "ein": ["I2", "B001"] },
+      { "id": "B004", "typ": "RS",  "ein": ["B003", "B002"] },
+      { "id": "Q1",   "typ": "Q",   "ein": ["B004"] }
+    ]
+  }
+}

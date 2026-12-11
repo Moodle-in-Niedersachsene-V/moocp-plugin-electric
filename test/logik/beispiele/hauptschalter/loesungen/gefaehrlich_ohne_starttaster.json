@@ -1,0 +1,9 @@
+{
+  "beschreibung": "Fehler aus dem Ausprobieren durch die Lehrkraft: S1 direkt auf die Pumpe, S2 nicht angeschlossen. „S2 startet die Pumpe“ ist formal erfüllt (die Pumpe läuft ja), darf aber nicht angerechnet werden, weil sie auch ohne S2 anläuft.",
+  "bloecke": [
+    { "id": "E1", "typ": "I", "eingang": "I1", "x": 30, "y": 40 },
+    { "id": "E2", "typ": "I", "eingang": "I2", "x": 30, "y": 140 },
+    { "id": "Q1", "typ": "Q", "ein": ["E1"], "x": 400, "y": 80 }
+  ],
+  "erwartet": { "punkte": 2, "verletzt": ["stopp", "kein_anlauf"], "start": [1] }
+}

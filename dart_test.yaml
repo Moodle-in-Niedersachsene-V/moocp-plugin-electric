@@ -1,0 +1,5 @@
+tags:
+  # Tests, die Maxima als Prozess brauchen; ohne Maxima werden sie übersprungen.
+  maxima:
+    # Ein Maxima-Lauf bewertet viele Schaltungen und braucht Minuten.
+    timeout: 15m

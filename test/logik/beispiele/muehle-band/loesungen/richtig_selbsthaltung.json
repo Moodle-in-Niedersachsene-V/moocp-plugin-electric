@@ -1,0 +1,12 @@
+{
+  "beschreibung": "Richtige Lösung ohne Flipflop: Selbsthaltung über ODER mit Rückführung des Ausgangs, Öffner direkt im UND.",
+  "bloecke": [
+    { "id": "B001", "typ": "OR", "ein": ["I1", "Q1"] },
+    { "id": "B002", "typ": "AND", "ein": ["B001", "I3", "I4"] },
+    { "id": "B003", "typ": "OR", "ein": ["I2", "Q2"] },
+    { "id": "B004", "typ": "AND", "ein": ["B003", "Q1", "I3", "I4"] },
+    { "id": "Q1", "typ": "Q", "ein": ["B002"] },
+    { "id": "Q2", "typ": "Q", "ein": ["B004"] }
+  ],
+  "erwartet": { "punkte": 12, "verletzt": [] }
+}
