@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:elektro/core/mcp/plugin_server.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/elektro.dart';
@@ -30,6 +33,33 @@ void main() {
   test('die Werkzeugliste enthält elektro_info', () async {
     final namen = (await verbindung.werkzeuge()).map((w) => w.name);
     expect(namen, contains('elektro_info'));
+  });
+
+  test('die Werkzeugliste enthält die Werkzeuge der Logikaufgaben', () async {
+    final namen = (await verbindung.werkzeuge()).map((w) => w.name);
+    expect(
+      namen,
+      containsAll([
+        'elektro_logik_editor',
+        'elektro_logik_pruefen',
+        'elektro_logik_bewerten',
+        'elektro_logik_frage',
+        'elektro_logik_element',
+        'elektro_logik_lesen',
+      ]),
+    );
+  });
+
+  test('elektro_logik_pruefen nimmt die Aufgabe als Objekt über MCP', () async {
+    final aufgabe = jsonDecode(
+      File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+    );
+    final ergebnis = await verbindung.aufrufen(
+      'elektro_logik_pruefen',
+      argumente: {'aufgabe': aufgabe},
+    );
+    expect(ergebnis.isError, isFalse, reason: antwortText(ergebnis));
+    expect(antwortText(ergebnis), contains('in Ordnung'));
   });
 
   test('alle ausgelieferten Werkzeuge genügen den Regeln von moocp', () {

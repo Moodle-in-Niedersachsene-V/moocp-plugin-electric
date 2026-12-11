@@ -24,8 +24,9 @@
 # `dart build cli` (build\cli) berührt oder enthält, also auch beim
 # Projektordner selbst und bei build\. Gebaut wird vor dem Ersetzen: Schlägt der
 # Bau fehl, bleibt der Zielordner, wie er war. Ersetzt werden bin\, lib\,
-# plugin.json, web\ und skills\ (skills\ nur wenn es den Ordner im Projekt
-# gibt, sonst entfällt er auch im Ziel); alles andere im Ziel bleibt stehen.
+# plugin.json, web\, LICENSE.md, LIZENZEN.txt (Lizenz des Plugins und Hinweise auf
+# fremden Code) und skills\ (skills\ nur wenn es den Ordner im Projekt gibt,
+# sonst entfällt er auch im Ziel); alles andere im Ziel bleibt stehen.
 #
 # Gespeichert als UTF-8 mit BOM: Windows PowerShell 5.1 liest eine Datei
 # ohne BOM in der Codepage des Systems und zeigte die Umlaute falsch an.
@@ -96,7 +97,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $bundle $programm) -PathType Leaf)) 
 }
 
 $eintraege = @(Get-ChildItem -LiteralPath $bundle -Force)
-$ersetzt = @($eintraege.Name) + @('plugin.json', 'web', 'skills')
+$ersetzt = @($eintraege.Name) + @('plugin.json', 'web', 'skills', 'LICENSE.md', 'LIZENZEN.txt')
 foreach ($name in $ersetzt) {
     $pfad = Join-Path $Ziel $name
     if (Test-Path -LiteralPath $pfad) {
@@ -109,6 +110,9 @@ foreach ($eintrag in $eintraege) {
 }
 Copy-Item -LiteralPath (Join-Path $ordner 'plugin.json') -Destination (Join-Path $Ziel 'plugin.json')
 Copy-Item -LiteralPath (Join-Path $ordner 'web') -Destination (Join-Path $Ziel 'web') -Recurse
+foreach ($datei in 'LICENSE.md', 'LIZENZEN.txt') {
+    Copy-Item -LiteralPath (Join-Path $ordner $datei) -Destination (Join-Path $Ziel $datei)
+}
 if (Test-Path -LiteralPath (Join-Path $ordner 'skills') -PathType Container) {
     Copy-Item -LiteralPath (Join-Path $ordner 'skills') -Destination (Join-Path $Ziel 'skills') -Recurse
 }

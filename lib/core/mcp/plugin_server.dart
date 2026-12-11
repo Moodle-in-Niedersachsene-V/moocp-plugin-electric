@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:mcp_dart/mcp_dart.dart';
 
 import 'app_adresse.dart';
+import 'app_zugang.dart';
 import 'schluesselvergleich.dart';
 import 'werkzeug.dart';
 
@@ -55,6 +57,10 @@ final class PluginServer {
   /// (`_meta`).
   static const metaProfil = 'moocp/profil';
 
+  /// Der Kopf mit dem Token des laufenden Aufrufs (`_meta`). Er ist geheim wie
+  /// der Schlüssel: Er geht nur an die Adresse der App und nirgends sonst hin.
+  static const metaAufruf = 'moocp/aufruf';
+
   late final StreamableMcpServer _http = StreamableMcpServer(
     serverFactory: (_) => _mcpServer(),
     host: '127.0.0.1',
@@ -93,19 +99,38 @@ final class PluginServer {
         ),
         callback: (argumente, extra) async {
           final profil = extra.meta?[metaProfil];
+          final token = extra.meta?[metaAufruf];
+          // Beim `initialize` dieser Sitzung genannt.
+          final adresse = appAdresse(
+            server.server.getClientCapabilities()?.experimental?['moocp'],
+          );
+          final abbruch = Completer<void>();
+          final abbruchHoerer = extra.signal.onAbort.listen((_) {
+            if (!abbruch.isCompleted) abbruch.complete();
+          });
+          if (extra.signal.aborted && !abbruch.isCompleted) abbruch.complete();
           final aufruf = Werkzeugaufruf(
             argumente: argumente,
             profil: profil is String ? profil : null,
-            // Beim `initialize` dieser Sitzung genannt.
-            appAdresse: appAdresse(
-              server.server.getClientCapabilities()?.experimental?['moocp'],
-            ),
+            appAdresse: adresse,
+            appZugang: adresse != null && token is String
+                ? HttpAppZugang(
+                    adresse: adresse,
+                    schluessel: _schluessel,
+                    aufrufToken: token,
+                  )
+                : null,
+            abbruch: abbruch.future,
           );
-          final antwort = await _antworten(werkzeug, aufruf);
-          return CallToolResult(
-            content: [TextContent(text: antwort.text)],
-            isError: antwort.fehler,
-          );
+          try {
+            final antwort = await _antworten(werkzeug, aufruf);
+            return CallToolResult(
+              content: [TextContent(text: antwort.text)],
+              isError: antwort.fehler,
+            );
+          } finally {
+            await abbruchHoerer.cancel();
+          }
         },
       );
     }

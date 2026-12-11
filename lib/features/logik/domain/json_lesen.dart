@@ -42,6 +42,12 @@ class JsonObjekt {
 
   bool hat(String schluessel) => _daten[schluessel] != null;
 
+  /// Alle Einträge, deren Schlüssel nicht in [bekannt] steht, unverändert.
+  Map<String, Object?> ohne(Set<String> bekannt) => {
+    for (final e in _daten.entries)
+      if (!bekannt.contains(e.key)) e.key: e.value,
+  };
+
   String text(String schluessel) =>
       textOderNull(schluessel) ??
       (throw LogikFormatFehler('${_stelle(schluessel)} fehlt.'));

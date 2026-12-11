@@ -108,18 +108,53 @@ class Anzeige {
   final bool? musterloesung;
   final bool? export;
 
-  const Anzeige({this.feedback, this.musterloesung, this.export});
+  /// Schalter, die diese Fassung nicht kennt (etwa neuere); sie gehen
+  /// unverändert mit, damit eine Logikaufgabe beim Lesen und Schreiben nichts
+  /// verliert.
+  final Map<String, Object?> weitere;
+
+  const Anzeige({
+    this.feedback,
+    this.musterloesung,
+    this.export,
+    this.weitere = const {},
+  });
+
+  static const _bekannt = {'feedback', 'musterloesung', 'export'};
 
   factory Anzeige.ausJson(JsonObjekt j) => Anzeige(
     feedback: j.wahrheitswertOderNull('feedback'),
     musterloesung: j.wahrheitswertOderNull('musterloesung'),
     export: j.wahrheitswertOderNull('export'),
+    weitere: Map.unmodifiable(j.ohne(_bekannt)),
   );
 
   Map<String, Object?> alsJson() => {
     'feedback': ?feedback,
     'musterloesung': ?musterloesung,
     'export': ?export,
+    ...weitere,
+  };
+}
+
+/// Eine Schaltung, die die Aufgabe nicht voll lösen soll (oder darf): ein
+/// Fall für die Tests der Aufgabe und ein Testfall der STACK-Frage. Nur für
+/// Lehrkräfte; Lernende bekommen sie nie.
+class Gegenprobe {
+  final String name;
+  final Schaltung schaltung;
+
+  const Gegenprobe(this.name, this.schaltung);
+
+  factory Gegenprobe.ausJson(JsonObjekt j) => Gegenprobe(
+    j.text('name'),
+    j.objektOderNull('schaltung', Schaltung.ausJson) ??
+        (throw const LogikFormatFehler('gegenproben[].schaltung fehlt.')),
+  );
+
+  Map<String, Object?> alsJson() => {
+    'name': name,
+    'schaltung': schaltung.alsJson(),
   };
 }
 
@@ -133,6 +168,7 @@ class Logikaufgabe {
   final Anzeige anzeige;
   final Schaltung? ausgangsstellung;
   final Schaltung? musterloesung;
+  final List<Gegenprobe> gegenproben;
 
   const Logikaufgabe({
     this.titel,
@@ -143,6 +179,7 @@ class Logikaufgabe {
     this.anzeige = const Anzeige(),
     this.ausgangsstellung,
     this.musterloesung,
+    this.gegenproben = const [],
   });
 
   /// Liest eine Aufgabe aus dem Text einer `aufgabe.json`. Wirft
@@ -160,6 +197,7 @@ class Logikaufgabe {
     anzeige: j.objektOderNull('anzeige', Anzeige.ausJson) ?? const Anzeige(),
     ausgangsstellung: j.objektOderNull('ausgangsstellung', Schaltung.ausJson),
     musterloesung: j.objektOderNull('musterloesung', Schaltung.ausJson),
+    gegenproben: j.objekte('gegenproben', Gegenprobe.ausJson),
   );
 
   Map<String, Object?> alsJson() => {
@@ -171,5 +209,7 @@ class Logikaufgabe {
     'anzeige': anzeige.alsJson(),
     'ausgangsstellung': ?ausgangsstellung?.alsJson(),
     'musterloesung': ?musterloesung?.alsJson(),
+    if (gegenproben.isNotEmpty)
+      'gegenproben': [for (final g in gegenproben) g.alsJson()],
   };
 }

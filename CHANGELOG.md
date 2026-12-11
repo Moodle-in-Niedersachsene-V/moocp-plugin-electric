@@ -12,3 +12,10 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Logikaufgabe und Antwort nach Maxima übersetzen (ohne Maxima-Prozess), dazu Testhilfe zum Aufruf von Maxima
 - Lokaler Webserver und Editor im Browser: Entwurf vom Plugin holen, „Fertig – an die KI geben“ oder „Abbrechen“ zurücksenden
 - Kerntests: JS-Kern gegen Maxima-Kern bitgleich, Orakeltests mit Zufallsschaltungen (Tag `maxima`, ohne Maxima übersprungen)
+- STACK-Frage erzeugen und die Logikaufgabe aus ihr zurücklesen; der Fragetext enthält nur, was die Anzeige-Schalter freigeben
+- STACK-Frage zeigt eine Meldung, wenn der Editor nicht startet (etwa nach einem STACK-Update); der Skill kennt den Reparaturweg
+- Element erzeugen (Editor im Schülermodus mit der Logikaufgabe als JSON-Block, `<iframe>`-Ausschnitt) und die Logikaufgabe aus der von moocp gelesenen Datei zurückgewinnen; Prüfregeln von moocp für Elemente als Test
+- Werkzeuge der Logikaufgaben: `elektro_logik_editor`, `_pruefen`, `_bewerten`, `_frage`, `_element`, `_lesen` (Logikaufgabe als JSON, Dateien nur im Arbeitsordner von moocp)
+- Editor: Werkzeugleiste mit Menü „Datei“, neuer Anzeige-Schalter `zwischenablage` (kopieren und laden mit Rückfallwegen)
+- Skill `elektro-logikaufgabe`: Beratung zu Einsatzort und Schaltern, Entscheidungen der Lehrkraft, Ablauf zum Anlegen, Ändern und Bewerten
+- Installer, README mit Benutzer- und Entwicklerhandbuch und Bildschirmfotos des Editors, Lizenzhinweise im Plugin; Reste des alten Baukastens entfernt

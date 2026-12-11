@@ -12,7 +12,7 @@ environment:
 # glob, async, platform, process, record_use) stehen unter der BSD-3-Clause-
 # Lizenz der Dart-Projektautoren; yaml unter MIT. Keine ist copyleft.
 #
-# mcp_dart (MCP-Server, dieselbe Bibliothek wie in moocp und moocp-grade) steht
+# mcp_dart steht
 # unter MIT. Seine indirekten Pakete http, http_parser, typed_data und web
 # stehen unter der BSD-3-Clause-Lizenz der Dart-Projektautoren (geprüft an den
 # LICENSE-Dateien der Versionen aus pubspec.lock; crypto und meta s. o.).

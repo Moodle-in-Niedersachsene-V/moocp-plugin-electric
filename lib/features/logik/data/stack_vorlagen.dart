@@ -1,0 +1,162 @@
+/// Die Startcodes der beiden Blöcke einer STACK-Frage: JavaScript mit
+/// Platzhaltern (`@@NAME@@`), die `stack_bloecke.dart` ersetzt. Der Text ist
+/// der Code des Baukastens; die Vergleichsdaten enthalten ihn zeichengleich bis
+/// auf die Fehleranzeige (siehe `test/logik/stack_frage_test.dart`).
+library;
+
+/// Die Fehleranzeige beider Blöcke. Lehrkräfte prüfen nach einem STACK-Update
+/// nichts von sich aus: Ändert STACK seine JavaScript-Schnittstelle, soll der
+/// Kasten die Lernenden um den Hinweis an die Lehrkraft bitten, statt stumm
+/// leer zu bleiben; die technische Zeile ist für Lehrkraft und KI (Skill
+/// `elektro-logikaufgabe`, „Wenn eine Logikaufgabe nicht mehr geht“).
+const startFehler = r'''
+  function zeigeStartFehler(fehler) {
+    var text = fehler && fehler.message ? fehler.message : String(fehler);
+    if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+    var ziel = document.getElementById(divid) || document.body.appendChild(document.createElement('div'));
+    ziel.textContent = '';
+    ziel.style.cssText = 'height:auto;overflow:visible;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
+    var hinweis = document.createElement('p');
+    hinweis.style.margin = '0 0 6px';
+    hinweis.textContent = 'Der Schaltungseditor konnte nicht starten. Bitte gib deiner Lehrkraft Bescheid.';
+    var technik = document.createElement('p');
+    technik.style.cssText = 'margin:0;font:12px/1.35 Consolas,monospace;color:#555';
+    technik.textContent = 'Technische Angabe: ' + text;
+    ziel.appendChild(hinweis);
+    ziel.appendChild(technik);
+  }''';
+
+/// Start des Editors im Fragetext: Stil einbauen, `AUFGABE` setzen und den
+/// Editor entweder in der Frage (an die Eingaben gebunden) oder als
+/// eigenständige Seite starten. Eigenständig heißt: kein `divid`. Platzhalter:
+/// CSS, AUFGABE, DIAGNOSE, DATEINAME, STARTFEHLER.
+const editorStart = r'''
+
+  var stil = document.createElement('style');
+  stil.textContent = @@CSS@@;
+  document.head.appendChild(stil);
+  var AUFGABE = @@AUFGABE@@;
+  var DIAGNOSE = @@DIAGNOSE@@;
+  var DATEINAME = @@DATEINAME@@;
+  var LogoEditor = window.LogoEditor;
+
+  // Die eigene Quelle für den Download: der Text dieser Funktion; fehlt er, der Text des Skripts (currentScript).
+  var skript = document.currentScript && document.currentScript.textContent ? document.currentScript.textContent : '';
+  var quelle = null, quelleArt = 'fehlt';
+  try {
+    var funktionsText = Function.prototype.toString.call(logoHaupt);
+    if (funktionsText.length > 1000 && funktionsText.indexOf('function logoHaupt') === 0) { quelle = '(' + funktionsText + ')();'; quelleArt = 'Funktionstext'; }
+  } catch (fehler) { /* dann bleibt nur das Skript */ }
+  if (!quelle && skript.indexOf('function logoHaupt') >= 0) { quelle = skript; quelleArt = 'currentScript'; }
+
+  // Optionen für den Export (nur mit anzeige.export): ohne Quelle fehlt „Speichern“ im Menü „Datei“
+  function exportOptionen() {
+    var o = {};
+    if (AUFGABE.anzeige && AUFGABE.anzeige.export === true) {
+      o.dateiErzeugen = quelle ? function (stand) {
+        return { name: DATEINAME, text: LogoEditor.seiteAlsHtml(AUFGABE.titel, quelle, stand), mime: 'text/html;charset=utf-8' };
+      } : null;
+    }
+    o.fuellen = true;
+    return o;
+  }
+
+@@STARTFEHLER@@
+  // Eigenständiger Betrieb: die heruntergeladene Seite (kein divid), Stand aus window.LOGO_STAND
+  if (typeof divid === 'undefined') {
+    var platzSeite = document.getElementById('logo-editor');
+    if (!platzSeite) {
+      platzSeite = document.createElement('div');
+      platzSeite.id = 'logo-editor';
+      platzSeite.style.height = '100vh';
+      document.body.appendChild(platzSeite);
+    }
+    var o1 = exportOptionen();
+    var s1 = window.LOGO_STAND;
+    if (s1 && s1.schaltung && Array.isArray(s1.schaltung.bloecke)) o1.stand = s1.schaltung;
+    LogoEditor.starte(platzSeite, AUFGABE, o1);
+    return;
+  }
+
+  // In der STACK-Frage
+  var kasten = document.getElementById(divid);
+  if (!kasten || typeof stack_js === 'undefined' || !stack_js || typeof stack_js.request_access_to_input !== 'function') {
+    zeigeStartFehler(new Error('Die STACK-Schnittstelle stack_js.request_access_to_input fehlt oder hat sich geändert.'));
+    return;
+  }
+  kasten.style.overflow = 'visible';
+  var platz = kasten, diag = null;
+  if (DIAGNOSE) {
+    platz = document.createElement('div');
+    platz.style.cssText = 'height:calc(100% - 46px)';
+    diag = document.createElement('div');
+    diag.style.cssText = 'height:46px;overflow:auto;box-sizing:border-box;padding:2px 6px;font:12px/1.35 Consolas,monospace;background:#FFFBE6;border:1px solid #E0D49A;color:#333';
+    kasten.textContent = '';
+    kasten.appendChild(platz);
+    kasten.appendChild(diag);
+  }
+  // Der Umweg über Promise.resolve().then fängt auch eine Ausnahme beim Aufruf von request_access_to_input ab.
+  Promise.resolve().then(function () {
+    return Promise.all([stack_js.request_access_to_input(ans1Ref, true), stack_js.request_access_to_input(ans2Ref, true)]);
+  }).then(function (ids) {
+    var e1 = document.getElementById(ids[0]);
+    var e2 = document.getElementById(ids[1]);
+    // STACK sperrt die Felder nach der Abgabe: dann Lesemodus
+    var gesperrt = function (e) { return !!(e.readOnly || e.disabled || e.hasAttribute('readonly') || e.hasAttribute('disabled')); };
+    var lesen = gesperrt(e1) || gesperrt(e2);
+    var editor = null, download = 'kein Versuch';
+    var attr = function (e) { return (e.hasAttribute('readonly') ? 'readonly' : '') + (e.hasAttribute('disabled') ? ' disabled' : '') || 'keins'; };
+    var zeigeDiag = function () {
+      if (!diag) return;
+      diag.textContent = 'Diagnose: readOnly=' + e1.readOnly + '/' + e2.readOnly + ', disabled=' + e1.disabled + '/' + e2.disabled
+        + ', attr=' + attr(e1) + '/' + attr(e2) + ', Modus=' + (editor && editor.nurLesen() ? 'lesen' : 'bearbeiten') + ' (beim Start ' + (lesen ? 'lesen' : 'bearbeiten') + ')'
+        + ', Quelle=' + quelleArt + (quelle ? ' (' + quelle.length + ' Zeichen)' : '') + ', Download=' + download;
+    };
+    var schreibe = function (ed) {
+      if (ed.nurLesen()) return;          // abgegeben: nichts mehr in ans1/ans2 schreiben
+      e1.value = ed.antwort();
+      e2.value = JSON.stringify(ed.schaltung());
+      e1.dispatchEvent(new Event('change'));
+      e2.dispatchEvent(new Event('change'));
+    };
+    var o2 = exportOptionen();
+    o2.nurLesen = lesen;
+    if (e2.value) {
+      try {
+        var d = JSON.parse(e2.value);
+        if (d && Array.isArray(d.bloecke)) o2.stand = d;      // sonst (unlesbarer Stand) mit der Ausgangsstellung beginnen
+      } catch (fehler) { /* unlesbarer Stand */ }
+    }
+    o2.beiAenderung = function (ed) { schreibe(ed); };
+    o2.beiDownload = function (r) { download = r.ok ? 'ok (keine Ausnahme)' : 'Ausnahme: ' + r.fehler; zeigeDiag(); };
+    editor = LogoEditor.starte(platz, AUFGABE, o2);
+    if (!lesen) schreibe(editor);
+    // Sperrt STACK die Felder erst später (Abgabe ohne Neuladen), wechselt der Editor dann in den Lesemodus.
+    var pruefeSperre = function () {
+      if (!editor.nurLesen() && (gesperrt(e1) || gesperrt(e2))) editor.sperre();
+      zeigeDiag();
+    };
+    if (window.MutationObserver) {
+      var beobachter = new MutationObserver(pruefeSperre);
+      beobachter.observe(e1, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
+      beobachter.observe(e2, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
+    }
+    if (DIAGNOSE) window.setInterval(pruefeSperre, 1000);
+    zeigeDiag();
+  }).catch(zeigeStartFehler);''';
+
+/// Start des Blocks im allgemeinen Feedback: die Musterlösung im Lesemodus.
+/// Platzhalter: CSS, AUFGABE, MUSTER, STARTFEHLER.
+const musterStart = r'''
+
+  var stil = document.createElement('style');
+  stil.textContent = @@CSS@@;
+  document.head.appendChild(stil);
+  var AUFGABE = @@AUFGABE@@;
+  var MUSTER = @@MUSTER@@;
+@@STARTFEHLER@@
+  try {
+    var kasten = document.getElementById(divid);
+    kasten.style.overflow = 'visible';
+    window.LogoEditor.starte(kasten, AUFGABE, { nurLesen: true, fuellen: true, stand: MUSTER, lesenHinweis: 'Musterlösung – nur Ansicht und Simulation' });
+  } catch (fehler) { zeigeStartFehler(fehler); }''';

@@ -1,0 +1,10 @@
+<!-- moocp: Kopf des Elements, setzt die App -->
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://moodle.example.org; font-src data: https://moodle.example.org; img-src data: https://moodle.example.org; form-action 'none'; base-uri 'none'">
+<script>
+try { document.cookie; document.write('<p>Dieses Element läuft nur eingebettet in Moodle.</p><plaintext hidden>'); } catch (e) {}
+addEventListener('error', function (e) { parent.postMessage({ moocpFehler: e.message + ' (Zeile ' + e.lineno + ')' }, '*'); });
+addEventListener('unhandledrejection', function (e) { parent.postMessage({ moocpFehler: 'Unbehandelt: ' + e.reason }, '*'); });
+</script>
+<link rel="stylesheet" href="https://moodle.example.org/theme/styles.php/boost/1000000000_1000000000/all">
+<!-- /moocp -->

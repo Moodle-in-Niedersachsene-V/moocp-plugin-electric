@@ -16,7 +16,7 @@
  *   bewerteListe(daten, antwort)        Port von lk_bewerte; antwort = [bl, aus] (Zahlenliste
  *                                       wie LogoSim.antwortListe sie liefert), Ergebnis false
  *                                       oder [punkte, [[erfuellt, erreicht, start, ablauf], …], zustaende]
- *   bericht(aufgabe, schaltung[, daten]) → Bericht wie werkzeuge/bewertung.js, mit diesem Kern
+ *   bericht(aufgabe, schaltung[, daten]) → Bericht wie Bericht in lib/features/logik/domain/bericht.dart, mit diesem Kern
  *   berichtAus(aufgabe, netz, ergebnis, ms) → Bericht aus einem Ergebnis (gleich für beide Kerne)
  *   gegenbeispielText(aufgabe, netz, start, ablauf) → Zeilen des nachgespielten Gegenbeispiels
  *
@@ -51,7 +51,7 @@
   // ------------------------------------------------------------------
   /**
    * Ausdrucksbaum (LogoSim.parse) → Prädikat f(betV, ausV, betN, ausN).
-   * Gleiche Bedeutung wie ausdruck() in werkzeuge/maxima.js: Eingänge stehen für
+   * Gleiche Bedeutung wie ausdruck() in lib/features/logik/data/maxima_uebersetzung.dart: Eingänge stehen für
    * „betätigt“, Ausgänge für ihren Wert; vorher = V, nachher = N.
    */
   function praedikat(baum) {

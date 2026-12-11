@@ -1,0 +1,469 @@
+/*
+ * Aussehen des LOGO-Editors (editor.js) und der Testseite (index.html).
+ *
+ * Teil 1: Editor. Alle Klassen beginnen mit „le-“, Farben stehen als Variablen
+ *         am Anfang von .le-wurzel und lassen sich dort ändern. Dazu gehören die Bänder
+ *         (Musterlösung, Ablaufwiedergabe), die Rückmeldung rechts, das Kontextmenü und die Fenster.
+ *         Der Erstellmodus (.le-erstellen: Kopfbereich, Seitenwahl, Band je Seite) steht am Ende des Teils.
+ * Teil 2: nur die Testseiten (index.html: Leiste mit Aufgabenauswahl, Aufgabentext, Entwicklerbereich;
+ *         erstellen.html: Kopfzeile). Fällt weg, wenn der Editor in die STACK-Frage eingebettet wird.
+ */
+
+/* ===================== Teil 1: Editor ===================== */
+
+.le-wurzel {
+  --le-gelb: #FFE79A;          /* Baustein und Ein-/Ausgangskästchen (immer, auch in der Simulation) */
+  --le-rand: #3A3A3A;
+  --le-sig0: #1A2B7A;          /* Signal 0 in der Simulation */
+  --le-sig1: #E00000;          /* Signal 1 in der Simulation: Leitungen und Rahmen */
+  --le-auswahl: #1976D2;
+  --le-leiste: #F1F1F1;
+  --le-muster: #2E7D32;        /* Musterlösung: Knopf, Band, Rahmen der Fläche */
+  --le-markiert: #F59E0B;      /* Ein- und Ausgänge, die in der verletzten Anforderung vorkommen */
+  --le-markiert-stark: #E65100;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #B5B5B5;
+  background: var(--le-leiste);
+  font: 14px/1.35 "Segoe UI", Arial, sans-serif;
+  color: #1B1B1B;
+  outline: none;
+  box-sizing: border-box;
+}
+.le-wurzel *, .le-wurzel *::before, .le-wurzel *::after { box-sizing: border-box; }
+.le-wurzel [hidden] { display: none !important; }
+
+/* --- Werkzeugleiste --- */
+.le-werkzeugleiste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  background: linear-gradient(#FAFAFA, #E3E3E3);
+  border-bottom: 1px solid #B5B5B5;
+}
+.le-abstand { flex: 1; }
+/* In der Simulation sind Rückgängig, Wiederholen und Löschen ohnehin gesperrt: Sie weichen, damit die Leiste einzeilig bleibt. */
+.le-simulation .le-nur-bearbeiten, .le-simulation .le-seitenwahl-titel { display: none; }
+.le-zoomgruppe { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding-left: 8px; border-left: 1px solid #B5B5B5; }
+.le-knopf-zoom { min-width: 30px; padding: 4px 8px; font-weight: 700; }
+.le-knopf-stufe { min-width: 58px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+.le-knopf {
+  font: inherit;
+  padding: 4px 10px;
+  border: 1px solid #9A9A9A;
+  border-radius: 3px;
+  background: linear-gradient(#FFFFFF, #E9E9E9);
+  color: inherit;
+  cursor: pointer;
+}
+.le-knopf:hover:not(:disabled) { background: linear-gradient(#FFFFFF, #DCEBFA); border-color: var(--le-auswahl); }
+.le-knopf:disabled { color: #9A9A9A; cursor: default; }
+.le-knopf-sim {
+  padding: 6px 14px;
+  font-weight: 700;
+  color: #fff;
+  background: #2E7D32;
+  border-color: #1B5E20;
+}
+.le-knopf-pruefen { font-weight: 600; }
+.le-knopf-muster.le-aktiv { color: #fff; font-weight: 700; background: var(--le-muster); border-color: #1B5E20; }
+.le-knopf-muster.le-aktiv:hover:not(:disabled) { background: #388E3C; border-color: #1B5E20; }
+.le-knopf-ok { font-weight: 700; color: #fff; background: var(--le-auswahl); border-color: #0D47A1; }
+.le-knopf-ok:hover:not(:disabled) { background: #1E88E5; border-color: #0D47A1; }
+.le-knopf-sim:hover:not(:disabled) { background: #388E3C; border-color: #1B5E20; }
+.le-knopf-sim.le-laeuft { background: #C62828; border-color: #8E0000; }
+.le-knopf-sim.le-laeuft:hover:not(:disabled) { background: #D32F2F; border-color: #8E0000; }
+.le-modus {
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: #DADADA;
+  font-size: 12px;
+  font-weight: 600;
+}
+.le-modus.le-laeuft { background: #FFD2D2; color: #8E0000; }
+.le-schwingt-hinweis {
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: #C62828;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #FFD2D2;
+}
+
+/* --- Bänder unter der Werkzeugleiste: Musterlösung, Ablaufwiedergabe --- */
+.le-seitenband {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+  background: #E3F1E4;
+  border-bottom: 2px solid var(--le-muster);
+  color: #14501A;
+  font-weight: 700;
+}
+.le-seitenband.le-veraendert { background: #FFF1D0; border-bottom-color: #C77700; color: #6B4200; }
+.le-seitenband .le-knopf { margin-left: auto; font-weight: 400; }
+.le-seite-muster .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-muster); }
+.le-seite-muster.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-muster), inset 0 0 0 7px #C62828; }
+
+.le-wiedergabe {
+  padding: 6px 10px;
+  background: #FFF3E0;
+  border-bottom: 2px solid var(--le-markiert-stark);
+}
+.le-wd-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.le-wd-titel { min-width: 0; margin-right: 8px; }
+.le-wd-schritt { min-width: 7.5em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-wd-text { margin-top: 4px; font-family: Consolas, "Courier New", monospace; font-size: 13px; }
+
+/* --- Hauptbereich: Bausteinleiste, Arbeitsfläche, Rückmeldung --- */
+.le-haupt { position: relative; display: flex; min-height: 0; }
+/* Die Leiste scrollt in sich, damit sie die Höhe der Fläche nicht bestimmt (ebenso die Rückmeldung rechts). */
+.le-bausteine {
+  position: relative;
+  flex: 0 0 176px;
+  background: #FAFAFA;
+  border-right: 1px solid #B5B5B5;
+  user-select: none;
+}
+.le-bausteine-innen { position: absolute; inset: 0; padding: 6px; overflow-y: auto; }
+.le-gruppe {
+  margin: 6px 0 4px;
+  padding: 2px 4px;
+  background: #E3E3E3;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.le-eintrag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+.le-eintrag:hover { background: #E8F1FB; border-color: #B7D3F0; }
+.le-eintrag.le-aktiv { background: #CFE4FA; border-color: var(--le-auswahl); }
+.le-eintrag.le-erschoepft .le-eintragtext { color: #8A8A8A; }
+.le-mini { flex: 0 0 auto; }
+.le-simulation .le-bausteine { opacity: .45; pointer-events: none; }
+.le-platzieren .le-svg { cursor: crosshair; }
+
+.le-flaeche {
+  flex: 1;
+  min-width: 0;
+  height: 62vh;
+  min-height: 440px;
+  overflow: auto;
+  background: #fff;
+}
+.le-svg {
+  display: block;
+  min-width: 100%;
+  min-height: 100%;
+  user-select: none;
+  touch-action: none;                 /* Ziehen auf der Fläche soll nicht die Seite scrollen */
+}
+.le-rasterpunkt { fill: #A9A9A9; }
+
+.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 3px #C62828; }
+
+.le-status.le-status-fehler { color: #B00020; font-weight: 700; }
+.le-status.le-status-hinweis { color: #7A4A00; font-weight: 700; }
+.le-status {
+  min-height: 1.9em;
+  padding: 4px 10px;
+  border-top: 1px solid #B5B5B5;
+  font-size: 12px;
+  color: #444;
+}
+.le-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
+
+/* --- Zeichnung --- */
+.le-wurzel svg text { font-family: inherit; fill: #111; pointer-events: none; user-select: none; }
+.le-koerper { fill: var(--le-gelb); stroke: var(--le-rand); stroke-width: 1.5; }
+/* Simulation: Ein Teil, dessen Ausgangssignal 1 ist, bekommt nur einen roten Rahmen (Füllung bleibt gelb). */
+.le-rot > .le-koerper, .le-rot .le-figur > .le-koerper { stroke: var(--le-sig1); stroke-width: 3.5; }
+.le-symbol { font-size: 18px; font-weight: 700; text-anchor: middle; }
+.le-symbol-or, .le-symbol-nor, .le-symbol-xor, .le-symbol-rs { font-size: 15px; }
+.le-pinname { font-size: 10px; font-weight: 700; }
+.le-nummer { font-size: 10px; text-anchor: middle; fill: #444; }
+.le-buchstabe { font-size: 18px; font-weight: 700; text-anchor: middle; }
+.le-kopf { font-size: 11px; font-weight: 700; }
+.le-bez { font-size: 11px; }
+.le-art { font-size: 10px; fill: #666; }
+.le-negation { fill: #fff; stroke: var(--le-rand); stroke-width: 1.5; }
+/* Selbst gesetzte Negation: ausgefüllt; die eingebauten Kreise von NOT, NAND und NOR bleiben hohl wie in LOGO. */
+.le-negation-voll { fill: var(--le-rand); }
+
+.le-stub, .le-leitung { fill: none; stroke: #000; stroke-width: 1.4; stroke-linejoin: miter; }
+.le-sig0 { stroke: var(--le-sig0); }
+.le-sig1 { stroke: var(--le-sig1); }
+.le-simulation .le-stub, .le-simulation .le-leitung { stroke-width: 1.8; }
+.le-punkt { fill: #000; stroke: none; }
+.le-punkt.le-sig0 { fill: var(--le-sig0); }
+.le-punkt.le-sig1 { fill: var(--le-sig1); }
+
+/* Die Breite der Trefferfläche setzt editor.js je Zoomstufe (mindestens 12 Bildschirmpixel). */
+.le-treffer { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer; }
+.le-leitung.le-gewaehlt { stroke: var(--le-auswahl); stroke-width: 3; }
+
+/* Den Mauszeiger auf der Fläche setzt editor.js je nach Ziel (Pin, Baustein); in der Simulation gilt: */
+.le-simulation .le-eingang { cursor: pointer; }
+.le-markierung { fill: rgba(245, 158, 11, .20); stroke: var(--le-markiert); stroke-width: 3; }
+.le-markierung-stark { fill: rgba(230, 81, 0, .22); stroke: var(--le-markiert-stark); stroke-width: 5; filter: drop-shadow(0 0 4px rgba(230, 81, 0, .8)); }
+.le-halo { fill: none; stroke: var(--le-auswahl); stroke-width: 2; stroke-dasharray: 4 3; }
+
+/* Hervorhebung des Pins unter der Maus; die Trefferfläche selbst ist unsichtbar (Geometrie in editor.js). */
+.le-pinmarke { fill: rgba(25, 118, 210, .22); stroke: var(--le-auswahl); stroke-width: 1.2; pointer-events: none; }
+.le-vorschau { fill: none; stroke: var(--le-auswahl); stroke-width: 1.6; stroke-dasharray: 5 3; pointer-events: none; }
+.le-vorschau-loeschen { stroke: var(--le-sig1); }          /* Loslassen ins Leere löscht die Verbindung */
+.le-rahmen { fill: rgba(25, 118, 210, .12); stroke: var(--le-auswahl); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.le-ziel { fill: rgba(25, 118, 210, .25); stroke: var(--le-auswahl); stroke-width: 1.5; pointer-events: none; }
+
+/* Kontaktsymbol im Eingang: zeigt die Betätigung nur durch die Stellung (Hebel, Stößel), nicht durch Farbe */
+.le-kontakt line { stroke: #222; stroke-width: 2; fill: none; stroke-linecap: round; }
+.le-kontakt .le-hebel { stroke-width: 2.6; }
+.le-pol, .le-knauf { fill: #222; }
+
+
+/* --- Rückmeldung (rechts, schmälert die Fläche) --- */
+.le-feedback { position: relative; flex: 0 0 310px; background: #FAFAFA; border-left: 1px solid #B5B5B5; }
+.le-feedback.le-zu { flex-basis: 32px; }
+.le-fb-innen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+.le-fb-kopf { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; background: #E3E3E3; border-bottom: 1px solid #B5B5B5; font-weight: 700; }
+.le-fb-zu { width: 24px; height: 24px; padding: 0; border: 1px solid #9A9A9A; border-radius: 3px; background: #fff; font: inherit; line-height: 1; cursor: pointer; }
+.le-fb-zu:hover { border-color: var(--le-auswahl); background: #DCEBFA; }
+.le-fb-inhalt { flex: 1; min-height: 0; padding: 8px; overflow-y: auto; }
+.le-feedback.le-zu .le-fb-titel, .le-feedback.le-zu .le-fb-inhalt { display: none; }
+.le-feedback.le-zu .le-fb-kopf { flex-direction: column; flex: 1; justify-content: flex-start; gap: 8px; padding: 6px 3px; border-bottom: 0; background: transparent; }
+.le-fb-schwingt { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid #E65100; border-radius: 4px; background: #FFF1E0; color: #5A2600; }
+.le-fb-schwingt-kopf { font-size: 15px; color: #B23C00; }
+.le-fb-ablauf { align-self: flex-start; padding: 4px 10px; border: 1px solid #B23C00; border-radius: 3px; background: #fff; color: #B23C00; font: inherit; font-weight: 700; cursor: pointer; }
+.le-fb-ablauf:hover:not(:disabled) { background: #FFE0C2; }
+.le-fb-ablauf:disabled { opacity: .5; cursor: default; }
+.le-schwingmarke { fill: rgba(230, 81, 0, .08); stroke: #E65100; stroke-width: 3; stroke-dasharray: 7 4; pointer-events: none; }
+.le-schwingtext { fill: #B23C00; font-size: 12px; font-weight: 700; pointer-events: none; }
+.le-fb-veraltet { margin-bottom: 8px; padding: 6px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF1D0; color: #6B4200; font-weight: 700; }
+.le-fb-fehler { padding: 6px 8px; border: 1px solid #C62828; border-radius: 3px; background: #FFE9E9; color: #8E0000; }
+.le-fb-summe { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #D5D5D5; }
+.le-fb-punkte { font-size: 16px; font-weight: 700; }
+.le-fb-liste { margin: 0; padding: 0; list-style: none; }
+.le-fb-liste li + li { margin-top: 4px; }
+.le-fb-zeile {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid #D5D5D5;
+  border-radius: 3px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+button.le-fb-zeile { cursor: pointer; }
+button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
+.le-fb-zeile.le-fb-aktiv { border-color: #C62828; background: #FFE9E9; box-shadow: 0 0 0 1px #C62828; }
+.le-fb-zeile.le-fb-alt { opacity: .55; }
+.le-fb-zeichen { flex: 0 0 1.2em; font-weight: 700; font-size: 16px; line-height: 1.2; text-align: center; }
+.le-fb-ok .le-fb-zeichen { color: #2E7D32; }
+.le-fb-falsch .le-fb-zeichen { color: #C62828; }
+.le-fb-offen .le-fb-zeichen { color: #757575; }
+.le-fb-zeilentext { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.le-fb-text { flex: 1 1 100%; }
+.le-fb-grund { flex: 1 1 100%; font-size: 12px; color: #555; }
+.le-fb-grundlink { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; color: #0D47A1; text-decoration: underline; cursor: pointer; }
+.le-fb-grundlink:hover { color: #1976D2; }
+.le-fb-blitz .le-fb-zeile { box-shadow: 0 0 0 3px var(--le-markiert); background: #FFF3D6; }
+.le-fb-pkt { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* --- Kontextmenü --- */
+.le-menue {
+  position: absolute;
+  z-index: 40;
+  min-width: 150px;
+  padding: 3px;
+  border: 1px solid #8A8A8A;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .3);
+  outline: none;
+}
+.le-menue-eintrag { display: block; width: 100%; padding: 6px 12px; border: 0; border-radius: 3px; background: transparent; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.le-menue-eintrag:hover, .le-menue-eintrag:focus { background: #DCEBFA; outline: none; }
+
+/* --- Fenster (Eigenschaften, Hilfe) --- */
+.le-dialog-huelle {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px 16px;
+  background: rgba(0, 0, 0, .38);
+  overflow: auto;
+}
+.le-dialog { width: 380px; max-width: 100%; border: 1px solid #6E6E6E; border-radius: 6px; background: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); outline: none; }
+.le-dialog-breit { width: 560px; }
+.le-dialog-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #D0D0D0; background: #F1F1F1; border-radius: 6px 6px 0 0; }
+.le-dialog-titel { margin: 0; font-size: 16px; }
+.le-dialog-zu { width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; font-size: 22px; line-height: 1; color: inherit; cursor: pointer; }
+.le-dialog-zu:hover { border-color: #9A9A9A; background: #fff; }
+.le-dialog-inhalt, .le-form { padding: 12px 14px 14px; }
+.le-hilfe-kurz { margin: 0 0 10px; }
+.le-hilfe-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.le-hilfe-tabelle th, .le-hilfe-tabelle td { padding: 4px 8px; border: 1px solid #C8CCD2; text-align: left; vertical-align: top; }
+.le-hilfe-tabelle th { background: #EEF0F2; }
+.le-hilfe-unter { margin: 12px 0 6px; font-size: 14px; }
+.le-zd-rahmen { overflow-x: auto; padding: 4px; border: 1px solid #C8CCD2; background: #FAFAFA; }
+.le-zeitdiagramm { display: block; }
+.le-zd-raster { stroke: #D8D8D8; stroke-width: 1; stroke-dasharray: 2 3; }
+.le-zd-grund { stroke: #E6E6E6; stroke-width: 1; }
+.le-zd-linie { fill: none; stroke: var(--le-sig0); stroke-width: 2; stroke-linejoin: miter; }
+.le-zd-name { font-size: 13px; font-weight: 700; }
+.le-zd-marke { font-size: 10px; fill: #777; }
+.le-hilfe-zd-text { margin: 8px 0 0; font-size: 13px; color: #333; }
+.le-formzeile { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.le-formzeile label { flex: 0 0 110px; font-weight: 600; }
+.le-feld { flex: 1; min-width: 0; padding: 4px 6px; font: inherit; border: 1px solid #9A9A9A; border-radius: 3px; background: #fff; }
+.le-form-hinweis { margin: 0 0 12px; font-size: 12px; color: #555; }
+.le-form-knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
+.le-radiogruppe { margin: 0 0 10px; padding: 0; border: 0; }
+.le-radio-titel { padding: 0; margin-bottom: 4px; font-weight: 600; }
+.le-radio { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 3px; cursor: pointer; }
+.le-radio:hover { background: #DCEBFA; }
+.le-radio input { margin: 0; cursor: pointer; }
+
+/* --- Erstellmodus: Lehrkraft baut Ausgangsstellung und Musterlösung ---
+   Die beiden Seiten haben je eine eigene Farbe (Band, Rahmen der Fläche, Knopf), beide ohne das Grün der
+   Musterlösung im Schülermodus. */
+.le-erstellen { --le-e-ausgang: #283593; --le-e-muster: #7B1FA2; }
+.le-erstellkopf { padding: 5px 10px 4px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
+.le-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }
+.le-ek-pruef { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 4px; white-space: nowrap; }
+.le-ek-pruef label { font-size: 12px; font-weight: 600; color: #444; }
+.le-ek-textzeile .le-ek-mehr { padding: 2px 8px; font-size: 12px; }
+.le-ek-feld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.le-ek-feld label { font-size: 12px; font-weight: 600; color: #444; }
+.le-ek-feld .le-feld { flex: none; }
+.le-ek-breit { flex: 1 1 200px; }
+.le-ek-text { resize: vertical; min-height: 2.6em; }
+.le-ek-knoepfe { align-items: center; margin-bottom: 0; }
+.le-ek-beispiel { flex: 0 1 200px; }
+.le-ek-stand { padding: 2px 10px; border-radius: 10px; background: #FFF1D0; color: #6B4200; font-size: 12px; font-weight: 700; }
+.le-ek-meldung { margin-top: 2px; padding: 5px 9px; border: 1px solid #9DB8E0; border-radius: 3px; background: #E8F1FB; color: #0D3B73; }
+.le-ek-meldung.le-ek-fehler { border-color: #C62828; background: #FFE9E9; color: #8E0000; }
+.le-ek-hinweise { margin: 0 0 12px; padding-left: 20px; }
+.le-ek-hinweise li + li { margin-top: 4px; }
+.le-frage-text { margin: 0 0 10px; }
+
+.le-seitenwahl-titel { margin-right: 2px; font-size: 12px; font-weight: 600; color: #444; }
+.le-knopf-seite.le-aktiv { color: #fff; font-weight: 700; border-color: transparent; }
+.le-knopf-seite-ausgang.le-aktiv, .le-knopf-seite-ausgang.le-aktiv:hover:not(:disabled) { background: var(--le-e-ausgang); border-color: transparent; }
+.le-knopf-seite-muster.le-aktiv, .le-knopf-seite-muster.le-aktiv:hover:not(:disabled) { background: var(--le-e-muster); border-color: transparent; }
+
+.le-erstellband { background: #E3E6F7; border-bottom-color: var(--le-e-ausgang); color: #1A237E; }
+.le-erstellband.le-erstellband-muster { background: #F3E1F7; border-bottom-color: var(--le-e-muster); color: #4A148C; }
+.le-erstellband .le-seitenband-text { font-weight: 400; }
+.le-erstellband .le-knopf { margin-left: 0; }
+.le-erstellen.le-seite-ausgang .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang); }
+.le-erstellen.le-seite-muster .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster); }
+.le-erstellen.le-seite-ausgang.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang), inset 0 0 0 7px #C62828; }
+.le-erstellen.le-seite-muster.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster), inset 0 0 0 7px #C62828; }
+
+
+/* --- Füllen: Der Editor nimmt die Höhe seines Behälters (STACK-Frage, heruntergeladene Seite) --- */
+.le-fuellen { height: 100%; min-height: 0; }
+.le-fuellen .le-haupt { flex: 1 1 auto; min-height: 0; }
+.le-fuellen .le-flaeche { height: auto; min-height: 0; }
+
+/* --- Lesemodus: nach der Abgabe und bei der Musterlösung im Feedback. Keine Bausteinleiste, nichts zum Ändern. --- */
+.le-lesenband { background: #ECEFF1; border-bottom: 2px solid #607D8B; color: #263238; padding: 5px 10px; }
+.le-lesen .le-bausteine, .le-lesen .le-nur-bearbeiten, .le-lesen .le-knopf-pruefen { display: none; }
+.le-lesen .le-flaeche .le-svg { cursor: grab; }
+.le-lesen.le-simulation .le-flaeche .le-svg { cursor: default; }
+
+/* --- Export: Herunterladen, Laden, Als Text --- */
+.le-stand-text { display: block; width: 100%; margin: 0 0 6px; font: 12px/1.3 Consolas, "Courier New", monospace; resize: vertical; }
+.le-stand-abstand { margin-top: 10px; }
+
+/* ===================== Teil 2: Testseiten ===================== */
+
+.seite {
+  margin: 0;
+  padding: 0 0 40px;
+  background: #E9EBEE;
+  font: 14px/1.45 "Segoe UI", Arial, sans-serif;
+  color: #1B1B1B;
+}
+.seite-breite { max-width: 1400px; margin: 0 auto; padding: 0 12px; }
+.seite-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.seite-kopf h1 { margin: 0 8px 0 0; font-size: 18px; }
+.seite-kopf label { display: flex; align-items: center; gap: 6px; }
+.seite-kopf select, .seite-kopf button { font: inherit; padding: 4px 10px; }
+.seite-schalter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 10px;
+  border: 1px dashed #8A8F98;
+  border-radius: 4px;
+  background: #F4F5F7;
+}
+.seite-schalter-titel { font-size: 12px; font-weight: 600; color: #555; }
+.seite-fehler { color: #B00020; font-weight: 600; }
+.seite-kopf a { color: #0D47A1; }
+.seite-erklaerung { margin: 0 0 10px; padding: 8px 14px; border: 1px solid #C8CCD2; border-radius: 4px; background: #fff; }
+.seite-erklaerung p { margin: 0; }
+.seite-erklaerung p + p { margin-top: 4px; }
+.seite-aufgabe {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid #C8CCD2;
+  border-radius: 4px;
+  background: #fff;
+}
+.seite-aufgabe h2 { margin: 0 0 4px; font-size: 16px; }
+.seite-aufgabe p { margin: 0; }
+.seite-entwickler {
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid #C8CCD2;
+  border-radius: 4px;
+  background: #fff;
+}
+.seite-entwickler summary { cursor: pointer; font-weight: 600; }
+.seite-entwickler label { display: block; margin-top: 10px; font-weight: 600; }
+.seite-entwickler textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: 12px/1.4 Consolas, "Courier New", monospace;
+  background: #F6F7F8;
+  border: 1px solid #C8CCD2;
+}
+
+/* Erstellmodus ohne Anforderungen: Hinweis statt „Lösung prüfen“ */
+.le-hinweis-pruefen { font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }

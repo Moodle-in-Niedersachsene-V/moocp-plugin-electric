@@ -23,7 +23,7 @@
     <details class="seite-erklaerung">
       <summary>So geht es (Ein- und Ausgänge, Fertigstellen)</summary>
       <p>Hier baust du Ausgangsstellung und Musterlösung einer Aufgabe selbst. Die Ein- und Ausgänge legst du dabei fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten); sie gelten für die ganze Aufgabe.</p>
-      <p>„Fertig – an die KI geben“ schickt deinen Entwurf an die KI; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI, nicht du.</p>
+      <p>„Fertig – an die KI geben“ (Menü „Datei“, Strg+S) schickt deinen Entwurf an die KI; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI, nicht du.</p>
     </details>
 
     <div id="editor"></div>
@@ -37,7 +37,7 @@
     // Erstellmodus starten. Der Entwurf kommt vom Plugin (api/entwurf), der fertige Stand geht dorthin zurück
     // (api/fertig), ebenso der Abbruch (api/abbrechen). Die Adresse trägt den Schlüssel des Plugins im Pfad
     // (/<Schlüssel>/logik/editor/erstellen.html); relative Adressen übernehmen ihn.
-    // Neu und Laden startet der Editor selbst neu; window.logoEditor zeigt immer auf den aktuellen Editor.
+    // Neu und Öffnen startet der Editor selbst neu; window.logoEditor zeigt immer auf den aktuellen Editor.
     (function () {
       'use strict';
       const fehler = document.getElementById('fehler');

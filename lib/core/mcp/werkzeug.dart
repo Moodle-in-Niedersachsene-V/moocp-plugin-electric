@@ -1,5 +1,7 @@
 import 'package:mcp_dart/mcp_dart.dart';
 
+import 'app_zugang.dart';
+
 /// Höchstlänge eines Werkzeugnamens: Mit `mcp__<Profil>__` davor bleibt der
 /// Name, den ein KI-Werkzeug sieht, in den 64 Zeichen, die Claude Code zulässt.
 const werkzeugnameHoechstens = 40;
@@ -60,6 +62,8 @@ final class Werkzeugaufruf {
     required this.argumente,
     required this.profil,
     required this.appAdresse,
+    this.appZugang,
+    this.abbruch,
   });
 
   /// Die Parameter, wie die KI sie geschickt hat, gegen das Schema des
@@ -73,6 +77,15 @@ final class Werkzeugaufruf {
   /// Die Adresse der App für Plugins aus dem `initialize` dieser Sitzung
   /// (`appAdresse`), `null`, wenn moocp keine genannt hat.
   final Uri? appAdresse;
+
+  /// Der Weg zur Adresse der App für diesen Aufruf (Schlüssel und Token des
+  /// Aufrufs eingeschlossen), `null`, wenn moocp keine Adresse oder kein Token
+  /// des Aufrufs mitgegeben hat.
+  final AppZugang? appZugang;
+
+  /// Endet, sobald die KI diesen Aufruf abbricht; `null`, wenn es keine
+  /// Verbindung dazu gibt. Wer lange wartet (der Editor), hört darauf.
+  final Future<void>? abbruch;
 }
 
 /// Ein Werkzeug des Plugins. Der Name beginnt mit dem Kurznamen aus

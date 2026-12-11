@@ -1,0 +1,44 @@
+Fremder Code im Plugin moocp-plugin-electric
+============================================
+
+Das Plugin selbst steht unter der MIT-Lizenz, siehe Datei LICENSE.md im Quelltext: Copyright (c) 2026 Tobias Steinmann.
+Enthalten ist darüber hinaus folgender fremder Code. Keiner davon steht unter einer Copyleft-Lizenz.
+
+QuickJS-ng (MIT)
+----------------
+Die JavaScript-Maschine, die den Prüfkern ausführt, ist im Programm eingebaut (bin\elektro.exe und lib\quickjs_wrapper.dll). Quelltext: https://github.com/quickjs-ng/quickjs
+
+The MIT License (MIT)
+ 
+Copyright (c) 2017-2026 Fabrice Bellard
+Copyright (c) 2017-2024 Charlie Gordon
+Copyright (c) 2023-2026 Ben Noordhuis
+Copyright (c) 2023-2026 Saúl Ibarra Corretgé
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Dart-Laufzeit (BSD-3-Clause)
+----------------------------
+Das Programm ist mit dem Dart SDK übersetzt und enthält dessen Laufzeit. Copyright 2012, the Dart project authors. Lizenztext: https://github.com/dart-lang/sdk/blob/main/LICENSE
+
+Dart-Pakete
+-----------
+Unter der BSD-3-Clause-Lizenz der Dart-Projektautoren (Copyright the Dart project authors): ffi, logging, path, hooks, code_assets, native_toolchain_c und deren Hilfspakete (collection, crypto, meta, async, file, glob, http, http_parser, typed_data, web, stack_trace und weitere aus pubspec.lock).
+Unter der MIT-Lizenz: mcp_dart (https://pub.dev/packages/mcp_dart) und yaml.
+Die vollständigen Lizenztexte stehen im Paketordner jedes Pakets (LICENSE) und auf https://pub.dev.

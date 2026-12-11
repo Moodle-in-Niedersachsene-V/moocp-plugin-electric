@@ -2,12 +2,16 @@ import 'package:mcp_dart/mcp_dart.dart' show JsonObject;
 
 import 'core/mcp/werkzeug.dart';
 import 'elektro.dart';
+import 'features/logik/mcp/logik_werkzeuge.dart';
 
 /// Die Werkzeuge des ausgelieferten Plugins: hier führt sich zusammen, was die
 /// Funktionen unter `lib/features/<name>/mcp/` mitbringen, und die Probe
 /// `elektro_info`, die zu keiner Funktion gehört. Der MCP-Server in
 /// `lib/core/mcp/` kennt die Funktionen nicht.
-List<Werkzeug> ausgelieferteWerkzeuge() => [elektroInfo];
+List<Werkzeug> ausgelieferteWerkzeuge() => [
+  elektroInfo,
+  ...LogikWerkzeuge().alle,
+];
 
 /// Die Probe, dass moocp das Plugin erreicht: nennt Namen und Version.
 final elektroInfo = Werkzeug(

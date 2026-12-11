@@ -62,16 +62,17 @@ if [[ ${#BUNDLES[@]} -ne 1 || ! -d "${BUNDLES[0]}" ]]; then
 fi
 BUNDLE="${BUNDLES[0]}"
 
-# Ersetzt wird, was der Ausgabeordner jetzt enthält, plus plugin.json, web/
-# und skills/; alles andere im Ziel bleibt stehen.
+# Ersetzt wird, was der Ausgabeordner jetzt enthält, plus plugin.json, web/,
+# skills/, LICENSE.md und LIZENZEN.txt; alles andere im Ziel bleibt stehen.
 for eintrag in "$BUNDLE"/*; do
   NAME="$(basename "$eintrag")"
   rm -rf "${ZIEL:?}/${NAME:?}"
   cp -R "$eintrag" "$ZIEL/"
 done
-rm -rf "${ZIEL:?}/plugin.json" "${ZIEL:?}/web" "${ZIEL:?}/skills"
+rm -rf "${ZIEL:?}/plugin.json" "${ZIEL:?}/web" "${ZIEL:?}/skills" "${ZIEL:?}/LICENSE.md" "${ZIEL:?}/LIZENZEN.txt"
 cp "$ORDNER/plugin.json" "$ZIEL/plugin.json"
 cp -R "$ORDNER/web" "$ZIEL/web"
+cp "$ORDNER/LICENSE.md" "$ORDNER/LIZENZEN.txt" "$ZIEL/"
 if [[ -d "$ORDNER/skills" ]]; then
   cp -R "$ORDNER/skills" "$ZIEL/skills"
 fi

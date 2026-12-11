@@ -6,6 +6,6 @@
   "programm": "bin/elektro.exe",
   "herkunft": "moocp-plugin-electric von Tobias Steinmann",
   "updateQuellen": [],
-  "skills": ["logikaufgabe"],
+  "skills": ["elektro-logikaufgabe"],
   "entwicklungsPort": 47902
 }

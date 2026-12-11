@@ -51,7 +51,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 ### L6 Anzeige-Schalter
 
-Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export als HTML-Datei und Laden, **Zwischenablage** (Stand als Text kopieren und einfügen).
+Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern als HTML-Datei und Öffnen), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export).
 
 ### L7 Beratung
 

@@ -75,16 +75,18 @@ final class TestVerbindung {
 
   Future<List<Tool>> werkzeuge() async => (await _client.listTools()).tools;
 
-  /// Ruft [name] auf, mit dem Instanzprofil [profil] in `_meta`.
+  /// Ruft [name] auf, mit dem Instanzprofil [profil] in `_meta`, dazu die
+  /// Einträge [meta] (etwa das Token des Aufrufs, `moocp/aufruf`).
   Future<CallToolResult> aufrufen(
     String name, {
     Map<String, Object?> argumente = const {},
     String profil = 'moodle',
+    Map<String, Object?> meta = const {},
   }) => _client.request<CallToolResult>(
     JsonRpcCallToolRequest(
       id: -1,
       params: CallToolRequest(name: name, arguments: argumente).toJson(),
-      meta: {'moocp/profil': profil},
+      meta: {'moocp/profil': profil, ...meta},
     ),
     CallToolResult.fromJson,
     RequestOptions(timeout: const Duration(seconds: 10)),

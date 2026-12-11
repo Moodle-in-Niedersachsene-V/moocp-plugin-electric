@@ -1,0 +1,35 @@
+# Erzeugen und einspielen
+
+Gilt nach dem Ja der Lehrkraft zu den Anforderungen und nach „in Ordnung“ von `elektro_logik_pruefen`. Wie immer bei moocp steht vor dem Schreiben ein Plan mit Ja (Skill `moodle`, `moodle-fragen`); in den Plan gehören Einsatzort, Name, die Schalter, Punkte und was die Lehrkraft in der Freigabe sieht.
+
+Die Werkzeuge schreiben Dateien nur in den Arbeitsordner von moocp, in dem sie auch lesen; Pfade außerhalb weisen sie ab.
+
+## Test (STACK-Frage)
+
+1. **Vorlage:** Für eine neue Frage baut `stack_xml` einmal je Sitzung eine kleine STACK-Frage mit einem Testfall und der STACK-Version der Instanz (Anleitung im Skill `moodle-fragen`, `references/stack.md`). Für eine neue Version einer bestehenden Frage ist die Vorlage die XML, die `frage_lesen` oder `fragen_lesen` von ihr gelesen hat: Daraus kommen STACK-Version, Kennung und Sachnummer. Ihr Pfad ist der Parameter `vorlage`; ihr übriger Inhalt geht nicht in die Frage.
+2. `elektro_logik_frage(aufgabe, vorlage, aufgabentext?)` schreibt die XML in den Ordner des Plugins im Arbeitsordner. Der `aufgabentext` ist HTML über dem Editor, meist mit der Zuordnungsliste der Ein- und Ausgänge (Regeln für HTML: Skill `moodle`, `references/html.md`); ohne ihn steht der `aufgabentext` der Logikaufgabe dort. Die Antwort nennt Pfad, Sachnummer, Punkte und Testfälle (Musterlösung, leere Abgabe, jede Gegenprobe).
+3. **Einspielen:** eine neue Frage mit `fragen_importieren(sammlung, kategorie, datei)`; eine bestehende als neue Version mit `fragen_version_importieren` (Verlauf, Sachnummer und Plätze in Tests bleiben; Einzelheiten und Fehlerfälle im Skill `moodle-fragen`). Die Antwort von `elektro_logik_frage` sagt, welcher der beiden Wege gilt. Eine neue Frage bekommt ihre Sachnummer aus dem Titel der Logikaufgabe.
+4. **Nachweis:** Alle Testfälle bestehen; `stack_testen` auf der neuen Version. Eine STACK-Frage ohne bestandene Testfälle wird nicht ausgeliefert. Weist ein Schutzdienst der Instanz das Formular ab, gibt es die Frage nur per Import; Änderungen laufen deshalb immer über eine neue Version.
+5. **In den Test:** die Frage kommt wie jede Frage in einen Test (`aktivitaet_anlegen`, `test_aendern`; Skill `moodle-fragen`).
+
+Was Lernende im Browser bekommen: den Editor und, je nach Schalter, „Lösung prüfen“ und die Musterlösung. Anforderungen und Prüfkern fehlen im Quelltext der Seite, solange `feedback` aus ist; die Musterlösung, solange `musterloesung` aus ist; Gegenproben bekommen Lernende nie. Nach der Abgabe ist die Schaltung schreibgeschützt, das Simulieren geht weiter. Die Musterlösung steht zusätzlich im allgemeinen Feedback der Frage; wann Moodle sie zeigt, regeln die Überprüfungsoptionen des Tests (Entscheidung 3 im Skill).
+
+### Testeinstellungen
+
+Einstellungen setzt die Lehrkraft mit dir über `einstellungen.json` des Tests (Skill `moodle-fragen`, `references/tests.md`, „Testeinstellungen“); die Beschriftungen stehen dort, wie Moodle sie zeigt.
+
+- **Dauerhaftes Üben** (der Stand bleibt, die Lernenden kommen wieder): erlaubte Versuche **unbegrenzt**, „Jeder Versuch baut auf dem letzten auf“ **ja**, soll der Test zählen, Bewertungsmethode **Bester Versuch**. Ohne den mittleren Punkt beginnt jeder Versuch leer; ohne unbegrenzte Versuche ist der Stand irgendwann verbraucht.
+- **Prüfung**: ein Versuch, Zeitfenster und Browsersicherheit nach den Regeln von `moodle-fragen`; die vier Schalter nach Vorschlag aus. Sag dazu: Wer früh fertig ist, soll die Musterlösung nicht sehen, bis alle abgegeben haben (Überprüfungsoptionen „erst nach Testende“).
+
+## Element (Textseite, Textfeld, Aufgabe)
+
+1. `elektro_logik_element(aufgabe, ordner?)` schreibt die HTML-Datei in `dateien/` des Ordners `ordner` (er muss im Arbeitsordner liegen) und gibt den `<iframe>`-Ausschnitt zurück. Den Ordner bringst du so mit:
+   - *bestehende Seite ändern*: der Ordner, den moocp beim Lesen angelegt hat (`aktivitaet_lesen`, `abschnitt_lesen`),
+   - *neue Aktivität*: ein Ordner, den du für `aktivitaet_anlegen` vorbereitet hast (Textseite `page.html`, sonst `introeditor.html`).
+   Ohne `ordner` liegt die Datei im eigenen Ordner des Plugins; dann nennst du moocp diesen Ordner als Ordner mit `dateien/`.
+2. Den **Ausschnitt** nimmst du **unverändert** in den Text der Seite, mit einem Satz davor, der sagt, was man damit tut („Baue die Steuerung nach der Beschreibung und probiere sie mit Simulation aus.“). Rahmen und Datei folgen den Regeln von moocp für Elemente (Skill `moodle`, `references/elemente.md`); die Datei setzt keine eigene Policy, das tut moocp beim Schreiben.
+3. **Einspielen** mit `aktivitaet_anlegen` oder `aendern`; die Datei wandert mit dem Ordner. Eine Datei gleichen Namens wird ersetzt. Ändert sich der Titel, ändert sich der Dateiname: Die alte Datei bleibt dann liegen, und der Verweis im Text muss auf die neue zeigen.
+4. **Sag der Lehrkraft**, was Lernende sehen können: Die Datei lässt sich laden, auch Musterlösung und Anforderungen stehen darin, selbst bei ausgeschaltetem Knopf. Für Übungen ist das hingenommen; für Bewertungen gilt der Test.
+5. **Ansehen:** Auf einer Textseite nimmst du vor dem Sichtbarschalten ein `bildschirmfoto`; es zeigt den Ausgangszustand, nicht die Bedienung. Für ein Textfeld oder eine Beschreibung gibt es kein Bildschirmfoto; die Lehrkraft sieht nach, und du sagst ihr, worauf: bauen, simulieren, Feedback, Zwischenablage.
+
+Was im Element geht, bestimmen die Schalter. „Speichern“ als Datei gibt es im Moodle-Rahmen nie; zum Sichern dient die Zwischenablage, „Öffnen …“ geht. Ein Element merkt sich nichts und lädt nichts nach. In einer **Aufgabe** gibt das Plugin den Stand nicht ab: Klär mit der Lehrkraft, was Lernende abgeben (die Datei oder den kopierten Text als Online-Text), und schreib es in den Text der Aktivität.

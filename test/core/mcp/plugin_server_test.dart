@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/mcp/app_zugang.dart';
 import 'package:elektro/core/mcp/plugin_server.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:mcp_dart/mcp_dart.dart';
@@ -258,6 +259,28 @@ void main() {
       await verbindung.aufrufen('elektro_probe');
       expect(gesehen?.appAdresse, isNull);
     });
+
+    test(
+      'der Zugang zur App gibt es nur mit Adresse und Token des Aufrufs',
+      () async {
+        final gesehen = <Werkzeugaufruf>[];
+        final server = await _starten([
+          _werkzeug('elektro_probe', (aufruf) async {
+            gesehen.add(aufruf);
+            return const Antwort.text('');
+          }),
+        ]);
+        final verbindung = await TestVerbindung.verbinden(server.port);
+        addTearDown(verbindung.schliessen);
+        await verbindung.aufrufen('elektro_probe');
+        await verbindung.aufrufen(
+          'elektro_probe',
+          meta: {'moocp/aufruf': 'token-1'},
+        );
+        expect(gesehen[0].appZugang, isNull);
+        expect(gesehen[1].appZugang, isA<HttpAppZugang>());
+      },
+    );
 
     test('ein Werkzeugfehler kommt als isError an', () async {
       final server = await _starten([

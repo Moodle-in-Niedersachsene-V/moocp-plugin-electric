@@ -13,7 +13,7 @@
  *
  * Schnittstelle:
  *   const editor = LogoEditor.starte(container, aufgabe, { beiAenderung(editor, seite) { … } });
- *   editor.schaltung()  Schaltungsformat (README, Abschnitt 3) der eigenen Lösung mit Positionen: bloecke[{id, typ, …, x, y}]
+ *   editor.schaltung()  Schaltungsformat (skills/logikaufgabe/references/format.md) der eigenen Lösung mit Positionen: bloecke[{id, typ, …, x, y}]
  *                       in Anlegereihenfolge, Bausteine mit ein, neg_ein?, neg_aus?, Eingangsbausteine {id:'E1', typ:'I',
  *                       eingang:'I1'}, Ausgänge {id:'Q1', typ:'Q', ein:[quelle]}; dazu einstellungen {I3: {name, art},
  *                       Q1: {name}} (nur Abweichungen von der Aufgabe, nur wenn es welche gibt)
@@ -40,14 +40,19 @@
  *   lesenHinweis        Text des Bandes oben im Lesemodus (Vorgabe: „Abgegeben – nur Ansicht und Simulation“)
  *   stand               Schaltung, mit der die eigene Lösung beginnt (statt der Ausgangsstellung)
  *   fuellen             true: der Editor füllt die Höhe seines Behälters (sonst 62 % der Fensterhöhe)
- *   dateiErzeugen       Funktion (stand) → { name, text, mime } für „Herunterladen“ (nur mit anzeige.export); fehlt sie,
- *                       lädt der Editor den Stand als JSON herunter; null: der Knopf ist gesperrt (mit dateiHinweis als Grund)
+ *   dateiErzeugen       Funktion (stand) → { name, text, mime } für „Speichern“ im Menü „Datei“ (nur mit anzeige.export); fehlt
+ *                       sie, lädt der Editor den Stand als JSON herunter; null: Speichern geht hier nicht, der Menüpunkt fehlt
  *   beiDownload         Funktion ({ ok, fehler }) nach jedem Download-Versuch (Diagnose)
- *   beiFertig           nur Erstellmodus: Funktion (entwurf) → Promise. Mit ihr heißt der Knopf „Fertig – an die KI geben“
- *                       und gibt den Entwurf (Aufbau: Entwurf.exportiere) an die Funktion statt in den Download-Ordner;
+ *   beiFertig           nur Erstellmodus: Funktion (entwurf) → Promise. Mit ihr heißt der Menüpunkt „Fertig – an die KI geben“
+ *                       (statt „Speichern“) und gibt den Entwurf (Aufbau: Entwurf.exportiere) an die Funktion statt in den Download-Ordner;
  *                       lehnt das Promise ab, bleibt der Entwurf stehen und der Fehler erscheint in der Meldung
  *   beiAbbruch          nur Erstellmodus: Funktion () → Promise. Mit ihr gibt es einen Knopf „Abbrechen“ (fragt bei
  *                       Änderungen vorher nach)
+ *
+ * Werkzeugleiste: links das Menü „Datei“, dann feste Gruppen (Bearbeiten, Ansicht, im Erstellmodus Seitenwahl,
+ * Prüfen), rechts die Simulation. Das Menü hat im Lösungsmodus „Öffnen …“ und „Speichern“ (anzeige.export), „In
+ * Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (anzeige.zwischenablage); im Erstellmodus Neu, Öffnen …,
+ * Beispiel öffnen und Speichern. Ohne Einträge gibt es kein Menü.
  *
  * Bedienung (Bearbeitungsmodus): Bausteine, Eingänge und Ausgänge aus der Leiste ziehen; Leitung vom Ausgang
  * zum Eingang ziehen (oder umgekehrt); ein Leitungsende an einem belegten Eingang aufnehmen und umhängen oder
@@ -901,7 +906,7 @@
 
     // ---------------- Schaltungsformat und Antwort ----------------
     /**
-     * Schaltungsformat (README, Abschnitt 3) mit Positionen. Alle Knoten stehen in Anlegereihenfolge in
+     * Schaltungsformat (skills/logikaufgabe/references/format.md) mit Positionen. Alle Knoten stehen in Anlegereihenfolge in
      * `bloecke`; `einstellungen` {I3: {name, art}, Q1: {name}} nur, wenn es Abweichungen gibt.
      */
     schaltung() {
@@ -1253,8 +1258,8 @@
   }
 
   /**
-   * Ein Entwurf der Lehrkraft (reine Logik, ohne DOM): Titel, Aufgabentext, die drei Schalter für die Schüler
-   * (Feedback, Musterlösung, Export; true oder false, Vorgabe false), Definitionen der Ein- und Ausgänge und die zwei Seiten. Er entsteht aus einer
+   * Ein Entwurf der Lehrkraft (reine Logik, ohne DOM): Titel, Aufgabentext, die vier Schalter für die Schüler
+   * (Feedback, Musterlösung, Export, Zwischenablage; true oder false, Vorgabe false), Definitionen der Ein- und Ausgänge und die zwei Seiten. Er entsteht aus einer
    * Entwurfsdatei, einer aufgabe.json oder aus nichts (leere Aufgabe). Alle übrigen Felder der Quelle (anforderungen,
    * bewertung …) gehen unverändert durch (`rest`). `exportiere()` liefert den Aufbau der Entwurfsdatei, siehe dort.
    */
@@ -1267,7 +1272,7 @@
       this.titel = text(q.titel);
       this.aufgabentext = text(q.aufgabentext);
       const anz = objekt(q.anzeige) || {};
-      this.anzeige = { feedback: schalter(anz.feedback), musterloesung: schalter(anz.musterloesung), export: schalter(anz.export) };
+      this.anzeige = { feedback: schalter(anz.feedback), musterloesung: schalter(anz.musterloesung), export: schalter(anz.export), zwischenablage: schalter(anz.zwischenablage) };
       this.rest = {};
       for (const k of Object.keys(q)) if (k !== 'entwurf' && !ENTWURF_FELDER.includes(k)) this.rest[k] = klon(q[k]);
       this.defs = { eingaenge: {}, ausgaenge: {} };
@@ -1377,7 +1382,7 @@
 
     /**
      * Die Entwurfsdatei (`*.entwurf.json`) im Aufbau einer aufgabe.json, die KI liest sie:
-     * { entwurf: true, titel, aufgabentext, eingaenge, ausgaenge, <übrige Felder der Quelle>, anzeige: {feedback, musterloesung, export}
+     * { entwurf: true, titel, aufgabentext, eingaenge, ausgaenge, <übrige Felder der Quelle>, anzeige: {feedback, musterloesung, export, zwischenablage}
      *   (true oder false), ausgangsstellung: {beschreibung?, bloecke}, musterloesung: {…} }.
      * eingaenge und ausgaenge: alle, die auf mindestens einer Seite liegen, nach Nummer sortiert; die Blöcke tragen Positionen.
      */
@@ -1392,7 +1397,7 @@
       o.eingaenge = this.eingaengeListe();
       o.ausgaenge = this.ausgaengeListe();
       Object.assign(o, klon(this.rest));
-      o.anzeige = { feedback: this.anzeige.feedback, musterloesung: this.anzeige.musterloesung, export: this.anzeige.export };
+      o.anzeige = { feedback: this.anzeige.feedback, musterloesung: this.anzeige.musterloesung, export: this.anzeige.export, zwischenablage: this.anzeige.zwischenablage };
       o.ausgangsstellung = seite('eigen');
       o.musterloesung = seite('muster');
       return o;
@@ -1459,9 +1464,8 @@
   }
 
   /**
-   * JSON-Text im Stil der Dateien unter beispiele/: Schlüssel je Zeile, aber Bausteine, Eingänge, Anforderungen
-   * je Element eine Zeile und kleine Objekte in einer Zeile. Dieselbe Funktion steht in werkzeuge/entwurf.js
-   * (test/editor.test.js vergleicht beide).
+   * JSON-Text im Stil der Dateien unter test/logik/beispiele/: Schlüssel je Zeile, aber Bausteine, Eingänge, Anforderungen
+   * je Element eine Zeile und kleine Objekte in einer Zeile.
    */
   function einzeilig(v) {
     if (Array.isArray(v)) return v.length ? '[' + v.map(einzeilig).join(', ') + ']' : '[]';
@@ -1499,12 +1503,12 @@
   }
 
   // ------------------------------------------------------------------
-  // Stand einer Lösung zum Herunterladen und Wiederladen (Export)
+  // Stand einer Lösung zum Speichern und Wiederladen (Datei, Zwischenablage)
   // ------------------------------------------------------------------
   // Der Stand ist ein JSON-Objekt { logo_stand: 1, titel, eingaenge: [Nummern], ausgaenge: [Nummern], schaltung }.
-  // In einer heruntergeladenen HTML-Seite steht er zwischen zwei Markierungen, damit „Laden“ ihn wiederfindet.
+  // In einer heruntergeladenen HTML-Seite steht er zwischen zwei Markierungen, damit „Öffnen“ ihn wiederfindet.
   // Die Markierungen werden zusammengesetzt, damit sie im Quelltext des Editors selbst nie als Ganzes vorkommen
-  // (sonst fände „Laden“ beim Lesen einer Seite zuerst diese Stelle statt des Stands).
+  // (sonst fände „Öffnen“ beim Lesen einer Seite zuerst diese Stelle statt des Stands).
   const STAND_ANFANG = '/*LOGO-' + 'STAND-ANFANG*/';
   const STAND_ENDE = '/*LOGO-' + 'STAND-ENDE*/';
 
@@ -1515,6 +1519,11 @@
       eingaenge: (aufgabe.eingaenge || []).map((e) => e.id), ausgaenge: (aufgabe.ausgaenge || []).map((a) => a.id),
       schaltung: klon(schaltung),
     };
+  }
+
+  /** Der Stand als Text für die Zwischenablage; `standLesen` liest ihn wieder. */
+  function standAlsText(stand) {
+    return JSON.stringify(stand);
   }
 
   /**
@@ -1870,6 +1879,7 @@
       : anzeige.feedback === true;
     const mitMuster = !erstellen && anzeige.musterloesung === true;
     const mitExport = !erstellen && anzeige.export === true;
+    const mitZwischenablage = !erstellen && anzeige.zwischenablage === true;
     let lesen = !erstellen && optionen.nurLesen === true;     // Lesemodus; editor.sperre() schaltet später dorthin um
     if (!erstellen && mitFeedback && !(global.LogoPruef && global.LogoPruef.bericht)) {
       throw new Error('LogoEditor: Für anzeige.feedback muss LogoPruef (kern/logo-pruef.js) vorher geladen sein.');
@@ -1910,17 +1920,21 @@
     let basis = erstellen ? entwurf.schluessel() : '';
     let kopfMeldung = erstellen ? [optionen.startMeldung || ''].concat(entwurf.ladeHinweise).filter(Boolean).join(' ') : '';
     let kopfFehler = false;
+    let anKiLaeuft = false;   // Erstellmodus: der Entwurf wird gerade an die KI gegeben
     const veraendert = () => erstellen && entwurf.schluessel() !== basis;
 
     // ---------------- Oberfläche aufbauen ----------------
+    // Bearbeiten und Ansicht: Beschriftung und Symbol; in einem schmalen Rahmen zeigt das CSS nur das Symbol (der Tooltip bleibt).
+    const symbolKnopf = (klasse, titel, text, symbol) => h('button', { type: 'button', class: 'le-knopf le-symbolknopf ' + klasse, title: titel, 'aria-label': text },
+      h('span', { class: 'le-knopf-text', text }), h('span', { class: 'le-knopf-symbol', 'aria-hidden': 'true', text: symbol }));
     const knoepfe = {
-      rueckgaengig: h('button', { type: 'button', class: 'le-knopf le-nur-bearbeiten', title: 'Rückgängig (Strg+Z)', text: 'Rückgängig' }),
-      wiederholen: h('button', { type: 'button', class: 'le-knopf le-nur-bearbeiten', title: 'Wiederholen (Strg+Y)', text: 'Wiederholen' }),
-      loeschen: h('button', { type: 'button', class: 'le-knopf le-nur-bearbeiten', title: 'Auswahl löschen (Entf)', text: 'Löschen' }),
+      rueckgaengig: symbolKnopf('le-nur-bearbeiten', 'Rückgängig (Strg+Z)', 'Rückgängig', '↶'),
+      wiederholen: symbolKnopf('le-nur-bearbeiten', 'Wiederholen (Strg+Y)', 'Wiederholen', '↷'),
+      loeschen: symbolKnopf('le-nur-bearbeiten', 'Auswahl löschen (Entf)', 'Löschen', '✕'),
       kleiner: h('button', { type: 'button', class: 'le-knopf le-knopf-zoom', title: 'Verkleinern (Strg+Mausrad)', 'aria-label': 'Verkleinern', text: '−' }),
       stufe: h('button', { type: 'button', class: 'le-knopf le-knopf-stufe', title: 'Auf 100 % zurücksetzen', text: '100 %' }),
       groesser: h('button', { type: 'button', class: 'le-knopf le-knopf-zoom', title: 'Vergrößern (Strg+Mausrad)', 'aria-label': 'Vergrößern', text: '+' }),
-      einpassen: h('button', { type: 'button', class: 'le-knopf', title: 'Alles sichtbar machen', text: 'Einpassen' }),
+      einpassen: symbolKnopf('', 'Alles sichtbar machen', 'Einpassen', '⤢'),
       pruefen: mitFeedback ? h('button', { type: 'button', class: 'le-knopf le-knopf-pruefen', title: 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', text: 'Lösung prüfen' }) : null,
       muster: mitMuster ? h('button', { type: 'button', class: 'le-knopf le-knopf-muster', 'aria-pressed': 'false', title: 'Zwischen deiner Lösung und der Musterlösung umschalten', text: 'Musterlösung' }) : null,
       simulation: h('button', { type: 'button', class: 'le-knopf le-knopf-sim', text: 'Simulation starten' }),
@@ -1931,25 +1945,23 @@
       seiteMuster: erstellen ? h('button', { type: 'button', class: 'le-knopf le-knopf-seite le-knopf-seite-muster', 'aria-pressed': 'false', title: 'Musterlösung bearbeiten: so soll die Schaltung am Ende aussehen', text: 'Musterlösung' }) : null,
       uebernehmeAM: erstellen ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Schaltung der Ausgangsstellung als Musterlösung übernehmen (Kopie)', text: 'Ausgangsstellung in Musterlösung übernehmen' }) : null,
       uebernehmeMA: erstellen ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Schaltung der Musterlösung als Ausgangsstellung übernehmen (Kopie)', text: 'Musterlösung als Ausgangsstellung' }) : null,
-      // Export (nur mit anzeige.export): Stand als Datei herunterladen, wieder laden oder als Text kopieren und einfügen
-      herunterladen: mitExport ? h('button', { type: 'button', class: 'le-knopf le-knopf-export', title: 'Speichert deine Lösung samt Editor als eine HTML-Datei, die du später im Browser öffnen und weiterbearbeiten kannst', text: 'Herunterladen' }) : null,
-      laden: mitExport ? h('button', { type: 'button', class: 'le-knopf le-knopf-export', title: 'Lädt eine heruntergeladene Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung', text: 'Laden' }) : null,
-      alsText: mitExport ? h('button', { type: 'button', class: 'le-knopf le-knopf-export', title: 'Zeigt den Stand als Text zum Kopieren und nimmt Text zum Einfügen an (falls das Herunterladen nicht klappt)', text: 'Als Text …' }) : null,
       zurueck: h('button', { type: 'button', class: 'le-knopf', text: 'Zurück' }),
       weiter: h('button', { type: 'button', class: 'le-knopf', text: 'Weiter' }),
       beenden: h('button', { type: 'button', class: 'le-knopf', title: 'Zurück in den Bearbeitungsmodus', text: 'Beenden' }),
     };
-    const modusAnzeige = h('span', { class: 'le-modus' });
     const schwingtHinweis = h('span', {
       class: 'le-schwingt-hinweis', role: 'alert', hidden: true,
       title: 'Die Simulation ist angehalten, bis ein Eingang wieder wechselt.', text: 'Die Schaltung schwingt',
     });
-    const werkzeugleiste = h('div', { class: 'le-werkzeugleiste' },
-      knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.loeschen,
-      h('span', { class: 'le-zoomgruppe' }, knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen),
-      erstellen ? h('span', { class: 'le-zoomgruppe le-seitenwahl' }, h('span', { class: 'le-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteAusgang, knoepfe.seiteMuster) : null,
-      (knoepfe.pruefen || knoepfe.muster) ? h('span', { class: 'le-zoomgruppe' }, knoepfe.pruefen, knoepfe.muster) : null,
-      mitExport ? h('span', { class: 'le-zoomgruppe le-exportgruppe' }, knoepfe.herunterladen, knoepfe.laden, knoepfe.alsText) : null,
+    // Menü „Datei“: der Inhalt steht in dateiEintraege(); ohne Einträge ist der Knopf verborgen.
+    const dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
+    const gruppe = (name, ...kinder) => h('span', { class: 'le-leistengruppe', role: 'group', 'aria-label': name }, ...kinder);
+    const werkzeugleiste = h('div', { class: 'le-werkzeugleiste', role: 'toolbar', 'aria-label': 'Werkzeuge' },
+      dateiKnopf,
+      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.loeschen),
+      gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen),
+      erstellen ? h('span', { class: 'le-leistengruppe le-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'le-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteAusgang, knoepfe.seiteMuster) : null,
+      (knoepfe.pruefen || knoepfe.muster) ? gruppe('Prüfen', knoepfe.pruefen, knoepfe.muster) : null,
       // Erstellmodus ohne Anforderungen: sagen, warum es (noch) kein „Lösung prüfen“ gibt.
       erstellen && !mitFeedback ? h('span', {
         class: 'le-hinweis-pruefen',
@@ -1957,7 +1969,7 @@
         text: 'Prüfen möglich, sobald die KI die Anforderungen ergänzt hat',
       }) : null,
       h('span', { class: 'le-abstand' }),
-      schwingtHinweis, modusAnzeige, knoepfe.zuruecksetzen, knoepfe.simulation);
+      schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation);
 
     // Band unter der Werkzeugleiste: auf der Musterlösung die deutliche Kennzeichnung samt Zurücksetzen
     const musterText = h('span', { class: 'le-seitenband-text' });
@@ -1968,7 +1980,7 @@
     const erstellBand = erstellen
       ? h('div', { class: 'le-seitenband le-erstellband' }, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.uebernehmeAM, knoepfe.uebernehmeMA)
       : null;
-    // Erstellmodus: Kopfbereich mit Titel, Aufgabentext, den Schaltern für die Schüler und den Knöpfen Neu, Laden, Speichern
+    // Erstellmodus: Kopfbereich mit Titel, Aufgabentext und den Schaltern für die Schüler (Neu, Öffnen, Beispiel und Speichern stehen im Menü „Datei“)
     const ek = {};
     let erstellKopf = null;
     if (erstellen) {
@@ -1981,27 +1993,23 @@
       const schalterFeld = (name, titel) => h('input', { type: 'checkbox', id: fid(name), title: titel });
       ek.feedback = schalterFeld('feedback', 'Dürfen die Schüler ihre Lösung im Editor prüfen lassen?');
       ek.muster = schalterFeld('muster', 'Dürfen die Schüler zur Musterlösung umschalten?');
-      ek.export = schalterFeld('export', 'Dürfen die Schüler ihre Lösung als Datei herunterladen und wieder laden? (Bei bewerteten Tests aus.)');
+      ek.export = schalterFeld('export', 'Dürfen die Schüler ihre Lösung als Datei speichern und wieder öffnen? (Bei bewerteten Tests aus.)');
+      ek.zwischenablage = schalterFeld('zwischenablage', 'Dürfen die Schüler ihre Lösung in die Zwischenablage kopieren und von dort wieder laden?');
       ek.textMehr = h('button', { type: 'button', class: 'le-knopf le-ek-mehr', 'aria-expanded': 'false', 'aria-controls': fid('text'), title: 'Aufgabentext groß oder klein anzeigen', text: 'Text aufklappen' });
       ek.titel.value = entwurf.titel;
       ek.text.value = entwurf.aufgabentext;
       ek.feedback.checked = entwurf.anzeige.feedback === true;
       ek.muster.checked = entwurf.anzeige.musterloesung === true;
       ek.export.checked = entwurf.anzeige.export === true;
-      ek.neu = h('button', { type: 'button', class: 'le-knopf', title: 'Eine leere Aufgabe beginnen', text: 'Neu' });
-      ek.laden = h('button', { type: 'button', class: 'le-knopf', title: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', text: 'Laden …' });
-      const beispiele = optionen.beispiele || global.LOGO_BEISPIELE || {};
-      ek.beispiel = h('select', { class: 'le-feld le-ek-beispiel', 'aria-label': 'Beispiel als Vorlage öffnen', title: 'Eine Beispielaufgabe als Vorlage öffnen (sie wird kopiert, das Beispiel bleibt unverändert)' },
-        h('option', { value: '', text: 'Beispiel als Vorlage öffnen …' }),
-        ...Object.keys(beispiele).map((n) => h('option', { value: n, text: beispiele[n].titel || n })));
-      ek.beispiel.hidden = !Object.keys(beispiele).length;
+      ek.zwischenablage.checked = entwurf.anzeige.zwischenablage === true;
       ek.datei = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
       ek.stand = h('span', { class: 'le-ek-stand', text: 'Ungespeicherte Änderungen', hidden: true });
-      ek.speichern = anKi
-        ? h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Gibt den Entwurf an die KI und beendet den Editor', text: 'Fertig – an die KI geben' })
-        : h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Lädt die Datei <Titel>.entwurf.json herunter, die die KI liest', text: 'Für die KI speichern' });
       ek.abbrechen = typeof optionen.beiAbbruch === 'function'
         ? h('button', { type: 'button', class: 'le-knopf', title: 'Schließt den Editor, ohne der KI einen Entwurf zu geben', text: 'Abbrechen' })
+        : null;
+      // Die Hauptaktion der Lehrkraft bleibt sichtbar, obwohl sie auch im Menü „Datei“ steht.
+      ek.fertig = anKi
+        ? h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Gibt den Entwurf an die KI und beendet den Editor (Strg+S)', text: 'Fertig – an die KI geben' })
         : null;
       ek.meldung = h('div', { class: 'le-ek-meldung', role: 'status', hidden: true });
       erstellKopf = h('div', { class: 'le-erstellkopf' },
@@ -2010,7 +2018,8 @@
           h('div', { class: 'le-ek-pruef' }, ek.feedback, h('label', { for: fid('feedback'), text: 'Feedback für Schüler' })),
           h('div', { class: 'le-ek-pruef' }, ek.muster, h('label', { for: fid('muster'), text: 'Musterlösung für Schüler' })),
           h('div', { class: 'le-ek-pruef' }, ek.export, h('label', { for: fid('export'), text: 'Export für Schüler' })),
-          ek.neu, ek.laden, ek.beispiel, ek.stand, ek.speichern, ek.abbrechen),
+          h('div', { class: 'le-ek-pruef' }, ek.zwischenablage, h('label', { for: fid('zwischenablage'), text: 'Zwischenablage für Schüler' })),
+          ek.stand, ek.abbrechen, ek.fertig),
         h('div', { class: 'le-ek-zeile le-ek-textzeile' },
           feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', ek.text, 'text', 'le-ek-breit'), ek.textMehr),
         ek.meldung);
@@ -2247,17 +2256,9 @@
       knoepfe.simulation.classList.toggle('le-laeuft', laeuft);
       knoepfe.zuruecksetzen.hidden = !laeuft || !!wd;
       if (knoepfe.pruefen) knoepfe.pruefen.disabled = laeuft;
-      modusAnzeige.textContent = wd ? 'Ablaufwiedergabe' : laeuft ? 'Simulationsmodus' : lesen ? 'Ansicht' : 'Bearbeitungsmodus';
       wurzel.classList.toggle('le-lesen', lesen);
       lesenBand.hidden = !lesen;
-      if (mitExport) {
-        const gesperrt = optionen.dateiErzeugen === null;
-        knoepfe.herunterladen.disabled = gesperrt;
-        knoepfe.herunterladen.title = gesperrt ? (optionen.dateiHinweis || 'Das Herunterladen ist hier nicht möglich.') : 'Speichert deine Lösung samt Editor als eine HTML-Datei, die du später im Browser öffnen und weiterbearbeiten kannst';
-        knoepfe.laden.hidden = lesen;
-        knoepfe.laden.disabled = laeuft;
-      }
-      modusAnzeige.classList.toggle('le-laeuft', laeuft);
+      dateiKnopf.hidden = !dateiEintraege().length;
       wurzel.classList.toggle('le-simulation', laeuft);
       wurzel.classList.toggle('le-platzieren', !!platzTyp);
       wurzel.classList.toggle('le-seite-muster', istMuster());
@@ -2295,6 +2296,7 @@
         knoepfe.uebernehmeAM.disabled = laeuft;
         knoepfe.uebernehmeMA.disabled = laeuft;
         ek.stand.hidden = !veraendert();
+        if (ek.fertig) ek.fertig.disabled = anKiLaeuft;
         ek.meldung.textContent = kopfMeldung;
         ek.meldung.hidden = !kopfMeldung;
         ek.meldung.classList.toggle('le-ek-fehler', kopfFehler);
@@ -2367,36 +2369,106 @@
     }
 
     // ---------------- Kontextmenü ----------------
-    function schliesseMenue() {
+    /** Schließt das Menü; mit `fokus` geht der Fokus zurück auf den Knopf, der es geöffnet hat. */
+    function schliesseMenue(fokus) {
       if (!menue) return;
+      const { anker } = menue;
       document.removeEventListener('pointerdown', menue.ausserhalb, true);
       menue.element.remove();
       menue = null;
+      if (anker) {
+        anker.setAttribute('aria-expanded', 'false');
+        anker.removeAttribute('aria-controls');
+        if (fokus) anker.focus({ preventScroll: true });
+      }
     }
 
-    /** Öffnet ein Menü an der Mausposition. eintraege = [[Text, Funktion], …]. */
-    function oeffneMenue(e, eintraege) {
-      schliesseMenue();
-      const element = h('div', { class: 'le-menue', role: 'menu', tabindex: '-1' });
-      for (const [text, tu] of eintraege) {
-        const knopf = h('button', { type: 'button', class: 'le-menue-eintrag', role: 'menuitem', text });
-        knopf.addEventListener('click', () => { schliesseMenue(); tu(); });
+    /**
+     * Ein Menü mit seinen Einträgen. Eintrag: { text, tu, kuerzel?, titel?, aus?, grund?, unter? } oder { trenner: true }.
+     * `aus` macht den Eintrag ausgegraut (er bleibt mit der Tastatur erreichbar, damit der `grund` vorgelesen wird);
+     * `unter` ist eine Liste von Einträgen für ein Untermenü.
+     */
+    function baueMenue(eintraege, uebermenue) {
+      const element = h('div', { class: 'le-menue' + (uebermenue ? ' le-untermenue' : ''), role: 'menu', tabindex: '-1' });
+      let unter = null;       // das offene Untermenü { knopf, element }
+      const schliesseUnter = () => {
+        if (!unter) return;
+        unter.knopf.setAttribute('aria-expanded', 'false');
+        unter.element.remove();
+        unter = null;
+      };
+      const oeffneUnter = (knopf, liste, mitFokus) => {
+        schliesseUnter();
+        const u = baueMenue(liste, { element, knopf });
+        element.append(u);
+        u.style.top = knopf.offsetTop + 'px';
+        // Passt das Untermenü rechts nicht mehr in den Editor, steht es links vom Menü.
+        if (u.getBoundingClientRect().right > wurzel.getBoundingClientRect().right) u.classList.add('le-links');
+        knopf.setAttribute('aria-expanded', 'true');
+        unter = { knopf, element: u };
+        if (mitFokus) u.querySelector('.le-menue-eintrag').focus({ preventScroll: true });
+      };
+      for (const e of eintraege) {
+        if (e.trenner) { element.append(h('div', { class: 'le-menue-trenner', role: 'separator' })); continue; }
+        const attribute = { type: 'button', class: 'le-menue-eintrag' + (e.aus ? ' le-aus' : ''), role: 'menuitem' };
+        if (e.aus) attribute['aria-disabled'] = 'true';
+        if (e.grund || e.titel) attribute.title = e.aus && e.grund ? e.grund : (e.titel || '');
+        if (e.unter) { attribute['aria-haspopup'] = 'menu'; attribute['aria-expanded'] = 'false'; }
+        const zeile = h('span', { class: 'le-menue-zeile' }, h('span', { class: 'le-menue-text', text: e.text }),
+          e.kuerzel ? h('span', { class: 'le-menue-kuerzel', text: e.kuerzel }) : null,
+          e.unter ? h('span', { class: 'le-menue-pfeil', 'aria-hidden': 'true', text: '▸' }) : null);
+        const knopf = h('button', attribute, zeile, e.aus && e.grund ? h('span', { class: 'le-menue-grund', text: e.grund }) : null);
+        knopf.addEventListener('click', () => {
+          if (e.aus) return;
+          if (e.unter) { if (unter && unter.knopf === knopf) schliesseUnter(); else oeffneUnter(knopf, e.unter, true); return; }
+          schliesseMenue(true);
+          e.tu();
+        });
         element.append(knopf);
       }
       element.addEventListener('keydown', (ev) => {
-        const knoepfeListe = [...element.querySelectorAll('button')];
-        const i = knoepfeListe.indexOf(document.activeElement);
-        if (ev.key === 'ArrowDown') { ev.preventDefault(); knoepfeListe[(i + 1) % knoepfeListe.length].focus(); }
-        else if (ev.key === 'ArrowUp') { ev.preventDefault(); knoepfeListe[(i - 1 + knoepfeListe.length) % knoepfeListe.length].focus(); }
+        const liste = [...element.children].filter((k) => k.classList.contains('le-menue-eintrag'));
+        const i = liste.indexOf(document.activeElement);
+        const geh = (j) => { ev.preventDefault(); ev.stopPropagation(); liste[(j + liste.length) % liste.length].focus({ preventScroll: true }); };
+        if (ev.key === 'ArrowDown') geh(i + 1);
+        else if (ev.key === 'ArrowUp') geh(i < 0 ? -1 : i - 1);
+        else if (ev.key === 'Home') geh(0);
+        else if (ev.key === 'End') geh(-1);
+        else if (ev.key === 'ArrowRight' && i >= 0 && eintraege.filter((e) => !e.trenner)[i].unter) {
+          ev.preventDefault(); ev.stopPropagation();
+          oeffneUnter(liste[i], eintraege.filter((e) => !e.trenner)[i].unter, true);
+        } else if ((ev.key === 'ArrowLeft' || ev.key === 'Escape') && uebermenue) {
+          ev.preventDefault(); ev.stopPropagation();
+          uebermenue.knopf.focus({ preventScroll: true });
+          uebermenue.element.dispatchEvent(new global.CustomEvent('le-unter-zu'));
+        } else if (ev.key === 'Tab') {
+          schliesseMenue(true);
+        }
       });
+      element.addEventListener('le-unter-zu', (ev) => { ev.stopPropagation(); schliesseUnter(); });
+      return element;
+    }
+
+    /**
+     * Öffnet ein Menü: an der Mausposition von `e` (Kontextmenü) oder, mit `anker`, unter dem Knopf.
+     * Eintraege: siehe baueMenue; ein Eintrag der Form [Text, Funktion] genügt für einfache Menüs.
+     */
+    function oeffneMenue(e, eintraege, anker) {
+      schliesseMenue();
+      const element = baueMenue(eintraege.map((x) => (Array.isArray(x) ? { text: x[0], tu: x[1] } : x)), null);
+      element.id = `le-menue-${kennung}`;
       wurzel.append(element);
       const r = wurzel.getBoundingClientRect();
-      element.style.left = Math.max(0, Math.min(e.clientX - r.left, wurzel.clientWidth - element.offsetWidth - 4)) + 'px';
-      element.style.top = Math.max(0, Math.min(e.clientY - r.top, wurzel.clientHeight - element.offsetHeight - 4)) + 'px';
-      const ausserhalb = (ev) => { if (!element.contains(ev.target)) schliesseMenue(); };
+      const von = anker ? anker.getBoundingClientRect() : null;
+      const x = von ? von.left - r.left : e.clientX - r.left;
+      const y = von ? von.bottom - r.top : e.clientY - r.top;
+      element.style.left = Math.max(0, Math.min(x, wurzel.clientWidth - element.offsetWidth - 4)) + 'px';
+      element.style.top = Math.max(0, Math.min(y, wurzel.clientHeight - element.offsetHeight - 4)) + 'px';
+      const ausserhalb = (ev) => { if (!element.contains(ev.target) && !(anker && anker.contains(ev.target))) schliesseMenue(); };
       document.addEventListener('pointerdown', ausserhalb, true);
-      menue = { element, ausserhalb };
-      element.querySelector('button').focus({ preventScroll: true });
+      menue = { element, ausserhalb, anker: anker || null };
+      if (anker) { anker.setAttribute('aria-expanded', 'true'); anker.setAttribute('aria-controls', element.id); }
+      element.querySelector('.le-menue-eintrag').focus({ preventScroll: true });
     }
 
     /** Rechtsklick auf der Fläche (nur im Bearbeitungsmodus): Menü je nach Ziel. */
@@ -2784,12 +2856,12 @@
     function gibAnKi() {
       const stand = entwurf.exportiere();
       const schluessel = entwurf.schluessel();
-      ek.speichern.disabled = true;
+      anKiLaeuft = true;
       setzeKopfMeldung('Der Entwurf wird an die KI gegeben …', false);
       Promise.resolve().then(() => optionen.beiFertig(stand)).then(
         () => { basis = schluessel; },
         (f) => setzeKopfMeldung(`Der Entwurf konnte nicht an die KI gegeben werden: ${f && f.message ? f.message : f} Er bleibt hier erhalten; versuche es noch einmal.`, true),
-      ).then(() => { ek.speichern.disabled = false; });
+      ).then(() => { anKiLaeuft = false; aktualisiereAnzeige(); });
     }
 
     function brecheAb() {
@@ -2829,7 +2901,7 @@
       schliesseDialog();
     }
 
-    // ---------------- Export: Stand herunterladen, laden, als Text ----------------
+    // ---------------- Datei: Speichern, Öffnen, Zwischenablage ----------------
     const standObjekt = () => standErzeugen(aufgabe, eigen.modell.schaltung());
 
     /** Zeigt eine Meldung in der Statuszeile (bis zur nächsten Eingabe). */
@@ -2839,21 +2911,20 @@
       aktualisiereAnzeige();
     }
 
-    /** Lädt den Stand als Datei herunter: HTML-Seite mit dem Editor (optionen.dateiErzeugen) oder JSON. Meldet das Ergebnis an beiDownload. */
+    /** Speichert den Stand als Datei: HTML-Seite mit dem Editor (optionen.dateiErzeugen) oder JSON. Meldet das Ergebnis an beiDownload. */
     function ladeStandHerunter() {
       const ergebnis = { ok: false, fehler: '' };
       try {
-        if (optionen.dateiErzeugen === null) throw new Error(optionen.dateiHinweis || 'Das Herunterladen ist hier nicht möglich.');
         const stand = standObjekt();
         const d = typeof optionen.dateiErzeugen === 'function'
           ? optionen.dateiErzeugen(stand)
           : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(stand, null, 1) + '\n', mime: 'application/json' };
         herunterladen(d.name, d.text, d.mime);
         ergebnis.ok = true;
-        zeigeMeldung('„' + d.name + '“ wird heruntergeladen. Kommt keine Datei an, zeigt „Als Text …“ den Stand zum Kopieren.', false);
+        zeigeMeldung('„' + d.name + '“ wird heruntergeladen.', false);
       } catch (fehler) {
         ergebnis.fehler = fehler && fehler.message ? fehler.message : String(fehler);
-        zeigeMeldung('Das Herunterladen ist nicht gelungen (' + ergebnis.fehler + '). „Als Text …“ zeigt den Stand zum Kopieren.', true);
+        zeigeMeldung('Das Speichern ist nicht gelungen.', true);
       }
       if (typeof optionen.beiDownload === 'function') {
         try { optionen.beiDownload(ergebnis); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
@@ -2861,50 +2932,165 @@
       return ergebnis;
     }
 
-    /** Lädt einen gespeicherten Stand (Text einer HTML-Seite oder JSON) in die eigene Lösung. Gibt { ok, meldung } zurück. */
-    function ladeStand(text, name) {
+    /**
+     * Lädt einen gespeicherten Stand (Text einer HTML-Seite oder JSON) in die eigene Lösung. Gibt { ok, meldung } zurück.
+     * `name` ist der Dateiname, `herkunft` sonst ein Satzteil wie „aus der Zwischenablage“.
+     */
+    function ladeStand(text, name, herkunft) {
       if (lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
       if (sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
       const r = standLesen(text, aufgabe);
       if (r.fehler) { zeigeMeldung(r.fehler, true); return { ok: false, meldung: r.fehler }; }
       editor.lade(r.schaltung);
-      const m = (name ? '„' + name + '“' : 'Der Stand') + ' ist geladen. Strg+Z macht es rückgängig.';
+      const m = (name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '')) + ' ist geladen. Strg+Z macht es rückgängig.';
       zeigeMeldung(m, false);
       return { ok: true, meldung: m };
     }
 
-    /** Fenster mit dem Stand als Text zum Kopieren und einem Feld zum Einfügen eines gespeicherten Stands. */
-    function oeffneTextDialog() {
-      const aus = h('textarea', { class: 'le-feld le-stand-text', rows: '5', readonly: true, spellcheck: 'false', 'aria-label': 'Stand zum Kopieren' });
-      aus.value = JSON.stringify(standObjekt());
-      aus.addEventListener('focus', () => aus.select());
-      const ein = h('textarea', { class: 'le-feld le-stand-text', rows: '5', spellcheck: 'false', 'aria-label': 'Stand zum Einfügen', placeholder: 'Gespeicherten Stand hier einfügen' });
-      const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
-      const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Aus Text laden' });
-      ok.addEventListener('click', () => {
-        const r = ladeStand(ein.value, null);
-        if (r.ok) schliesseDialog(); else meldungZeile.textContent = r.meldung;
-      });
-      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Schließen' });
-      zu.addEventListener('click', schliesseDialog);
-      const inhalt = h('div', { class: 'le-dialog-inhalt' },
-        h('p', { class: 'le-frage-text', text: 'Zum Sichern den Text unten markieren (Strg+A), kopieren (Strg+C) und in eine Textdatei einfügen.' }),
-        aus,
-        lesen ? null : h('p', { class: 'le-frage-text le-stand-abstand', text: 'Zum Wiederherstellen den gesicherten Text hier einfügen (Strg+V):' }),
-        lesen ? null : ein, meldungZeile,
-        h('div', { class: 'le-form-knoepfe' }, lesen ? null : ok, zu));
-      oeffneDialog('Stand als Text', inhalt, true);
-      aus.focus({ preventScroll: true });
-      aus.select();
+    /** Öffnet die Dateiauswahl für „Öffnen …“ (Lösungsmodus). */
+    function waehleDatei() {
+      if (lesen || sim) return;
+      try { dateiWahl.click(); } catch (fehler) {
+        zeigeMeldung('Die Dateiauswahl lässt sich hier nicht öffnen.' + (mitZwischenablage ? ' „Aus Zwischenablage laden“ im Menü „Datei“ nimmt den gespeicherten Stand an.' : ''), true);
+      }
     }
 
+    // Zwischenablage. In einem abgeschotteten Rahmen (Moodle) sperrt Chrome navigator.clipboard; dort ist der Rückweg der
+    // Normalfall und darf deshalb keine Fehlermeldung zeigen.
+
+    /** Kopiert `text` über ein verstecktes, markiertes Textfeld (execCommand); gibt zurück, ob der Browser es erlaubt hat. */
+    function kopiereMitMarkierung(text) {
+      const feld = h('textarea', { class: 'le-zwischenfeld', readonly: true, 'aria-hidden': 'true', tabindex: '-1' });
+      feld.value = text;
+      wurzel.append(feld);
+      let ok = false;
+      try {
+        feld.focus({ preventScroll: true });
+        feld.select();
+        feld.setSelectionRange(0, text.length);
+        ok = document.execCommand('copy') === true;
+      } catch (fehler) { ok = false; }
+      feld.remove();
+      wurzel.focus({ preventScroll: true });
+      return ok;
+    }
+
+    /** Letzter Rückweg beim Kopieren: ein Fenster mit dem markierten Stand für Strg+C. */
+    function oeffneKopierDialog(text) {
+      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', readonly: true, spellcheck: 'false', 'aria-label': 'Stand zum Kopieren' });
+      feld.value = text;
+      feld.addEventListener('focus', () => feld.select());
+      // Erst nach dem Kopieren schließen: sonst verschwindet die Markierung, bevor der Browser sie liest.
+      feld.addEventListener('copy', () => global.setTimeout(() => { schliesseDialog(); zeigeMeldung('In die Zwischenablage kopiert.', false); }, 0));
+      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Schließen' });
+      zu.addEventListener('click', schliesseDialog);
+      oeffneDialog('In Zwischenablage kopieren', h('div', { class: 'le-dialog-inhalt' },
+        h('p', { class: 'le-frage-text', text: 'Der Browser erlaubt das Kopieren hier nicht von selbst. Der Text ist markiert: mit Strg+C kopieren.' }),
+        feld, h('div', { class: 'le-form-knoepfe' }, zu)), true);
+      feld.focus({ preventScroll: true });
+      feld.select();
+    }
+
+    /** „In Zwischenablage kopieren“: clipboard.writeText, sonst execCommand über ein verstecktes Feld, zuletzt das Fenster. */
+    function kopiereStand() {
+      const text = standAlsText(standObjekt());
+      const fertig = () => zeigeMeldung('In die Zwischenablage kopiert.', false);
+      const ohneSchnittstelle = () => { if (kopiereMitMarkierung(text)) fertig(); else oeffneKopierDialog(text); };
+      const ablage = global.navigator && global.navigator.clipboard;
+      if (!ablage || typeof ablage.writeText !== 'function') { ohneSchnittstelle(); return; }
+      let versprechen;
+      try { versprechen = ablage.writeText(text); } catch (fehler) { ohneSchnittstelle(); return; }
+      Promise.resolve(versprechen).then(fertig, ohneSchnittstelle);
+    }
+
+    /** Rückweg beim Laden: ein Fenster mit einem Feld, in das Strg+V den Stand einfügt. */
+    function oeffneEinfuegeDialog() {
+      if (lesen || sim) return;
+      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', spellcheck: 'false', 'aria-label': 'Stand zum Einfügen', placeholder: 'Hier mit Strg+V einfügen' });
+      const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
+      const laden = () => {
+        const r = ladeStand(feld.value, null, 'aus der Zwischenablage');
+        if (r.ok) schliesseDialog(); else meldungZeile.textContent = r.meldung;
+      };
+      // Eingefügt wird gleich geladen: Es ist der einzige Schritt, den die Person hier noch tun muss.
+      feld.addEventListener('paste', () => global.setTimeout(laden, 0));
+      const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Laden' });
+      ok.addEventListener('click', laden);
+      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
+      zu.addEventListener('click', schliesseDialog);
+      oeffneDialog('Aus Zwischenablage laden', h('div', { class: 'le-dialog-inhalt' },
+        h('p', { class: 'le-frage-text', text: 'Drücke Strg+V. Deine kopierte Lösung wird dann geladen.' }),
+        feld, meldungZeile, h('div', { class: 'le-form-knoepfe' }, ok, zu)), true);
+      feld.focus({ preventScroll: true });
+    }
+
+    /**
+     * „Aus Zwischenablage laden“: immer das Fenster mit dem Feld für Strg+V. clipboard.readText ist im Moodle-Rahmen
+     * in Chrome und Edge gesperrt und öffnet in Firefox ein zusätzliches Menü „Einfügen“; ein Weg für alle ist einfacher.
+     */
+    const ladeAusZwischenablage = oeffneEinfuegeDialog;
+
+    /** Die Einträge des Menüs „Datei“ im aktuellen Zustand (siehe baueMenue); leer: es gibt kein Menü. */
+    function dateiEintraege() {
+      if (erstellen) {
+        const beispiele = optionen.beispiele || global.LOGO_BEISPIELE || {};
+        const eintraege = [
+          { text: 'Neu', titel: 'Eine leere Aufgabe beginnen', tu: () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')) },
+          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => frageWennVeraendert(() => ek.datei.click()) },
+        ];
+        const namen = Object.keys(beispiele);
+        if (namen.length) {
+          eintraege.push({
+            text: 'Beispiel öffnen', titel: 'Eine Beispielaufgabe als Vorlage öffnen (sie wird kopiert, das Beispiel bleibt unverändert)',
+            unter: namen.map((n) => ({ text: beispiele[n].titel || n, tu: () => frageWennVeraendert(() => neustart(klon(beispiele[n]), `Beispiel „${beispiele[n].titel || n}“ als Vorlage geöffnet.`)) })),
+          });
+        }
+        eintraege.push({ trenner: true }, anKi
+          ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI und beendet den Editor', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: speichern }
+          : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter, die die KI liest', tu: speichern });
+        return eintraege;
+      }
+      const eintraege = [];
+      if (mitExport) {
+        if (!lesen) {
+          eintraege.push({
+            text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Lädt eine gespeicherte Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung',
+            aus: !!sim, grund: 'Während der Simulation lässt sich nichts öffnen.', tu: waehleDatei,
+          });
+        }
+        // Wo Speichern nie gehen kann (Moodle-Rahmen, STACK ohne Quelle), fehlt der Eintrag: Ein ausgegrauter Punkt mit
+        // Begründung verwirrt Schüler mehr, als er hilft.
+        if (optionen.dateiErzeugen !== null) {
+          eintraege.push({
+            text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',
+            tu: ladeStandHerunter,
+          });
+        }
+      }
+      if (mitZwischenablage) {
+        if (eintraege.length) eintraege.push({ trenner: true });
+        eintraege.push({ text: 'In Zwischenablage kopieren', titel: 'Kopiert deine Lösung als Text in die Zwischenablage', tu: kopiereStand });
+        if (!lesen) {
+          eintraege.push({
+            text: 'Aus Zwischenablage laden', titel: 'Lädt eine kopierte Lösung aus der Zwischenablage in deine Lösung',
+            aus: !!sim, grund: 'Während der Simulation lässt sich nichts laden.', tu: ladeAusZwischenablage,
+          });
+        }
+      }
+      return eintraege;
+    }
+
+    function oeffneDateiMenue() {
+      const eintraege = dateiEintraege();
+      if (dialog || !eintraege.length) return;
+      oeffneMenue(null, eintraege, dateiKnopf);
+    }
+    dateiKnopf.addEventListener('click', () => { if (menue && menue.anker === dateiKnopf) schliesseMenue(true); else oeffneDateiMenue(); });
+    dateiKnopf.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!(menue && menue.anker === dateiKnopf)) oeffneDateiMenue(); }
+    });
+
     if (mitExport) {
-      knoepfe.herunterladen.addEventListener('click', ladeStandHerunter);
-      knoepfe.alsText.addEventListener('click', oeffneTextDialog);
-      knoepfe.laden.addEventListener('click', () => {
-        if (lesen || sim) return;
-        try { dateiWahl.click(); } catch (fehler) { zeigeMeldung('Die Dateiauswahl lässt sich hier nicht öffnen. „Als Text …“ nimmt den gespeicherten Stand zum Einfügen an.', true); }
-      });
       dateiWahl.addEventListener('change', () => {
         const datei = dateiWahl.files && dateiWahl.files[0];
         dateiWahl.value = '';                                  // dieselbe Datei darf noch einmal gewählt werden
@@ -2933,21 +3119,14 @@
       schalter('feedback', ek.feedback);
       schalter('musterloesung', ek.muster);
       schalter('export', ek.export);
-      ek.neu.addEventListener('click', () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')));
-      ek.laden.addEventListener('click', () => frageWennVeraendert(() => ek.datei.click()));
+      schalter('zwischenablage', ek.zwischenablage);
       ek.datei.addEventListener('change', () => {
         const datei = ek.datei.files && ek.datei.files[0];
         ek.datei.value = '';                                   // dieselbe Datei darf noch einmal gewählt werden
         if (datei) leseDatei(datei);
       });
-      ek.beispiel.addEventListener('change', () => {
-        const name = ek.beispiel.value;
-        ek.beispiel.value = '';
-        const beispiele = optionen.beispiele || global.LOGO_BEISPIELE || {};
-        if (name && beispiele[name]) frageWennVeraendert(() => neustart(klon(beispiele[name]), `Beispiel „${beispiele[name].titel || name}“ als Vorlage geöffnet.`));
-      });
-      ek.speichern.addEventListener('click', speichern);
       if (ek.abbrechen) ek.abbrechen.addEventListener('click', brecheAb);
+      if (ek.fertig) ek.fertig.addEventListener('click', speichern);
       global.addEventListener('beforeunload', vorVerlassen);
     }
 
@@ -3297,9 +3476,20 @@
     wurzel.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && (menue || dialog)) {          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
         e.preventDefault();
-        if (menue) schliesseMenue(); else schliesseDialog();
-        wurzel.focus({ preventScroll: true });
+        if (menue) { const hatAnker = !!menue.anker; schliesseMenue(true); if (!hatAnker) wurzel.focus({ preventScroll: true }); } else { schliesseDialog(); }
         return;
+      }
+      // Strg+O und Strg+S stehen im Menü „Datei“; sie gelten nur, solange der Fokus im Editor ist (auch in dessen Eingabefeldern).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !dialog && !menue && !e.defaultPrevented) {
+        const kuerzel = 'Strg+' + e.key.toUpperCase();
+        const eintrag = (kuerzel === 'Strg+O' || kuerzel === 'Strg+S') ? dateiEintraege().find((x) => x.kuerzel === kuerzel) : null;
+        if (eintrag) {
+          e.preventDefault();
+          if (eintrag.aus) zeigeMeldung(eintrag.grund, false); else eintrag.tu();
+          return;
+        }
+        // Ohne eigenes Speichern hielte sonst der Browser „Seite speichern“ bereit: eine Moodle-Seite statt der Lösung.
+        if (kuerzel === 'Strg+S') { e.preventDefault(); return; }
       }
       if (dialog || menue || sim || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
@@ -3521,12 +3711,12 @@
 
   const LogoEditor = {
     starte,
-    // Für die STACK-Frage und die heruntergeladene Seite (werkzeuge/stack-frage.js)
-    standErzeugen, standLesen, standAlsSkript, seiteAlsHtml, dateiname,
+    // Für die STACK-Frage und die heruntergeladene Seite (stack_frage.dart, stack_quellen.dart)
+    standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, dateiname,
     // Nur für Tests ohne Browser
     _modell: {
       Modell, neu: (aufgabe) => new Modell(aufgabe), FORMEN, wegBerechnen, routeLeitungen, verzweigungen, raster, LAYOUT,
-      Seiten, ausdruckGroessen, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
+      Seiten, ausdruckGroessen, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
       // Erstellmodus
       ErstellModell, Entwurf, dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN,
     },

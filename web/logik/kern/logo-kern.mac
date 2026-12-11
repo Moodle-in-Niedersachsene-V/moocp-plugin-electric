@@ -1,12 +1,12 @@
 /*
  * LOGO-Prüfkern in Maxima – der einzige Prüfkern des Projekts. Er läuft im
  * STACK-Rückmeldebaum auf dem Server und lokal für Werkzeuge und Tests
- * (werkzeuge/maxima.js). Die Simulation im Browser (kern/logo-sim.js) muss
- * genauso einschwingen wie lk_einschwingen; test/orakel.test.js prüft das.
+ * (lib/features/logik/data/maxima_uebersetzung.dart). Die Simulation im Browser (kern/logo-sim.js) muss
+ * genauso einschwingen wie lk_einschwingen; test/logik/orakel_test.dart prüft das.
  *
  * Aufruf: lk_bewerte(aufgabe, antwort)
  *
- * aufgabe = [art, nAus, anf]             (erzeugt von werkzeuge/maxima.js)
+ * aufgabe = [art, nAus, anf]             (erzeugt von maxima_uebersetzung.dart)
  *   art      Liste je Eingang: 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
  *   nAus     Anzahl Ausgänge der Aufgabe
  *   anf      Liste [typ, f, punkte, voraus]
@@ -81,7 +81,7 @@ lk_sig(oe, p) := makelist(abs(p[i] - oe[i]), i, 1, length(p));
  * seit ihrer letzten Auswertung geändert hat. Ein Baustein mit unveränderten
  * Eingängen ändert sich nicht (auch RS nicht), daher sind Durchläufe,
  * Ruhezustand und Schwing-Erkennung bitgleich mit dem vollen Durchrechnen
- * (test/orakel.test.js vergleicht beides). Schmutzige Bausteine stehen in zwei
+ * (test/logik/orakel_test.dart vergleicht beides). Schmutzige Bausteine stehen in zwei
  * aufsteigend sortierten Listen: `todo` für den laufenden Durchlauf
  * (Verbraucher hinter j sehen den neuen Wert noch in diesem Durchlauf) und
  * `nxt` für den nächsten (Verbraucher vor oder gleich j).

@@ -1,26 +1,114 @@
 # moocp-plugin-electric
 
-Ein Plugin für moocp mit besonderen Erweiterungen für Elektrotechnik und Mechatronik.
+Ein Plugin für moocp mit besonderen Erweiterungen für Elektrotechnik und Mechatronik, für Lehrkräfte an berufsbildenden Schulen, die ihre Moodle-Kurse mit moocp und einer KI pflegen.
 
 ## Beschreibung
 
-Das Plugin ergänzt moocp um Funktionen für den Unterricht in Elektrotechnik und Mechatronik. Die erste Funktion, Logikaufgaben (Lernende bauen und simulieren eine Verknüpfungssteuerung im Stil von LOGO!Soft Comfort, in einem Moodle-Test oder auf einer Kursseite), ist in Arbeit; noch ist nichts umgesetzt.
+Das Plugin ergänzt moocp um Funktionen für den Unterricht in Elektrotechnik und Mechatronik. Jede Funktion steht für sich; weitere kommen später hinzu.
+
+Die erste Funktion sind **Logikaufgaben**: Lernende bauen in einem Editor im Stil von LOGO!Soft Comfort eine Verknüpfungssteuerung, simulieren sie und bekommen Feedback oder eine Bewertung. Geprüft wird das Verhalten der Schaltung, nicht ihr Aufbau: Jede richtige Lösung bekommt die Punkte, und das Plugin findet auch Fehler, die man beim Ausprobieren leicht übersieht, etwa ein gesetzt gebliebenes Flipflop, das einen Antrieb später ohne Befehl anlaufen lässt. Die Lehrkraft beschreibt der KI die Aufgabe; die KI baut mit dem Plugin einen Entwurf, die Lehrkraft ändert ihn im Editor, und die KI bringt die fertige Aufgabe als Testfrage oder als Übung auf eine Kursseite nach Moodle.
 
 ## Lizenz
 
-Dieses Projekt steht unter der MIT-Lizenz, siehe [LICENSE.md](LICENSE.md).
+Dieses Projekt steht unter der MIT-Lizenz, siehe [LICENSE.md](LICENSE.md). Hinweise auf fremden Code stehen in [LIZENZEN.txt](LIZENZEN.txt); sie gehören auch zum installierten Plugin.
 
 ## Screenshots
 
-<!-- Screenshots aus docs/images/. -->
+So sieht die Mühle mit Zuführband aus, wenn Lernende S1 und S2 gedrückt halten (rote Rahmen und Leitungen haben Signal 1):
+
+![Der Editor im Simulationsmodus: eine Mühle mit Zuführband, beide Antriebe laufen](docs/images/editor-simulation.png)
+
+„Lösung prüfen“ bewertet das Verhalten der eigenen Schaltung und nennt zu jeder verletzten Anforderung ein Gegenbeispiel:
+
+![Der Editor mit der Rückmeldung rechts: 10 von 12 Punkten, der Not-Aus fehlt](docs/images/editor-pruefen.png)
+
+Im Erstellmodus baut die Lehrkraft Ausgangsstellung und Musterlösung und legt Ein- und Ausgänge sowie die Schalter für Lernende fest:
+
+![Der Erstellmodus des Editors mit Titel, Aufgabentext, Schaltern und der Ausgangsstellung](docs/images/editor-erstellen.png)
 
 ## Quickstart
 
-<!-- Der kürzeste Weg zum ersten Ergebnis: installieren, starten, erster Schritt. -->
+Für Lehrkräfte, die moocp schon benutzen (Windows):
+
+1. moocp beenden.
+2. `elektro_setup_<Version>.exe` ausführen. Der Installer braucht keine Administratorrechte und legt das Plugin in den Einstellungsordner von moocp (`%APPDATA%\moocp\plugins\elektro`). Ist moocp nie gestartet worden, bricht er ab; dann moocp einmal starten und beenden.
+3. moocp starten. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seinen Skill „elektro-logikaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
+4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser, und sobald dort „Fertig – an die KI geben“ gedrückt ist, legt sie die Aufgabe in Moodle an.
+
+Deinstalliert wird unter „Installierte Apps“ („moocp-Plugin Elektro“).
 
 # Benutzerhandbuch
 
-<!-- Vollständiges Handbuch. Beschreiben, was sich aus der Software selbst nicht erschließt. -->
+Das Handbuch beschreibt, was sich nicht von selbst erschließt. Wie moocp selbst bedient wird, steht in dessen README.
+
+## Funktionen
+
+Das Plugin bringt Funktionen für Elektrotechnik und Mechatronik. Bisher gibt es eine.
+
+### Logikaufgaben (LOGO!)
+
+#### Was das ist
+
+Eine Logikaufgabe besteht aus einem Aufgabentext, den Ein- und Ausgängen (Taster, Schalter, Motoren, Leuchten), einer Ausgangsstellung, mit der Lernende beginnen, und einer Musterlösung. Lernende bauen im Editor die Schaltung aus Verknüpfungen (UND, ODER, NICHT, RS-Flipflop und weiteren), verbinden sie mit den Ein- und Ausgängen und probieren sie in der Simulation aus: Taster werden mit gedrückter Maustaste betätigt (beim Loslassen springen sie zurück), Schalter angeklickt.
+
+Die Bewertung prüft, was die Schaltung tut, in allen Zuständen, die sie erreichen kann, nicht wie sie gebaut ist. Die Anforderungen („S1 schaltet die Mühle ein“, „das Band läuft nie ohne die Mühle“) legt die KI zusammen mit der Lehrkraft fest und gibt jeder Punkte. Eine häufige Anforderung ist die Anlauf-Regel: Ein Antrieb läuft nur mit seinem Start-Befehl an, auch nicht nach einem Not-Aus von selbst wieder.
+
+Der Aufbau der Logikaufgabe als Datei ist für die Lehrkraft nicht wichtig: Die KI schreibt und liest ihn. Er steht in [skills/elektro-logikaufgabe/references/format.md](skills/elektro-logikaufgabe/references/format.md).
+
+#### Wo man sie einsetzt
+
+Die Logikaufgabe steckt vollständig dort, wo sie eingesetzt ist. Wer sie an zwei Orten einsetzt, hat zwei unabhängige Kopien; aus jedem Einsatzort lässt sich die Aufgabe wieder bearbeiten.
+
+| Einsatzort | Bewertung | Stand der Lernenden |
+|---|---|---|
+| Frage in einem Test (STACK) | ja, auf dem Server; oder ein Test nur zum Üben | wird im Versuch gespeichert |
+| Textseite | keine, auf Wunsch Feedback im Browser | nicht gespeichert |
+| Textfeld | keine, auf Wunsch Feedback im Browser | nicht gespeichert |
+| Beschreibung einer Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | nicht gespeichert; das Plugin gibt den Stand nicht selbst ab, Lernende geben ihn von Hand ab |
+
+Grenzen, die man kennen sollte:
+
+- **Eine Bewertung gibt es nur im Test.** Textseite, Textfeld und Aufgabe zeigen die Aufgabe als Datei im Moodle-Rahmen; sie lässt sich laden, und eine geschickte Person findet darin die Musterlösung und die Anforderungen, auch wenn der Knopf aus ist. Für Übungen ist das hingenommen, für Prüfungen nicht.
+- **Ein Element merkt sich nichts.** Beim Neuladen beginnen Lernende von vorn. Wer einen Stand sichern oder abgeben soll, nutzt die Zwischenablage (siehe unten). In einem Test dagegen steht der Stand im Versuch. Für dauerhaftes Üben im Test stellt die Lehrkraft unbegrenzte Versuche, „Jeder Versuch baut auf dem letzten auf“ und, wenn es zählen soll, „Bester Versuch“ ein; die KI kennt die Einstellungen.
+- **Höchstens 8 Eingänge** je Logikaufgabe, sonst wird die Bewertung in STACK zu langsam.
+- **Die Musterlösung nach der Abgabe** zeigt Moodle im Test nach den Überprüfungsoptionen („Allgemeines Feedback“). Bei Prüfungen „erst nach Testende“ wählen.
+- Weitere Textfelder (Abschnitt, Buchkapitel) sind in der ersten Version nicht vorgesehen.
+
+#### Was Lernende sehen dürfen: die Anzeige-Schalter
+
+Je Logikaufgabe entscheidet die Lehrkraft einzeln über vier Schalter. Sie haben keinen Vorgabewert; die KI schlägt vor (Übungen: an, Bewertungen: aus) und fragt nach.
+
+| Schalter | Wirkung |
+|---|---|
+| `feedback` | Der Knopf „Lösung prüfen“: Rückmeldung mit Punkten und Gegenbeispielen |
+| `musterloesung` | Lernende können während der Bearbeitung zur Musterlösung umschalten |
+| `export` | Menü „Datei“: Stand als HTML-Datei speichern und wieder öffnen |
+| `zwischenablage` | Menü „Datei“: Stand als Text kopieren und wieder laden; unabhängig von `export` |
+
+Im Test erreichen Musterlösung und Anforderungen den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Im Moodle-Element gibt es kein Speichern als Datei, weil der Rahmen Herunterladen sperrt; dort sind Zwischenablage und „Öffnen …“ der Weg.
+
+#### Mit der KI anlegen und ändern
+
+Die Lehrkraft muss die Funktion nicht kennen: Kommt im Gespräch Steuerungstechnik vor (SPS, LOGO!, Selbsthaltung, Schütz, Not-Aus, Lernfeld Steuerungstechnik), bietet die KI Logikaufgaben von selbst an. Der Ablauf zum Anlegen:
+
+1. Die KI klärt mit der Lehrkraft Einsatzort, Schalter, Ausgangsstellung, Anlauf-Regeln und die Ein- und Ausgänge, am besten mit dem Aufgabentext und der Anlage (oft ein Bildschirmfoto aus LOGO!Soft Comfort).
+2. Der Editor öffnet sich im Browser, entweder leer oder mit dem Entwurf der KI. Die Lehrkraft baut oder ändert Ausgangsstellung und Musterlösung und legt Ein- und Ausgänge fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten). „Fertig – an die KI geben“ im Menü „Datei“ schickt den Stand zurück; „Abbrechen“ beendet den Editor ohne Stand. Die Lehrkraft öffnet und speichert dabei keine Datei.
+3. Die KI legt die Anforderungen mit Punkten **in Worten** vor. Die fachlichen Entscheidungen trifft die Lehrkraft; erst nach ihrem Ja geht es weiter.
+4. Das Plugin prüft die Aufgabe: Eine leere Abgabe und die unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die volle Punktzahl. Dann erzeugt es die Frage oder das Element, und die KI spielt es mit moocp in Moodle ein (mit Plan und Freigabe, wie bei moocp üblich).
+5. Die Lehrkraft probiert die Aufgabe in der Moodle-Vorschau aus: bauen, simulieren, Feedback, im Test auch absenden und neu laden.
+
+Zum Ändern liest die KI den Einsatzort mit moocp, und der Editor öffnet sich mit dem Stand der Aufgabe. Eine Frage kommt als neue Version in den Test; gibt es schon Versuche, fragt die KI vorher nach. Mit einer gesammelten Schülerlösung lässt sich die Aufgabe auch erproben: Die KI bewertet sie und nennt Punkte und je verletzter Anforderung ein kürzestes Gegenbeispiel. Abgaben von Lernenden liest das Plugin nie.
+
+#### Was Lernende tun
+
+Lernende sehen nur Moodle, nie das Plugin. Der Editor hat links die Bausteinleiste, in der Mitte die Fläche und oben eine Werkzeugleiste:
+
+- **Bauen:** Bausteine aus der Leiste auf die Fläche ziehen. Leitungen vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt; ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn, Rechtsklick öffnet das Menü mit Eigenschaften, Hilfe und Löschen. Rückgängig und Wiederholen stehen oben links; Strg+Mausrad zoomt.
+- **Simulation:** „Simulation starten“ rechts oben. Taster hält man mit gedrückter Maustaste, Schalter klickt man an. Rote Rahmen und Leitungen haben Signal 1.
+- **Lösung prüfen** (mit `feedback`): Die Rückmeldung rechts nennt die Punkte je Anforderung. Ein Klick auf eine verletzte Anforderung zeigt den Fehler und den Ablauf, der ihn zeigt, Schritt für Schritt.
+- **Musterlösung** (mit `musterloesung`): schaltet zwischen der eigenen Lösung und der Musterlösung um.
+- **Menü „Datei“:** „Öffnen …“ und „Speichern“ (mit `export`; im Moodle-Element fehlt „Speichern“), „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (mit `zwischenablage`). Der kopierte Text ist derselbe Stand wie in der Datei. Beim Laden öffnet sich ein Feld, in das man mit Strg+V einfügt; Strg+Z nimmt das Laden zurück. Ohne freigegebene Einträge gibt es kein Menü.
+- **Test:** Nach der Abgabe ist die Schaltung schreibgeschützt; Ansehen und Simulieren gehen weiter.
 
 # Entwicklerhandbuch
 
@@ -41,7 +129,7 @@ build/cli/<Plattform>/bundle/bin/elektro
 
 ## Als Plugin bauen und mit moocp entwickeln
 
-moocp startet das Plugin als eigenes Programm und spricht es über MCP an (moocp E35; README von moocp, Teil 4, „Plugins“). Den fertigen Plugin-Ordner (`bin/`, `lib/`, `web/`, `plugin.json`, `skills/`) baut unter Windows
+moocp startet das Plugin als eigenes Programm und spricht es über MCP an (moocp E35; README von moocp, Teil 4, „Plugins“). Den fertigen Plugin-Ordner (`bin/`, `lib/`, `web/`, `plugin.json`, `skills/`, `LICENSE.md`, `LIZENZEN.txt`) baut unter Windows
 
 ```
 powershell -ExecutionPolicy Bypass -File bauen.ps1 [-Ziel <Ordner>]
@@ -56,15 +144,23 @@ powershell -ExecutionPolicy Bypass -File starte_debug_plugin.ps1 [-Moocp <Pfad z
 bash starte_debug_plugin.sh [<Pfad zum Programm von moocp>]
 ```
 
-Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `entwicklungsPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach steht das Werkzeug `elektro_info` zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
+Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `entwicklungsPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach stehen `elektro_info` und die Werkzeuge der Logikaufgaben (`elektro_logik_…`, Übersicht in [docs/design.md](docs/design.md)) zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
 
 Die Version steht in `pubspec.yaml`, `plugin.json` und `lib/elektro.dart`; `test/plugin_json_test.dart` hält sie zusammen.
 
 QuickJS aktualisiert man von Hand mit `./update_quickjs.sh` (lädt den neuesten Stand von quickjs-ng, ersetzt `third_party/quickjs/` und trägt die Version in `hook/build.dart` ein), danach `dart test`.
 
+## Installer
+
+```
+create_installer.bat
+```
+
+baut das Plugin mit `bauen.ps1` neu nach `build\elektro`, liest Kurzname, Version und Programm aus `plugin.json` und legt `installer\elektro_setup_<Version>.exe` an (Windows mit Dart und NSIS 3; `makensis` im Suchpfad oder unter `%ProgramFiles(x86)%\NSIS`). Der Installer folgt dem Beispiel-Plugin von moocp (`installer/plugin.nsi` nennt in den Kommentaren, welche Regel von moocp jeder Abschnitt erfüllt): Er läuft ohne Administratorrechte für den angemeldeten Benutzer, bricht ab, wenn moocp fehlt, ersetzt `%APPDATA%\moocp\plugins\elektro` ganz und schreibt sonst nichts im Einstellungsordner von moocp. Unter dem Namen `elektro_setup_<Version>.exe` gehört er in jedes Release; die Version steht nur in `plugin.json`.
+
 ## Fremder Code
 
-QuickJS-ng ist als Quelltext unter `third_party/quickjs/` eingebettet und steht unter der MIT-Lizenz ([third_party/quickjs/LICENSE](third_party/quickjs/LICENSE)). Die Dart-Abhängigkeiten stehen unter BSD-3-Clause bzw. MIT (siehe Kommentar in `pubspec.yaml`).
+QuickJS-ng ist als Quelltext unter `third_party/quickjs/` eingebettet und steht unter der MIT-Lizenz ([third_party/quickjs/LICENSE](third_party/quickjs/LICENSE)). Die Dart-Abhängigkeiten stehen unter BSD-3-Clause bzw. MIT (siehe Kommentar in `pubspec.yaml`). [LIZENZEN.txt](LIZENZEN.txt) nennt beides für Anwender und wird mit `LICENSE.md` in den Plugin-Ordner und den Installer kopiert; wer eine Abhängigkeit oder QuickJS ändert, pflegt sie dort mit.
 
 ## Tests
 
@@ -79,6 +175,18 @@ Die Tests mit Maxima (Tag `maxima`) vergleichen den JS-Prüfkern bitgleich mit d
 ## Projektstruktur
 
 Die Ordner und ihre Aufgaben stehen im [Design](docs/design.md#ordner).
+
+## Aufgabenformat, Schaltungsformat und Ausdrücke
+
+Das JSON der Logikaufgabe (Felder, Anzeige-Schalter), das Schaltungsformat der Lösungen, die Ausdruckssprache der Anforderungen (`immer`, `erreichbar`, `vorher(…)`, `steigt(…)`) und das Simulationsmodell stehen in [skills/elektro-logikaufgabe/references/format.md](skills/elektro-logikaufgabe/references/format.md), dem Format, das auch die KI liest. Das Ableiten von Anforderungen beschreibt [anforderungen.md](skills/elektro-logikaufgabe/references/anforderungen.md) im selben Ordner. Beispiele mit Musterlösung und Lösungen unterschiedlicher Güte liegen unter `test/logik/beispiele/`.
+
+## Bildschirmfotos für die README
+
+```
+powershell -ExecutionPolicy Bypass -File docs\images\quelle\bilder.ps1 [-Chrome <Pfad zur chrome.exe>]
+```
+
+erzeugt `docs/images/editor-simulation.png`, `editor-pruefen.png` und `editor-erstellen.png` mit Chrome ohne Fenster. `docs/images/quelle/szene.html` lädt den Editor aus `web/`, `szene.js` bringt ihn mit der Aufgabe aus `test/logik/beispiele/muehle-band` in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
 
 ## Weitere Dokumentation
 

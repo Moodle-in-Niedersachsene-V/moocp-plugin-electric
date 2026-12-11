@@ -18,10 +18,9 @@ const _angeboteneSchnittstellen = {1};
 /// Die Skills von moocp; ein Skill eines Plugins darf nicht so heißen.
 const _skillsVonMoocp = {'lernsituation', 'moodle', 'moodle-fragen'};
 
-/// Die Entwicklungsports des Beispiel-Plugins von moocp und von moocp-grade:
+/// Die Entwicklungsports des Beispiel-Plugins von moocp :
 /// Alle Plugins sollen gleichzeitig im Debugger laufen können.
 const _portDesBeispiels = 47900;
-const _portVonMoocpGrade = 47901;
 
 final _kurzname = RegExp(r'^[a-z][a-z0-9]*$');
 final _skillName = RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$');
@@ -73,10 +72,18 @@ void main() {
 
   test('Skills heißen wie der Kurzname oder beginnen damit', () {
     final skills = (json['skills'] as List<Object?>).cast<String>();
-    expect(skills, contains('logikaufgabe'));
+    expect(skills, contains('elektro-logikaufgabe'));
+    // moocp installiert nur Skills, die so heißen wie der Kurzname oder mit
+    // „<kurzname>-“ beginnen.
+    final kurzname = json['kurzname'] as String;
     for (final skill in skills) {
       expect(skill, matches(_skillName));
       expect(skill, isNot(isIn(_skillsVonMoocp)));
+      expect(
+        skill == kurzname || skill.startsWith('$kurzname-'),
+        isTrue,
+        reason: '$skill beginnt nicht mit „$kurzname-“',
+      );
     }
   });
 
@@ -84,7 +91,6 @@ void main() {
     final port = json['entwicklungsPort'] as int;
     expect(port, inInclusiveRange(1, 65535));
     expect(port, isNot(_portDesBeispiels));
-    expect(port, isNot(_portVonMoocpGrade));
   });
 
   test('plugin.json enthält keine Zusatzadressen (ADR 0006)', () {

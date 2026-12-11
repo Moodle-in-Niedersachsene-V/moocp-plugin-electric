@@ -8,7 +8,7 @@ Der Baukasten aus dem Projekt `logo-stack-framework` wird Teil dieses Plugins; d
 
 Beim Übersetzen sichern Vergleichsdateien ab, dass nichts sich ändert: Einmal mit dem alten Node-Code erzeugte Ergebnisse (Maxima-Daten, STACK-XML, Berichte) liegen als Testdaten im Repository, und die Dart-Fassung muss sie treffen. Abweichungen, die gewollt sind (ADR 0004, L5), stehen im Ticket.
 
-Die fachlichen Regeln des Baukastens gelten weiter (Verhalten statt Aufbau, jeder erreichbare Zustand, höchstens 8 Eingänge, `setzt_voraus`, Anlauf-Regel, Entscheidungen der Lehrkraft). Sie stehen künftig im Skill `logikaufgabe` und in der README dieses Projekts.
+Die fachlichen Regeln des Baukastens gelten weiter (Verhalten statt Aufbau, jeder erreichbare Zustand, höchstens 8 Eingänge, `setzt_voraus`, Anlauf-Regel, Entscheidungen der Lehrkraft). Sie stehen künftig im Skill `elektro-logikaufgabe` und in der README dieses Projekts.
 
 Der Test, der beide Prüfkerne auf bitgleiche Ergebnisse prüft, läuft mit `dart test`: JS-Kern über QuickJS, Maxima als Prozess. Er braucht Maxima und läuft deshalb nur auf dem Entwicklungsrechner; ohne Maxima wird er übersprungen und meldet das.
 

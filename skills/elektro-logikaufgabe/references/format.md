@@ -1,0 +1,71 @@
+# Format der Logikaufgabe
+
+Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Parameter `aufgabe` und gibt sie als JSON-Text zurück. Gib sie **vollständig** weiter, wie du sie bekommen hast, auch die Positionen `x` und `y` der Bausteine und Felder, die du nicht kennst: Der Editor und die Werkzeuge verlieren sonst, was die Lehrkraft gebaut hat.
+
+```json
+{
+  "titel": "Mühle mit Zuführband",
+  "aufgabentext": "Eine Mühle (M1) wird über ein Zuführband (M2) beschickt. …",
+  "eingaenge": [ { "id": "I1", "name": "S1", "art": "taster_schliesser", "text": "Mühle Ein" } ],
+  "ausgaenge": [ { "id": "Q1", "name": "M1", "text": "Mühle", "anlaufschutz": false } ],
+  "anforderungen": [
+    { "id": "kein_wiederanlauf_band", "art": "immer", "ausdruck": "steigt(M2) -> S2",
+      "punkte": 2, "setzt_voraus": ["band_laeuft"], "text": "Das Band läuft nur an, wenn S2 betätigt wird." }
+  ],
+  "anzeige": { "feedback": true, "musterloesung": false, "export": false, "zwischenablage": true },
+  "ausgangsstellung": { "bloecke": [ … ] },
+  "musterloesung": { "bloecke": [ … ] },
+  "gegenproben": [ { "name": "Band läuft ohne Mühle", "schaltung": { "bloecke": [ … ] } } ]
+}
+```
+
+## Felder
+
+- `eingaenge`, `ausgaenge`: was an der echten Anlage angeschlossen ist; danach wird bewertet. `id` ist `I1`, `I2` … bzw. `Q1`, `Q2` …, `name` das Gerätekennzeichen der Anlage (`S1`, `M1`), `text` die Bedeutung für Lernende. Die Zuordnungsliste für Lernende steht im Aufgabentext, nicht im Editor.
+- `art` eines Eingangs: `taster_schliesser`, `taster_oeffner` oder `schalter`. Ein Taster wird im Editor festgehalten und springt beim Loslassen zurück; ein Schalter wechselt je Klick. Ein Öffner liefert am Eingang der Schaltung 1, solange er nicht betätigt ist; in Anforderungen bedeutet sein Name trotzdem immer „betätigt“.
+- `anlaufschutz` (am Ausgang, optional): `false` heißt, die Lehrkraft hat entschieden, dass die Anlauf-Regel für diesen Ausgang fehlen darf. Sonst meldet `elektro_logik_pruefen` den Ausgang.
+- `aufgabentext`: Text über dem Editor, als ein Absatz; die Frage nimmt auch HTML über den Parameter `aufgabentext` von `elektro_logik_frage`.
+- `anzeige`: vier Schalter, jeder `true` oder `false`, keiner mit Vorgabewert: `feedback`, `musterloesung`, `export`, `zwischenablage`. Fehlt ein Schalter, meldet `elektro_logik_pruefen` die ersten drei; `zwischenablage` meldet die Prüfung nicht, trag ihn trotzdem ein.
+- `ausgangsstellung`: die Schaltung, mit der Lernende beginnen: leer (`{ "bloecke": [] }`), nur Ein- und Ausgänge oder teilweise gebaut. Weder die leere Fläche noch die unveränderte Ausgangsstellung darf Punkte bringen.
+- `musterloesung`: eine richtige Schaltung; sie muss die volle Punktzahl erreichen.
+- `gegenproben`: siehe `anforderungen.md`. Der Editor bearbeitet sie nicht; sie bleiben aus deiner Eingabe erhalten.
+- `anforderungen`: siehe `anforderungen.md`.
+
+## Schaltung
+
+```json
+{ "bloecke": [
+  { "id": "B001", "typ": "NOT", "ein": ["I3"] },
+  { "id": "B004", "typ": "RS",  "ein": ["I1", "B003"] },
+  { "id": "Q1",   "typ": "Q",   "ein": ["B004"] }
+] }
+```
+
+- `typ`: AND, NAND, OR, NOR (je bis 4 Eingänge), XOR (2), NOT (1), RS (`ein` = `[Setzen, Rücksetzen]`; Rücksetzen hat Vorrang), Q (Ausgang, 1 Quelle) und I (Eingangsbaustein). Mehr Bausteine gibt es nicht: keine Zeitglieder, keine Merker.
+- `ein` nennt die Quellen je Pin: einen Eingang der Aufgabe (`I1`), einen Baustein (`B004`) oder einen Ausgang (`Q1`, als Rückführung wie bei LOGO!). `null` oder fehlend heißt unbeschaltet; unbeschaltet gilt wie bei LOGO!: AND/NAND 1, OR/NOR/XOR 0.
+- Ein Eingangsbaustein `{ "id": "E1", "typ": "I", "eingang": "I1" }` steht für einen Eingang der Aufgabe. Er darf mehrfach vorkommen, und eine Quelle darf ihn oder direkt die Eingangs-Id nennen.
+- Jeder Ausgang kommt höchstens einmal vor, mit der `id` des Ausgangs (`Q1`). Ein Ausgang der Aufgabe, der in der Schaltung fehlt, bleibt 0.
+- Negation: `"neg_ein": [Pinnummern ab 1]` negiert Eingangspins, `"neg_aus": true` den Ausgang des Bausteins. Ein negierter Eingang kehrt auch den Wert eines offenen Pins um. Beim RS bleibt der gespeicherte Zustand der unnegierte; ein negierter RS-Ausgang zeigt beim Einschalten 1.
+- `x`, `y` (Lage im Editor) und `beschreibung` sind erlaubt und für die Bewertung ohne Bedeutung.
+
+## Entwurf für den Editor
+
+Der `entwurf` von `elektro_logik_editor` hat den Aufbau der Logikaufgabe, meist nur mit `titel`, `aufgabentext`, `eingaenge`, `ausgaenge`, `ausgangsstellung` und `musterloesung`. Positionen darfst du weglassen; der Editor ordnet die Bausteine an. Der Editor fügt nichts Fachliches hinzu: Anforderungen, Gegenproben und `anzeige` ergänzt du danach selbst.
+
+## Ausdrücke der Anforderungen
+
+Namen sind die Id oder das Gerätekennzeichen eines Eingangs oder Ausgangs (`S1`, `M1`). Ein Eingang steht für „betätigt“ (Schalter: „eingeschaltet“), ein Ausgang für seinen Wert nach dem Schritt.
+
+- Funktionen: `vorher(X)` (Wert vor dem Schritt), `steigt(X)` (war 0, ist 1), `faellt(X)`.
+- Operatoren nach fallender Bindung: `nicht`, `und`, `oder`, `->`. Klammern und die Werte `0`, `1`, `wahr`, `falsch` sind erlaubt.
+- Beispiel: `S1 und nicht S3 und nicht S0 -> M1` heißt „wird S1 betätigt, ohne dass S3 oder S0 betätigt sind, läuft M1“.
+
+## Simulationsmodell
+
+Das Modell bestimmt, was eine Anforderung aussagen kann.
+
+- Ein **Zustand** ist die Stellung aller Eingänge plus der Wert jedes Bausteins. Ein **Schritt** wechselt genau einen Eingang; danach rechnet der Kern bis zum Ruhezustand durch. Gleichzeitige Wechsel prüft er nicht.
+- **Einschalten** zählt als Schritt aus „Anlage aus“ (alle Ausgänge 0). Läuft ein Antrieb beim Einschalten an, ist das ein `steigt(…)`. Taster stehen dabei in Ruhestellung, Schalter in jeder möglichen Stellung.
+- Die Erkundung durchläuft **jeden erreichbaren Zustand** und meldet je Verletzung einen kürzesten Ablauf. Deshalb findet sie auch ein Flipflop, das nur nach einem bestimmten Ablauf gesetzt bleibt.
+- **Schwingt** eine Schaltung (kommt nicht zur Ruhe), endet die Erkundung dort: 0 Punkte, der Bericht nennt die schwingenden Bausteine.
+- `art` einer Anforderung: `immer` (gilt beim Einschalten und nach jedem Schritt) oder `erreichbar` (mindestens ein erreichbarer Zustand erfüllt den Ausdruck).

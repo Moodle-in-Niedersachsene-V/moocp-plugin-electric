@@ -4,3 +4,5 @@
 
 # Bauergebnis von dart build cli
 /build/
+# Der gebaute Installer (create_installer.bat)
+/installer/*.exe

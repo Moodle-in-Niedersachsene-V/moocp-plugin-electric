@@ -1,6 +1,10 @@
 # 16 Installer, README, Abschluss der Übernahme
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 14, 15
 
 Installer nach Vorlage des Beispiel-Plugins von moocp (schreibt nur `plugins/<kurzname>`, mit `web/` und QuickJS-Bibliothek). README vollständig nach den Projektregeln (Pitch, Quickstart, Handbuch mit Einsatzorten und Schaltern, Entwicklerhandbuch mit QuickJS-Aktualisierung und Maxima für die Kerntests, Aufgaben-, Schaltungsformat und Ausdruckssprache aus dem Baukasten). CHANGELOG. Dem Entwickler melden, dass `logo-stack-framework` überholt ist.
+
+## Comments
+
+Umsetzung (2026-12-11): README neu gegliedert nach den Projektregeln (Pitch mit Beschreibung, Lizenz, drei Bildschirmfotos, Quickstart; Benutzerhandbuch „Funktionen › Logikaufgaben (LOGO!)“ mit Was das ist, Einsatzorte und Grenzen, Anzeige-Schalter, Anlegen und Ändern mit der KI, Was Lernende tun; Entwicklerhandbuch mit Installer, Fremder Code, Aufgaben-/Schaltungsformat und Ausdrücke als Verweis auf `skills/logikaufgabe/references/format.md`, Bildschirmfotos). Bilder `docs/images/editor-{simulation,pruefen,erstellen}.png`, erzeugt von `docs/images/quelle/bilder.ps1` (Chrome ohne Fenster, `szene.html`/`szene.js`). Installer: `installer/plugin.nsi` und `create_installer.bat` nach dem Beispiel-Plugin (Programm mit Pfad `bin/elektro.exe` wird zugelassen); gebaut wurde `installer/elektro_setup_0.1.0.exe`, nicht ausgeführt. `bauen.ps1`/`bauen.sh` legen `LICENSE.md` und `LIZENZEN.txt` (QuickJS-ng, Dart-Pakete) in den Plugin-Ordner. Aufgeräumt: `web/logik/editor/index.html` (Testseite, lud das fehlende `beispiele.js`) entfernt; veraltete Verweise auf `werkzeuge/*.js` in Kommentaren von `editor.js`, `logo-kern.mac`, `logo-pruef.js` ersetzt; Download-Code in `editor.js` bleibt (wird für die STACK-Frage und den Export gebraucht). Im Projekt verweist nur noch ADR 0003, die Spezifikation und ein Test (der den Namen verbietet) auf `logo-stack-framework`; es ist überholt. Offen: Installer nicht auf einem Rechner mit moocp ausprobiert; Bilder nur in Chrome erzeugt.
