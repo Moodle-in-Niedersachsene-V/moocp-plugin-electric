@@ -71,6 +71,7 @@ Each piece of information has exactly one home; other places link to it instead 
 
 - The main session works with the developer: clarifying, planning, design decisions, review. Planning stays here because subagents can't ask the developer.
 - Implementation beyond small edits, as a clearly defined work package (goal, affected files, acceptance criteria) → `implementer`; it runs on a cheaper model.
+- Fully specified mechanical changes where nothing is left to decide (every change named with place and target) → `simple-implementer` on Haiku; its description lists the areas it must not touch.
 - Complex but self-contained investigation (root cause, options, impact) → `analyst`.
 - Small changes directly; every delegation starts cold.
 - Review delegated results against the plan before reporting them as done.

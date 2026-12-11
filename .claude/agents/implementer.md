@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements a clearly defined work package (goal, affected files, acceptance criteria) agreed with the developer. Use for implementation work beyond small edits.
+description: Implements a clearly defined work package (goal, affected files, acceptance criteria) agreed with the developer. Use for implementation work beyond small edits, and whenever the approach still has to be chosen. Fully specified mechanical changes go to simple-implementer, except in the areas its description excludes.
 model: sonnet
 template: agents/implementer
 template-version: 1588c7d76ac6
