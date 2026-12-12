@@ -65,7 +65,16 @@ class MaximaUebersetzung {
               'Anforderung ${a.id}: unbekannte Voraussetzung $v',
             )),
     ];
-    final bedingung = ausdruckZuMaxima(_kern.ausdruck(aufgabe, a.ausdruck));
+    final baum = _kern.ausdruck(aufgabe, a.ausdruck);
+    final bedingung = ausdruckZuMaxima(baum);
+    // Eine Implikation auf oberster Ebene zählt nur, wenn ihre Bedingung in
+    // der Schaltung eintreten kann; der Kern braucht sie dazu einzeln.
+    final eintritt = switch (baum) {
+      Folgt(:final links) when typ == 1 =>
+        'lambda([betV, ausV, betN, ausN], '
+            'is(${ausdruckZuMaxima(links)}))',
+      _ => 'false',
+    };
     final betrifft = {
       for (final name in a.betrifft)
         _eingangsnummer(aufgabe, name) ??
@@ -75,7 +84,8 @@ class MaximaUebersetzung {
             )),
     }.toList()..sort();
     return '[$typ, lambda([betV, ausV, betN, ausN], is($bedingung)), '
-        '${a.punkte}, [${voraus.join(', ')}], [${betrifft.join(', ')}]]';
+        '${a.punkte}, [${voraus.join(', ')}], [${betrifft.join(', ')}], '
+        '$eintritt]';
   }
 
   /// Nummer (ab 1) des Eingangs mit dieser Id oder diesem Namen, sonst `null`.

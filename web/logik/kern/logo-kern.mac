@@ -9,13 +9,15 @@
  * aufgabe = [art, nAus, anf]             (erzeugt von maxima_uebersetzung.dart)
  *   art      Liste je Eingang: 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
  *   nAus     Anzahl Ausgänge der Aufgabe
- *   anf      Liste [typ, f, punkte, voraus, betrifft]
+ *   anf      Liste [typ, f, punkte, voraus, betrifft, bed]
  *              typ    1 = immer, 2 = erreichbar
  *              f      lambda([betV, ausV, betN, ausN], …) -> true/false
  *                     betV/betN: betätigt (Schalter: eingeschaltet) vor/nach dem Schritt je Eingang (0/1)
  *                     ausV/ausN: Ausgänge vor/nach dem Schritt in Aufgabenreihenfolge
  *              punkte ganze Zahl, voraus Liste von Indizes in anf,
- *              betrifft Liste der Eingänge (ab 1), deren Wirkung die Anforderung prüft
+ *              betrifft Liste der Eingänge (ab 1), deren Wirkung die Anforderung prüft,
+ *              bed    bei einer „immer“-Anforderung der Form A -> B ein lambda wie f für A, sonst false;
+ *                     die Anforderung zählt nur, wenn A bei irgendeinem Schritt (auch dem Einschalten) gilt
  *
  * antwort = [bl, aus] oder [bl, aus, hinweis]   (erzeugt vom Editor)
  *   bl   Liste der Bausteine [typ, q1, …, qK, neg] in Auswertereihenfolge
@@ -32,6 +34,7 @@
  * Ergebnis: false bei ungültiger Antwort, sonst
  *   [punkte, [[erfuellt, erreicht, start, ablauf], …], zustaende]
  *   erster Eintrag = eingebaute Anforderung „stabil“ (schwingt nicht, 0 Punkte), danach anf.
+ *   erfuellt = 0 verletzt, 1 erfüllt, 2 nicht verletzt, aber die Bedingung A von `A -> B` tritt nie ein (zählt nicht).
  *   start  = Eingänge (Schalter), die beim Einschalten auf „Ein“ stehen, im Gegenbeispiel
  *   ablauf = [[eingang, 1=betätigen/0=loslassen], …] bis zum Fehler; ohne Fehler start = ablauf = [].
  *   zustaende = Zahl der untersuchten Zustände.
@@ -201,7 +204,7 @@ lk_ang(k, erfl, anf) := erfl[k] = 1 and every(lambda([v], erfl[v] = 1), lk_huell
 
 lk_bewerte_ohne(aufgabe, antwort) := block(
   [art, oe, nAus, anf, bl, aus, n, m, na, gen, vb, ve, wurzeln, p0, w0, sl0, aus0,
-   verl, gef, instab, ebene, naechste, p, w, sl, ausV, p2, r, sl2, ausN, anzahl, weg,
+   verl, gef, bedg, instab, ebene, naechste, p, w, sl, ausV, p2, r, sl2, ausN, anzahl, weg,
    schwingt, erfl, erg, punkte],
   [art, nAus, anf]: aufgabe,
   if not (listp(antwort) and length(antwort) = 2) then return(false),
@@ -213,7 +216,7 @@ lk_bewerte_ohne(aufgabe, antwort) := block(
   [vb, ve]: lk_verbraucher(bl, n),
 
   /* verl[k]: false = bisher nicht verletzt, sonst [start, ablauf] bis zum Fehler. */
-  verl: makelist(false, na), gef: makelist(false, na), instab: false,
+  verl: makelist(false, na), gef: makelist(false, na), bedg: makelist(false, na), instab: false,
 
   /* Startzustände einschwingen; schwingt einer, ist nichts prüfbar: 0 Punkte. */
   wurzeln: [],
@@ -235,7 +238,8 @@ lk_bewerte_ohne(aufgabe, antwort) := block(
     aus0: lk_aus(w0, aus),
     for k: 1 thru na do (
       if anf[k][1] = 1 and verl[k] = false and not apply(anf[k][2], [p0, makelist(0, nAus), p0, aus0]) then verl[k]: [lk_ein(p0), []],
-      if anf[k][1] = 2 and not gef[k] and apply(anf[k][2], [p0, aus0, p0, aus0]) then gef[k]: true),
+      if anf[k][1] = 2 and not gef[k] and apply(anf[k][2], [p0, aus0, p0, aus0]) then gef[k]: true,
+      if anf[k][1] = 1 and anf[k][6] # false and not bedg[k] and apply(anf[k][6], [p0, makelist(0, nAus), p0, aus0]) then bedg[k]: true),
     ebene: endcons([p0, w0, sl0], ebene)),
   anzahl: length(ebene),
 
@@ -252,9 +256,11 @@ lk_bewerte_ohne(aufgabe, antwort) := block(
           return(0))
         else (
           ausN: lk_aus(r, aus), sl2: lk_schluessel(p2, r),
-          for k: 1 thru na do
+          for k: 1 thru na do (
             if anf[k][1] = 1 and verl[k] = false and not apply(anf[k][2], [p, ausV, p2, ausN])
               then (weg: lk_weg(sl, n), verl[k]: [weg[1], endcons([i, p2[i]], weg[2])]),
+            if anf[k][1] = 1 and anf[k][6] # false and not bedg[k] and apply(anf[k][6], [p, ausV, p2, ausN])
+              then bedg[k]: true),
           if not lk_besucht(sl2, gen) then (
             lk_bes[sl2]: [gen, sl, i, p2[i]],
             anzahl: anzahl + 1,
@@ -269,7 +275,9 @@ lk_bewerte_ohne(aufgabe, antwort) := block(
 
   /* Bewerten: Voraussetzungen und Schwingen (schwingt die Schaltung, zählt nichts). */
   schwingt: instab # false,
-  erfl: makelist(if anf[k][1] = 1 then (if verl[k] = false then 1 else 0) else (if gef[k] then 1 else 0), k, 1, na),
+  erfl: makelist(
+    if anf[k][1] = 1 then (if verl[k] = false then (if anf[k][6] # false and not bedg[k] then 2 else 1) else 0)
+    else (if gef[k] then 1 else 0), k, 1, na),
   erg: makelist(
     [erfl[k],
      if not schwingt and lk_ang(k, erfl, anf) then anf[k][3] else 0,
@@ -401,7 +409,7 @@ lk_suche(aufgabe, antwort) := block([art, anf, bl, aus, r0, offen, bester: false
   [bl, aus]: antwort,
   r0: lk_bewerte_ohne(aufgabe, [bl, aus]),
   if r0 = false or r0[2][1][1] = 0 or r0[1] >= lk_hoechst_von(anf) then return(false),
-  offen: sublist(makelist(k, k, 1, length(anf)), lambda([k], r0[2][k + 1][1] = 0 and anf[k][5] # [])),
+  offen: sublist(makelist(k, k, 1, length(anf)), lambda([k], r0[2][k + 1][1] # 1 and anf[k][5] # [])),
   if offen = [] then return(false),
   n: length(art), pb: r0[1],
   for h in lk_hinweise(n, bl) do (

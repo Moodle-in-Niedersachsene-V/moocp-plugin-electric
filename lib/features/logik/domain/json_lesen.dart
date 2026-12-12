@@ -67,6 +67,11 @@ class JsonObjekt {
     return _zahl(schluessel, wert);
   }
 
+  int? ganzzahlOderNull(String schluessel) {
+    final wert = _daten[schluessel];
+    return wert == null ? null : _zahl(schluessel, wert);
+  }
+
   num? zahlOderNull(String schluessel) {
     final wert = _daten[schluessel];
     if (wert == null) return null;

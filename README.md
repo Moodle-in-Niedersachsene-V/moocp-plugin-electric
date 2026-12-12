@@ -93,11 +93,28 @@ Die Lehrkraft muss die Funktion nicht kennen: Kommt im Gespräch Steuerungstechn
 
 1. Die KI klärt mit der Lehrkraft Einsatzort, Schalter, Ausgangsstellung, Anlauf-Regeln und die Ein- und Ausgänge, am besten mit dem Aufgabentext und der Anlage (oft ein Bildschirmfoto aus LOGO!Soft Comfort).
 2. Der Editor öffnet sich im Browser, entweder leer oder mit dem Entwurf der KI. Die Lehrkraft baut oder ändert Ausgangsstellung und Musterlösung und legt Ein- und Ausgänge fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten). Der Editor bleibt offen, während die Lehrkraft mit der KI spricht: Die KI sieht, was gebaut ist, und baut auf Wunsch selbst etwas ein („bau noch einen Eingang für die Leuchte ein“). Das erscheint nach etwa einer Sekunde, die neuen Teile sind ein paar Sekunden blau umrahmt, und Strg+Z nimmt es zurück (je Seite; Titel und Texte gehören nicht zum Verlauf). Hat die Lehrkraft gleichzeitig selbst etwas geändert, baut die KI nicht darüber, sondern liest neu; zieht sie gerade etwas, kommt die Änderung danach. „Fertig – an die KI geben“ im Menü „Datei“ gibt den fertigen Stand frei, den die KI dann abholt; „Abbrechen“ beendet den Editor ohne Stand. Die Lehrkraft öffnet und speichert dabei keine Datei.
-3. Die KI legt die Anforderungen mit Punkten **in Worten** vor. Die fachlichen Entscheidungen trifft die Lehrkraft; erst nach ihrem Ja geht es weiter.
-4. Das Plugin prüft die Aufgabe: Eine leere Abgabe und die unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die volle Punktzahl. Dann erzeugt es die Frage oder das Element, und die KI spielt es mit moocp in Moodle ein (mit Plan und Freigabe, wie bei moocp üblich).
-5. Die Lehrkraft probiert die Aufgabe in der Moodle-Vorschau aus: bauen, simulieren, Feedback, im Test auch absenden und neu laden.
+3. Die KI leitet die Anforderungen mit Punkten selbst ab und prüft sie; eine Tabelle in Worten bekommt die Lehrkraft nicht vorgelegt, offene fachliche Fragen stellt die KI einzeln.
+4. Die Lehrkraft prüft die Bewertung an Probelösungen und entscheidet dort, wie viele Punkte welche Lösung verdient (Abschnitt „Bewertung prüfen“ unten).
+5. Das Plugin prüft die Aufgabe: Eine leere Abgabe und die unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die volle Punktzahl. Dann erzeugt es die Frage oder das Element, und die KI spielt es mit moocp in Moodle ein (mit Plan und Freigabe, wie bei moocp üblich).
+6. Die Lehrkraft probiert die Aufgabe in der Moodle-Vorschau aus: bauen, simulieren, Feedback, im Test auch absenden und neu laden.
 
 Zum Ändern liest die KI den Einsatzort mit moocp, und der Editor öffnet sich mit dem Stand der Aufgabe; das Plugin liest sie selbst aus der Datei, sie geht nicht durch die KI. Nach „Fertig“ ordnet das Plugin die Änderung ein und prüft sie: Hat sich nur der Text, die Anordnung oder die Schaltung geändert und erfüllt die Musterlösung weiter alle Anforderungen, erzeugt es die neue Fassung gleich (nach Ihrem Ja); hat sich ein Ein- oder Ausgang geändert, sieht die KI die Anforderungen mit Ihnen neu durch. Eine Frage kommt als neue Version in den Test; gibt es schon Versuche, fragt die KI vorher nach. Mit einer gesammelten Schülerlösung lässt sich die Aufgabe auch erproben: Die KI bewertet sie und nennt Punkte und je verletzter Anforderung ein kürzestes Gegenbeispiel. Abgaben von Lernenden liest das Plugin nie.
+
+#### Bewertung prüfen: Probelösungen durchsehen
+
+Eine Tabelle von Anforderungen in Worten zeigt nicht, wie eine unfertige Schaltung bewertet wird. Deshalb öffnet die KI nach dem Ableiten und Prüfen der Anforderungen und bei jeder Änderung von Anforderungen, Punkten oder Verhalten der Musterlösung (nicht bei einer Änderung nur der Form) den Modus „Bewertung prüfen“ im Browser. Das Plugin, nicht die KI, baut aus der Musterlösung bis zu fünf Probelösungen: Teillösungen („Q2 Mühle fehlt, nur der Rest ist gebaut“) und Einzelfehler („Am Eingang R von B002 fehlt eine Negation.“), die zeigen, wo das Schema am stärksten über- und unterbewertet.
+
+![Der Modus „Bewertung prüfen“: eine Probelösung mit ihrer Bewertung rechts und dem Urteil darunter](docs/images/editor-bewertung.png)
+
+Der Ablauf für die Lehrkraft:
+
+1. **Durchblättern:** Mit ◀ ▶ im Kopf, mit Bild auf/ab oder Alt+←/→ geht es durch die Lösungen; „Übersicht“ zeigt alle mit ihrem Zustand (offen, Punkte passen, Sollte N Punkte bekommen). Die Schaltung ist gesperrt, die Simulation geht. Rechts steht die Bewertung wie bei „Lösung prüfen“, mit klickbaren Abläufen; die Probelösungen entstehen im Browser und erscheinen nach einigen Sekunden, bei großen Aufgaben etwas später.
+2. **Urteil geben:** Unter der Bewertung wählt die Lehrkraft „Punkte passen“ oder „Sollte ☐ Punkte bekommen“ und sagt auf Wunsch, warum. Erst ein Urteil macht die Lösung „geprüft“.
+3. **Eigene Lösungen:** „Eigene Lösung hinzufügen“ legt eine Schaltung an, leer, von der Musterlösung oder von der gezeigten Lösung. Sie ist frei bearbeitbar (Strg+Z geht), wird bei jeder Änderung neu bewertet, braucht ebenfalls ein Urteil und lässt sich entfernen. Gut für einen Fehler, den man aus dem Unterricht kennt.
+4. **Fertig:** „Fertig – an die KI geben“ geht, sobald jede Lösung ein Urteil hat. Bis dahin steht daneben, wie viele noch fehlen, und der Knopf führt zur ersten. „Abbrechen“ beendet den Modus ohne Ergebnis.
+5. **Gespräch:** Passen alle Punkte, geht es weiter mit dem Erzeugen. Sonst nennt die KI jede Abweichung („Bei ‚Q2 Mühle fehlt‘ wolltest du 1 statt 7 Punkte. Soll das Band nur zählen, wenn es mit der Mühle zusammen läuft?“), schlägt die Änderung am Schema in Worten vor und ändert es nach dem Ja. Dann öffnet sich der Modus erneut: Lösungen, deren Punkte sich geändert haben oder nicht dem Soll entsprechen, sind wieder offen, die übrigen behalten ihr Urteil. Das wiederholt sich, bis alle passen.
+
+Die Urteile bleiben als Gegenproben mit Soll-Punkten in der Aufgabe und sind in der STACK-Frage Testfälle mit genau diesen Punkten: Eine spätere Änderung am Schema kann ein Urteil nicht still kippen. Lernende sehen den Modus nie.
 
 #### Was Lernende tun
 
@@ -199,7 +216,7 @@ Das JSON der Logikaufgabe (Felder, Anzeige-Schalter), das Schaltungsformat der L
 powershell -ExecutionPolicy Bypass -File docs\images\quelle\bilder.ps1 [-Chrome <Pfad zur chrome.exe>]
 ```
 
-erzeugt `docs/images/editor-simulation.png`, `editor-pruefen.png` und `editor-erstellen.png` mit Chrome ohne Fenster. `docs/images/quelle/szene.html` lädt den Editor aus `web/`, `szene.js` bringt ihn mit der Aufgabe aus `test/logik/beispiele/muehle-band` in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
+erzeugt `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png` und `editor-bewertung.png` mit Chrome ohne Fenster. `docs/images/quelle/szene.html` lädt den Editor aus `web/`, `szene.js` bringt ihn mit der Aufgabe aus `test/logik/beispiele/muehle-band` in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
 
 ## Weitere Dokumentation
 

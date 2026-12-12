@@ -298,7 +298,8 @@ class StackFrageErzeuger {
       for (final (i, f) in faelle.indexed)
         _testfall(
           f,
-          berichte[i].gueltig ? berichte[i].punkte : 0,
+          // Festgelegte Punkte der Lehrkraft gelten, sonst das Ergebnis des Kerns.
+          f.punkte ?? (berichte[i].gueltig ? berichte[i].punkte : 0),
           hoechst,
           uebersetzung.antwortZuMaxima(aufgabe, f.schaltung),
           // Die Auswertung, die der Editor zu dieser Schaltung schreiben würde.

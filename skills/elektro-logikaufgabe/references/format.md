@@ -16,7 +16,7 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
   "anzeige": { "feedback": true, "musterloesung": false, "export": false, "zwischenablage": true },
   "ausgangsstellung": { "bloecke": [ … ] },
   "musterloesung": { "bloecke": [ … ] },
-  "gegenproben": [ { "name": "Band läuft ohne Mühle", "schaltung": { "bloecke": [ … ] } } ]
+  "gegenproben": [ { "name": "Band läuft ohne Mühle", "schaltung": { "bloecke": [ … ] }, "punkte": 4 } ]
 }
 ```
 
@@ -29,7 +29,7 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
 - `anzeige`: vier Schalter, jeder `true` oder `false`, keiner mit Vorgabewert: `feedback`, `musterloesung`, `export`, `zwischenablage`. Fehlt ein Schalter, meldet `elektro_logik_pruefen` die ersten drei; `zwischenablage` meldet die Prüfung nicht, trag ihn trotzdem ein.
 - `ausgangsstellung`: die Schaltung, mit der Lernende beginnen: leer (`{ "bloecke": [] }`), nur Ein- und Ausgänge oder teilweise gebaut. Weder die leere Fläche noch die unveränderte Ausgangsstellung darf Punkte bringen.
 - `musterloesung`: eine richtige Schaltung; sie muss die volle Punktzahl erreichen.
-- `gegenproben`: siehe `anforderungen.md`. Der Editor bearbeitet sie nicht; sie bleiben aus deiner Eingabe erhalten.
+- `gegenproben`: je `name`, `schaltung` und optional `punkte` (ganze Zahl, die Soll-Punkte der Lehrkraft); siehe `anforderungen.md`. Der Editor bearbeitet sie nicht; sie bleiben aus deiner Eingabe erhalten.
 - `anforderungen`: siehe `anforderungen.md`. Je Anforderung `id`, `art`, `ausdruck`, `punkte`, `text` und optional `setzt_voraus` (Ids) und `betrifft` (Namen oder Ids der Eingänge, deren Wirkung die Anforderung prüft; siehe „Ein einzelner Fehler“ in `anforderungen.md`). Ein Name in `betrifft`, der kein Eingang ist, meldet `elektro_logik_pruefen`; fehlt `betrifft`, ist das ein Hinweis, kein Fehler.
 
 ## Schaltung

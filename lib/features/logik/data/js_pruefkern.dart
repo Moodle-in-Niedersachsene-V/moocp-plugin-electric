@@ -8,12 +8,13 @@ import '../domain/ausdruck.dart';
 import '../domain/bericht.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
+import '../domain/probeloesung.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
 import 'kern_klebstoff.dart';
 import 'web_ordner.dart';
 
-/// Der Prüfkern des Baukastens (`logo-sim.js`, `logo-pruef.js`), ausgeführt in
+/// Der Prüfkern des Baukastens (`logo-sim.js`, `logo-pruef.js`, `logo-probe.js`), ausgeführt in
 /// einer eigenen [JsEngine].
 ///
 /// Eine Instanz besitzt ihre Engine; wer sie anlegt, ruft [freigeben]. Die
@@ -33,7 +34,7 @@ class JsPruefkern implements Pruefkern {
     final web = webOrdner ?? await findeWebOrdner();
     final engine = JsEngine();
     try {
-      for (final datei in ['logo-sim.js', 'logo-pruef.js']) {
+      for (final datei in ['logo-sim.js', 'logo-pruef.js', 'logo-probe.js']) {
         _auswerten(
           engine,
           _dateiLesen(p.join(web.path, 'logik', 'kern', datei)),
@@ -170,6 +171,21 @@ class JsPruefkern implements Pruefkern {
       alt: antwort['alt'] as String,
       neu: antwort['neu'] as String,
     );
+  }
+
+  @override
+  List<Probeloesung> probeloesungen(Logikaufgabe aufgabe) {
+    final antwort = _rufe('probeloesungen', [aufgabe.alsJson()]);
+    _wirfFehlerDesKerns(antwort);
+    if (antwort is! List) {
+      throw const PruefkernFehler('Der Prüfkern lieferte keine Probelösungen.');
+    }
+    return [
+      for (final (i, p) in antwort.indexed)
+        _alsAntwort(
+          () => Probeloesung.ausJson(JsonObjekt.von(p, 'Probelösung $i')),
+        ),
+    ];
   }
 
   /// Der Kern meldet erwartbare Fehler (ungültiger Ausdruck, ungültige

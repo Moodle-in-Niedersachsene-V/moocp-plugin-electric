@@ -5,7 +5,7 @@ import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/features/logik/data/web_ordner.dart';
 import 'package:path/path.dart' as p;
 
-/// Roher Zugriff auf `logo-sim.js` und `logo-pruef.js` in QuickJS für die
+/// Roher Zugriff auf `logo-sim.js`, `logo-pruef.js` und `logo-probe.js` in QuickJS für die
 /// Kerntests: Dort wird mehr gebraucht als die Schnittstelle des Plugins
 /// (Zustandsgrenze, einzelne Simulationsschritte, Netze). Aufgaben und Netze
 /// bleiben auf der JavaScript-Seite, weil sich Funktionen und Bäume nicht über
@@ -19,7 +19,7 @@ class KernZugriff {
     final web = await findeWebOrdner();
     final engine = JsEngine();
     try {
-      for (final datei in ['logo-sim.js', 'logo-pruef.js']) {
+      for (final datei in ['logo-sim.js', 'logo-pruef.js', 'logo-probe.js']) {
         _auswerten(
           engine,
           File(p.join(web.path, 'logik', 'kern', datei)).readAsStringSync(),

@@ -1,6 +1,7 @@
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
 import '../domain/aenderung.dart';
+import '../domain/bewertung_pruefen.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 
@@ -55,6 +56,34 @@ final class LogikEditorFertig extends LogikEditorLage {
   final Logikaufgabe? ausgangsstand;
 }
 
+/// Der Modus „Bewertung prüfen“ ist offen: Die Lehrkraft sieht Probelösungen
+/// durch. [gesamt] und [offen] zählen die Lösungen und die ohne Urteil, wie die
+/// Seite sie zuletzt gemeldet hat (`null`, solange sie sich nicht gemeldet hat);
+/// [berechnet] sagt, ob die Probelösungen schon da sind.
+final class LogikBewertungPruefenOffen extends LogikEditorLage {
+  const LogikBewertungPruefenOffen({
+    required this.gesamt,
+    required this.offen,
+    required this.berechnet,
+    required this.seiteAktiv,
+    required this.seiteHatGemeldet,
+  });
+
+  final int? gesamt;
+  final int? offen;
+  final bool berechnet;
+  final bool seiteAktiv;
+  final bool seiteHatGemeldet;
+}
+
+/// Die Lehrkraft hat im Modus „Bewertung prüfen“ „Fertig“ gedrückt: jede Lösung
+/// hat ein Urteil.
+final class LogikBewertungPruefenFertig extends LogikEditorLage {
+  const LogikBewertungPruefenFertig(this.ergebnis);
+
+  final BewertungPruefenErgebnis ergebnis;
+}
+
 /// Die Lehrkraft hat mit „Abbrechen“ beendet; es gibt keinen Stand.
 final class LogikEditorAbgebrochen extends LogikEditorLage {
   const LogikEditorAbgebrochen();
@@ -84,8 +113,18 @@ final class LogikEditor {
   /// mit dem letzten Entwurf der KI.
   Logikaufgabe? _ausgangsstand;
 
+  /// Ob der zuletzt geöffnete Editor der Modus „Bewertung prüfen“ ist.
+  bool _bewertung = false;
+
   /// Die Seite unter `web/`.
   static const seite = 'logik/editor/erstellen.html';
+
+  /// Die Seite des Modus „Bewertung prüfen“ unter `web/`.
+  static const bewertungSeite = 'logik/editor/bewertung.html';
+
+  /// Läuft der Modus „Bewertung prüfen“ (offen oder mit seinem Ergebnis)? Ihn
+  /// kann `aendere` nicht ändern.
+  bool get istBewertungPruefen => _bewertung;
 
   /// Öffnet den Editor mit [quelle] (eine Logikaufgabe oder ein Entwurf der KI;
   /// `null`: leere Aufgabe) und kehrt zurück, sobald der Browser gestartet ist.
@@ -98,6 +137,7 @@ final class LogikEditor {
     Map<String, Object?>? quelle,
     Logikaufgabe? ausgangsstand,
   }) {
+    _bewertung = false;
     _quelle = quelle ?? const {};
     _ausgangsstand = ausgangsstand;
     return _dienst.oeffne(
@@ -119,8 +159,32 @@ final class LogikEditor {
     );
   }
 
+  /// Öffnet den Modus „Bewertung prüfen“ mit der fertigen [aufgabe] (JSON,
+  /// geprüft, mit Musterlösung und Anforderungen) und kehrt zurück, sobald der
+  /// Browser gestartet ist. Die Seite rechnet die Probelösungen selbst; die
+  /// Gegenproben mit `punkte` in [aufgabe] sind die Lösungen mit Urteil von
+  /// früher. Ein offener Editor endet dabei ohne Stand.
+  Future<void> oeffneBewertungPruefen(Map<String, Object?> aufgabe) {
+    _bewertung = true;
+    _quelle = const {};
+    _ausgangsstand = null;
+    return _dienst.oeffne(
+      seite: bewertungSeite,
+      entwurf: aufgabe,
+      pruefeStand: (stand) {
+        try {
+          BewertungPruefenErgebnis.ausJson(stand);
+        } on LogikFormatFehler catch (f) {
+          return 'Das Ergebnis ist nicht brauchbar: ${f.meldung}';
+        }
+        return null;
+      },
+    );
+  }
+
   /// Der Stand des Editors; siehe [LogikEditorLage].
   LogikEditorLage lies() {
+    if (_bewertung) return _liesBewertungPruefen();
     switch (_dienst.lies()) {
       case null:
         return const LogikEditorKeiner();
@@ -148,6 +212,35 @@ final class LogikEditor {
           aufgabe,
           einUndAusgaengeGeaendert: einUndAusgaengeGeaendert(_quelle, aufgabe),
           ausgangsstand: _ausgangsstand,
+        );
+      case EditorAbbruchSeite():
+        return const LogikEditorAbgebrochen();
+    }
+  }
+
+  LogikEditorLage _liesBewertungPruefen() {
+    switch (_dienst.lies()) {
+      case null:
+        return const LogikEditorKeiner();
+      case EditorOffen(
+        :final stand,
+        :final seiteAktiv,
+        :final seiteHatGemeldet,
+      ):
+        // Die Seite meldet {fortschritt: {gesamt, offen, berechnet}}; bis dahin
+        // steht hier die Logikaufgabe, mit der sie geöffnet wurde.
+        final fortschritt = stand is Map ? stand['fortschritt'] : null;
+        final f = fortschritt is Map ? fortschritt : const <Object?, Object?>{};
+        return LogikBewertungPruefenOffen(
+          gesamt: f['gesamt'] is int ? f['gesamt'] as int : null,
+          offen: f['offen'] is int ? f['offen'] as int : null,
+          berechnet: f['berechnet'] == true,
+          seiteAktiv: seiteAktiv,
+          seiteHatGemeldet: seiteHatGemeldet,
+        );
+      case EditorFertig(:final stand):
+        return LogikBewertungPruefenFertig(
+          BewertungPruefenErgebnis.ausJson(stand),
         );
       case EditorAbbruchSeite():
         return const LogikEditorAbgebrochen();

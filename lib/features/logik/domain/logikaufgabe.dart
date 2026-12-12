@@ -153,17 +153,24 @@ class Gegenprobe {
   final String name;
   final Schaltung schaltung;
 
-  const Gegenprobe(this.name, this.schaltung);
+  /// Die Punkte, die die Lehrkraft für diese Schaltung festgelegt hat (Soll);
+  /// `null`: nichts festgelegt, dann zeigt die Bewertung, was die Schaltung
+  /// zeigen soll.
+  final int? punkte;
+
+  const Gegenprobe(this.name, this.schaltung, {this.punkte});
 
   factory Gegenprobe.ausJson(JsonObjekt j) => Gegenprobe(
     j.text('name'),
     j.objektOderNull('schaltung', Schaltung.ausJson) ??
         (throw const LogikFormatFehler('gegenproben[].schaltung fehlt.')),
+    punkte: j.ganzzahlOderNull('punkte'),
   );
 
   Map<String, Object?> alsJson() => {
     'name': name,
     'schaltung': schaltung.alsJson(),
+    'punkte': ?punkte,
   };
 }
 

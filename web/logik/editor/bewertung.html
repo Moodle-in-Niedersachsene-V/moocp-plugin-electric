@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LOGO-Editor – Bewertung prüfen</title>
+  <link rel="stylesheet" href="editor.css">
+  <style>
+    .seite-ende { max-width: 40rem; margin: 4rem auto; padding: 1.5rem 2rem; border: 1px solid #9DB8E0; border-radius: 6px; background: #E8F1FB; color: #0D3B73; }
+    .seite-ende h1 { margin-top: 0; }
+    .seite-band { margin: 0 0 .75rem; padding: .6rem 1rem; border: 1px solid #C62828; border-radius: 4px; background: #FFE9E9; color: #8E0000; font-weight: 700; }
+    #editor { height: calc(100vh - 11rem); min-height: 30rem; }
+  </style>
+</head>
+<body class="seite">
+  <div class="seite-breite" id="seite">
+    <header class="seite-kopf">
+      <h1>LOGO-Editor – Bewertung prüfen</h1>
+      <span class="seite-fehler" id="fehler" hidden></span>
+    </header>
+
+    <div class="seite-band" id="band" role="status" hidden></div>
+
+    <details class="seite-erklaerung">
+      <summary>So geht es (Probelösungen durchsehen, Urteil geben)</summary>
+      <p>Das Plugin hat aus deiner Musterlösung unfertige Lösungen gebaut. An ihnen siehst du, wie die Bewertung wirklich ausfällt. Blättere mit ◀ ▶ (oder Bild auf/ab, Alt+←/→) durch, sieh dir die Schaltung und die Bewertung rechts an und gib unter der Bewertung dein Urteil: „Punkte passen“ oder „Sollte … Punkte bekommen“.</p>
+      <p>Mit „Eigene Lösung hinzufügen“ probierst du selbst eine Schaltung aus, etwa einen Fehler, den du aus dem Unterricht kennst. „Fertig – an die KI geben“ geht, sobald jede Lösung ein Urteil hat. Weicht ein Urteil von den Punkten ab, bespricht die KI mit dir, was gemeint ist, und ändert das Bewertungsschema. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt.</p>
+    </details>
+
+    <div id="editor"></div>
+  </div>
+
+  <script src="../kern/logo-sim.js"></script>
+  <script src="../kern/logo-pruef.js"></script>
+  <script src="../kern/logo-probe.js"></script>
+  <script src="hilfe.js"></script>
+  <script src="editor.js"></script>
+  <script src="bewertung-pruefen.js"></script>
+  <script>
+    // Modus „Bewertung prüfen“ starten. Die Logikaufgabe kommt vom Plugin (api/entwurf), die Urteile gehen mit „Fertig“
+    // dorthin zurück (api/fertig), ebenso der Abbruch (api/abbrechen). Der Fortschritt geht laufend an api/stand, und
+    // api/status sagt, ob die Sitzung noch offen ist. Die Adresse trägt den Schlüssel des Plugins im Pfad
+    // (/<Schlüssel>/logik/editor/bewertung.html); relative Adressen übernehmen ihn.
+    (function () {
+      'use strict';
+      const fehler = document.getElementById('fehler');
+      const band = document.getElementById('band');
+      const api = (name) => new URL('../../api/' + name, window.location.href);
+      let beendetMeldung = '';   // gesetzt, sobald die Sitzung nicht mehr offen ist
+
+      function zeigeEnde(titel, text) {
+        beendetMeldung = titel;
+        if (window.logoEditor) window.logoEditor.beende();
+        const kasten = document.createElement('div');
+        kasten.className = 'seite-ende';
+        kasten.setAttribute('role', 'status');
+        const h = document.createElement('h1');
+        h.textContent = titel;
+        const p = document.createElement('p');
+        p.textContent = text;
+        kasten.append(h, p);
+        document.body.replaceChildren(kasten);
+      }
+
+      // Die Sitzung ist ohne Ergebnis zu Ende (neuer Aufruf, Plugin beendet): Der Editor bleibt sichtbar, es kommt aber
+      // nichts mehr bei der KI an.
+      function sitzungEnde(text) {
+        if (beendetMeldung) return;
+        beendetMeldung = text;
+        band.textContent = text;
+        band.hidden = false;
+      }
+
+      async function sende(name, inhalt) {
+        if (beendetMeldung) throw new Error(beendetMeldung);
+        let antwort;
+        try {
+          antwort = await fetch(api(name), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(inhalt === undefined ? null : inhalt) });
+        } catch (f) {
+          throw new Error('Das Plugin ist nicht erreichbar.');
+        }
+        if (antwort.status === 410) {
+          sitzungEnde('Dieser Editor ist beendet: Die KI hat ihn beendet oder einen neuen geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+          throw new Error(beendetMeldung);
+        }
+        if (!antwort.ok) {
+          const grund = antwort.status === 400 ? await antwort.text() : '';
+          throw new Error(grund || 'Das Plugin hat die Anfrage abgelehnt (' + antwort.status + ').');
+        }
+      }
+
+      // Fortschritt (wie viele Lösungen noch kein Urteil haben); die Nummer zählt jede Änderung, damit das Plugin die
+      // neueste Meldung erkennt.
+      let nummer = 0;
+      let gemeldet = -1;
+      let fortschritt = null;
+
+      // Fragt jede Sekunde das Plugin: meldet den Fortschritt und sieht nach, ob die Sitzung noch offen ist. Ein einzelner
+      // Fehlschlag zählt nicht, zwei in Folge schon.
+      function ueberwache() {
+        let fehlgeschlagen = 0;
+        let laeuft = false;
+        const takt = window.setInterval(async function () {
+          if (beendetMeldung) { window.clearInterval(takt); return; }
+          if (laeuft) return;
+          laeuft = true;
+          try {
+            if (nummer !== gemeldet) {
+              const gesendet = nummer;
+              await sende('stand', { nummer: gesendet, stand: { fortschritt } });
+              gemeldet = gesendet;
+            }
+            const antwort = await fetch(api('status'));
+            const status = antwort.ok ? await antwort.json() : { zustand: 'beendet' };
+            fehlgeschlagen = 0;
+            if (status.zustand === 'ersetzt') sitzungEnde('Dieser Editor ist beendet: Die KI hat einen neuen Editor geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+            else if (status.zustand === 'fertig' || status.zustand === 'abgebrochen') sitzungEnde('Dieser Editor ist beendet: „Fertig“ oder „Abbrechen“ wurde schon gedrückt. Das Fenster lässt sich schließen.');
+            else if (status.zustand !== 'offen') sitzungEnde('Dieser Editor ist beendet: Die KI hat ihn beendet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+          } catch (f) {
+            fehlgeschlagen += 1;
+            if (fehlgeschlagen >= 2) sitzungEnde('Dieser Editor ist beendet: Das Plugin läuft nicht mehr. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+          } finally {
+            laeuft = false;
+          }
+        }, 1000);
+      }
+
+      async function start() {
+        let aufgabe = null;
+        try {
+          const antwort = await fetch(api('entwurf'));
+          if (antwort.status === 410) { zeigeEnde('Dieser Editor ist beendet', 'Die KI hat ihn beendet oder einen neuen geöffnet. Das Fenster lässt sich schließen.'); return; }
+          if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
+          aufgabe = await antwort.json();
+        } catch (f) {
+          zeigeEnde('Der Editor ist nicht erreichbar', 'Das Plugin läuft nicht mehr oder hat den Editor beendet. Das Fenster lässt sich schließen; die KI kann einen neuen Editor öffnen.');
+          return;
+        }
+        try {
+          LogoEditor.starte(document.getElementById('editor'), aufgabe, {
+            modus: 'bewertung',
+            fuellen: true,
+            beiStart: function (editor) { window.logoEditor = editor; },
+            beiFortschritt: function (f) { fortschritt = f; nummer += 1; },
+            beiFertig: async function (ergebnis) {
+              await sende('fertig', ergebnis);
+              zeigeEnde('Fertig – die Urteile sind bei der KI', 'Du kannst dieses Fenster jetzt schließen und mit der KI weiterarbeiten.');
+            },
+            beiAbbruch: async function () {
+              await sende('abbrechen');
+              zeigeEnde('Abgebrochen', 'Die KI hat keine Urteile bekommen. Du kannst dieses Fenster jetzt schließen.');
+            },
+          });
+        } catch (f) {
+          document.getElementById('editor').textContent = '';
+          fehler.textContent = 'Der Editor konnte nicht gestartet werden: ' + f.message;
+          fehler.hidden = false;
+          return;
+        }
+        ueberwache();
+      }
+
+      start();
+    })();
+  </script>
+</body>
+</html>

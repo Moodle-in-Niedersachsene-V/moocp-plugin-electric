@@ -27,6 +27,19 @@
     });
   } else if (szene === 'erstellen') {
     LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
+  } else if (szene === 'bewertung') {
+    // Modus „Bewertung prüfen“: die Teillösung (Mühle fehlt) mit Urteil „Sollte 1 Punkt bekommen“, zwei weitere Lösungen
+    // ohne Urteil. Die Probelösungen entstehen in Stücken; die Szene wartet, bis sie da sind.
+    const editor = LogoEditor.starte(behaelter, D.aufgabe, { modus: 'bewertung', fuellen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
+    const warte = () => {
+      if (!editor.pruefen.bereit()) { setTimeout(warte, 50); return; }
+      const liste = editor.pruefen.loesungen();
+      editor.pruefen.urteil(liste[1].id, { art: 'passt' });
+      editor.pruefen.urteil(liste[0].id, { art: 'abweichung', soll: 1, grund: 'Das Band darf ohne Mühle nicht zählen.' });
+      editor.einpassen();
+      document.body.setAttribute('data-bereit', 'ja');
+    };
+    warte();
   } else {
     behaelter.textContent = 'Unbekannte Szene: ' + szene;
   }

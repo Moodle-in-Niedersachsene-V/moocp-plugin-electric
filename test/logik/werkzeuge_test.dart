@@ -279,6 +279,7 @@ void main() {
       'elektro_logik_editor',
       'elektro_logik_editor_lesen',
       'elektro_logik_editor_aendern',
+      'elektro_logik_bewertung_pruefen',
       'elektro_logik_pruefen',
       'elektro_logik_bewerten',
       'elektro_logik_frage',
@@ -290,9 +291,16 @@ void main() {
     }, containsPair('elektro_logik_pruefen', Wirkung.lesend));
     for (final w in werkzeuge.alle) {
       expect(w.beschreibung, isNotEmpty);
+      // Lesend sind die Werkzeuge, die nur prüfen, bewerten oder lesen; wer
+      // einen Editor öffnet, schreibt (auch `elektro_logik_bewertung_pruefen`).
       expect(
         w.wirkung == Wirkung.lesend,
-        {'pruefen', 'bewerten', 'lesen'}.contains(w.name.split('_').last),
+        const {
+          'elektro_logik_editor_lesen',
+          'elektro_logik_pruefen',
+          'elektro_logik_bewerten',
+          'elektro_logik_lesen',
+        }.contains(w.name),
         reason: w.name,
       );
     }

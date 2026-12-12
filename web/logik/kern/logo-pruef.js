@@ -23,14 +23,17 @@
  *   bericht(aufgabe, schaltung[, daten, vorgabe, fremde]) → Bericht wie Bericht in lib/features/logik/domain/bericht.dart, mit diesem Kern
  *   berichtAus(aufgabe, netz, ergebnis, ms) → Bericht aus einem Ergebnis (gleich für beide Kerne)
  *   gegenbeispielText(aufgabe, netz, start, ablauf) → Zeilen des nachgespielten Gegenbeispiels
+ *   Die Probelösungen („Bewertung prüfen“) stehen in kern/logo-probe.js, das LogoPruef erweitert.
  *
  * daten = { art, nAus, anf, grenze }
  *   art      je Eingang 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
  *   nAus     Zahl der Ausgänge der Aufgabe
- *   anf      je Anforderung { typ (1 immer, 2 erreichbar), f, punkte, voraus, betrifft, ausgaenge }
+ *   anf      je Anforderung { typ (1 immer, 2 erreichbar), f, bed, punkte, voraus, betrifft, ausgaenge }
  *              f(betV, ausV, betN, ausN) → true/false mit derselben Bedeutung wie das
  *              Lambda in Maxima: betV/betN „betätigt“ je Eingang (0/1) vor/nach dem Schritt,
  *              ausV/ausN die Ausgänge in Aufgabenreihenfolge vor/nach dem Schritt;
+ *              bed = bei einer „immer“-Anforderung der Form `A -> B` das Prädikat zu A (gleiche Argumente wie f), sonst
+ *              null; die Anforderung zählt nur, wenn A bei irgendeinem Schritt (auch dem Einschalten) gilt;
  *              voraus = Indizes (ab 0, anders als in Maxima) in anf; betrifft = Eingänge (ab 0), deren
  *              Wirkung die Anforderung prüft; ausgaenge = Ausgänge (ab 0), die der Ausdruck liest
  *   grenze   größte erlaubte Zustandszahl (wie lk_grenze; nur Tests ändern sie)
@@ -132,7 +135,9 @@
         if (!g || g.art !== 'e') throw new Error(`Anforderung ${a.id}: betrifft nennt „${name}“, das ist kein Eingang der Aufgabe`);
         return g.i;
       });
-      return { typ, f: praedikat(baum), punkte: a.punkte || 0, voraus, betrifft: [...new Set(betrifft)].sort((x, y) => x - y), ausgaenge: ausgaengeIn(baum) };
+      // Eine Implikation auf oberster Ebene zählt nur, wenn ihre Bedingung in der Schaltung eintreten kann.
+      const bed = typ === 1 && baum.op === '->' ? praedikat(baum.l) : null;
+      return { typ, f: praedikat(baum), bed, punkte: a.punkte || 0, voraus, betrifft: [...new Set(betrifft)].sort((x, y) => x - y), ausgaenge: ausgaengeIn(baum) };
     });
     return { art, nAus: (aufgabe.ausgaenge || []).length, anf: liste, grenze: GRENZE };
   }
@@ -382,6 +387,8 @@
     // verl[k]: null = bisher nicht verletzt, sonst [start, ablauf] bis zum Fehler.
     const verl = new Array(na).fill(null);
     const gef = new Array(na).fill(false);
+    // bedGef[k]: die Bedingung A einer „immer“-Anforderung `A -> B` hat bei einem Schritt gegolten.
+    const bedGef = new Array(na).fill(false);
 
     // Startzustände anlegen und prüfen. Das Einschalten ist ein Schritt aus „Anlage aus“: vorher sind alle Ausgänge 0.
     let ebene = [];
@@ -394,6 +401,7 @@
       for (let k = 0; k < na; k++) {
         if (anf[k].typ === 1 && verl[k] === null && !anf[k].f(p0, nullen, p0, aus0)) verl[k] = [ein(p0, n), []];
         if (anf[k].typ === 2 && !gef[k] && anf[k].f(p0, aus0, p0, aus0)) gef[k] = true;
+        if (anf[k].bed !== null && !bedGef[k] && anf[k].bed(p0, nullen, p0, aus0)) bedGef[k] = true;
       }
       ebene.push(idx);
     }
@@ -428,6 +436,7 @@
               const [start, schritte] = weg(idx);
               verl[k] = [start, schritte.concat([[i + 1, arbeitP[i]]])];
             }
+            if (anf[k].bed !== null && !bedGef[k] && anf[k].bed(p, ausV, arbeitP, ausN)) bedGef[k] = true;
           }
           const sl = schluessel(arbeit);
           if (!bekannt.has(sl)) {
@@ -447,7 +456,10 @@
 
     // Bewerten: Voraussetzungen und Schwingen (schwingt die Schaltung, zählt nichts).
     const schwingt = instab !== null;
-    const erfl = anf.map((a, k) => (a.typ === 1 ? (verl[k] === null ? 1 : 0) : (gef[k] ? 1 : 0)));
+    // erfl: 0 verletzt, 1 erfüllt, 2 nicht verletzt, aber die Bedingung A der Implikation tritt nie ein (zählt nicht).
+    const erfl = anf.map((a, k) => (a.typ === 1
+      ? (verl[k] !== null ? 0 : (a.bed !== null && !bedGef[k] ? 2 : 1))
+      : (gef[k] ? 1 : 0)));
     const erg = anf.map((a, k) => [
       erfl[k],
       !schwingt && angerechnet(k, erfl, anf) ? a.punkte : 0,
@@ -659,13 +671,14 @@
    * Reihenfolge von alleHinweise) oder null, wenn keine Punkte bringt.
    *
    * Der Rest sind Abkürzungen, die das Ergebnis nicht ändern, weil sie nur Kandidaten auslassen, die keine
-   * Punkte bringen können: Punkte kann nur gewinnen, wer eine bisher unerfüllte Anforderung k mit `betrifft`
+   * Punkte bringen können: Punkte kann nur gewinnen, wer eine bisher nicht zählende Anforderung k (Ergebnis 0 oder 2) mit `betrifft`
    * erfüllt und keinen ihrer Eingänge im Fehlerort hat.
    *  - Der Baustein muss in den Eingangskegel der Ausgänge eines solchen k hineinwirken; sonst bleibt k
    *    unverändert (die Werte im Kegel hängen nur vom Kegel ab).
    *  - Der Fehlerort muss mindestens ein solches k freigeben.
-   *  - Für ein „immer“-k muss die Korrektur das Gegenbeispiel von k nachgespielt überstehen (der Ablauf ist
-   *    ein Weg im Zustandsraum der korrigierten Schaltung); ein „erreichbar“-k hat kein Gegenbeispiel.
+   *  - Für ein verletztes „immer“-k muss die Korrektur das Gegenbeispiel von k nachgespielt überstehen (der Ablauf ist
+   *    ein Weg im Zustandsraum der korrigierten Schaltung); ein „erreichbar“-k und ein „immer“-k, dessen
+   *    Bedingung nie eintritt (Ergebnis 2), haben kein Gegenbeispiel.
    * `optionen.ohneAbkuerzung` schaltet sie ab (Tests vergleichen beides).
    */
   function sucher(daten, antwort, optionen) {
@@ -678,7 +691,7 @@
     const anf = daten.anf;
     // Kandidaten für einen Gewinn: nicht erfüllte Anforderungen, die ein Fehlerort freigeben kann.
     const offen = [];
-    anf.forEach((a, k) => { if (r0[1][k + 1][0] === 0 && a.betrifft.length > 0) offen.push(k); });
+    anf.forEach((a, k) => { if (r0[1][k + 1][0] !== 1 && a.betrifft.length > 0) offen.push(k); });
     if (offen.length === 0) return fertig;
     let erlaubt = null;
     if (abkuerzen) {
@@ -705,7 +718,7 @@
           const ort = new Set(ortListe);
           const frei = offen.filter((x) => anf[x].betrifft.every((i) => !ort.has(i + 1)));
           if (frei.length === 0) continue;
-          if (abkuerzen && !frei.some((x) => anf[x].typ === 2 || gegenbeispielBehoben(daten, k.bl, aus, [r0[1][x + 1][2], r0[1][x + 1][3]], anf[x].f))) continue;
+          if (abkuerzen && !frei.some((x) => anf[x].typ === 2 || r0[1][x + 1][0] === 2 || gegenbeispielBehoben(daten, k.bl, aus, [r0[1][x + 1][2], r0[1][x + 1][3]], anf[x].f))) continue;
           const rk = bewerteOhne(daten, [k.bl, aus]);
           if (rk === false || rk[1][0][0] === 0) continue;
           const r = mitKorrektur(daten, r0, rk, h, ortListe);
@@ -730,6 +743,9 @@
   // ------------------------------------------------------------------
   // Bericht (gemeinsam für den Maxima- und den JS-Kern)
   // ------------------------------------------------------------------
+  /** Grund einer „immer“-Anforderung `A -> B`, deren Bedingung A in der Schaltung nie eintritt (Ergebnis 2). */
+  const GRUND_NIE = 'Die Situation, die diese Anforderung prüft, kommt in dieser Schaltung nie vor.';
+
   const STABIL = { id: 'stabil', text: 'Die Schaltung schwingt nicht (kein Ausgang schaltet ständig hin und her).', punkte: 0 };
 
   function geraet(e) { return e.name || e.id; }
@@ -766,28 +782,33 @@
    * h = Hinweis; die Bausteine heißen wie im Editor (ids = Id je Baustein in der Reihenfolge von bl).
    * plan (netz.plan, freiwillig) verrät, an welchen Pins ein fremder Eingang liegt: Dort steht in bl „unbeschaltet“,
    * die Lernenden haben aber etwas angeschlossen, das nur nichts bewirkt.
+   * sicher: ohne „vermutlich“ (die Probelösungen kennen ihren Fehler).
    */
-  function korrekturText(aufgabe, ids, bl, h, plan) {
+  function korrekturText(aufgabe, ids, bl, h, plan, sicher) {
     const [art, j, k, v] = h;
     const b = bl[j - 1];
     const t = b[0];
     const k0 = NE[t - 1];
+    const vm = sicher ? '' : 'vermutlich ';
     const pin = (p) => `Eingang${t === 7 ? (p === 1 ? ' S' : ' R') : k0 === 1 ? '' : ' ' + p} von ${ids[j - 1]}`;
     const quelle = (q) => (q < 0 ? geraet(aufgabe.eingaenge[-q - 1]) : ids[q - 1]);
     if (art === 1) {
       const da = (b[k0 + 1] >> k) & 1;
       const wo = k < k0 ? `Am ${pin(k + 1)}` : `Am Ausgang von ${ids[j - 1]}`;
-      return da ? `${wo} ist vermutlich eine Negation zu viel.` : `${wo} fehlt vermutlich eine Negation.`;
+      return da ? `${wo} ist ${vm}eine Negation zu viel.` : `${wo} fehlt ${vm}eine Negation.`;
     }
     if (art === 2) {
       return t === 7
-        ? `Bei ${ids[j - 1]} sind vermutlich die Eingänge S und R vertauscht.`
-        : `${ids[j - 1]} ist vermutlich kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
+        ? `Bei ${ids[j - 1]} sind ${vm}die Eingänge S und R vertauscht.`
+        : `${ids[j - 1]} ist ${vm}kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
     }
     const fremd = !!plan && plan[j - 1].quellen[k - 1] !== null && plan[j - 1].quellen[k - 1].art === 'x';
     const alt = b[k];
-    if (v === 0) return `${pin(k)} sollte vermutlich nicht angeschlossen sein.`;
-    return `${pin(k)} ist vermutlich ${alt === 0 && !fremd ? 'nicht' : 'falsch'} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
+    if (v === 0) return `${pin(k)} sollte ${vm}nicht angeschlossen sein.`;
+    const wie = alt === 0 && !fremd ? 'nicht' : 'falsch';
+    return sicher
+      ? `${pin(k)} ist ${wie} angeschlossen; dorthin gehört ${quelle(v)}.`
+      : `${pin(k)} ist vermutlich ${wie} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
   }
 
   /**
@@ -812,7 +833,8 @@
     const gilt = (k) => (korr ? korr[2][k] === 1 : liste[k + 1][0] === 1);
     const ergebnisse = [STABIL].concat(anf.map((a) => ({ id: a.id, text: a.text, punkte: a.punkte || 0 }))).map((basis, k) => {
       const [erf, erreicht, start, ablauf] = liste[k];
-      const r = { ...basis, erfuellt: erf === 1, erreicht };
+      // erf 2: nicht verletzt, aber die Bedingung tritt nie ein; kein Gegenbeispiel, zählt nicht.
+      const r = { ...basis, erfuellt: erf !== 0, erreicht };
       if (erf === 0 && (k === 0 || anf[k - 1].art === 'immer')) {
         Object.assign(r, { start, ablauf, gegenbeispiel: gegenbeispielText(aufgabe, netz, start, ablauf) });
         if (k === 0) {
@@ -832,11 +854,16 @@
         if (schwingt) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
         else {
           // Den Grund mit der Anforderung nennen, an der es scheitert: die erste
-          // nicht erfüllte in der Hülle der Voraussetzungen.
+          // nicht erfüllte in der Hülle der Voraussetzungen. Fehlt keine, trifft es die Anforderung selbst:
+          // Ihre Bedingung tritt nie ein (Ergebnis 2).
           const index = new Map(anf.map((a, i) => [a.id, i]));
           const voraus = anf.map((a) => (a.setzt_voraus || []).map((v) => index.get(v)));
           const fehlend = huelle(k - 1, voraus).filter((v) => !gilt(v)).sort((x, y) => x - y)[0];
-          r.grund = fehlend === undefined ? (korr ? 'Der vermutete Fehler liegt im Signalweg dieser Anforderung.' : 'Voraussetzung fehlt') : `„${anf[fehlend].text}“ ist nicht erfüllt.`;
+          r.grund = fehlend === undefined
+            ? (erf === 2 ? GRUND_NIE : korr ? 'Der vermutete Fehler liegt im Signalweg dieser Anforderung.' : 'Voraussetzung fehlt')
+            : (liste[fehlend + 1][0] === 2
+              ? `Die Situation, die „${anf[fehlend].text}“ prüft, kommt in dieser Schaltung nie vor.`
+              : `„${anf[fehlend].text}“ ist nicht erfüllt.`);
           if (fehlend !== undefined) r.grund_id = anf[fehlend].id;
         }
       }
@@ -882,7 +909,6 @@
     const ergebnis = bewerteListe(d, hinweis ? antwort.concat([hinweis]) : antwort);
     return berichtAus(aufgabe, netz, ergebnis, Math.round(jetzt() - t0));
   }
-
 
   // ------------------------------------------------------------------
   // Verhalten zweier Schaltungen vergleichen
@@ -1117,5 +1143,7 @@
     };
   }
 
-  return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL };
+  return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
+    // für kern/logo-probe.js
+    intern: { NE, hoechstpunkte, alleHinweise, anwende, fehlerort, jetzt } };
 });

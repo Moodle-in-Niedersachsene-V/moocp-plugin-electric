@@ -25,7 +25,7 @@ $daten = 'window.BILD_DATEN={aufgabe:' + (Lies (Join-Path $beispiel 'aufgabe.jso
 
 $seite = [Uri](Join-Path $PSScriptRoot 'szene.html')
 $bilder = Join-Path $projekt 'docs\images'
-foreach ($szene in 'simulation', 'pruefen', 'erstellen') {
+foreach ($szene in 'simulation', 'pruefen', 'erstellen', 'bewertung') {
     $png = Join-Path $bilder "editor-$szene.png"
     & $Chrome --headless=new --hide-scrollbars --window-size=1400,850 --virtual-time-budget=5000 "--screenshot=$png" "$($seite.AbsoluteUri)?szene=$szene" | Out-Null
     Write-Host "Geschrieben: $png"

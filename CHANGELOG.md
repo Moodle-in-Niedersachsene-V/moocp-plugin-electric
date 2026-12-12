@@ -4,6 +4,12 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Skill: Anlegen und Ändern öffnen nach dem Prüfen den Modus „Bewertung prüfen“ statt eine Tabelle der Anforderungen vorzulegen; die KI bespricht jede Abweichung, ändert das Schema erst nach dem Ja und ändert nie die Soll-Punkte der Lehrkraft
+- Bewertung prüfen: Das neue Werkzeug `elektro_logik_bewertung_pruefen` öffnet im Editor den Modus „Bewertung prüfen“: Die Lehrkraft blättert durch Probelösungen und eigene Lösungen, sieht ihre Bewertung, urteilt („Punkte passen“ oder „Sollte N Punkte bekommen“) und gibt alle Urteile als Gegenproben mit Soll-Punkten an die KI; nach einer Änderung des Schemas bleibt ein Urteil nur, wenn die Punkte gleich sind und zum Soll passen
+- Probelösungen stehen in einer eigenen Datei (`logo-probe.js`), die nur das Plugin und der neue Modus laden; STACK-Frage und Element werden kleiner. „Q2 Mühle ist nicht angeschlossen“ beschreibt eine Teillösung, deren Flipflop ein anderer Ausgang weiter nutzt
+- Probelösungen: Das Plugin erzeugt aus der Musterlösung höchstens fünf Teillösungen und Einzelfehler mit Beschreibung, Punkten und Bewertungsbild (`probeloesungen` im JS-Kern und in `JsPruefkern`)
+- Gegenproben mit Soll-Punkten (`punkte`): `elektro_logik_pruefen` meldet jede Gegenprobe, die andere Punkte bekommt; in der STACK-Frage sind es die Punkte des Testfalls
+- Bewertung: Eine „immer“-Anforderung `A -> B` zählt nur, wenn `A` in der Schaltung eintreten kann, sonst „nicht angerechnet“ (beide Kerne, auch in der Korrektursuche)
 - Antworten und Fehlermeldungen an die KI nennen Pfade nur relativ zum Arbeitsordner, also ohne den Windows-Benutzernamen
 - Editor: Ein- und Ausgänge bekommen wie in LOGO!Soft Comfort die kleinste freie Nummer, Lernende stellen Nummer, Name, Beschreibung und Schaltverhalten in den Eigenschaften ein und dürfen Teile legen, die die Aufgabe nicht hat
 - Erstellmodus: Schalter für Lernende gruppiert unter „Für Schüler freigeben“, benannt wie die Knöpfe der Schüler, mit Erklärung hinter „?“

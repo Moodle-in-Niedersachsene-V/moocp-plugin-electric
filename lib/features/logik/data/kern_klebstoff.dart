@@ -72,7 +72,15 @@ var ElektroKern = (function () {
       return { unbestimmt: fehler.message };
     }
   }
+  function probeloesungen(aufgabe) {
+    try {
+      return LogoPruef.probeloesungen(aufgabe);
+    } catch (fehler) {
+      return { fehler: fehler.message };
+    }
+  }
   return {
+    probeloesungen,
     bewerte, vergleiche, uebersetzungsfehler, aufgabeFehler, steigendeAusgaenge,
     ausdrucksbaum, antwortliste, auswertung,
   };

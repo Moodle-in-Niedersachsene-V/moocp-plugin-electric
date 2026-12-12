@@ -95,7 +95,7 @@ void main() {
       ]);
       final daten = uebersetzung.aufgabeZuMaxima(aufgabe);
       final anfang = daten.indexOf('is(') + 3;
-      return daten.substring(anfang, daten.indexOf(')), 0, [], []]'));
+      return daten.substring(anfang, daten.indexOf(')), 0, [], []'));
     }
 
     test('Name und Alias, Eingang und Ausgang', () {
@@ -182,8 +182,8 @@ void main() {
       expect(
         uebersetzung.aufgabeZuMaxima(aufgabe),
         '[[0, 1], 2, [\n'
-        '  [2, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 0, [], []],\n'
-        '  [1, lambda([betV, ausV, betN, ausN], is((ausN[2] = 1))), 3, [1], []]]]',
+        '  [2, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 0, [], [], false],\n'
+        '  [1, lambda([betV, ausV, betN, ausN], is((ausN[2] = 1))), 3, [1], [], false]]]',
       );
     });
 
@@ -202,8 +202,39 @@ void main() {
         expect(
           uebersetzung.aufgabeZuMaxima(aufgabe),
           '[[0, 1], 2, [\n'
-          '  [1, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 1, [], [1, 2]]]]',
+          '  [1, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 1, [], [1, 2], false]]]',
         );
+      },
+    );
+
+    test(
+      'Implikation: die Bedingung steht als sechster Eintrag, nur bei immer',
+      () {
+        final immer = uebersetzung.aufgabeZuMaxima(
+          _aufgabe(const [
+            Anforderung(id: 'a', art: 'immer', ausdruck: 'E1 und A1 -> A2'),
+          ]),
+        );
+        expect(
+          immer,
+          contains(
+            ', [], [], lambda([betV, ausV, betN, ausN], '
+            'is(((betN[1] = 1) and (ausN[1] = 1))))]',
+          ),
+        );
+        // Eine Implikation unterhalb der obersten Ebene gehört nicht dazu.
+        final innen = uebersetzung.aufgabeZuMaxima(
+          _aufgabe(const [
+            Anforderung(id: 'a', art: 'immer', ausdruck: 'nicht (E1 -> A1)'),
+          ]),
+        );
+        expect(innen, endsWith(', [], [], false]]]'));
+        final erreichbar = uebersetzung.aufgabeZuMaxima(
+          _aufgabe(const [
+            Anforderung(id: 'a', art: 'erreichbar', ausdruck: 'E1 -> A1'),
+          ]),
+        );
+        expect(erreichbar, endsWith(', [], [], false]]]'));
       },
     );
 

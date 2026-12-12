@@ -2,6 +2,7 @@ import 'ausdruck.dart';
 import 'logikaufgabe.dart';
 import 'schaltung.dart';
 import 'bericht.dart';
+import 'probeloesung.dart';
 
 /// Der Prüfkern, wie ihn die Bewertung braucht. Die Fassung des Plugins ist
 /// JavaScript (`web/logik/kern/`), ausgeführt in QuickJS; die Domäne kennt
@@ -59,6 +60,12 @@ abstract interface class Pruefkern {
     Schaltung alt,
     Schaltung neu,
   );
+
+  /// Höchstens fünf Probelösungen zu [aufgabe] (Musterlösung und
+  /// Anforderungen nötig; ohne Musterlösung keine), in der Reihenfolge der
+  /// Auswahlregeln. Deterministisch; bei einer großen Aufgabe dauert es
+  /// Sekunden (Messung in docs/design.md).
+  List<Probeloesung> probeloesungen(Logikaufgabe aufgabe);
 
   /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
   void freigeben();

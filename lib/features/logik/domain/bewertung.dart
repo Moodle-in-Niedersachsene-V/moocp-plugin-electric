@@ -137,8 +137,40 @@ class Bewertung {
         'Musterlösung erreicht nur ${muster.punkte}/${muster.hoechstpunkte} (${_ids(verletzt)}).',
       );
     }
+    meldungen.addAll(_abweichendeGegenproben(aufgabe));
     return meldungen;
   }
+
+  /// Jede Gegenprobe mit festgelegten Punkten, die andere Punkte bekommt.
+  List<String> _abweichendeGegenproben(Logikaufgabe aufgabe) {
+    final mitPunkten = [
+      for (final g in aufgabe.gegenproben)
+        if (g.punkte != null) g,
+    ];
+    if (mitPunkten.isEmpty) return const [];
+    final berichte = bewerte(aufgabe, [
+      for (final g in mitPunkten) g.schaltung,
+    ]);
+    final meldungen = <String>[];
+    for (final (i, g) in mitPunkten.indexed) {
+      final soll = g.punkte;
+      final bericht = berichte[i];
+      if (soll == null) continue;
+      if (!bericht.gueltig) {
+        meldungen.add(
+          'Die Gegenprobe „${g.name}“ ist ungültig: ${bericht.fehler.join(' ')}',
+        );
+      } else if (bericht.punkte != soll) {
+        meldungen.add(
+          'Die Gegenprobe „${g.name}“ bekommt ${_punkte(bericht.punkte)}, '
+          'die Lehrkraft hat ${_punkte(soll)} festgelegt.',
+        );
+      }
+    }
+    return meldungen;
+  }
+
+  static String _punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
 
   /// Hinweise zur Aufgabe, die keine Fehler sind: Anforderungen ohne
   /// `betrifft` zählen nie über eine vermutete Korrektur (ein einzelner Fehler

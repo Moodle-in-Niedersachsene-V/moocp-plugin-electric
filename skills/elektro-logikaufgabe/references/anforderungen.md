@@ -20,7 +20,7 @@ Muster, die sich bewährt haben:
 
 ## Punkte
 
-Jede Anforderung zählt für sich. Sicherheit (Not-Aus, Verriegelung, Anlauf-Regel) bekommt mehr Punkte als Funktion. Eine Gesamtbegrenzung bei einem einzelnen Fehler gibt es nicht. Die Lehrkraft sieht die Punkte in der Tabelle, bevor du schreibst.
+Jede Anforderung zählt für sich. Sicherheit (Not-Aus, Verriegelung, Anlauf-Regel) bekommt mehr Punkte als Funktion. Eine Gesamtbegrenzung bei einem einzelnen Fehler gibt es nicht. Die Lehrkraft prüft die Punkte im Modus „Bewertung prüfen“ an konkreten Lösungen (Schritt 4 im Skill); ihre Soll-Punkte gelten, du änderst sie nie.
 
 ## Ein einzelner Fehler: Taster je Anforderung
 
@@ -36,15 +36,7 @@ Regel für `betrifft`: die Taster, deren Wirkung die Anforderung prüft.
 
 Im Zweifel nimmst du lieber einen Taster zu viel: Dann zählt die Anforderung seltener auf diesem Weg, aber nie zu Unrecht.
 
-In der Tabelle für die Lehrkraft kommt eine Spalte dazu, in Lehrkraft-Sprache und ohne die Wörter „betrifft“ und „Folgefehler“:
-
-| Anforderung | Punkte | Kein Punkt, wenn der Fehler im Weg von … liegt |
-|---|---|---|
-| S1 schaltet die Mühle ein | 1 | S1 |
-| Die Mühle hält nach dem Loslassen von S1 | 1 | S1, S3, S0 |
-| S3 schaltet Mühle und Band ab | 1 | S3 |
-
-Dazu ein Satz an die Lehrkraft: „Hat eine Schülerlösung nur einen Fehler, etwa eine fehlende Negation am Eingang für S3, bekommt sie die Punkte für alles, was mit S3 nichts zu tun hat; für die Zeilen mit S3 bekommt sie nichts.“
+Das Wissen ist Sache der KI: Die Lehrkraft bekommt weder eine Tabelle noch das Wort „betrifft“ zu sehen; sie sieht im Modus „Bewertung prüfen“, was eine Lösung mit einem einzelnen Fehler bekommt.
 
 ## Anlauf-Regel
 
@@ -61,9 +53,13 @@ Die Id `stabil` ist für die eingebaute Anforderung reserviert (Schwingen).
 
 `betrifft` gilt auch für Hilfsanforderungen: Sie müssen auf diesem Weg zählen können, sonst zählt keine Anforderung, die sie voraussetzt.
 
+## Bedingung muss eintreten (Wissen, keine Pflicht)
+
+Eine `immer`-Anforderung der Form `A -> B` zählt nur, wenn `A` in der Schaltung irgendwann eintritt. Läuft die Mühle in einer Lösung nie, tritt „S1 und Q2 und … -> Q1“ nie ein, und die Anforderung ist „nicht angerechnet“: Die Situation, die sie prüft, kommt in dieser Schaltung nie vor. Eine Schaltung, in der ein Teil fehlt, bekommt so keine Punkte für Anforderungen, die diesen Teil in der Bedingung haben. Die Musterlösung muss jede Bedingung herbeiführen können, sonst bekommt sie nicht die volle Punktzahl, und `elektro_logik_pruefen` meldet es. Hilfsanforderungen „läuft überhaupt einmal“ bleiben nötig, weil Bedingungen wie „S2 betätigt“ auch in einer untätigen Schaltung eintreten.
+
 ## Gegenproben
 
-Eine **Gegenprobe** ist eine gespeicherte Schaltung, die die Logikaufgabe richtig beurteilen muss. Sie dient als Nachweis, dass die Anforderungen das Gewünschte finden, und ist in der STACK-Frage zugleich ein Testfall. Der Editor bearbeitet sie nicht; du schreibst sie in `gegenproben` (`{ "name": "…", "schaltung": { "bloecke": [ … ] } }`, Format in `format.md`).
+Eine **Gegenprobe** ist eine gespeicherte Schaltung, die die Logikaufgabe richtig beurteilen muss. Sie dient als Nachweis, dass die Anforderungen das Gewünschte finden, und ist in der STACK-Frage zugleich ein Testfall. Der Editor bearbeitet sie nicht; du schreibst sie in `gegenproben` (`{ "name": "…", "schaltung": { "bloecke": [ … ] } }`, Format in `format.md`). Hat die Lehrkraft für eine Gegenprobe Punkte festgelegt, trägst du sie als `punkte` ein; die STACK-Frage nimmt sie als Punkte des Testfalls, und `elektro_logik_pruefen` meldet jede Gegenprobe, die andere Punkte bekommt. Ohne `punkte` zeigt der Testfall, was die Bewertung ergibt. Erfinde keine Soll-Punkte.
 
 Lege an:
 
@@ -71,4 +67,4 @@ Lege an:
 - je Sicherheitsanforderung **eine gefährliche Lösung**, die genau diese Anforderung verletzt (Not-Aus am Ausgang statt im Flipflop, Band ohne Mühle, ein Flipflop, das nach dem Abschalten gesetzt bleibt),
 - zu jeder Funktionsanforderung „X schaltet Y ein“ eine Lösung, in der Y ohne X läuft; bei ihr muss die Funktionsanforderung als „nicht angerechnet“ erscheinen.
 
-Fertig, wenn `elektro_logik_bewerten` für jede Gegenprobe genau das meldet, was sie zeigen soll: die zweite richtige Lösung mit voller Punktzahl, jede gefährliche mit der einen verletzten Anforderung. Ein anderes Ergebnis heißt, die Anforderung oder die Gegenprobe ist falsch; behebe das, bevor du die Logikaufgabe prüfst. Erreicht die Musterlösung nicht die volle Punktzahl, fragst du die Lehrkraft (Entscheidung 8 im Skill).
+Fertig, wenn `elektro_logik_bewerten` für jede Gegenprobe genau das meldet, was sie zeigen soll: die zweite richtige Lösung mit voller Punktzahl, jede gefährliche mit der einen verletzten Anforderung. Ein anderes Ergebnis heißt, die Anforderung oder die Gegenprobe ist falsch; behebe das, bevor du die Logikaufgabe prüfst. Erreicht die Musterlösung nicht die volle Punktzahl, fragst du die Lehrkraft (Entscheidung 9 im Skill).
