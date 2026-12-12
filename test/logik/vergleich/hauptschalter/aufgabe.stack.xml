@@ -21,7 +21,7 @@
     Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
   const ARTEN = { taster_schliesser: 0, taster_oeffner: 1, schalter: 2 };
-  function uebersetze(aufgabe, schaltung) {
+  function uebersetze(aufgabe, schaltung, fremde) {
     const fehler = [];
     const eingaenge = aufgabe.eingaenge || [];
     const eIndex = new Map(eingaenge.map((e, i) => [e.id, i]));
@@ -30,11 +30,13 @@
       if (!(e.art in ARTEN)) fehler.push(`Eingang ${e.id}: Art „${e.art}“ unbekannt (${Object.keys(ARTEN).join(', ')}).`);
     });
     const alle = (schaltung && schaltung.bloecke) || [];
+    const fremderEingang = (name) => fremde === true && /^I\d+$/.test(name) && !eIndex.has(name);
     const eAlias = new Map();
     for (const b of alle.filter((x) => x.typ === 'I')) {
       if (eAlias.has(b.id) || eIndex.has(b.id)) fehler.push(`Bezeichnung ${b.id} kommt doppelt vor.`);
-      if (!eIndex.has(b.eingang)) fehler.push(`${b.id}: Eingang „${b.eingang}“ gibt es in der Aufgabe nicht.`);
-      else eAlias.set(b.id, eIndex.get(b.eingang));
+      if (eIndex.has(b.eingang)) eAlias.set(b.id, { art: 'e', i: eIndex.get(b.eingang) });
+      else if (fremderEingang(b.eingang)) eAlias.set(b.id, { art: 'x' });
+      else fehler.push(`${b.id}: Eingang „${b.eingang}“ gibt es in der Aufgabe nicht.`);
     }
     const bloecke = alle.filter((x) => x.typ !== 'I');
     for (const a of aufgabe.ausgaenge || []) {
@@ -51,7 +53,7 @@
         fehler.push(`${b.id}: unbekannter Baustein „${b.typ}“.`);
         return { id: b.id, typ: 'Q', quellen: [null] };
       }
-      if (b.typ === 'Q' && !ausgabeIds.has(b.id)) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
+      if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
@@ -66,8 +68,9 @@
         const q = ein[k];
         if (q === undefined || q === null || q === '') quellen.push(null);
         else if (eIndex.has(q)) quellen.push({ art: 'e', i: eIndex.get(q) });
-        else if (eAlias.has(q)) quellen.push({ art: 'e', i: eAlias.get(q) });
+        else if (eAlias.has(q)) quellen.push(eAlias.get(q));
         else if (bIndex.has(q)) quellen.push({ art: 'b', i: bIndex.get(q) });
+        else if (fremderEingang(q)) quellen.push({ art: 'x' });
         else {
           fehler.push(`${b.id}: Eingang ${k + 1} ist mit unbekanntem ${q} verbunden.`);
           quellen.push(null);
@@ -80,13 +83,15 @@
   }
   function antwortAusNetz(netz) {
     const bl = netz.plan.map((b) => {
-      const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+      const offen = TYPEN[b.typ].offen;
+      const negEin = b.negEin.map((x, k) => x ^ (b.quellen[k] !== null && b.quellen[k].art === 'x' ? offen : 0));
+      const neg = negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
+      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null || s.art === 'x' ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
     });
     return [bl, netz.ausgaenge.map((a) => a.block + 1)];
   }
-  function antwortListe(aufgabe, schaltung) {
-    const netz = uebersetze(aufgabe, schaltung);
+  function antwortListe(aufgabe, schaltung, fremde) {
+    const netz = uebersetze(aufgabe, schaltung, fremde);
     if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
     return antwortAusNetz(netz);
   }
@@ -103,7 +108,7 @@
       for (let j = 0; j < plan.length; j++) {
         const b = plan[j];
         const typ = TYPEN[b.typ];
-        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : w[q.i]) ^ b.negEin[k]);
+        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]);
         const alt = w[j] ^ b.negAus;
         const roh = typ.speichernd ? (e[1] === 1 ? 0 : e[0] === 1 ? 1 : alt) : typ.f(e) ? 1 : 0;
         const neu = roh ^ b.negAus;
@@ -771,7 +776,7 @@
     return texte;
   }
   const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q'];
-  function korrekturText(aufgabe, ids, bl, h) {
+  function korrekturText(aufgabe, ids, bl, h, plan) {
     const [art, j, k, v] = h;
     const b = bl[j - 1];
     const t = b[0];
@@ -788,9 +793,10 @@
         ? `Bei ${ids[j - 1]} sind vermutlich die Eingänge S und R vertauscht.`
         : `${ids[j - 1]} ist vermutlich kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
     }
+    const fremd = !!plan && plan[j - 1].quellen[k - 1] !== null && plan[j - 1].quellen[k - 1].art === 'x';
     const alt = b[k];
     if (v === 0) return `${pin(k)} sollte vermutlich nicht angeschlossen sein.`;
-    return `${pin(k)} ist vermutlich ${alt === 0 ? 'nicht' : 'falsch'} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
+    return `${pin(k)} ist vermutlich ${alt === 0 && !fremd ? 'nicht' : 'falsch'} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
   }
   function berichtAus(aufgabe, netz, ergebnis, ms) {
     const anf = aufgabe.anforderungen || [];
@@ -838,7 +844,7 @@
       const [bl] = LogoSim.antwortAusNetz(netz);
       const zaehlt = anf.filter((a, k) => korr[3][k] === 1 && (a.punkte || 0) > 0);
       bericht.korrektur = {
-        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, korr[0]),
+        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, korr[0], netz.plan),
         hinweis: korr[0],
         baustein: netz.plan[korr[0][1] - 1].id,
         ort: korr[1].map((i) => geraet(aufgabe.eingaenge[i - 1])),
@@ -849,8 +855,8 @@
     }
     return bericht;
   }
-  function bericht(aufgabe, schaltung, daten, vorgabe) {
-    const netz = LogoSim.uebersetze(aufgabe, schaltung);
+  function bericht(aufgabe, schaltung, daten, vorgabe, fremde) {
+    const netz = LogoSim.uebersetze(aufgabe, schaltung, fremde);
     if (netz.fehler.length) return berichtAus(aufgabe, netz, null, 0);
     const d = daten || aufgabeDaten(aufgabe);
     const antwort = LogoSim.antwortAusNetz(netz);
@@ -1015,12 +1021,12 @@
     return {
       aendere(schaltung, schreibe) {
         const meins = ++lauf;
-        const netz = LogoSim.uebersetze(aufgabe, schaltung);
+        const netz = LogoSim.uebersetze(aufgabe, schaltung, true);
         if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
         const antwort = LogoSim.antwortAusNetz(netz);
         const antwortText = JSON.stringify(antwort);
         const schreibeMit = (hinweis, offen) => schreibe(
-          antwortText, auswertungText(aufgabe, bericht(aufgabe, schaltung, daten, hinweis), antwort, kennung, schluessel, offen), offen);
+          antwortText, auswertungText(aufgabe, bericht(aufgabe, schaltung, daten, hinweis, true), antwort, kennung, schluessel, offen), offen);
         const such = sucher(daten, antwort);
         if (such.weiter(budget)) { schreibeMit(such.hinweis(), false); return; }
         let letzter = such.hinweis();
@@ -4023,7 +4029,7 @@
     Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
   const ARTEN = { taster_schliesser: 0, taster_oeffner: 1, schalter: 2 };
-  function uebersetze(aufgabe, schaltung) {
+  function uebersetze(aufgabe, schaltung, fremde) {
     const fehler = [];
     const eingaenge = aufgabe.eingaenge || [];
     const eIndex = new Map(eingaenge.map((e, i) => [e.id, i]));
@@ -4032,11 +4038,13 @@
       if (!(e.art in ARTEN)) fehler.push(`Eingang ${e.id}: Art „${e.art}“ unbekannt (${Object.keys(ARTEN).join(', ')}).`);
     });
     const alle = (schaltung && schaltung.bloecke) || [];
+    const fremderEingang = (name) => fremde === true && /^I\d+$/.test(name) && !eIndex.has(name);
     const eAlias = new Map();
     for (const b of alle.filter((x) => x.typ === 'I')) {
       if (eAlias.has(b.id) || eIndex.has(b.id)) fehler.push(`Bezeichnung ${b.id} kommt doppelt vor.`);
-      if (!eIndex.has(b.eingang)) fehler.push(`${b.id}: Eingang „${b.eingang}“ gibt es in der Aufgabe nicht.`);
-      else eAlias.set(b.id, eIndex.get(b.eingang));
+      if (eIndex.has(b.eingang)) eAlias.set(b.id, { art: 'e', i: eIndex.get(b.eingang) });
+      else if (fremderEingang(b.eingang)) eAlias.set(b.id, { art: 'x' });
+      else fehler.push(`${b.id}: Eingang „${b.eingang}“ gibt es in der Aufgabe nicht.`);
     }
     const bloecke = alle.filter((x) => x.typ !== 'I');
     for (const a of aufgabe.ausgaenge || []) {
@@ -4053,7 +4061,7 @@
         fehler.push(`${b.id}: unbekannter Baustein „${b.typ}“.`);
         return { id: b.id, typ: 'Q', quellen: [null] };
       }
-      if (b.typ === 'Q' && !ausgabeIds.has(b.id)) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
+      if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
@@ -4068,8 +4076,9 @@
         const q = ein[k];
         if (q === undefined || q === null || q === '') quellen.push(null);
         else if (eIndex.has(q)) quellen.push({ art: 'e', i: eIndex.get(q) });
-        else if (eAlias.has(q)) quellen.push({ art: 'e', i: eAlias.get(q) });
+        else if (eAlias.has(q)) quellen.push(eAlias.get(q));
         else if (bIndex.has(q)) quellen.push({ art: 'b', i: bIndex.get(q) });
+        else if (fremderEingang(q)) quellen.push({ art: 'x' });
         else {
           fehler.push(`${b.id}: Eingang ${k + 1} ist mit unbekanntem ${q} verbunden.`);
           quellen.push(null);
@@ -4082,13 +4091,15 @@
   }
   function antwortAusNetz(netz) {
     const bl = netz.plan.map((b) => {
-      const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+      const offen = TYPEN[b.typ].offen;
+      const negEin = b.negEin.map((x, k) => x ^ (b.quellen[k] !== null && b.quellen[k].art === 'x' ? offen : 0));
+      const neg = negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
+      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null || s.art === 'x' ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
     });
     return [bl, netz.ausgaenge.map((a) => a.block + 1)];
   }
-  function antwortListe(aufgabe, schaltung) {
-    const netz = uebersetze(aufgabe, schaltung);
+  function antwortListe(aufgabe, schaltung, fremde) {
+    const netz = uebersetze(aufgabe, schaltung, fremde);
     if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
     return antwortAusNetz(netz);
   }
@@ -4105,7 +4116,7 @@
       for (let j = 0; j < plan.length; j++) {
         const b = plan[j];
         const typ = TYPEN[b.typ];
-        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : w[q.i]) ^ b.negEin[k]);
+        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]);
         const alt = w[j] ^ b.negAus;
         const roh = typ.speichernd ? (e[1] === 1 ? 0 : e[0] === 1 ? 1 : alt) : typ.f(e) ? 1 : 0;
         const neu = roh ^ b.negAus;

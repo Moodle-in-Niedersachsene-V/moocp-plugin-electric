@@ -20,7 +20,7 @@
  *                                       wirksamem Hinweis [.., [hinweis, ort, zaehlt, dank, punkteOhne]]
  *   sucher(daten, antwort)              sucht die beste Ein-Schritt-Korrektur (weiter(ms), hinweis());
  *   sucheKorrektur(daten, antwort)      dasselbe in einem Zug: der Hinweis oder null
- *   bericht(aufgabe, schaltung[, daten]) → Bericht wie Bericht in lib/features/logik/domain/bericht.dart, mit diesem Kern
+ *   bericht(aufgabe, schaltung[, daten, vorgabe, fremde]) → Bericht wie Bericht in lib/features/logik/domain/bericht.dart, mit diesem Kern
  *   berichtAus(aufgabe, netz, ergebnis, ms) → Bericht aus einem Ergebnis (gleich für beide Kerne)
  *   gegenbeispielText(aufgabe, netz, start, ablauf) → Zeilen des nachgespielten Gegenbeispiels
  *
@@ -764,8 +764,10 @@
   /**
    * Die vermutete Korrektur in der Sprache der Lernenden. bl = Antwort der abgegebenen Schaltung,
    * h = Hinweis; die Bausteine heißen wie im Editor (ids = Id je Baustein in der Reihenfolge von bl).
+   * plan (netz.plan, freiwillig) verrät, an welchen Pins ein fremder Eingang liegt: Dort steht in bl „unbeschaltet“,
+   * die Lernenden haben aber etwas angeschlossen, das nur nichts bewirkt.
    */
-  function korrekturText(aufgabe, ids, bl, h) {
+  function korrekturText(aufgabe, ids, bl, h, plan) {
     const [art, j, k, v] = h;
     const b = bl[j - 1];
     const t = b[0];
@@ -782,9 +784,10 @@
         ? `Bei ${ids[j - 1]} sind vermutlich die Eingänge S und R vertauscht.`
         : `${ids[j - 1]} ist vermutlich kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
     }
+    const fremd = !!plan && plan[j - 1].quellen[k - 1] !== null && plan[j - 1].quellen[k - 1].art === 'x';
     const alt = b[k];
     if (v === 0) return `${pin(k)} sollte vermutlich nicht angeschlossen sein.`;
-    return `${pin(k)} ist vermutlich ${alt === 0 ? 'nicht' : 'falsch'} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
+    return `${pin(k)} ist vermutlich ${alt === 0 && !fremd ? 'nicht' : 'falsch'} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
   }
 
   /**
@@ -848,7 +851,7 @@
       const [bl] = LogoSim.antwortAusNetz(netz);
       const zaehlt = anf.filter((a, k) => korr[3][k] === 1 && (a.punkte || 0) > 0);
       bericht.korrektur = {
-        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, korr[0]),
+        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, korr[0], netz.plan),
         hinweis: korr[0],
         baustein: netz.plan[korr[0][1] - 1].id,
         ort: korr[1].map((i) => geraet(aufgabe.eingaenge[i - 1])),
@@ -865,9 +868,11 @@
    * darf für mehrere Schaltungen derselben Aufgabe wiederverwendet werden.
    * Erreicht die Schaltung nicht die volle Punktzahl, sucht der Bericht die beste Ein-Schritt-Korrektur
    * (sucheKorrektur) und bewertet mit ihr als Hinweis. ms misst die Suche und die Bewertung.
+   * `fremde`: die Schaltung darf Ein- und Ausgänge haben, die die Aufgabe nicht kennt (Lösungen von Lernenden, siehe
+   * LogoSim.uebersetze); die Anforderungen sehen sie nie.
    */
-  function bericht(aufgabe, schaltung, daten, vorgabe) {
-    const netz = LogoSim.uebersetze(aufgabe, schaltung);
+  function bericht(aufgabe, schaltung, daten, vorgabe, fremde) {
+    const netz = LogoSim.uebersetze(aufgabe, schaltung, fremde);
     if (netz.fehler.length) return berichtAus(aufgabe, netz, null, 0);
     const d = daten || aufgabeDaten(aufgabe);
     const antwort = LogoSim.antwortAusNetz(netz);
@@ -1089,12 +1094,12 @@
     return {
       aendere(schaltung, schreibe) {
         const meins = ++lauf;
-        const netz = LogoSim.uebersetze(aufgabe, schaltung);
+        const netz = LogoSim.uebersetze(aufgabe, schaltung, true);
         if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
         const antwort = LogoSim.antwortAusNetz(netz);
         const antwortText = JSON.stringify(antwort);
         const schreibeMit = (hinweis, offen) => schreibe(
-          antwortText, auswertungText(aufgabe, bericht(aufgabe, schaltung, daten, hinweis), antwort, kennung, schluessel, offen), offen);
+          antwortText, auswertungText(aufgabe, bericht(aufgabe, schaltung, daten, hinweis, true), antwort, kennung, schluessel, offen), offen);
         const such = sucher(daten, antwort);
         if (such.weiter(budget)) { schreibeMit(such.hinweis(), false); return; }
         let letzter = such.hinweis();

@@ -395,10 +395,16 @@
    * Eine Seite des Editors: eine Schaltung mit eigenem Rückgängig-Verlauf. Alle Knoten stehen in
    * einer Liste `bloecke` in Anlegereihenfolge:
    *   Baustein  {id: 'B001', typ: 'AND'…, ein: [quelle|null, …], negEin: [0|1, …], negAus, x, y}
-   *   Eingang   {id: 'E1', typ: 'I', eingang: 'I1', ein: [], x, y}   (derselbe Eingang darf mehrfach liegen)
-   *   Ausgang   {id: 'Q1', typ: 'Q', ein: [quelle|null], x, y}       (id = Nummer; jeder höchstens einmal)
-   * Name und Schaltverhalten gelten je Nummer (Eingang I3, Ausgang Q1), nicht je Knoten, und stehen in
-   * `einstellungen` {I3: {name, art}, Q1: {name}} (nur Abweichungen von der Aufgabe).
+   *   Eingang   {id: 'E1', typ: 'I', eingang: 'I1', ein: [], x, y}
+   *   Ausgang   {id: 'Q1', typ: 'Q', ein: [quelle|null], x, y}       (id = Nummer)
+   * Wie in LOGO!Soft Comfort liegt jede Nummer I1–I8 und Q1–Q4 höchstens einmal auf der Fläche (nur eine geladene
+   * Datei kann einen Eingang mehrfach enthalten; sie bleibt dann unverändert).
+   * Name, Beschreibung und Schaltverhalten gelten je Nummer (Eingang I3, Ausgang Q1), nicht je Knoten, und stehen in
+   * `einstellungen` {I3: {name, text, art}, Q1: {name, text}} (nur Abweichungen von der Aufgabe, die für die Nummern
+   * der Aufgabe Name, Beschreibung und Schaltverhalten nennt). Ein Eingang, den die Aufgabe nicht hat (fremd), ist
+   * zunächst ein Taster (Schließer) ohne Namen. Die Einstellungen der Lernenden gelten nur für ihre Ansicht und die
+   * Simulation im Editor: Bewertet wird mit den Eingängen der Aufgabe, ein fremder Eingang wird nie betätigt
+   * (LogoSim.uebersetze), denn sonst ließe sich die Bewertung durch ein anderes Schaltverhalten verändern.
    */
   class Modell {
     constructor(aufgabe) {
@@ -424,15 +430,17 @@
     sperre() { this.nurLesen = true; }
 
     /**
-     * Nummern der Ein- und Ausgänge und ihre Vorgaben aus der Aufgabe. Der Erstellmodus (ErstellModell)
-     * überschreibt das: Dort sind alle Nummern erlaubt, und Namen und Schaltverhalten legt die Lehrkraft fest.
+     * Die Angaben der Aufgabe je Nummer (Name, Beschreibung, Schaltverhalten). Der Erstellmodus (ErstellModell)
+     * überschreibt das: Dort legt die Lehrkraft sie fest.
      */
     _initNamen() {
       const aufgabe = this.aufgabe;
       this.daten = new Map((aufgabe.eingaenge || []).concat(aufgabe.ausgaenge || []).map((d) => [d.id, d]));
-      this.eingangIds = (aufgabe.eingaenge || []).map((e) => e.id);
-      this.ausgangIds = (aufgabe.ausgaenge || []).map((a) => a.id);
     }
+
+    /** Alle Nummern, die der Editor anbietet (auch die, die die Aufgabe nicht kennt). */
+    get eingangIds() { return EINGANG_NUMMERN; }
+    get ausgangIds() { return AUSGANG_NUMMERN; }
 
     // ---------------- Verlauf (Rückgängig / Wiederholen) ----------------
     // Eine Momentaufnahme ist der JSON-Text des ganzen Zustands. Für Aktionen mit
@@ -486,27 +494,44 @@
       }
     }
 
-    /** Nummer des ersten Eingangs der Aufgabe, der noch nicht auf der Fläche liegt; sonst der erste (I1). */
-    naechsterEingang() {
-      const belegt = new Set(this.bloecke.filter((b) => b.typ === 'I').map((b) => b.eingang));
-      return this.eingangIds.find((id) => !belegt.has(id)) || this.eingangIds[0] || null;
+    /** Nummern der Eingänge, die auf der Fläche liegen. */
+    _belegteEingaenge() {
+      return new Set(this.bloecke.filter((b) => b.typ === 'I').map((b) => b.eingang));
     }
 
-    /** Erster Ausgang der Aufgabe, der noch nicht auf der Fläche liegt (null, wenn alle liegen). */
+    /** Die kleinste Eingangsnummer (I1–I8), die noch nicht auf der Fläche liegt; null, wenn alle liegen. */
+    freierEingang() {
+      const belegt = this._belegteEingaenge();
+      return this.eingangIds.find((id) => !belegt.has(id)) || null;
+    }
+
+    /** Die kleinste Ausgangsnummer (Q1–Q4), die noch nicht auf der Fläche liegt; null, wenn alle liegen. */
     freierAusgang() {
       return this.ausgangIds.find((id) => !this.knoten(id)) || null;
     }
 
     /**
-     * Legt einen Baustein, einen Eingang ('I') oder einen Ausgang ('Q') an. Ein Eingang bekommt die erste
-     * noch nicht liegende Nummer der Aufgabe, ein Ausgang den ersten noch nicht liegenden. Gibt die Id
-     * zurück, oder null (unbekannter Typ, keine Eingänge in der Aufgabe, alle Ausgänge liegen schon).
+     * Die Nummern, die ein Ein- oder Ausgang `id` annehmen kann: seine eigene und die, die noch nicht auf der Fläche
+     * liegen, in der Reihenfolge der Nummern.
+     */
+    freieNummern(id) {
+      const b = this.knoten(id);
+      if (!b || (b.typ !== 'I' && b.typ !== 'Q')) return [];
+      if (b.typ === 'Q') return this.ausgangIds.filter((n) => n === id || !this.knoten(n));
+      const belegt = this._belegteEingaenge();
+      return this.eingangIds.filter((n) => n === b.eingang || !belegt.has(n));
+    }
+
+    /**
+     * Legt einen Baustein, einen Eingang ('I') oder einen Ausgang ('Q') an. Ein Eingang oder Ausgang bekommt die
+     * kleinste Nummer, die noch nicht auf der Fläche liegt (wie in LOGO!Soft Comfort), auch eine, die die Aufgabe nicht
+     * kennt. Gibt die Id zurück, oder null (unbekannter Typ, alle Nummern dieser Art liegen schon).
      */
     legeAn(typ, x, y) {
       if (this.nurLesen) return null;
       const pos = { x: begrenze(x), y: begrenze(y) };
       if (typ === 'I') {
-        const nr = this.naechsterEingang();
+        const nr = this.freierEingang();
         if (!nr) return null;
         return this.buche(() => {
           const id = this.neueId('E');
@@ -635,20 +660,31 @@
       return d ? d.name || d.text || '' : '';
     }
 
-    /** Wirksame Einstellungen einer Nummer: {name, art} (art nur bei Eingängen); null, wenn es die Nummer nicht gibt. */
-    einstellung(nummer) {
+    /** Beschreibung (`text`) einer Nummer laut Aufgabe; leer bei einer Nummer, die die Aufgabe nicht hat. */
+    vorgabeText(nummer) {
       const d = this.daten.get(nummer);
-      if (!d) return null;
+      return (d && d.text) || '';
+    }
+
+    /**
+     * Wirksame Einstellungen einer Nummer: {name, text, art} (art nur bei Eingängen): was die Lernenden eingestellt
+     * haben, sonst die Angaben der Aufgabe, bei einer Nummer ohne Angaben leer und Taster (Schließer). null, wenn
+     * es die Nummer im Editor nicht gibt.
+     */
+    einstellung(nummer) {
+      const eingang = this.eingangIds.includes(nummer);
+      if (!eingang && !this.ausgangIds.includes(nummer)) return null;
       const o = this.einstellungen[nummer] || {};
-      const e = { name: 'name' in o ? o.name : this.vorgabeName(nummer) };
-      if (this.eingangIds.includes(nummer)) e.art = o.art || d.art;
+      const d = this.daten.get(nummer);
+      const e = { name: 'name' in o ? o.name : this.vorgabeName(nummer), text: 'text' in o ? o.text : this.vorgabeText(nummer) };
+      if (eingang) e.art = o.art || (d ? d.art : ART_VORGABE);
       return e;
     }
 
     /** Bedeutung (`text`) einer Nummer aus der Aufgabe, z. B. „Mühle Ein“; leer, wenn es keine gibt. */
     bedeutung(nummer) {
-      const d = this.daten.get(nummer);
-      return (d && d.text) || '';
+      const e = this.einstellung(nummer);
+      return (e && e.text) || '';
     }
 
     /**
@@ -670,63 +706,79 @@
     }
 
     /**
-     * Die Aufgabe mit dem eingestellten Schaltverhalten der Eingänge. Nur für die Simulation im Editor
-     * (so wie LOGO!Soft simuliert, was man einstellt); bewertet wird immer mit der Aufgabe selbst.
+     * Die Aufgabe für die Simulation im Editor, mit dem eingestellten Schaltverhalten der Eingänge (so wie LOGO!Soft
+     * simuliert, was man einstellt). Zu den Eingängen der Aufgabe kommen die fremden Eingänge auf der Fläche, in der
+     * Reihenfolge der Nummern. Bewertet wird immer mit der Aufgabe selbst, in der die fremden Eingänge nie betätigt
+     * werden.
      */
     aufgabeFuerSimulation() {
-      return { ...this.aufgabe, eingaenge: (this.aufgabe.eingaenge || []).map((e) => ({ ...e, art: this.einstellung(e.id).art })) };
+      const eingaenge = (this.aufgabe.eingaenge || []).map((e) => ({ ...e, art: this.einstellung(e.id).art }));
+      const belegt = this._belegteEingaenge();
+      for (const nr of this.eingangIds) if (belegt.has(nr) && !this.daten.has(nr)) eingaenge.push({ id: nr, art: this.einstellung(nr).art });
+      return { ...this.aufgabe, eingaenge };
     }
 
-    /** Ändert Name und/oder Schaltverhalten einer Nummer (ohne Verlaufseintrag); speichert nur Abweichungen. */
+    /** Ändert Name, Beschreibung und/oder Schaltverhalten einer Nummer (ohne Verlaufseintrag); speichert nur Abweichungen. */
     _einstellung(nummer, felder) {
+      const eingang = this.eingangIds.includes(nummer);
+      if (!eingang && !this.ausgangIds.includes(nummer)) return false;
       const d = this.daten.get(nummer);
-      if (!d) return false;
       const vorher = JSON.stringify(this.einstellungen);
       const o = { ...(this.einstellungen[nummer] || {}) };
       if (felder.name !== undefined) {
         const name = String(felder.name);
         if (name === this.vorgabeName(nummer)) delete o.name; else o.name = name;
       }
-      if (felder.art !== undefined && this.eingangIds.includes(nummer) && felder.art in LogoSim.ARTEN) {
-        if (felder.art === d.art) delete o.art; else o.art = felder.art;
+      if (felder.text !== undefined) {
+        const text = String(felder.text);
+        if (text === this.vorgabeText(nummer)) delete o.text; else o.text = text;
+      }
+      if (felder.art !== undefined && eingang && felder.art in LogoSim.ARTEN) {
+        if (felder.art === (d ? d.art : ART_VORGABE)) delete o.art; else o.art = felder.art;
       }
       if (Object.keys(o).length) this.einstellungen[nummer] = o; else delete this.einstellungen[nummer];
       return vorher !== JSON.stringify(this.einstellungen);
     }
 
-    /** Ändert Name und/oder Schaltverhalten einer Nummer; gilt für alle Knoten dieser Nummer. Rückgängig-fähig. */
+    /** Ändert Name, Beschreibung und/oder Schaltverhalten einer Nummer; gilt für alle Knoten dieser Nummer. Rückgängig-fähig. */
     setzeEinstellung(nummer, felder) {
       if (this.nurLesen) return false;
       return this.buche(() => this._einstellung(nummer, felder));
     }
 
     /**
-     * Gibt einem Eingangs- oder Ausgangsknoten eine andere Nummer (ohne Verlaufseintrag). Ein Eingang
-     * kann jede Nummer der Aufgabe bekommen, ein Ausgang nur eine, die noch nicht liegt. Beim Ausgang
-     * ändert sich die Id; Leitungen, die vom Ausgang ausgehen, folgen. Gibt die (neue) Id zurück, sonst null.
+     * Wie in LOGO!Soft Comfort behält ein Teil bei einer neuen Nummer seine Einstellungen: Sie wandern von der alten
+     * Nummer zur neuen, und die alte fällt auf die Angaben der Aufgabe zurück (ein neues Teil mit dieser Nummer zeigt
+     * sie wieder). Der Erstellmodus überschreibt das: Dort gehören die Angaben zur Nummer.
+     */
+    _uebertrageEinstellung(von, nach) {
+      const e = this.einstellung(von);
+      this._einstellung(von, { name: this.vorgabeName(von), text: this.vorgabeText(von), art: (this.daten.get(von) || {}).art || ART_VORGABE });
+      this._einstellung(nach, e);
+    }
+
+    /**
+     * Gibt einem Eingangs- oder Ausgangsknoten eine andere Nummer (ohne Verlaufseintrag), und zwar nur eine, die noch
+     * nicht auf der Fläche liegt. Beim Ausgang ändert sich die Id; Leitungen, die vom Ausgang ausgehen, folgen. Gibt die
+     * (neue) Id zurück, sonst null.
      */
     _nummer(id, nummer) {
       const b = this.knoten(id);
-      if (!b) return null;
+      if (!b || !this.freieNummern(id).includes(nummer)) return null;
+      if (nummer === this.nummerVon(id)) return id;
+      this._uebertrageEinstellung(this.nummerVon(id), nummer);
       if (b.typ === 'I') {
-        if (!this.eingangIds.includes(nummer)) return null;
         b.eingang = nummer;
         return id;
       }
-      if (b.typ === 'Q') {
-        if (!this.ausgangIds.includes(nummer)) return null;
-        if (nummer === id) return id;
-        if (this.knoten(nummer)) return null;
-        for (const o of this.bloecke) o.ein = o.ein.map((q) => (q === id ? nummer : q));
-        b.id = nummer;
-        return nummer;
-      }
-      return null;
+      for (const o of this.bloecke) o.ein = o.ein.map((q) => (q === id ? nummer : q));
+      b.id = nummer;
+      return nummer;
     }
 
     /**
      * Ändert die Eigenschaften eines Eingangs oder Ausgangs in einem Rückgängig-Schritt:
-     * felder = {nummer?, name?, art?}; Name und Schaltverhalten gelten dann für die (neue) Nummer.
+     * felder = {nummer?, name?, text?, art?}; Name, Beschreibung und Schaltverhalten gelten dann für die (neue) Nummer.
      * Gibt die (neue) Id des Knotens zurück, bei ungültigen Angaben null (nichts geändert).
      */
     aendereEigenschaften(id, felder) {
@@ -929,7 +981,7 @@
     // ---------------- Schaltungsformat und Antwort ----------------
     /**
      * Schaltungsformat (skills/logikaufgabe/references/format.md) mit Positionen. Alle Knoten stehen in Anlegereihenfolge in
-     * `bloecke`; `einstellungen` {I3: {name, art}, Q1: {name}} nur, wenn es Abweichungen gibt.
+     * `bloecke`; `einstellungen` {I3: {name, text, art}, Q1: {name, text}} nur, wenn es Abweichungen gibt.
      */
     schaltung() {
       const bloecke = this.bloecke.map((b) => {
@@ -949,8 +1001,7 @@
         const e = this.einstellungen[nr];
         if (!e) continue;
         einst[nr] = {};
-        if ('name' in e) einst[nr].name = e.name;
-        if ('art' in e) einst[nr].art = e.art;
+        for (const feld of ['name', 'text', 'art']) if (feld in e) einst[nr][feld] = e[feld];
       }
       if (Object.keys(einst).length) s.einstellungen = einst;
       return s;
@@ -958,10 +1009,11 @@
 
     /**
      * Zahlenliste für den Maxima-Prüfkern als Text, z. B. "[[[6,-3,0],[8,1,0]],[2]]": LogoSim.antwortListe
-     * der Aufgabe (unverändert, nicht die eingestellten Eingangsarten) und der Schaltung. Wirft bei ungültiger Schaltung.
+     * der Aufgabe (unverändert, nicht mit den fremden Eingängen der Simulation) und der Schaltung, in der fremde Ein-
+     * und Ausgänge erlaubt sind. Wirft bei ungültiger Schaltung.
      */
     antwort() {
-      return JSON.stringify(LogoSim.antwortListe(this.aufgabe, this.schaltung()));
+      return JSON.stringify(LogoSim.antwortListe(this.aufgabe, this.schaltung(), true));
     }
 
     /** Schlüssel für „hat sich die Schaltung für die Prüfung geändert?“: die Antwort, sonst die Fehlermeldung. Positionen zählen nicht. */
@@ -975,10 +1027,10 @@
     }
 
     /**
-     * Stellt eine Schaltung wieder her (Schaltungsformat samt `einstellungen`). Unbekannte Bausteine
-     * und Quellen werden ausgelassen, die Reihenfolge bleibt. Nennt eine Quelle direkt einen Eingang
-     * der Aufgabe (ohne Eingangsbaustein), entsteht ein Eingangsbaustein; nennt sie einen nicht
-     * gelegten Ausgang, entsteht ein unbeschalteter Ausgang. Fehlende Positionen werden automatisch
+     * Stellt eine Schaltung wieder her (Schaltungsformat samt `einstellungen`; Dateien ohne `text` darin sind gültig). Unbekannte Bausteine
+     * und Quellen werden ausgelassen, die Reihenfolge bleibt; bekannt sind die Nummern I1–I8 und Q1–Q4, auch wenn
+     * die Aufgabe sie nicht hat. Nennt eine Quelle direkt einen Eingang (ohne Eingangsbaustein), entsteht ein
+     * Eingangsbaustein; nennt sie einen nicht gelegten Ausgang, entsteht ein unbeschalteter Ausgang. Fehlende Positionen werden automatisch
      * angeordnet. Rückgängig-fähig.
      */
     lade(s) {
@@ -1079,16 +1131,21 @@
 
     /** Einstellungen einer geladenen Schaltung: nur bekannte Nummern, nur Abweichungen von der Aufgabe. */
     _ladeEinstellungen(s) {
-      const einst = {};
       const rohE = s && s.einstellungen && typeof s.einstellungen === 'object' ? s.einstellungen : {};
+      const einst = {};
+      const alt = this.einstellungen;
+      this.einstellungen = {};
       for (const nr of this.eingangIds.concat(this.ausgangIds)) {
-        const e = rohE[nr], d = this.daten.get(nr);
+        const e = rohE[nr];
         if (!e || typeof e !== 'object') continue;
-        const o = {};
-        if (typeof e.name === 'string' && e.name !== this.vorgabeName(nr)) o.name = e.name;
-        if (this.eingangIds.includes(nr) && typeof e.art === 'string' && e.art in LogoSim.ARTEN && e.art !== d.art) o.art = e.art;
-        if (Object.keys(o).length) einst[nr] = o;
+        this._einstellung(nr, {
+          name: typeof e.name === 'string' ? e.name : undefined,
+          text: typeof e.text === 'string' ? e.text : undefined,
+          art: typeof e.art === 'string' ? e.art : undefined,
+        });
       }
+      Object.assign(einst, this.einstellungen);
+      this.einstellungen = alt;
       return einst;
     }
 
@@ -1278,9 +1335,7 @@
       super(entwurf.aufgabe);
       this.entwurf = entwurf;
     }
-    _initNamen() { /* feste Listen gibt es hier nicht: siehe die Zugriffsfunktionen unten */ }
-    get eingangIds() { return EINGANG_NUMMERN; }
-    get ausgangIds() { return AUSGANG_NUMMERN; }
+    _initNamen() { /* Namen und Schaltverhalten stehen im Entwurf: siehe `daten` unten */ }
     get daten() {
       if (!nummernDaten) nummernDaten = new Map(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN).map((n) => [n, { id: n }]));
       return nummernDaten;
@@ -1292,6 +1347,7 @@
     /** Die Aufgabe des Entwurfs ist schon die Aufgabe für die Simulation (jeder Eingang hat ein Schaltverhalten). */
     aufgabeFuerSimulation() { return { ...this.aufgabe }; }
     _einstellung(nummer, felder) { return this.entwurf.setzeDefinition(nummer, felder); }
+    _uebertrageEinstellung() { /* die Angaben gehören zur Nummer, nicht zum Teil */ }
     _ladeEinstellungen() { return {}; }
     /** Wie beim Modell; dazu zählt das Schaltverhalten der Eingänge, denn es ändert das Ergebnis der Prüfung. */
     pruefSchluessel() {
@@ -1608,7 +1664,7 @@
   const STAND_ANFANG = '/*LOGO-' + 'STAND-ANFANG*/';
   const STAND_ENDE = '/*LOGO-' + 'STAND-ENDE*/';
 
-  /** Der Stand einer Lösung (Schaltung samt Positionen und Einstellungen) zu einer Aufgabe. */
+  /** Der Stand einer Lösung (Schaltung samt Positionen) zu einer Aufgabe. */
   function standErzeugen(aufgabe, schaltung) {
     return {
       logo_stand: 1, titel: String(aufgabe.titel || ''),
@@ -1652,7 +1708,7 @@
   /**
    * Liest einen Stand aus Text: eine heruntergeladene HTML-Seite (Stand zwischen den Markierungen), den Stand als
    * JSON oder eine bloße Schaltungs-JSON. Prüft, dass er zur Aufgabe gehört: gleicher Titel und gleiche Ein- und Ausgänge
-   * (beim Stand), bzw. nur bekannte Ein- und Ausgänge (bei der bloßen Schaltung). Ergebnis { schaltung } oder { fehler }.
+   * (beim Stand), bzw. nur Nummern, die der Editor kennt (bei der bloßen Schaltung). Ergebnis { schaltung } oder { fehler }.
    */
   function standLesen(text, aufgabe) {
     text = String(text === undefined || text === null ? '' : text).replace(/^\uFEFF/, '');
@@ -1686,15 +1742,16 @@
       return { fehler: 'Der gespeicherte Stand hat ein unbekanntes Format (weder Stand noch Schaltung).' };
     }
     if (!schaltung || typeof schaltung !== 'object' || !Array.isArray(schaltung.bloecke)) return { fehler: 'Im gespeicherten Stand fehlt die Schaltung.' };
-    // Jede genannte Eingangs- oder Ausgangsnummer muss es in der Aufgabe geben (sonst gehört die Schaltung zu einer anderen Aufgabe).
-    const bekannt = new Set(eIds.concat(aIds));
+    // Nummern außerhalb von I1–I8 und Q1–Q4 kennt der Editor nicht (auch nicht als fremde Ein- und Ausgänge, die die Aufgabe
+    // nicht hat): Eine solche Schaltung stammt von woanders und würde beim Laden still Teile verlieren.
+    const bekannt = new Set(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN));
     const fremd = new Set();
     for (const b of schaltung.bloecke) {
       if (!b || typeof b !== 'object') continue;
       const namen = [b.typ === 'I' ? b.eingang : b.typ === 'Q' ? b.id : null].concat(Array.isArray(b.ein) ? b.ein : []);
       for (const n of namen) if (typeof n === 'string' && /^[IQ]\d+$/.test(n) && !bekannt.has(n)) fremd.add(n);
     }
-    if (fremd.size) return { fehler: 'Die Schaltung nennt ' + [...fremd].join(', ') + ', das es in dieser Aufgabe nicht gibt. Sie gehört zu einer anderen Aufgabe und wurde nicht geladen.' };
+    if (fremd.size) return { fehler: 'Die Schaltung nennt ' + [...fremd].join(', ') + ', das der Editor nicht kennt (Eingänge I1–I8, Ausgänge Q1–Q4). Sie gehört zu einer anderen Aufgabe und wurde nicht geladen.' };
     return { schaltung };
   }
 
@@ -2096,9 +2153,9 @@
       throw new Error('LogoEditor: Für anzeige.feedback muss LogoPruef (kern/logo-pruef.js) vorher geladen sein.');
     }
     if (mitMuster && !aufgabe.musterloesung) throw new Error('LogoEditor: anzeige.musterloesung ist true, aber die Aufgabe hat keine musterloesung.');
-    // Index der Eingänge in aufgabe.eingaenge (= Bit in der Maske der Simulation); im Erstellmodus ändert er sich mit den Seiten.
-    const baueEIndex = () => new Map((aufgabe.eingaenge || []).map((e, i) => [e.id, i]));
-    let eIndex = baueEIndex();
+    // Index der Eingänge in netz.eingaenge (= Bit in der Maske der Simulation), gesetzt beim Start einer Simulation. Fremde
+    // Eingänge (die die Aufgabe nicht hat) stehen darin, wenn die Simulation sie mitrechnet, in der Ablaufwiedergabe nicht.
+    let eIndex = new Map();
 
     // ---------------- Seiten ----------------
     // Die Seiten (eigene Lösung, Musterlösung) verwaltet `Seiten` im Modell. Der Editor hängt jeder Seite
@@ -2202,12 +2259,27 @@
         h('div', { class: 'le-ek-feld' + (klasse ? ' ' + klasse : '') }, h('label', { for: fid(name), text: beschriftung }), element);
       ek.titel = h('input', { class: 'le-feld', id: fid('titel'), type: 'text', maxlength: '120', autocomplete: 'off', placeholder: 'z. B. Mühle mit Zuführband' });
       ek.text = h('textarea', { class: 'le-feld le-ek-text', id: fid('text'), rows: '2', placeholder: 'Was soll die Anlage tun? Bedienung, Sicherheit, Besonderheiten – so, dass die KI daraus Anforderungen ableiten kann.' });
-      // Die zwei Schalter für die Schüler: eingeschaltet oder ausgeschaltet (Vorgabe ausgeschaltet)
-      const schalterFeld = (name, titel) => h('input', { type: 'checkbox', id: fid(name), title: titel });
-      ek.feedback = schalterFeld('feedback', 'Dürfen die Schüler ihre Lösung im Editor prüfen lassen?');
-      ek.muster = schalterFeld('muster', 'Dürfen die Schüler zur Musterlösung umschalten?');
-      ek.export = schalterFeld('export', 'Dürfen die Schüler ihre Lösung als Datei speichern und wieder öffnen? (Bei bewerteten Tests aus.)');
-      ek.zwischenablage = schalterFeld('zwischenablage', 'Dürfen die Schüler ihre Lösung in die Zwischenablage kopieren und von dort wieder laden?');
+      // Die Schalter für die Schüler (Vorgabe aus). Jede Beschriftung heißt wie der Knopf oder Menüeintrag, den der
+      // Schalter den Schülern freigibt, damit die Lehrkraft beides wiedererkennt.
+      const schalterFeld = (name) => h('input', { type: 'checkbox', id: fid(name) });
+      ek.feedback = schalterFeld('feedback');
+      ek.muster = schalterFeld('muster');
+      ek.export = schalterFeld('export');
+      ek.zwischenablage = schalterFeld('zwischenablage');
+      // Erklärung beim Zeigen auf „?“ oder mit Tab darauf; ein title-Tooltip erschiene mit der Tastatur nicht.
+      const schalterMit = (feld, name, beschriftung, erklaerung) =>
+        h('div', { class: 'le-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }),
+          h('span', { class: 'le-ek-info', tabindex: '0', 'data-tipp': erklaerung, text: '?' }));
+      ek.schalter = h('div', { class: 'le-ek-schalter', role: 'group', 'aria-labelledby': fid('schalter') },
+        h('span', { class: 'le-ek-schalter-titel', id: fid('schalter'), text: 'Für Schüler freigeben:' }),
+        schalterMit(ek.feedback, 'feedback', 'Lösung prüfen',
+          'Schüler bekommen den Knopf „Lösung prüfen“. Er zeigt, welche Anforderungen ihre Schaltung erfüllt und wo der Fehler vermutlich steckt. Für Übungen an, für bewertete Tests meist aus.'),
+        schalterMit(ek.muster, 'muster', 'Musterlösung',
+          'Schüler bekommen den Knopf „Musterlösung“ und schalten damit während der Bearbeitung zwischen ihrer Lösung und der Musterlösung um. Für bewertete Tests aus.'),
+        schalterMit(ek.export, 'export', 'Speichern und Öffnen',
+          'Schüler bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihre Lösung als Datei und arbeiten später daran weiter. Steht der Editor direkt auf einer Moodle-Seite, fehlt „Speichern“. Für bewertete Tests aus.'),
+        schalterMit(ek.zwischenablage, 'zwischenablage', 'Zwischenablage',
+          'Schüler bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'));
       ek.textMehr = h('button', { type: 'button', class: 'le-knopf le-ek-mehr', 'aria-expanded': 'false', 'aria-controls': fid('text'), title: 'Aufgabentext groß oder klein anzeigen', text: 'Text aufklappen' });
       zeigeKopfFelder();
       ek.datei = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
@@ -2223,10 +2295,7 @@
       erstellKopf = h('div', { class: 'le-erstellkopf' },
         h('div', { class: 'le-ek-zeile' },
           feldMit('Titel', ek.titel, 'titel', 'le-ek-breit'),
-          h('div', { class: 'le-ek-pruef' }, ek.feedback, h('label', { for: fid('feedback'), text: 'Feedback für Schüler' })),
-          h('div', { class: 'le-ek-pruef' }, ek.muster, h('label', { for: fid('muster'), text: 'Musterlösung für Schüler' })),
-          h('div', { class: 'le-ek-pruef' }, ek.export, h('label', { for: fid('export'), text: 'Export für Schüler' })),
-          h('div', { class: 'le-ek-pruef' }, ek.zwischenablage, h('label', { for: fid('zwischenablage'), text: 'Zwischenablage für Schüler' })),
+          ek.schalter,
           ek.stand, ek.abbrechen, ek.fertig),
         h('div', { class: 'le-ek-zeile le-ek-textzeile' },
           feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', ek.text, 'text', 'le-ek-breit'), ek.textMehr),
@@ -2339,7 +2408,6 @@
     }
 
     function zeichne() {
-      if (erstellen) eIndex = baueEIndex();
       // Die Wegfindung läuft auch beim Verschieben jedes Mal. Nur auf einem langsamen Rechner (mehr als
       // SCHNELL_AB_MS) werden beim Verschieben bloß die betroffenen Leitungen einfach neu geführt.
       const schnell = !!(aktion && aktion.art === 'ziehen' && aktion.bewegt) && modell.routenMs > SCHNELL_AB_MS;
@@ -2360,7 +2428,7 @@
       const signal = (id) => {
         if (!sim) return null;
         const b = nachId.get(id);
-        if (b && b.typ === 'I') return sigI[eIndex.get(b.eingang)];
+        if (b && b.typ === 'I') return eIndex.has(b.eingang) ? sigI[eIndex.get(b.eingang)] : 0;
         const j = sim.planIndex.get(id);
         return j === undefined ? null : sim.zustand.werte[j];
       };
@@ -2403,11 +2471,11 @@
         const sig = signal(b.id);
         const gewaehlt = auswahlIstKnoten(b.id);
         if (b.typ === 'I') {
-          const i = eIndex.get(b.eingang);
+          const i = sim && eIndex.has(b.eingang) ? eIndex.get(b.eingang) : null;
           knoten.push(eingangFigur(b, {
             nummer: b.eingang, kopf: modell.beschriftung(b.id), titel: modell.beschriftungVoll(b.id),
-            art: sim ? sim.netz.eingaenge[i].art : modell.einstellung(b.eingang).art,
-            index: i, an: sim ? ((sim.zustand.maske >> i) & 1) === 1 : false,
+            art: i !== null ? sim.netz.eingaenge[i].art : modell.einstellung(b.eingang).art,
+            index: i, an: i !== null ? ((sim.zustand.maske >> i) & 1) === 1 : false,
             aus: sigKlasse(sig), rot: sig === 1, gewaehlt, markiert: markierte.has(b.id),
           }));
         } else if (b.typ === 'Q') {
@@ -2515,6 +2583,7 @@
       statusZeile.classList.toggle('le-status-fehler', schwingt || (!!meldung && meldungFehler));
       statusZeile.classList.toggle('le-status-hinweis', !!meldung && !schwingt && !meldungFehler);
       for (const [typ, eintrag] of leistenEintraege) eintrag.classList.toggle('le-aktiv', typ === platzTyp);
+      leistenEintraege.get('I').classList.toggle('le-erschoepft', !modell.freierEingang());
       leistenEintraege.get('Q').classList.toggle('le-erschoepft', !modell.freierAusgang());
 
       // Seitenumschalter und Band der Musterlösung
@@ -2581,6 +2650,7 @@
       } else {
         text = 'Bausteine, Ein- und Ausgänge aus der Leiste auf die Fläche ziehen. Verbinden: vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt. '
           + 'Ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn. '
+          + 'Doppelklick auf einen Ein- oder Ausgang öffnet Nummer, Name, Beschreibung und Schaltverhalten. '
           + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, Entf löscht, Strg+Mausrad zoomt.';
       }
       statusZeile.textContent = text;
@@ -2793,26 +2863,25 @@
     }
 
     /**
-     * Eigenschaften eines Eingangs oder Ausgangs: Nummer, Name und (Eingang) Schaltverhalten. Name und Schaltverhalten
-     * gelten je Nummer. Im Erstellmodus kommt die Beschreibung dazu, und alle
-     * Angaben sind für die Aufgabe verbindlich (beide Seiten teilen sie).
+     * Eigenschaften eines Eingangs oder Ausgangs: Nummer (zur Wahl stehen die eigene und die freien), Name,
+     * Beschreibung und (Eingang) Schaltverhalten. Im Erstellmodus gehören sie zur Nummer und sind für die Aufgabe
+     * verbindlich (beide Seiten teilen sie). Bei Lernenden gehören sie zum Teil: Es behält sie bei einer neuen Nummer,
+     * und sie wirken nur in der eigenen Ansicht und Simulation, nicht in der Bewertung.
      */
     function oeffneEigenschaften(id) {
       const b = modell.knoten(id);
       if (!b || (b.typ !== 'I' && b.typ !== 'Q')) return;
       const istEingang = b.typ === 'I';
-      const nummern = istEingang ? modell.eingangIds : modell.ausgangIds.filter((n) => n === id || !modell.knoten(n));
       const feld = (name) => `le-f-${kennung}-${name}`;
       // Im Erstellmodus zeigt die Auswahl zur Nummer auch den Namen („I1 · S1“).
       const nummerText = (n) => { const e = erstellen && modell.einstellung(n); return e && e.name ? `${n} · ${e.name}` : n; };
-      const wahlNummer = h('select', { class: 'le-feld', id: feld('nummer') }, ...nummern.map((n) => h('option', { value: n, text: nummerText(n) })));
+      const wahlNummer = h('select', { class: 'le-feld', id: feld('nummer') }, ...modell.freieNummern(id).map((n) => h('option', { value: n, text: nummerText(n) })));
+      wahlNummer.value = modell.nummerVon(id);
       const feldName = h('input', {
         class: 'le-feld', id: feld('name'), type: 'text', maxlength: 40, autocomplete: 'off', spellcheck: 'false',
-        placeholder: erstellen ? (istEingang ? 'z. B. S1' : 'z. B. M1') : null,
+        placeholder: istEingang ? 'z. B. S1' : 'z. B. M1',
       });
-      const feldText = erstellen
-        ? h('input', { class: 'le-feld', id: feld('text'), type: 'text', maxlength: 80, autocomplete: 'off', spellcheck: 'false', placeholder: istEingang ? 'z. B. Mühle Ein' : 'z. B. Mühle' })
-        : null;
+      const feldText = h('input', { class: 'le-feld', id: feld('text'), type: 'text', maxlength: 80, autocomplete: 'off', spellcheck: 'false', placeholder: istEingang ? 'z. B. Mühle Ein' : 'z. B. Mühle' });
       // Schaltverhalten als Optionsfelder (eine Gruppe, Pfeiltasten wechseln, Klick auf die Beschriftung wählt)
       const artRadios = istEingang
         ? Object.keys(ARTTEXT).map((a) => h('input', { type: 'radio', name: feld('art'), id: feld('art-' + a), value: a }))
@@ -2823,41 +2892,54 @@
         : null;
       const artWert = () => { const r = artRadios.find((x) => x.checked); return r ? r.value : ART_VORGABE; };
       const setzeArt = (a) => { for (const r of artRadios) r.checked = r.value === (a || ART_VORGABE); };
-      wahlNummer.value = modell.nummerVon(id);
-      // Name und Schaltverhalten gehören zur Nummer: beim Wechsel der Nummer zeigt das Fenster deren Werte.
-      // Im Erstellmodus behält eine Nummer ohne Definition die eingetragenen Werte (Umnummerieren).
+      // Die Felder zeigen zuerst das, was zum Teil gilt. Im Erstellmodus gehören sie zur Nummer: Beim Wechsel der Nummer
+      // zeigt das Fenster deren Werte, doch eine Nummer ohne Definition behält die eingetragenen (Umnummerieren).
+      // Bei Lernenden behält das Teil seine Einstellungen, auch wenn die Nummer wechselt.
       const fuelle = (zwingend) => {
         const nr = wahlNummer.value;
-        if (erstellen && !zwingend && !entwurf.istDefiniert(nr)) return;
+        if (!zwingend && (!erstellen || !entwurf.istDefiniert(nr))) return;
         const e = modell.einstellung(nr);
         feldName.value = e.name;
-        if (feldText) feldText.value = e.text;
+        feldText.value = e.text;
         if (wahlArt) setzeArt(e.art);
       };
       fuelle(true);
-      wahlNummer.addEventListener('change', () => fuelle(false));
+      wahlNummer.addEventListener('change', () => { fuelle(false); zeigeAngabe(); });
+      const angabe = h('p', { class: 'le-form-hinweis' });
+      // Bei Lernenden: ob und was die Aufgabe zu der gewählten Nummer sagt (die Bewertung richtet sich danach).
+      function zeigeAngabe() {
+        if (erstellen) return;
+        const nr = wahlNummer.value;
+        if (!modell.daten.has(nr)) {
+          angabe.textContent = istEingang
+            ? `In der Aufgabe gibt es keinen Eingang ${nr}. In der Simulation lässt er sich betätigen, die Bewertung betätigt ihn nie.`
+            : `In der Aufgabe gibt es keinen Ausgang ${nr}. Die Bewertung beachtet ihn nicht.`;
+        } else {
+          angabe.textContent = istEingang
+            ? 'Die Bewertung benutzt das Schaltverhalten der Aufgabe, nicht das hier eingestellte; Namen und Beschreibung sind nur für dich.'
+            : 'Name und Beschreibung sind nur für dich; die Bewertung richtet sich nach der Nummer.';
+        }
+      }
+      zeigeAngabe();
       const zeile = (beschriftung, element, name) => h('div', { class: 'le-formzeile' }, h('label', { for: feld(name), text: beschriftung }), element);
       const abbrechen = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
       abbrechen.addEventListener('click', schliesseDialog);
       const hinweis = erstellen
         ? 'Diese Angaben sind für die Aufgabe verbindlich und gelten für alle Teile mit dieser Nummer, auf beiden Seiten. Strg+Z nimmt sie nicht zurück; eine geänderte Nummer schon.'
-        : istEingang
-          ? 'Name und Schaltverhalten gelten für alle Eingänge mit dieser Nummer. Das Schaltverhalten wirkt nur in deiner Simulation; die Bewertung benutzt das Schaltverhalten der Aufgabe.'
-          : 'Der Name gilt für den Ausgang mit dieser Nummer.';
+        : 'Jede Nummer liegt nur einmal auf der Fläche. Wählst du eine andere Nummer, behält das Teil seine Einstellungen.';
       const form = h('form', { class: 'le-form' },
-        zeile('Nummer', wahlNummer, 'nummer'),
+        zeile(istEingang ? 'Eingangsnummer' : 'Ausgangsnummer', wahlNummer, 'nummer'),
         zeile(erstellen ? 'Name / Gerät' : 'Name', feldName, 'name'),
-        feldText ? zeile('Beschreibung', feldText, 'text') : null,
+        zeile('Beschreibung', feldText, 'text'),
         wahlArt,
+        erstellen ? null : angabe,
         h('p', { class: 'le-form-hinweis', text: hinweis }),
         h('div', { class: 'le-form-knoepfe' }, h('button', { type: 'submit', class: 'le-knopf le-knopf-ok', text: 'OK' }), abbrechen));
       form.addEventListener('submit', (ev) => {
         ev.preventDefault();
         const vorher = modell.merke();
         const neu = modell.aendereEigenschaften(id, {
-          nummer: wahlNummer.value, name: feldName.value.trim(),
-          text: feldText ? feldText.value.trim() : undefined,
-          art: wahlArt ? artWert() : undefined,
+          nummer: wahlNummer.value, name: feldName.value.trim(), text: feldText.value.trim(), art: wahlArt ? artWert() : undefined,
         });
         schliesseDialog();
         if (neu === null) return;
@@ -2876,7 +2958,7 @@
       if (!kannPruefen() || sim) return null;
       let bericht;
       try {
-        bericht = global.LogoPruef.bericht(aufgabe, modell.schaltung());
+        bericht = global.LogoPruef.bericht(aufgabe, modell.schaltung(), undefined, undefined, true);
       } catch (fehler) {
         bericht = { gueltig: false, fehler: [fehler.message], ergebnisse: [], punkte: 0, hoechstpunkte: 0 };
       }
@@ -3134,7 +3216,7 @@
       oeffneDialog('So arbeitest du mit dem Editor', h('div', { class: 'le-dialog-inhalt' },
         h('p', { class: 'le-frage-text', text: 'Mit den Knöpfen „Ausgangsstellung“ und „Musterlösung“ schaltest du hin und her zwischen der Aufgabe, mit der die Schüler beginnen, und der Musterlösung.' }),
         h('p', { class: 'le-frage-text', text: 'Baue zuerst die Musterlösung, übernimm sie dann mit „Musterlösung als Ausgangsstellung“ und lösche dort alles, was die Schüler selbst bauen sollen.' }),
-        h('p', { class: 'le-frage-text', text: 'Stelle mit den Häkchen oben ein, was die Schüler sehen dürfen, z. B. die Musterlösung („Musterlösung für Schüler“) oder die Prüfung ihrer Lösung („Feedback für Schüler“).' }),
+        h('p', { class: 'le-frage-text', text: 'Stelle mit den Häkchen oben unter „Für Schüler freigeben“ ein, welche Knöpfe die Schüler bekommen, z. B. „Lösung prüfen“ oder „Musterlösung“; das „?“ daneben erklärt jedes Häkchen.' }),
         h('div', { class: 'le-form-knoepfe' }, ok)), true);
       ok.focus({ preventScroll: true });
     }
@@ -3512,8 +3594,8 @@
     /** Gibt es zum Typ noch etwas zu legen? Sonst erscheint eine Meldung in der Statuszeile. */
     function platzierbar(typ) {
       let grund = '';
-      if (typ === 'Q' && !modell.freierAusgang()) grund = erstellen ? 'Alle vier Ausgänge (Q1–Q4) liegen schon auf dieser Seite.' : 'Alle Ausgänge der Aufgabe liegen schon auf der Fläche.';
-      if (typ === 'I' && !modell.eingangIds.length) grund = 'Die Aufgabe hat keine Eingänge.';
+      if (typ === 'I' && !modell.freierEingang()) grund = 'Alle Eingänge I1–I8 liegen schon auf der Fläche.';
+      if (typ === 'Q' && !modell.freierAusgang()) grund = 'Alle Ausgänge Q1–Q4 liegen schon auf der Fläche.';
       if (grund) { meldung = grund; meldungFehler = false; platzTyp = null; aktualisiereAnzeige(); }
       return !grund;
     }
@@ -3838,16 +3920,16 @@
 
     // ---------------- Simulationsmodus ----------------
     /**
-     * Startet die Simulation der angezeigten Seite. Im Editor gilt das Schaltverhalten aus den
-     * Einstellungen, in der Ablaufwiedergabe (`replay`) das der Aufgabe, denn der Ablauf stammt aus der Bewertung.
+     * Startet die Simulation der angezeigten Seite. Im Editor rechnen die fremden Eingänge (die die Aufgabe nicht hat)
+     * als Taster mit; in der Ablaufwiedergabe (`replay`) bleiben sie unbetätigt wie in der Bewertung, aus der der Ablauf stammt.
      */
     function simStarten(replay) {
-      if (erstellen) eIndex = baueEIndex();
-      const netz = LogoSim.uebersetze(replay ? aufgabe : modell.aufgabeFuerSimulation(), modell.schaltung());
+      const netz = LogoSim.uebersetze(replay ? aufgabe : modell.aufgabeFuerSimulation(), modell.schaltung(), true);
       if (netz.fehler.length) {
         statusZeile.textContent = 'Simulation nicht möglich: ' + netz.fehler.join(' ');
         return false;
       }
+      eIndex = new Map(netz.eingaenge.map((e, i) => [e.id, i]));
       // Taster in Ruhe; Schalter so, wie sie beim Beenden der letzten Simulation auf dieser Seite standen (anfangs alle aus).
       // Die Wiedergabe nutzt den Start aus dem Gegenbeispiel und berührt das Gedächtnis nicht.
       let zustand = LogoSim.einschalten(netz, replay ? [] : satz.schalterStart(seite.id, netz));
@@ -3861,7 +3943,7 @@
         planIndex: new Map(netz.plan.map((b, j) => [b.id, j])),
         zustand,
         gehalten: new Map(),
-        halteZahl: aufgabe.eingaenge.map(() => 0),
+        halteZahl: netz.eingaenge.map(() => 0),
         replay: replay || null,
       };
       return true;

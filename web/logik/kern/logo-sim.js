@@ -53,10 +53,16 @@
    * Ausgänge der Aufgabe, die die Schaltung nicht enthält, werden als
    * unbeschaltete Q-Bausteine angehängt (sie bleiben dann 0).
    * Eingangsbausteine (typ 'I') werden auf ihren Eingang aufgelöst.
+   *
+   * Mit `fremde` (Lösung von Lernenden) darf die Schaltung auch Ein- und Ausgänge enthalten, die die Aufgabe nicht
+   * hat (Nummern I1, Q3 …), wie in LOGO!Soft Comfort: Ein fremder Eingang wird nie betätigt (Signal 0, Quelle
+   * {art:'x'}); ein fremder Ausgang bleibt als Q-Baustein im Plan (er kann Quelle einer Rückführung sein), gehört aber
+   * nicht zu `ausgaenge` und zählt bei keiner Anforderung. Ohne `fremde` (Prüfung von Schaltungen der Lehrkraft)
+   * sind sie ein Fehler, damit ein Tippfehler in einer Musterlösung auffällt.
    * @returns {{fehler: string[], plan: object[], eingaenge: object[], ausgaenge: object[]}}
    *   plan[j] = {id, typ, quellen: [null | {art:'e', i} | {art:'b', i}]}, ausgaenge[k].block = Planindex
    */
-  function uebersetze(aufgabe, schaltung) {
+  function uebersetze(aufgabe, schaltung, fremde) {
     const fehler = [];
     const eingaenge = aufgabe.eingaenge || [];
     const eIndex = new Map(eingaenge.map((e, i) => [e.id, i]));
@@ -66,15 +72,17 @@
     });
 
     // Eingangsbausteine {id, typ:'I', eingang:'I1'} sind nur Stellvertreter eines
-    // Eingangs der Aufgabe (im Editor darf derselbe Eingang mehrfach auf der
-    // Fläche liegen). Sie kommen nicht in den Plan; eine Quelle, die auf sie
-    // zeigt, liest direkt den Eingang. Quellen dürfen auch die Eingangs-Id selbst nennen.
+    // Eingangs der Aufgabe (derselbe Eingang darf in Dateien mehrfach liegen). Sie kommen
+    // nicht in den Plan; eine Quelle, die auf sie zeigt, liest direkt den Eingang.
+    // Quellen dürfen auch die Eingangs-Id selbst nennen.
     const alle = (schaltung && schaltung.bloecke) || [];
+    const fremderEingang = (name) => fremde === true && /^I\d+$/.test(name) && !eIndex.has(name);
     const eAlias = new Map();
     for (const b of alle.filter((x) => x.typ === 'I')) {
       if (eAlias.has(b.id) || eIndex.has(b.id)) fehler.push(`Bezeichnung ${b.id} kommt doppelt vor.`);
-      if (!eIndex.has(b.eingang)) fehler.push(`${b.id}: Eingang „${b.eingang}“ gibt es in der Aufgabe nicht.`);
-      else eAlias.set(b.id, eIndex.get(b.eingang));
+      if (eIndex.has(b.eingang)) eAlias.set(b.id, { art: 'e', i: eIndex.get(b.eingang) });
+      else if (fremderEingang(b.eingang)) eAlias.set(b.id, { art: 'x' });
+      else fehler.push(`${b.id}: Eingang „${b.eingang}“ gibt es in der Aufgabe nicht.`);
     }
 
     const bloecke = alle.filter((x) => x.typ !== 'I');
@@ -94,7 +102,7 @@
         fehler.push(`${b.id}: unbekannter Baustein „${b.typ}“.`);
         return { id: b.id, typ: 'Q', quellen: [null] };
       }
-      if (b.typ === 'Q' && !ausgabeIds.has(b.id)) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
+      if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
@@ -110,8 +118,9 @@
         const q = ein[k];
         if (q === undefined || q === null || q === '') quellen.push(null);
         else if (eIndex.has(q)) quellen.push({ art: 'e', i: eIndex.get(q) });
-        else if (eAlias.has(q)) quellen.push({ art: 'e', i: eAlias.get(q) });
+        else if (eAlias.has(q)) quellen.push(eAlias.get(q));
         else if (bIndex.has(q)) quellen.push({ art: 'b', i: bIndex.get(q) });
+        else if (fremderEingang(q)) quellen.push({ art: 'x' });
         else {
           fehler.push(`${b.id}: Eingang ${k + 1} ist mit unbekanntem ${q} verbunden.`);
           quellen.push(null);
@@ -132,18 +141,24 @@
    * und bewerteListe (kern/logo-pruef.js) erwarten; dasselbe schreibt der Editor.
    * Je Baustein [typcode, q1, …, qK, neg] mit q: 0 unbeschaltet, -i Eingang i,
    * j Baustein j (ab 1) und neg als Bitmaske (Bit k-1 = Eingang k, Bit K = Ausgang).
+   * Ein fremder Eingang (Quelle {art:'x'}, immer 0) hat im Zahlenformat keinen eigenen Wert: Der Pin steht dort
+   * als unbeschaltet, und seine Negation ist so umgeschaltet, dass der Pin trotzdem 0 (bzw. bei einem negierten Pin
+   * 1) liefert, denn ein unbeschalteter Pin liefert bei UND und NAND 1, sonst 0. So ist die Antwort eine gewöhnliche
+   * Zahlenliste, und beide Prüfkerne rechnen sie ohne Sonderfall gleich.
    */
   function antwortAusNetz(netz) {
     const bl = netz.plan.map((b) => {
-      const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+      const offen = TYPEN[b.typ].offen;
+      const negEin = b.negEin.map((x, k) => x ^ (b.quellen[k] !== null && b.quellen[k].art === 'x' ? offen : 0));
+      const neg = negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
+      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null || s.art === 'x' ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
     });
     return [bl, netz.ausgaenge.map((a) => a.block + 1)];
   }
 
-  /** Schaltung → [bl, aus] als JS-Wert; wirft bei ungültiger Schaltung. */
-  function antwortListe(aufgabe, schaltung) {
-    const netz = uebersetze(aufgabe, schaltung);
+  /** Schaltung → [bl, aus] als JS-Wert; wirft bei ungültiger Schaltung. `fremde` wie bei uebersetze. */
+  function antwortListe(aufgabe, schaltung, fremde) {
+    const netz = uebersetze(aufgabe, schaltung, fremde);
     if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
     return antwortAusNetz(netz);
   }
@@ -176,7 +191,7 @@
         // Negierte Eingänge kehren den ankommenden Wert um (auch den offenen),
         // ein negierter Ausgang den Ausgang; w[j] ist der Ausgang nach der
         // Negation, der gespeicherte RS-Zustand also w[j] ^ negAus.
-        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : w[q.i]) ^ b.negEin[k]);
+        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]);
         const alt = w[j] ^ b.negAus;
         const roh = typ.speichernd ? (e[1] === 1 ? 0 : e[0] === 1 ? 1 : alt) : typ.f(e) ? 1 : 0;
         const neu = roh ^ b.negAus;

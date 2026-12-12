@@ -4,6 +4,9 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Editor: Ein- und Ausgänge bekommen wie in LOGO!Soft Comfort die kleinste freie Nummer, Lernende stellen Nummer, Name, Beschreibung und Schaltverhalten in den Eigenschaften ein und dürfen Teile legen, die die Aufgabe nicht hat
+- Erstellmodus: Schalter für Lernende gruppiert unter „Für Schüler freigeben“, benannt wie die Knöpfe der Schüler, mit Erklärung hinter „?“
+- Skill: Die Häkchen der Lehrkraft im Editor gelten; die KI setzt die Anzeige-Schalter danach nicht mehr aus dem Gespräch neu
 - Papierfassung für den Druck: Element und STACK-Frage tragen Bausteine, Ein- und Ausgänge, Ausgangsstellung und Platz zum Zeichnen als SVG und Tabelle, die nur im Druck erscheinen; der Editor fällt aus dem Druck
 - Logikaufgabe ändern: Verhalten der alten und neuen Musterlösung vergleichen (kürzeste Folge mit abweichenden Ausgängen)
 - Logikaufgabe ändern: Das Plugin öffnet den Editor aus der gelesenen Datei, ordnet die Änderung selbst ein (nur Form, Schaltung, Ein- und Ausgänge) und erzeugt die neue Fassung ohne JSON durch die KI

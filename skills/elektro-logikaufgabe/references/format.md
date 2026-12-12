@@ -44,14 +44,14 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
 
 - `typ`: AND, NAND, OR, NOR (je bis 4 Eingänge), XOR (2), NOT (1), RS (`ein` = `[Setzen, Rücksetzen]`; Rücksetzen hat Vorrang), Q (Ausgang, 1 Quelle) und I (Eingangsbaustein). Mehr Bausteine gibt es nicht: keine Zeitglieder, keine Merker.
 - `ein` nennt die Quellen je Pin: einen Eingang der Aufgabe (`I1`), einen Baustein (`B004`) oder einen Ausgang (`Q1`, als Rückführung wie bei LOGO!). `null` oder fehlend heißt unbeschaltet; unbeschaltet gilt wie bei LOGO!: AND/NAND 1, OR/NOR/XOR 0.
-- Ein Eingangsbaustein `{ "id": "E1", "typ": "I", "eingang": "I1" }` steht für einen Eingang der Aufgabe. Er darf mehrfach vorkommen, und eine Quelle darf ihn oder direkt die Eingangs-Id nennen.
+- Ein Eingangsbaustein `{ "id": "E1", "typ": "I", "eingang": "I1" }` steht für einen Eingang der Aufgabe. Er darf in deinen Dateien mehrfach vorkommen (im Editor liegt jede Nummer nur einmal), und eine Quelle darf ihn oder direkt die Eingangs-Id nennen. Nennt er einen Eingang, den die Aufgabe nicht hat, ist das in deinen Schaltungen ein Fehler; Lernende dürfen solche Ein- und Ausgänge legen, die Bewertung betätigt sie nie bzw. beachtet sie nicht.
 - Jeder Ausgang kommt höchstens einmal vor, mit der `id` des Ausgangs (`Q1`). Ein Ausgang der Aufgabe, der in der Schaltung fehlt, bleibt 0.
 - Negation: `"neg_ein": [Pinnummern ab 1]` negiert Eingangspins, `"neg_aus": true` den Ausgang des Bausteins. Ein negierter Eingang kehrt auch den Wert eines offenen Pins um. Beim RS bleibt der gespeicherte Zustand der unnegierte; ein negierter RS-Ausgang zeigt beim Einschalten 1.
 - `x`, `y` (Lage im Editor) und `beschreibung` sind erlaubt und für die Bewertung ohne Bedeutung.
 
 ## Entwurf für den Editor
 
-Der `entwurf` von `elektro_logik_editor` und `elektro_logik_editor_aendern` hat den Aufbau der Logikaufgabe, meist nur mit `titel`, `aufgabentext`, `eingaenge`, `ausgaenge`, `ausgangsstellung` und `musterloesung`. Positionen darfst du weglassen; der Editor ordnet die Bausteine an. Der Editor fügt nichts Fachliches hinzu: Anforderungen, Gegenproben und `anzeige` ergänzt du danach selbst.
+Der `entwurf` von `elektro_logik_editor` und `elektro_logik_editor_aendern` hat den Aufbau der Logikaufgabe, meist nur mit `titel`, `aufgabentext`, `eingaenge`, `ausgaenge`, `ausgangsstellung`, `musterloesung` und `anzeige`. Positionen darfst du weglassen; der Editor ordnet die Bausteine an. `anzeige` zeigt der Editor als Häkchen, die die Lehrkraft ändern kann; im fertigen Stand gelten ihre Häkchen, du übernimmst sie unverändert. Sonst fügt der Editor nichts Fachliches hinzu: Anforderungen und Gegenproben ergänzt du danach selbst.
 
 ## Ausdrücke der Anforderungen
 

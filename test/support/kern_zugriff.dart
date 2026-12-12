@@ -56,11 +56,14 @@ class KernZugriff {
       rufe('T.aufgabe', [schluessel, aufgabe]);
 
   /// Übersetzt [schaltung] in ein Netz; liefert dessen Nummer und die Fehler.
+  /// Mit [fremde] darf sie Ein- und Ausgänge enthalten, die die Aufgabe nicht
+  /// hat (Lösung von Lernenden).
   ({int netz, List<String> fehler}) uebersetze(
     String schluessel,
-    Map<String, Object?> schaltung,
-  ) {
-    final antwort = rufe('T.netz', [schluessel, schaltung]) as Map;
+    Map<String, Object?> schaltung, {
+    bool fremde = false,
+  }) {
+    final antwort = rufe('T.netz', [schluessel, schaltung, fremde]) as Map;
     return (
       netz: antwort['id'] as int,
       fehler: [for (final f in antwort['fehler'] as List) '$f'],
@@ -68,8 +71,12 @@ class KernZugriff {
   }
 
   /// Wie [uebersetze], wirft aber bei einer ungültigen Schaltung.
-  int netz(String schluessel, Map<String, Object?> schaltung) {
-    final u = uebersetze(schluessel, schaltung);
+  int netz(
+    String schluessel,
+    Map<String, Object?> schaltung, {
+    bool fremde = false,
+  }) {
+    final u = uebersetze(schluessel, schaltung, fremde: fremde);
     if (u.fehler.isNotEmpty) {
       throw StateError('Schaltung ungültig: ${u.fehler.join(' ')}');
     }
@@ -83,8 +90,10 @@ class KernZugriff {
   /// Die Zahlenliste `[bl, aus]` zu einer Schaltung; wirft bei ungültiger.
   List<Object?> antwortListe(
     String schluessel,
-    Map<String, Object?> schaltung,
-  ) => rufe('T.antwortListe', [schluessel, schaltung]) as List<Object?>;
+    Map<String, Object?> schaltung, {
+    bool fremde = false,
+  }) =>
+      rufe('T.antwortListe', [schluessel, schaltung, fremde]) as List<Object?>;
 
   /// Ergebnis von `bewerteListe` (`false` oder `[punkte, liste, zustaende]`);
   /// mit [grenze] gilt die Zustandsgrenze nur für diesen Aufruf.
@@ -129,8 +138,9 @@ class KernZugriff {
   /// Bericht des JS-Kerns (`LogoPruef.bericht`).
   Map<String, Object?> bericht(
     String schluessel,
-    Map<String, Object?> schaltung,
-  ) => (rufe('T.bericht', [schluessel, schaltung]) as Map).cast();
+    Map<String, Object?> schaltung, {
+    bool fremde = false,
+  }) => (rufe('T.bericht', [schluessel, schaltung, fremde]) as Map).cast();
 
   /// Bericht aus dem Ergebnis eines anderen Kerns (`LogoPruef.berichtAus`).
   Map<String, Object?> berichtAus(
@@ -224,13 +234,13 @@ var T = (function () {
     });
     return null;
   }
-  function netz(key, schaltung) {
-    const n = LogoSim.uebersetze(eigene(key).a, schaltung);
+  function netz(key, schaltung, fremde) {
+    const n = LogoSim.uebersetze(eigene(key).a, schaltung, fremde);
     netze.push(n);
     return { id: netze.length - 1, fehler: n.fehler };
   }
   const antwortNetz = (id) => LogoSim.antwortAusNetz(netze[id]);
-  const antwortListe = (key, schaltung) => LogoSim.antwortListe(eigene(key).a, schaltung);
+  const antwortListe = (key, schaltung, fremde) => LogoSim.antwortListe(eigene(key).a, schaltung, fremde);
   function bewerteListe(key, antwort, grenze) {
     const d = eigene(key).daten;
     return LogoPruef.bewerteListe(grenze === null ? d : { ...d, grenze }, antwort);
@@ -258,9 +268,9 @@ var T = (function () {
     while (warteschlange.length) warteschlange.shift()();
     return schreibe;
   }
-  const bericht = (key, schaltung) => {
+  const bericht = (key, schaltung, fremde) => {
     const g = eigene(key);
-    return LogoPruef.bericht(g.a, schaltung, g.daten);
+    return LogoPruef.bericht(g.a, schaltung, g.daten, undefined, fremde);
   };
   const berichtAus = (key, id, ergebnis, ms) => LogoPruef.berichtAus(eigene(key).a, netze[id], ergebnis, ms);
   const startMasken = (key) => LogoSim.startMasken(eigene(key).a.eingaenge);

@@ -356,6 +356,20 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }
 .le-ek-pruef { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 4px; white-space: nowrap; }
 .le-ek-pruef label { font-size: 12px; font-weight: 600; color: #444; }
+.le-ek-schalter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 2px 8px 0; border: 1px solid #D5D8DC; border-radius: 4px; background: #fff; }
+.le-ek-schalter-titel { padding-bottom: 4px; font-size: 12px; color: #666; }
+.le-ek-info {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border: 1px solid #8A8F96; border-radius: 50%;
+  font-size: 10px; font-weight: 700; color: #5A5F66; cursor: help;
+}
+.le-ek-info:hover, .le-ek-info:focus-visible { border-color: var(--le-auswahl); color: var(--le-auswahl); }
+.le-ek-info::after {
+  content: attr(data-tipp); display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  z-index: 60; width: 260px; padding: 6px 8px; border-radius: 4px; background: #333; color: #fff;
+  font-size: 12px; font-weight: 400; line-height: 1.35; white-space: normal; text-align: left;
+}
+.le-ek-info:hover::after, .le-ek-info:focus::after { display: block; }
 .le-ek-textzeile .le-ek-mehr { padding: 2px 8px; font-size: 12px; }
 .le-ek-feld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .le-ek-feld label { font-size: 12px; font-weight: 600; color: #444; }

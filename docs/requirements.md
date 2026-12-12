@@ -28,6 +28,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 - Eine Lösung lässt sich bewerten, mit Bericht und kürzestem Gegenbeispiel je verletzter Anforderung.
 - Ein einzelner Fehler in der Schaltung (eine fehlende oder überzählige Negation, ein falscher Bausteintyp, ein falsch angeschlossener Eingang) kostet nicht alle Punkte, die an ihm hängen: Die Bewertung sucht die Korrektur mit den meisten Punkten und lässt Anforderungen zählen, deren Eingänge der Fehler nicht berührt (je Anforderung `betrifft`). Die Rückmeldung nennt die vermutete Stelle. Die Punkte werden dadurch nie weniger.
 - Auf dem Rechner der Lehrkraft ist dafür weder Node.js noch Maxima nötig.
+- Wie in LOGO!Soft Comfort dürfen Lernende Ein- und Ausgänge legen, die die Aufgabe nicht hat (I1–I8, Q1–Q4), und Nummern ändern; das stört die Bewertung nicht: Ein Eingang, den die Aufgabe nicht hat, wird nie betätigt, ein solcher Ausgang zählt bei keiner Anforderung, ein Ausgang der Aufgabe, den die Lösung nicht hat, bleibt 0.
 
 ### L3 Einsatzorte
 
