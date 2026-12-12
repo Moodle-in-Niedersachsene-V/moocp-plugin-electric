@@ -15,8 +15,13 @@ class StackQuellen {
   final String editor;
   final String editorCss;
 
-  /// `logo-kern.mac` unverändert; [kernMaxima] macht daraus den Text der Frage.
+  /// `logo-kern.mac` unverändert. Der Maxima-Kern ist nicht im Bewertungsweg der
+  /// Frage (die Frage prüft nur die Auswertung des Editors, [abnahmeMac]); er
+  /// bleibt als gleichwertige zweite Umsetzung und für Tests.
   final String kernMac;
+
+  /// `logo-abnahme.mac` unverändert; [abnahmeMaxima] macht daraus den Text der Frage.
+  final String abnahmeMac;
 
   const StackQuellen({
     required this.logoSim,
@@ -25,6 +30,7 @@ class StackQuellen {
     required this.editor,
     required this.editorCss,
     required this.kernMac,
+    required this.abnahmeMac,
   });
 
   /// Liest die Quellen aus `web/logik/` im Ordner [webOrdner]; ohne Angabe
@@ -50,12 +56,13 @@ class StackQuellen {
       editor: lies('editor/editor.js'),
       editorCss: lies('editor/editor.css'),
       kernMac: lies('kern/logo-kern.mac'),
+      abnahmeMac: lies('kern/logo-abnahme.mac'),
     );
   }
 
-  /// Maxima-Kern ohne Kommentare und Leerzeilen, so wie er in die
+  /// Die Abnahme ohne Kommentare und Leerzeilen, so wie sie in die
   /// Fragenvariablen kommt.
-  String get kernMaxima => kernMac
+  String get abnahmeMaxima => abnahmeMac
       .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
       .split(RegExp(r'\r?\n'))
       .map((z) => z.trimRight())

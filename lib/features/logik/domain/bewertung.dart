@@ -140,6 +140,24 @@ class Bewertung {
     return meldungen;
   }
 
+  /// Hinweise zur Aufgabe, die keine Fehler sind: Anforderungen ohne
+  /// `betrifft` zählen nie über eine vermutete Korrektur (ein einzelner Fehler
+  /// in der Schaltung kostet dann alle Punkte, die an ihm hängen).
+  List<String> hinweise(Logikaufgabe aufgabe) {
+    final ohne = [
+      for (final a in aufgabe.anforderungen)
+        if (a.betrifft.isEmpty && a.punkte > 0) a.id,
+    ];
+    if (ohne.isEmpty) return const [];
+    return [
+      'Anforderungen ohne „betrifft“: ${ohne.join(', ')}. Sie zählen nie über '
+          'eine vermutete Korrektur: Ein einzelner Fehler in der Schaltung, '
+          'etwa eine fehlende Negation, kostet dann alle Punkte, die an ihm '
+          'hängen. „betrifft“ nennt die Eingänge, deren Wirkung die '
+          'Anforderung prüft (siehe references/anforderungen.md des Skills).',
+    ];
+  }
+
   static String _ids(Iterable<Anforderungsergebnis> ergebnisse) =>
       ergebnisse.map((r) => r.id).join(', ');
 }
@@ -153,6 +171,14 @@ String berichtText(Bericht b, {String kern = 'JS'}) {
   final zeilen = [
     '${b.punkte} von ${b.hoechstpunkte} Punkten   [${b.zustaende} Zustände, ${b.ms} ms in $kern]',
   ];
+  final korrektur = b.korrektur;
+  if (korrektur != null) {
+    zeilen.add(
+      '  Vermutlich ein einzelner Fehler: ${korrektur.text} '
+      'Deshalb zählen trotzdem (+${korrektur.gewinn} Punkte): '
+      '${korrektur.zaehltText.map((t) => '„$t“').join(', ')}.',
+    );
+  }
   for (final (k, r) in b.ergebnisse.indexed) {
     // Die eingebaute Anforderung „schwingt nicht“ nur zeigen, wenn sie
     // verletzt ist; dann ist keine Bewertung möglich, und die übrigen Zeilen
@@ -160,7 +186,11 @@ String berichtText(Bericht b, {String kern = 'JS'}) {
     if (k == 0 && r.erfuellt) continue;
     if (k > 0 && b.schwingt) break;
     final zeichen = !r.erfuellt ? '✗' : (r.nichtAngerechnet ? '○' : '✓');
-    final zusatz = r.nichtAngerechnet ? ' – nicht angerechnet: ${r.grund}' : '';
+    final zusatz = r.nichtAngerechnet
+        ? ' – nicht angerechnet: ${r.grund}'
+        : r.durchKorrektur
+        ? ' – zählt trotzdem (vermutete Korrektur)'
+        : '';
     zeilen.add('  $zeichen ${r.text ?? ''} (${r.erreicht}/${r.punkte})$zusatz');
     final gegenbeispiel = r.gegenbeispiel;
     if (gegenbeispiel != null) {

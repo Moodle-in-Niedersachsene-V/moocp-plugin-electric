@@ -17,7 +17,8 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 - Die Lehrkraft baut Ausgangsstellung und Musterlösung und legt Ein- und Ausgänge fest, im Erstellmodus des Editors im Browser. Das Plugin öffnet den Editor selbst; die Lehrkraft öffnet keine Datei von Hand und speichert nichts auf der Festplatte.
 - Alternativ beschreibt die Lehrkraft die Aufgabe, die KI baut einen Entwurf, und das Plugin zeigt ihn im Editor.
-- „Fertig“ im Editor gibt den Stand direkt an die KI zurück.
+- Der Editor bleibt offen, während die Lehrkraft mit der KI spricht. Die KI kann lesen, was gebaut ist, und auf Wunsch der Lehrkraft etwas einbauen; die Lehrkraft sieht es sofort, kann es mit einem Schritt zurücknehmen, und die KI überschreibt nie, was die Lehrkraft gerade gebaut hat.
+- „Fertig“ im Editor gibt den Stand frei, den die KI abholt.
 - Eine Logikaufgabe, die schon in Moodle steht, lässt sich auf demselben Weg wieder im Editor öffnen, ändern und neu einspielen.
 - Die KI leitet die Anforderungen mit Punkten ab und legt sie der Lehrkraft in Worten vor. Die fachlichen Entscheidungen trifft die Lehrkraft (Abschnitt „Entscheidungen der Lehrkraft“ im Skill).
 
@@ -25,13 +26,14 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 - Vor dem Einspielen prüft das Plugin die Logikaufgabe: Eine leere Abgabe und die unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die volle Punktzahl, jede Gegenprobe genau ihr erwartetes Ergebnis, jeder Ausgang hat eine Anlauf-Regel oder ausdrücklich keine.
 - Eine Lösung lässt sich bewerten, mit Bericht und kürzestem Gegenbeispiel je verletzter Anforderung.
+- Ein einzelner Fehler in der Schaltung (eine fehlende oder überzählige Negation, ein falscher Bausteintyp, ein falsch angeschlossener Eingang) kostet nicht alle Punkte, die an ihm hängen: Die Bewertung sucht die Korrektur mit den meisten Punkten und lässt Anforderungen zählen, deren Eingänge der Fehler nicht berührt (je Anforderung `betrifft`). Die Rückmeldung nennt die vermutete Stelle. Die Punkte werden dadurch nie weniger.
 - Auf dem Rechner der Lehrkraft ist dafür weder Node.js noch Maxima nötig.
 
 ### L3 Einsatzorte
 
 | Einsatzort | Bewertung | Gespeichert |
 |---|---|---|
-| Frage in der Aktivität Test (STACK) | auf dem Server (Maxima-Prüfkern) oder keine | ja, im Versuch |
+| Frage in der Aktivität Test (STACK) | im Browser der Lernenden (JS-Prüfkern); Maxima prüft nur, dass die Auswertung zur Abgabe gehört | ja, im Versuch |
 | Textseite | keine, auf Wunsch Feedback im Browser | nein |
 | Textfeld | keine, auf Wunsch Feedback im Browser | nein |
 | Beschreibung der Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | nein; Lernende geben ihren Stand von Hand ab, wenn die Lehrkraft Export oder Zwischenablage freigibt |
@@ -46,7 +48,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 ### L5 Was Lernende sehen dürfen
 
-- **Test:** Musterlösung und Anforderungen erreichen den Browser der Lernenden nur, wenn die Lehrkraft sie freigegeben hat (`anzeige.musterloesung`, `anzeige.feedback`), auch nicht versteckt im Quelltext. Die Musterlösung im allgemeinen Feedback zeigt Moodle nach den Überprüfungsoptionen des Tests.
+- **Test:** Die Musterlösung erreicht den Browser der Lernenden nur, wenn die Lehrkraft sie freigegeben hat (`anzeige.musterloesung`), auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, nicht ihre Texte) stehen immer im Quelltext, weil der Editor in der Frage selbst bewertet ([ADR 0008](adr/0008-bewertung-im-browser.md)); ihre Texte erscheinen nur mit `anzeige.feedback`. Die Musterlösung im allgemeinen Feedback zeigt Moodle nach den Überprüfungsoptionen des Tests.
 - **Element:** Ein Element ist für Lernende lesbar, auch Teile ohne Knopf. Musterlösung und Anforderungen dürfen darin stehen. Die Lehrkraft wird darauf hingewiesen (L7).
 
 ### L6 Anzeige-Schalter

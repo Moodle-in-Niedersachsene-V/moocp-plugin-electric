@@ -201,7 +201,6 @@
 .le-buchstabe { font-size: 18px; font-weight: 700; text-anchor: middle; }
 .le-kopf { font-size: 11px; font-weight: 700; }
 .le-bez { font-size: 11px; }
-.le-art { font-size: 10px; fill: #666; }
 .le-negation { fill: #fff; stroke: var(--le-rand); stroke-width: 1.5; }
 /* Selbst gesetzte Negation: ausgefüllt; die eingebauten Kreise von NOT, NAND und NOR bleiben hohl wie in LOGO. */
 .le-negation-voll { fill: var(--le-rand); }
@@ -222,6 +221,8 @@
 .le-simulation .le-eingang { cursor: pointer; }
 .le-markierung { fill: rgba(245, 158, 11, .20); stroke: var(--le-markiert); stroke-width: 3; }
 .le-markierung-stark { fill: rgba(230, 81, 0, .22); stroke: var(--le-markiert-stark); stroke-width: 5; filter: drop-shadow(0 0 4px rgba(230, 81, 0, .8)); }
+/* Von der KI neu gelegt oder verändert (offener Editor), ein paar Sekunden lang; blau, damit es sich von den Markierungen der Rückmeldung unterscheidet */
+.le-ki-marke { fill: rgba(37, 99, 235, .14); stroke: #2563EB; stroke-width: 3; pointer-events: none; }
 .le-halo { fill: none; stroke: var(--le-auswahl); stroke-width: 2; stroke-dasharray: 4 3; }
 
 /* Hervorhebung des Pins unter der Maus; die Trefferfläche selbst ist unsichtbar (Geometrie in editor.js). */
@@ -485,3 +486,19 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 /* Erstellmodus ohne Anforderungen: Hinweis statt „Lösung prüfen“ */
 .le-werkzeugleiste > .le-hinweis-pruefen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .le-hinweis-pruefen { font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }
+
+/* Warnleisten oben und unten, solange die Auswertung in der STACK-Frage läuft. Sie behalten ihren Platz (feste
+   Höhe) und sind ohne laufende Auswertung leer und unsichtbar, damit nichts springt. Nur im Editor der Frage
+   gibt es sie, im Lesemodus und im Erstellmodus bleiben sie leer. */
+.le-warnung { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border: 0 solid #C77700; background: #FFF1D0; color: #5A2600; font-size: 14px; visibility: hidden; }
+.le-warnung-oben { border-bottom-width: 2px; }
+.le-warnung-unten { border-top-width: 2px; }
+.le-warnung-an { visibility: visible; }
+.le-warnung-dreher { display: inline-block; font-size: 20px; font-weight: 700; line-height: 1; animation: le-dreh 1s linear infinite; }
+@keyframes le-dreh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .le-warnung-dreher { animation: none; } }
+
+/* Vermuteter einzelner Fehler in der Rückmeldung */
+.le-fb-korrektur { margin-bottom: 8px; padding: 6px 8px; border: 1px solid #1565C0; border-radius: 3px; background: #E8F1FB; color: #0D2F5A; }
+.le-fb-korrektur p { margin: 4px 0 0; }
+.le-fb-korr { color: #0D47A1; }

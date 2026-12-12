@@ -32,6 +32,7 @@ import 'package:test/test.dart';
 
 import '../support/befunde.dart';
 import '../support/kern_zugriff.dart';
+import '../support/korrektur_beispiel.dart';
 import '../support/maxima.dart';
 import '../support/maxima_bericht.dart';
 import '../support/zufall.dart';
@@ -658,7 +659,7 @@ void main() {
         aender('Baustein 1 ist ${json(wert)}', (a) => bl(a)[0] = wert);
       }
       ersetze('Antwort nur [bl]', (a) => [a[0]]);
-      ersetze('Antwort mit drei Einträgen', (a) => [a[0], a[1], 1]);
+      ersetze('Antwort mit vier Einträgen', (a) => [a[0], a[1], 1, 1]);
       ersetze('Antwort leer', (a) => <dynamic>[]);
       for (final wert in <Object?>[42, 'abc', null, true, 1.5]) {
         ersetze('Antwort ist ${json(wert)}', (a) => wert);
@@ -759,6 +760,32 @@ void main() {
         a[1] = [for (final j in a[1] as List) m + 1 - (j as int)];
       });
 
+      // Ein dritter Eintrag ist ein Hinweis (eine Korrektur). Ein unzulässiger
+      // wird verworfen: Das Ergebnis ist das der Antwort ohne Hinweis.
+      for (final (name, hinweis) in <(String, Object?)>[
+        ('keine Liste', 1),
+        ('leer', <int>[]),
+        ('zu kurz', [1, 1, 0]),
+        ('zu lang', [1, 1, 0, 0, 0]),
+        ('Baustein 0', [1, 0, 0, 0]),
+        ('Baustein hinter dem Ende', [1, 99, 0, 0]),
+        ('unbekannte Art', [4, 1, 0, 0]),
+        ('Bit hinter dem Ausgang', [1, 1, 9, 0]),
+        ('Negation mit Wert', [1, 1, 0, 1]),
+        ('Typtausch mit Pin', [2, 1, 1, 3]),
+        ('Typtausch zum selben Typ', [2, 1, 0, 1]),
+        ('Typtausch zu NOT', [2, 1, 0, 6]),
+        ('Quelle hinter dem Ende', [3, 1, 1, 99]),
+        ('Quelle vor dem Anfang', [3, 1, 1, -99]),
+        ('Quelle unverändert', [3, 1, 1, 0]),
+        ('Pin 0', [3, 1, 0, 1]),
+        ('Kommazahl', [1, 1, 0, 1.5]),
+        ('Text', [1, 1, 0, 'x']),
+        ('null', null),
+      ]) {
+        gueltig('Hinweis $name', (a) => a.add(hinweis));
+      }
+
       final eintraege = [
         for (final f in faelle)
           (name: f.name, antwort: f.antwort, grenze: null),
@@ -782,6 +809,168 @@ void main() {
         }
       }
       keineBefunde(befunde, 'Manipulierte Antworten');
+    },
+  );
+
+  // ----------------------------------------------------------------------
+  // 4a. Hinweis (Ein-Schritt-Korrektur) und Suche
+  // ----------------------------------------------------------------------
+
+  /// Antworten mit dem Hinweis, den die Suche des JS-Kerns findet, und mit
+  /// zufälligen Hinweisen (zulässigen und erfundenen).
+  List<MaximaEintrag> mitHinweisen(
+    String schluessel,
+    String name,
+    List<Object?> antwort,
+    Zufall zufall,
+  ) {
+    final bl = antwort[0] as List;
+    final n = (kern.arten(schluessel)).length;
+    final eintraege = <MaximaEintrag>[];
+    void dazu(String art, Object? hinweis) => eintraege.add((
+      name: '$name, $art ${jsonEncode(hinweis)}',
+      antwort: [...antwort, hinweis],
+      grenze: null,
+    ));
+    final gefunden = kern.suche(schluessel, antwort);
+    if (gefunden != null) dazu('Suche', gefunden);
+    for (var i = 0; i < 6; i++) {
+      // Meist zulässig (Baustein, Pin und Quelle im Bereich), manchmal knapp daneben.
+      final art = 1 + zufall.ganz(3);
+      final j = 1 + zufall.ganz(bl.length + (zufall.ganz(8) == 0 ? 1 : 0));
+      final k0 = j <= bl.length ? (bl[j - 1] as List).length - 2 : 1;
+      dazu('zufällig', switch (art) {
+        1 => [1, j, zufall.ganz(k0 + 2), 0],
+        2 => [
+          2,
+          j,
+          0,
+          zufall.wahl([1, 2, 3, 4, 5, 6, 7]),
+        ],
+        _ => [
+          3,
+          j,
+          1 + zufall.ganz(k0 + 1),
+          zufall.ganz(n + bl.length + 3) - n - 1,
+        ],
+      });
+    }
+    return eintraege;
+  }
+
+  for (final b in beispiele) {
+    _maximaTest(
+      'Beispiel ${b.name}: Antworten mit Hinweis, JS-Kern = Maxima',
+      () async {
+        kern.ladeAufgabe(b.name, b.aufgabe);
+        final zufall = Zufall(77);
+        final eintraege = [
+          for (final s in b.schaltungen)
+            ...mitHinweisen(
+              b.name,
+              '${b.name}/${s.name}',
+              kern.antwort(kern.netz(b.name, s.schaltung)),
+              zufall,
+            ),
+        ];
+        final r = await vergleiche(b.name, b.aufgabe, eintraege);
+        final wirksam = r.js.where((e) => e is List && e.length == 4).length;
+        printOnFailure(
+          '${eintraege.length} Antworten mit Hinweis, $wirksam mit Wirkung',
+        );
+        // Im Beispiel hauptschalter gibt es keine Lösung, der eine Korrektur hilft.
+        if (b.name == 'muehle-band') {
+          expect(wirksam, greaterThan(0), reason: 'Kein Hinweis hatte Wirkung');
+        }
+        keineBefunde(r.befunde, '${b.name}: Hinweise');
+      },
+    );
+  }
+
+  for (final g in _gruppen.take(2)) {
+    final (:eingaenge, :bausteine, :seeds, :anzahl) = g;
+    _maximaTest(
+      'Zufall $eingaenge/$bausteine: Antworten mit Hinweis, JS-Kern = Maxima',
+      () async {
+        final schluessel = 'hinweis-$eingaenge-$bausteine';
+        final eintraege = <MaximaEintrag>[];
+        late _Json aufgabe;
+        final zufall = Zufall(5);
+        for (final seed in seeds) {
+          final z = erzeugeZufallsschaltungen(15, eingaenge, bausteine, seed);
+          aufgabe = z.aufgabe;
+          kern.ladeAufgabe(schluessel, aufgabe);
+          for (final (k, sch) in z.schaltungen.indexed) {
+            eintraege.addAll(
+              mitHinweisen(
+                schluessel,
+                'Startwert $seed, Schaltung $k',
+                kern.antwortListe(schluessel, sch),
+                zufall,
+              ),
+            );
+          }
+        }
+        final r = await vergleiche(schluessel, aufgabe, eintraege);
+        final wirksam = r.js.where((e) => e is List && e.length == 4).length;
+        printOnFailure(
+          '${eintraege.length} Antworten mit Hinweis, $wirksam mit Wirkung',
+        );
+        expect(wirksam, greaterThan(0), reason: 'Kein Hinweis hatte Wirkung');
+        keineBefunde(r.befunde, 'Zufall $eingaenge/$bausteine: Hinweise');
+      },
+    );
+  }
+
+  _maximaTest(
+    'Suche: lk_suche = Suche des JS-Kerns (mit und ohne Abkürzungen)',
+    () async {
+      // Das Beispiel aus dem Ticket, einige Abwandlungen und kleine
+      // Zufallsschaltungen; die Suche in Maxima rechnet jeden Kandidaten.
+      const ticket = 'ticket';
+      kern.ladeAufgabe(ticket, korrekturAufgabe);
+      final faelle = <(String, String, Map<String, Object?>)>[
+        (ticket, 'Muster', korrekturMuster),
+        (ticket, 'Negation fehlt', korrekturFehler),
+        (ticket, 'leer', {'bloecke': <Object?>[]}),
+      ];
+      final z = erzeugeZufallsschaltungen(6, 6, 3, 91);
+      const klein = 'such-zufall';
+      kern.ladeAufgabe(klein, z.aufgabe);
+      final befunde = <String>[];
+      var gefunden = 0;
+      for (final (schluessel, aufgabe, liste) in [
+        (ticket, korrekturAufgabe, faelle),
+        (
+          klein,
+          z.aufgabe,
+          [for (final (k, s) in z.schaltungen.indexed) (klein, 'Zufall $k', s)],
+        ),
+      ]) {
+        final antworten = [
+          for (final (_, _, s) in liste) kern.antwortListe(schluessel, s),
+        ];
+        final mx = await maximaSuchen(aufgabeMaxima(uebersetzung, aufgabe), [
+          for (final (i, a) in antworten.indexed)
+            (name: liste[i].$2, antwort: a, grenze: null),
+        ]);
+        for (final (i, a) in antworten.indexed) {
+          final voll = kern.suche(schluessel, a, ohneAbkuerzung: true);
+          final kurz = kern.suche(schluessel, a);
+          final m = mx[i].ergebnis;
+          if (voll != null) gefunden++;
+          for (final (art, js) in [('ohne Abkürzung', voll), ('mit', kurz)]) {
+            if (jsonEncode(js ?? false) != jsonEncode(m)) {
+              befunde.add(
+                '${liste[i].$2} ($art): JS-Kern ${jsonEncode(js)}, Maxima '
+                '${jsonEncode(m)}',
+              );
+            }
+          }
+        }
+      }
+      expect(gefunden, greaterThan(0), reason: 'Keine Suche fand etwas');
+      keineBefunde(befunde, 'Suche');
     },
   );
 

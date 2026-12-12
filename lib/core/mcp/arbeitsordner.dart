@@ -63,6 +63,11 @@ final class Arbeitsordner {
     }
   }
 
+  /// [pfad] relativ zum Arbeitsordner, für Antworten an die KI. moocp nimmt
+  /// relative Pfade an; ein absoluter Pfad enthielte den Benutzernamen von
+  /// Windows, und den hält moocp zu Recht für einen möglichen Personennamen.
+  String fuerAntwort(String pfad) => p.relative(pfad, from: wurzel);
+
   /// Die vorhandene Datei [pfad] (absolut oder relativ zum Arbeitsordner).
   String vorhandeneDatei(String pfad) =>
       _pruefe(pfad, FileSystemEntityType.file);

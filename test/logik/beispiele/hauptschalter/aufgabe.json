@@ -10,17 +10,17 @@
     { "id": "Q1", "name": "M1", "text": "Pumpe" }
   ],
   "anforderungen": [
-    { "id": "laeuft", "art": "erreichbar", "ausdruck": "M1", "punkte": 0,
+    { "id": "laeuft", "art": "erreichbar", "ausdruck": "M1", "punkte": 0, "betrifft": ["S2"],
       "text": "Die Pumpe läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt)." },
-    { "id": "pumpe_ein", "art": "immer", "ausdruck": "S2 und S1 und nicht S3 -> M1", "punkte": 1, "setzt_voraus": ["kein_anlauf"],
+    { "id": "pumpe_ein", "art": "immer", "ausdruck": "S2 und S1 und nicht S3 -> M1", "punkte": 1, "betrifft": ["S2"], "setzt_voraus": ["kein_anlauf"],
       "text": "S2 startet die Pumpe, wenn der Hauptschalter S1 eingeschaltet ist." },
-    { "id": "haelt", "art": "immer", "ausdruck": "vorher(M1) und S1 und nicht S3 -> M1", "punkte": 1, "setzt_voraus": ["pumpe_ein"],
+    { "id": "haelt", "art": "immer", "ausdruck": "vorher(M1) und S1 und nicht S3 -> M1", "punkte": 1, "betrifft": ["S2", "S3"], "setzt_voraus": ["pumpe_ein"],
       "text": "Die Pumpe läuft nach dem Loslassen von S2 weiter, solange S1 eingeschaltet ist und S3 nicht betätigt wird." },
-    { "id": "stopp", "art": "immer", "ausdruck": "S3 -> nicht M1", "punkte": 1, "setzt_voraus": ["laeuft"],
+    { "id": "stopp", "art": "immer", "ausdruck": "S3 -> nicht M1", "punkte": 1, "betrifft": ["S3"], "setzt_voraus": ["laeuft"],
       "text": "S3 stoppt die Pumpe." },
-    { "id": "hauptschalter_aus", "art": "immer", "ausdruck": "nicht S1 -> nicht M1", "punkte": 2, "setzt_voraus": ["laeuft"],
+    { "id": "hauptschalter_aus", "art": "immer", "ausdruck": "nicht S1 -> nicht M1", "punkte": 2, "betrifft": ["S1"], "setzt_voraus": ["laeuft"],
       "text": "Bei ausgeschaltetem Hauptschalter S1 steht die Pumpe." },
-    { "id": "kein_anlauf", "art": "immer", "ausdruck": "steigt(M1) -> S2", "punkte": 2, "setzt_voraus": ["laeuft"],
+    { "id": "kein_anlauf", "art": "immer", "ausdruck": "steigt(M1) -> S2", "punkte": 2, "betrifft": ["S1", "S2", "S3"], "setzt_voraus": ["laeuft"],
       "text": "Die Pumpe läuft nur an, wenn S2 betätigt wird, auch nicht beim Einschalten der Anlage oder von S1." }
   ],
   "anzeige": { "feedback": false, "musterloesung": false, "export": false },

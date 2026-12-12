@@ -22,11 +22,21 @@ const _inhaltsrichtlinie =
     "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
     "connect-src 'self'; frame-ancestors 'none'";
 
+/// Wie lange sich eine Seite nicht melden darf, bis [EditorOffen.seiteAktiv]
+/// `false` ist. Die Seite fragt einmal je Sekunde; ein Browser drosselt
+/// Fenster im Hintergrund auf etwa dasselbe, und Ruhezustände dauern länger.
+const _seiteInaktivNach = Duration(seconds: 10);
+
 /// Lokaler Webserver für die Editoren im Browser ([ADR 0002](../../../docs/adr/0002-editor-im-browser.md)).
 ///
 /// Er hört nur auf `127.0.0.1`, liefert Dateien aus `web/` aus und wickelt je
-/// geöffnetem Editor eine Sitzung ab. Er läuft nur, solange ein Editor offen
-/// ist. Es ist höchstens einer offen: Ein neuer Aufruf löst den offenen ab.
+/// geöffnetem Editor eine Sitzung ab. Es ist höchstens ein Editor offen: Ein
+/// neuer Aufruf löst den offenen ab.
+///
+/// Der Server läuft, solange ein Editor offen ist. „Fertig“ und „Abbrechen“ der
+/// Seite beenden ihn; ihr Ergebnis bleibt im Dienst ([lies]), bis ein neuer
+/// Editor geöffnet wird. So kann die KI den fertigen Stand abholen, wann sie
+/// will, und es gibt keinen Server, der auf sie wartet.
 ///
 /// Der Schlüssel steht als erstes Pfadsegment der Adresse
 /// (`http://127.0.0.1:<Port>/<Schlüssel>/<Seite>`) und gilt für genau eine
@@ -36,29 +46,46 @@ const _inhaltsrichtlinie =
 /// Seiten nichts Fremdes laden; zusätzlich sendet der Server `Referrer-Policy:
 /// no-referrer`.
 ///
-/// Die Seite holt ihren Entwurf unter `api/entwurf`, sendet den Stand mit
-/// `POST api/fertig` oder den Abbruch mit `POST api/abbrechen` und fragt unter
-/// `api/status` einmal je Sekunde, ob die Sitzung noch offen ist. Abfragen statt
-/// einer offenen Verbindung (Long-Poll, Server-Sent Events): Es bleibt keine
-/// Anfrage hängen, die das Schließen des Servers aufhält, und es gibt keinen
+/// Die Seite holt ihren Entwurf unter `api/entwurf`, meldet jede Änderung der
+/// Lehrkraft mit ihrer Standnummer unter `POST api/stand`, sendet den fertigen
+/// Stand mit `POST api/fertig` oder den Abbruch mit `POST api/abbrechen` und
+/// fragt unter `api/status` einmal je Sekunde, ob die Sitzung noch offen ist
+/// und ob die KI eine Änderung geschickt hat ([aendere]). Abfragen statt einer
+/// offenen Verbindung (Long-Poll, Server-Sent Events): Es bleibt keine Anfrage
+/// hängen, die das Schließen des Servers aufhält, und es gibt keinen
 /// Wiederverbindungszustand.
+///
+/// Die Standnummer zählt die Seite, nicht der Server: Nur sie weiß, wann die
+/// Lehrkraft etwas ändert, auch in der Sekunde, die die Meldung unterwegs ist.
+/// Übernimmt sie eine Änderung der KI, prüft sie die Nummer deshalb noch einmal
+/// selbst und sagt dem Server, was daraus wurde.
 final class EditorDienst {
   EditorDienst({
     required this.webOrdner,
     BrowserOeffner? browser,
     Random? zufall,
+    DateTime Function()? jetzt,
+    this.quittungsfrist = const Duration(seconds: 5),
   }) : _browser = browser ?? StandardBrowser(),
-       _zufall = zufall ?? Random.secure();
+       _zufall = zufall ?? Random.secure(),
+       _jetzt = jetzt ?? DateTime.now;
 
   /// Der Ordner `web/`, aus dem Dateien ausgeliefert werden.
   final Directory webOrdner;
 
+  /// Wie lange [aendere] auf die Antwort der Seite wartet. Ein Fenster im
+  /// Hintergrund fragt nur etwa einmal je Sekunde.
+  final Duration quittungsfrist;
+
   final BrowserOeffner _browser;
   final Random _zufall;
+  final DateTime Function() _jetzt;
 
   Future<HttpServer>? _server;
   final _sitzungen = <String, _Sitzung>{};
   _Sitzung? _aktiv;
+  EditorErgebnis? _ende;
+  var _aenderungen = 0;
 
   /// Ist ein Editor offen?
   bool get offen => _aktiv != null;
@@ -67,13 +94,13 @@ final class EditorDienst {
   bool get laeuft => _server != null;
 
   /// Öffnet [seite] (Pfad unter `web/`, etwa `logik/editor/erstellen.html`) im
-  /// Standardbrowser und liefert, wenn der Editor endet, wie er endete.
+  /// Standardbrowser und kehrt zurück, sobald der Browser gestartet ist. Der
+  /// Editor bleibt offen, bis die Lehrkraft „Fertig“ oder „Abbrechen“ drückt
+  /// oder ein neuer Aufruf ihn ablöst; den Stand liefert [lies].
   ///
   /// [entwurf] (JSON) bekommt die Seite unter `api/entwurf`; `null` heißt, es
-  /// gibt keinen. [abbruchDurchKi] ist die Verbindung zum Abbruch des
-  /// Werkzeugaufrufs: Sobald das Future endet (mit Wert oder Fehler), endet der
-  /// Editor ohne Stand. Ein offener Editor, der noch läuft, endet mit
-  /// [EditorErsetzt], sobald dieser Aufruf kommt.
+  /// gibt keinen. Ein offener Editor endet ohne Stand, sobald dieser Aufruf
+  /// kommt, und das Ergebnis eines früheren Editors ist weg.
   ///
   /// [pruefeStand] prüft den Stand, den die Seite mit „Fertig“ sendet: Gibt es
   /// eine Meldung zurück, lehnt der Server ab, die Seite zeigt die Meldung, und
@@ -82,26 +109,26 @@ final class EditorDienst {
   ///
   /// Scheitert der Start (Port, Browser), endet die Sitzung und der Fehler
   /// geht weiter.
-  Future<EditorErgebnis> oeffne({
+  Future<void> oeffne({
     required String seite,
     required Object? entwurf,
-    Future<void>? abbruchDurchKi,
     String? Function(Object? stand)? pruefeStand,
   }) async {
-    final sitzung = _Sitzung(_neuerSchluessel(), entwurf, pruefeStand);
+    final sitzung = _Sitzung(
+      _neuerSchluessel(),
+      entwurf,
+      pruefeStand,
+      _jetzt(),
+    );
     // Alles bis zum ersten await läuft ohne Unterbrechung: Zwei Aufrufe
     // hintereinander sehen sich also immer gegenseitig als alt und neu.
     final alte = _aktiv;
     _sitzungen[sitzung.schluessel] = sitzung;
     _aktiv = sitzung;
-    if (alte != null) unawaited(_beende(alte, const EditorErsetzt()));
-    if (abbruchDurchKi != null) {
-      unawaited(
-        abbruchDurchKi.then(
-          (_) => _beende(sitzung, const EditorAbbruchKi()),
-          onError: (Object _) => _beende(sitzung, const EditorAbbruchKi()),
-        ),
-      );
+    _ende = null;
+    if (alte != null) {
+      alte.zustand = 'ersetzt';
+      alte.beendeAenderung(const EditorAenderungKeinEditor());
     }
     try {
       final server = await (_server ??= _starteServer());
@@ -116,10 +143,63 @@ final class EditorDienst {
         );
       }
     } catch (_) {
-      await _beende(sitzung, null);
+      await _beende(sitzung, 'beendet', null);
       rethrow;
     }
-    return sitzung.ergebnis.future;
+  }
+
+  /// Wie es um den Editor steht: offen mit dem Stand, den die Seite zuletzt
+  /// gemeldet hat, fertig mit dem Stand der Lehrkraft, abgebrochen; `null`,
+  /// wenn es seit dem Start des Plugins keinen Editor gab. Ein Ergebnis bleibt
+  /// lesbar, bis ein neuer Editor geöffnet wird.
+  EditorErgebnis? lies() {
+    final sitzung = _aktiv;
+    if (sitzung == null) return _ende;
+    return EditorOffen(
+      stand: sitzung.stand,
+      nummer: sitzung.nummer,
+      seiteAktiv:
+          _jetzt().difference(sitzung.zuletztGesehen) < _seiteInaktivNach,
+      seiteHatGemeldet: sitzung.seiteHatGemeldet,
+    );
+  }
+
+  /// Schickt [entwurf] (JSON) an die Seite des offenen Editors, die ihn als
+  /// einen Rückgängig-Schritt übernimmt. [basisNummer] ist die Standnummer, auf
+  /// der er beruht (aus [lies] oder der letzten Änderung): Hat die Lehrkraft
+  /// seitdem etwas geändert, lehnt der Dienst ab, und die KI überschreibt nie,
+  /// was sie gebaut hat.
+  ///
+  /// Wartet auf die Antwort der Seite, höchstens [quittungsfrist]; die Seite
+  /// fragt nur einmal je Sekunde.
+  Future<EditorAenderung> aendere({
+    required Object? entwurf,
+    required int basisNummer,
+  }) async {
+    final sitzung = _aktiv;
+    if (sitzung == null) {
+      return switch (_ende) {
+        EditorFertig() => const EditorAenderungBeendet(fertig: true),
+        EditorAbbruchSeite() => const EditorAenderungBeendet(fertig: false),
+        _ => const EditorAenderungKeinEditor(),
+      };
+    }
+    if (basisNummer != sitzung.nummer) {
+      return EditorAenderungVeraltet(sitzung.nummer);
+    }
+    // Eine ältere Änderung, die die Seite noch nicht geholt hat, ist
+    // überholt: Die neue ist ein vollständiger Entwurf.
+    sitzung.beendeAenderung(const EditorAenderungNichtBestaetigt());
+    final aenderung = _Aenderung(++_aenderungen, basisNummer, entwurf);
+    sitzung.aenderung = aenderung;
+    try {
+      return await aenderung.ergebnis.future.timeout(
+        quittungsfrist,
+        onTimeout: () => const EditorAenderungNichtBestaetigt(),
+      );
+    } finally {
+      if (identical(sitzung.aenderung, aenderung)) sitzung.aenderung = null;
+    }
   }
 
   String _neuerSchluessel() {
@@ -135,18 +215,39 @@ final class EditorDienst {
     return server;
   }
 
-  /// Beendet [sitzung] mit [ergebnis] (`null`: ohne Ergebnis, weil `oeffne`
-  /// stattdessen den Fehler wirft) und stoppt den Server, wenn danach kein
-  /// Editor mehr offen ist. Das Ergebnis kommt erst, wenn der Server aus ist.
-  Future<void> _beende(_Sitzung sitzung, EditorErgebnis? ergebnis) async {
+  /// Beendet [sitzung] mit [zustand] (`fertig`, `abgebrochen`, `beendet`) und
+  /// merkt sich [ergebnis] (`null`: es gibt keines, weil `oeffne` stattdessen
+  /// den Fehler wirft). Stoppt den Server, wenn danach kein Editor mehr offen ist.
+  Future<void> _beende(
+    _Sitzung sitzung,
+    String zustand,
+    EditorErgebnis? ergebnis,
+  ) async {
+    _markiereBeendet(sitzung, zustand, ergebnis);
+    await _stoppeServerWennLeer();
+  }
+
+  /// Der Zustand allein, ohne den Server zu stoppen: Die Anfrage der Seite
+  /// braucht ihn noch, um ihre Antwort zu bekommen, aber [lies] soll das
+  /// Ergebnis schon zeigen, wenn die Seite die Antwort hat.
+  void _markiereBeendet(
+    _Sitzung sitzung,
+    String zustand,
+    EditorErgebnis? ergebnis,
+  ) {
     if (sitzung.beendet) return;
-    sitzung.zustand = ergebnis is EditorErsetzt ? 'ersetzt' : 'beendet';
-    if (identical(_aktiv, sitzung)) _aktiv = null;
-    try {
-      if (_aktiv == null) await _stoppeServer();
-    } finally {
-      if (ergebnis != null) sitzung.ergebnis.complete(ergebnis);
+    sitzung.zustand = zustand;
+    sitzung.beendeAenderung(
+      EditorAenderungBeendet(fertig: zustand == 'fertig'),
+    );
+    if (identical(_aktiv, sitzung)) {
+      _aktiv = null;
+      _ende = ergebnis;
     }
+  }
+
+  Future<void> _stoppeServerWennLeer() async {
+    if (_aktiv == null) await _stoppeServer();
   }
 
   Future<void> _stoppeServer() async {
@@ -234,8 +335,16 @@ final class EditorDienst {
     List<String> pfad,
   ) async {
     final name = pfad.length == 1 ? pfad.first : '';
-    final erwartet = name == 'fertig' || name == 'abbrechen' ? 'POST' : 'GET';
-    if (!const {'status', 'entwurf', 'fertig', 'abbrechen'}.contains(name)) {
+    final erwartet = const {'stand', 'fertig', 'abbrechen'}.contains(name)
+        ? 'POST'
+        : 'GET';
+    if (!const {
+      'status',
+      'entwurf',
+      'stand',
+      'fertig',
+      'abbrechen',
+    }.contains(name)) {
       await _text(anfrage, HttpStatus.notFound, 'Nicht gefunden.');
       return;
     }
@@ -243,8 +352,18 @@ final class EditorDienst {
       await _text(anfrage, HttpStatus.methodNotAllowed, 'Nur $erwartet.');
       return;
     }
+    if (!sitzung.beendet) sitzung.zuletztGesehen = _jetzt();
     if (name == 'status') {
-      await _json(anfrage, HttpStatus.ok, {'zustand': sitzung.zustand});
+      final aenderung = sitzung.aenderung;
+      await _json(anfrage, HttpStatus.ok, {
+        'zustand': sitzung.zustand,
+        if (aenderung != null)
+          'aenderung': {
+            'id': aenderung.id,
+            'basis': aenderung.basis,
+            'entwurf': aenderung.entwurf,
+          },
+      });
       return;
     }
     // Gone: Die Sitzung gab es, sie ist vorbei. Die Seite zeigt es der
@@ -256,6 +375,20 @@ final class EditorDienst {
     switch (name) {
       case 'entwurf':
         await _json(anfrage, HttpStatus.ok, sitzung.entwurf);
+      case 'stand':
+        final Object? inhalt;
+        try {
+          inhalt = await _liesJson(anfrage);
+        } on _Ablehnung catch (a) {
+          await _text(anfrage, a.status, a.meldung);
+          return;
+        }
+        final meldung = _meldeStand(sitzung, inhalt);
+        if (meldung != null) {
+          await _text(anfrage, HttpStatus.badRequest, meldung);
+          return;
+        }
+        await _json(anfrage, HttpStatus.ok, {'ok': true});
       case 'fertig':
         final Object? stand;
         try {
@@ -269,15 +402,49 @@ final class EditorDienst {
           await _text(anfrage, HttpStatus.badRequest, meldung);
           return;
         }
-        // Erst antworten, dann beenden: Das Beenden stoppt den Server, und
-        // die Seite soll ihre Bestätigung noch bekommen.
+        // Erst antworten, dann den Server stoppen: Die Seite soll ihre
+        // Bestätigung noch bekommen.
+        _markiereBeendet(sitzung, 'fertig', EditorFertig(stand));
         await _json(anfrage, HttpStatus.ok, {'ok': true});
-        await _beende(sitzung, EditorFertig(stand));
+        await _stoppeServerWennLeer();
       case 'abbrechen':
         await anfrage.drain<void>();
+        _markiereBeendet(sitzung, 'abgebrochen', const EditorAbbruchSeite());
         await _json(anfrage, HttpStatus.ok, {'ok': true});
-        await _beende(sitzung, const EditorAbbruchSeite());
+        await _stoppeServerWennLeer();
     }
+  }
+
+  /// Übernimmt die Meldung der Seite `{nummer, stand, quittung?}` in
+  /// [sitzung]. Gibt eine Meldung zurück, wenn sie nicht stimmt.
+  String? _meldeStand(_Sitzung sitzung, Object? inhalt) {
+    if (inhalt is! Map) return 'Kein Objekt.';
+    final nummer = inhalt['nummer'];
+    if (nummer is! int || nummer < 0) return 'nummer fehlt.';
+    final quittung = inhalt['quittung'];
+    EditorAenderung? antwort;
+    if (quittung != null) {
+      final aenderung = sitzung.aenderung;
+      if (quittung is! Map || quittung['id'] is! int) return 'quittung fehlt.';
+      if (aenderung != null && aenderung.id == quittung['id']) {
+        antwort = switch (quittung['ergebnis']) {
+          'uebernommen' => EditorAenderungUebernommen(nummer),
+          'aufgeschoben' => const EditorAenderungAufgeschoben(),
+          'veraltet' => EditorAenderungVeraltet(nummer),
+          _ => null,
+        };
+        if (antwort == null) return 'quittung.ergebnis unbekannt.';
+      }
+    }
+    // Zwei Meldungen können sich überholen; die mit der höheren Nummer gilt.
+    if (nummer >= sitzung.nummer) {
+      sitzung
+        ..stand = inhalt['stand']
+        ..nummer = nummer
+        ..seiteHatGemeldet = true;
+    }
+    if (antwort != null) sitzung.beendeAenderung(antwort);
+    return null;
   }
 
   Future<Object?> _liesJson(HttpRequest anfrage) async {
@@ -323,17 +490,44 @@ final class _Ablehnung implements Exception {
   final String meldung;
 }
 
+/// Eine Änderung der KI, die auf die Seite wartet.
+final class _Aenderung {
+  _Aenderung(this.id, this.basis, this.entwurf);
+
+  final int id;
+  final int basis;
+  final Object? entwurf;
+  final ergebnis = Completer<EditorAenderung>();
+}
+
 final class _Sitzung {
-  _Sitzung(this.schluessel, this.entwurf, this.pruefeStand);
+  _Sitzung(this.schluessel, this.entwurf, this.pruefeStand, this.zuletztGesehen)
+    : stand = entwurf;
 
   final String schluessel;
   final Object? entwurf;
   final String? Function(Object? stand)? pruefeStand;
-  final ergebnis = Completer<EditorErgebnis>();
 
-  /// `offen`, `ersetzt` (ein neuer Aufruf hat sie abgelöst) oder `beendet`;
-  /// so heißt es auch in `api/status`.
+  /// `offen`, `ersetzt` (ein neuer Aufruf hat sie abgelöst), `fertig`,
+  /// `abgebrochen` oder `beendet` (der Start scheiterte); so heißt es auch in
+  /// `api/status`.
   String zustand = 'offen';
 
+  /// Was die Seite zuletzt gemeldet hat; bis dahin der Entwurf, mit dem sie
+  /// geöffnet wurde. [nummer] zählt die Änderungen der Lehrkraft seitdem.
+  Object? stand;
+  int nummer = 0;
+  bool seiteHatGemeldet = false;
+  DateTime zuletztGesehen;
+
+  _Aenderung? aenderung;
+
   bool get beendet => zustand != 'offen';
+
+  /// Schließt die wartende Änderung mit [ergebnis] ab, falls es eine gibt.
+  void beendeAenderung(EditorAenderung ergebnis) {
+    final a = aenderung;
+    aenderung = null;
+    if (a != null && !a.ergebnis.isCompleted) a.ergebnis.complete(ergebnis);
+  }
 }

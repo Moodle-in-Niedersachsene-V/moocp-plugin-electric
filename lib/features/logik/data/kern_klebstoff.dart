@@ -47,6 +47,17 @@ var ElektroKern = (function () {
       return { fehler: fehler.message };
     }
   }
+  function auswertung(aufgabe, schaltung, kennung, schluessel) {
+    let ergebnis = null;
+    try {
+      // Ein unbegrenztes Budget: Bewertung und Suche in einem Zug, genau eine vollständige Auswertung.
+      LogoPruef.auswerter(aufgabe, kennung, schluessel, { budgetMs: 1e12 })
+        .aendere(schaltung, (antwort, text) => { ergebnis = { antwort, auswertung: text }; });
+    } catch (fehler) {
+      return { fehler: fehler.message };
+    }
+    return ergebnis;
+  }
   function antwortliste(aufgabe, schaltung) {
     try {
       return { liste: LogoSim.antwortListe(aufgabe, schaltung) };
@@ -56,7 +67,7 @@ var ElektroKern = (function () {
   }
   return {
     bewerte, uebersetzungsfehler, aufgabeFehler, steigendeAusgaenge,
-    ausdrucksbaum, antwortliste,
+    ausdrucksbaum, antwortliste, auswertung,
   };
 })();
 ''';

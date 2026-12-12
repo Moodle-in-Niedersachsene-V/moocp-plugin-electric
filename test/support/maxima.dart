@@ -84,6 +84,28 @@ Future<List<({Object? ergebnis, int ms})>> maximaErgebnisse(
   );
 }
 
+/// Ergebnisse von `lk_suche` (der beste Hinweis oder `false`) für eine Aufgabe
+/// und viele Antworten `[bl, aus]` in einem Maxima-Lauf.
+Future<List<({Object? ergebnis, int ms})>> maximaSuchen(
+  String aufgabeMaxima,
+  List<MaximaEintrag> eintraege,
+) async {
+  final zeilen = ['lk_a: $aufgabeMaxima\$'];
+  for (final (i, e) in eintraege.indexed) {
+    zeilen.add('lk_t0: elapsed_real_time()\$');
+    zeilen.add('lk_r: lk_suche(lk_a, ${jsonEncode(e.antwort)})\$');
+    zeilen.add(
+      'printf(true, "LKSUCHE ~d ~d ~a~%", $i, '
+      'round(1000*(elapsed_real_time() - lk_t0)), string(lk_r))\$',
+    );
+  }
+  return leseErgebnisse(
+    await fuehreMaximaAus(zeilen.join('\n')),
+    'LKSUCHE',
+    eintraege.length,
+  );
+}
+
 /// Führt Maxima-Code aus, nachdem der Prüfkern (`logo-kern.mac`) und die
 /// Dateien in [zusatz] geladen sind, und gibt die Standardausgabe zurück.
 /// Wirft [StateError] bei Fehlern oder nach 15 Minuten.

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
@@ -15,7 +17,7 @@ export 'stack_quellen.dart';
 class StackTestfall {
   final String beschreibung;
 
-  /// Eingaben `ans1` (Zahlenliste für den Maxima-Kern) und `ans2`.
+  /// Eingaben `ans1` (Zahlenliste), `ans2` (Schaltung) und `ans3` (Auswertung).
   final Map<String, String> eingaben;
 
   /// Anteil der Höchstpunkte, auf 4 Stellen gerundet.
@@ -80,11 +82,14 @@ ${t.eingaben.entries.map((e) => '      <testinput><name>${e.key}</name><value>${
       <expected><name>prt1</name><expectedscore>${zahl(t.punkte)}</expectedscore><expectedpenalty>${zahl(t.abzug)}</expectedpenalty><expectedanswernote>${t.hinweis}</expectedanswernote></expected>
     </qtest>''',
     ].join('\n');
-    const eingaben = ['ans1', 'ans2'];
+    const eingaben = ['ans1', 'ans2', 'ans3'];
     final verborgen = eingaben
         .map((n) => '<div class="d-none">[[input:$n]] [[validation:$n]]</div>')
         .join('\n');
-    const trefferText = '<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p>';
+    // lk_text ist die Rückmeldung aus der Auswertung des Editors oder die Meldung
+    // der Abnahme (logo-abnahme.mac).
+    const trefferText =
+        '<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p><p>{@lk_text@}</p>';
     return '''<?xml version="1.0" encoding="UTF-8"?>
 <quiz>
 ${vorgaenger == null ? '' : '<!-- question: ${vorgaenger.frageId}  -->\n'}  <question type="stack">
@@ -117,6 +122,7 @@ ${vorgaenger == null ? '' : '<!-- question: ${vorgaenger.frageId}  -->\n'}  <que
     <variantsselectionseed></variantsselectionseed>
 ${_eingabeXml('ans1', 'algebraic', 'lk_muster')}
 ${_eingabeXml('ans2', 'string', '"{}"')}
+${_eingabeXml('ans3', 'string', '"{}"')}
     <prt>
       <name>prt1</name>
       <value>1.0000000</value>
@@ -152,9 +158,13 @@ $testsXml
   }
 }
 
+/// Maxima rechnet nicht selbst: `lk_abnahme` prüft, dass die Auswertung in
+/// `ans3` zu `ans1` und zu dieser Frage gehört, und übernimmt Punkte und
+/// Rückmeldung (siehe `logo-abnahme.mac`).
 const _prtVariablen =
-    'lk_r: lk_bewerte(lk_a, ans1);\n'
-    'lk_punkte: if lk_r = false then 0 else lk_r[1];\n'
+    'lk_v: lk_abnahme(lk_schluessel, lk_kennung, lk_hoechst, ans1, ans3);\n'
+    'lk_punkte: lk_v[1];\n'
+    'lk_text: lk_v[2];\n'
     'lk_anteil: lk_punkte / lk_hoechst;';
 
 String _xml(String s) =>
@@ -191,9 +201,10 @@ String _eingabeXml(String name, String typ, String tans) =>
 
 /// Erzeugt aus einer Logikaufgabe die STACK-Frage: Fragetext mit dem
 /// `[[jsxgraph]]`-Block des Editors, zwei an den Block gebundene versteckte
-/// Eingaben (`ans1`: Zahlenliste für den Maxima-Kern, `ans2`: die Schaltung
-/// mit Positionen), Rückmeldebaum mit `lk_bewerte`, die Musterlösung im
-/// allgemeinen Feedback und Testfälle.
+/// Eingaben (`ans1`: Zahlenliste der Schaltung, `ans2`: die Schaltung mit
+/// Positionen, `ans3`: die Auswertung des Editors mit Punkten, Rückmeldung und
+/// Hash), Rückmeldebaum mit `lk_abnahme`, die Musterlösung im allgemeinen
+/// Feedback und Testfälle mit vorberechneten Auswertungen.
 ///
 /// Der Fragetext erreicht die Lernenden und enthält deshalb nur, was die
 /// Anzeige-Schalter freigeben ([editorAufgabe]); die vollständige
@@ -202,8 +213,13 @@ String _eingabeXml(String name, String typ, String tans) =>
 class StackFrageErzeuger {
   final Pruefkern _kern;
   final StackQuellen _quellen;
+  final Random _zufall;
 
-  const StackFrageErzeuger(this._kern, this._quellen);
+  /// [zufall] liefert Kennung und Schlüssel der Frage (ganze Zahlen unter
+  /// 2^31); ohne Angabe sind es sichere Zufallszahlen, Tests geben einen
+  /// festen Startwert vor.
+  StackFrageErzeuger(this._kern, this._quellen, {Random? zufall})
+    : _zufall = zufall ?? Random.secure();
 
   /// Erzeugt die Frage. [aufgabentextHtml] steht über dem Editor; ohne ihn
   /// gilt `<p>aufgabentext</p>`. Die Punkte der Testfälle (Musterlösung, leere
@@ -227,7 +243,16 @@ class StackFrageErzeuger {
         'Die Anforderungen geben zusammen keine Punkte.',
       );
     }
-    final code = editorCode(_quellen, aufgabe);
+    // Kennung und Schlüssel gehören dieser Frage und stehen in ihren
+    // Fragenvariablen und im Code des Editors; eine neue Version bekommt neue.
+    final kennung = 1 + _zufall.nextInt(2147483000);
+    final schluessel = 1 + _zufall.nextInt(2147483000);
+    final code = editorCode(
+      _quellen,
+      aufgabe,
+      kennung: kennung,
+      schluessel: schluessel,
+    );
     pruefeCode(code, 'Editor-Code');
     final musterBlock = musterCode(_quellen, aufgabe);
     pruefeCode(musterBlock, 'Code der Musterlösung');
@@ -235,8 +260,9 @@ class StackFrageErzeuger {
     final uebersetzung = MaximaUebersetzung(_kern);
     final variablen = [
       aufgabeAlsKommentar(aufgabe),
-      _quellen.kernMaxima,
-      'lk_a: ${uebersetzung.aufgabeZuMaxima(aufgabe)};',
+      _quellen.abnahmeMaxima,
+      'lk_schluessel: $schluessel;',
+      'lk_kennung: $kennung;',
       'lk_hoechst: $hoechst;',
       'lk_muster: ${uebersetzung.antwortZuMaxima(aufgabe, muster)};',
     ].join('\n');
@@ -256,7 +282,36 @@ class StackFrageErzeuger {
           berichte[i].gueltig ? berichte[i].punkte : 0,
           hoechst,
           uebersetzung.antwortZuMaxima(aufgabe, f.schaltung),
+          // Die Auswertung, die der Editor zu dieser Schaltung schreiben würde.
+          _kern
+              .auswertung(
+                aufgabe,
+                f.schaltung,
+                kennung: kennung,
+                schluessel: schluessel,
+              )
+              .auswertung,
+          mitKorrektur: berichte[i].korrektur != null,
         ),
+      // Eine Auswertung, die nicht zur abgegebenen Schaltung gehört, zählt nicht.
+      _testfall(
+        const Gegenprobe(
+          'Auswertung gehört nicht zur Schaltung',
+          Schaltung.leer,
+        ),
+        0,
+        hoechst,
+        uebersetzung.antwortZuMaxima(aufgabe, Schaltung.leer),
+        _kern
+            .auswertung(
+              aufgabe,
+              muster,
+              kennung: kennung,
+              schluessel: schluessel,
+            )
+            .auswertung,
+        mitKorrektur: false,
+      ),
     ];
 
     final text = aufgabentextHtml == null || aufgabentextHtml.isEmpty
@@ -269,7 +324,7 @@ class StackFrageErzeuger {
       beschreibung: 'Logikaufgabe, erzeugt mit dem Plugin elektro.',
       variablen: variablen,
       fragetext:
-          '$text[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" '
+          '$text[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" '
           'width="100%" height="${hoeheEditor}px"]]\n$code\n[[/jsxgraph]]',
       // Moodle zeigt das allgemeine Feedback je nach Überprüfungsoptionen des
       // Tests (z. B. erst nach Testende); deshalb steht die Musterlösung
@@ -286,12 +341,16 @@ class StackFrageErzeuger {
     int erreicht,
     int hoechst,
     String antwort,
-  ) {
+    String auswertung, {
+    required bool mitKorrektur,
+  }) {
     final anteil = erreicht / hoechst;
     final voll = anteil == 1;
     return StackTestfall(
-      beschreibung: '${f.name}: $erreicht von $hoechst Punkten',
-      eingaben: {'ans1': antwort, 'ans2': '"{}"'},
+      beschreibung:
+          '${f.name}: $erreicht von $hoechst Punkten'
+          '${mitKorrektur ? ' (mit vermuteter Korrektur)' : ''}',
+      eingaben: {'ans1': antwort, 'ans2': '"{}"', 'ans3': '"$auswertung"'},
       punkte: (anteil * 10000).round() / 10000,
       abzug: voll ? 0 : 0.1,
       hinweis: voll ? 'prt1-1-T' : 'prt1-1-F',

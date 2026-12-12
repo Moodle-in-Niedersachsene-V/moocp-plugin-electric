@@ -33,7 +33,7 @@ Für Lehrkräfte, die moocp schon benutzen (Windows):
 1. moocp beenden.
 2. `elektro_setup_<Version>.exe` ausführen. Der Installer braucht keine Administratorrechte und legt das Plugin in den Einstellungsordner von moocp (`%APPDATA%\moocp\plugins\elektro`). Ist moocp nie gestartet worden, bricht er ab; dann moocp einmal starten und beenden.
 3. moocp starten. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seinen Skill „elektro-logikaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
-4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser, und sobald dort „Fertig – an die KI geben“ gedrückt ist, legt sie die Aufgabe in Moodle an.
+4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser und bleibt mit dir im Gespräch, während du baust; sobald dort „Fertig – an die KI geben“ gedrückt ist, legt sie die Aufgabe in Moodle an.
 
 Deinstalliert wird unter „Installierte Apps“ („moocp-Plugin Elektro“).
 
@@ -49,7 +49,7 @@ Das Plugin bringt Funktionen für Elektrotechnik und Mechatronik. Bisher gibt es
 
 #### Was das ist
 
-Eine Logikaufgabe besteht aus einem Aufgabentext, den Ein- und Ausgängen (Taster, Schalter, Motoren, Leuchten), einer Ausgangsstellung, mit der Lernende beginnen, und einer Musterlösung. Lernende bauen im Editor die Schaltung aus Verknüpfungen (UND, ODER, NICHT, RS-Flipflop und weiteren), verbinden sie mit den Ein- und Ausgängen und probieren sie in der Simulation aus: Taster werden mit gedrückter Maustaste betätigt (beim Loslassen springen sie zurück), Schalter angeklickt.
+Auf der Zeichenfläche zeigt das Kästchen jedes Ein- und Ausgangs die Nummer („I1“); darüber stehen Name und Bedeutung („S1 Mühle Ein“, lange Texte gekürzt, ganz im Tooltip). Eine Logikaufgabe besteht aus einem Aufgabentext, den Ein- und Ausgängen (Taster, Schalter, Motoren, Leuchten), einer Ausgangsstellung, mit der Lernende beginnen, und einer Musterlösung. Lernende bauen im Editor die Schaltung aus Verknüpfungen (UND, ODER, NICHT, RS-Flipflop und weiteren), verbinden sie mit den Ein- und Ausgängen und probieren sie in der Simulation aus: Taster werden mit gedrückter Maustaste betätigt (beim Loslassen springen sie zurück), Schalter angeklickt.
 
 Die Bewertung prüft, was die Schaltung tut, in allen Zuständen, die sie erreichen kann, nicht wie sie gebaut ist. Die Anforderungen („S1 schaltet die Mühle ein“, „das Band läuft nie ohne die Mühle“) legt die KI zusammen mit der Lehrkraft fest und gibt jeder Punkte. Eine häufige Anforderung ist die Anlauf-Regel: Ein Antrieb läuft nur mit seinem Start-Befehl an, auch nicht nach einem Not-Aus von selbst wieder.
 
@@ -61,7 +61,7 @@ Die Logikaufgabe steckt vollständig dort, wo sie eingesetzt ist. Wer sie an zwe
 
 | Einsatzort | Bewertung | Stand der Lernenden |
 |---|---|---|
-| Frage in einem Test (STACK) | ja, auf dem Server; oder ein Test nur zum Üben | wird im Versuch gespeichert |
+| Frage in einem Test (STACK) | ja, der Editor wertet im Browser der Lernenden aus, Moodle übernimmt die Punkte; oder ein Test nur zum Üben | wird im Versuch gespeichert |
 | Textseite | keine, auf Wunsch Feedback im Browser | nicht gespeichert |
 | Textfeld | keine, auf Wunsch Feedback im Browser | nicht gespeichert |
 | Beschreibung einer Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | nicht gespeichert; das Plugin gibt den Stand nicht selbst ab, Lernende geben ihn von Hand ab |
@@ -70,7 +70,7 @@ Grenzen, die man kennen sollte:
 
 - **Eine Bewertung gibt es nur im Test.** Textseite, Textfeld und Aufgabe zeigen die Aufgabe als Datei im Moodle-Rahmen; sie lässt sich laden, und eine geschickte Person findet darin die Musterlösung und die Anforderungen, auch wenn der Knopf aus ist. Für Übungen ist das hingenommen, für Prüfungen nicht.
 - **Ein Element merkt sich nichts.** Beim Neuladen beginnen Lernende von vorn. Wer einen Stand sichern oder abgeben soll, nutzt die Zwischenablage (siehe unten). In einem Test dagegen steht der Stand im Versuch. Für dauerhaftes Üben im Test stellt die Lehrkraft unbegrenzte Versuche, „Jeder Versuch baut auf dem letzten auf“ und, wenn es zählen soll, „Bester Versuch“ ein; die KI kennt die Einstellungen.
-- **Höchstens 8 Eingänge** je Logikaufgabe, sonst wird die Bewertung in STACK zu langsam.
+- **Höchstens 8 Eingänge** je Logikaufgabe, sonst wird die Bewertung zu langsam.
 - **Die Musterlösung nach der Abgabe** zeigt Moodle im Test nach den Überprüfungsoptionen („Allgemeines Feedback“). Bei Prüfungen „erst nach Testende“ wählen.
 - Weitere Textfelder (Abschnitt, Buchkapitel) sind in der ersten Version nicht vorgesehen.
 
@@ -85,14 +85,14 @@ Je Logikaufgabe entscheidet die Lehrkraft einzeln über vier Schalter. Sie haben
 | `export` | Menü „Datei“: Stand als HTML-Datei speichern und wieder öffnen |
 | `zwischenablage` | Menü „Datei“: Stand als Text kopieren und wieder laden; unabhängig von `export` |
 
-Im Test erreichen Musterlösung und Anforderungen den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Im Moodle-Element gibt es kein Speichern als Datei, weil der Rahmen Herunterladen sperrt; dort sind Zwischenablage und „Öffnen …“ der Weg.
+Im Test erreicht die Musterlösung den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, ohne ihre Texte) stehen dort immer, weil der Editor selbst bewertet; ihre Texte nur mit `feedback`. Das ist für Klausuren im Safe Exam Browser und für Übungstests gedacht ([ADR 0008](docs/adr/0008-bewertung-im-browser.md)). Im Moodle-Element gibt es kein Speichern als Datei, weil der Rahmen Herunterladen sperrt; dort sind Zwischenablage und „Öffnen …“ der Weg.
 
 #### Mit der KI anlegen und ändern
 
 Die Lehrkraft muss die Funktion nicht kennen: Kommt im Gespräch Steuerungstechnik vor (SPS, LOGO!, Selbsthaltung, Schütz, Not-Aus, Lernfeld Steuerungstechnik), bietet die KI Logikaufgaben von selbst an. Der Ablauf zum Anlegen:
 
 1. Die KI klärt mit der Lehrkraft Einsatzort, Schalter, Ausgangsstellung, Anlauf-Regeln und die Ein- und Ausgänge, am besten mit dem Aufgabentext und der Anlage (oft ein Bildschirmfoto aus LOGO!Soft Comfort).
-2. Der Editor öffnet sich im Browser, entweder leer oder mit dem Entwurf der KI. Die Lehrkraft baut oder ändert Ausgangsstellung und Musterlösung und legt Ein- und Ausgänge fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten). „Fertig – an die KI geben“ im Menü „Datei“ schickt den Stand zurück; „Abbrechen“ beendet den Editor ohne Stand. Die Lehrkraft öffnet und speichert dabei keine Datei.
+2. Der Editor öffnet sich im Browser, entweder leer oder mit dem Entwurf der KI. Die Lehrkraft baut oder ändert Ausgangsstellung und Musterlösung und legt Ein- und Ausgänge fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten). Der Editor bleibt offen, während die Lehrkraft mit der KI spricht: Die KI sieht, was gebaut ist, und baut auf Wunsch selbst etwas ein („bau noch einen Eingang für die Leuchte ein“). Das erscheint nach etwa einer Sekunde, die neuen Teile sind ein paar Sekunden blau umrahmt, und Strg+Z nimmt es zurück (je Seite; Titel und Texte gehören nicht zum Verlauf). Hat die Lehrkraft gleichzeitig selbst etwas geändert, baut die KI nicht darüber, sondern liest neu; zieht sie gerade etwas, kommt die Änderung danach. „Fertig – an die KI geben“ im Menü „Datei“ gibt den fertigen Stand frei, den die KI dann abholt; „Abbrechen“ beendet den Editor ohne Stand. Die Lehrkraft öffnet und speichert dabei keine Datei.
 3. Die KI legt die Anforderungen mit Punkten **in Worten** vor. Die fachlichen Entscheidungen trifft die Lehrkraft; erst nach ihrem Ja geht es weiter.
 4. Das Plugin prüft die Aufgabe: Eine leere Abgabe und die unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die volle Punktzahl. Dann erzeugt es die Frage oder das Element, und die KI spielt es mit moocp in Moodle ein (mit Plan und Freigabe, wie bei moocp üblich).
 5. Die Lehrkraft probiert die Aufgabe in der Moodle-Vorschau aus: bauen, simulieren, Feedback, im Test auch absenden und neu laden.
@@ -105,10 +105,19 @@ Lernende sehen nur Moodle, nie das Plugin. Der Editor hat links die Bausteinleis
 
 - **Bauen:** Bausteine aus der Leiste auf die Fläche ziehen. Leitungen vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt; ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn, Rechtsklick öffnet das Menü mit Eigenschaften, Hilfe und Löschen. Rückgängig und Wiederholen stehen oben links; Strg+Mausrad zoomt.
 - **Simulation:** „Simulation starten“ rechts oben. Taster hält man mit gedrückter Maustaste, Schalter klickt man an. Rote Rahmen und Leitungen haben Signal 1.
-- **Lösung prüfen** (mit `feedback`): Die Rückmeldung rechts nennt die Punkte je Anforderung. Ein Klick auf eine verletzte Anforderung zeigt den Fehler und den Ablauf, der ihn zeigt, Schritt für Schritt.
+- **Lösung prüfen** (mit `feedback`): Die Rückmeldung rechts nennt die Punkte je Anforderung. Ein Klick auf eine verletzte Anforderung zeigt den Fehler und den Ablauf, der ihn zeigt, Schritt für Schritt. Liegt der Grund für mehrere verletzte Anforderungen in einem einzelnen Fehler (etwa fehlt an einem Eingang eine Negation), steht oben in einem blauen Kasten, wo der Fehler vermutlich liegt („Am Eingang R von B002 fehlt vermutlich eine Negation.“, „… ist vermutlich eine Negation zu viel.“, „B003 ist vermutlich kein UND, sondern ein ODER.“, „Eingang 2 von B003 ist vermutlich falsch angeschlossen; vermutlich gehört S0 dorthin.“), und welche Anforderungen deshalb trotzdem Punkte bringen: die, die mit dem Fehler nichts zu tun haben. Die Punkte werden dadurch nie weniger.
 - **Musterlösung** (mit `musterloesung`): schaltet zwischen der eigenen Lösung und der Musterlösung um.
 - **Menü „Datei“:** „Öffnen …“ und „Speichern“ (mit `export`; im Moodle-Element fehlt „Speichern“), „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (mit `zwischenablage`). Der kopierte Text ist derselbe Stand wie in der Datei. Beim Laden öffnet sich ein Feld, in das man mit Strg+V einfügt; Strg+Z nimmt das Laden zurück. Ohne freigegebene Einträge gibt es kein Menü.
-- **Test:** Nach der Abgabe ist die Schaltung schreibgeschützt; Ansehen und Simulieren gehen weiter.
+- **Test:** Während der Arbeit rechnet der Editor im Hintergrund mit. Dauert das länger als eine halbe Sekunde (große Aufgaben), erscheinen oben und unten Leisten mit „Deine Lösung wird ausgewertet – bitte kurz warten, bevor du weitergehst.“ Nach der Abgabe ist die Schaltung schreibgeschützt; Ansehen und Simulieren gehen weiter.
+
+#### Bewerteter Test: was Lehrkräfte sehen und tun
+
+Die Punkte rechnet der Editor im Browser der Lernenden aus und schreibt sie zusammen mit einer Kennzeichnung in ein verstecktes Antwortfeld; Moodle (STACK) prüft nur die Kennzeichnung und übernimmt Punkte und Rückmeldung. Zwei Fälle bringen 0 Punkte mit einer Meldung, die keinen Vorwurf macht:
+
+- „Deine Lösung konnte in der verfügbaren Zeit nicht vollständig ausgewertet werden. Deine Lehrkraft bewertet sie nach.“ Wer abgibt, während der Editor noch nach einem einzelnen Fehler sucht (bei großen Aufgaben, einige Sekunden nach der letzten Änderung), bekommt zunächst 0 Punkte.
+- „Die Auswertung deiner Lösung konnte nicht bestätigt werden. Deine Lehrkraft sieht sie sich an.“ Die Auswertung fehlt oder passt nicht zur abgegebenen Schaltung.
+
+In beiden Fällen findet die Lehrkraft den Versuch in der Ergebnisübersicht des Tests an den 0 Punkten. Nachbewerten: den Versuch öffnen; der Editor zeigt die Lösung nur lesend, rechnet die Auswertung im Browser der Lehrkraft aus und zeigt Punkte und Rückmeldung rechts (auch wenn `feedback` aus ist). Die Punkte trägt die Lehrkraft mit „Bewertung überschreiben“ ein.
 
 # Entwicklerhandbuch
 
@@ -170,7 +179,7 @@ dart analyze
 dart test
 ```
 
-Die Tests mit Maxima (Tag `maxima`) vergleichen den JS-Prüfkern bitgleich mit dem Maxima-Kern und spielen Zufallsschaltungen und Bedienfolgen gegen die Simulation durch (`test/logik/kern_vergleich_test.dart`, `test/logik/orakel_test.dart`). Maxima 5.50 wird als Prozess gestartet; gefunden wird es unter `C:\maxima-5.50.0\bin\maxima.bat` oder über die Umgebungsvariable `MAXIMA` (Pfad zu `maxima.bat` bzw. `maxima`). Ohne Maxima werden diese Tests mit Hinweis übersprungen, nicht rot. Mit Maxima läuft `dart test` rund eine Minute; nur die Maxima-Tests laufen mit `dart test -t maxima`, alle anderen mit `dart test -x maxima`. Die Zufallsschaltungen haben feste Startwerte, die Tests sind deterministisch.
+Die Tests mit Maxima (Tag `maxima`) vergleichen den JS-Prüfkern bitgleich mit dem Maxima-Kern, auch für Antworten mit Hinweis (Korrektur) und für die Korrektursuche, und spielen Zufallsschaltungen und Bedienfolgen gegen die Simulation durch (`test/logik/kern_vergleich_test.dart`, `test/logik/orakel_test.dart`); `test/logik/abnahme_test.dart` prüft die Abnahme der Auswertung in Maxima. Die Korrektursuche und die Auswertung des JS-Kerns testet `test/logik/korrektur_test.dart` ohne Maxima. Maxima 5.50 wird als Prozess gestartet; gefunden wird es unter `C:\maxima-5.50.0\bin\maxima.bat` oder über die Umgebungsvariable `MAXIMA` (Pfad zu `maxima.bat` bzw. `maxima`). Ohne Maxima werden diese Tests mit Hinweis übersprungen, nicht rot. Mit Maxima läuft `dart test` rund eine Minute; nur die Maxima-Tests laufen mit `dart test -t maxima`, alle anderen mit `dart test -x maxima`. Die Zufallsschaltungen haben feste Startwerte, die Tests sind deterministisch.
 
 ## Projektstruktur
 

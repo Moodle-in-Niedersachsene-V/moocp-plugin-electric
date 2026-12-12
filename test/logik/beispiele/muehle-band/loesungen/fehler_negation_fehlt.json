@@ -1,0 +1,13 @@
+{
+  "beschreibung": "Wie richtig_negiert, aber am UND vor dem Rücksetzen fehlt die Negation des Ausgangs: Ein Öffner im Ruhezustand setzt das Flipflop dauernd zurück, die Mühle läuft nie an. Ein einzelner Fehler im Weg von S3 und S0 kippt viele Anforderungen; die Korrektursuche rechnet mit einer vermuteten Korrektur (8 Punkte, vermutet wird die fehlende Negation am Ausgang von B001).",
+  "bloecke": [
+    { "id": "B001", "typ": "AND", "ein": ["I3", "I4"] },
+    { "id": "B002", "typ": "RS",  "ein": ["I1", "B001"] },
+    { "id": "B003", "typ": "AND", "ein": ["I2", "B002"] },
+    { "id": "B004", "typ": "OR",  "ein": ["B001", "B002"], "neg_ein": [2] },
+    { "id": "B005", "typ": "RS",  "ein": ["B003", "B004"] },
+    { "id": "Q1",   "typ": "Q",   "ein": ["B002"] },
+    { "id": "Q2",   "typ": "Q",   "ein": ["B005"] }
+  ],
+  "erwartet": { "punkte": 8, "verletzt": ["muehle_ein", "muehle_haelt", "aus", "notaus"] }
+}

@@ -8,6 +8,7 @@ import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
+import '../../../core/web/editor_ergebnis.dart';
 import '../data/element_datei.dart';
 import '../data/js_pruefkern.dart';
 import '../data/logik_editor.dart';
@@ -26,7 +27,8 @@ const _aufgabeBeschreibung =
     'Plugins sie zurückgegeben hat (nichts weglassen, auch Positionen x und y '
     'der Bausteine nicht). Aufbau: titel, aufgabentext, eingaenge[{id, name, '
     'art, text}], ausgaenge[{id, name, text, anlaufschutz?}], '
-    'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, text?}], '
+    'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, betrifft?, '
+    'text?}], '
     'anzeige{feedback, musterloesung, export, zwischenablage}, '
     'ausgangsstellung{bloecke}, musterloesung{bloecke}, gegenproben[{name, '
     'schaltung}].';
@@ -51,26 +53,45 @@ final class LogikWerkzeuge {
     (web) => EditorDienst(webOrdner: web, browser: _browser),
   );
 
-  List<Werkzeug> get alle => [editor, pruefen, bewerten, frage, element, lesen];
+  late final Future<LogikEditor> _logikEditor = _editorDienst.then(
+    LogikEditor.new,
+  );
+
+  List<Werkzeug> get alle => [
+    editor,
+    editorLesen,
+    editorAendern,
+    pruefen,
+    bewerten,
+    frage,
+    element,
+    lesen,
+  ];
 
   Werkzeug get editor => Werkzeug(
     name: 'elektro_logik_editor',
-    titel: 'Logikaufgabe im Editor bauen',
+    titel: 'Editor für Logikaufgaben öffnen',
     beschreibung:
-        'Öffnet den Editor für Logikaufgaben im Browser der Lehrkraft und wartet, '
-        'bis sie „Fertig“ drückt oder abbricht. Die Lehrkraft baut darin '
+        'Öffnet den Editor für Logikaufgaben im Browser der Lehrkraft und kehrt '
+        'sofort zurück; der Editor bleibt offen. Die Lehrkraft baut darin '
         'Ausgangsstellung und Musterlösung und legt die Ein- und Ausgänge fest. '
-        'Nimm dieses Werkzeug, um eine Logikaufgabe neu anzulegen (leer oder mit '
-        'einem Entwurf, den du nach dem Gespräch mit der Lehrkraft schreibst) '
-        'und um eine bestehende zu ändern (vorher mit elektro_logik_lesen aus '
-        'der Frage oder dem Element gewonnen). Antwort: die Logikaufgabe als '
-        'JSON-Text. Anforderungen, Gegenproben, Anlaufschutz und alle anderen '
-        'Felder, die der Editor nicht bearbeitet, bleiben aus deiner Eingabe '
-        'erhalten; haben sich Ein- oder Ausgänge geändert, steht in der Antwort, '
-        'dass die Anforderungen neu durchzusehen sind. Danach: Anforderungen '
-        'mit der Lehrkraft klären, mit elektro_logik_pruefen prüfen, dann '
-        'elektro_logik_frage oder elektro_logik_element. Höchstens ein Editor '
-        'ist offen; ein neuer Aufruf beendet den offenen. Gib entweder aufgabe '
+        'Nimm dieses Werkzeug, um eine Logikaufgabe neu anzulegen (leer oder '
+        'mit einem Entwurf, den du nach dem Gespräch mit der Lehrkraft '
+        'schreibst) und um eine bestehende zu ändern (vorher mit '
+        'elektro_logik_lesen aus der Frage oder dem Element gewonnen). Ablauf: '
+        '1. Öffne den Editor und sprich mit der Lehrkraft weiter, sie baut '
+        'inzwischen. 2. Mit elektro_logik_editor_lesen siehst du, was sie '
+        'gebaut hat; mit elektro_logik_editor_aendern baust du auf ihren '
+        'Wunsch selbst etwas ein, sie sieht es sofort und kann es mit Strg+Z '
+        'zurücknehmen. 3. Sagt die Lehrkraft, sie sei fertig, lies mit '
+        'elektro_logik_editor_lesen; hat sie „Fertig – an die KI geben“ noch '
+        'nicht gedrückt, bitte sie darum, erst dann gibt das Lesen die fertige '
+        'Logikaufgabe. Danach: Anforderungen mit der Lehrkraft klären, mit '
+        'elektro_logik_pruefen prüfen, dann elektro_logik_frage oder '
+        'elektro_logik_element. Höchstens ein Editor ist offen; ein neuer '
+        'Aufruf beendet den offenen ohne Stand. Anforderungen, Gegenproben, '
+        'Anlaufschutz und alle anderen Felder, die der Editor nicht '
+        'bearbeitet, bleiben aus deiner Eingabe erhalten. Gib entweder aufgabe '
         'oder entwurf an, oder nichts für einen leeren Editor.',
     wirkung: Wirkung.schreibend,
     eingabe: JsonSchema.object(
@@ -98,22 +119,79 @@ final class LogikWerkzeuge {
           'Gib entweder „aufgabe“ oder „entwurf“ an, nicht beide.',
         );
       }
-      final quelle = aufgabe ?? entwurf;
-      final LogikEditorAntwort antwort;
       try {
-        antwort = await LogikEditor(await _editorDienst)
-            .bearbeite(quelle: quelle, abbruchDurchKi: aufruf.abbruch);
+        await (await _logikEditor).oeffne(quelle: aufgabe ?? entwurf);
       } on BrowserFehler catch (f) {
         return Antwort.fehler(
           'Der Editor ließ sich nicht öffnen: ${f.meldung} Die Lehrkraft '
           'braucht einen Standardbrowser auf diesem Rechner.',
         );
       }
-      switch (antwort) {
-        case LogikEditorOhneStand(:final grund):
+      return const Antwort.text(
+        'Der Editor ist im Browser der Lehrkraft geöffnet (Standnummer 0) und '
+        'bleibt offen. Sprich mit der Lehrkraft weiter. Was sie gebaut hat, '
+        'zeigt elektro_logik_editor_lesen; selbst ändern kannst du mit '
+        'elektro_logik_editor_aendern. Sagt die Lehrkraft, sie sei fertig, '
+        'lies mit elektro_logik_editor_lesen; ohne „Fertig – an die KI geben“ '
+        'gibt es noch keine fertige Logikaufgabe.',
+      );
+    }),
+  );
+
+  Werkzeug get editorLesen => Werkzeug(
+    name: 'elektro_logik_editor_lesen',
+    titel: 'Stand des offenen Editors lesen',
+    beschreibung:
+        'Liest den Editor, den elektro_logik_editor geöffnet hat. Ist er noch '
+        'offen: der Stand jetzt (auch alles, was die Lehrkraft inzwischen '
+        'geändert hat) als Entwurf in JSON, dazu die Standnummer, die '
+        'elektro_logik_editor_aendern verlangt. Hat die Lehrkraft „Fertig – an '
+        'die KI geben“ gedrückt: die fertige Logikaufgabe als JSON-Text; '
+        'Anforderungen, Gegenproben, Anlaufschutz und alle anderen Felder, die '
+        'der Editor nicht bearbeitet, bleiben aus deiner Eingabe erhalten, und '
+        'haben sich Ein- oder Ausgänge geändert, steht in der Antwort, dass die '
+        'Anforderungen neu durchzusehen sind. Hat sie abgebrochen: das steht in '
+        'der Antwort. Ruf es auf, wenn du wissen willst, was die Lehrkraft '
+        'gebaut hat, vor jeder Änderung mit elektro_logik_editor_aendern und '
+        'immer, wenn die Lehrkraft sagt, sie sei fertig. Ist „Fertig“ noch '
+        'nicht gedrückt, bitte die Lehrkraft darum. Die fertige Logikaufgabe '
+        'bleibt lesbar, bis du einen neuen Editor öffnest. Ändert nichts.',
+    wirkung: Wirkung.lesend,
+    aufruf: (aufruf) => _melde(() async {
+      switch ((await _logikEditor).lies()) {
+        case LogikEditorKeiner():
+          return _keinEditor;
+        case LogikEditorAbgebrochen():
+          return const Antwort.text(
+            'Die Lehrkraft hat den Editor mit „Abbrechen“ beendet. Es gibt '
+            'keinen neuen Stand; die Logikaufgabe ist unverändert.',
+          );
+        case LogikEditorOffen(
+          :final entwurf,
+          :final nummer,
+          :final seiteAktiv,
+          :final seiteHatGemeldet,
+        ):
           return Antwort.text(
-            '$grund Es gibt keinen neuen Stand; die Logikaufgabe ist '
-            'unverändert.',
+            [
+              'Der Editor ist noch offen: Die Lehrkraft hat „Fertig – an die '
+                  'KI geben“ nicht gedrückt. Das hier ist der Stand jetzt, '
+                  'keine fertige Logikaufgabe. Sagt die Lehrkraft, sie sei '
+                  'fertig, bitte sie, „Fertig – an die KI geben“ zu drücken '
+                  '(Menü „Datei“ oder Strg+S), und lies dann noch einmal.',
+              if (!seiteHatGemeldet)
+                'Die Seite hat sich noch nicht gemeldet (sie lädt noch); der '
+                    'Stand ist der Entwurf, mit dem der Editor geöffnet wurde.'
+              else if (!seiteAktiv)
+                'Die Seite hat sich seit einiger Zeit nicht gemeldet: Das '
+                    'Fenster ist wohl geschlossen oder ruht. Der Stand ist der '
+                    'letzte, den sie gemeldet hat. Frag die Lehrkraft; zur Not '
+                    'öffne mit elektro_logik_editor einen neuen Editor mit '
+                    'diesem Entwurf.',
+              'Standnummer: $nummer (für elektro_logik_editor_aendern)',
+              'Entwurf (JSON):',
+              jsonEncode(entwurf),
+            ].join('\n'),
           );
         case LogikEditorFertig(:final aufgabe, :final einUndAusgaengeGeaendert):
           final hinweise = <String>[
@@ -139,6 +217,101 @@ final class LogikWerkzeuge {
     }),
   );
 
+  Werkzeug get editorAendern => Werkzeug(
+    name: 'elektro_logik_editor_aendern',
+    titel: 'Offenen Editor ändern',
+    beschreibung:
+        'Ändert den Stand des offenen Editors, während die Lehrkraft ihn '
+        'sieht: Du gibst einen vollständigen neuen Entwurf (im Aufbau der '
+        'Eingabe von elektro_logik_editor, also auch alles, was bleiben soll; '
+        'am besten der Entwurf aus elektro_logik_editor_lesen, den du '
+        'änderst) und die Standnummer, auf der er beruht. Die Lehrkraft sieht '
+        'die Änderung nach etwa einer Sekunde, neue und geänderte Bausteine '
+        'sind kurz hervorgehoben, und mit Strg+Z nimmt sie alles zurück. '
+        'Bausteine ohne Position (x, y) legt der Editor an eine freie Stelle. '
+        'Hat die Lehrkraft seit dieser Standnummer selbst etwas geändert, wird '
+        'die Änderung abgewiesen und nichts überschrieben: Lies dann mit '
+        'elektro_logik_editor_lesen neu und ändere noch einmal. Ist kein '
+        'Editor offen oder „Fertig“ oder „Abbrechen“ schon gedrückt, sagt die '
+        'Antwort, was zu tun ist. Ändere nur, wenn die Lehrkraft es wünscht; '
+        'sie baut im Editor selbst weiter. Das Ergebnis kommt erst, wenn der '
+        'Editor die Änderung übernommen hat (höchstens ein paar Sekunden).',
+    wirkung: Wirkung.schreibend,
+    eingabe: JsonSchema.object(
+      properties: {
+        'entwurf': JsonSchema.object(
+          description:
+              'Der vollständige neue Entwurf im Aufbau der Eingabe von '
+              'elektro_logik_editor (aufgabe oder entwurf), Positionen der '
+              'Bausteine eingeschlossen, soweit sie bleiben sollen.',
+          additionalProperties: true,
+        ),
+        'standnummer': JsonSchema.integer(
+          description:
+              'Die Standnummer aus elektro_logik_editor_lesen (oder aus der '
+              'letzten Änderung), auf der der Entwurf beruht.',
+        ),
+      },
+      required: ['entwurf', 'standnummer'],
+    ),
+    aufruf: (aufruf) => _melde(() async {
+      final entwurf = _objektOderNull(aufruf.argumente['entwurf']);
+      if (entwurf == null) {
+        return const Antwort.fehler('„entwurf“ fehlt oder ist kein Objekt.');
+      }
+      final nummer = aufruf.argumente['standnummer'];
+      if (nummer is! num || nummer != nummer.toInt()) {
+        return const Antwort.fehler(
+          '„standnummer“ fehlt: Sie steht in der Antwort von '
+          'elektro_logik_editor_lesen.',
+        );
+      }
+      final ergebnis = await (await _logikEditor).aendere(
+        entwurf,
+        basisNummer: nummer.toInt(),
+      );
+      return switch (ergebnis) {
+        EditorAenderungUebernommen(:final nummer) => Antwort.text(
+          'Die Änderung ist im Editor. Die Lehrkraft sieht sie hervorgehoben '
+          'und kann sie mit Strg+Z zurücknehmen. Neue Standnummer: $nummer.',
+        ),
+        EditorAenderungAufgeschoben() => const Antwort.text(
+          'Die Lehrkraft zieht gerade etwas im Editor. Die Änderung wird '
+          'übernommen, sobald sie loslässt. Lies in ein paar Sekunden mit '
+          'elektro_logik_editor_lesen nach, bevor du weiter änderst.',
+        ),
+        EditorAenderungVeraltet(:final aktuelleNummer) => Antwort.fehler(
+          'Abgewiesen, nichts wurde geändert: Die Lehrkraft hat im Editor seit '
+          'Standnummer $nummer etwas geändert (jetzt $aktuelleNummer). Lies mit '
+          'elektro_logik_editor_lesen den aktuellen Stand, wende deine '
+          'Änderung darauf an und ändere dann mit der neuen Standnummer.',
+        ),
+        EditorAenderungNichtBestaetigt() => const Antwort.fehler(
+          'Der Editor hat die Änderung nicht rechtzeitig bestätigt: Das Fenster '
+          'ist wohl geschlossen oder ruht im Hintergrund. Lies mit '
+          'elektro_logik_editor_lesen, ob sie angekommen ist. Wenn nicht, bitte '
+          'die Lehrkraft, das Fenster des Editors nach vorn zu holen, und '
+          'versuche es noch einmal.',
+        ),
+        EditorAenderungKeinEditor() => _keinEditor,
+        EditorAenderungBeendet(:final fertig) => Antwort.fehler(
+          fertig
+              ? 'Die Lehrkraft hat im Editor „Fertig“ gedrückt; er ist zu. Lies '
+                    'den fertigen Stand mit elektro_logik_editor_lesen. Für '
+                    'weitere Änderungen öffne mit elektro_logik_editor einen '
+                    'neuen Editor (aufgabe = die gelesene Logikaufgabe).'
+              : 'Die Lehrkraft hat den Editor mit „Abbrechen“ beendet. Öffne '
+                    'bei Bedarf mit elektro_logik_editor einen neuen.',
+        ),
+      };
+    }),
+  );
+
+  static const _keinEditor = Antwort.fehler(
+    'Es ist kein Editor offen. Öffne einen mit elektro_logik_editor (leer, mit '
+    'entwurf oder mit aufgabe).',
+  );
+
   Werkzeug get pruefen => Werkzeug(
     name: 'elektro_logik_pruefen',
     titel: 'Logikaufgabe prüfen',
@@ -147,7 +320,7 @@ final class LogikWerkzeuge {
         'und ohne Doppelungen, Anzeige-Schalter entschieden, Anlauf-Regel je '
         'Ausgang, Schaltungen übersetzbar; eine leere Abgabe und die '
         'unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die '
-        'volle Punktzahl. Ruf es nach elektro_logik_editor und vor '
+        'volle Punktzahl. Ruf es nach elektro_logik_editor_lesen (fertiger Stand) und vor '
         'elektro_logik_frage oder elektro_logik_element auf. Antwort: „in '
         'Ordnung“ oder die Meldungen in Worten; behebe sie, frage bei '
         'fachlichen Entscheidungen die Lehrkraft und prüfe erneut. Ändert '
@@ -164,15 +337,21 @@ final class LogikWerkzeuge {
     ),
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = _aufgabe(aufruf);
-      final meldungen = await _mitKern(
-        (kern) => Bewertung(kern).pruefeAufgabe(aufgabe),
-      );
+      // Hinweise sind keine Fehler: Die Aufgabe lässt sich trotzdem einspielen.
+      final (meldungen, hinweise) = await _mitKern((kern) {
+        final bewertung = Bewertung(kern);
+        return (bewertung.pruefeAufgabe(aufgabe), bewertung.hinweise(aufgabe));
+      });
+      final hinweisZeilen = [for (final h in hinweise) 'Hinweis: $h'];
       if (meldungen.isEmpty) {
         final hoechst = aufgabe.anforderungen.fold(0, (s, a) => s + a.punkte);
         return Antwort.text(
-          'Die Logikaufgabe „${aufgabe.titel ?? ''}“ ist in Ordnung '
-          '($hoechst Punkte). Als Nächstes: elektro_logik_frage für einen Test '
-          'oder elektro_logik_element für eine Seite.',
+          [
+            'Die Logikaufgabe „${aufgabe.titel ?? ''}“ ist in Ordnung '
+                '($hoechst Punkte). Als Nächstes: elektro_logik_frage für einen '
+                'Test oder elektro_logik_element für eine Seite.',
+            ...hinweisZeilen,
+          ].join('\n'),
         );
       }
       return Antwort.text(
@@ -182,6 +361,7 @@ final class LogikWerkzeuge {
           for (final m in meldungen) '- $m',
           'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
               'erneut.',
+          ...hinweisZeilen,
         ].join('\n'),
       );
     }),
@@ -299,7 +479,8 @@ final class LogikWerkzeuge {
       return Antwort.text(
         'Die STACK-Frage „${stackFrage.name}“ (Sachnummer $sachnummer, '
         '${stackFrage.punkte} Punkte, ${stackFrage.tests.length} Testfälle) '
-        'liegt in:\n${datei.path}\n$weiter',
+        'liegt im Arbeitsordner von moocp in:\n'
+        '${arbeitsordner.fuerAntwort(datei.path)}\n$weiter',
       );
     }),
   );
@@ -351,15 +532,16 @@ final class LogikWerkzeuge {
         ..writeAsStringSync(erzeugt.html);
       return Antwort.text(
         [
-          'Das Element „${aufgabe.titel}“ liegt in:\n${datei.path}',
+          'Das Element „${aufgabe.titel}“ liegt im Arbeitsordner von moocp in:\n'
+              '${arbeitsordner.fuerAntwort(datei.path)}',
           'Ausschnitt für den Text der Seite (so übernehmen, nichts ändern):',
           erzeugt.rahmen,
           if (ordner is String && ordner.isNotEmpty)
             'Der Ordner ist „$ordner“; mit aktivitaet_anlegen oder aendern '
                 'wandert die Datei mit.'
           else
-            'Die Datei liegt im eigenen Ordner des Plugins; gib diesen Ordner '
-                'moocp als Ordner mit dateien/ an.',
+            'Die Datei liegt im eigenen Ordner des Plugins; gib moocp den Ordner '
+                '„${arbeitsordner.fuerAntwort(ziel)}“ als Ordner mit dateien/ an.',
           if (aufgabe.musterloesung != null || aufgabe.anforderungen.isNotEmpty)
             'Für die Lehrkraft: Lernende können die Datei lesen, auch '
                 'Musterlösung und Anforderungen.',

@@ -84,7 +84,7 @@ final class Werkzeugaufruf {
   final AppZugang? appZugang;
 
   /// Endet, sobald die KI diesen Aufruf abbricht; `null`, wenn es keine
-  /// Verbindung dazu gibt. Wer lange wartet (der Editor), hört darauf.
+  /// Verbindung dazu gibt. Wer lange wartet, hört darauf.
   final Future<void>? abbruch;
 }
 

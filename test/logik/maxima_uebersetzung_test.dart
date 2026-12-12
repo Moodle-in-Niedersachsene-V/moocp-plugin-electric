@@ -95,7 +95,7 @@ void main() {
       ]);
       final daten = uebersetzung.aufgabeZuMaxima(aufgabe);
       final anfang = daten.indexOf('is(') + 3;
-      return daten.substring(anfang, daten.indexOf(')), 0, []]'));
+      return daten.substring(anfang, daten.indexOf(')), 0, [], []]'));
     }
 
     test('Name und Alias, Eingang und Ausgang', () {
@@ -182,9 +182,53 @@ void main() {
       expect(
         uebersetzung.aufgabeZuMaxima(aufgabe),
         '[[0, 1], 2, [\n'
-        '  [2, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 0, []],\n'
-        '  [1, lambda([betV, ausV, betN, ausN], is((ausN[2] = 1))), 3, [1]]]]',
+        '  [2, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 0, [], []],\n'
+        '  [1, lambda([betV, ausV, betN, ausN], is((ausN[2] = 1))), 3, [1], []]]]',
       );
+    });
+
+    test(
+      'betrifft: Eingänge als Nummern, nach Nummer geordnet, ohne Doppelte',
+      () {
+        final aufgabe = _aufgabe(const [
+          Anforderung(
+            id: 'a',
+            art: 'immer',
+            ausdruck: 'A1',
+            punkte: 1,
+            betrifft: ['E2', 'Start', 'E2'],
+          ),
+        ]);
+        expect(
+          uebersetzung.aufgabeZuMaxima(aufgabe),
+          '[[0, 1], 2, [\n'
+          '  [1, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 1, [], [1, 2]]]]',
+        );
+      },
+    );
+
+    test('betrifft nennt einen Ausgang oder etwas Unbekanntes', () {
+      for (final name in ['A1', 'X9']) {
+        final aufgabe = _aufgabe([
+          Anforderung(id: 'a', art: 'immer', ausdruck: 'A1', betrifft: [name]),
+        ]);
+        expect(
+          () => uebersetzung.aufgabeZuMaxima(aufgabe),
+          throwsA(isA<LogikFormatFehler>()),
+          reason: name,
+        );
+      }
+    });
+
+    test('Antwort mit Hinweis: die Korrektur ist der dritte Eintrag', () {
+      final a = _aufgabe(const []);
+      final ohne = uebersetzung.antwortZuMaxima(a, Schaltung.leer);
+      final mit = uebersetzung.antwortZuMaxima(
+        a,
+        Schaltung.leer,
+        hinweis: [1, 2, 0, 0],
+      );
+      expect(mit, '${ohne.substring(0, ohne.length - 1)},[1,2,0,0]]');
     });
 
     test('ohne Anforderungen', () {

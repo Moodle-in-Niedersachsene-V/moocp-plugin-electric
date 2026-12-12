@@ -1,16 +1,19 @@
 // Die Frage, die `StackFrageErzeuger` baut, gegen die Vergleichsdaten
-// (`test/logik/vergleich/<beispiel>/aufgabe.stack.xml`, erzeugt vom Generator
-// des Baukastens): Mit der Fassung des Editors, die damals galt
-// (`vergleich/editor-alt.js` und `editor-alt.css`), muss die XML bis auf die gewollten Änderungen
-// zeichengleich sein. Dazu die Regeln, was der Fragetext Lernenden zeigt, und
-// der Hin- und Rückweg der Ablage. Kein Maxima nötig.
+// (`test/logik/vergleich/<beispiel>/aufgabe.stack.xml`): Mit der Fassung des
+// Editors in `vergleich/editor-alt.js` und `editor-alt.css` und festen Zufallszahlen
+// für Kennung und Schlüssel muss die XML zeichengleich sein. Die Vergleichsdaten
+// stammten ursprünglich vom Generator des Baukastens; seit der Bewertung im
+// Browser (Ticket 19: Auswertung im Antwortfeld, Abnahme in Maxima) sind sie die
+// Ausgabe dieses Generators und fangen unbeabsichtigte Änderungen der Frage ab.
+// Dazu die Regeln, was der Fragetext Lernenden zeigt, und der Hin- und Rückweg
+// der Ablage. Kein Maxima nötig.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/features/logik/data/js_pruefkern.dart';
 import 'package:elektro/features/logik/data/stack_frage.dart';
-import 'package:elektro/features/logik/data/stack_vorlagen.dart';
 import 'package:elektro/features/logik/domain/json_lesen.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:elektro/features/logik/domain/schaltung.dart';
@@ -24,14 +27,6 @@ const _version = '2026101500';
 // Dateien können je nach Git-Einstellung mit CRLF ausgecheckt sein.
 String _lies(String pfad) =>
     File(pfad).readAsStringSync().replaceAll('\r\n', '\n');
-
-String _xml(String s) =>
-    s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-/// Der Block mit den gebundenen Eingaben im Fragetext einer XML.
-final _editorBlock = RegExp(
-  r'\[\[jsxgraph input-ref-ans1[\s\S]*?\[\[/jsxgraph\]\]',
-);
 
 List<Gegenprobe> _gegenproben(String name) {
   final dateien =
@@ -94,8 +89,9 @@ void main() {
       editor: _lies(p.join(_vergleich, 'editor-alt.js')),
       editorCss: _lies(p.join(_vergleich, 'editor-alt.css')),
       kernMac: quellen.kernMac,
+      abnahmeMac: quellen.abnahmeMac,
     );
-    erzeuger = StackFrageErzeuger(kern, quellen);
+    erzeuger = StackFrageErzeuger(kern, quellen, zufall: Random(7));
   });
   tearDownAll(() => kern.freigeben());
 
@@ -103,85 +99,13 @@ void main() {
     for (final name in ['muehle-band', 'hauptschalter']) {
       test(name, () {
         final aufgabe = _aufgabeMitGegenproben(name);
-        final frage = StackFrageErzeuger(kern, altQuellen).erzeuge(aufgabe);
-        final tatsaechlich = frage.alsXml(_version);
+        final frage = StackFrageErzeuger(
+          kern,
+          altQuellen,
+          zufall: Random(7),
+        ).erzeuge(aufgabe);
         final vorlage = _lies(p.join(_vergleich, name, 'aufgabe.stack.xml'));
-        // Gewollte Änderungen: Kommentarzeile mit der Logikaufgabe in den
-        // Fragenvariablen, Beschreibung ohne Verweis auf den alten Generator,
-        // Hinweis und Kommentar zum gesperrten Speichern, Fehleranzeige im
-        // Kasten, wenn der Editor nicht startet (statt stumm leer zu bleiben).
-        final erwartet = vorlage
-            .replaceAll(
-              "  // Eigenständiger Betrieb: die heruntergeladene Seite (kein stack_js), Stand aus window.LOGO_STAND\n"
-                  "  if (typeof stack_js === 'undefined' || typeof divid === 'undefined') {",
-              '$startFehler\n'
-                  "  // Eigenständiger Betrieb: die heruntergeladene Seite (kein divid), Stand aus window.LOGO_STAND\n"
-                  "  if (typeof divid === 'undefined') {",
-            )
-            .replaceAll(
-              "  var kasten = document.getElementById(divid);\n"
-                  "  kasten.style.overflow = 'visible';\n"
-                  "  var platz = kasten, diag = null;",
-              "  var kasten = document.getElementById(divid);\n"
-                  "  if (!kasten || typeof stack_js === 'undefined' || !stack_js || typeof stack_js.request_access_to_input !== 'function') {\n"
-                  "    zeigeStartFehler(new Error('Die STACK-Schnittstelle stack_js.request_access_to_input fehlt oder hat sich geändert.'));\n"
-                  "    return;\n"
-                  "  }\n"
-                  "  kasten.style.overflow = 'visible';\n"
-                  "  var platz = kasten, diag = null;",
-            )
-            .replaceAll(
-              '  Promise.all([stack_js.request_access_to_input(ans1Ref, true), stack_js.request_access_to_input(ans2Ref, true)]).then(function (ids) {',
-              '  // Der Umweg über Promise.resolve().then fängt auch eine Ausnahme beim Aufruf von request_access_to_input ab.\n'
-                  '  Promise.resolve().then(function () {\n'
-                  '    return Promise.all([stack_js.request_access_to_input(ans1Ref, true), stack_js.request_access_to_input(ans2Ref, true)]);\n'
-                  '  }).then(function (ids) {',
-            )
-            .replaceAll(
-              '    zeigeDiag();\n  });',
-              '    zeigeDiag();\n  }).catch(zeigeStartFehler);',
-            )
-            .replaceAll(
-              "  var kasten = document.getElementById(divid);\n"
-                  "  kasten.style.overflow = 'visible';\n"
-                  "  window.LogoEditor.starte(kasten, AUFGABE, { nurLesen: true, fuellen: true, stand: MUSTER, lesenHinweis: 'Musterlösung – nur Ansicht und Simulation' });",
-              '$startFehler\n'
-                  "  try {\n"
-                  "    var kasten = document.getElementById(divid);\n"
-                  "    kasten.style.overflow = 'visible';\n"
-                  "    window.LogoEditor.starte(kasten, AUFGABE, { nurLesen: true, fuellen: true, stand: MUSTER, lesenHinweis: 'Musterlösung – nur Ansicht und Simulation' });\n"
-                  "  } catch (fehler) { zeigeStartFehler(fehler); }",
-            )
-            .replaceAll(
-              "      o.dateiHinweis = 'Der Quelltext des Editors ist hier nicht lesbar. „Als Text …“ sichert den Stand trotzdem.';\n",
-              '',
-            )
-            .replaceAll(
-              'ohne Quelle bleibt der Knopf gesperrt',
-              'ohne Quelle fehlt „Speichern“ im Menü „Datei“',
-            )
-            .replaceFirst(
-              '<questionvariables><text>',
-              '<questionvariables><text>'
-                  '${_xml(aufgabeAlsKommentar(aufgabe))}\n',
-            )
-            .replaceFirst(
-              RegExp(
-                r'<questiondescription format="html"><text><!\[CDATA\[[^\]]*\]\]>',
-              ),
-              '<questiondescription format="html"><text>'
-              '<![CDATA[${frage.beschreibung}]]>',
-            );
-        if (aufgabe.anzeige.feedback == true) {
-          expect(tatsaechlich, erwartet);
-        } else {
-          // Ohne Freigaben fehlt im Editor-Block, was Lernende nicht sehen
-          // dürfen; alles andere ist gleich.
-          expect(
-            tatsaechlich.replaceFirst(_editorBlock, 'BLOCK'),
-            erwartet.replaceFirst(_editorBlock, 'BLOCK'),
-          );
-        }
+        expect(frage.alsXml(_version), vorlage);
       });
     }
   });
@@ -208,22 +132,29 @@ void main() {
                   ),
               muster,
             );
+            // Der Editor bewertet in der Frage selbst: Die Anforderungen stehen
+            // immer darin, ihre Texte nur mit Feedback.
             for (final x in basis.anforderungen) {
               expect(
                 text.contains(jsonEncode(x.alsJson())),
                 feedback,
                 reason: x.id,
               );
+              expect(
+                text.contains(jsonEncode(x.alsJson()..remove('text'))),
+                !feedback,
+                reason: x.id,
+              );
               expect(text.contains(jsonEncode(x.text)), feedback, reason: x.id);
             }
-            expect(text.contains('"anforderungen"'), feedback);
+            expect(text.contains('"anforderungen"'), isTrue);
             expect(text.contains('gegenproben'), isFalse);
             for (final g in basis.gegenproben.where(
               (g) => g.name.contains('_'),
             )) {
               expect(text.contains(g.name), isFalse, reason: g.name);
             }
-            expect(text.contains(pruefZeile), feedback);
+            expect(text.contains(pruefZeile), isTrue);
             // Das allgemeine Feedback zeigt Moodle nach den
             // Überprüfungsoptionen: Die Musterlösung steht immer darin.
             expect(frage.allgemeinesFeedback, contains(musterJson));
@@ -399,7 +330,10 @@ void main() {
       addTearDown(engine.freigeben);
       for (final name in ['muehle-band', 'hauptschalter']) {
         final a = _mit(_aufgabe(name), feedback: true, muster: true);
-        for (final code in [editorCode(quellen, a), musterCode(quellen, a)]) {
+        for (final code in [
+          editorCode(quellen, a, kennung: 1, schluessel: 2),
+          musterCode(quellen, a),
+        ]) {
           final r = engine.auswerten(
             '(function(){ new Function(${jsonEncode(code)}); return 1; })()',
           );
@@ -486,7 +420,7 @@ void main() {
       expect(frage.tests.first.hinweis, 'prt1-1-T');
       expect(frage.tests[1].beschreibung, startsWith('leere Abgabe: '));
       expect(frage.tests[1].abzug, 0.1);
-      expect(frage.tests.length, 2 + 5);
+      expect(frage.tests.length, 2 + 5 + 1);
     });
 
     test('unvollständige Aufgabe wird gemeldet', () {

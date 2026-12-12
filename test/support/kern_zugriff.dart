@@ -91,6 +91,38 @@ class KernZugriff {
   Object? bewerteListe(String schluessel, Object? antwort, {int? grenze}) =>
       rufe('T.bewerteListe', [schluessel, antwort, grenze]);
 
+  /// Die beste Ein-Schritt-Korrektur der Antwort [antwort] (`[bl, aus]`), oder
+  /// `null`; mit [ohneAbkuerzung] ohne die ergebnisneutralen Abkürzungen.
+  List<int>? suche(
+    String schluessel,
+    Object? antwort, {
+    bool ohneAbkuerzung = false,
+  }) {
+    final h = rufe('T.suche', [schluessel, antwort, ohneAbkuerzung]);
+    return h == null ? null : [for (final x in h as List) x as int];
+  }
+
+  /// Wie der Editor in der STACK-Frage: [schaltung] ändern, der Auswerter
+  /// schreibt Zwischenergebnisse. Mit [budgetMs] 0 läuft die Suche in Stücken,
+  /// die hier sofort der Reihe nach ablaufen. Liefert alle Schreibvorgänge
+  /// `[antwortText, auswertung, offen]` in der Reihenfolge.
+  List<List<Object?>> auswerten(
+    String schluessel,
+    Map<String, Object?> schaltung, {
+    int kennung = 4711,
+    int geheim = 98765,
+    int budgetMs = 1000000,
+  }) => [
+    for (final w in rufe('T.auswerten', [
+      schluessel,
+      schaltung,
+      kennung,
+      geheim,
+      budgetMs,
+    ]) as List)
+      (w as List).cast<Object?>(),
+  ];
+
   /// Die Zustandsgrenze des JS-Kerns.
   int get grenze => rufe('T.grenze') as int;
 
@@ -204,6 +236,28 @@ var T = (function () {
     return LogoPruef.bewerteListe(grenze === null ? d : { ...d, grenze }, antwort);
   }
   const grenze = () => LogoPruef.GRENZE;
+  // Zwei Änderungen kurz nacheinander: Die Suche zur ersten wird verworfen.
+  function verwerfen(key, s1, s2) {
+    const g = eigene(key);
+    const schreibe = [];
+    const warteschlange = [];
+    const a = LogoPruef.auswerter(g.a, 4711, 98765, { budgetMs: 0, stueckMs: 0, warte: (f) => warteschlange.push(f) });
+    const cb = (antwort, text, offen) => schreibe.push([antwort, text, offen]);
+    a.aendere(s1, cb);
+    a.aendere(s2, cb);
+    while (warteschlange.length) warteschlange.shift()();
+    return schreibe;
+  }
+  const suche = (key, antwort, ohne) => LogoPruef.sucheKorrektur(eigene(key).daten, antwort, ohne ? { ohneAbkuerzung: true } : undefined);
+  function auswerten(key, schaltung, kennung, geheim, budget) {
+    const g = eigene(key);
+    const schreibe = [];
+    const warteschlange = [];
+    const a = LogoPruef.auswerter(g.a, kennung, geheim, { budgetMs: budget, stueckMs: 0, warte: (f) => warteschlange.push(f) });
+    a.aendere(schaltung, (antwort, text, offen) => schreibe.push([antwort, text, offen]));
+    while (warteschlange.length) warteschlange.shift()();
+    return schreibe;
+  }
   const bericht = (key, schaltung) => {
     const g = eigene(key);
     return LogoPruef.bericht(g.a, schaltung, g.daten);
@@ -266,7 +320,7 @@ var T = (function () {
   }
 
   return {
-    aufgabe, netz, antwortNetz, antwortListe, bewerteListe, grenze, bericht, berichtAus,
+    aufgabe, netz, antwortNetz, antwortListe, bewerteListe, grenze, suche, auswerten, verwerfen, bericht, berichtAus,
     startMasken, arten, folge, spiele, bedienfolge,
   };
 })();

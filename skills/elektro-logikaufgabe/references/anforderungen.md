@@ -22,6 +22,30 @@ Muster, die sich bewährt haben:
 
 Jede Anforderung zählt für sich. Sicherheit (Not-Aus, Verriegelung, Anlauf-Regel) bekommt mehr Punkte als Funktion. Eine Gesamtbegrenzung bei einem einzelnen Fehler gibt es nicht. Die Lehrkraft sieht die Punkte in der Tabelle, bevor du schreibst.
 
+## Ein einzelner Fehler: Taster je Anforderung
+
+Ein einziger Fehler in der Schaltung kippt oft mehrere Anforderungen auf einmal: Fehlt am Rücksetz-Eingang des Flipflops die Negation für den Aus-Taster (Öffner), läuft die Anlage nie an, und Einschalten, Halten und Ausschalten scheitern zusammen, obwohl der Weg vom Ein-Taster richtig ist. Das Plugin sucht deshalb bei jeder Lösung, die nicht die volle Punktzahl hat, die eine Korrektur (Negation setzen oder entfernen, Bausteintyp tauschen, einen Eingang anders verbinden) mit den meisten Punkten. Ein Taster ist „vom Fehler betroffen“, wenn sein Signalweg durch die korrigierte Stelle läuft. Eine Anforderung zählt trotz des Fehlers, wenn die Korrektur sie erfüllt und keiner der Taster, die sie prüft, vom Fehler betroffen ist. Welche Taster eine Anforderung prüft, schreibst du je Anforderung in `betrifft` (Namen der Eingänge). Ohne `betrifft` zählt eine Anforderung nie auf diesem Weg; `elektro_logik_pruefen` weist darauf hin.
+
+Regel für `betrifft`: die Taster, deren Wirkung die Anforderung prüft.
+
+- Einschalten: der Ein-Taster. Die Aus-Taster stehen im Ausdruck nur als „nicht betätigt“ und gehören nicht dazu.
+- Selbsthaltung: Ein-Taster und Aus-Taster, weil die Schaltung bis zum Ausschalten halten muss.
+- Ausschalten, Not-Aus: der jeweilige Aus-Taster.
+- Verriegelung, „Antrieb B nur mit Antrieb A“, „kein Anlauf ohne Befehl“: alle Taster, die den Antrieb beeinflussen können (der Fehler kann überall liegen).
+- Hilfsanforderungen („läuft überhaupt einmal“): der Taster, der den Antrieb einschaltet.
+
+Im Zweifel nimmst du lieber einen Taster zu viel: Dann zählt die Anforderung seltener auf diesem Weg, aber nie zu Unrecht.
+
+In der Tabelle für die Lehrkraft kommt eine Spalte dazu, in Lehrkraft-Sprache und ohne die Wörter „betrifft“ und „Folgefehler“:
+
+| Anforderung | Punkte | Kein Punkt, wenn der Fehler im Weg von … liegt |
+|---|---|---|
+| S1 schaltet die Mühle ein | 1 | S1 |
+| Die Mühle hält nach dem Loslassen von S1 | 1 | S1, S3, S0 |
+| S3 schaltet Mühle und Band ab | 1 | S3 |
+
+Dazu ein Satz an die Lehrkraft: „Hat eine Schülerlösung nur einen Fehler, etwa eine fehlende Negation am Eingang für S3, bekommt sie die Punkte für alles, was mit S3 nichts zu tun hat; für die Zeilen mit S3 bekommt sie nichts.“
+
 ## Anlauf-Regel
 
 Jeder Ausgang braucht eine `immer`-Anforderung der Form `steigt(Ausgang) -> Befehl`, es sei denn die Lehrkraft hat entschieden, dass sie fehlt (`anlaufschutz: false`). Nur sie findet ein gesetzt gebliebenes Flipflop, das einen Antrieb nach Abschaltung, Verriegelung oder Not-Aus ohne Befehl wieder anlaufen lässt. `elektro_logik_pruefen` meldet jeden Ausgang ohne sie.
@@ -34,6 +58,8 @@ Jeder Ausgang braucht eine `immer`-Anforderung der Form `steigt(Ausgang) -> Befe
 2. **Funktionsanforderungen „X schaltet Y ein“ setzen „Y läuft nur mit X an“ voraus** (`steigt(Y) -> X`). Sonst bekommt eine Schaltung, in der Y immer läuft, Punkte für „X schaltet Y ein“. Gekoppelt wird nur innerhalb desselben Antriebs: „S2 schaltet das Band ein“ setzt „Band läuft nur mit S2 an“ voraus, nicht „S1 schaltet die Mühle ein“.
 
 Die Id `stabil` ist für die eingebaute Anforderung reserviert (Schwingen).
+
+`betrifft` gilt auch für Hilfsanforderungen: Sie müssen auf diesem Weg zählen können, sonst zählt keine Anforderung, die sie voraussetzt.
 
 ## Gegenproben
 

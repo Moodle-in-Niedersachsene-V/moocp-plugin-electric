@@ -24,6 +24,7 @@
       <summary>So geht es (Ein- und Ausgänge, Fertigstellen)</summary>
       <p>Hier baust du Ausgangsstellung und Musterlösung einer Aufgabe selbst. Die Ein- und Ausgänge legst du dabei fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten); sie gelten für die ganze Aufgabe.</p>
       <p>„Fertig – an die KI geben“ (Menü „Datei“, Strg+S) schickt deinen Entwurf an die KI; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI, nicht du.</p>
+      <p>Der Editor bleibt offen, während du mit der KI sprichst. Sie kann lesen, was du gebaut hast, und auf deinen Wunsch etwas einbauen: Das erscheint nach etwa einer Sekunde, ist ein paar Sekunden blau umrahmt, und Strg+Z nimmt es zurück (je Seite). Hast du gleichzeitig selbst etwas geändert, baut die KI nicht darüber, sondern liest erst neu.</p>
     </details>
 
     <div id="editor"></div>
@@ -35,7 +36,7 @@
   <script src="editor.js"></script>
   <script>
     // Erstellmodus starten. Der Entwurf kommt vom Plugin (api/entwurf), der fertige Stand geht dorthin zurück
-    // (api/fertig), ebenso der Abbruch (api/abbrechen). Die Adresse trägt den Schlüssel des Plugins im Pfad
+    // (api/fertig), ebenso der Abbruch (api/abbrechen). Der Stand der Lehrkraft geht laufend an api/stand, Änderungen der KI kommen über api/status. Die Adresse trägt den Schlüssel des Plugins im Pfad
     // (/<Schlüssel>/logik/editor/erstellen.html); relative Adressen übernehmen ihn.
     // Neu und Öffnen startet der Editor selbst neu; window.logoEditor zeigt immer auf den aktuellen Editor.
     (function () {
@@ -86,20 +87,102 @@
         }
       }
 
-      // Fragt jede Sekunde, ob die Sitzung noch offen ist; ein einzelner Fehlschlag zählt nicht, zwei in Folge schon.
+      // Standnummer: zählt jede Änderung der Lehrkraft am Entwurf (auch Neu und Öffnen). Die KI nennt sie bei einer
+      // Änderung; stimmt sie nicht mehr, hat die Lehrkraft inzwischen etwas geändert, und die Änderung wird nicht übernommen.
+      // Die Seite zählt, nicht das Plugin: Nur sie weiß, was in der Sekunde seit der letzten Meldung geschah.
+      let nummer = 0;
+      let bekannt = null;          // Stand (Text) bei der letzten Zählung; null, bis der Editor läuft
+      let gemeldet = -1;           // Nummer, die das Plugin zuletzt bekommen hat
+      let behandelteId = 0;        // letzte Änderung der KI, die schon bearbeitet wurde (das Plugin bietet sie bis zur Antwort an)
+      let wartendeKi = null;       // Änderung der KI, die auf das Ende eines Ziehens wartet
+      let wartetakt = null;
+
+      const standText = () => JSON.stringify(window.logoEditor.entwurf());
+
+      function beobachte() {
+        if (!window.logoEditor) return;
+        const text = standText();
+        if (bekannt === null) bekannt = text;
+        else if (text !== bekannt) { bekannt = text; nummer += 1; }
+      }
+
+      // Meldet Stand und Nummer, bei einer Änderung der KI mit der Antwort darauf (quittung: {id, ergebnis}).
+      async function meldeStand(quittung) {
+        const gesendet = nummer;
+        const inhalt = { nummer: gesendet, stand: window.logoEditor.entwurf() };
+        if (quittung) inhalt.quittung = quittung;
+        await sende('stand', inhalt);
+        gemeldet = Math.max(gemeldet, gesendet);
+      }
+
+      // Übernimmt die Änderung der KI in den Editor. Sie gilt als Änderung der Seite, nicht der Lehrkraft: Die Nummer
+      // zählt einen Schritt weiter, und die neue Nummer geht mit der Antwort an das Plugin und damit an die KI.
+      async function uebernimm(aenderung, antwort) {
+        const ed = window.logoEditor;
+        beobachte();
+        if (aenderung.basis !== nummer) {
+          // Die Lehrkraft hat zwischen Ankunft und Übernahme (Ziehen) etwas geändert.
+          ed.meldung('Eine Änderung der KI wurde nicht übernommen, weil du gleichzeitig etwas geändert hast. Die KI liest den Stand neu.', false);
+          if (antwort) await meldeStand({ id: aenderung.id, ergebnis: 'veraltet' });
+          return;
+        }
+        try {
+          ed.uebernimmEntwurf(aenderung.entwurf);
+        } catch (f) {
+          ed.meldung('Eine Änderung der KI ließ sich nicht übernehmen: ' + f.message, true);
+          return;
+        }
+        const nach = standText();
+        if (nach !== bekannt) nummer += 1;
+        bekannt = nach;
+        await meldeStand(antwort ? { id: aenderung.id, ergebnis: 'uebernommen' } : undefined);
+      }
+
+      async function behandleAenderung(aenderung) {
+        behandelteId = aenderung.id;
+        beobachte();
+        if (aenderung.basis !== nummer) { await meldeStand({ id: aenderung.id, ergebnis: 'veraltet' }); return; }
+        if (window.logoEditor.zieht()) {
+          // Nicht mitten im Ziehen: danach übernehmen. Das Plugin erfährt, dass die Änderung angekommen ist.
+          wartendeKi = aenderung;
+          wartetakt = window.setInterval(function () {
+            if (beendetMeldung || !window.logoEditor) { window.clearInterval(wartetakt); return; }
+            if (window.logoEditor.zieht()) return;
+            window.clearInterval(wartetakt);
+            const a = wartendeKi;
+            wartendeKi = null;
+            uebernimm(a, false).catch(function () { /* der nächste Takt meldet den Stand erneut */ });
+          }, 200);
+          await meldeStand({ id: aenderung.id, ergebnis: 'aufgeschoben' });
+          return;
+        }
+        await uebernimm(aenderung, true);
+      }
+
+      // Fragt jede Sekunde das Plugin: meldet den Stand, wenn die Lehrkraft etwas geändert hat, und holt eine Änderung
+      // der KI ab. Ein einzelner Fehlschlag zählt nicht, zwei in Folge schon.
       function ueberwache() {
         let fehlgeschlagen = 0;
+        let laeuft = false;
         const takt = window.setInterval(async function () {
           if (beendetMeldung) { window.clearInterval(takt); return; }
+          if (laeuft) return;
+          laeuft = true;
           try {
+            beobachte();
+            if (nummer !== gemeldet) await meldeStand();
             const antwort = await fetch(api('status'));
-            const zustand = antwort.ok ? (await antwort.json()).zustand : 'beendet';
+            const status = antwort.ok ? await antwort.json() : { zustand: 'beendet' };
             fehlgeschlagen = 0;
-            if (zustand === 'ersetzt') sitzungEnde('Dieser Editor ist beendet: Die KI hat einen neuen Editor geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
-            else if (zustand !== 'offen') sitzungEnde('Dieser Editor ist beendet: Die KI hat ihn beendet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+            if (status.zustand === 'ersetzt') sitzungEnde('Dieser Editor ist beendet: Die KI hat einen neuen Editor geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+            else if (status.zustand === 'fertig' || status.zustand === 'abgebrochen') sitzungEnde('Dieser Editor ist beendet: „Fertig“ oder „Abbrechen“ wurde schon gedrückt. Das Fenster lässt sich schließen.');
+            else if (status.zustand !== 'offen') sitzungEnde('Dieser Editor ist beendet: Die KI hat ihn beendet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+            else if (status.aenderung && status.aenderung.id !== behandelteId) await behandleAenderung(status.aenderung);
           } catch (f) {
             fehlgeschlagen += 1;
             if (fehlgeschlagen >= 2) sitzungEnde('Dieser Editor ist beendet: Das Plugin läuft nicht mehr. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+          } finally {
+            laeuft = false;
           }
         }, 1000);
       }
@@ -120,7 +203,7 @@
           LogoEditor.starte(document.getElementById('editor'), entwurf || {}, {
             modus: 'erstellen',
             startMeldung: entwurf ? 'Entwurf der KI geladen.' : '',
-            beiStart: function (editor) { window.logoEditor = editor; },
+            beiStart: function (editor) { window.logoEditor = editor; if (bekannt === null) bekannt = standText(); },
             beiFertig: async function (stand) {
               await sende('fertig', stand);
               zeigeEnde('Fertig – der Entwurf ist bei der KI', 'Du kannst dieses Fenster jetzt schließen und mit der KI weiterarbeiten.');

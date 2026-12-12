@@ -55,59 +55,172 @@ class _Zugang implements AppZugang {
 }
 
 /// Spielt die Seite des Editors nach: holt den Entwurf, lässt die echte
-/// `Entwurf`-Klasse aus `editor.js` den Stand daraus machen und sendet ihn.
+/// `Entwurf`-Klasse aus `editor.js` den Stand daraus machen, meldet ihn und
+/// sendet ihn bei „Fertig“. Der Entwurf lebt in der Engine als `__e`.
 class _Seite implements BrowserOeffner {
   _Seite(this._engine);
 
   final JsEngine _engine;
 
   /// JavaScript, das mit dem Entwurf `e` arbeitet, bevor er exportiert wird
-  /// (die Eingaben der Lehrkraft); `null`: „Abbrechen“; „offen“: nichts tun.
+  /// (die Eingaben der Lehrkraft); `null`: „Abbrechen“.
   String? aenderung = '';
+
+  /// Die Lehrkraft drückt weder „Fertig“ noch „Abbrechen“: Die Seite bleibt
+  /// offen und fragt, wie die echte, einmal in kurzer Zeit nach Änderungen der KI.
   bool offenLassen = false;
+
+  /// Die Seite lädt nicht: Sie holt den Entwurf nicht und meldet nichts.
+  bool hinhalten = false;
 
   /// Der Entwurf, den die Seite vom Plugin bekommen hat.
   Object? entwurf;
-  final geoeffnet = Completer<void>();
+  Uri? adresse;
+  int nummer = 0;
+  var geoeffnet = Completer<void>();
+  var beendet = Completer<void>();
+  var _halt = false;
+  var _letzteAenderung = 0;
+  var _lauf = 0;
+
+  Uri _api(String name) => adresse!.replace(
+    pathSegments: [adresse!.pathSegments.first, 'api', name],
+  );
+
+  void halte() => _halt = true;
 
   @override
   Future<void> oeffne(Uri adresse) async {
-    unawaited(_spiele(adresse));
+    // Jeder Aufruf ist eine neue Seite mit eigenem Stand.
+    this.adresse = adresse;
+    geoeffnet = Completer<void>();
+    beendet = Completer<void>();
+    nummer = 0;
+    _letzteAenderung = 0;
+    unawaited(_spiele(++_lauf));
   }
 
-  Future<void> _spiele(Uri adresse) async {
+  String _js(String js) {
+    final r = _engine.auswerten(
+      '(function(){ var e = globalThis.__e; $js })()',
+    );
+    expect(r.istFehler, isFalse, reason: r.text);
+    return r.text;
+  }
+
+  Future<Object?> _sende(String name, Object? inhalt) async {
     final client = HttpClient();
     try {
-      Uri api(String name) => adresse.replace(
-        pathSegments: [adresse.pathSegments.first, 'api', name],
-      );
-      final holen = await (await client.getUrl(api('entwurf'))).close();
-      entwurf = jsonDecode(await utf8.decodeStream(holen));
-      if (!geoeffnet.isCompleted) geoeffnet.complete();
-      if (offenLassen) return;
-      final String name;
-      final Object? inhalt;
-      final js = aenderung;
-      if (js == null) {
-        name = 'abbrechen';
-        inhalt = null;
-      } else {
-        name = 'fertig';
-        final r = _engine.auswerten(
-          '(function(){ var e = new LogoEditor._modell.Entwurf('
-          '${jsonEncode(entwurf)}); $js; '
-          'return JSON.stringify(e.exportiere()); })()',
-        );
-        expect(r.istFehler, isFalse, reason: r.text);
-        inhalt = jsonDecode(r.text);
-      }
-      final senden = await client.postUrl(api(name));
+      final senden = await client.postUrl(_api(name));
       senden.headers.contentType = ContentType.json;
       senden.write(jsonEncode(inhalt));
-      await (await senden.close()).drain<void>();
+      final antwort = await senden.close();
+      return jsonDecode(await utf8.decodeStream(antwort));
     } finally {
       client.close(force: true);
     }
+  }
+
+  Object? _stand() => jsonDecode(_js('return JSON.stringify(e.exportiere());'));
+
+  /// Meldet den Stand mit der Nummer, wie die Seite es bei jeder Änderung tut.
+  Future<void> meldeStand([Object? quittung]) async {
+    await _sende('stand', {
+      'nummer': nummer,
+      'stand': _stand(),
+      'quittung': ?quittung,
+    });
+  }
+
+  /// Die Lehrkraft ändert etwas (JavaScript mit dem Entwurf `e`).
+  Future<void> lehrkraftAendert(String js) async {
+    _js('$js;');
+    nummer++;
+    await meldeStand();
+  }
+
+  /// Die Lehrkraft drückt „Fertig“.
+  Future<void> fertigDruecken() async {
+    await _sende('fertig', _stand());
+    if (!beendet.isCompleted) beendet.complete();
+  }
+
+  /// „Fertig“ mit [stand], ohne zu erwarten, dass es angenommen wird: Status
+  /// und Text der Antwort.
+  Future<(int, String)> fertigVersuchen(Object? stand) async {
+    final client = HttpClient();
+    try {
+      final senden = await client.postUrl(_api('fertig'));
+      senden.headers.contentType = ContentType.json;
+      senden.write(jsonEncode(stand));
+      final antwort = await senden.close();
+      return (antwort.statusCode, await utf8.decodeStream(antwort));
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> abbrechenDruecken() async {
+    await _sende('abbrechen', null);
+    if (!beendet.isCompleted) beendet.complete();
+  }
+
+  Future<void> _spiele(int lauf) async {
+    if (hinhalten) return;
+    final client = HttpClient();
+    try {
+      final holen = await (await client.getUrl(_api('entwurf'))).close();
+      entwurf = jsonDecode(await utf8.decodeStream(holen));
+      _engine.auswerten(
+        'globalThis.__e = new LogoEditor._modell.Entwurf(${jsonEncode(entwurf)});',
+      );
+      await meldeStand();
+      if (!geoeffnet.isCompleted) geoeffnet.complete();
+      if (offenLassen) {
+        unawaited(_frageNachAenderungen(client, lauf));
+        return;
+      }
+      final js = aenderung;
+      if (js == null) {
+        await abbrechenDruecken();
+      } else {
+        _js('$js;');
+        await fertigDruecken();
+      }
+    } finally {
+      if (!offenLassen) client.close(force: true);
+    }
+  }
+
+  /// Wie die Seite: fragt den Status und übernimmt eine Änderung der KI mit
+  /// `Entwurf.uebernimm`; die Nummer zählt einen Schritt weiter, wenn sich etwas
+  /// geändert hat.
+  Future<void> _frageNachAenderungen(HttpClient client, int lauf) async {
+    while (!_halt && lauf == _lauf && !beendet.isCompleted) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (_halt || lauf != _lauf) break;
+      try {
+        final antwort = await (await client.getUrl(_api('status'))).close();
+        final status = jsonDecode(await utf8.decodeStream(antwort)) as Map;
+        final a = status['aenderung'];
+        if (a is Map && (a['id'] as int) != _letzteAenderung) {
+          _letzteAenderung = a['id'] as int;
+          if (a['basis'] != nummer) {
+            await meldeStand({'id': a['id'], 'ergebnis': 'veraltet'});
+            continue;
+          }
+          final vorher = jsonEncode(_stand());
+          _engine.auswerten(
+            'globalThis.__e.uebernimm(${jsonEncode(a['entwurf'])});',
+          );
+          if (jsonEncode(_stand()) != vorher) nummer++;
+          await meldeStand({'id': a['id'], 'ergebnis': 'uebernommen'});
+        }
+      } on SocketException {
+        break; // Der Server ist aus: Der Editor ist zu Ende.
+      }
+    }
+    client.close(force: true);
   }
 }
 
@@ -136,26 +249,29 @@ void main() {
     werkzeuge = LogikWerkzeuge(webOrdner: Directory('web'), browser: seite);
   });
 
-  tearDown(() => temp.deleteSync(recursive: true));
+  tearDown(() {
+    seite.halte();
+    temp.deleteSync(recursive: true);
+  });
 
   Future<Antwort> rufe(
     Werkzeug w,
     Map<String, Object?> argumente, {
     bool ohneZugang = false,
-    Future<void>? abbruch,
   }) => w.aufruf(
     Werkzeugaufruf(
       argumente: argumente,
       profil: 'moodle',
       appAdresse: null,
       appZugang: ohneZugang ? null : _Zugang(p.join(arbeit, 'plugin-elektro')),
-      abbruch: abbruch,
     ),
   );
 
   test('die Werkzeuge heißen elektro_logik_… und beschreiben sich', () {
     expect(werkzeuge.alle.map((w) => w.name), [
       'elektro_logik_editor',
+      'elektro_logik_editor_lesen',
+      'elektro_logik_editor_aendern',
       'elektro_logik_pruefen',
       'elektro_logik_bewerten',
       'elektro_logik_frage',
@@ -183,6 +299,34 @@ void main() {
       expect(a.fehler, isFalse);
       expect(a.text, contains('in Ordnung'));
       expect(a.text, contains('elektro_logik_frage'));
+    });
+
+    test('Anforderungen ohne betrifft sind ein Hinweis, kein Fehler', () async {
+      final j = _aufgabe('muehle-band');
+      final anf = (j['anforderungen'] as List).cast<Map<String, Object?>>();
+      anf[2].remove('betrifft');
+      final a = await rufe(werkzeuge.pruefen, {'aufgabe': j});
+      expect(a.fehler, isFalse);
+      expect(a.text, contains('in Ordnung'));
+      expect(
+        a.text,
+        contains('Hinweis: Anforderungen ohne „betrifft“: muehle_ein.'),
+      );
+    });
+
+    test('eine Aufgabe mit betrifft hat keinen Hinweis', () async {
+      final a = await rufe(werkzeuge.pruefen, {
+        'aufgabe': _aufgabe('muehle-band'),
+      });
+      expect(a.text, isNot(contains('Hinweis:')));
+    });
+
+    test('betrifft mit einem unbekannten Eingang wird gemeldet', () async {
+      final j = _aufgabe('muehle-band');
+      ((j['anforderungen'] as List).first as Map)['betrifft'] = ['S9'];
+      final a = await rufe(werkzeuge.pruefen, {'aufgabe': j});
+      expect(a.text, contains('betrifft'));
+      expect(a.text, contains('S9'));
     });
 
     test('Meldungen kommen in Worten', () async {
@@ -221,6 +365,19 @@ void main() {
       expect(a.text, contains('✗'));
       expect(a.text, contains('0. '));
     });
+
+    test(
+      'ein einzelner Fehler wird mit Korrektur und Punkten gemeldet',
+      () async {
+        final a = await rufe(werkzeuge.bewerten, {
+          'aufgabe': _aufgabe('muehle-band'),
+          'schaltung': _loesung('muehle-band', 'fehler_negation_fehlt'),
+        });
+        expect(a.fehler, isFalse);
+        expect(a.text, contains('Vermutlich ein einzelner Fehler:'));
+        expect(a.text, contains('zählt trotzdem'));
+      },
+    );
 
     test('eine Schaltung, die nicht passt, wird gemeldet', () async {
       final a = await rufe(werkzeuge.bewerten, {
@@ -315,11 +472,14 @@ void main() {
       expect(a.text, isNot(contains('fragen_version_importieren')));
       final datei = a.text.split('\n')[1];
       expect(datei, endsWith('.xml'));
+      // Relativ zum Arbeitsordner: ein absoluter Pfad trüge den Benutzernamen.
+      expect(p.isRelative(datei), isTrue, reason: datei);
+      final wurzel = Directory(arbeit).resolveSymbolicLinksSync();
+      expect(a.text, isNot(contains(wurzel)));
       expect(
-        p.isWithin(Directory(arbeit).resolveSymbolicLinksSync(), datei),
-        isTrue,
+        File(p.join(wurzel, datei)).readAsStringSync(),
+        contains('2026101500'),
       );
-      expect(File(datei).readAsStringSync(), contains('2026101500'));
 
       final gelesen = await rufe(werkzeuge.lesen, {'datei': datei});
       expect(_ausAntwort(gelesen), _norm(aufgabe));
@@ -399,9 +559,30 @@ void main() {
         {'id': 'Q2', 'name': 'M2', 'text': 'Zuführband'},
       ];
 
+    /// Öffnet den Editor; die Seite tut, was `seite.aenderung` sagt, und
+    /// drückt dann „Fertig“. Gibt zurück, was das Lesen danach liefert.
+    Future<Antwort> bauen(Map<String, Object?> argumente) async {
+      final geoeffnet = await rufe(werkzeuge.editor, argumente);
+      expect(geoeffnet.fehler, isFalse, reason: geoeffnet.text);
+      await seite.beendet.future.timeout(const Duration(seconds: 10));
+      return rufe(werkzeuge.editorLesen, {});
+    }
+
+    test('der Aufruf kehrt sofort zurück, der Editor bleibt offen', () async {
+      seite.offenLassen = true;
+      final a = await rufe(werkzeuge.editor, {'aufgabe': quelle()});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('geöffnet'));
+      expect(a.text, contains('elektro_logik_editor_lesen'));
+      expect(a.text, contains('elektro_logik_editor_aendern'));
+      expect(a.text, isNot(contains(_marke)));
+      await seite.geoeffnet.future;
+      expect(seite.beendet.isCompleted, isFalse);
+    });
+
     test('die Seite bekommt die Quelle; Fertig liefert die Aufgabe', () async {
       final q = quelle();
-      final a = await rufe(werkzeuge.editor, {'aufgabe': q});
+      final a = await bauen({'aufgabe': q});
       expect(seite.entwurf, q);
       final aufgabe = _ausAntwort(a);
       expect(a.text, startsWith('Die Lehrkraft hat den Editor mit „Fertig“'));
@@ -419,24 +600,44 @@ void main() {
         (q['ausgangsstellung'] as Map)['bloecke'],
       );
       expect(a.text, isNot(contains('neu durch')));
-      // Der Editor ordnet die Bausteine der Musterlösung an, die noch keine
-      // Positionen hat; was er einmal vergeben hat, bleibt bei jedem weiteren
-      // Durchgang unverändert.
-      final zweiter = _ausAntwort(
-        await rufe(werkzeuge.editor, {'aufgabe': aufgabe}),
-      );
-      expect(zweiter, aufgabe);
-      for (final b in (zweiter['musterloesung'] as Map)['bloecke'] as List) {
-        expect((b as Map)['x'], isA<num>());
-        expect(b['y'], isA<num>());
-      }
     });
+
+    test(
+      'der fertige Stand bleibt lesbar, bis ein neuer Editor geöffnet wird',
+      () async {
+        final a = await bauen({'aufgabe': quelle()});
+        final nochmal = await rufe(werkzeuge.editorLesen, {});
+        expect(_ausAntwort(nochmal), _ausAntwort(a));
+
+        seite.offenLassen = true;
+        await rufe(werkzeuge.editor, {});
+        final b = await rufe(werkzeuge.editorLesen, {});
+        expect(b.text, isNot(contains(_marke)));
+        expect(b.text, contains('noch offen'));
+      },
+    );
+
+    test(
+      'der Editor ordnet die Bausteine der Musterlösung an; was er einmal '
+      'vergeben hat, bleibt bei jedem weiteren Durchgang unverändert',
+      () async {
+        final aufgabe = _ausAntwort(await bauen({'aufgabe': quelle()}));
+        seite = _Seite(engine);
+        werkzeuge = LogikWerkzeuge(webOrdner: Directory('web'), browser: seite);
+        final zweiter = _ausAntwort(await bauen({'aufgabe': aufgabe}));
+        expect(zweiter, aufgabe);
+        for (final b in (zweiter['musterloesung'] as Map)['bloecke'] as List) {
+          expect((b as Map)['x'], isA<num>());
+          expect(b['y'], isA<num>());
+        }
+      },
+    );
 
     test(
       'geänderte Ausgänge sagen, dass die Anforderungen neu durchzusehen sind',
       () async {
         seite.aenderung = "e.setzeDefinition('Q1', {name: 'Motor'})";
-        final a = await rufe(werkzeuge.editor, {'aufgabe': quelle()});
+        final a = await bauen({'aufgabe': quelle()});
         final aufgabe = _ausAntwort(a);
         expect(a.text, contains('sieh sie neu durch'));
         expect(
@@ -475,7 +676,7 @@ void main() {
             ],
           },
         };
-        final a = await rufe(werkzeuge.editor, {'entwurf': entwurf});
+        final a = await bauen({'entwurf': entwurf});
         expect(seite.entwurf, entwurf);
         expect(a.fehler, isFalse, reason: a.text);
         expect(a.text, contains('noch keine Anforderungen'));
@@ -489,7 +690,7 @@ void main() {
     );
 
     test('ohne Angabe öffnet sich ein leerer Editor', () async {
-      final a = await rufe(werkzeuge.editor, {});
+      final a = await bauen({});
       expect(seite.entwurf, isNull);
       expect(a.fehler, isFalse);
     });
@@ -500,26 +701,301 @@ void main() {
       expect(a.text, contains('nicht beide'));
     });
 
-    test('Abbrechen in der Seite gibt keinen Stand', () async {
-      seite.aenderung = null;
-      final a = await rufe(werkzeuge.editor, {'aufgabe': quelle()});
+    test(
+      'Fertig mit einer unbrauchbaren Aufgabe lässt den Editor offen',
+      () async {
+        // Der Server lehnt ab, die Seite zeigt es der Lehrkraft, und nichts
+        // geht verloren.
+        seite.offenLassen = true;
+        await rufe(werkzeuge.editor, {});
+        await seite.geoeffnet.future;
+
+        final (status, text) = await seite.fertigVersuchen({
+          'entwurf': true,
+          'titel': 'x',
+          'gegenproben': [
+            {'name': 'ohne Schaltung'},
+          ],
+        });
+
+        expect(status, 400);
+        expect(text, contains('nicht brauchbar'));
+        final a = await rufe(werkzeuge.editorLesen, {});
+        expect(a.text, contains('noch offen'));
+      },
+    );
+  });
+
+  group('elektro_logik_editor_lesen und elektro_logik_editor_aendern', () {
+    Map<String, Object?> quelle() => _aufgabe('muehle-band')
+      ..['notiz'] = 'bleibt'
+      ..['ausgaenge'] = [
+        {'id': 'Q1', 'name': 'M1', 'text': 'Mühle', 'anlaufschutz': false},
+        {'id': 'Q2', 'name': 'M2', 'text': 'Zuführband'},
+      ];
+
+    /// Der Entwurf aus der Antwort von editor_lesen und seine Standnummer.
+    Future<Map<String, Object?>> lies() async {
+      final a = await rufe(werkzeuge.editorLesen, {});
+      expect(a.fehler, isFalse, reason: a.text);
+      final text = a.text;
+      final nummer = RegExp(r'Standnummer: (\d+)').firstMatch(text)!.group(1)!;
+      const marke = 'Entwurf (JSON):\n';
+      final entwurf = jsonDecode(
+        text.substring(text.indexOf(marke) + marke.length),
+      );
+      return {
+        'nummer': int.parse(nummer),
+        'entwurf': (entwurf as Map).cast<String, Object?>(),
+        'text': text,
+      };
+    }
+
+    Future<Map<String, Object?>> oeffneOffen([Map<String, Object?>? q]) async {
+      seite.offenLassen = true;
+      final a = await rufe(werkzeuge.editor, {'aufgabe': q ?? quelle()});
+      expect(a.fehler, isFalse, reason: a.text);
+      await seite.geoeffnet.future;
+      return lies();
+    }
+
+    Future<Antwort> aendere(Map<String, Object?> entwurf, int nummer) => rufe(
+      werkzeuge.editorAendern,
+      {'entwurf': entwurf, 'standnummer': nummer},
+    );
+
+    test('ohne Editor sagen beide, was zu tun ist', () async {
+      final l = await rufe(werkzeuge.editorLesen, {});
+      expect(l.fehler, isTrue);
+      expect(l.text, contains('elektro_logik_editor'));
+      final a = await aendere({}, 0);
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('kein Editor offen'));
+    });
+
+    test(
+      'Lesen zeigt den offenen Stand samt Änderungen der Lehrkraft',
+      () async {
+        final erst = await oeffneOffen();
+        expect(erst['nummer'], 0);
+        expect(erst['text'], contains('noch offen'));
+        expect(erst['text'], contains('Fertig – an die KI geben'));
+        expect(erst['text'], isNot(contains(_marke)));
+        final entwurf = erst['entwurf']! as Map<String, Object?>;
+        expect(entwurf['entwurf'], isTrue);
+        expect(entwurf['notiz'], 'bleibt');
+        expect(
+          (entwurf['ausgaenge'] as List).first,
+          containsPair('anlaufschutz', false),
+          reason: 'was der Editor nicht kennt, kommt aus der Eingabe dazu',
+        );
+
+        await seite.lehrkraftAendert("e.titel = 'Von der Lehrkraft'");
+
+        final jetzt = await lies();
+        expect(jetzt['nummer'], 1);
+        expect((jetzt['entwurf']! as Map)['titel'], 'Von der Lehrkraft');
+      },
+    );
+
+    test('eine Änderung der KI ist im Editor, mit neuer Standnummer und einem Schritt zurück', () async {
+      final erst = await oeffneOffen();
+      final entwurf = erst['entwurf']! as Map<String, Object?>;
+      final muster = entwurf['musterloesung']! as Map;
+      final vorher = (muster['bloecke'] as List).length;
+      final neu = {
+        ...entwurf,
+        'titel': 'Mit zweiter Leuchte',
+        'musterloesung': {
+          ...muster.cast<String, Object?>(),
+          'bloecke': [
+            ...(muster['bloecke'] as List),
+            // Ohne Position: Der Editor sucht eine freie Stelle.
+            {
+              'id': 'B900',
+              'typ': 'NOT',
+              'ein': ['E1'],
+            },
+          ],
+        },
+      };
+
+      final a = await aendere(neu, 0);
+
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Neue Standnummer: 1'));
+      expect(a.text, contains('Strg+Z'));
+      final nach = await lies();
+      expect(nach['nummer'], 1);
+      final nachMuster = (nach['entwurf']! as Map)['musterloesung'] as Map;
+      expect((nach['entwurf']! as Map)['titel'], 'Mit zweiter Leuchte');
+      final bloecke = (nachMuster['bloecke'] as List).cast<Map>();
+      expect(bloecke, hasLength(vorher + 1));
+      final b900 = bloecke.firstWhere((b) => b['id'] == 'B900');
+      expect(b900['x'], isA<num>());
+      expect(b900['y'], isA<num>());
+      // Kein anderer Baustein hat sich bewegt, und der neue liegt auf keinem.
+      for (final b in bloecke) {
+        if (b['id'] == 'B900') continue;
+        final alt = (muster['bloecke'] as List).cast<Map>().firstWhere(
+          (x) => x['id'] == b['id'],
+        );
+        expect([b['x'], b['y']], [alt['x'], alt['y']], reason: '${b['id']}');
+        expect(
+          b['x'] == b900['x'] && b['y'] == b900['y'],
+          isFalse,
+          reason: 'B900 liegt auf ${b['id']}',
+        );
+      }
+
+      // Ein Rückgängig-Schritt macht den neuen Baustein weg.
+      final zurueck = seite._js(
+        'var m = e.seiten.finde("muster").modell; '
+        'var n = m.bloecke.length; m.rueckgaengig(); '
+        'return JSON.stringify([n, m.bloecke.length]);',
+      );
+      expect(jsonDecode(zurueck), [vorher + 1, vorher]);
+    });
+
+    test(
+      'auf veraltetem Stand wird abgewiesen, die Arbeit der Lehrkraft bleibt',
+      () async {
+        final erst = await oeffneOffen();
+        await seite.lehrkraftAendert("e.titel = 'Lehrkraft zuerst'");
+
+        final a = await aendere({
+          ...(erst['entwurf']! as Map<String, Object?>),
+          'titel': 'KI',
+        }, 0);
+
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('Abgewiesen'));
+        expect(a.text, contains('elektro_logik_editor_lesen'));
+        expect(a.text, contains('jetzt 1'));
+        final jetzt = await lies();
+        expect((jetzt['entwurf']! as Map)['titel'], 'Lehrkraft zuerst');
+      },
+    );
+
+    test(
+      'nach der Änderung ändert die KI auf der neuen Nummer weiter',
+      () async {
+        final erst = await oeffneOffen();
+        final entwurf = erst['entwurf']! as Map<String, Object?>;
+        await aendere({...entwurf, 'titel': 'Eins'}, 0);
+
+        final falsch = await aendere({...entwurf, 'titel': 'Zwei'}, 0);
+        expect(falsch.fehler, isTrue);
+        final richtig = await aendere({...entwurf, 'titel': 'Zwei'}, 1);
+        expect(richtig.fehler, isFalse, reason: richtig.text);
+        expect(richtig.text, contains('Standnummer: 2'));
+      },
+    );
+
+    test('ändert die KI nichts, bleibt die Nummer', () async {
+      final erst = await oeffneOffen();
+
+      final a = await aendere(erst['entwurf']! as Map<String, Object?>, 0);
+
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Standnummer: 0'));
+    });
+
+    test(
+      'Felder, die der Editor nicht bearbeitet, wirken bis ins Ergebnis',
+      () async {
+        final erst = await oeffneOffen();
+        final entwurf = erst['entwurf']! as Map<String, Object?>;
+        await aendere({...entwurf, 'notiz': 'neu', 'anforderungen': []}, 0);
+
+        await seite.fertigDruecken();
+
+        final fertig = _ausAntwort(await rufe(werkzeuge.editorLesen, {}));
+        expect(fertig['notiz'], 'neu');
+        expect(fertig['anforderungen'], isEmpty);
+      },
+    );
+
+    test(
+      'nach Fertig liefert Lesen den fertigen Stand und Ändern wird abgewiesen',
+      () async {
+        final erst = await oeffneOffen();
+        await seite.lehrkraftAendert(
+          "e.setzeDefinition('Q1', {name: 'Motor'})",
+        );
+        await seite.fertigDruecken();
+
+        final a = await rufe(werkzeuge.editorLesen, {});
+        expect(a.text, startsWith('Die Lehrkraft hat den Editor mit „Fertig“'));
+        expect(a.text, contains('sieh sie neu durch'));
+        expect(
+          (_ausAntwort(a)['ausgaenge'] as List).first,
+          containsPair('name', 'Motor'),
+        );
+
+        final b = await aendere(erst['entwurf']! as Map<String, Object?>, 1);
+        expect(b.fehler, isTrue);
+        expect(b.text, contains('„Fertig“'));
+        expect(b.text, contains('elektro_logik_editor_lesen'));
+      },
+    );
+
+    test('nach Abbrechen sagt Lesen, dass es keinen Stand gibt', () async {
+      final erst = await oeffneOffen();
+      await seite.abbrechenDruecken();
+
+      final a = await rufe(werkzeuge.editorLesen, {});
       expect(a.fehler, isFalse);
       expect(a.text, contains('Abbrechen'));
       expect(a.text, isNot(contains(_marke)));
+
+      final b = await aendere(erst['entwurf']! as Map<String, Object?>, 0);
+      expect(b.fehler, isTrue);
+      expect(b.text, contains('Abbrechen'));
+      expect(b.text, contains('elektro_logik_editor'));
     });
 
-    test('ein Abbruch durch die KI beendet den Aufruf ohne Stand', () async {
-      seite.offenLassen = true;
-      final abbruch = Completer<void>();
-      final antwort = rufe(werkzeuge.editor, {
-        'aufgabe': quelle(),
-      }, abbruch: abbruch.future);
+    test('ein neuer Editor beendet den alten ohne Stand', () async {
+      await oeffneOffen();
+      await rufe(werkzeuge.editor, {
+        'entwurf': {'titel': 'Zweiter'},
+      });
       await seite.geoeffnet.future;
-      abbruch.complete();
-      final a = await antwort.timeout(const Duration(seconds: 10));
-      expect(a.fehler, isFalse);
-      expect(a.text, contains('abgebrochen'));
-      expect(a.text, isNot(contains(_marke)));
+
+      final jetzt = await lies();
+
+      expect((jetzt['entwurf']! as Map)['titel'], 'Zweiter');
+      expect(jetzt['nummer'], 0);
+    });
+
+    test(
+      'ohne Meldung der Seite gilt der geöffnete Entwurf, mit Hinweis',
+      () async {
+        // Der Browser ist gestartet, die Seite hat sich noch nicht gemeldet.
+        seite.hinhalten = true;
+        await rufe(werkzeuge.editor, {
+          'entwurf': {'titel': 'Eben'},
+        });
+
+        final a = await rufe(werkzeuge.editorLesen, {});
+
+        expect(a.fehler, isFalse);
+        expect(a.text, contains('noch nicht gemeldet'));
+        expect(a.text, contains('Eben'));
+      },
+    );
+
+    test('die Beschreibungen führen die KI durch den Ablauf', () {
+      expect(
+        werkzeuge.editor.beschreibung,
+        contains('elektro_logik_editor_lesen'),
+      );
+      expect(
+        werkzeuge.editor.beschreibung,
+        contains('Fertig – an die KI geben'),
+      );
+      expect(werkzeuge.editorLesen.beschreibung, contains('Fertig'));
+      expect(werkzeuge.editorAendern.beschreibung, contains('Standnummer'));
     });
   });
 }

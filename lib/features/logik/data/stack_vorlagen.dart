@@ -29,7 +29,14 @@ const startFehler = r'''
 /// Start des Editors im Fragetext: Stil einbauen, `AUFGABE` setzen und den
 /// Editor entweder in der Frage (an die Eingaben gebunden) oder als
 /// eigenständige Seite starten. Eigenständig heißt: kein `divid`. Platzhalter:
-/// CSS, AUFGABE, DIAGNOSE, DATEINAME, STARTFEHLER.
+/// CSS, AUFGABE, DIAGNOSE, DATEINAME, KENNUNG, SCHLUESSEL, STARTFEHLER.
+///
+/// In der Frage bewertet der Editor selbst: Bei jeder Änderung schreibt
+/// `schreibe` Zahlenliste (ans1), Schaltung (ans2) und die zugehörige
+/// Auswertung (ans3) im selben Zug, nie die Schaltung ohne neue Auswertung.
+/// Die Korrektursuche kann bei großen Aufgaben in Stücken weiterlaufen und
+/// schreibt jedes bessere Zwischenergebnis sofort; bis sie fertig ist, trägt
+/// die Auswertung den Vermerk „offen“, und Maxima vergibt keine Punkte.
 const editorStart = r'''
 
   var stil = document.createElement('style');
@@ -38,6 +45,8 @@ const editorStart = r'''
   var AUFGABE = @@AUFGABE@@;
   var DIAGNOSE = @@DIAGNOSE@@;
   var DATEINAME = @@DATEINAME@@;
+  var FRAGE_NR = @@KENNUNG@@;
+  var FRAGE_ZAHL = @@SCHLUESSEL@@;
   var LogoEditor = window.LogoEditor;
 
   // Die eigene Quelle für den Download: der Text dieser Funktion; fehlt er, der Text des Skripts (currentScript).
@@ -97,13 +106,14 @@ const editorStart = r'''
   }
   // Der Umweg über Promise.resolve().then fängt auch eine Ausnahme beim Aufruf von request_access_to_input ab.
   Promise.resolve().then(function () {
-    return Promise.all([stack_js.request_access_to_input(ans1Ref, true), stack_js.request_access_to_input(ans2Ref, true)]);
+    return Promise.all([stack_js.request_access_to_input(ans1Ref, true), stack_js.request_access_to_input(ans2Ref, true), stack_js.request_access_to_input(ans3Ref, true)]);
   }).then(function (ids) {
     var e1 = document.getElementById(ids[0]);
     var e2 = document.getElementById(ids[1]);
+    var e3 = document.getElementById(ids[2]);
     // STACK sperrt die Felder nach der Abgabe: dann Lesemodus
     var gesperrt = function (e) { return !!(e.readOnly || e.disabled || e.hasAttribute('readonly') || e.hasAttribute('disabled')); };
-    var lesen = gesperrt(e1) || gesperrt(e2);
+    var lesen = gesperrt(e1) || gesperrt(e2) || gesperrt(e3);
     var editor = null, download = 'kein Versuch';
     var attr = function (e) { return (e.hasAttribute('readonly') ? 'readonly' : '') + (e.hasAttribute('disabled') ? ' disabled' : '') || 'keins'; };
     var zeigeDiag = function () {
@@ -112,15 +122,28 @@ const editorStart = r'''
         + ', attr=' + attr(e1) + '/' + attr(e2) + ', Modus=' + (editor && editor.nurLesen() ? 'lesen' : 'bearbeiten') + ' (beim Start ' + (lesen ? 'lesen' : 'bearbeiten') + ')'
         + ', Quelle=' + quelleArt + (quelle ? ' (' + quelle.length + ' Zeichen)' : '') + ', Download=' + download;
     };
+    var auswerter = window.LogoPruef.auswerter(AUFGABE, FRAGE_NR, FRAGE_ZAHL);
     var schreibe = function (ed) {
-      if (ed.nurLesen()) return;          // abgegeben: nichts mehr in ans1/ans2 schreiben
-      e1.value = ed.antwort();
-      e2.value = JSON.stringify(ed.schaltung());
-      e1.dispatchEvent(new Event('change'));
-      e2.dispatchEvent(new Event('change'));
+      if (ed.nurLesen()) return;          // abgegeben: nichts mehr in ans1/ans2/ans3 schreiben
+      var schaltung = ed.schaltung();
+      try {
+        // Schaltung und Auswertung gehen immer zusammen ins Antwortfeld: Wer jetzt abgibt, hat zu seiner Schaltung eine passende Auswertung.
+        auswerter.aendere(schaltung, function (antwort, auswertung, offen) {
+          e1.value = antwort;
+          e2.value = JSON.stringify(schaltung);
+          e3.value = auswertung;
+          e1.dispatchEvent(new Event('change'));
+          e2.dispatchEvent(new Event('change'));
+          e3.dispatchEvent(new Event('change'));
+          if (ed.auswertungLaeuft) ed.auswertungLaeuft(offen);
+        });
+      } catch (fehler) {
+        if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+      }
     };
     var o2 = exportOptionen();
     o2.nurLesen = lesen;
+    o2.warnleisten = true;
     if (e2.value) {
       try {
         var d = JSON.parse(e2.value);
@@ -133,13 +156,14 @@ const editorStart = r'''
     if (!lesen) schreibe(editor);
     // Sperrt STACK die Felder erst später (Abgabe ohne Neuladen), wechselt der Editor dann in den Lesemodus.
     var pruefeSperre = function () {
-      if (!editor.nurLesen() && (gesperrt(e1) || gesperrt(e2))) editor.sperre();
+      if (!editor.nurLesen() && (gesperrt(e1) || gesperrt(e2) || gesperrt(e3))) editor.sperre();
       zeigeDiag();
     };
     if (window.MutationObserver) {
       var beobachter = new MutationObserver(pruefeSperre);
       beobachter.observe(e1, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
       beobachter.observe(e2, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
+      beobachter.observe(e3, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
     }
     if (DIAGNOSE) window.setInterval(pruefeSperre, 1000);
     zeigeDiag();

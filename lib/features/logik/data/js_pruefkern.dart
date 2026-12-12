@@ -115,6 +115,31 @@ class JsPruefkern implements Pruefkern {
     );
   }
 
+  @override
+  ({String antwort, String auswertung}) auswertung(
+    Logikaufgabe aufgabe,
+    Schaltung schaltung, {
+    required int kennung,
+    required int schluessel,
+  }) {
+    final antwort = _rufe('auswertung', [
+      aufgabe.alsJson(),
+      schaltung.alsJson(),
+      kennung,
+      schluessel,
+    ]);
+    _wirfFehlerDesKerns(antwort);
+    if (antwort is! Map ||
+        antwort['antwort'] is! String ||
+        antwort['auswertung'] is! String) {
+      throw const PruefkernFehler('Der Prüfkern lieferte keine Auswertung.');
+    }
+    return (
+      antwort: antwort['antwort'] as String,
+      auswertung: antwort['auswertung'] as String,
+    );
+  }
+
   /// Der Kern meldet erwartbare Fehler (ungültiger Ausdruck, ungültige
   /// Schaltung) als `{fehler: text}`; sie gehören in die Meldung an die
   /// Lehrkraft, nicht in eine Panne des Kerns.

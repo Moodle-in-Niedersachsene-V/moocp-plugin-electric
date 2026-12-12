@@ -9,14 +9,15 @@
  * aufgabe = [art, nAus, anf]             (erzeugt von maxima_uebersetzung.dart)
  *   art      Liste je Eingang: 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
  *   nAus     Anzahl Ausgänge der Aufgabe
- *   anf      Liste [typ, f, punkte, voraus]
+ *   anf      Liste [typ, f, punkte, voraus, betrifft]
  *              typ    1 = immer, 2 = erreichbar
  *              f      lambda([betV, ausV, betN, ausN], …) -> true/false
  *                     betV/betN: betätigt (Schalter: eingeschaltet) vor/nach dem Schritt je Eingang (0/1)
  *                     ausV/ausN: Ausgänge vor/nach dem Schritt in Aufgabenreihenfolge
- *              punkte ganze Zahl, voraus Liste von Indizes in anf
+ *              punkte ganze Zahl, voraus Liste von Indizes in anf,
+ *              betrifft Liste der Eingänge (ab 1), deren Wirkung die Anforderung prüft
  *
- * antwort = [bl, aus]                    (erzeugt vom Editor)
+ * antwort = [bl, aus] oder [bl, aus, hinweis]   (erzeugt vom Editor)
  *   bl   Liste der Bausteine [typ, q1, …, qK, neg] in Auswertereihenfolge
  *        typ: 1 AND, 2 NAND, 3 OR, 4 NOR, 5 XOR, 6 NOT, 7 RS [S,R], 8 Q
  *        K = Eingangszahl des Typs (4,4,4,4,2,1,2,1)
@@ -34,6 +35,9 @@
  *   start  = Eingänge (Schalter), die beim Einschalten auf „Ein“ stehen, im Gegenbeispiel
  *   ablauf = [[eingang, 1=betätigen/0=loslassen], …] bis zum Fehler; ohne Fehler start = ablauf = [].
  *   zustaende = Zahl der untersuchten Zustände.
+ *   Mit einem wirksamen Hinweis (siehe unten) ein vierter Eintrag
+ *   [hinweis, ort, gilt, dank, punkteOhne]: der Hinweis, der Fehlerort (Eingänge ab 1), je Anforderung
+ *   0/1 „gilt mit Korrektur als Voraussetzung“ und „zählt nur dank der Korrektur“, die Punkte ohne Korrektur.
  *
  * Modell:
  *   Zustand  = betätigte Eingänge + Ausgang jedes Bausteins.
@@ -43,6 +47,19 @@
  *              mit Eingang 1 als niedrigstem Bit); Bausteine 0, eingeschwungen.
  *              „immer“-Anforderungen gelten auch für das Einschalten selbst,
  *              mit vorher = alle Ausgänge 0, Eingänge wie im Startzustand.
+ *   Hinweis  = [art, j, k, v], eine Ein-Schritt-Korrektur der abgegebenen Schaltung (j = Baustein ab 1):
+ *              art 1 Negation umschalten (k = Bit der Negationsmaske, v = 0), art 2 Bausteintyp tauschen
+ *              (k = 0, v = neuer Typ 1..5, beim RS v = 7: S und R tauschen), art 3 Eingang umverbinden
+ *              (k = Pin, v = neue Quelle). lk_bewerte prüft, dass er zulässig ist, und rechnet mit der
+ *              korrigierten Schaltung nach. Eine Anforderung ist „frei“, wenn sie Eingänge betrifft und keiner davon im
+ *              Fehlerort liegt (Eingangskegel des geänderten Anschlusses vor und nach der Korrektur). Die Korrektur
+ *              bringt nur einer freien Anforderung Punkte: Sie und jede Voraussetzung in ihrer Hülle müssen in der
+ *              korrigierten Schaltung erfüllt sein, die Voraussetzungen dazu frei oder schon vorher erfüllt (alles an
+ *              derselben Schaltung, damit eine Korrektur, in der nichts mehr läuft, keine leeren Sicherheitspunkte
+ *              bringt). Was ohne Korrektur zählte, zählt weiter. Ein unzulässiger oder wirkungsloser Hinweis wird
+ *              verworfen, die Punkte werden
+ *              nie weniger. Eine Korrektur mit leerem Fehlerort ist unzulässig und wird verworfen. lk_suche findet den besten Hinweis (ohne die Abkürzungen des JS-Kerns, die das
+ *              Ergebnis nicht ändern; sie ist für Tests da, im Browser sucht logo-pruef.js).
  *   Suche    = Breitensuche über alle Startzustände, deshalb ist jedes
  *              Gegenbeispiel ein kürzester Ablauf. Beim ersten Schwingen endet
  *              sie; die Schaltung bekommt dann keine Punkte.
@@ -182,7 +199,7 @@ lk_huelle(k, anf) := block([h: [], offen: anf[k][4], v],
 /* Angerechnet: erfüllt, und jede Anforderung in der Hülle der Voraussetzungen ist erfüllt. */
 lk_ang(k, erfl, anf) := erfl[k] = 1 and every(lambda([v], erfl[v] = 1), lk_huelle(k, anf));
 
-lk_bewerte(aufgabe, antwort) := block(
+lk_bewerte_ohne(aufgabe, antwort) := block(
   [art, oe, nAus, anf, bl, aus, n, m, na, gen, vb, ve, wurzeln, p0, w0, sl0, aus0,
    verl, gef, instab, ebene, naechste, p, w, sl, ausV, p2, r, sl2, ausN, anzahl, weg,
    schwingt, erfl, erg, punkte],
@@ -261,3 +278,139 @@ lk_bewerte(aufgabe, antwort) := block(
     k, 1, na),
   punkte: apply("+", cons(0, makelist(e[2], e, erg))),
   [punkte, cons(if schwingt then [0, 0, instab[1], instab[2]] else [1, 0, [], []], erg), anzahl]);
+
+/* ---------------------------------------------------------------------
+   Hinweis: Ein-Schritt-Korrektur (Gegenstück zu anwende in logo-pruef.js)
+   --------------------------------------------------------------------- */
+
+/* Bit k der Maske umschalten. */
+lk_bit_um(neg, k) := if mod(floor(neg / 2^k), 2) = 1 then neg - 2^k else neg + 2^k;
+
+/*
+ * Wendet den Hinweis h auf die abgegebenen Bausteine bl an (n = Zahl der Eingänge). Ergebnis false, wenn h
+ * keine zulässige Korrektur ist, sonst [bl2, quellenVor, quellenNach]: die korrigierte Liste und die
+ * Quellen des geänderten Anschlusses vor und nach der Korrektur (Anfang des Eingangskegels).
+ */
+lk_anwende(n, bl, h) := block([art, j, k, v, m, b, t, k0, neg, bn, qv, qn, k2, n0, n1, aus1],
+  if not (listp(h) and length(h) = 4 and every(integerp, h)) then return(false),
+  [art, j, k, v]: h, m: length(bl),
+  if j < 1 or j > m then return(false),
+  b: bl[j], t: b[1], k0: lk_ne[t], neg: b[k0 + 2],
+  if art = 1 then (
+    if v # 0 or k < 0 or k > k0 then return(false),
+    bn: copylist(b), bn[k0 + 2]: lk_bit_um(neg, k),
+    qv: if k < k0 then [b[k + 2]] else [j], qn: qv)
+  elseif art = 2 then (
+    if k # 0 then return(false),
+    if t = 7 then (
+      if v # 7 then return(false),
+      n0: mod(neg, 2), n1: mod(floor(neg / 2), 2),
+      bn: [7, b[3], b[2], neg + n0 - n1])
+    elseif t >= 1 and t <= 5 and v >= 1 and v <= 5 and v # t then (
+      k2: lk_ne[v], aus1: mod(floor(neg / 2^k0), 2),
+      if k2 = k0 then (bn: copylist(b), bn[1]: v)
+      elseif k2 < k0 then (
+        if b[4] # 0 or b[5] # 0 or mod(floor(neg / 4), 4) # 0 then return(false),
+        bn: [v, b[2], b[3], mod(neg, 4) + aus1 * 2^k2])
+      else bn: [v, b[2], b[3], 0, 0, mod(neg, 4) + aus1 * 2^k2])
+    else return(false),
+    qv: [j], qn: [j])
+  elseif art = 3 then (
+    if k < 1 or k > k0 or v < -n or v > m or v = b[k + 1] then return(false),
+    bn: copylist(b), bn[k + 1]: v,
+    qv: [b[k + 1]], qn: [v])
+  else return(false),
+  [makelist(if i = j then bn else bl[i], i, 1, m), qv, qn]);
+
+/* Eingangskegel: die Eingänge (ab 1, aufsteigend), deren Signalweg zu einer der Quellen qs läuft. */
+lk_kegel(bl, qs) := block([e: [], gesehen: [], offen: [], j, b],
+  for q in qs do (
+    if q < 0 then (if not member(-q, e) then e: cons(-q, e))
+    elseif q > 0 and not member(q, gesehen) then (gesehen: cons(q, gesehen), offen: cons(q, offen))),
+  while offen # [] do (
+    j: first(offen), offen: rest(offen), b: bl[j],
+    for k: 2 thru 1 + lk_ne[b[1]] do (
+      if b[k] < 0 then (if not member(-b[k], e) then e: cons(-b[k], e))
+      elseif b[k] > 0 and not member(b[k], gesehen) then (gesehen: cons(b[k], gesehen), offen: cons(b[k], offen)))),
+  sort(e));
+
+/* Fehlerort einer Korrektur (Ergebnis von lk_anwende): Eingänge im Kegel des Anschlusses vor und nach der Korrektur. */
+lk_ort(bl, korr) := listify(union(setify(lk_kegel(bl, korr[2])), setify(lk_kegel(korr[1], korr[3]))));
+
+/*
+ * Ergebnis mit Korrektur (Gegenstück zu mitKorrektur in logo-pruef.js, dort die Regel): r0 = Ergebnis der
+ * abgegebenen, rk = Ergebnis der korrigierten Schaltung (beide stabil), h der Hinweis, ort der Fehlerort.
+ * false, wenn die Korrektur keine Punkte bringt.
+ */
+lk_korrektur(anf, r0, rk, h, ort) := block([na: length(anf), erflS, erflK, frei, gilt, angS, ang, pk],
+  erflS: makelist(r0[2][k + 1][1], k, 1, na), erflK: makelist(rk[2][k + 1][1], k, 1, na),
+  frei: makelist(anf[k][5] # [] and every(lambda([i], not member(i, ort)), anf[k][5]), k, 1, na),
+  gilt: makelist(if erflK[k] = 1 and (erflS[k] = 1 or frei[k]) then 1 else 0, k, 1, na),
+  angS: makelist(lk_ang(k, erflS, anf), k, 1, na),
+  ang: makelist(
+    angS[k] or (frei[k] and gilt[k] = 1 and every(lambda([v], gilt[v] = 1), lk_huelle(k, anf))), k, 1, na),
+  pk: apply("+", cons(0, makelist(if ang[k] then anf[k][3] else 0, k, 1, na))),
+  if pk <= r0[1] then false
+  else [pk,
+   cons(r0[2][1], makelist([erflS[k], if ang[k] then anf[k][3] else 0, r0[2][k + 1][3], r0[2][k + 1][4]], k, 1, na)),
+   r0[3],
+   [h, ort, gilt, makelist(if ang[k] and not angS[k] then 1 else 0, k, 1, na), r0[1]]]);
+
+/* Höchstpunkte der Aufgabe. */
+lk_hoechst_von(anf) := apply("+", cons(0, makelist(a[3], a, anf)));
+
+/* Bewertung mit Hinweis: r0 = Ergebnis der abgegebenen Schaltung (siehe Kopf der Datei). */
+lk_mit_hinweis(aufgabe, bl, aus, h, r0) := block([korr, rk, ort, r],
+  if r0[2][1][1] = 0 or r0[1] >= lk_hoechst_von(aufgabe[3]) then return(r0),
+  korr: lk_anwende(length(aufgabe[1]), bl, h),
+  if korr = false then return(r0),
+  rk: lk_bewerte_ohne(aufgabe, [korr[1], aus]),
+  if rk = false or rk[2][1][1] = 0 then return(r0),
+  ort: lk_ort(bl, korr),
+  if ort = [] then return(r0),
+  r: lk_korrektur(aufgabe[3], r0, rk, h, ort),
+  if r = false then r0 else r);
+
+/* Die Bewertung: antwort = [bl, aus] oder [bl, aus, hinweis]; Ergebnis siehe Kopf der Datei. */
+lk_bewerte(aufgabe, antwort) := block([r0],
+  if not (listp(antwort) and (length(antwort) = 2 or length(antwort) = 3)) then return(false),
+  r0: lk_bewerte_ohne(aufgabe, [antwort[1], antwort[2]]),
+  if r0 = false or length(antwort) = 2 then r0
+  else lk_mit_hinweis(aufgabe, antwort[1], antwort[2], antwort[3], r0));
+
+/* Alle Hinweise in fester Reihenfolge: erst Negationen, dann Typtausch, dann Verbindungen (wie alleHinweise in logo-pruef.js). */
+lk_hinweise(n, bl) := block([m: length(bl), l: [], b, t],
+  for j: 1 thru m do for bit: 0 thru lk_ne[bl[j][1]] do l: cons([1, j, bit, 0], l),
+  for j: 1 thru m do (
+    t: bl[j][1],
+    if t = 7 then l: cons([2, j, 0, 7], l)
+    elseif t <= 5 then (for v: 1 thru 5 do if v # t then l: cons([2, j, 0, v], l))),
+  for j: 1 thru m do (
+    b: bl[j],
+    for k: 1 thru lk_ne[b[1]] do for v: -n thru m do if v # b[k + 1] then l: cons([3, j, k, v], l)),
+  reverse(l));
+
+/*
+ * Die beste Ein-Schritt-Korrektur einer Antwort [bl, aus]: der Hinweis mit den meisten Punkten (bei
+ * Gleichstand der Punkte der mit dem größeren Fehlerort, dann der erste in der Reihenfolge von lk_hinweise) oder false, wenn keiner Punkte bringt. Nur
+ * Hinweise, deren Fehlerort mindestens eine bisher unerfüllte Anforderung mit betrifft freigibt, werden
+ * bewertet; das ändert das Ergebnis nicht (Punkte gewinnt nur, wer so eine Anforderung erfüllt).
+ */
+lk_suche(aufgabe, antwort) := block([art, anf, bl, aus, r0, offen, bester: false, pb, bo: 0, n, korr, ort, rk, r],
+  [art, anf]: [aufgabe[1], aufgabe[3]],
+  [bl, aus]: antwort,
+  r0: lk_bewerte_ohne(aufgabe, [bl, aus]),
+  if r0 = false or r0[2][1][1] = 0 or r0[1] >= lk_hoechst_von(anf) then return(false),
+  offen: sublist(makelist(k, k, 1, length(anf)), lambda([k], r0[2][k + 1][1] = 0 and anf[k][5] # [])),
+  if offen = [] then return(false),
+  n: length(art), pb: r0[1],
+  for h in lk_hinweise(n, bl) do (
+    korr: lk_anwende(n, bl, h),
+    if korr # false then (
+      ort: lk_ort(bl, korr),
+      if ort # [] and sublist(offen, lambda([k], every(lambda([i], not member(i, ort)), anf[k][5]))) # [] then (
+        rk: lk_bewerte_ohne(aufgabe, [korr[1], aus]),
+        if rk # false and rk[2][1][1] # 0 then (
+          r: lk_korrektur(anf, r0, rk, h, ort),
+          if r # false and (r[1] > pb or (r[1] = pb and length(ort) > bo)) then (bester: h, pb: r[1], bo: length(ort)))))),
+  bester);

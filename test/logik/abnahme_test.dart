@@ -1,0 +1,204 @@
+// Die Abnahme in Maxima (`logo-abnahme.mac`): Maxima rechnet in der STACK-Frage
+// nicht selbst, sondern prüft, dass die Auswertung im Antwortfeld zur Schaltung
+// und zur Frage gehört (derselbe Hash wie `kennzeichen` in `logo-pruef.js`), und
+// übernimmt Punkte und Rückmeldung. Mit Maxima als Prozess; ohne Maxima mit
+// Hinweis übersprungen.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:elektro/features/logik/data/web_ordner.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/kern_zugriff.dart';
+import '../support/korrektur_beispiel.dart';
+import '../support/maxima.dart';
+
+const _kennung = 4711;
+const _unbestaetigt =
+    'Die Auswertung deiner Lösung konnte nicht bestätigt werden. '
+    'Deine Lehrkraft sieht sie sich an.';
+const _offen =
+    'Deine Lösung konnte in der verfügbaren Zeit nicht vollständig '
+    'ausgewertet werden. Deine Lehrkraft bewertet sie nach.';
+
+void main() {
+  late KernZugriff kern;
+
+  setUpAll(() async {
+    kern = await KernZugriff.laden();
+    kern.ladeAufgabe('ticket', korrekturAufgabe);
+  });
+  tearDownAll(() => kern.freigeben());
+
+  /// Ruft `lk_abnahme` für jeden Fall auf: (Kennung der Frage, ans1, ans3).
+  Future<List<({int punkte, String text})>> abnahme(
+    List<({int kennung, Object? ans1, Object? ans3})> faelle,
+  ) async {
+    final web = await findeWebOrdner();
+    final datei = p
+        .join(web.path, 'logik', 'kern', 'logo-abnahme.mac')
+        .replaceAll(r'\', '/');
+    final zeilen = ['load("stringproc")\$'];
+    for (final (i, f) in faelle.indexed) {
+      // jsonEncode einer Zeichenkette ist auch ein Maxima-Zeichenkettenliteral
+      // (die Texte enthalten keinen Rückstrich und keine Anführungszeichen).
+      zeilen.add(
+        'lk_r: lk_abnahme(98765, ${f.kennung}, 4, ${jsonEncode(f.ans1)}, '
+        '${f.ans3 is String ? jsonEncode(f.ans3) : f.ans3})\$',
+      );
+      zeilen.add('printf(true, "LKABN ~d ~d~%", $i, lk_r[1])\$');
+      zeilen.add('printf(true, "LKTXT ~d ~a~%", $i, lk_r[2])\$');
+    }
+    final aus = await fuehreMaximaAus(zeilen.join('\n'), zusatz: [datei]);
+    final punkte = RegExp(
+      r'^LKABN (\d+) (\d+)\s*$',
+      multiLine: true,
+    ).allMatches(aus).map((m) => (int.parse(m[1]!), int.parse(m[2]!))).toList();
+    // Der Text kann lang sein; Maxima bricht Zeilen bei der Ausgabe nicht um,
+    // solange sie mit printf geschrieben werden.
+    final texte = RegExp(r'^LKTXT (\d+) (.*)$', multiLine: true)
+        .allMatches(aus)
+        .map((m) => (int.parse(m[1]!), m[2]!.trimRight()))
+        .toList();
+    expect(punkte, hasLength(faelle.length), reason: aus);
+    expect(texte, hasLength(faelle.length), reason: aus);
+    return [
+      for (var i = 0; i < faelle.length; i++)
+        (punkte: punkte[i].$2, text: texte[i].$2),
+    ];
+  }
+
+  test(
+    'Maxima nimmt die Auswertung des Editors an und weist alles andere ab',
+    () async {
+      final fehler = kern.auswerten('ticket', korrekturFehler);
+      final muster = kern.auswerten('ticket', korrekturMuster);
+      final offen = kern.auswerten('ticket', korrekturFehler, budgetMs: 0);
+      final a1Fehler = jsonDecode(fehler.single[0] as String);
+      final a3Fehler = fehler.single[1] as String;
+      final a1Muster = jsonDecode(muster.single[0] as String);
+      final a3Muster = muster.single[1] as String;
+      final teile = a3Fehler.split(';');
+      String mit(int i, String neu) => (teile.toList()..[i] = neu).join(';');
+      final textFehler = teile.sublist(3).join(';');
+      expect(
+        textFehler,
+        contains('Negation'),
+        reason: 'Umlaute und Text prüfen',
+      );
+
+      final faelle = <({String name, int kennung, Object? ans1, Object? ans3})>[
+        (name: 'Fehlerfall', kennung: _kennung, ans1: a1Fehler, ans3: a3Fehler),
+        (name: 'Muster', kennung: _kennung, ans1: a1Muster, ans3: a3Muster),
+        (
+          name: 'mehr Punkte',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: mit(0, '4'),
+        ),
+        (
+          name: 'anderer Text',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: '$a3Fehler x',
+        ),
+        (
+          name: 'andere Schaltung',
+          kennung: _kennung,
+          ans1: a1Muster,
+          ans3: a3Fehler,
+        ),
+        (
+          name: 'andere Frage',
+          kennung: _kennung + 1,
+          ans1: a1Fehler,
+          ans3: a3Fehler,
+        ),
+        (
+          name: 'Suche offen',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: offen.first[1],
+        ),
+        (
+          name: 'Vermerk offen entfernt',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: ((offen.first[1] as String).split(';')..[2] = '0').join(';'),
+        ),
+        (
+          name: 'Suche fertig',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: offen.last[1],
+        ),
+        (name: 'leer', kennung: _kennung, ans1: a1Fehler, ans3: ''),
+        (name: 'kein Hash', kennung: _kennung, ans1: a1Fehler, ans3: '2;;0;'),
+        (
+          name: 'zu wenige Teile',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: '2;5',
+        ),
+        (
+          name: 'keine Ziffern',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: 'kill(all);1;0;',
+        ),
+        (
+          name: 'Punkte zu groß',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: '99;1;0;',
+        ),
+        (
+          name: 'keine Zeichenkette',
+          kennung: _kennung,
+          ans1: a1Fehler,
+          ans3: 7,
+        ),
+        (name: 'ans1 keine Liste', kennung: _kennung, ans1: 5, ans3: a3Fehler),
+      ];
+      final r = await abnahme([
+        for (final f in faelle)
+          (kennung: f.kennung, ans1: f.ans1, ans3: f.ans3),
+      ]);
+      Map<String, ({int punkte, String text})> nach() => {
+        for (final (i, f) in faelle.indexed) f.name: r[i],
+      };
+      final e = nach();
+      expect(e['Fehlerfall'], (punkte: 2, text: textFehler));
+      expect(e['Muster'], (punkte: 4, text: ''));
+      expect(e['Suche fertig'], (punkte: 2, text: textFehler));
+      expect(e['Suche offen'], (punkte: 0, text: _offen));
+      for (final name in [
+        'mehr Punkte',
+        'anderer Text',
+        'andere Schaltung',
+        'andere Frage',
+        'Vermerk offen entfernt',
+        'leer',
+        'kein Hash',
+        'zu wenige Teile',
+        'keine Ziffern',
+        'Punkte zu groß',
+        'keine Zeichenkette',
+        'ans1 keine Liste',
+      ]) {
+        expect(e[name], (punkte: 0, text: _unbestaetigt), reason: name);
+      }
+    },
+    tags: 'maxima',
+    skip: maximaFehlt,
+  );
+
+  test('die Datei logo-abnahme.mac gehört zu den Quellen der Frage', () async {
+    final web = await findeWebOrdner();
+    expect(
+      File(p.join(web.path, 'logik', 'kern', 'logo-abnahme.mac')).existsSync(),
+      isTrue,
+    );
+  });
+}

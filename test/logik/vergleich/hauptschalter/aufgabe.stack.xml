@@ -2,7 +2,7 @@
 <quiz>
   <question type="stack">
     <name><text>Pumpe mit Hauptschalter</text></name>
-    <questiontext format="html"><text><![CDATA[<p>Der Hauptschalter S1 gibt die Anlage frei. Mit dem Taster S2 startet die Pumpe M1, wenn S1 eingeschaltet ist. Der Taster S3 (Öffner) stoppt sie. Wird S1 ausgeschaltet, steht die Pumpe. Weder beim Einschalten der Anlage noch beim Einschalten von S1 darf die Pumpe von selbst anlaufen.</p>[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" width="100%" height="760px"]]
+    <questiontext format="html"><text><![CDATA[<p>Der Hauptschalter S1 gibt die Anlage frei. Mit dem Taster S2 startet die Pumpe M1, wenn S1 eingeschaltet ist. Der Taster S3 (Öffner) stoppt sie. Wird S1 ausgeschaltet, steht die Pumpe. Weder beim Einschalten der Anlage noch beim Einschalten von S1 darf die Pumpe von selbst anlaufen.</p>[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" width="100%" height="760px"]]
 (function logoHaupt() {
   'use strict';
 (function (wurzel, fabrik) {
@@ -273,6 +273,15 @@
     }
     throw new Error('Unbekannter Knoten ' + baum.op);
   }
+  function ausgaengeIn(baum) {
+    const k = new Set();
+    (function lauf(b) {
+      if (!b) return;
+      if (b.v && b.v.art === 'a') k.add(b.v.k);
+      lauf(b.x); lauf(b.l); lauf(b.r);
+    })(baum);
+    return [...k].sort((x, y) => x - y);
+  }
   function aufgabeDaten(aufgabe) {
     const namen = LogoSim.namensraum(aufgabe);
     const anf = aufgabe.anforderungen || [];
@@ -288,7 +297,13 @@
         if (!index.has(v)) throw new Error(`Anforderung ${a.id}: unbekannte Voraussetzung ${v}`);
         return index.get(v);
       });
-      return { typ, f: praedikat(LogoSim.parse(a.ausdruck, namen)), punkte: a.punkte || 0, voraus };
+      const baum = LogoSim.parse(a.ausdruck, namen);
+      const betrifft = (a.betrifft || []).map((name) => {
+        const g = namen.get(name);
+        if (!g || g.art !== 'e') throw new Error(`Anforderung ${a.id}: betrifft nennt „${name}“, das ist kein Eingang der Aufgabe`);
+        return g.i;
+      });
+      return { typ, f: praedikat(baum), punkte: a.punkte || 0, voraus, betrifft: [...new Set(betrifft)].sort((x, y) => x - y), ausgaenge: ausgaengeIn(baum) };
     });
     return { art, nAus: (aufgabe.ausgaenge || []).length, anf: liste, grenze: GRENZE };
   }
@@ -325,16 +340,9 @@
     for (let i = 0; i < n; i++) if (p[i] === 1) l.push(i + 1);
     return l;
   }
-  function bewerteListe(daten, antwort) {
-    const { art, nAus, anf } = daten;
-    const grenze = daten.grenze === undefined ? GRENZE : daten.grenze;
-    if (!(Array.isArray(antwort) && antwort.length === 2)) return false;
-    const bl = antwort[0];
-    const aus = antwort[1];
-    if (!gueltig(art, nAus, bl, aus)) return false;
+  function rechner(art, bl, aus) {
     const n = art.length;
     const m = bl.length;
-    const na = anf.length;
     const typ = new Uint8Array(m);
     const kEin = new Uint8Array(m);
     const offen = new Uint8Array(m);          // lk_offen: Wert eines unbeschalteten Eingangs
@@ -420,11 +428,22 @@
       return false;
     }
     const alle = Array.from({ length: m }, (_, j) => j);
+    const sig = new Uint8Array(n);
+    const setzeSignale = (p) => { for (let i = 0; i < n; i++) sig[i] = p[i] ^ oe[i]; };
+    return { n, m, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale };
+  }
+  function bewerteOhne(daten, antwort) {
+    const { art, nAus, anf } = daten;
+    const grenze = daten.grenze === undefined ? GRENZE : daten.grenze;
+    if (!(Array.isArray(antwort) && antwort.length === 2)) return false;
+    const bl = antwort[0];
+    const aus = antwort[1];
+    if (!gueltig(art, nAus, bl, aus)) return false;
+    const na = anf.length;
+    const { n, m, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale } = rechner(art, bl, aus);
     const schalter = [];
     art.forEach((a, i) => { if (a === 2) schalter.push(i); });
     const nStart = 2 ** schalter.length;
-    const sig = new Uint8Array(n);
-    const setzeSignale = (p) => { for (let i = 0; i < n; i++) sig[i] = p[i] ^ oe[i]; };
     const wurzeln = [];
     let instab = null; // [start, ablauf]
     for (let k = 0; k < nStart && instab === null; k++) {
@@ -540,6 +559,197 @@
     let punkte = erg.reduce((s, e) => s + e[1], 0);
     return [punkte, [schwingt ? [0, 0, instab[0], instab[1] ] : [1, 0, [], [] ] ].concat(erg), anzahl];
   }
+  function anwende(n, bl, h) {
+    if (!(Array.isArray(h) && h.length === 4 && h.every(Number.isInteger))) return null;
+    const [art, j, k, v] = h;
+    const m = bl.length;
+    if (j < 1 || j > m) return null;
+    const b = bl[j - 1];
+    const t = b[0];
+    const k0 = NE[t - 1];
+    const neg = b[k0 + 1];
+    const mit = (nb) => ({ bl: bl.map((x, i) => (i === j - 1 ? nb : x)), vor: null, nach: null });
+    let r;
+    if (art === 1) {
+      if (v !== 0 || k < 0 || k > k0) return null;
+      r = mit(b.slice(0, k0 + 1).concat([neg ^ (1 << k)]));
+      r.vor = r.nach = k < k0 ? [b[k + 1] ] : [j];
+    } else if (art === 2) {
+      if (k !== 0) return null;
+      if (t === 7) {
+        if (v !== 7) return null;
+        const n0 = neg & 1;
+        const n1 = (neg >> 1) & 1;
+        r = mit([7, b[2], b[1], neg + n0 - n1]);
+      } else if (t >= 1 && t <= 5 && v >= 1 && v <= 5 && v !== t) {
+        const k2 = NE[v - 1];
+        if (k2 === k0) r = mit([v].concat(b.slice(1)));
+        else if (k2 < k0) {
+          if (b[3] !== 0 || b[4] !== 0 || ((neg >> 2) & 3) !== 0) return null;
+          r = mit([v, b[1], b[2], (neg & 3) + (((neg >> k0) & 1) << k2)]);
+        } else {
+          r = mit([v, b[1], b[2], 0, 0, (neg & 3) + (((neg >> k0) & 1) << k2)]);
+        }
+      } else return null;
+      r.vor = r.nach = [j];
+    } else if (art === 3) {
+      if (k < 1 || k > k0 || v < -n || v > m || v === b[k]) return null;
+      const nb = b.slice();
+      nb[k] = v;
+      r = mit(nb);
+      r.vor = [b[k] ];
+      r.nach = [v];
+    } else return null;
+    return r;
+  }
+  function eingangskegel(bl, quellen) {
+    const e = new Set();
+    const gesehen = new Set();
+    const offen = [];
+    const nimm = (q) => {
+      if (q < 0) e.add(-q);
+      else if (q > 0 && !gesehen.has(q)) { gesehen.add(q); offen.push(q); }
+    };
+    quellen.forEach(nimm);
+    while (offen.length) {
+      const b = bl[offen.pop() - 1];
+      for (let k = 1; k <= NE[b[0] - 1]; k++) nimm(b[k]);
+    }
+    return [...e].sort((x, y) => x - y);
+  }
+  function fehlerort(bl, k) {
+    const vor = eingangskegel(bl, k.vor);
+    const nach = eingangskegel(k.bl, k.nach);
+    return [...new Set(vor.concat(nach))].sort((x, y) => x - y);
+  }
+  function mitKorrektur(daten, r0, rk, h, ort) {
+    const anf = daten.anf;
+    const erflS = anf.map((a, k) => r0[1][k + 1][0]);
+    const erflK = anf.map((a, k) => rk[1][k + 1][0]);
+    const imOrt = new Set(ort.map((i) => i - 1));
+    const frei = anf.map((a) => a.betrifft.length > 0 && a.betrifft.every((i) => !imOrt.has(i)));
+    const gilt = anf.map((a, k) => (erflK[k] === 1 && (erflS[k] === 1 || frei[k]) ? 1 : 0));
+    const voraus = anf.map((a) => a.voraus);
+    const angS = anf.map((a, k) => angerechnet(k, erflS, anf));
+    const ang = anf.map((a, k) => angS[k] || (frei[k] && gilt[k] === 1 && huelle(k, voraus).every((v) => gilt[v] === 1)));
+    const punkte = anf.reduce((s, a, k) => s + (ang[k] ? a.punkte : 0), 0);
+    if (punkte <= r0[0]) return null;
+    const liste = [r0[1][0] ].concat(anf.map((a, k) => [erflS[k], ang[k] ? a.punkte : 0, r0[1][k + 1][2], r0[1][k + 1][3] ]));
+    return [punkte, liste, r0[2], [h, ort, gilt, anf.map((a, k) => (ang[k] && !angS[k] ? 1 : 0)), r0[0] ] ];
+  }
+  function bewerteListe(daten, antwort) {
+    if (!(Array.isArray(antwort) && (antwort.length === 2 || antwort.length === 3))) return false;
+    const r0 = bewerteOhne(daten, antwort.slice(0, 2));
+    if (r0 === false || antwort.length === 2 || r0[1][0][0] === 0) return r0;
+    if (r0[0] >= hoechstpunkte(daten)) return r0;
+    const k = anwende(daten.art.length, antwort[0], antwort[2]);
+    if (k === null) return r0;
+    const rk = bewerteOhne(daten, [k.bl, antwort[1] ]);
+    if (rk === false || rk[1][0][0] === 0) return r0;
+    const ort = fehlerort(antwort[0], k);
+    if (ort.length === 0) return r0;
+    return mitKorrektur(daten, r0, rk, antwort[2], ort) || r0;
+  }
+  const hoechstpunkte = (daten) => daten.anf.reduce((s, a) => s + a.punkte, 0);
+  function* alleHinweise(n, bl) {
+    const m = bl.length;
+    for (let j = 1; j <= m; j++) for (let bit = 0; bit <= NE[bl[j - 1][0] - 1]; bit++) yield [1, j, bit, 0];
+    for (let j = 1; j <= m; j++) {
+      const t = bl[j - 1][0];
+      if (t === 7) yield [2, j, 0, 7];
+      else if (t <= 5) for (let v = 1; v <= 5; v++) if (v !== t) yield [2, j, 0, v];
+    }
+    for (let j = 1; j <= m; j++) {
+      const b = bl[j - 1];
+      for (let k = 1; k <= NE[b[0] - 1]; k++) for (let v = -n; v <= m; v++) if (v !== b[k]) yield [3, j, k, v];
+    }
+  }
+  function bausteinKegel(bl, aus, ausgaenge) {
+    const gesehen = new Set();
+    const offen = ausgaenge.map((o) => aus[o]);
+    while (offen.length) {
+      const j = offen.pop();
+      if (gesehen.has(j)) continue;
+      gesehen.add(j);
+      const b = bl[j - 1];
+      for (let k = 1; k <= NE[b[0] - 1]; k++) if (b[k] > 0) offen.push(b[k]);
+    }
+    return gesehen;
+  }
+  function gegenbeispielBehoben(daten, bl, aus, gegen, f) {
+    const { n, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale } = rechner(daten.art, bl, aus);
+    const nAus = daten.nAus;
+    const p = new Uint8Array(n);
+    for (const i of gegen[0]) p[i - 1] = 1;
+    const w = Uint8Array.from(negA);
+    setzeSignale(p);
+    if (!einschwingen(w, sig, alle)) return false;
+    const holeAus = (ziel) => { for (let k = 0; k < nAus; k++) ziel[k] = w[ausIdx[k] ]; return ziel; };
+    if (!f(p, new Uint8Array(nAus), p, holeAus(new Uint8Array(nAus)))) return false;
+    for (const [i] of gegen[1]) {
+      const pV = p.slice();
+      const ausV = holeAus(new Uint8Array(nAus));
+      p[i - 1] ^= 1;
+      setzeSignale(p);
+      if (!einschwingen(w, sig, ve[i - 1])) return false;
+      if (!f(pV, ausV, p, holeAus(new Uint8Array(nAus)))) return false;
+    }
+    return true;
+  }
+  function sucher(daten, antwort, optionen) {
+    const abkuerzen = !(optionen && optionen.ohneAbkuerzung);
+    const fertig = { weiter: () => true, hinweis: () => null };
+    const r0 = Array.isArray(antwort) ? bewerteOhne(daten, antwort.slice(0, 2)) : false;
+    const [bl, aus] = Array.isArray(antwort) ? antwort : [];
+    if (r0 === false || r0[1][0][0] === 0 || r0[0] >= hoechstpunkte(daten)) return fertig;
+    const n = daten.art.length;
+    const anf = daten.anf;
+    const offen = [];
+    anf.forEach((a, k) => { if (r0[1][k + 1][0] === 0 && a.betrifft.length > 0) offen.push(k); });
+    if (offen.length === 0) return fertig;
+    let erlaubt = null;
+    if (abkuerzen) {
+      const ausgaenge = new Set();
+      for (const k of offen) anf[k].ausgaenge.forEach((o) => ausgaenge.add(o));
+      erlaubt = bausteinKegel(bl, aus, [...ausgaenge]);
+    }
+    const hinweise = alleHinweise(n, bl);
+    let beste = null;
+    let bestePunkte = r0[0];
+    let besteOrt = 0;
+    return {
+      weiter(ms) {
+        const ende = jetzt() + ms;
+        for (;;) {
+          const naechster = hinweise.next();
+          if (naechster.done) return true;
+          const h = naechster.value;
+          if (erlaubt && !erlaubt.has(h[1])) continue;
+          const k = anwende(n, bl, h);
+          if (k === null) continue;
+          const ortListe = fehlerort(bl, k);
+          if (ortListe.length === 0) continue;
+          const ort = new Set(ortListe);
+          const frei = offen.filter((x) => anf[x].betrifft.every((i) => !ort.has(i + 1)));
+          if (frei.length === 0) continue;
+          if (abkuerzen && !frei.some((x) => anf[x].typ === 2 || gegenbeispielBehoben(daten, k.bl, aus, [r0[1][x + 1][2], r0[1][x + 1][3] ], anf[x].f))) continue;
+          const rk = bewerteOhne(daten, [k.bl, aus]);
+          if (rk === false || rk[1][0][0] === 0) continue;
+          const r = mitKorrektur(daten, r0, rk, h, ortListe);
+          if (r !== null && (r[0] > bestePunkte || (r[0] === bestePunkte && ortListe.length > besteOrt))) {
+            beste = h; bestePunkte = r[0]; besteOrt = ortListe.length;
+          }
+          if (jetzt() >= ende) return false;
+        }
+      },
+      hinweis: () => beste,
+    };
+  }
+  function sucheKorrektur(daten, antwort, optionen) {
+    const s = sucher(daten, antwort, optionen);
+    while (!s.weiter(1e9)) { /* bis zum Ende */ }
+    return s.hinweis();
+  }
   const STABIL = { id: 'stabil', text: 'Die Schaltung schwingt nicht (kein Ausgang schaltet ständig hin und her).', punkte: 0 };
   function geraet(e) { return e.name || e.id; }
   function ausgabeText(aufgabe, z) {
@@ -560,14 +770,37 @@
     }
     return texte;
   }
+  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q'];
+  function korrekturText(aufgabe, ids, bl, h) {
+    const [art, j, k, v] = h;
+    const b = bl[j - 1];
+    const t = b[0];
+    const k0 = NE[t - 1];
+    const pin = (p) => `Eingang${t === 7 ? (p === 1 ? ' S' : ' R') : k0 === 1 ? '' : ' ' + p} von ${ids[j - 1]}`;
+    const quelle = (q) => (q < 0 ? geraet(aufgabe.eingaenge[-q - 1]) : ids[q - 1]);
+    if (art === 1) {
+      const da = (b[k0 + 1] >> k) & 1;
+      const wo = k < k0 ? `Am ${pin(k + 1)}` : `Am Ausgang von ${ids[j - 1]}`;
+      return da ? `${wo} ist vermutlich eine Negation zu viel.` : `${wo} fehlt vermutlich eine Negation.`;
+    }
+    if (art === 2) {
+      return t === 7
+        ? `Bei ${ids[j - 1]} sind vermutlich die Eingänge S und R vertauscht.`
+        : `${ids[j - 1]} ist vermutlich kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
+    }
+    const alt = b[k];
+    if (v === 0) return `${pin(k)} sollte vermutlich nicht angeschlossen sein.`;
+    return `${pin(k)} ist vermutlich ${alt === 0 ? 'nicht' : 'falsch'} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
+  }
   function berichtAus(aufgabe, netz, ergebnis, ms) {
     const anf = aufgabe.anforderungen || [];
     const hoechstpunkte = anf.reduce((s, a) => s + (a.punkte || 0), 0);
     const leer = { gueltig: false, fehler: netz.fehler, ergebnisse: [], punkte: 0, hoechstpunkte, schwingt: false, zustaende: 0, ms: 0 };
     if (netz.fehler.length) return leer;
     if (ergebnis === false) return { ...leer, fehler: ['Prüfkern: Schaltung ungültig oder zu groß.'], ms };
-    const [punkte, liste, zustaende] = ergebnis;
+    const [punkte, liste, zustaende, korr] = ergebnis;
     const schwingt = liste[0][0] === 0;
+    const gilt = (k) => (korr ? korr[2][k] === 1 : liste[k + 1][0] === 1);
     const ergebnisse = [STABIL].concat(anf.map((a) => ({ id: a.id, text: a.text, punkte: a.punkte || 0 }))).map((basis, k) => {
       const [erf, erreicht, start, ablauf] = liste[k];
       const r = { ...basis, erfuellt: erf === 1, erreicht };
@@ -582,35 +815,120 @@
             : 'Ein Ausgang schaltet ständig hin und her.');
         }
       }
+      if (korr && k > 0 && korr[3][k - 1] === 1) r.durch_korrektur = true;
       if (r.erfuellt && erreicht === 0 && r.punkte > 0) {
         r.nicht_angerechnet = true;
         if (schwingt) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
         else {
           const index = new Map(anf.map((a, i) => [a.id, i]));
           const voraus = anf.map((a) => (a.setzt_voraus || []).map((v) => index.get(v)));
-          const fehlend = huelle(k - 1, voraus).filter((v) => liste[v + 1][0] === 0).sort((x, y) => x - y)[0];
-          r.grund = fehlend === undefined ? 'Voraussetzung fehlt' : `„${anf[fehlend].text}“ ist nicht erfüllt.`;
+          const fehlend = huelle(k - 1, voraus).filter((v) => !gilt(v)).sort((x, y) => x - y)[0];
+          r.grund = fehlend === undefined ? (korr ? 'Der vermutete Fehler liegt im Signalweg dieser Anforderung.' : 'Voraussetzung fehlt') : `„${anf[fehlend].text}“ ist nicht erfüllt.`;
           if (fehlend !== undefined) r.grund_id = anf[fehlend].id;
         }
       }
       return r;
     });
-    return {
+    const bericht = {
       gueltig: true, fehler: [], punkte, hoechstpunkte, zustaende, ms,
       schwingt,
       ergebnisse,
     };
+    if (korr) {
+      const [bl] = LogoSim.antwortAusNetz(netz);
+      const zaehlt = anf.filter((a, k) => korr[3][k] === 1 && (a.punkte || 0) > 0);
+      bericht.korrektur = {
+        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, korr[0]),
+        hinweis: korr[0],
+        baustein: netz.plan[korr[0][1] - 1].id,
+        ort: korr[1].map((i) => geraet(aufgabe.eingaenge[i - 1])),
+        zaehlt: zaehlt.map((a) => a.id),
+        zaehlt_text: zaehlt.map((a) => a.text || a.id),
+        gewinn: punkte - korr[4],
+      };
+    }
+    return bericht;
   }
-  function bericht(aufgabe, schaltung, daten) {
+  function bericht(aufgabe, schaltung, daten, vorgabe) {
     const netz = LogoSim.uebersetze(aufgabe, schaltung);
     if (netz.fehler.length) return berichtAus(aufgabe, netz, null, 0);
     const d = daten || aufgabeDaten(aufgabe);
     const antwort = LogoSim.antwortAusNetz(netz);
     const t0 = jetzt();
-    const ergebnis = bewerteListe(d, antwort);
+    const hinweis = vorgabe === undefined ? sucheKorrektur(d, antwort) : vorgabe;
+    const ergebnis = bewerteListe(d, hinweis ? antwort.concat([hinweis]) : antwort);
     return berichtAus(aufgabe, netz, ergebnis, Math.round(jetzt() - t0));
   }
-  return { GRENZE, aufgabeDaten, bewerteListe, bericht, berichtAus, gegenbeispielText, STABIL };
+  const MODUL = 2147483647;
+  const mische = (h, x) => (h * 1000003 + x + 7) % MODUL;
+  function kennzeichen(schluessel, kennung, zahlen, punkte, offen, text) {
+    let h = schluessel % MODUL;
+    h = mische(h, kennung);
+    for (const x of zahlen) h = mische(h, x);
+    h = mische(h, punkte);
+    h = mische(h, offen);
+    for (let i = 0; i < text.length; i++) h = mische(h, text.charCodeAt(i));
+    return h;
+  }
+  function bereinigeText(text) {
+    return text
+      .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, '?')
+      .replace(/[\u0000-\u001f<>&]/g, ' ')
+      .replace(/"/g, "'")
+      .replace(/\\/g, '/')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 900);
+  }
+  function rueckmeldungsText(b) {
+    if (!b.gueltig) return 'Die Lösung kann nicht geprüft werden.';
+    if (b.schwingt) return 'Die Schaltung schwingt, deshalb gibt es keine Punkte.';
+    const teile = [];
+    if (b.korrektur) {
+      teile.push(`Vermutlich ein einzelner Fehler: ${b.korrektur.text} Deshalb zählen trotzdem: ${b.korrektur.zaehlt_text.map((t) => `„${t}“`).join(', ')}.`);
+    }
+    const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && !r.durch_korrektur && r.punkte > 0);
+    if (verletzt.length) teile.push(`Nicht erfüllt: ${verletzt.map((r) => `„${r.text || r.id}“`).join(', ')}.`);
+    return teile.join(' ');
+  }
+  function auswertungText(aufgabe, b, antwort, kennung, schluessel, offen) {
+    const punkte = b.gueltig ? b.punkte : 0;
+    const o = offen ? 1 : 0;
+    const text = aufgabe.anzeige && aufgabe.anzeige.feedback === true ? bereinigeText(rueckmeldungsText(b)) : '';
+    return `${punkte};${kennzeichen(schluessel, kennung, antwort.flat(Infinity), punkte, o, text)};${o};${text}`;
+  }
+  function auswerter(aufgabe, kennung, schluessel, optionen) {
+    const daten = aufgabeDaten(aufgabe);
+    const budget = optionen && optionen.budgetMs !== undefined ? optionen.budgetMs : 150;
+    const stueck = (optionen && optionen.stueckMs) || 20;
+    const warte = (optionen && optionen.warte) || ((f) => setTimeout(f, 0));
+    let lauf = 0;
+    return {
+      aendere(schaltung, schreibe) {
+        const meins = ++lauf;
+        const netz = LogoSim.uebersetze(aufgabe, schaltung);
+        if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
+        const antwort = LogoSim.antwortAusNetz(netz);
+        const antwortText = JSON.stringify(antwort);
+        const schreibeMit = (hinweis, offen) => schreibe(
+          antwortText, auswertungText(aufgabe, bericht(aufgabe, schaltung, daten, hinweis), antwort, kennung, schluessel, offen), offen);
+        const such = sucher(daten, antwort);
+        if (such.weiter(budget)) { schreibeMit(such.hinweis(), false); return; }
+        let letzter = such.hinweis();
+        schreibeMit(letzter, true);
+        const weiter = () => {
+          if (meins !== lauf) return;
+          const fertig = such.weiter(stueck);
+          const h = such.hinweis();
+          if (fertig) { schreibeMit(h, false); return; }
+          if (h !== letzter) { letzter = h; schreibeMit(h, true); }
+          warte(weiter);
+        };
+        warte(weiter);
+      },
+    };
+  }
+  return { GRENZE, aufgabeDaten, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL };
 });
 ;
 (function (wurzel) {
@@ -3431,9 +3749,11 @@
   var stil = document.createElement('style');
   stil.textContent = "/*\n * Aussehen des LOGO-Editors (editor.js) und der Testseite (index.html).\n *\n * Teil 1: Editor. Alle Klassen beginnen mit „le-“, Farben stehen als Variablen\n *         am Anfang von .le-wurzel und lassen sich dort ändern. Dazu gehören die Bänder\n *         (Musterlösung, Ablaufwiedergabe), die Rückmeldung rechts, das Kontextmenü und die Fenster.\n *         Der Erstellmodus (.le-erstellen: Kopfbereich, Seitenwahl, Band je Seite) steht am Ende des Teils.\n * Teil 2: nur die Testseiten (index.html: Leiste mit Aufgabenauswahl, Aufgabentext, Entwicklerbereich;\n *         erstellen.html: Kopfzeile). Fällt weg, wenn der Editor in die STACK-Frage eingebettet wird.\n */\n\n/* ===================== Teil 1: Editor ===================== */\n\n.le-wurzel {\n  --le-gelb: #FFE79A;          /* Baustein und Ein-/Ausgangskästchen (immer, auch in der Simulation) */\n  --le-rand: #3A3A3A;\n  --le-sig0: #1A2B7A;          /* Signal 0 in der Simulation */\n  --le-sig1: #E00000;          /* Signal 1 in der Simulation: Leitungen und Rahmen */\n  --le-auswahl: #1976D2;\n  --le-leiste: #F1F1F1;\n  --le-muster: #2E7D32;        /* Musterlösung: Knopf, Band, Rahmen der Fläche */\n  --le-markiert: #F59E0B;      /* Ein- und Ausgänge, die in der verletzten Anforderung vorkommen */\n  --le-markiert-stark: #E65100;\n\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  border: 1px solid #B5B5B5;\n  background: var(--le-leiste);\n  font: 14px/1.35 \"Segoe UI\", Arial, sans-serif;\n  color: #1B1B1B;\n  outline: none;\n  box-sizing: border-box;\n}\n.le-wurzel *, .le-wurzel *::before, .le-wurzel *::after { box-sizing: border-box; }\n.le-wurzel [hidden] { display: none !important; }\n\n/* --- Werkzeugleiste --- */\n.le-werkzeugleiste {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n  padding: 5px 8px;\n  background: linear-gradient(#FAFAFA, #E3E3E3);\n  border-bottom: 1px solid #B5B5B5;\n}\n.le-abstand { flex: 1; }\n/* In der Simulation sind Rückgängig, Wiederholen und Löschen ohnehin gesperrt: Sie weichen, damit die Leiste einzeilig bleibt. */\n.le-simulation .le-nur-bearbeiten, .le-simulation .le-seitenwahl-titel { display: none; }\n.le-zoomgruppe { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding-left: 8px; border-left: 1px solid #B5B5B5; }\n.le-knopf-zoom { min-width: 30px; padding: 4px 8px; font-weight: 700; }\n.le-knopf-stufe { min-width: 58px; padding: 4px 6px; font-variant-numeric: tabular-nums; }\n.le-knopf {\n  font: inherit;\n  padding: 4px 10px;\n  border: 1px solid #9A9A9A;\n  border-radius: 3px;\n  background: linear-gradient(#FFFFFF, #E9E9E9);\n  color: inherit;\n  cursor: pointer;\n}\n.le-knopf:hover:not(:disabled) { background: linear-gradient(#FFFFFF, #DCEBFA); border-color: var(--le-auswahl); }\n.le-knopf:disabled { color: #9A9A9A; cursor: default; }\n.le-knopf-sim {\n  padding: 6px 14px;\n  font-weight: 700;\n  color: #fff;\n  background: #2E7D32;\n  border-color: #1B5E20;\n}\n.le-knopf-pruefen { font-weight: 600; }\n.le-knopf-muster.le-aktiv { color: #fff; font-weight: 700; background: var(--le-muster); border-color: #1B5E20; }\n.le-knopf-muster.le-aktiv:hover:not(:disabled) { background: #388E3C; border-color: #1B5E20; }\n.le-knopf-ok { font-weight: 700; color: #fff; background: var(--le-auswahl); border-color: #0D47A1; }\n.le-knopf-ok:hover:not(:disabled) { background: #1E88E5; border-color: #0D47A1; }\n.le-knopf-sim:hover:not(:disabled) { background: #388E3C; border-color: #1B5E20; }\n.le-knopf-sim.le-laeuft { background: #C62828; border-color: #8E0000; }\n.le-knopf-sim.le-laeuft:hover:not(:disabled) { background: #D32F2F; border-color: #8E0000; }\n.le-modus {\n  padding: 2px 10px;\n  border-radius: 10px;\n  background: #DADADA;\n  font-size: 12px;\n  font-weight: 600;\n}\n.le-modus.le-laeuft { background: #FFD2D2; color: #8E0000; }\n.le-schwingt-hinweis {\n  padding: 3px 10px;\n  border-radius: 4px;\n  background: #C62828;\n  color: #fff;\n  font-weight: 700;\n  box-shadow: 0 0 0 2px #FFD2D2;\n}\n\n/* --- Bänder unter der Werkzeugleiste: Musterlösung, Ablaufwiedergabe --- */\n.le-seitenband {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 5px 10px;\n  background: #E3F1E4;\n  border-bottom: 2px solid var(--le-muster);\n  color: #14501A;\n  font-weight: 700;\n}\n.le-seitenband.le-veraendert { background: #FFF1D0; border-bottom-color: #C77700; color: #6B4200; }\n.le-seitenband .le-knopf { margin-left: auto; font-weight: 400; }\n.le-seite-muster .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-muster); }\n.le-seite-muster.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-muster), inset 0 0 0 7px #C62828; }\n\n.le-wiedergabe {\n  padding: 6px 10px;\n  background: #FFF3E0;\n  border-bottom: 2px solid var(--le-markiert-stark);\n}\n.le-wd-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }\n.le-wd-titel { min-width: 0; margin-right: 8px; }\n.le-wd-schritt { min-width: 7.5em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }\n.le-wd-text { margin-top: 4px; font-family: Consolas, \"Courier New\", monospace; font-size: 13px; }\n\n/* --- Hauptbereich: Bausteinleiste, Arbeitsfläche, Rückmeldung --- */\n.le-haupt { position: relative; display: flex; min-height: 0; }\n/* Die Leiste scrollt in sich, damit sie die Höhe der Fläche nicht bestimmt (ebenso die Rückmeldung rechts). */\n.le-bausteine {\n  position: relative;\n  flex: 0 0 176px;\n  background: #FAFAFA;\n  border-right: 1px solid #B5B5B5;\n  user-select: none;\n}\n.le-bausteine-innen { position: absolute; inset: 0; padding: 6px; overflow-y: auto; }\n.le-gruppe {\n  margin: 6px 0 4px;\n  padding: 2px 4px;\n  background: #E3E3E3;\n  font-size: 12px;\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: .03em;\n}\n.le-eintrag {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  padding: 4px 6px;\n  border: 1px solid transparent;\n  border-radius: 3px;\n  background: transparent;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n  cursor: grab;\n  touch-action: none;\n}\n.le-eintrag:hover { background: #E8F1FB; border-color: #B7D3F0; }\n.le-eintrag.le-aktiv { background: #CFE4FA; border-color: var(--le-auswahl); }\n.le-eintrag.le-erschoepft .le-eintragtext { color: #8A8A8A; }\n.le-mini { flex: 0 0 auto; }\n.le-simulation .le-bausteine { opacity: .45; pointer-events: none; }\n.le-platzieren .le-svg { cursor: crosshair; }\n\n.le-flaeche {\n  flex: 1;\n  min-width: 0;\n  height: 62vh;\n  min-height: 440px;\n  overflow: auto;\n  background: #fff;\n}\n.le-svg {\n  display: block;\n  min-width: 100%;\n  min-height: 100%;\n  user-select: none;\n  touch-action: none;                 /* Ziehen auf der Fläche soll nicht die Seite scrollen */\n}\n.le-rasterpunkt { fill: #A9A9A9; }\n\n.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 3px #C62828; }\n\n.le-status.le-status-fehler { color: #B00020; font-weight: 700; }\n.le-status.le-status-hinweis { color: #7A4A00; font-weight: 700; }\n.le-status {\n  min-height: 1.9em;\n  padding: 4px 10px;\n  border-top: 1px solid #B5B5B5;\n  font-size: 12px;\n  color: #444;\n}\n.le-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }\n\n/* --- Zeichnung --- */\n.le-wurzel svg text { font-family: inherit; fill: #111; pointer-events: none; user-select: none; }\n.le-koerper { fill: var(--le-gelb); stroke: var(--le-rand); stroke-width: 1.5; }\n/* Simulation: Ein Teil, dessen Ausgangssignal 1 ist, bekommt nur einen roten Rahmen (Füllung bleibt gelb). */\n.le-rot > .le-koerper, .le-rot .le-figur > .le-koerper { stroke: var(--le-sig1); stroke-width: 3.5; }\n.le-symbol { font-size: 18px; font-weight: 700; text-anchor: middle; }\n.le-symbol-or, .le-symbol-nor, .le-symbol-xor, .le-symbol-rs { font-size: 15px; }\n.le-pinname { font-size: 10px; font-weight: 700; }\n.le-nummer { font-size: 10px; text-anchor: middle; fill: #444; }\n.le-buchstabe { font-size: 18px; font-weight: 700; text-anchor: middle; }\n.le-kopf { font-size: 11px; font-weight: 700; }\n.le-bez { font-size: 11px; }\n.le-art { font-size: 10px; fill: #666; }\n.le-negation { fill: #fff; stroke: var(--le-rand); stroke-width: 1.5; }\n/* Selbst gesetzte Negation: ausgefüllt; die eingebauten Kreise von NOT, NAND und NOR bleiben hohl wie in LOGO. */\n.le-negation-voll { fill: var(--le-rand); }\n\n.le-stub, .le-leitung { fill: none; stroke: #000; stroke-width: 1.4; stroke-linejoin: miter; }\n.le-sig0 { stroke: var(--le-sig0); }\n.le-sig1 { stroke: var(--le-sig1); }\n.le-simulation .le-stub, .le-simulation .le-leitung { stroke-width: 1.8; }\n.le-punkt { fill: #000; stroke: none; }\n.le-punkt.le-sig0 { fill: var(--le-sig0); }\n.le-punkt.le-sig1 { fill: var(--le-sig1); }\n\n/* Die Breite der Trefferfläche setzt editor.js je Zoomstufe (mindestens 12 Bildschirmpixel). */\n.le-treffer { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer; }\n.le-leitung.le-gewaehlt { stroke: var(--le-auswahl); stroke-width: 3; }\n\n/* Den Mauszeiger auf der Fläche setzt editor.js je nach Ziel (Pin, Baustein); in der Simulation gilt: */\n.le-simulation .le-eingang { cursor: pointer; }\n.le-markierung { fill: rgba(245, 158, 11, .20); stroke: var(--le-markiert); stroke-width: 3; }\n.le-markierung-stark { fill: rgba(230, 81, 0, .22); stroke: var(--le-markiert-stark); stroke-width: 5; filter: drop-shadow(0 0 4px rgba(230, 81, 0, .8)); }\n.le-halo { fill: none; stroke: var(--le-auswahl); stroke-width: 2; stroke-dasharray: 4 3; }\n\n/* Hervorhebung des Pins unter der Maus; die Trefferfläche selbst ist unsichtbar (Geometrie in editor.js). */\n.le-pinmarke { fill: rgba(25, 118, 210, .22); stroke: var(--le-auswahl); stroke-width: 1.2; pointer-events: none; }\n.le-vorschau { fill: none; stroke: var(--le-auswahl); stroke-width: 1.6; stroke-dasharray: 5 3; pointer-events: none; }\n.le-vorschau-loeschen { stroke: var(--le-sig1); }          /* Loslassen ins Leere löscht die Verbindung */\n.le-rahmen { fill: rgba(25, 118, 210, .12); stroke: var(--le-auswahl); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }\n.le-ziel { fill: rgba(25, 118, 210, .25); stroke: var(--le-auswahl); stroke-width: 1.5; pointer-events: none; }\n\n/* Kontaktsymbol im Eingang: zeigt die Betätigung nur durch die Stellung (Hebel, Stößel), nicht durch Farbe */\n.le-kontakt line { stroke: #222; stroke-width: 2; fill: none; stroke-linecap: round; }\n.le-kontakt .le-hebel { stroke-width: 2.6; }\n.le-pol, .le-knauf { fill: #222; }\n\n\n/* --- Rückmeldung (rechts, schmälert die Fläche) --- */\n.le-feedback { position: relative; flex: 0 0 310px; background: #FAFAFA; border-left: 1px solid #B5B5B5; }\n.le-feedback.le-zu { flex-basis: 32px; }\n.le-fb-innen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }\n.le-fb-kopf { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; background: #E3E3E3; border-bottom: 1px solid #B5B5B5; font-weight: 700; }\n.le-fb-zu { width: 24px; height: 24px; padding: 0; border: 1px solid #9A9A9A; border-radius: 3px; background: #fff; font: inherit; line-height: 1; cursor: pointer; }\n.le-fb-zu:hover { border-color: var(--le-auswahl); background: #DCEBFA; }\n.le-fb-inhalt { flex: 1; min-height: 0; padding: 8px; overflow-y: auto; }\n.le-feedback.le-zu .le-fb-titel, .le-feedback.le-zu .le-fb-inhalt { display: none; }\n.le-feedback.le-zu .le-fb-kopf { flex-direction: column; flex: 1; justify-content: flex-start; gap: 8px; padding: 6px 3px; border-bottom: 0; background: transparent; }\n.le-fb-schwingt { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid #E65100; border-radius: 4px; background: #FFF1E0; color: #5A2600; }\n.le-fb-schwingt-kopf { font-size: 15px; color: #B23C00; }\n.le-fb-ablauf { align-self: flex-start; padding: 4px 10px; border: 1px solid #B23C00; border-radius: 3px; background: #fff; color: #B23C00; font: inherit; font-weight: 700; cursor: pointer; }\n.le-fb-ablauf:hover:not(:disabled) { background: #FFE0C2; }\n.le-fb-ablauf:disabled { opacity: .5; cursor: default; }\n.le-schwingmarke { fill: rgba(230, 81, 0, .08); stroke: #E65100; stroke-width: 3; stroke-dasharray: 7 4; pointer-events: none; }\n.le-schwingtext { fill: #B23C00; font-size: 12px; font-weight: 700; pointer-events: none; }\n.le-fb-veraltet { margin-bottom: 8px; padding: 6px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF1D0; color: #6B4200; font-weight: 700; }\n.le-fb-fehler { padding: 6px 8px; border: 1px solid #C62828; border-radius: 3px; background: #FFE9E9; color: #8E0000; }\n.le-fb-summe { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #D5D5D5; }\n.le-fb-punkte { font-size: 16px; font-weight: 700; }\n.le-fb-liste { margin: 0; padding: 0; list-style: none; }\n.le-fb-liste li + li { margin-top: 4px; }\n.le-fb-zeile {\n  display: flex;\n  align-items: flex-start;\n  gap: 8px;\n  width: 100%;\n  padding: 5px 7px;\n  border: 1px solid #D5D5D5;\n  border-radius: 3px;\n  background: #fff;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n}\nbutton.le-fb-zeile { cursor: pointer; }\nbutton.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }\n.le-fb-zeile.le-fb-aktiv { border-color: #C62828; background: #FFE9E9; box-shadow: 0 0 0 1px #C62828; }\n.le-fb-zeile.le-fb-alt { opacity: .55; }\n.le-fb-zeichen { flex: 0 0 1.2em; font-weight: 700; font-size: 16px; line-height: 1.2; text-align: center; }\n.le-fb-ok .le-fb-zeichen { color: #2E7D32; }\n.le-fb-falsch .le-fb-zeichen { color: #C62828; }\n.le-fb-offen .le-fb-zeichen { color: #757575; }\n.le-fb-zeilentext { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }\n.le-fb-text { flex: 1 1 100%; }\n.le-fb-grund { flex: 1 1 100%; font-size: 12px; color: #555; }\n.le-fb-grundlink { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; color: #0D47A1; text-decoration: underline; cursor: pointer; }\n.le-fb-grundlink:hover { color: #1976D2; }\n.le-fb-blitz .le-fb-zeile { box-shadow: 0 0 0 3px var(--le-markiert); background: #FFF3D6; }\n.le-fb-pkt { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 700; }\n\n/* --- Kontextmenü --- */\n.le-menue {\n  position: absolute;\n  z-index: 40;\n  min-width: 150px;\n  padding: 3px;\n  border: 1px solid #8A8A8A;\n  border-radius: 4px;\n  background: #fff;\n  box-shadow: 0 4px 14px rgba(0, 0, 0, .3);\n  outline: none;\n}\n.le-menue-eintrag { display: block; width: 100%; padding: 6px 12px; border: 0; border-radius: 3px; background: transparent; font: inherit; text-align: left; color: inherit; cursor: pointer; }\n.le-menue-eintrag:hover, .le-menue-eintrag:focus { background: #DCEBFA; outline: none; }\n\n/* --- Fenster (Eigenschaften, Hilfe) --- */\n.le-dialog-huelle {\n  position: absolute;\n  inset: 0;\n  z-index: 50;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n  padding: 48px 16px 16px;\n  background: rgba(0, 0, 0, .38);\n  overflow: auto;\n}\n.le-dialog { width: 380px; max-width: 100%; border: 1px solid #6E6E6E; border-radius: 6px; background: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); outline: none; }\n.le-dialog-breit { width: 560px; }\n.le-dialog-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #D0D0D0; background: #F1F1F1; border-radius: 6px 6px 0 0; }\n.le-dialog-titel { margin: 0; font-size: 16px; }\n.le-dialog-zu { width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; font-size: 22px; line-height: 1; color: inherit; cursor: pointer; }\n.le-dialog-zu:hover { border-color: #9A9A9A; background: #fff; }\n.le-dialog-inhalt, .le-form { padding: 12px 14px 14px; }\n.le-hilfe-kurz { margin: 0 0 10px; }\n.le-hilfe-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 10px; }\n.le-hilfe-tabelle th, .le-hilfe-tabelle td { padding: 4px 8px; border: 1px solid #C8CCD2; text-align: left; vertical-align: top; }\n.le-hilfe-tabelle th { background: #EEF0F2; }\n.le-hilfe-unter { margin: 12px 0 6px; font-size: 14px; }\n.le-zd-rahmen { overflow-x: auto; padding: 4px; border: 1px solid #C8CCD2; background: #FAFAFA; }\n.le-zeitdiagramm { display: block; }\n.le-zd-raster { stroke: #D8D8D8; stroke-width: 1; stroke-dasharray: 2 3; }\n.le-zd-grund { stroke: #E6E6E6; stroke-width: 1; }\n.le-zd-linie { fill: none; stroke: var(--le-sig0); stroke-width: 2; stroke-linejoin: miter; }\n.le-zd-name { font-size: 13px; font-weight: 700; }\n.le-zd-marke { font-size: 10px; fill: #777; }\n.le-hilfe-zd-text { margin: 8px 0 0; font-size: 13px; color: #333; }\n.le-formzeile { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }\n.le-formzeile label { flex: 0 0 110px; font-weight: 600; }\n.le-feld { flex: 1; min-width: 0; padding: 4px 6px; font: inherit; border: 1px solid #9A9A9A; border-radius: 3px; background: #fff; }\n.le-form-hinweis { margin: 0 0 12px; font-size: 12px; color: #555; }\n.le-form-knoepfe { display: flex; justify-content: flex-end; gap: 8px; }\n.le-radiogruppe { margin: 0 0 10px; padding: 0; border: 0; }\n.le-radio-titel { padding: 0; margin-bottom: 4px; font-weight: 600; }\n.le-radio { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 3px; cursor: pointer; }\n.le-radio:hover { background: #DCEBFA; }\n.le-radio input { margin: 0; cursor: pointer; }\n\n/* --- Erstellmodus: Lehrkraft baut Ausgangsstellung und Musterlösung ---\n   Die beiden Seiten haben je eine eigene Farbe (Band, Rahmen der Fläche, Knopf), beide ohne das Grün der\n   Musterlösung im Schülermodus. */\n.le-erstellen { --le-e-ausgang: #283593; --le-e-muster: #7B1FA2; }\n.le-erstellkopf { padding: 5px 10px 4px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }\n.le-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }\n.le-ek-pruef { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 4px; white-space: nowrap; }\n.le-ek-pruef label { font-size: 12px; font-weight: 600; color: #444; }\n.le-ek-textzeile .le-ek-mehr { padding: 2px 8px; font-size: 12px; }\n.le-ek-feld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n.le-ek-feld label { font-size: 12px; font-weight: 600; color: #444; }\n.le-ek-feld .le-feld { flex: none; }\n.le-ek-breit { flex: 1 1 200px; }\n.le-ek-text { resize: vertical; min-height: 2.6em; }\n.le-ek-knoepfe { align-items: center; margin-bottom: 0; }\n.le-ek-beispiel { flex: 0 1 200px; }\n.le-ek-stand { padding: 2px 10px; border-radius: 10px; background: #FFF1D0; color: #6B4200; font-size: 12px; font-weight: 700; }\n.le-ek-meldung { margin-top: 2px; padding: 5px 9px; border: 1px solid #9DB8E0; border-radius: 3px; background: #E8F1FB; color: #0D3B73; }\n.le-ek-meldung.le-ek-fehler { border-color: #C62828; background: #FFE9E9; color: #8E0000; }\n.le-ek-hinweise { margin: 0 0 12px; padding-left: 20px; }\n.le-ek-hinweise li + li { margin-top: 4px; }\n.le-frage-text { margin: 0 0 10px; }\n\n.le-seitenwahl-titel { margin-right: 2px; font-size: 12px; font-weight: 600; color: #444; }\n.le-knopf-seite.le-aktiv { color: #fff; font-weight: 700; border-color: transparent; }\n.le-knopf-seite-ausgang.le-aktiv, .le-knopf-seite-ausgang.le-aktiv:hover:not(:disabled) { background: var(--le-e-ausgang); border-color: transparent; }\n.le-knopf-seite-muster.le-aktiv, .le-knopf-seite-muster.le-aktiv:hover:not(:disabled) { background: var(--le-e-muster); border-color: transparent; }\n\n.le-erstellband { background: #E3E6F7; border-bottom-color: var(--le-e-ausgang); color: #1A237E; }\n.le-erstellband.le-erstellband-muster { background: #F3E1F7; border-bottom-color: var(--le-e-muster); color: #4A148C; }\n.le-erstellband .le-seitenband-text { font-weight: 400; }\n.le-erstellband .le-knopf { margin-left: 0; }\n.le-erstellen.le-seite-ausgang .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang); }\n.le-erstellen.le-seite-muster .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster); }\n.le-erstellen.le-seite-ausgang.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang), inset 0 0 0 7px #C62828; }\n.le-erstellen.le-seite-muster.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster), inset 0 0 0 7px #C62828; }\n\n\n/* --- Füllen: Der Editor nimmt die Höhe seines Behälters (STACK-Frage, heruntergeladene Seite) --- */\n.le-fuellen { height: 100%; min-height: 0; }\n.le-fuellen .le-haupt { flex: 1 1 auto; min-height: 0; }\n.le-fuellen .le-flaeche { height: auto; min-height: 0; }\n\n/* --- Lesemodus: nach der Abgabe und bei der Musterlösung im Feedback. Keine Bausteinleiste, nichts zum Ändern. --- */\n.le-lesenband { background: #ECEFF1; border-bottom: 2px solid #607D8B; color: #263238; padding: 5px 10px; }\n.le-lesen .le-bausteine, .le-lesen .le-nur-bearbeiten, .le-lesen .le-knopf-pruefen { display: none; }\n.le-lesen .le-flaeche .le-svg { cursor: grab; }\n.le-lesen.le-simulation .le-flaeche .le-svg { cursor: default; }\n\n/* --- Export: Herunterladen, Laden, Als Text --- */\n.le-stand-text { display: block; width: 100%; margin: 0 0 6px; font: 12px/1.3 Consolas, \"Courier New\", monospace; resize: vertical; }\n.le-stand-abstand { margin-top: 10px; }\n\n/* ===================== Teil 2: Testseiten ===================== */\n\n.seite {\n  margin: 0;\n  padding: 0 0 40px;\n  background: #E9EBEE;\n  font: 14px/1.45 \"Segoe UI\", Arial, sans-serif;\n  color: #1B1B1B;\n}\n.seite-breite { max-width: 1400px; margin: 0 auto; padding: 0 12px; }\n.seite-kopf {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 12px;\n  padding: 10px 0;\n}\n.seite-kopf h1 { margin: 0 8px 0 0; font-size: 18px; }\n.seite-kopf label { display: flex; align-items: center; gap: 6px; }\n.seite-kopf select, .seite-kopf button { font: inherit; padding: 4px 10px; }\n.seite-schalter {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  padding: 3px 10px;\n  border: 1px dashed #8A8F98;\n  border-radius: 4px;\n  background: #F4F5F7;\n}\n.seite-schalter-titel { font-size: 12px; font-weight: 600; color: #555; }\n.seite-fehler { color: #B00020; font-weight: 600; }\n.seite-kopf a { color: #0D47A1; }\n.seite-erklaerung { margin: 0 0 10px; padding: 8px 14px; border: 1px solid #C8CCD2; border-radius: 4px; background: #fff; }\n.seite-erklaerung p { margin: 0; }\n.seite-erklaerung p + p { margin-top: 4px; }\n.seite-aufgabe {\n  margin: 0 0 10px;\n  padding: 10px 14px;\n  border: 1px solid #C8CCD2;\n  border-radius: 4px;\n  background: #fff;\n}\n.seite-aufgabe h2 { margin: 0 0 4px; font-size: 16px; }\n.seite-aufgabe p { margin: 0; }\n.seite-entwickler {\n  margin-top: 12px;\n  padding: 8px 14px;\n  border: 1px solid #C8CCD2;\n  border-radius: 4px;\n  background: #fff;\n}\n.seite-entwickler summary { cursor: pointer; font-weight: 600; }\n.seite-entwickler label { display: block; margin-top: 10px; font-weight: 600; }\n.seite-entwickler textarea {\n  display: block;\n  width: 100%;\n  margin-top: 4px;\n  font: 12px/1.4 Consolas, \"Courier New\", monospace;\n  background: #F6F7F8;\n  border: 1px solid #C8CCD2;\n}\n\n/* Erstellmodus ohne Anforderungen: Hinweis statt „Lösung prüfen“ */\n.le-hinweis-pruefen { font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }\n";
   document.head.appendChild(stil);
-  var AUFGABE = {"titel":"Pumpe mit Hauptschalter","aufgabentext":"Der Hauptschalter S1 gibt die Anlage frei. Mit dem Taster S2 startet die Pumpe M1, wenn S1 eingeschaltet ist. Der Taster S3 (Öffner) stoppt sie. Wird S1 ausgeschaltet, steht die Pumpe. Weder beim Einschalten der Anlage noch beim Einschalten von S1 darf die Pumpe von selbst anlaufen.","eingaenge":[{"id":"I1","name":"S1","art":"schalter","text":"Hauptschalter"},{"id":"I2","name":"S2","art":"taster_schliesser","text":"Start"},{"id":"I3","name":"S3","art":"taster_oeffner","text":"Stopp"}],"ausgaenge":[{"id":"Q1","name":"M1","text":"Pumpe"}],"anforderungen":[{"id":"laeuft","art":"erreichbar","ausdruck":"M1","punkte":0,"text":"Die Pumpe läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt)."},{"id":"pumpe_ein","art":"immer","ausdruck":"S2 und S1 und nicht S3 -> M1","punkte":1,"setzt_voraus":["kein_anlauf"],"text":"S2 startet die Pumpe, wenn der Hauptschalter S1 eingeschaltet ist."},{"id":"haelt","art":"immer","ausdruck":"vorher(M1) und S1 und nicht S3 -> M1","punkte":1,"setzt_voraus":["pumpe_ein"],"text":"Die Pumpe läuft nach dem Loslassen von S2 weiter, solange S1 eingeschaltet ist und S3 nicht betätigt wird."},{"id":"stopp","art":"immer","ausdruck":"S3 -> nicht M1","punkte":1,"setzt_voraus":["laeuft"],"text":"S3 stoppt die Pumpe."},{"id":"hauptschalter_aus","art":"immer","ausdruck":"nicht S1 -> nicht M1","punkte":2,"setzt_voraus":["laeuft"],"text":"Bei ausgeschaltetem Hauptschalter S1 steht die Pumpe."},{"id":"kein_anlauf","art":"immer","ausdruck":"steigt(M1) -> S2","punkte":2,"setzt_voraus":["laeuft"],"text":"Die Pumpe läuft nur an, wenn S2 betätigt wird, auch nicht beim Einschalten der Anlage oder von S1."}],"anzeige":{"feedback":false,"musterloesung":false,"export":false},"ausgangsstellung":{"beschreibung":"Leere Fläche.","bloecke":[]},"musterloesung":{"beschreibung":"Ein RS-Flipflop. Es wird zurückgesetzt, sobald S1 aus ist oder S3 betätigt wird, und gesetzt nur durch S2 bei freigegebener Anlage.","bloecke":[{"id":"B001","typ":"AND","ein":["I1","I3"]},{"id":"B002","typ":"NOT","ein":["B001"]},{"id":"B003","typ":"AND","ein":["I2","B001"]},{"id":"B004","typ":"RS","ein":["B003","B002"]},{"id":"Q1","typ":"Q","ein":["B004"]}]}};
+  var AUFGABE = {"titel":"Pumpe mit Hauptschalter","aufgabentext":"Der Hauptschalter S1 gibt die Anlage frei. Mit dem Taster S2 startet die Pumpe M1, wenn S1 eingeschaltet ist. Der Taster S3 (Öffner) stoppt sie. Wird S1 ausgeschaltet, steht die Pumpe. Weder beim Einschalten der Anlage noch beim Einschalten von S1 darf die Pumpe von selbst anlaufen.","eingaenge":[{"id":"I1","name":"S1","art":"schalter","text":"Hauptschalter"},{"id":"I2","name":"S2","art":"taster_schliesser","text":"Start"},{"id":"I3","name":"S3","art":"taster_oeffner","text":"Stopp"}],"ausgaenge":[{"id":"Q1","name":"M1","text":"Pumpe"}],"anforderungen":[{"id":"laeuft","art":"erreichbar","ausdruck":"M1","punkte":0,"betrifft":["S2"]},{"id":"pumpe_ein","art":"immer","ausdruck":"S2 und S1 und nicht S3 -> M1","punkte":1,"setzt_voraus":["kein_anlauf"],"betrifft":["S2"]},{"id":"haelt","art":"immer","ausdruck":"vorher(M1) und S1 und nicht S3 -> M1","punkte":1,"setzt_voraus":["pumpe_ein"],"betrifft":["S2","S3"]},{"id":"stopp","art":"immer","ausdruck":"S3 -> nicht M1","punkte":1,"setzt_voraus":["laeuft"],"betrifft":["S3"]},{"id":"hauptschalter_aus","art":"immer","ausdruck":"nicht S1 -> nicht M1","punkte":2,"setzt_voraus":["laeuft"],"betrifft":["S1"]},{"id":"kein_anlauf","art":"immer","ausdruck":"steigt(M1) -> S2","punkte":2,"setzt_voraus":["laeuft"],"betrifft":["S1","S2","S3"]}],"anzeige":{"feedback":false,"musterloesung":false,"export":false},"ausgangsstellung":{"beschreibung":"Leere Fläche.","bloecke":[]}};
   var DIAGNOSE = false;
   var DATEINAME = "pumpe-mit-hauptschalter-loesung.html";
+  var FRAGE_NR = 208736421;
+  var FRAGE_ZAHL = 34849638;
   var LogoEditor = window.LogoEditor;
 
   // Die eigene Quelle für den Download: der Text dieser Funktion; fehlt er, der Text des Skripts (currentScript).
@@ -3445,21 +3765,35 @@
   } catch (fehler) { /* dann bleibt nur das Skript */ }
   if (!quelle && skript.indexOf('function logoHaupt') >= 0) { quelle = skript; quelleArt = 'currentScript'; }
 
-  // Optionen für den Export (nur mit anzeige.export): ohne Quelle bleibt der Knopf gesperrt
+  // Optionen für den Export (nur mit anzeige.export): ohne Quelle fehlt „Speichern“ im Menü „Datei“
   function exportOptionen() {
     var o = {};
     if (AUFGABE.anzeige && AUFGABE.anzeige.export === true) {
       o.dateiErzeugen = quelle ? function (stand) {
         return { name: DATEINAME, text: LogoEditor.seiteAlsHtml(AUFGABE.titel, quelle, stand), mime: 'text/html;charset=utf-8' };
       } : null;
-      o.dateiHinweis = 'Der Quelltext des Editors ist hier nicht lesbar. „Als Text …“ sichert den Stand trotzdem.';
     }
     o.fuellen = true;
     return o;
   }
 
-  // Eigenständiger Betrieb: die heruntergeladene Seite (kein stack_js), Stand aus window.LOGO_STAND
-  if (typeof stack_js === 'undefined' || typeof divid === 'undefined') {
+  function zeigeStartFehler(fehler) {
+    var text = fehler && fehler.message ? fehler.message : String(fehler);
+    if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+    var ziel = document.getElementById(divid) || document.body.appendChild(document.createElement('div'));
+    ziel.textContent = '';
+    ziel.style.cssText = 'height:auto;overflow:visible;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
+    var hinweis = document.createElement('p');
+    hinweis.style.margin = '0 0 6px';
+    hinweis.textContent = 'Der Schaltungseditor konnte nicht starten. Bitte gib deiner Lehrkraft Bescheid.';
+    var technik = document.createElement('p');
+    technik.style.cssText = 'margin:0;font:12px/1.35 Consolas,monospace;color:#555';
+    technik.textContent = 'Technische Angabe: ' + text;
+    ziel.appendChild(hinweis);
+    ziel.appendChild(technik);
+  }
+  // Eigenständiger Betrieb: die heruntergeladene Seite (kein divid), Stand aus window.LOGO_STAND
+  if (typeof divid === 'undefined') {
     var platzSeite = document.getElementById('logo-editor');
     if (!platzSeite) {
       platzSeite = document.createElement('div');
@@ -3476,6 +3810,10 @@
 
   // In der STACK-Frage
   var kasten = document.getElementById(divid);
+  if (!kasten || typeof stack_js === 'undefined' || !stack_js || typeof stack_js.request_access_to_input !== 'function') {
+    zeigeStartFehler(new Error('Die STACK-Schnittstelle stack_js.request_access_to_input fehlt oder hat sich geändert.'));
+    return;
+  }
   kasten.style.overflow = 'visible';
   var platz = kasten, diag = null;
   if (DIAGNOSE) {
@@ -3487,12 +3825,16 @@
     kasten.appendChild(platz);
     kasten.appendChild(diag);
   }
-  Promise.all([stack_js.request_access_to_input(ans1Ref, true), stack_js.request_access_to_input(ans2Ref, true)]).then(function (ids) {
+  // Der Umweg über Promise.resolve().then fängt auch eine Ausnahme beim Aufruf von request_access_to_input ab.
+  Promise.resolve().then(function () {
+    return Promise.all([stack_js.request_access_to_input(ans1Ref, true), stack_js.request_access_to_input(ans2Ref, true), stack_js.request_access_to_input(ans3Ref, true)]);
+  }).then(function (ids) {
     var e1 = document.getElementById(ids[0]);
     var e2 = document.getElementById(ids[1]);
+    var e3 = document.getElementById(ids[2]);
     // STACK sperrt die Felder nach der Abgabe: dann Lesemodus
     var gesperrt = function (e) { return !!(e.readOnly || e.disabled || e.hasAttribute('readonly') || e.hasAttribute('disabled')); };
-    var lesen = gesperrt(e1) || gesperrt(e2);
+    var lesen = gesperrt(e1) || gesperrt(e2) || gesperrt(e3);
     var editor = null, download = 'kein Versuch';
     var attr = function (e) { return (e.hasAttribute('readonly') ? 'readonly' : '') + (e.hasAttribute('disabled') ? ' disabled' : '') || 'keins'; };
     var zeigeDiag = function () {
@@ -3501,15 +3843,28 @@
         + ', attr=' + attr(e1) + '/' + attr(e2) + ', Modus=' + (editor && editor.nurLesen() ? 'lesen' : 'bearbeiten') + ' (beim Start ' + (lesen ? 'lesen' : 'bearbeiten') + ')'
         + ', Quelle=' + quelleArt + (quelle ? ' (' + quelle.length + ' Zeichen)' : '') + ', Download=' + download;
     };
+    var auswerter = window.LogoPruef.auswerter(AUFGABE, FRAGE_NR, FRAGE_ZAHL);
     var schreibe = function (ed) {
-      if (ed.nurLesen()) return;          // abgegeben: nichts mehr in ans1/ans2 schreiben
-      e1.value = ed.antwort();
-      e2.value = JSON.stringify(ed.schaltung());
-      e1.dispatchEvent(new Event('change'));
-      e2.dispatchEvent(new Event('change'));
+      if (ed.nurLesen()) return;          // abgegeben: nichts mehr in ans1/ans2/ans3 schreiben
+      var schaltung = ed.schaltung();
+      try {
+        // Schaltung und Auswertung gehen immer zusammen ins Antwortfeld: Wer jetzt abgibt, hat zu seiner Schaltung eine passende Auswertung.
+        auswerter.aendere(schaltung, function (antwort, auswertung, offen) {
+          e1.value = antwort;
+          e2.value = JSON.stringify(schaltung);
+          e3.value = auswertung;
+          e1.dispatchEvent(new Event('change'));
+          e2.dispatchEvent(new Event('change'));
+          e3.dispatchEvent(new Event('change'));
+          if (ed.auswertungLaeuft) ed.auswertungLaeuft(offen);
+        });
+      } catch (fehler) {
+        if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+      }
     };
     var o2 = exportOptionen();
     o2.nurLesen = lesen;
+    o2.warnleisten = true;
     if (e2.value) {
       try {
         var d = JSON.parse(e2.value);
@@ -3522,21 +3877,23 @@
     if (!lesen) schreibe(editor);
     // Sperrt STACK die Felder erst später (Abgabe ohne Neuladen), wechselt der Editor dann in den Lesemodus.
     var pruefeSperre = function () {
-      if (!editor.nurLesen() && (gesperrt(e1) || gesperrt(e2))) editor.sperre();
+      if (!editor.nurLesen() && (gesperrt(e1) || gesperrt(e2) || gesperrt(e3))) editor.sperre();
       zeigeDiag();
     };
     if (window.MutationObserver) {
       var beobachter = new MutationObserver(pruefeSperre);
       beobachter.observe(e1, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
       beobachter.observe(e2, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
+      beobachter.observe(e3, { attributes: true, attributeFilter: ['readonly', 'disabled'] });
     }
     if (DIAGNOSE) window.setInterval(pruefeSperre, 1000);
     zeigeDiag();
-  });
+  }).catch(zeigeStartFehler);
 })();
 [[/jsxgraph]]
 <div class="d-none">[[input:ans1]] [[validation:ans1]]</div>
-<div class="d-none">[[input:ans2]] [[validation:ans2]]</div>]]></text></questiontext>
+<div class="d-none">[[input:ans2]] [[validation:ans2]]</div>
+<div class="d-none">[[input:ans3]] [[validation:ans3]]</div>]]></text></questiontext>
     <generalfeedback format="html"><text><![CDATA[<h4>Musterlösung</h4>
 [[jsxgraph width="100%" height="520px"]]
 (function () {
@@ -6520,9 +6877,26 @@
   document.head.appendChild(stil);
   var AUFGABE = {"titel":"Pumpe mit Hauptschalter","eingaenge":[{"id":"I1","name":"S1","art":"schalter","text":"Hauptschalter"},{"id":"I2","name":"S2","art":"taster_schliesser","text":"Start"},{"id":"I3","name":"S3","art":"taster_oeffner","text":"Stopp"}],"ausgaenge":[{"id":"Q1","name":"M1","text":"Pumpe"}],"anzeige":{"feedback":false,"musterloesung":false,"export":false}};
   var MUSTER = {"beschreibung":"Ein RS-Flipflop. Es wird zurückgesetzt, sobald S1 aus ist oder S3 betätigt wird, und gesetzt nur durch S2 bei freigegebener Anlage.","bloecke":[{"id":"B001","typ":"AND","ein":["I1","I3"]},{"id":"B002","typ":"NOT","ein":["B001"]},{"id":"B003","typ":"AND","ein":["I2","B001"]},{"id":"B004","typ":"RS","ein":["B003","B002"]},{"id":"Q1","typ":"Q","ein":["B004"]}]};
-  var kasten = document.getElementById(divid);
-  kasten.style.overflow = 'visible';
-  window.LogoEditor.starte(kasten, AUFGABE, { nurLesen: true, fuellen: true, stand: MUSTER, lesenHinweis: 'Musterlösung – nur Ansicht und Simulation' });
+  function zeigeStartFehler(fehler) {
+    var text = fehler && fehler.message ? fehler.message : String(fehler);
+    if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+    var ziel = document.getElementById(divid) || document.body.appendChild(document.createElement('div'));
+    ziel.textContent = '';
+    ziel.style.cssText = 'height:auto;overflow:visible;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
+    var hinweis = document.createElement('p');
+    hinweis.style.margin = '0 0 6px';
+    hinweis.textContent = 'Der Schaltungseditor konnte nicht starten. Bitte gib deiner Lehrkraft Bescheid.';
+    var technik = document.createElement('p');
+    technik.style.cssText = 'margin:0;font:12px/1.35 Consolas,monospace;color:#555';
+    technik.textContent = 'Technische Angabe: ' + text;
+    ziel.appendChild(hinweis);
+    ziel.appendChild(technik);
+  }
+  try {
+    var kasten = document.getElementById(divid);
+    kasten.style.overflow = 'visible';
+    window.LogoEditor.starte(kasten, AUFGABE, { nurLesen: true, fuellen: true, stand: MUSTER, lesenHinweis: 'Musterlösung – nur Ansicht und Simulation' });
+  } catch (fehler) { zeigeStartFehler(fehler); }
 })();
 [[/jsxgraph]]]]></text></generalfeedback>
     <defaultgrade>7</defaultgrade>
@@ -6530,159 +6904,48 @@
     <hidden>0</hidden>
     <idnumber>logo-pumpe-mit-hauptschalter</idnumber>
     <stackversion><text>2026101500</text></stackversion>
-    <questionvariables><text>lk_ne: [4, 4, 4, 4, 2, 1, 2, 1];
-lk_gen: 0;
-lk_grenze: 100000;
-lk_offen(t) := if t = 1 or t = 2 then 1 else 0;
-lk_f(t, e, alt) :=
-  if t = 1 then (if apply("+", e) = length(e) then 1 else 0)
-  elseif t = 2 then (if apply("+", e) = length(e) then 0 else 1)
-  elseif t = 3 then (if apply("+", e) &gt; 0 then 1 else 0)
-  elseif t = 4 then (if apply("+", e) &gt; 0 then 0 else 1)
-  elseif t = 5 then (if e[1] # e[2] then 1 else 0)
-  elseif t = 6 then 1 - e[1]
-  elseif t = 7 then (if e[2] = 1 then 0 elseif e[1] = 1 then 1 else alt)
-  else e[1];
-lk_oe(art) := makelist(if a = 1 then 1 else 0, a, art);
-lk_sig(oe, p) := makelist(abs(p[i] - oe[i]), i, 1, length(p));
-lk_einschwingen(bl, sig, w0, todo0, vb) := block([w, todo, nxt, m, geaendert, z, j, b, t, e, neu],
-  w: copylist(w0), todo: todo0, m: length(bl), geaendert: true, z: 0,
-  while geaendert and z &lt; 2*m + 4 do (
-    geaendert: false, z: z + 1, nxt: [],
-    while todo # [] do (
-      j: first(todo), todo: rest(todo), b: bl[j], t: b[1],
-      e: makelist(if q = 0 then lk_offen(t) elseif q &lt; 0 then sig[-q] else w[q], q, b[2]),
-      neu: if b[5] then lk_fneg(t, e, w[j], b[3], b[4]) else lk_f(t, e, w[j]),
-      if neu # w[j] then (
-        w[j]: neu, geaendert: true,
-        for c in vb[j] do
-          if c &gt; j then (if not member(c, todo) then todo: sort(cons(c, todo)))
-          elseif not member(c, nxt) then nxt: cons(c, nxt))),
-    todo: sort(nxt)),
-  if geaendert then false else w);
-lk_fneg(t, e, alt, negE, negA) := block([r],
-  r: lk_f(t, makelist(abs(e[k] - negE[k]), k, 1, length(e)), abs(alt - negA)),
-  abs(r - negA));
-lk_intern(bl) := makelist(
-  block([t: b[1], k0, qs, neg],
-    k0: lk_ne[t], qs: makelist(b[k + 1], k, 1, k0), neg: b[k0 + 2],
-    [t, qs, makelist(mod(floor(neg / 2^(k - 1)), 2), k, 1, k0), mod(floor(neg / 2^k0), 2), is(neg &gt; 0)]),
-  b, bl);
-lk_startwerte(bl) := makelist(b[4], b, bl);
-lk_verbraucher(bl, n) := block([m: length(bl), vb, ve],
-  vb: makelist(sublist(makelist(c, c, 1, m), lambda([c], member(j, bl[c][2]))), j, 1, m),
-  ve: makelist(sublist(makelist(c, c, 1, m), lambda([c], member(-i, bl[c][2]))), i, 1, n),
-  [vb, ve]);
-lk_startstellungen(art) := block([n: length(art), pos, s, p],
-  pos: sublist(makelist(i, i, 1, n), lambda([i], art[i] = 2)),
-  s: length(pos),
-  makelist(
-    (p: makelist(0, n),
-     for j: 1 thru s do p[pos[j]]: mod(floor(k / 2^(j - 1)), 2),
-     p),
-    k, 0, 2^s - 1));
-lk_schluessel(p, w) := append(p, w);
-lk_aus(w, aus) := makelist(w[j], j, aus);
-lk_ein(p) := sublist(makelist(i, i, 1, length(p)), lambda([i], p[i] = 1));
-lk_besucht(sl, gen) := listp(lk_bes[sl]) and lk_bes[sl][1] = gen;
-lk_weg(sl, n) := block([s: [], k: sl, e: lk_bes[sl]],
-  while e[2] # -1 do (s: cons([e[3], e[4]], s), k: e[2], e: lk_bes[k]),
-  [lk_ein(makelist(k[i], i, 1, n)), s]);
-lk_gueltig(art, nAus, bl, aus) := block([m, n, ok: true],
-  if not (listp(bl) and listp(aus)) then return(false),
-  m: length(bl), n: length(art),
-  for b in bl do (
-    if not (listp(b) and length(b) &gt;= 1 and integerp(b[1]) and b[1] &gt;= 1 and b[1] &lt;= 8) then ok: false
-    elseif length(b) # 2 + lk_ne[b[1]] then ok: false
-    elseif not (integerp(last(b)) and last(b) &gt;= 0 and last(b) &lt; 2^(1 + lk_ne[b[1]])) then ok: false
-    else for k: 2 thru 1 + lk_ne[b[1]] do if not (integerp(b[k]) and b[k] &gt;= -n and b[k] &lt;= m) then ok: false),
-  if length(aus) # nAus then ok: false
-  else for j in aus do if not (integerp(j) and j &gt;= 1 and j &lt;= m) then ok: false,
-  ok);
-lk_huelle(k, anf) := block([h: [], offen: anf[k][4], v],
-  while offen # [] do (
-    v: first(offen), offen: rest(offen),
-    if not member(v, h) then (h: cons(v, h), offen: append(offen, anf[v][4]))),
+    <questionvariables><text>/* ELEKTRO_LOGIKAUFGABE {"titel":"Pumpe mit Hauptschalter","aufgabentext":"Der Hauptschalter S1 gibt die Anlage frei. Mit dem Taster S2 startet die Pumpe M1, wenn S1 eingeschaltet ist. Der Taster S3 (Öffner) stoppt sie. Wird S1 ausgeschaltet, steht die Pumpe. Weder beim Einschalten der Anlage noch beim Einschalten von S1 darf die Pumpe von selbst anlaufen.","eingaenge":[{"id":"I1","name":"S1","art":"schalter","text":"Hauptschalter"},{"id":"I2","name":"S2","art":"taster_schliesser","text":"Start"},{"id":"I3","name":"S3","art":"taster_oeffner","text":"Stopp"}],"ausgaenge":[{"id":"Q1","name":"M1","text":"Pumpe"}],"anforderungen":[{"id":"laeuft","art":"erreichbar","ausdruck":"M1","punkte":0,"betrifft":["S2"],"text":"Die Pumpe läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt)."},{"id":"pumpe_ein","art":"immer","ausdruck":"S2 und S1 und nicht S3 -&gt; M1","punkte":1,"setzt_voraus":["kein_anlauf"],"betrifft":["S2"],"text":"S2 startet die Pumpe, wenn der Hauptschalter S1 eingeschaltet ist."},{"id":"haelt","art":"immer","ausdruck":"vorher(M1) und S1 und nicht S3 -&gt; M1","punkte":1,"setzt_voraus":["pumpe_ein"],"betrifft":["S2","S3"],"text":"Die Pumpe läuft nach dem Loslassen von S2 weiter, solange S1 eingeschaltet ist und S3 nicht betätigt wird."},{"id":"stopp","art":"immer","ausdruck":"S3 -&gt; nicht M1","punkte":1,"setzt_voraus":["laeuft"],"betrifft":["S3"],"text":"S3 stoppt die Pumpe."},{"id":"hauptschalter_aus","art":"immer","ausdruck":"nicht S1 -&gt; nicht M1","punkte":2,"setzt_voraus":["laeuft"],"betrifft":["S1"],"text":"Bei ausgeschaltetem Hauptschalter S1 steht die Pumpe."},{"id":"kein_anlauf","art":"immer","ausdruck":"steigt(M1) -&gt; S2","punkte":2,"setzt_voraus":["laeuft"],"betrifft":["S1","S2","S3"],"text":"Die Pumpe läuft nur an, wenn S2 betätigt wird, auch nicht beim Einschalten der Anlage oder von S1."}],"anzeige":{"feedback":false,"musterloesung":false,"export":false},"ausgangsstellung":{"beschreibung":"Leere Fläche.","bloecke":[]},"musterloesung":{"beschreibung":"Ein RS-Flipflop. Es wird zurückgesetzt, sobald S1 aus ist oder S3 betätigt wird, und gesetzt nur durch S2 bei freigegebener Anlage.","bloecke":[{"id":"B001","typ":"AND","ein":["I1","I3"]},{"id":"B002","typ":"NOT","ein":["B001"]},{"id":"B003","typ":"AND","ein":["I2","B001"]},{"id":"B004","typ":"RS","ein":["B003","B002"]},{"id":"Q1","typ":"Q","ein":["B004"]}]},"gegenproben":[{"name":"gefaehrlich_direkt_am_schalter","schaltung":{"beschreibung":"Gefährlich: Die Pumpe läuft, sobald S1 an ist und S3 nicht betätigt wird, ganz ohne S2. Das fällt auch beim Einschalten der Anlage auf, wenn S1 schon auf Ein steht.","bloecke":[{"id":"B001","typ":"AND","ein":["I1","I3"]},{"id":"Q1","typ":"Q","ein":["B001"]}]}},{"name":"gefaehrlich_ff_bleibt_gesetzt","schaltung":{"beschreibung":"Gefährlich: Das Flipflop wird nur von S3 zurückgesetzt, der Hauptschalter sperrt nur den Ausgang. Bleibt das Flipflop gesetzt, wenn S1 ausgeschaltet wird, startet das Einschalten von S1 die Pumpe ohne S2.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"RS","ein":["I2","B001"]},{"id":"B003","typ":"AND","ein":["B002","I1"]},{"id":"Q1","typ":"Q","ein":["B003"]}]}},{"name":"gefaehrlich_ohne_starttaster","schaltung":{"beschreibung":"Fehler aus dem Ausprobieren durch die Lehrkraft: S1 direkt auf die Pumpe, S2 nicht angeschlossen. „S2 startet die Pumpe“ ist formal erfüllt (die Pumpe läuft ja), darf aber nicht angerechnet werden, weil sie auch ohne S2 anläuft.","bloecke":[{"id":"E1","typ":"I","eingang":"I1","x":30,"y":40},{"id":"E2","typ":"I","eingang":"I2","x":30,"y":140},{"id":"Q1","typ":"Q","ein":["E1"],"x":400,"y":80}]}},{"name":"leer","schaltung":{"beschreibung":"Leere Abgabe. Die Sicherheitsanforderungen sind trivial erfüllt, zählen aber wegen „setzt_voraus“ nicht, solange die Pumpe nicht einschaltbar ist.","bloecke":[]}},{"name":"richtig_selbsthaltung","schaltung":{"beschreibung":"Richtige Lösung ohne Flipflop: Selbsthaltung über ODER mit Rückführung des Ausgangs, Hauptschalter und Öffner direkt im UND.","bloecke":[{"id":"B001","typ":"OR","ein":["I2","Q1"]},{"id":"B002","typ":"AND","ein":["B001","I1","I3"]},{"id":"Q1","typ":"Q","ein":["B002"]}]}}]} */
+lk_modul: 2147483647;
+lk_meldung_unbestaetigt: "Die Auswertung deiner Lösung konnte nicht bestätigt werden. Deine Lehrkraft sieht sie sich an.";
+lk_meldung_offen: "Deine Lösung konnte in der verfügbaren Zeit nicht vollständig ausgewertet werden. Deine Lehrkraft bewertet sie nach.";
+lk_mische(h, x) := mod(h * 1000003 + x + 7, lk_modul);
+lk_summe(schluessel, kennung, zahlen, punkte, offen, text) := block([h],
+  h: mod(schluessel, lk_modul),
+  h: lk_mische(h, kennung),
+  for x in zahlen do h: lk_mische(h, x),
+  h: lk_mische(h, punkte),
+  h: lk_mische(h, offen),
+  for c in charlist(text) do h: lk_mische(h, cint(c)),
   h);
-lk_ang(k, erfl, anf) := erfl[k] = 1 and every(lambda([v], erfl[v] = 1), lk_huelle(k, anf));
-lk_bewerte(aufgabe, antwort) := block(
-  [art, oe, nAus, anf, bl, aus, n, m, na, gen, vb, ve, wurzeln, p0, w0, sl0, aus0,
-   verl, gef, instab, ebene, naechste, p, w, sl, ausV, p2, r, sl2, ausN, anzahl, weg,
-   schwingt, erfl, erg, punkte],
-  [art, nAus, anf]: aufgabe,
-  if not (listp(antwort) and length(antwort) = 2) then return(false),
-  [bl, aus]: antwort,
-  if not lk_gueltig(art, nAus, bl, aus) then return(false),
-  bl: lk_intern(bl),
-  n: length(art), m: length(bl), na: length(anf), oe: lk_oe(art),
-  lk_gen: lk_gen + 1, gen: lk_gen,
-  [vb, ve]: lk_verbraucher(bl, n),
-  verl: makelist(false, na), gef: makelist(false, na), instab: false,
-  wurzeln: [],
-  for p0 in lk_startstellungen(art) do (
-    if instab = false then (
-      w0: lk_einschwingen(bl, lk_sig(oe, p0), lk_startwerte(bl), makelist(j, j, 1, m), vb),
-      if w0 = false then instab: [lk_ein(p0), []]
-      else wurzeln: endcons([p0, w0], wurzeln))),
-  if instab # false then
-    return([0, cons([0, 0, instab[1], []], makelist([1, 0, [], []], na)), 0]),
-  ebene: [],
-  for z in wurzeln do (
-    [p0, w0]: z, sl0: lk_schluessel(p0, w0), lk_bes[sl0]: [gen, -1, 0, 0],
-    aus0: lk_aus(w0, aus),
-    for k: 1 thru na do (
-      if anf[k][1] = 1 and verl[k] = false and not apply(anf[k][2], [p0, makelist(0, nAus), p0, aus0]) then verl[k]: [lk_ein(p0), []],
-      if anf[k][1] = 2 and not gef[k] and apply(anf[k][2], [p0, aus0, p0, aus0]) then gef[k]: true),
-    ebene: endcons([p0, w0, sl0], ebene)),
-  anzahl: length(ebene),
-  while ebene # [] do (
-    naechste: [],
-    for z in ebene do (
-      [p, w, sl]: z, ausV: lk_aus(w, aus),
-      for i: 1 thru n do (
-        p2: copylist(p), p2[i]: 1 - p2[i],
-        r: if instab = false then lk_einschwingen(bl, lk_sig(oe, p2), w, ve[i], vb) else false,
-        if r = false then (
-          if instab = false then (weg: lk_weg(sl, n), instab: [weg[1], endcons([i, p2[i]], weg[2])], naechste: []),
-          return(0))
-        else (
-          ausN: lk_aus(r, aus), sl2: lk_schluessel(p2, r),
-          for k: 1 thru na do
-            if anf[k][1] = 1 and verl[k] = false and not apply(anf[k][2], [p, ausV, p2, ausN])
-              then (weg: lk_weg(sl, n), verl[k]: [weg[1], endcons([i, p2[i]], weg[2])]),
-          if not lk_besucht(sl2, gen) then (
-            lk_bes[sl2]: [gen, sl, i, p2[i]],
-            anzahl: anzahl + 1,
-            if anzahl &gt; lk_grenze then return(false),
-            for k: 1 thru na do
-              if anf[k][1] = 2 and not gef[k] and apply(anf[k][2], [p2, ausN, p2, ausN]) then gef[k]: true,
-            naechste: cons([p2, r, sl2], naechste)))),
-      if instab # false then return(0)),
-    if anzahl &gt; lk_grenze then return(false),
-    ebene: if instab # false then [] else reverse(naechste)),
-  if anzahl &gt; lk_grenze then return(false),
-  schwingt: instab # false,
-  erfl: makelist(if anf[k][1] = 1 then (if verl[k] = false then 1 else 0) else (if gef[k] then 1 else 0), k, 1, na),
-  erg: makelist(
-    [erfl[k],
-     if not schwingt and lk_ang(k, erfl, anf) then anf[k][3] else 0,
-     if anf[k][1] = 1 and verl[k] # false then verl[k][1] else [],
-     if anf[k][1] = 1 and verl[k] # false then verl[k][2] else []],
-    k, 1, na),
-  punkte: apply("+", cons(0, makelist(e[2], e, erg))),
-  [punkte, cons(if schwingt then [0, 0, instab[1], instab[2]] else [1, 0, [], []], erg), anzahl]);
-lk_a: [[2, 0, 1], 1, [
-  [2, lambda([betV, ausV, betN, ausN], is((ausN[1] = 1))), 0, []],
-  [1, lambda([betV, ausV, betN, ausN], is(((not (((betN[2] = 1) and (betN[1] = 1)) and (not (betN[3] = 1)))) or (ausN[1] = 1)))), 1, [6]],
-  [1, lambda([betV, ausV, betN, ausN], is(((not (((ausV[1] = 1) and (betN[1] = 1)) and (not (betN[3] = 1)))) or (ausN[1] = 1)))), 1, [2]],
-  [1, lambda([betV, ausV, betN, ausN], is(((not (betN[3] = 1)) or (not (ausN[1] = 1))))), 1, [1]],
-  [1, lambda([betV, ausV, betN, ausN], is(((not (not (betN[1] = 1))) or (not (ausN[1] = 1))))), 2, [1]],
-  [1, lambda([betV, ausV, betN, ausN], is(((not (ausV[1] = 0 and ausN[1] = 1)) or (betN[2] = 1)))), 2, [1]]]];
+lk_ziffern(s) := block([zeichen: charlist(s)],
+  if zeichen = [] or length(zeichen) &gt; 12 or not every(lambda([c], member(c, ["0","1","2","3","4","5","6","7","8","9"])), zeichen)
+    then false
+    else parse_string(s));
+lk_abnahme(schluessel, kennung, hoechst, ans1, ans3) := block([p1, p2, p3, punkte, z, offen, text, zahlen],
+  if not (stringp(ans3) and listp(ans1)) then return([0, lk_meldung_unbestaetigt]),
+  p1: ssearch(";", ans3),
+  if p1 = false then return([0, lk_meldung_unbestaetigt]),
+  p2: ssearch(";", ans3, p1 + 1),
+  if p2 = false then return([0, lk_meldung_unbestaetigt]),
+  p3: ssearch(";", ans3, p2 + 1),
+  if p3 = false then return([0, lk_meldung_unbestaetigt]),
+  punkte: lk_ziffern(substring(ans3, 1, p1)),
+  z: lk_ziffern(substring(ans3, p1 + 1, p2)),
+  offen: lk_ziffern(substring(ans3, p2 + 1, p3)),
+  text: substring(ans3, p3 + 1, slength(ans3) + 1),
+  if punkte = false or z = false or offen = false or punkte &gt; hoechst or offen &gt; 1 then return([0, lk_meldung_unbestaetigt]),
+  zahlen: flatten(ans1),
+  if not every(integerp, zahlen) then return([0, lk_meldung_unbestaetigt]),
+  if lk_summe(schluessel, kennung, zahlen, punkte, offen, text) # z then return([0, lk_meldung_unbestaetigt]),
+  if offen = 1 then return([0, lk_meldung_offen]),
+  [punkte, text]);
+lk_schluessel: 34849638;
+lk_kennung: 208736421;
 lk_hoechst: 7;
 lk_muster: [[[1,-1,-3,0,0,0],[6,1,0],[1,-2,1,0,0,0],[7,3,2,0],[8,4,0]],[5]];</text></questionvariables>
     <specificfeedback format="html"><text><![CDATA[<p>[[feedback:prt1]]</p>]]></text></specificfeedback>
     <questionnote format="html"><text><![CDATA[]]></text></questionnote>
-    <questiondescription format="html"><text><![CDATA[LOGO-Schaltungsaufgabe, erzeugt mit dem LOGO-STACK-Framework (werkzeuge/stack-frage.js).]]></text></questiondescription>
+    <questiondescription format="html"><text><![CDATA[Logikaufgabe, erzeugt mit dem Plugin elektro.]]></text></questiondescription>
     <questionsimplify>1</questionsimplify>
     <assumepositive>0</assumepositive>
     <assumereal>0</assumereal>
@@ -6734,13 +6997,32 @@ lk_muster: [[[1,-1,-3,0,0,0],[6,1,0],[1,-2,1,0,0,0],[7,3,2,0],[8,4,0]],[5]];</te
       <showvalidation>0</showvalidation>
       <options>hideanswer,allowempty</options>
     </input>
+    <input>
+      <name>ans3</name>
+      <type>string</type>
+      <tans>"{}"</tans>
+      <boxsize>15</boxsize>
+      <strictsyntax>1</strictsyntax>
+      <insertstars>0</insertstars>
+      <syntaxhint></syntaxhint>
+      <syntaxattribute>0</syntaxattribute>
+      <forbidwords></forbidwords>
+      <allowwords></allowwords>
+      <forbidfloat>0</forbidfloat>
+      <requirelowestterms>0</requirelowestterms>
+      <checkanswertype>0</checkanswertype>
+      <mustverify>0</mustverify>
+      <showvalidation>0</showvalidation>
+      <options>hideanswer,allowempty</options>
+    </input>
     <prt>
       <name>prt1</name>
       <value>1.0000000</value>
       <autosimplify>1</autosimplify>
       <feedbackstyle>1</feedbackstyle>
-      <feedbackvariables><text>lk_r: lk_bewerte(lk_a, ans1);
-lk_punkte: if lk_r = false then 0 else lk_r[1];
+      <feedbackvariables><text>lk_v: lk_abnahme(lk_schluessel, lk_kennung, lk_hoechst, ans1, ans3);
+lk_punkte: lk_v[1];
+lk_text: lk_v[2];
 lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <node>
         <name>0</name>
@@ -6755,13 +7037,13 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
         <truepenalty></truepenalty>
         <truenextnode>-1</truenextnode>
         <trueanswernote>prt1-1-T</trueanswernote>
-        <truefeedback format="html"><text><![CDATA[<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p>]]></text></truefeedback>
+        <truefeedback format="html"><text><![CDATA[<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p><p>{@lk_text@}</p>]]></text></truefeedback>
         <falsescoremode>=</falsescoremode>
         <falsescore>lk_anteil</falsescore>
         <falsepenalty></falsepenalty>
         <falsenextnode>-1</falsenextnode>
         <falseanswernote>prt1-1-F</falseanswernote>
-        <falsefeedback format="html"><text><![CDATA[<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p>]]></text></falsefeedback>
+        <falsefeedback format="html"><text><![CDATA[<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p><p>{@lk_text@}</p>]]></text></falsefeedback>
       </node>
     </prt>
     <qtest>
@@ -6769,6 +7051,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>Musterlösung: 7 von 7 Punkten</description>
       <testinput><name>ans1</name><value>[[[1,-1,-3,0,0,0],[6,1,0],[1,-2,1,0,0,0],[7,3,2,0],[8,4,0]],[5]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"7;1520218487;0;"</value></testinput>
       <expected><name>prt1</name><expectedscore>1.0000000</expectedscore><expectedpenalty>0.0000000</expectedpenalty><expectedanswernote>prt1-1-T</expectedanswernote></expected>
     </qtest>
     <qtest>
@@ -6776,6 +7059,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>leere Abgabe: 0 von 7 Punkten</description>
       <testinput><name>ans1</name><value>[[[8,0,0]],[1]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"0;957782935;0;"</value></testinput>
       <expected><name>prt1</name><expectedscore>0.0000000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>
@@ -6783,6 +7067,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>gefaehrlich_direkt_am_schalter: 3 von 7 Punkten</description>
       <testinput><name>ans1</name><value>[[[1,-1,-3,0,0,0],[8,1,0]],[2]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"3;353568243;0;"</value></testinput>
       <expected><name>prt1</name><expectedscore>0.4286000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>
@@ -6790,6 +7075,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>gefaehrlich_ff_bleibt_gesetzt: 3 von 7 Punkten</description>
       <testinput><name>ans1</name><value>[[[6,-3,0],[7,-2,1,0],[1,2,-1,0,0,0],[8,3,0]],[4]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"3;524024791;0;"</value></testinput>
       <expected><name>prt1</name><expectedscore>0.4286000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>
@@ -6797,6 +7083,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>gefaehrlich_ohne_starttaster: 2 von 7 Punkten</description>
       <testinput><name>ans1</name><value>[[[8,-1,0]],[1]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"2;1502699732;0;"</value></testinput>
       <expected><name>prt1</name><expectedscore>0.2857000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>
@@ -6804,6 +7091,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>leer: 0 von 7 Punkten</description>
       <testinput><name>ans1</name><value>[[[8,0,0]],[1]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"0;957782935;0;"</value></testinput>
       <expected><name>prt1</name><expectedscore>0.0000000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>
@@ -6811,7 +7099,16 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>richtig_selbsthaltung: 7 von 7 Punkten</description>
       <testinput><name>ans1</name><value>[[[3,-2,3,0,0,0],[1,1,-1,-3,0,0],[8,2,0]],[3]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"7;989966127;0;"</value></testinput>
       <expected><name>prt1</name><expectedscore>1.0000000</expectedscore><expectedpenalty>0.0000000</expectedpenalty><expectedanswernote>prt1-1-T</expectedanswernote></expected>
+    </qtest>
+    <qtest>
+      <testcase>8</testcase>
+      <description>Auswertung gehört nicht zur Schaltung: 0 von 7 Punkten</description>
+      <testinput><name>ans1</name><value>[[[8,0,0]],[1]]</value></testinput>
+      <testinput><name>ans2</name><value>"{}"</value></testinput>
+      <testinput><name>ans3</name><value>"7;1520218487;0;"</value></testinput>
+      <expected><name>prt1</name><expectedscore>0.0000000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
   </question>
 </quiz>

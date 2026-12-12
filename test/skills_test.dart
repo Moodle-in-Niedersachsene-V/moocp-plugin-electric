@@ -49,7 +49,7 @@ void main() {
         final genannt = <String>{};
         for (final datei in _dateien(skill)) {
           genannt.addAll(
-            RegExp(r'elektro_logik_[a-z]+')
+            RegExp(r'elektro_logik_[a-z]+(?:_[a-z]+)*')
                 .allMatches(datei.readAsStringSync())
                 .map((m) => m.group(0)!),
           );

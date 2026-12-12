@@ -17,5 +17,11 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Element erzeugen (Editor im Schülermodus mit der Logikaufgabe als JSON-Block, `<iframe>`-Ausschnitt) und die Logikaufgabe aus der von moocp gelesenen Datei zurückgewinnen; Prüfregeln von moocp für Elemente als Test
 - Werkzeuge der Logikaufgaben: `elektro_logik_editor`, `_pruefen`, `_bewerten`, `_frage`, `_element`, `_lesen` (Logikaufgabe als JSON, Dateien nur im Arbeitsordner von moocp)
 - Editor: Werkzeugleiste mit Menü „Datei“, neuer Anzeige-Schalter `zwischenablage` (kopieren und laden mit Rückfallwegen)
+- Editor bleibt offen, die KI liest und ändert ihn mit (`elektro_logik_editor_lesen`, `elektro_logik_editor_aendern`): Änderung als ein Rückgängig-Schritt je Seite, kurz hervorgehoben, auf veraltetem Stand abgewiesen
 - Skill `elektro-logikaufgabe`: Beratung zu Einsatzort und Schaltern, Entscheidungen der Lehrkraft, Ablauf zum Anlegen, Ändern und Bewerten
+- Editor: Ein- und Ausgänge zeigen die Nummer im Kästchen und Name mit Bedeutung darüber (Schaltverhalten nur noch im Symbol); der Skill gibt Ein- und Ausgängen ein kurzes `text` und hält den Aufgabentext kurz
 - Installer, README mit Benutzer- und Entwicklerhandbuch und Bildschirmfotos des Editors, Lizenzhinweise im Plugin; Reste des alten Baukastens entfernt
+- Skill: Kennzeichnung nach EN IEC 81346-2:2019, Motorschutzrelais als Schalter, Beratung zur Stelle in Moodle in Moodle-Sprache
+- Werkzeuge nennen Dateien relativ zum Arbeitsordner von moocp, ohne den Benutzerordner von Windows
+- Ein einzelner Fehler in der Schaltung kostet nicht mehr alle Punkte, die an ihm hängen: Der JS-Kern sucht die beste Ein-Schritt-Korrektur (Negation, Bausteintyp, Verbindung), neues Feld `betrifft` je Anforderung, Rückmeldung nennt die vermutete Stelle; der Maxima-Kern rechnet dieselben Regeln mit
+- STACK-Frage: Der Editor bewertet im Browser und schreibt die Auswertung ins Antwortfeld, Maxima prüft nur den Hash; Warnleisten bei langer Auswertung, Nachbewerten durch die Lehrkraft in der Versuchsansicht (ADR 0008)

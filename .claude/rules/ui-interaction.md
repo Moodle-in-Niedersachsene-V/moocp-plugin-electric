@@ -32,7 +32,7 @@ Design task flows before screens; record flows in docs/design.md and key decisio
 
 ## Accessibility
 
-- Usable with assistive technology: semantic labels, logical focus order, layout survives 200% text size, sufficient contrast, never color alone.
+- This project deviates: the circuit editor is not designed for visually impaired users or screen readers (docs/adr/0007-nicht-fuer-sehbehinderte.md). Keep logical focus order and keyboard operation; no extra assistive-technology work (e.g. aria-live) for new parts.
 
 ## Before calling a UI done
 

@@ -10,7 +10,8 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
   "ausgaenge": [ { "id": "Q1", "name": "M1", "text": "Mühle", "anlaufschutz": false } ],
   "anforderungen": [
     { "id": "kein_wiederanlauf_band", "art": "immer", "ausdruck": "steigt(M2) -> S2",
-      "punkte": 2, "setzt_voraus": ["band_laeuft"], "text": "Das Band läuft nur an, wenn S2 betätigt wird." }
+      "punkte": 2, "setzt_voraus": ["band_laeuft"], "betrifft": ["S1", "S2", "S3", "S0"],
+      "text": "Das Band läuft nur an, wenn S2 betätigt wird." }
   ],
   "anzeige": { "feedback": true, "musterloesung": false, "export": false, "zwischenablage": true },
   "ausgangsstellung": { "bloecke": [ … ] },
@@ -21,15 +22,15 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
 
 ## Felder
 
-- `eingaenge`, `ausgaenge`: was an der echten Anlage angeschlossen ist; danach wird bewertet. `id` ist `I1`, `I2` … bzw. `Q1`, `Q2` …, `name` das Gerätekennzeichen der Anlage (`S1`, `M1`), `text` die Bedeutung für Lernende. Die Zuordnungsliste für Lernende steht im Aufgabentext, nicht im Editor.
+- `eingaenge`, `ausgaenge`: was an der echten Anlage angeschlossen ist; danach wird bewertet. `id` ist `I1`, `I2` … bzw. `Q1`, `Q2` …, `name` das Gerätekennzeichen der Anlage (`S1`, `M1`), `text` die kurze Bedeutung für Lernende (höchstens etwa 15 Zeichen, z. B. „Mühle Ein“, „Not-Halt“, „Mühle“). Gib im Entwurf jedem Ein- und Ausgang neben `name` ein `text`, sofern du die Bedeutung aus Aufgabentext, Technologieschema oder Gespräch kennst (nichts erfinden; bei Unklarem bleibt `text` leer oder du fragst im Plan nach). Der Editor zeigt beides über dem Baustein („S1 Mühle Ein“), die Nummer steht im Kästchen; längere Texte werden gekürzt. Ein fehlendes `text` ist gültig und keine Meldung wert.
 - `art` eines Eingangs: `taster_schliesser`, `taster_oeffner` oder `schalter`. Ein Taster wird im Editor festgehalten und springt beim Loslassen zurück; ein Schalter wechselt je Klick. Ein Öffner liefert am Eingang der Schaltung 1, solange er nicht betätigt ist; in Anforderungen bedeutet sein Name trotzdem immer „betätigt“.
 - `anlaufschutz` (am Ausgang, optional): `false` heißt, die Lehrkraft hat entschieden, dass die Anlauf-Regel für diesen Ausgang fehlen darf. Sonst meldet `elektro_logik_pruefen` den Ausgang.
-- `aufgabentext`: Text über dem Editor, als ein Absatz; die Frage nimmt auch HTML über den Parameter `aufgabentext` von `elektro_logik_frage`.
+- `aufgabentext`: kurzer Text im Editor, ein bis drei Sätze: was die Anlage tun soll. Die ausführliche Aufgabe, insbesondere ein Technologieschema als Bild, steht im Moodle-Text über dem Editor (Fragetext bzw. Seitentext), nicht hier. Ein Absatz; die Frage nimmt auch HTML über den Parameter `aufgabentext` von `elektro_logik_frage`.
 - `anzeige`: vier Schalter, jeder `true` oder `false`, keiner mit Vorgabewert: `feedback`, `musterloesung`, `export`, `zwischenablage`. Fehlt ein Schalter, meldet `elektro_logik_pruefen` die ersten drei; `zwischenablage` meldet die Prüfung nicht, trag ihn trotzdem ein.
 - `ausgangsstellung`: die Schaltung, mit der Lernende beginnen: leer (`{ "bloecke": [] }`), nur Ein- und Ausgänge oder teilweise gebaut. Weder die leere Fläche noch die unveränderte Ausgangsstellung darf Punkte bringen.
 - `musterloesung`: eine richtige Schaltung; sie muss die volle Punktzahl erreichen.
 - `gegenproben`: siehe `anforderungen.md`. Der Editor bearbeitet sie nicht; sie bleiben aus deiner Eingabe erhalten.
-- `anforderungen`: siehe `anforderungen.md`.
+- `anforderungen`: siehe `anforderungen.md`. Je Anforderung `id`, `art`, `ausdruck`, `punkte`, `text` und optional `setzt_voraus` (Ids) und `betrifft` (Namen oder Ids der Eingänge, deren Wirkung die Anforderung prüft; siehe „Ein einzelner Fehler“ in `anforderungen.md`). Ein Name in `betrifft`, der kein Eingang ist, meldet `elektro_logik_pruefen`; fehlt `betrifft`, ist das ein Hinweis, kein Fehler.
 
 ## Schaltung
 
@@ -50,7 +51,7 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
 
 ## Entwurf für den Editor
 
-Der `entwurf` von `elektro_logik_editor` hat den Aufbau der Logikaufgabe, meist nur mit `titel`, `aufgabentext`, `eingaenge`, `ausgaenge`, `ausgangsstellung` und `musterloesung`. Positionen darfst du weglassen; der Editor ordnet die Bausteine an. Der Editor fügt nichts Fachliches hinzu: Anforderungen, Gegenproben und `anzeige` ergänzt du danach selbst.
+Der `entwurf` von `elektro_logik_editor` und `elektro_logik_editor_aendern` hat den Aufbau der Logikaufgabe, meist nur mit `titel`, `aufgabentext`, `eingaenge`, `ausgaenge`, `ausgangsstellung` und `musterloesung`. Positionen darfst du weglassen; der Editor ordnet die Bausteine an. Der Editor fügt nichts Fachliches hinzu: Anforderungen, Gegenproben und `anzeige` ergänzt du danach selbst.
 
 ## Ausdrücke der Anforderungen
 

@@ -13,9 +13,13 @@
  * muss kern/logo-sim.js vorher geladen sein).
  *
  *   aufgabeDaten(aufgabe) → daten       Gegenstück zum ersten Argument von lk_bewerte
- *   bewerteListe(daten, antwort)        Port von lk_bewerte; antwort = [bl, aus] (Zahlenliste
- *                                       wie LogoSim.antwortListe sie liefert), Ergebnis false
- *                                       oder [punkte, [[erfuellt, erreicht, start, ablauf], …], zustaende]
+ *   bewerteListe(daten, antwort)        Port von lk_bewerte; antwort = [bl, aus] oder [bl, aus, hinweis]
+ *                                       (Zahlenliste wie LogoSim.antwortListe sie liefert, der Hinweis ist
+ *                                       eine Korrektur, siehe unten), Ergebnis false oder
+ *                                       [punkte, [[erfuellt, erreicht, start, ablauf], …], zustaende] und mit
+ *                                       wirksamem Hinweis [.., [hinweis, ort, zaehlt, dank, punkteOhne]]
+ *   sucher(daten, antwort)              sucht die beste Ein-Schritt-Korrektur (weiter(ms), hinweis());
+ *   sucheKorrektur(daten, antwort)      dasselbe in einem Zug: der Hinweis oder null
  *   bericht(aufgabe, schaltung[, daten]) → Bericht wie Bericht in lib/features/logik/domain/bericht.dart, mit diesem Kern
  *   berichtAus(aufgabe, netz, ergebnis, ms) → Bericht aus einem Ergebnis (gleich für beide Kerne)
  *   gegenbeispielText(aufgabe, netz, start, ablauf) → Zeilen des nachgespielten Gegenbeispiels
@@ -23,11 +27,12 @@
  * daten = { art, nAus, anf, grenze }
  *   art      je Eingang 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
  *   nAus     Zahl der Ausgänge der Aufgabe
- *   anf      je Anforderung { typ (1 immer, 2 erreichbar), f, punkte, voraus }
+ *   anf      je Anforderung { typ (1 immer, 2 erreichbar), f, punkte, voraus, betrifft, ausgaenge }
  *              f(betV, ausV, betN, ausN) → true/false mit derselben Bedeutung wie das
  *              Lambda in Maxima: betV/betN „betätigt“ je Eingang (0/1) vor/nach dem Schritt,
  *              ausV/ausN die Ausgänge in Aufgabenreihenfolge vor/nach dem Schritt;
- *              voraus = Indizes (ab 0, anders als in Maxima) in anf
+ *              voraus = Indizes (ab 0, anders als in Maxima) in anf; betrifft = Eingänge (ab 0), deren
+ *              Wirkung die Anforderung prüft; ausgaenge = Ausgänge (ab 0), die der Ausdruck liest
  *   grenze   größte erlaubte Zustandszahl (wie lk_grenze; nur Tests ändern sie)
  */
 (function (wurzel, fabrik) {
@@ -94,6 +99,17 @@
     throw new Error('Unbekannter Knoten ' + baum.op);
   }
 
+  /** Indizes (ab 0) der Ausgänge, die ein Ausdruck liest; nur die Suche nach einer Korrektur braucht sie. */
+  function ausgaengeIn(baum) {
+    const k = new Set();
+    (function lauf(b) {
+      if (!b) return;
+      if (b.v && b.v.art === 'a') k.add(b.v.k);
+      lauf(b.x); lauf(b.l); lauf(b.r);
+    })(baum);
+    return [...k].sort((x, y) => x - y);
+  }
+
   /** Aufgabe → daten (siehe Kopf); wirft bei unbekannter Art oder Voraussetzung wie aufgabeZuMaxima. */
   function aufgabeDaten(aufgabe) {
     const namen = LogoSim.namensraum(aufgabe);
@@ -110,7 +126,13 @@
         if (!index.has(v)) throw new Error(`Anforderung ${a.id}: unbekannte Voraussetzung ${v}`);
         return index.get(v);
       });
-      return { typ, f: praedikat(LogoSim.parse(a.ausdruck, namen)), punkte: a.punkte || 0, voraus };
+      const baum = LogoSim.parse(a.ausdruck, namen);
+      const betrifft = (a.betrifft || []).map((name) => {
+        const g = namen.get(name);
+        if (!g || g.art !== 'e') throw new Error(`Anforderung ${a.id}: betrifft nennt „${name}“, das ist kein Eingang der Aufgabe`);
+        return g.i;
+      });
+      return { typ, f: praedikat(baum), punkte: a.punkte || 0, voraus, betrifft: [...new Set(betrifft)].sort((x, y) => x - y), ausgaenge: ausgaengeIn(baum) };
     });
     return { art, nAus: (aufgabe.ausgaenge || []).length, anf: liste, grenze: GRENZE };
   }
@@ -167,21 +189,13 @@
   }
 
   /**
-   * Bewertet eine Antwort [bl, aus] gegen daten; Ergebnisformat wie lk_bewerte.
-   * Die Nummern im Kommentar „lk_…“ verweisen auf die entsprechende Stelle im Maxima-Kern.
-   * Innen zählt alles ab 0 (Eingänge, Bausteine); nach außen (start, ablauf) ab 1 wie in Maxima.
+   * Das Rechenwerk zu einer gültigen Antwort: Bausteine in flachen Feldern, Verbraucherlisten und
+   * das Einschwingen (Port von lk_intern, lk_verbraucher, lk_einschwingen). Die Bewertung und das
+   * Nachspielen eines Gegenbeispiels (Vorfilter der Korrektursuche) rechnen mit demselben.
    */
-  function bewerteListe(daten, antwort) {
-    const { art, nAus, anf } = daten;
-    const grenze = daten.grenze === undefined ? GRENZE : daten.grenze;
-    if (!(Array.isArray(antwort) && antwort.length === 2)) return false;
-    const bl = antwort[0];
-    const aus = antwort[1];
-    if (!gueltig(art, nAus, bl, aus)) return false;
+  function rechner(art, bl, aus) {
     const n = art.length;
     const m = bl.length;
-    const na = anf.length;
-
     // lk_intern / lk_startwerte: Bausteine in flachen Feldern, je Baustein bis zu 4 Pins.
     const typ = new Uint8Array(m);
     const kEin = new Uint8Array(m);
@@ -286,14 +300,33 @@
       return false;
     }
     const alle = Array.from({ length: m }, (_, j) => j);
+    const sig = new Uint8Array(n);
+    // Taster-Öffner liefern in Ruhestellung 1: Signal = Stellung xor oe.
+    const setzeSignale = (p) => { for (let i = 0; i < n; i++) sig[i] = p[i] ^ oe[i]; };
+    return { n, m, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale };
+  }
+
+  /**
+   * Bewertet eine Antwort [bl, aus] gegen daten; Ergebnisformat wie lk_bewerte ohne Hinweis
+   * (bewerteListe fügt die Korrektur hinzu). Innen zählt alles ab 0 (Eingänge, Bausteine); nach
+   * außen (start, ablauf) ab 1 wie in Maxima.
+   */
+  function bewerteOhne(daten, antwort) {
+    const { art, nAus, anf } = daten;
+    const grenze = daten.grenze === undefined ? GRENZE : daten.grenze;
+    if (!(Array.isArray(antwort) && antwort.length === 2)) return false;
+    const bl = antwort[0];
+    const aus = antwort[1];
+    if (!gueltig(art, nAus, bl, aus)) return false;
+    const na = anf.length;
+    const { n, m, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale } = rechner(art, bl, aus);
+
 
     // lk_startstellungen: Taster 0, Schalter in jeder Kombination, aufsteigend (Schalter 1 = niedrigstes Bit).
     const schalter = [];
     art.forEach((a, i) => { if (a === 2) schalter.push(i); });
     const nStart = 2 ** schalter.length;
 
-    const sig = new Uint8Array(n);
-    const setzeSignale = (p) => { for (let i = 0; i < n; i++) sig[i] = p[i] ^ oe[i]; };
 
     // Startzustände einschwingen; schwingt einer, ist nichts prüfbar: 0 Punkte (der Rest wird nicht mehr gerechnet).
     const wurzeln = [];
@@ -426,6 +459,275 @@
   }
 
   // ------------------------------------------------------------------
+  // Korrektur: eine Ein-Schritt-Korrektur der Schaltung des Schülers
+  // ------------------------------------------------------------------
+  // Ein Hinweis [art, j, k, v] nennt eine Korrektur der abgegebenen Schaltung (j ab 1, Baustein in bl):
+  //   art 1  Negation umschalten: k = Bit der Negationsmaske (0 .. K-1 Eingangspin k+1, K Ausgang), v = 0
+  //   art 2  Bausteintyp tauschen: k = 0, v = neuer Typ 1..5 (AND, NAND, OR, NOR, XOR) oder 7 (RS: S und R tauschen)
+  //   art 3  Eingang umverbinden: k = Pin 1..K, v = neue Quelle (0 offen, -i Eingang i, j' Baustein j')
+  // Maxima prüft genau dasselbe (lk_anwende) und rechnet dann mit der korrigierten Schaltung.
+
+  /** Neue Schaltung bl mit der Korrektur h (oder null, wenn h keine zulässige Korrektur von bl ist) samt den Quellen des Anschlusses vor und nach der Korrektur. */
+  function anwende(n, bl, h) {
+    if (!(Array.isArray(h) && h.length === 4 && h.every(Number.isInteger))) return null;
+    const [art, j, k, v] = h;
+    const m = bl.length;
+    if (j < 1 || j > m) return null;
+    const b = bl[j - 1];
+    const t = b[0];
+    const k0 = NE[t - 1];
+    const neg = b[k0 + 1];
+    const mit = (nb) => ({ bl: bl.map((x, i) => (i === j - 1 ? nb : x)), vor: null, nach: null });
+    let r;
+    if (art === 1) {
+      if (v !== 0 || k < 0 || k > k0) return null;
+      r = mit(b.slice(0, k0 + 1).concat([neg ^ (1 << k)]));
+      // Der Anschluss ist der Pin (seine Quelle) bzw. beim Ausgang der ganze Baustein.
+      r.vor = r.nach = k < k0 ? [b[k + 1]] : [j];
+    } else if (art === 2) {
+      if (k !== 0) return null;
+      if (t === 7) {
+        if (v !== 7) return null;
+        const n0 = neg & 1;
+        const n1 = (neg >> 1) & 1;
+        // S und R tauschen, die Negationsbits der beiden Pins gehen mit; das Bit des Ausgangs bleibt.
+        r = mit([7, b[2], b[1], neg + n0 - n1]);
+      } else if (t >= 1 && t <= 5 && v >= 1 && v <= 5 && v !== t) {
+        const k2 = NE[v - 1];
+        if (k2 === k0) r = mit([v].concat(b.slice(1)));
+        else if (k2 < k0) {
+          // 4 Eingänge → XOR: Pins 3 und 4 müssen frei und nicht negiert sein; das Bit des Ausgangs rückt auf Bit 2.
+          if (b[3] !== 0 || b[4] !== 0 || ((neg >> 2) & 3) !== 0) return null;
+          r = mit([v, b[1], b[2], (neg & 3) + (((neg >> k0) & 1) << k2)]);
+        } else {
+          // XOR → 4 Eingänge: Pins 3 und 4 offen, das Bit des Ausgangs rückt auf Bit 4.
+          r = mit([v, b[1], b[2], 0, 0, (neg & 3) + (((neg >> k0) & 1) << k2)]);
+        }
+      } else return null;
+      r.vor = r.nach = [j];
+    } else if (art === 3) {
+      if (k < 1 || k > k0 || v < -n || v > m || v === b[k]) return null;
+      const nb = b.slice();
+      nb[k] = v;
+      r = mit(nb);
+      r.vor = [b[k]];
+      r.nach = [v];
+    } else return null;
+    return r;
+  }
+
+  /** Eingänge (ab 1, aufsteigend), deren Signalweg zu einer der Quellen läuft: der Eingangskegel (lk_kegel). */
+  function eingangskegel(bl, quellen) {
+    const e = new Set();
+    const gesehen = new Set();
+    const offen = [];
+    const nimm = (q) => {
+      if (q < 0) e.add(-q);
+      else if (q > 0 && !gesehen.has(q)) { gesehen.add(q); offen.push(q); }
+    };
+    quellen.forEach(nimm);
+    while (offen.length) {
+      const b = bl[offen.pop() - 1];
+      for (let k = 1; k <= NE[b[0] - 1]; k++) nimm(b[k]);
+    }
+    return [...e].sort((x, y) => x - y);
+  }
+
+  /** Fehlerort einer Korrektur: Eingänge im Kegel des Anschlusses vor (alte Schaltung) und nach der Korrektur. */
+  function fehlerort(bl, k) {
+    const vor = eingangskegel(bl, k.vor);
+    const nach = eingangskegel(k.bl, k.nach);
+    return [...new Set(vor.concat(nach))].sort((x, y) => x - y);
+  }
+
+  /**
+   * Eine Korrektur mit leerem Fehlerort (kein Eingang im Kegel des Anschlusses, weder vor noch nach der
+   * Korrektur) ist keine zulässige Korrektur: Sie ändert nichts an dem, was ein Eingang bewirkt, und würde
+   * jede Anforderung „frei“ machen (etwa das Negieren eines offenen Pins). bewerteListe verwirft sie, die
+   * Suche übergeht sie.
+   *
+   * Ergebnis mit Korrektur (lk_korrektur): r0 = Ergebnis der abgegebenen Schaltung, rk = Ergebnis der
+   * korrigierten (beide stabil), ort = Fehlerort. Eine Anforderung ist „frei“, wenn sie Eingänge betrifft
+   * und keiner davon im Fehlerort liegt. Die Korrektur kann nur einer freien Anforderung Punkte bringen: Sie muss
+   * in der korrigierten Schaltung erfüllt sein, und jede ihrer Voraussetzungen (die ganze Hülle) muss es
+   * auch sein und dazu frei oder schon in der abgegebenen Schaltung erfüllt gewesen sein. Alles wird an
+   * derselben, der korrigierten Schaltung geprüft: Würde die Korrektur nur eine Schaltung erzeugen, in der nichts
+   * läuft, gäbe es keine Punkte für Sicherheitsanforderungen, die dann leer erfüllt sind, denn ihre Voraussetzung
+   * („läuft überhaupt einmal“) gilt in der korrigierten Schaltung nicht. Was ohne Korrektur zählte, zählt weiter,
+   * die Punkte werden also nie weniger. Liefert null, wenn die Korrektur keine Punkte bringt.
+   *   [punkte, liste, zustaende, [hinweis, ort, gilt, dank, punkteOhne]]
+   * gilt/dank: je Anforderung 0/1, ob sie mit Korrektur als Voraussetzung gilt (in der korrigierten Schaltung
+   * erfüllt und frei oder schon vorher erfüllt) bzw. nur dank der Korrektur Punkte bringt.
+   */
+  function mitKorrektur(daten, r0, rk, h, ort) {
+    const anf = daten.anf;
+    const erflS = anf.map((a, k) => r0[1][k + 1][0]);
+    const erflK = anf.map((a, k) => rk[1][k + 1][0]);
+    const imOrt = new Set(ort.map((i) => i - 1));
+    const frei = anf.map((a) => a.betrifft.length > 0 && a.betrifft.every((i) => !imOrt.has(i)));
+    const gilt = anf.map((a, k) => (erflK[k] === 1 && (erflS[k] === 1 || frei[k]) ? 1 : 0));
+    const voraus = anf.map((a) => a.voraus);
+    const angS = anf.map((a, k) => angerechnet(k, erflS, anf));
+    const ang = anf.map((a, k) => angS[k] || (frei[k] && gilt[k] === 1 && huelle(k, voraus).every((v) => gilt[v] === 1)));
+    const punkte = anf.reduce((s, a, k) => s + (ang[k] ? a.punkte : 0), 0);
+    if (punkte <= r0[0]) return null;
+    const liste = [r0[1][0]].concat(anf.map((a, k) => [erflS[k], ang[k] ? a.punkte : 0, r0[1][k + 1][2], r0[1][k + 1][3]]));
+    return [punkte, liste, r0[2], [h, ort, gilt, anf.map((a, k) => (ang[k] && !angS[k] ? 1 : 0)), r0[0]]];
+  }
+
+  /**
+   * Bewertet eine Antwort [bl, aus] oder [bl, aus, hinweis] (Format wie lk_bewerte):
+   * `false` oder [punkte, [[erfuellt, erreicht, start, ablauf], …], zustaende] und, wenn der Hinweis
+   * eine zulässige Korrektur ist, die Punkte bringt, als vierter Eintrag die Korrektur
+   * (siehe mitKorrektur). Ein Hinweis, der nichts bringt oder nicht zulässig ist, wird verworfen.
+   */
+  function bewerteListe(daten, antwort) {
+    if (!(Array.isArray(antwort) && (antwort.length === 2 || antwort.length === 3))) return false;
+    const r0 = bewerteOhne(daten, antwort.slice(0, 2));
+    if (r0 === false || antwort.length === 2 || r0[1][0][0] === 0) return r0;
+    if (r0[0] >= hoechstpunkte(daten)) return r0;
+    const k = anwende(daten.art.length, antwort[0], antwort[2]);
+    if (k === null) return r0;
+    const rk = bewerteOhne(daten, [k.bl, antwort[1]]);
+    if (rk === false || rk[1][0][0] === 0) return r0;
+    const ort = fehlerort(antwort[0], k);
+    if (ort.length === 0) return r0;
+    return mitKorrektur(daten, r0, rk, antwort[2], ort) || r0;
+  }
+
+  const hoechstpunkte = (daten) => daten.anf.reduce((s, a) => s + a.punkte, 0);
+
+  /** Alle Hinweise in fester Reihenfolge: erst Negationen, dann Typtausch, dann Verbindungen; je Art nach Baustein, Pin, neuer Quelle. */
+  function* alleHinweise(n, bl) {
+    const m = bl.length;
+    for (let j = 1; j <= m; j++) for (let bit = 0; bit <= NE[bl[j - 1][0] - 1]; bit++) yield [1, j, bit, 0];
+    for (let j = 1; j <= m; j++) {
+      const t = bl[j - 1][0];
+      if (t === 7) yield [2, j, 0, 7];
+      else if (t <= 5) for (let v = 1; v <= 5; v++) if (v !== t) yield [2, j, 0, v];
+    }
+    for (let j = 1; j <= m; j++) {
+      const b = bl[j - 1];
+      for (let k = 1; k <= NE[b[0] - 1]; k++) for (let v = -n; v <= m; v++) if (v !== b[k]) yield [3, j, k, v];
+    }
+  }
+
+  /** Alle Bausteine (ab 1), die in einen der Ausgänge (ab 0) hineinwirken. */
+  function bausteinKegel(bl, aus, ausgaenge) {
+    const gesehen = new Set();
+    const offen = ausgaenge.map((o) => aus[o]);
+    while (offen.length) {
+      const j = offen.pop();
+      if (gesehen.has(j)) continue;
+      gesehen.add(j);
+      const b = bl[j - 1];
+      for (let k = 1; k <= NE[b[0] - 1]; k++) if (b[k] > 0) offen.push(b[k]);
+    }
+    return gesehen;
+  }
+
+  /**
+   * Spielt ein Gegenbeispiel (start ab 1, ablauf [[eingang, wert], …]) auf einer Schaltung nach und
+   * sagt, ob die Anforderung f dabei nie verletzt wird und die Schaltung nicht schwingt.
+   */
+  function gegenbeispielBehoben(daten, bl, aus, gegen, f) {
+    const { n, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale } = rechner(daten.art, bl, aus);
+    const nAus = daten.nAus;
+    const p = new Uint8Array(n);
+    for (const i of gegen[0]) p[i - 1] = 1;
+    const w = Uint8Array.from(negA);
+    setzeSignale(p);
+    if (!einschwingen(w, sig, alle)) return false;
+    const holeAus = (ziel) => { for (let k = 0; k < nAus; k++) ziel[k] = w[ausIdx[k]]; return ziel; };
+    // Das Einschalten ist ein Schritt aus „Anlage aus“: vorher sind alle Ausgänge 0.
+    if (!f(p, new Uint8Array(nAus), p, holeAus(new Uint8Array(nAus)))) return false;
+    for (const [i] of gegen[1]) {
+      const pV = p.slice();
+      const ausV = holeAus(new Uint8Array(nAus));
+      p[i - 1] ^= 1;
+      setzeSignale(p);
+      if (!einschwingen(w, sig, ve[i - 1])) return false;
+      if (!f(pV, ausV, p, holeAus(new Uint8Array(nAus)))) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Sucher für die beste Ein-Schritt-Korrektur einer Antwort [bl, aus]. `weiter(ms)` rechnet höchstens ms
+   * Millisekunden und sagt, ob die Suche fertig ist (nur das Zeitfenster, nie das Ergebnis hängt von der
+   * Zeit ab); `hinweis()` ist die Korrektur mit den meisten Punkten (bei Gleichstand der Punkte der größere Fehlerort, dann die erste in der
+   * Reihenfolge von alleHinweise) oder null, wenn keine Punkte bringt.
+   *
+   * Der Rest sind Abkürzungen, die das Ergebnis nicht ändern, weil sie nur Kandidaten auslassen, die keine
+   * Punkte bringen können: Punkte kann nur gewinnen, wer eine bisher unerfüllte Anforderung k mit `betrifft`
+   * erfüllt und keinen ihrer Eingänge im Fehlerort hat.
+   *  - Der Baustein muss in den Eingangskegel der Ausgänge eines solchen k hineinwirken; sonst bleibt k
+   *    unverändert (die Werte im Kegel hängen nur vom Kegel ab).
+   *  - Der Fehlerort muss mindestens ein solches k freigeben.
+   *  - Für ein „immer“-k muss die Korrektur das Gegenbeispiel von k nachgespielt überstehen (der Ablauf ist
+   *    ein Weg im Zustandsraum der korrigierten Schaltung); ein „erreichbar“-k hat kein Gegenbeispiel.
+   * `optionen.ohneAbkuerzung` schaltet sie ab (Tests vergleichen beides).
+   */
+  function sucher(daten, antwort, optionen) {
+    const abkuerzen = !(optionen && optionen.ohneAbkuerzung);
+    const fertig = { weiter: () => true, hinweis: () => null };
+    const r0 = Array.isArray(antwort) ? bewerteOhne(daten, antwort.slice(0, 2)) : false;
+    const [bl, aus] = Array.isArray(antwort) ? antwort : [];
+    if (r0 === false || r0[1][0][0] === 0 || r0[0] >= hoechstpunkte(daten)) return fertig;
+    const n = daten.art.length;
+    const anf = daten.anf;
+    // Kandidaten für einen Gewinn: nicht erfüllte Anforderungen, die ein Fehlerort freigeben kann.
+    const offen = [];
+    anf.forEach((a, k) => { if (r0[1][k + 1][0] === 0 && a.betrifft.length > 0) offen.push(k); });
+    if (offen.length === 0) return fertig;
+    let erlaubt = null;
+    if (abkuerzen) {
+      const ausgaenge = new Set();
+      for (const k of offen) anf[k].ausgaenge.forEach((o) => ausgaenge.add(o));
+      erlaubt = bausteinKegel(bl, aus, [...ausgaenge]);
+    }
+    const hinweise = alleHinweise(n, bl);
+    let beste = null;
+    let bestePunkte = r0[0];
+    let besteOrt = 0;
+    return {
+      weiter(ms) {
+        const ende = jetzt() + ms;
+        for (;;) {
+          const naechster = hinweise.next();
+          if (naechster.done) return true;
+          const h = naechster.value;
+          if (erlaubt && !erlaubt.has(h[1])) continue;
+          const k = anwende(n, bl, h);
+          if (k === null) continue;
+          const ortListe = fehlerort(bl, k);
+          if (ortListe.length === 0) continue;
+          const ort = new Set(ortListe);
+          const frei = offen.filter((x) => anf[x].betrifft.every((i) => !ort.has(i + 1)));
+          if (frei.length === 0) continue;
+          if (abkuerzen && !frei.some((x) => anf[x].typ === 2 || gegenbeispielBehoben(daten, k.bl, aus, [r0[1][x + 1][2], r0[1][x + 1][3]], anf[x].f))) continue;
+          const rk = bewerteOhne(daten, [k.bl, aus]);
+          if (rk === false || rk[1][0][0] === 0) continue;
+          const r = mitKorrektur(daten, r0, rk, h, ortListe);
+          // Mehr Punkte gewinnt; bei gleichen Punkten der größere Fehlerort (die vorsichtigere Erklärung), dann die erste.
+          if (r !== null && (r[0] > bestePunkte || (r[0] === bestePunkte && ortListe.length > besteOrt))) {
+            beste = h; bestePunkte = r[0]; besteOrt = ortListe.length;
+          }
+          if (jetzt() >= ende) return false;
+        }
+      },
+      hinweis: () => beste,
+    };
+  }
+
+  /** Die beste Ein-Schritt-Korrektur (siehe sucher) in einem Zug, oder null. */
+  function sucheKorrektur(daten, antwort, optionen) {
+    const s = sucher(daten, antwort, optionen);
+    while (!s.weiter(1e9)) { /* bis zum Ende */ }
+    return s.hinweis();
+  }
+
+  // ------------------------------------------------------------------
   // Bericht (gemeinsam für den Maxima- und den JS-Kern)
   // ------------------------------------------------------------------
   const STABIL = { id: 'stabil', text: 'Die Schaltung schwingt nicht (kein Ausgang schaltet ständig hin und her).', punkte: 0 };
@@ -457,6 +759,34 @@
     return texte;
   }
 
+  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q'];
+
+  /**
+   * Die vermutete Korrektur in der Sprache der Lernenden. bl = Antwort der abgegebenen Schaltung,
+   * h = Hinweis; die Bausteine heißen wie im Editor (ids = Id je Baustein in der Reihenfolge von bl).
+   */
+  function korrekturText(aufgabe, ids, bl, h) {
+    const [art, j, k, v] = h;
+    const b = bl[j - 1];
+    const t = b[0];
+    const k0 = NE[t - 1];
+    const pin = (p) => `Eingang${t === 7 ? (p === 1 ? ' S' : ' R') : k0 === 1 ? '' : ' ' + p} von ${ids[j - 1]}`;
+    const quelle = (q) => (q < 0 ? geraet(aufgabe.eingaenge[-q - 1]) : ids[q - 1]);
+    if (art === 1) {
+      const da = (b[k0 + 1] >> k) & 1;
+      const wo = k < k0 ? `Am ${pin(k + 1)}` : `Am Ausgang von ${ids[j - 1]}`;
+      return da ? `${wo} ist vermutlich eine Negation zu viel.` : `${wo} fehlt vermutlich eine Negation.`;
+    }
+    if (art === 2) {
+      return t === 7
+        ? `Bei ${ids[j - 1]} sind vermutlich die Eingänge S und R vertauscht.`
+        : `${ids[j - 1]} ist vermutlich kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
+    }
+    const alt = b[k];
+    if (v === 0) return `${pin(k)} sollte vermutlich nicht angeschlossen sein.`;
+    return `${pin(k)} ist vermutlich ${alt === 0 ? 'nicht' : 'falsch'} angeschlossen; vermutlich gehört ${quelle(v)} dorthin.`;
+  }
+
   /**
    * Bericht zu einer Schaltung aus dem Ergebnis eines Prüfkerns (lk_bewerte oder
    * bewerteListe). netz = LogoSim.uebersetze(aufgabe, schaltung); bei Fehlern im
@@ -473,8 +803,10 @@
     const leer = { gueltig: false, fehler: netz.fehler, ergebnisse: [], punkte: 0, hoechstpunkte, schwingt: false, zustaende: 0, ms: 0 };
     if (netz.fehler.length) return leer;
     if (ergebnis === false) return { ...leer, fehler: ['Prüfkern: Schaltung ungültig oder zu groß.'], ms };
-    const [punkte, liste, zustaende] = ergebnis;
+    const [punkte, liste, zustaende, korr] = ergebnis;
     const schwingt = liste[0][0] === 0;
+    // Mit Korrektur gilt eine Voraussetzung, wenn sie in korr[2] steht (siehe mitKorrektur).
+    const gilt = (k) => (korr ? korr[2][k] === 1 : liste[k + 1][0] === 1);
     const ergebnisse = [STABIL].concat(anf.map((a) => ({ id: a.id, text: a.text, punkte: a.punkte || 0 }))).map((basis, k) => {
       const [erf, erreicht, start, ablauf] = liste[k];
       const r = { ...basis, erfuellt: erf === 1, erreicht };
@@ -491,6 +823,7 @@
             : 'Ein Ausgang schaltet ständig hin und her.');
         }
       }
+      if (korr && k > 0 && korr[3][k - 1] === 1) r.durch_korrektur = true;
       if (r.erfuellt && erreicht === 0 && r.punkte > 0) {
         r.nicht_angerechnet = true;
         if (schwingt) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
@@ -499,34 +832,154 @@
           // nicht erfüllte in der Hülle der Voraussetzungen.
           const index = new Map(anf.map((a, i) => [a.id, i]));
           const voraus = anf.map((a) => (a.setzt_voraus || []).map((v) => index.get(v)));
-          const fehlend = huelle(k - 1, voraus).filter((v) => liste[v + 1][0] === 0).sort((x, y) => x - y)[0];
-          r.grund = fehlend === undefined ? 'Voraussetzung fehlt' : `„${anf[fehlend].text}“ ist nicht erfüllt.`;
+          const fehlend = huelle(k - 1, voraus).filter((v) => !gilt(v)).sort((x, y) => x - y)[0];
+          r.grund = fehlend === undefined ? (korr ? 'Der vermutete Fehler liegt im Signalweg dieser Anforderung.' : 'Voraussetzung fehlt') : `„${anf[fehlend].text}“ ist nicht erfüllt.`;
           if (fehlend !== undefined) r.grund_id = anf[fehlend].id;
         }
       }
       return r;
     });
-    return {
+    const bericht = {
       gueltig: true, fehler: [], punkte, hoechstpunkte, zustaende, ms,
       schwingt,
       ergebnisse,
     };
+    if (korr) {
+      const [bl] = LogoSim.antwortAusNetz(netz);
+      const zaehlt = anf.filter((a, k) => korr[3][k] === 1 && (a.punkte || 0) > 0);
+      bericht.korrektur = {
+        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, korr[0]),
+        hinweis: korr[0],
+        baustein: netz.plan[korr[0][1] - 1].id,
+        ort: korr[1].map((i) => geraet(aufgabe.eingaenge[i - 1])),
+        zaehlt: zaehlt.map((a) => a.id),
+        zaehlt_text: zaehlt.map((a) => a.text || a.id),
+        gewinn: punkte - korr[4],
+      };
+    }
+    return bericht;
   }
 
   /**
    * Bericht zu einer Schaltung, bewertet mit dem JS-Kern. `daten` (aus aufgabeDaten)
    * darf für mehrere Schaltungen derselben Aufgabe wiederverwendet werden.
-   * ms misst nur bewerteListe, wie in Maxima nur lk_bewerte.
+   * Erreicht die Schaltung nicht die volle Punktzahl, sucht der Bericht die beste Ein-Schritt-Korrektur
+   * (sucheKorrektur) und bewertet mit ihr als Hinweis. ms misst die Suche und die Bewertung.
    */
-  function bericht(aufgabe, schaltung, daten) {
+  function bericht(aufgabe, schaltung, daten, vorgabe) {
     const netz = LogoSim.uebersetze(aufgabe, schaltung);
     if (netz.fehler.length) return berichtAus(aufgabe, netz, null, 0);
     const d = daten || aufgabeDaten(aufgabe);
     const antwort = LogoSim.antwortAusNetz(netz);
     const t0 = jetzt();
-    const ergebnis = bewerteListe(d, antwort);
+    // vorgabe: ein schon gefundener Hinweis (oder null für „keiner“); ohne sie sucht der Bericht selbst.
+    const hinweis = vorgabe === undefined ? sucheKorrektur(d, antwort) : vorgabe;
+    const ergebnis = bewerteListe(d, hinweis ? antwort.concat([hinweis]) : antwort);
     return berichtAus(aufgabe, netz, ergebnis, Math.round(jetzt() - t0));
   }
 
-  return { GRENZE, aufgabeDaten, bewerteListe, bericht, berichtAus, gegenbeispielText, STABIL };
+
+  // ------------------------------------------------------------------
+  // Auswertung für die STACK-Frage
+  // ------------------------------------------------------------------
+  // Der Editor bewertet im Browser; das Antwortfeld trägt die Auswertung „punkte;z;offen;text“. Maxima
+  // (kern/logo-abnahme.mac) rechnet nicht nach, sondern prüft nur, dass z zu Zahlenliste, Punkten, offen, Text, der
+  // Kennung der Frage und dem Schlüssel passt, den nur die Frage kennt. offen ist 1, solange die Suche nach einer
+  // Korrektur noch läuft: Maxima vergibt dann keine Punkte, und die Lehrkraft bewertet nach. Beide Seiten
+  // müssen das Gleiche rechnen: ein einfacher Hash über ganze Zahlen (Modul 2^31-1, die Produkte bleiben unter 2^53).
+  const MODUL = 2147483647;
+  const mische = (h, x) => (h * 1000003 + x + 7) % MODUL;
+
+  /** z aus Schlüssel, Kennung, den Zahlen der Antwort (bl und aus, flach), Punkten, offen und Text (UTF-16-Einheiten). */
+  function kennzeichen(schluessel, kennung, zahlen, punkte, offen, text) {
+    let h = schluessel % MODUL;
+    h = mische(h, kennung);
+    for (const x of zahlen) h = mische(h, x);
+    h = mische(h, punkte);
+    h = mische(h, offen);
+    for (let i = 0; i < text.length; i++) h = mische(h, text.charCodeAt(i));
+    return h;
+  }
+
+  /**
+   * Text der Rückmeldung für Maxima: eine Zeile ohne Zeichen, die dort stören (Anführungszeichen,
+   * Rückstrich, Umbrüche, spitze Klammern, &) und ohne Zeichen außerhalb der Grundebene.
+   */
+  function bereinigeText(text) {
+    return text
+      .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, '?')
+      .replace(/[\u0000-\u001f<>&]/g, ' ')
+      .replace(/"/g, "'")
+      .replace(/\\/g, '/')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 900);
+  }
+
+  /** Die Rückmeldung als Text: vermutete Korrektur und was nicht erfüllt ist (die Punkte zeigt Maxima selbst). */
+  function rueckmeldungsText(b) {
+    if (!b.gueltig) return 'Die Lösung kann nicht geprüft werden.';
+    if (b.schwingt) return 'Die Schaltung schwingt, deshalb gibt es keine Punkte.';
+    const teile = [];
+    if (b.korrektur) {
+      teile.push(`Vermutlich ein einzelner Fehler: ${b.korrektur.text} Deshalb zählen trotzdem: ${b.korrektur.zaehlt_text.map((t) => `„${t}“`).join(', ')}.`);
+    }
+    const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && !r.durch_korrektur && r.punkte > 0);
+    if (verletzt.length) teile.push(`Nicht erfüllt: ${verletzt.map((r) => `„${r.text || r.id}“`).join(', ')}.`);
+    return teile.join(' ');
+  }
+
+  /**
+   * Die Auswertung „punkte;z;offen;text“ zu einem Bericht (siehe bericht). antwort ist die Zahlenliste
+   * [bl, aus] ohne Hinweis, wie der Editor sie ins Antwortfeld schreibt; offen: Suche noch nicht fertig.
+   * Ohne Feedback der Aufgabe bleibt der Text leer: Maxima zeigt dann nur die Punkte.
+   */
+  function auswertungText(aufgabe, b, antwort, kennung, schluessel, offen) {
+    const punkte = b.gueltig ? b.punkte : 0;
+    const o = offen ? 1 : 0;
+    const text = aufgabe.anzeige && aufgabe.anzeige.feedback === true ? bereinigeText(rueckmeldungsText(b)) : '';
+    return `${punkte};${kennzeichen(schluessel, kennung, antwort.flat(Infinity), punkte, o, text)};${o};${text}`;
+  }
+
+  /**
+   * Hält die Auswertung für die STACK-Frage aktuell. `aendere(schaltung, schreibe)` (schreibe(antwortText, auswertung, offen)) bewertet und sucht die
+   * Korrektur zunächst in einem Zug; wird die Suche innerhalb von budgetMs fertig, geht genau eine
+   * vollständige Auswertung an schreibe(antwortText, auswertung). Sonst geht zuerst die Bewertung ohne
+   * Korrektur mit Vermerk „offen“ hinaus, danach die Suche in Stücken (setTimeout); jedes bessere
+   * Zwischenergebnis wird sofort geschrieben (nie ein schlechteres), am Ende die vollständige Auswertung ohne
+   * Vermerk. Eine neue Änderung verwirft die laufende Suche. Ungültige Schaltungen werfen wie LogoSim.antwortListe.
+   */
+  function auswerter(aufgabe, kennung, schluessel, optionen) {
+    const daten = aufgabeDaten(aufgabe);
+    const budget = optionen && optionen.budgetMs !== undefined ? optionen.budgetMs : 150;
+    const stueck = (optionen && optionen.stueckMs) || 20;
+    const warte = (optionen && optionen.warte) || ((f) => setTimeout(f, 0));
+    let lauf = 0;
+    return {
+      aendere(schaltung, schreibe) {
+        const meins = ++lauf;
+        const netz = LogoSim.uebersetze(aufgabe, schaltung);
+        if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
+        const antwort = LogoSim.antwortAusNetz(netz);
+        const antwortText = JSON.stringify(antwort);
+        const schreibeMit = (hinweis, offen) => schreibe(
+          antwortText, auswertungText(aufgabe, bericht(aufgabe, schaltung, daten, hinweis), antwort, kennung, schluessel, offen), offen);
+        const such = sucher(daten, antwort);
+        if (such.weiter(budget)) { schreibeMit(such.hinweis(), false); return; }
+        let letzter = such.hinweis();
+        schreibeMit(letzter, true);
+        const weiter = () => {
+          if (meins !== lauf) return;
+          const fertig = such.weiter(stueck);
+          const h = such.hinweis();
+          if (fertig) { schreibeMit(h, false); return; }
+          if (h !== letzter) { letzter = h; schreibeMit(h, true); }
+          warte(weiter);
+        };
+        warte(weiter);
+      },
+    };
+  }
+
+  return { GRENZE, aufgabeDaten, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL };
 });

@@ -1,0 +1,60 @@
+/*
+ * Abnahme der Auswertung in der STACK-Frage. Die Bewertung rechnet der JS-Kern im Browser des Lernenden
+ * (kern/logo-pruef.js, auswerter); Maxima rechnet in der Frage nicht nach, sondern prüft nur, dass die
+ * Auswertung im Antwortfeld zu dieser Schaltung und dieser Frage gehört, und übernimmt Punkte und Rückmeldung.
+ * Der Kern in kern/logo-kern.mac bleibt als gleichwertige zweite Umsetzung bestehen, ist aber nicht im
+ * Bewertungsweg der Frage.
+ *
+ * Aufruf: lk_abnahme(schluessel, kennung, hoechst, ans1, ans3) → [punkte, text]
+ *   schluessel, kennung  ganze Zahlen, die nur die Frage kennt (Fragenvariablen und Code im Fragetext)
+ *   hoechst              Höchstpunkte der Frage
+ *   ans1                 Zahlenliste der Schaltung [bl, aus], wie der Editor sie schreibt
+ *   ans3                 Zeichenkette "punkte;z;offen;text" aus dem Editor (logo-pruef.js, auswertungText)
+ *
+ * z ist ein einfacher Hash über ganze Zahlen (Modul 2^31-1), derselbe wie kennzeichen in logo-pruef.js:
+ * Schlüssel, Kennung, alle Zahlen von ans1 (flach), Punkte, offen und jedes Zeichen des Textes gehen ein.
+ * Stimmt z nicht, fehlt die Auswertung oder ist sie unlesbar, gibt es 0 Punkte und eine neutrale Meldung.
+ * Ist offen = 1, war die Korrektursuche beim Schreiben noch nicht fertig: 0 Punkte, die Lehrkraft bewertet nach.
+ */
+
+lk_modul: 2147483647;
+
+lk_meldung_unbestaetigt: "Die Auswertung deiner Lösung konnte nicht bestätigt werden. Deine Lehrkraft sieht sie sich an.";
+lk_meldung_offen: "Deine Lösung konnte in der verfügbaren Zeit nicht vollständig ausgewertet werden. Deine Lehrkraft bewertet sie nach.";
+
+lk_mische(h, x) := mod(h * 1000003 + x + 7, lk_modul);
+
+/* Hash über Schlüssel, Kennung, Zahlen, Punkte, offen und Text (Gegenstück zu kennzeichen in logo-pruef.js). */
+lk_summe(schluessel, kennung, zahlen, punkte, offen, text) := block([h],
+  h: mod(schluessel, lk_modul),
+  h: lk_mische(h, kennung),
+  for x in zahlen do h: lk_mische(h, x),
+  h: lk_mische(h, punkte),
+  h: lk_mische(h, offen),
+  for c in charlist(text) do h: lk_mische(h, cint(c)),
+  h);
+
+/* Eine Zeichenkette aus 1 bis 12 Ziffern als ganze Zahl, sonst false. Nur Ziffern werden gelesen: nichts aus dem Antwortfeld wird als Maxima-Ausdruck ausgewertet. */
+lk_ziffern(s) := block([zeichen: charlist(s)],
+  if zeichen = [] or length(zeichen) > 12 or not every(lambda([c], member(c, ["0","1","2","3","4","5","6","7","8","9"])), zeichen)
+    then false
+    else parse_string(s));
+
+lk_abnahme(schluessel, kennung, hoechst, ans1, ans3) := block([p1, p2, p3, punkte, z, offen, text, zahlen],
+  if not (stringp(ans3) and listp(ans1)) then return([0, lk_meldung_unbestaetigt]),
+  p1: ssearch(";", ans3),
+  if p1 = false then return([0, lk_meldung_unbestaetigt]),
+  p2: ssearch(";", ans3, p1 + 1),
+  if p2 = false then return([0, lk_meldung_unbestaetigt]),
+  p3: ssearch(";", ans3, p2 + 1),
+  if p3 = false then return([0, lk_meldung_unbestaetigt]),
+  punkte: lk_ziffern(substring(ans3, 1, p1)),
+  z: lk_ziffern(substring(ans3, p1 + 1, p2)),
+  offen: lk_ziffern(substring(ans3, p2 + 1, p3)),
+  text: substring(ans3, p3 + 1, slength(ans3) + 1),
+  if punkte = false or z = false or offen = false or punkte > hoechst or offen > 1 then return([0, lk_meldung_unbestaetigt]),
+  zahlen: flatten(ans1),
+  if not every(integerp, zahlen) then return([0, lk_meldung_unbestaetigt]),
+  if lk_summe(schluessel, kennung, zahlen, punkte, offen, text) # z then return([0, lk_meldung_unbestaetigt]),
+  if offen = 1 then return([0, lk_meldung_offen]),
+  [punkte, text]);

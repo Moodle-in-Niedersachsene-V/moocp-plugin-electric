@@ -187,16 +187,21 @@ List<Map<String, Object?>> _ausgaenge(Logikaufgabe a) => [
 ];
 
 /// Die Aufgabe, wie der Editor im Fragetext sie bekommt: eine Positivliste
-/// dessen, was er braucht. Anforderungen gibt es nur mit Feedback, die
-/// Musterlösung nur mit freigegebener Musterlösung; Gegenproben und andere
-/// Felder für Lehrkräfte nie. Der Fragetext erreicht den Browser der Lernenden.
+/// dessen, was er braucht. Der Editor bewertet in STACK selbst, deshalb stehen
+/// die Anforderungen immer darin (Lernende können sie im Quelltext lesen; die
+/// Entscheidung steht im ADR 0008), ihre Texte aber nur mit Feedback. Die
+/// Musterlösung gibt es nur mit freigegebener Musterlösung; Gegenproben und
+/// andere Felder für Lehrkräfte nie. Der Fragetext erreicht den Browser der
+/// Lernenden.
 Map<String, Object?> editorAufgabe(Logikaufgabe a) => {
   'titel': ?a.titel,
   'aufgabentext': ?a.aufgabentext,
   'eingaenge': [for (final e in a.eingaenge) e.alsJson()],
   'ausgaenge': _ausgaenge(a),
-  if (a.anzeige.feedback == true)
-    'anforderungen': [for (final x in a.anforderungen) x.alsJson()],
+  'anforderungen': [
+    for (final x in a.anforderungen)
+      a.anzeige.feedback == true ? x.alsJson() : (x.alsJson()..remove('text')),
+  ],
   'anzeige': a.anzeige.alsJson(),
   'ausgangsstellung': ?a.ausgangsstellung?.alsJson(),
   if (a.anzeige.musterloesung == true)
@@ -206,18 +211,25 @@ Map<String, Object?> editorAufgabe(Logikaufgabe a) => {
 String _einsetzen(String vorlage, Map<String, String> werte) =>
     vorlage.replaceAllMapped(RegExp(r'@@(\w+)@@'), (m) => werte[m[1]]!);
 
-/// JavaScript für den Block im Fragetext: Simulation, Prüfkern (nur mit
-/// `anzeige.feedback`, nur dann zeigt der Editor eine Rückmeldung), Hilfe und
-/// Editor mit der Aufgabe von [editorAufgabe].
+/// JavaScript für den Block im Fragetext: Simulation, Prüfkern (der Editor
+/// bewertet damit und schreibt die Auswertung ins Antwortfeld), Hilfe und
+/// Editor mit der Aufgabe von [editorAufgabe]. [kennung] und [schluessel] sind
+/// die Zahlen der Frage, mit denen der Editor die Auswertung kennzeichnet
+/// (siehe `logo-abnahme.mac`).
 ///
 /// Alles steckt in der Funktion `logoHaupt`. Ihr Text
 /// (`Function.prototype.toString`) ist die Quelle der heruntergeladenen
 /// HTML-Seite: Sie enthält denselben Code und startet ihn ohne `stack_js` im
 /// eigenständigen Betrieb.
-String editorCode(StackQuellen quellen, Logikaufgabe aufgabe) {
+String editorCode(
+  StackQuellen quellen,
+  Logikaufgabe aufgabe, {
+  required int kennung,
+  required int schluessel,
+}) {
   final teile = [
     quellen.logoSim,
-    if (aufgabe.anzeige.feedback == true) quellen.logoPruef,
+    quellen.logoPruef,
     quellen.hilfe,
     quellen.editor,
   ].map(ohneKommentare);
@@ -226,6 +238,8 @@ String editorCode(StackQuellen quellen, Logikaufgabe aufgabe) {
     'AUFGABE': jsonEncode(editorAufgabe(aufgabe)),
     'DIAGNOSE': 'false',
     'DATEINAME': jsonEncode(dateinameZu(aufgabe.titel)),
+    'KENNUNG': '$kennung',
+    'SCHLUESSEL': '$schluessel',
     'STARTFEHLER': startFehler,
   });
   const kopf = "(function logoHaupt() {\n  'use strict';\n";

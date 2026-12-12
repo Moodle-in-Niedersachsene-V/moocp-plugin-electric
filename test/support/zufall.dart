@@ -96,12 +96,14 @@ Zufallsschaltungen erzeugeZufallsschaltungen(
     'anforderungen': [
       {
         'id': 'a1',
+        'betrifft': ['S1', 'S3'],
         'art': 'immer',
         'ausdruck': 'S1 und nicht S3 -> M1',
         'punkte': 1,
       },
       {
         'id': 'a2',
+        'betrifft': ['S3'],
         'art': 'immer',
         'ausdruck': 'S3 -> nicht M1 und nicht M2',
         'punkte': 2,
@@ -109,6 +111,7 @@ Zufallsschaltungen erzeugeZufallsschaltungen(
       },
       {
         'id': 'a3',
+        'betrifft': ['S1', 'S2', 'S3'],
         'art': 'immer',
         'ausdruck': 'steigt(M2) -> S2',
         'punkte': 2,
@@ -116,20 +119,29 @@ Zufallsschaltungen erzeugeZufallsschaltungen(
       },
       {
         'id': 'a4',
+        'betrifft': ['S1', 'S2'],
         'art': 'immer',
         'ausdruck': 'M3 -> M1',
         'punkte': 1,
         'setzt_voraus': ['a5'],
       },
-      {'id': 'a5', 'art': 'erreichbar', 'ausdruck': 'M2 und M3', 'punkte': 1},
+      {
+        'id': 'a5',
+        'betrifft': ['S1', 'S2'],
+        'art': 'erreichbar',
+        'ausdruck': 'M2 und M3',
+        'punkte': 1,
+      },
       {
         'id': 'a6',
+        'betrifft': ['S1', 'S2', 'S3'],
         'art': 'immer',
         'ausdruck': 'nicht (M1 und M4) oder vorher(M4)',
         'punkte': 1,
       },
       {
         'id': 'a7',
+        'betrifft': ['S3', 'S6'],
         'art': 'immer',
         'ausdruck': 'faellt(M1) -> S3 oder S6',
         'punkte': 1,

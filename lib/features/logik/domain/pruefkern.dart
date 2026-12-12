@@ -37,6 +37,18 @@ abstract interface class Pruefkern {
   /// (ab 1). Wirft [LogikFormatFehler], wenn die Schaltung ungültig ist.
   Antwortliste antwortliste(Logikaufgabe aufgabe, Schaltung schaltung);
 
+  /// Die Auswertung, die der Editor in der STACK-Frage mit der Antwort abgibt:
+  /// die Zahlenliste (`antwort`, wie [antwortliste] sie liefert) und die
+  /// Zeichenkette für das Antwortfeld mit Punkten, Rückmeldung und Hash
+  /// (`auswertung`, Format in `logo-pruef.js`). [kennung] und [schluessel] gehören
+  /// der Frage. Wirft [LogikFormatFehler], wenn die Schaltung ungültig ist.
+  ({String antwort, String auswertung}) auswertung(
+    Logikaufgabe aufgabe,
+    Schaltung schaltung, {
+    required int kennung,
+    required int schluessel,
+  });
+
   /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
   void freigeben();
 }

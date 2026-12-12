@@ -3,14 +3,37 @@ import '../../../core/web/editor_ergebnis.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 
-/// Wie [LogikEditor.bearbeite] endete.
-sealed class LogikEditorAntwort {
-  const LogikEditorAntwort();
+/// Wie es um den Editor steht, den [LogikEditor.lies] meldet.
+sealed class LogikEditorLage {
+  const LogikEditorLage();
+}
+
+/// Es gibt keinen Editor: Seit dem Start des Plugins wurde keiner geöffnet.
+final class LogikEditorKeiner extends LogikEditorLage {
+  const LogikEditorKeiner();
+}
+
+/// Der Editor ist offen. [entwurf] ist der Stand der Seite als Entwurf (mit
+/// `entwurf: true`, Positionen der Bausteine eingeschlossen) im Aufbau der
+/// Eingabe von [LogikEditor.oeffne] und [LogikEditor.aendere]; er ist noch keine
+/// geprüfte Logikaufgabe.
+final class LogikEditorOffen extends LogikEditorLage {
+  const LogikEditorOffen(
+    this.entwurf, {
+    required this.nummer,
+    required this.seiteAktiv,
+    required this.seiteHatGemeldet,
+  });
+
+  final Map<String, Object?> entwurf;
+  final int nummer;
+  final bool seiteAktiv;
+  final bool seiteHatGemeldet;
 }
 
 /// Die Lehrkraft hat „Fertig“ gedrückt: [aufgabe] ist die Logikaufgabe als
 /// JSON-Objekt, Positionen der Bausteine eingeschlossen.
-final class LogikEditorFertig extends LogikEditorAntwort {
+final class LogikEditorFertig extends LogikEditorLage {
   const LogikEditorFertig(
     this.aufgabe, {
     required this.einUndAusgaengeGeaendert,
@@ -18,17 +41,16 @@ final class LogikEditorFertig extends LogikEditorAntwort {
 
   final Map<String, Object?> aufgabe;
 
-  /// Ob sich Nummer, Name oder Schaltverhalten der Ein- oder Ausgänge gegen die
-  /// Eingabe geändert haben: Anforderungen sprechen die Ein- und Ausgänge mit
-  /// ihren Namen an.
+  /// Ob sich Nummer, Name oder Schaltverhalten der Ein- oder Ausgänge geändert
+  /// haben: Anforderungen sprechen die Ein- und Ausgänge mit ihren Namen an.
+  /// Der Vergleich gilt dem Entwurf, den die KI zuletzt in den Editor gegeben
+  /// hat (beim Öffnen oder mit [LogikEditor.aendere]).
   final bool einUndAusgaengeGeaendert;
 }
 
-/// Der Editor endete ohne Stand; [grund] sagt, wie.
-final class LogikEditorOhneStand extends LogikEditorAntwort {
-  const LogikEditorOhneStand(this.grund);
-
-  final String grund;
+/// Die Lehrkraft hat mit „Abbrechen“ beendet; es gibt keinen Stand.
+final class LogikEditorAbgebrochen extends LogikEditorLage {
+  const LogikEditorAbgebrochen();
 }
 
 /// Der Editor für Logikaufgaben im Browser: der Erstellmodus unter
@@ -40,65 +62,97 @@ final class LogikEditorOhneStand extends LogikEditorAntwort {
 /// Ihre Klasse `Entwurf` nimmt eine `aufgabe.json` entgegen, hält alle Felder,
 /// die der Editor nicht bearbeitet (Anforderungen, Gegenproben, ...), und
 /// exportiert sie wieder samt den Positionen der Bausteine. Hier bleibt nur,
-/// was die Seite nicht kennt ([bearbeite]).
+/// was die Seite nicht kennt: der Entwurf der KI, auf dem der Stand beruht
+/// ([aufgabeAusStand]).
 final class LogikEditor {
   LogikEditor(this._dienst);
 
   final EditorDienst _dienst;
 
+  /// Der Entwurf, den die KI dem offenen Editor zuletzt gegeben hat.
+  Map<String, Object?> _quelle = const {};
+
   /// Die Seite unter `web/`.
   static const seite = 'logik/editor/erstellen.html';
 
-  /// Öffnet den Editor mit [entwurf] (`null`: leere Aufgabe). Das Ergebnis und
-  /// [abbruchDurchKi] haben die Bedeutung wie bei [EditorDienst.oeffne]; bei
-  /// [EditorFertig] ist `stand` ein `Map<String, dynamic>`.
-  Future<EditorErgebnis> oeffne({
-    Map<String, Object?>? entwurf,
-    Future<void>? abbruchDurchKi,
-  }) => _dienst.oeffne(
-    seite: seite,
-    entwurf: entwurf,
-    abbruchDurchKi: abbruchDurchKi,
-    pruefeStand: (stand) =>
-        stand is Map<String, dynamic> ? null : 'Der Entwurf ist kein Objekt.',
-  );
-
   /// Öffnet den Editor mit [quelle] (eine Logikaufgabe oder ein Entwurf der KI;
-  /// `null`: leere Aufgabe) und liefert, was die Lehrkraft daraus gemacht hat.
+  /// `null`: leere Aufgabe) und kehrt zurück, sobald der Browser gestartet ist.
+  /// Ein offener Editor endet dabei ohne Stand.
   ///
   /// Was der Editor nicht bearbeitet, übernimmt [aufgabeAusStand] aus [quelle].
-  Future<LogikEditorAntwort> bearbeite({
-    Map<String, Object?>? quelle,
-    Future<void>? abbruchDurchKi,
-  }) async {
-    final ergebnis = await oeffne(
+  Future<void> oeffne({Map<String, Object?>? quelle}) {
+    _quelle = quelle ?? const {};
+    return _dienst.oeffne(
+      seite: seite,
       entwurf: quelle,
-      abbruchDurchKi: abbruchDurchKi,
+      // „Fertig“ mit einer Aufgabe, die sich nicht lesen lässt, lehnt der
+      // Server ab: Die Seite zeigt der Lehrkraft die Meldung und bleibt offen,
+      // statt dass die KI später einen Stand bekommt, mit dem sie nichts tun
+      // kann.
+      pruefeStand: (stand) {
+        if (stand is! Map) return 'Der Entwurf ist kein Objekt.';
+        try {
+          aufgabeAusStand(stand.cast<String, Object?>(), _quelle);
+        } on LogikFormatFehler catch (f) {
+          return 'Die Logikaufgabe ist nicht brauchbar: ${f.meldung}';
+        }
+        return null;
+      },
     );
-    switch (ergebnis) {
+  }
+
+  /// Der Stand des Editors; siehe [LogikEditorLage].
+  LogikEditorLage lies() {
+    switch (_dienst.lies()) {
+      case null:
+        return const LogikEditorKeiner();
+      case EditorOffen(
+        :final stand,
+        :final nummer,
+        :final seiteAktiv,
+        :final seiteHatGemeldet,
+      ):
+        return LogikEditorOffen(
+          mischeStand(
+            stand is Map ? stand.cast<String, Object?>() : const {},
+            _quelle,
+          ),
+          nummer: nummer,
+          seiteAktiv: seiteAktiv,
+          seiteHatGemeldet: seiteHatGemeldet,
+        );
       case EditorFertig(:final stand):
         final aufgabe = aufgabeAusStand(
           (stand as Map).cast<String, Object?>(),
-          quelle ?? const {},
+          _quelle,
         );
         return LogikEditorFertig(
           aufgabe,
-          einUndAusgaengeGeaendert: einUndAusgaengeGeaendert(
-            quelle ?? const {},
-            aufgabe,
-          ),
+          einUndAusgaengeGeaendert: einUndAusgaengeGeaendert(_quelle, aufgabe),
         );
       case EditorAbbruchSeite():
-        return const LogikEditorOhneStand(
-          'Die Lehrkraft hat den Editor mit „Abbrechen“ beendet.',
-        );
-      case EditorAbbruchKi():
-        return const LogikEditorOhneStand('Der Aufruf wurde abgebrochen.');
-      case EditorErsetzt():
-        return const LogikEditorOhneStand(
-          'Ein neuer Aufruf hat diesen Editor abgelöst.',
-        );
+        return const LogikEditorAbgebrochen();
     }
+  }
+
+  /// Gibt dem offenen Editor [entwurf] (vollständig, im Aufbau der Eingabe von
+  /// [oeffne]) als neuen Stand, wenn er noch auf Standnummer [basisNummer]
+  /// beruht.
+  Future<EditorAenderung> aendere(
+    Map<String, Object?> entwurf, {
+    required int basisNummer,
+  }) async {
+    final ergebnis = await _dienst.aendere(
+      entwurf: entwurf,
+      basisNummer: basisNummer,
+    );
+    // Bei Aufgeschoben übernimmt die Seite ihn, sobald die Lehrkraft nicht
+    // mehr zieht.
+    if (ergebnis is EditorAenderungUebernommen ||
+        ergebnis is EditorAenderungAufgeschoben) {
+      _quelle = entwurf;
+    }
+    return ergebnis;
   }
 }
 
@@ -106,19 +160,33 @@ final class LogikEditor {
 const _artVorgabe = 'taster_schliesser';
 
 /// Die Logikaufgabe aus dem Stand des Editors ([stand], die Entwurfsdatei) und
-/// der [quelle], mit der er geöffnet wurde.
-///
-/// Der Editor kennt je Ein- oder Ausgang nur Name, Beschreibung und
-/// Schaltverhalten und von den Schaltern nur die vier für Lernende. Alles
-/// andere, was die Quelle dazu enthielt (etwa `anlaufschutz`), bleibt erhalten.
-/// Felder auf oberster Ebene, die er nicht bearbeitet, hält er selbst.
+/// der [quelle], auf der er beruht.
 ///
 /// Wirft [LogikFormatFehler], wenn das Ergebnis keine Logikaufgabe ist.
 Map<String, Object?> aufgabeAusStand(
   Map<String, Object?> stand,
   Map<String, Object?> quelle,
 ) {
-  final aufgabe = {...stand}..remove('entwurf');
+  final aufgabe = mischeStand(stand, quelle)..remove('entwurf');
+  // Fehler früh melden: Eine Aufgabe, die sich nicht lesen lässt, soll nicht
+  // erst bei einem späteren Werkzeug auffallen.
+  Logikaufgabe.ausJson(JsonObjekt.von(aufgabe, 'Aufgabe'));
+  return aufgabe;
+}
+
+/// Der Stand des Editors ([stand], die Entwurfsdatei) mit dem, was er nicht
+/// kennt, aus der [quelle], auf der er beruht, ohne zu prüfen, ob eine
+/// Logikaufgabe daraus wird.
+///
+/// Der Editor kennt je Ein- oder Ausgang nur Name, Beschreibung und
+/// Schaltverhalten und von den Schaltern nur die vier für Lernende. Alles
+/// andere, was die Quelle dazu enthielt (etwa `anlaufschutz`), bleibt erhalten.
+/// Felder auf oberster Ebene, die er nicht bearbeitet, hält er selbst.
+Map<String, Object?> mischeStand(
+  Map<String, Object?> stand,
+  Map<String, Object?> quelle,
+) {
+  final aufgabe = {...stand};
   for (final liste in const ['eingaenge', 'ausgaenge']) {
     final alt = {
       for (final e in _objekte(quelle[liste]))
@@ -133,9 +201,6 @@ Map<String, Object?> aufgabeAusStand(
   if (anzeigeAlt is Map && anzeigeNeu is Map) {
     aufgabe['anzeige'] = {...anzeigeAlt.cast<String, Object?>(), ...anzeigeNeu};
   }
-  // Fehler früh melden: Eine Aufgabe, die sich nicht lesen lässt, soll nicht
-  // erst bei einem späteren Werkzeug auffallen.
-  Logikaufgabe.ausJson(JsonObjekt.von(aufgabe, 'Aufgabe'));
   return aufgabe;
 }
 

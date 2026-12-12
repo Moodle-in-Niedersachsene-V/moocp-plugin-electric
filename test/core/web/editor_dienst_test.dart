@@ -84,11 +84,26 @@ Future<bool> _erreichbar(Uri adresse) async {
   }
 }
 
+/// Wartet, bis [bedingung] gilt: Der Server stoppt kurz nach der Antwort.
+Future<void> _warteBis(bool Function() bedingung) async {
+  for (var i = 0; i < 400 && !bedingung(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+/// Wartet, bis unter [adresse] kein Server mehr antwortet.
+Future<void> _warteBisAus(Uri adresse) async {
+  for (var i = 0; i < 400 && await _erreichbar(adresse); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
 void main() {
   late Directory temp;
   late Directory web;
   late _FalscherBrowser browser;
   late EditorDienst dienst;
+  late DateTime jetzt;
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('elektro_web_test');
@@ -102,38 +117,51 @@ void main() {
         .writeAsStringSync('body {}');
     File(p.join(temp.path, 'geheim.txt')).writeAsStringSync('GEHEIM');
     browser = _FalscherBrowser();
-    dienst = EditorDienst(webOrdner: web, browser: browser);
+    jetzt = DateTime.utc(2026, 1, 1);
+    dienst = EditorDienst(
+      webOrdner: web,
+      browser: browser,
+      jetzt: () => jetzt,
+      quittungsfrist: const Duration(milliseconds: 300),
+    );
   });
 
-  tearDown(() {
+  tearDown(() async {
+    // Ein Test, der den Editor offen lässt, soll den Server nicht hängen lassen.
+    if (dienst.offen && browser.adressen.isNotEmpty) {
+      await _anfrage('POST', _api(browser.adressen.last, 'abbrechen'));
+    }
+    await _warteBis(() => !dienst.laeuft);
     temp.deleteSync(recursive: true);
   });
 
   const seite = 'logik/editor/erstellen.html';
 
+  /// Öffnet den Editor und gibt die Adresse zurück, unter der die Seite läuft.
+  Future<Uri> oeffneEditor({Object? entwurf}) async {
+    final n = browser.adressen.length;
+    await dienst.oeffne(seite: seite, entwurf: entwurf);
+    return browser.adresse(n);
+  }
+
   group('Adresse und Schlüssel', () {
     test(
       'der Browser bekommt eine Adresse auf 127.0.0.1 mit Schlüssel',
       () async {
-        final ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-        final adresse = await browser.adresse(0);
+        final adresse = await oeffneEditor();
 
         expect(adresse.host, '127.0.0.1');
         expect(adresse.pathSegments.first.length, greaterThanOrEqualTo(32));
         expect(adresse.pathSegments.skip(1), seite.split('/'));
         expect(dienst.offen, isTrue);
         expect(dienst.laeuft, isTrue);
-
-        await _anfrage('POST', _api(adresse, 'abbrechen'));
-        await ergebnis;
       },
     );
 
     test(
       'ohne oder mit falschem Schlüssel abgelehnt, mit richtigem ausgeliefert',
       () async {
-        final ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-        final adresse = await browser.adresse(0);
+        final adresse = await oeffneEditor();
         final schluessel = adresse.pathSegments.first;
 
         expect((await _hole(adresse.replace(path: '/$seite'))).status, 403);
@@ -156,6 +184,13 @@ void main() {
           })).status,
           403,
         );
+        expect(
+          (await _anfrage('POST', adresse.replace(path: '/x/api/stand'), {
+            'nummer': 1,
+            'stand': {},
+          })).status,
+          403,
+        );
 
         final richtig = await _hole(adresse);
         expect(richtig.status, 200);
@@ -164,15 +199,11 @@ void main() {
         expect(richtig.kopf['referrer-policy'], 'no-referrer');
         expect(richtig.kopf['content-security-policy'], contains("'self'"));
         expect(richtig.kopf['x-content-type-options'], 'nosniff');
-
-        await _anfrage('POST', _api(adresse, 'abbrechen'));
-        await ergebnis;
       },
     );
 
     test('ein fremder Host-Kopf wird abgelehnt', () async {
-      final ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-      final adresse = await browser.adresse(0);
+      final adresse = await oeffneEditor();
 
       final antwort = await _roh(
         adresse.port,
@@ -180,36 +211,20 @@ void main() {
         host: 'boese.example:${adresse.port}',
       );
       expect(antwort, startsWith('HTTP/1.1 403'));
-
-      await _anfrage('POST', _api(adresse, 'abbrechen'));
-      await ergebnis;
     });
 
     test('jeder Aufruf bekommt einen eigenen Schlüssel', () async {
-      final erster = dienst.oeffne(seite: seite, entwurf: null);
-      final a1 = await browser.adresse(0);
-      final zweiter = dienst.oeffne(seite: seite, entwurf: null);
-      final a2 = await browser.adresse(1);
+      final a1 = await oeffneEditor();
+      final a2 = await oeffneEditor();
       expect(a2.pathSegments.first, isNot(a1.pathSegments.first));
-      expect(await erster, isA<EditorErsetzt>());
-
-      await _anfrage('POST', _api(a2, 'abbrechen'));
-      await zweiter;
     });
   });
 
   group('Dateien', () {
-    late Future<EditorErgebnis> ergebnis;
     late Uri adresse;
 
     setUp(() async {
-      ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-      adresse = await browser.adresse(0);
-    });
-
-    tearDown(() async {
-      await _anfrage('POST', _api(adresse, 'abbrechen'));
-      await ergebnis;
+      adresse = await oeffneEditor();
     });
 
     Uri datei(String pfad) => adresse.replace(
@@ -254,40 +269,35 @@ void main() {
     }
   });
 
-  group('Entwurf und Stand', () {
-    test('die Seite bekommt den Entwurf', () async {
-      final ergebnis = dienst.oeffne(
-        seite: seite,
-        entwurf: {'titel': 'Mühle', 'eingaenge': <Object>[]},
-      );
-      final adresse = await browser.adresse(0);
+  group('Entwurf und Fertig', () {
+    test(
+      'die Seite bekommt den Entwurf, der Aufruf kehrt sofort zurück',
+      () async {
+        final adresse = await oeffneEditor(
+          entwurf: {'titel': 'Mühle', 'eingaenge': <Object>[]},
+        );
 
-      final antwort = await _hole(_api(adresse, 'entwurf'));
-      expect(antwort.status, 200);
-      expect(antwort.kopf['content-type'], contains('application/json'));
-      expect(jsonDecode(antwort.text), {
-        'titel': 'Mühle',
-        'eingaenge': <Object>[],
-      });
-      expect(jsonDecode((await _hole(_api(adresse, 'status'))).text), {
-        'zustand': 'offen',
-      });
-
-      await _anfrage('POST', _api(adresse, 'abbrechen'));
-      await ergebnis;
-    });
+        final antwort = await _hole(_api(adresse, 'entwurf'));
+        expect(antwort.status, 200);
+        expect(antwort.kopf['content-type'], contains('application/json'));
+        expect(jsonDecode(antwort.text), {
+          'titel': 'Mühle',
+          'eingaenge': <Object>[],
+        });
+        expect(jsonDecode((await _hole(_api(adresse, 'status'))).text), {
+          'zustand': 'offen',
+        });
+        expect(dienst.offen, isTrue);
+      },
+    );
 
     test('ohne Entwurf ist er null', () async {
-      final ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-      final adresse = await browser.adresse(0);
+      final adresse = await oeffneEditor();
       expect((await _hole(_api(adresse, 'entwurf'))).text, 'null');
-      await _anfrage('POST', _api(adresse, 'abbrechen'));
-      await ergebnis;
     });
 
-    test('Fertig gibt den Stand zurück und beendet den Server', () async {
-      final ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-      final adresse = await browser.adresse(0);
+    test('Fertig beendet den Server; der Stand bleibt lesbar, bis ein neuer Editor kommt', () async {
+      final adresse = await oeffneEditor();
 
       final antwort = await _anfrage('POST', _api(adresse, 'fertig'), {
         'titel': 'Fertig',
@@ -295,19 +305,26 @@ void main() {
       });
       expect(antwort.status, 200);
 
-      final r = await ergebnis;
-      expect(r, isA<EditorFertig>());
-      expect((r as EditorFertig).stand, {'titel': 'Fertig', 'zahl': 3});
       expect(dienst.offen, isFalse);
+      await _warteBis(() => !dienst.laeuft);
+      await _warteBisAus(adresse);
       expect(dienst.laeuft, isFalse);
       expect(await _erreichbar(adresse), isFalse);
+      for (var i = 0; i < 2; i++) {
+        final r = dienst.lies();
+        expect(r, isA<EditorFertig>());
+        expect((r as EditorFertig).stand, {'titel': 'Fertig', 'zahl': 3});
+      }
+
+      await oeffneEditor();
+      expect(dienst.lies(), isA<EditorOffen>());
+      expect(dienst.laeuft, isTrue);
     });
 
     test(
       'ungültiges JSON bei Fertig wird abgelehnt, der Editor bleibt offen',
       () async {
-        final ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-        final adresse = await browser.adresse(0);
+        final adresse = await oeffneEditor();
 
         final client = HttpClient();
         final anfrage = await client.postUrl(_api(adresse, 'fertig'));
@@ -317,16 +334,14 @@ void main() {
         client.close();
         expect(antwort.statusCode, 400);
         expect(dienst.offen, isTrue);
-
-        await _anfrage('POST', _api(adresse, 'abbrechen'));
-        await ergebnis;
+        expect(dienst.lies(), isA<EditorOffen>());
       },
     );
 
     test(
       'ein Stand, den die Prüfung ablehnt, lässt den Editor offen',
       () async {
-        final ergebnis = dienst.oeffne(
+        await dienst.oeffne(
           seite: seite,
           entwurf: null,
           pruefeStand: (s) => s is Map ? null : 'Kein Objekt.',
@@ -339,71 +354,39 @@ void main() {
         expect(dienst.offen, isTrue);
 
         await _anfrage('POST', _api(adresse, 'fertig'), {'ok': 1});
-        expect(await ergebnis, isA<EditorFertig>());
+        expect(dienst.lies(), isA<EditorFertig>());
       },
     );
   });
 
   group('Ende ohne Stand', () {
     test('Abbrechen in der Seite', () async {
-      final ergebnis = dienst.oeffne(seite: seite, entwurf: null);
-      final adresse = await browser.adresse(0);
+      final adresse = await oeffneEditor();
 
       expect((await _anfrage('POST', _api(adresse, 'abbrechen'))).status, 200);
 
-      expect(await ergebnis, isA<EditorAbbruchSeite>());
-      expect(dienst.laeuft, isFalse);
-      expect(await _erreichbar(adresse), isFalse);
-    });
-
-    test('Abbruch durch die KI', () async {
-      final abbruch = Completer<void>();
-      final ergebnis = dienst.oeffne(
-        seite: seite,
-        entwurf: null,
-        abbruchDurchKi: abbruch.future,
-      );
-      final adresse = await browser.adresse(0);
-      expect(await _erreichbar(adresse), isTrue);
-
-      abbruch.complete();
-
-      expect(await ergebnis, isA<EditorAbbruchKi>());
+      expect(dienst.lies(), isA<EditorAbbruchSeite>());
       expect(dienst.offen, isFalse);
+      await _warteBis(() => !dienst.laeuft);
       expect(dienst.laeuft, isFalse);
+      await _warteBisAus(adresse);
       expect(await _erreichbar(adresse), isFalse);
     });
 
-    test(
-      'ein Abbruch durch die KI mit Fehler beendet den Editor ebenso',
-      () async {
-        final abbruch = Completer<void>();
-        final ergebnis = dienst.oeffne(
-          seite: seite,
-          entwurf: null,
-          abbruchDurchKi: abbruch.future,
-        );
-        await browser.adresse(0);
-
-        abbruch.completeError(StateError('abgebrochen'));
-
-        expect(await ergebnis, isA<EditorAbbruchKi>());
-        expect(dienst.laeuft, isFalse);
-      },
-    );
+    test('vor dem ersten Editor gibt es nichts zu lesen', () {
+      expect(dienst.lies(), isNull);
+    });
 
     test(
       'ein neuer Aufruf löst den offenen ab, dessen Seite erfährt es',
       () async {
-        final erster = dienst.oeffne(seite: seite, entwurf: {'nr': 1});
-        final alt = await browser.adresse(0);
-        final zweiter = dienst.oeffne(seite: seite, entwurf: {'nr': 2});
-        final neu = await browser.adresse(1);
+        final alt = await oeffneEditor(entwurf: {'nr': 1});
+        final neu = await oeffneEditor(entwurf: {'nr': 2});
 
-        expect(await erster, isA<EditorErsetzt>());
         expect(alt.port, neu.port);
         expect(dienst.laeuft, isTrue);
         expect(dienst.offen, isTrue);
+        expect((dienst.lies() as EditorOffen).stand, {'nr': 2});
 
         // Die alte Seite sieht, dass sie abgelöst ist, und kann nichts mehr abgeben.
         expect(jsonDecode((await _hole(_api(alt, 'status'))).text), {
@@ -414,15 +397,315 @@ void main() {
           (await _anfrage('POST', _api(alt, 'fertig'), {'a': 1})).status,
           410,
         );
+        expect(
+          (await _anfrage('POST', _api(alt, 'stand'), {
+            'nummer': 5,
+            'stand': {'nr': 1},
+          })).status,
+          410,
+        );
 
         // Die neue ist unberührt.
         expect(jsonDecode((await _hole(_api(neu, 'entwurf'))).text), {'nr': 2});
         await _anfrage('POST', _api(neu, 'fertig'), {'nr': 2});
-        final r = await zweiter;
-        expect((r as EditorFertig).stand, {'nr': 2});
+        expect((dienst.lies() as EditorFertig).stand, {'nr': 2});
+        await _warteBis(() => !dienst.laeuft);
         expect(dienst.laeuft, isFalse);
       },
     );
+
+    test('ein neuer Aufruf lässt das Ergebnis des alten vergessen', () async {
+      final alt = await oeffneEditor();
+      await _anfrage('POST', _api(alt, 'abbrechen'));
+      expect(dienst.lies(), isA<EditorAbbruchSeite>());
+
+      await oeffneEditor();
+      expect(dienst.lies(), isA<EditorOffen>());
+    });
+  });
+
+  group('Stand der Seite', () {
+    test(
+      'bis die Seite sich meldet, ist es der Entwurf; danach ihr Stand',
+      () async {
+        final adresse = await oeffneEditor(entwurf: {'titel': 'A'});
+
+        var r = dienst.lies() as EditorOffen;
+        expect(r.stand, {'titel': 'A'});
+        expect(r.nummer, 0);
+        expect(r.seiteHatGemeldet, isFalse);
+
+        final antwort = await _anfrage('POST', _api(adresse, 'stand'), {
+          'nummer': 2,
+          'stand': {'titel': 'B'},
+        });
+        expect(antwort.status, 200);
+
+        r = dienst.lies() as EditorOffen;
+        expect(r.stand, {'titel': 'B'});
+        expect(r.nummer, 2);
+        expect(r.seiteHatGemeldet, isTrue);
+      },
+    );
+
+    test('eine überholte Meldung mit kleinerer Nummer gilt nicht', () async {
+      final adresse = await oeffneEditor();
+      await _anfrage('POST', _api(adresse, 'stand'), {
+        'nummer': 3,
+        'stand': {'v': 3},
+      });
+      await _anfrage('POST', _api(adresse, 'stand'), {
+        'nummer': 2,
+        'stand': {'v': 2},
+      });
+
+      final r = dienst.lies() as EditorOffen;
+      expect(r.stand, {'v': 3});
+      expect(r.nummer, 3);
+    });
+
+    test(
+      'eine Meldung ohne Nummer oder mit falschem Aufbau wird abgelehnt',
+      () async {
+        final adresse = await oeffneEditor();
+        for (final inhalt in [
+          [1],
+          {'stand': {}},
+          {'nummer': -1, 'stand': {}},
+          {'nummer': 'x', 'stand': {}},
+          {'nummer': 1, 'stand': {}, 'quittung': 5},
+        ]) {
+          expect(
+            (await _anfrage('POST', _api(adresse, 'stand'), inhalt)).status,
+            400,
+            reason: '$inhalt',
+          );
+        }
+        expect((await _hole(_api(adresse, 'stand'))).status, 405);
+      },
+    );
+
+    test('die Seite gilt als aktiv, solange sie sich meldet', () async {
+      final adresse = await oeffneEditor();
+      expect((dienst.lies() as EditorOffen).seiteAktiv, isTrue);
+
+      jetzt = jetzt.add(const Duration(seconds: 11));
+      expect((dienst.lies() as EditorOffen).seiteAktiv, isFalse);
+
+      await _hole(_api(adresse, 'status'));
+      expect((dienst.lies() as EditorOffen).seiteAktiv, isTrue);
+    });
+  });
+
+  group('Änderung durch die KI', () {
+    /// Die Seite fragt den Status und bekommt die wartende Änderung.
+    Future<Map<String, dynamic>> hole(Uri adresse) async {
+      for (var i = 0; i < 200; i++) {
+        final status =
+            jsonDecode((await _hole(_api(adresse, 'status'))).text) as Map;
+        if (status['aenderung'] != null) {
+          return (status['aenderung'] as Map).cast<String, dynamic>();
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      throw TimeoutException('Keine Änderung angekommen.');
+    }
+
+    Future<void> melde(Uri adresse, int nummer, Object? stand, [Object? q]) =>
+        _anfrage('POST', _api(adresse, 'stand'), {
+          'nummer': nummer,
+          'stand': stand,
+          'quittung': ?q,
+        });
+
+    test('die Seite holt die Änderung ab und bestätigt sie', () async {
+      final adresse = await oeffneEditor();
+      final ergebnis = dienst.aendere(entwurf: {'titel': 'KI'}, basisNummer: 0);
+
+      final a = await hole(adresse);
+      expect(a['basis'], 0);
+      expect(a['entwurf'], {'titel': 'KI'});
+      // Bis zur Antwort bietet der Dienst sie weiter an.
+      expect((await hole(adresse))['id'], a['id']);
+
+      await melde(
+        adresse,
+        1,
+        {'titel': 'KI'},
+        {'id': a['id'], 'ergebnis': 'uebernommen'},
+      );
+
+      final r = await ergebnis;
+      expect(r, isA<EditorAenderungUebernommen>());
+      expect((r as EditorAenderungUebernommen).nummer, 1);
+      final lage = dienst.lies() as EditorOffen;
+      expect(lage.nummer, 1);
+      expect(lage.stand, {'titel': 'KI'});
+      expect(
+        jsonDecode((await _hole(_api(adresse, 'status'))).text),
+        isNot(contains('aenderung')),
+      );
+    });
+
+    test(
+      'eine veraltete Nummer wird ohne Umweg über die Seite abgewiesen',
+      () async {
+        final adresse = await oeffneEditor();
+        await melde(adresse, 4, {'titel': 'Lehrkraft'});
+
+        final r = await dienst.aendere(
+          entwurf: {'titel': 'KI'},
+          basisNummer: 3,
+        );
+
+        expect(r, isA<EditorAenderungVeraltet>());
+        expect((r as EditorAenderungVeraltet).aktuelleNummer, 4);
+        expect(
+          jsonDecode((await _hole(_api(adresse, 'status'))).text),
+          isNot(contains('aenderung')),
+        );
+      },
+    );
+
+    test(
+      'hat die Lehrkraft in der Sekunde dazwischen geändert, sagt es die Seite',
+      () async {
+        final adresse = await oeffneEditor();
+        final ergebnis = dienst.aendere(
+          entwurf: {'titel': 'KI'},
+          basisNummer: 0,
+        );
+        final a = await hole(adresse);
+
+        await melde(
+          adresse,
+          1,
+          {'titel': 'Lehrkraft'},
+          {'id': a['id'], 'ergebnis': 'veraltet'},
+        );
+
+        final r = await ergebnis;
+        expect(r, isA<EditorAenderungVeraltet>());
+        expect((r as EditorAenderungVeraltet).aktuelleNummer, 1);
+      },
+    );
+
+    test('zieht die Lehrkraft gerade, meldet die Seite es', () async {
+      final adresse = await oeffneEditor();
+      final ergebnis = dienst.aendere(entwurf: {'titel': 'KI'}, basisNummer: 0);
+      final a = await hole(adresse);
+
+      await melde(
+        adresse,
+        0,
+        {'titel': ''},
+        {'id': a['id'], 'ergebnis': 'aufgeschoben'},
+      );
+
+      expect(await ergebnis, isA<EditorAenderungAufgeschoben>());
+    });
+
+    test('antwortet die Seite nicht, ist es nicht bestätigt', () async {
+      await oeffneEditor();
+
+      final r = await dienst.aendere(entwurf: {'titel': 'KI'}, basisNummer: 0);
+
+      expect(r, isA<EditorAenderungNichtBestaetigt>());
+    });
+
+    test('eine Quittung für eine andere Änderung zählt nicht', () async {
+      final adresse = await oeffneEditor();
+      final ergebnis = dienst.aendere(entwurf: {'titel': 'KI'}, basisNummer: 0);
+      final a = await hole(adresse);
+
+      await melde(
+        adresse,
+        1,
+        {'titel': 'x'},
+        {'id': (a['id'] as int) + 1, 'ergebnis': 'uebernommen'},
+      );
+
+      expect(await ergebnis, isA<EditorAenderungNichtBestaetigt>());
+      expect(
+        (await _anfrage('POST', _api(adresse, 'stand'), {
+          'nummer': 2,
+          'stand': {},
+          'quittung': {'id': 1, 'ergebnis': 'unsinn'},
+        })).status,
+        200,
+        reason: 'ohne wartende Änderung bleibt die Quittung folgenlos',
+      );
+    });
+
+    test('eine neue Änderung überholt die noch nicht abgeholte', () async {
+      final adresse = await oeffneEditor();
+      final erste = dienst.aendere(entwurf: {'v': 1}, basisNummer: 0);
+      await hole(adresse);
+      final zweite = dienst.aendere(entwurf: {'v': 2}, basisNummer: 0);
+
+      expect(await erste, isA<EditorAenderungNichtBestaetigt>());
+      final a = await hole(adresse);
+      expect(a['entwurf'], {'v': 2});
+      await melde(
+        adresse,
+        1,
+        {'v': 2},
+        {'id': a['id'], 'ergebnis': 'uebernommen'},
+      );
+      expect(await zweite, isA<EditorAenderungUebernommen>());
+    });
+
+    test('ohne Editor wird nichts geändert', () async {
+      expect(
+        await dienst.aendere(entwurf: {}, basisNummer: 0),
+        isA<EditorAenderungKeinEditor>(),
+      );
+    });
+
+    test(
+      'nach Fertig und nach Abbrechen sagt die Antwort, was geschah',
+      () async {
+        var adresse = await oeffneEditor();
+        await _anfrage('POST', _api(adresse, 'fertig'), {'titel': 'F'});
+        var r = await dienst.aendere(entwurf: {}, basisNummer: 0);
+        expect(r, isA<EditorAenderungBeendet>());
+        expect((r as EditorAenderungBeendet).fertig, isTrue);
+
+        adresse = await oeffneEditor();
+        await _anfrage('POST', _api(adresse, 'abbrechen'));
+        r = await dienst.aendere(entwurf: {}, basisNummer: 0);
+        expect((r as EditorAenderungBeendet).fertig, isFalse);
+      },
+    );
+
+    test(
+      'drückt die Lehrkraft Fertig, während eine Änderung wartet, endet sie',
+      () async {
+        final adresse = await oeffneEditor();
+        final ergebnis = dienst.aendere(entwurf: {'v': 1}, basisNummer: 0);
+        await hole(adresse);
+
+        await _anfrage('POST', _api(adresse, 'fertig'), {'titel': 'F'});
+
+        final r = await ergebnis;
+        expect(r, isA<EditorAenderungBeendet>());
+        expect((r as EditorAenderungBeendet).fertig, isTrue);
+      },
+    );
+
+    test('ein neuer Editor beendet die wartende Änderung des alten', () async {
+      final adresse = await oeffneEditor();
+      final ergebnis = dienst.aendere(entwurf: {'v': 1}, basisNummer: 0);
+      await hole(adresse);
+
+      final neu = await oeffneEditor();
+
+      expect(await ergebnis, isA<EditorAenderungKeinEditor>());
+      expect(
+        jsonDecode((await _hole(_api(neu, 'status'))).text),
+        isNot(contains('aenderung')),
+      );
+    });
   });
 
   group('Fehler beim Start', () {
@@ -435,15 +718,16 @@ void main() {
       );
       expect(dienst.offen, isFalse);
       expect(dienst.laeuft, isFalse);
+      expect(dienst.lies(), isNull);
     });
   });
 
   group('Editor für Logikaufgaben', () {
     test(
-      'öffnet den Erstellmodus und gibt den Stand als Objekt zurück',
+      'öffnet den Erstellmodus; der Stand der Lehrkraft ist lesbar',
       () async {
         final logik = LogikEditor(dienst);
-        final ergebnis = logik.oeffne(entwurf: {'titel': 'Pumpe'});
+        await logik.oeffne(quelle: {'titel': 'Pumpe'});
         final adresse = await browser.adresse(0);
 
         expect(adresse.pathSegments.skip(1), LogikEditor.seite.split('/'));
@@ -454,10 +738,7 @@ void main() {
           (await _anfrage('POST', _api(adresse, 'fertig'), [1, 2])).status,
           400,
         );
-        await _anfrage('POST', _api(adresse, 'fertig'), {'titel': 'Pumpe 2'});
-
-        final r = await ergebnis;
-        expect((r as EditorFertig).stand, {'titel': 'Pumpe 2'});
+        expect(logik.lies(), isA<LogikEditorOffen>());
       },
     );
   });
