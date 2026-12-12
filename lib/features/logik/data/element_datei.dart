@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
+import 'druck_fassung.dart';
 import 'element_regeln.dart';
 import 'stack_bloecke.dart';
 import 'stack_quellen.dart';
@@ -34,14 +35,26 @@ class ElementDatei {
   /// Die Datei ohne den Kopf, den moocp beim Schreiben setzt.
   final String html;
 
-  /// Der `<iframe>`-Ausschnitt für den Text der Seite.
+  /// Der `<iframe>` für den Text der Seite; er fällt aus dem Druck.
   final String rahmen;
+
+  /// Die Papierfassung (HTML-Block, nur im Druck sichtbar).
+  final String papierfassung;
+
+  /// Die SVG-Dateien der Papierfassung (Name zu Inhalt), neben [dateiname] in
+  /// `dateien/` abzulegen.
+  final Map<String, String> dateien;
 
   const ElementDatei({
     required this.dateiname,
     required this.html,
     required this.rahmen,
+    required this.papierfassung,
+    required this.dateien,
   });
+
+  /// Der Ausschnitt für den Text der Seite: Rahmen und Papierfassung.
+  String get ausschnitt => '$rahmen\n$papierfassung';
 }
 
 /// Start des Editors in der Element-Datei: Die Aufgabe kommt aus dem JSON-Block
@@ -58,16 +71,18 @@ const _start =
 String _html(String s) => const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
 
 /// Der Rahmen für eine Element-Datei nach den Regeln von moocp: nur
-/// `allow-scripts`, ein `title` für Screenreader, feste Höhe.
+/// `allow-scripts`, ein `title` für Screenreader, feste Höhe. `ab-nicht-drucken`
+/// nimmt ihn aus dem Druck; dort steht die Papierfassung.
 String rahmenFuer(String dateiname, String titel) =>
     '<iframe sandbox="allow-scripts" src="@@PLUGINFILE@@/${_html(dateiname)}" '
-    'title="${_html(titel)}" class="w-100 border-0" height="$hoeheElement">'
+    'title="${_html(titel)}" class="w-100 border-0 ab-nicht-drucken" height="$hoeheElement">'
     '</iframe>';
 
 /// Erzeugt aus einer Logikaufgabe die Element-Datei (ADR 0004): ein
 /// vollständiges HTML-Dokument ohne eigenen CSP-Kopf (den setzt moocp) mit
 /// Editor im Schülermodus, dem Prüfkern nur bei `anzeige.feedback` und der
 /// vollständigen Logikaufgabe als JSON-Block. Lernende können den Block lesen.
+/// Dazu kommt die Papierfassung ([DruckFassung]) für den Druck der Seite.
 class ElementErzeuger {
   final StackQuellen _quellen;
 
@@ -133,10 +148,20 @@ $code
         'moocp würde das Element abweisen:\n${fehler.map((f) => '  - $f').join('\n')}',
       );
     }
+    final aufgabentext = aufgabe.aufgabentext;
+    final papier = DruckFassungErzeuger(_quellen).erzeuge(
+      aufgabe,
+      dateinamenStammZu(titel),
+      aufgabentextHtml: aufgabentext == null || aufgabentext.isEmpty
+          ? null
+          : '<p>${_html(aufgabentext)}</p>',
+    );
     return ElementDatei(
       dateiname: dateiname,
       html: html,
       rahmen: rahmenFuer(dateiname, titel),
+      papierfassung: papier.html,
+      dateien: papier.dateien,
     );
   }
 }

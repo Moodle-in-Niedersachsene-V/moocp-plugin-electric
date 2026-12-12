@@ -212,7 +212,8 @@ void main() {
         d.rahmen,
         '<iframe sandbox="allow-scripts" '
         'src="@@PLUGINFILE@@/muehle-mit-zufuehrband.html" '
-        'title="Mühle mit Zuführband" class="w-100 border-0" height="900">'
+        'title="Mühle mit Zuführband" class="w-100 border-0 ab-nicht-drucken" '
+        'height="900">'
         '</iframe>',
       );
       expect(

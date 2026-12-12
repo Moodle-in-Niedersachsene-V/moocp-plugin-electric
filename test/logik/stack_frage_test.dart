@@ -73,6 +73,21 @@ Logikaufgabe _mit(
   return Logikaufgabe.ausJson(JsonObjekt.von(j, 'Aufgabe'));
 }
 
+/// Die XML, wie sie vor der Papierfassung war: ohne den Block, den Rahmen um
+/// den Editor und die Dateien (die Papierfassung prüft `druck_fassung_test.dart`).
+String _ohnePapierfassung(String xml) => xml
+    .replaceAll(RegExp(r'\n\s*<file [^>]*>[^<]*</file>'), '')
+    .replaceAll(
+      RegExp(
+        r'\n<div class="ab-nur-drucken[\s\S]*?</div>\n<div class="ab-nicht-drucken">(?=\[\[jsxgraph)',
+      ),
+      '',
+    )
+    .replaceAll(
+      '[[/jsxgraph]]</div>\n<div class="d-none">',
+      '[[/jsxgraph]]\n<div class="d-none">',
+    );
+
 void main() {
   late JsPruefkern kern;
   late StackQuellen quellen;
@@ -103,9 +118,10 @@ void main() {
           kern,
           altQuellen,
           zufall: Random(7),
+          druck: DruckFassungErzeuger(quellen),
         ).erzeuge(aufgabe);
         final vorlage = _lies(p.join(_vergleich, name, 'aufgabe.stack.xml'));
-        expect(frage.alsXml(_version), vorlage);
+        expect(_ohnePapierfassung(frage.alsXml(_version)), vorlage);
       });
     }
   });
@@ -289,7 +305,11 @@ void main() {
 
     test('neue Version: Vorgänger aus einem moocp-Export', () {
       final a = _aufgabe('muehle-band');
-      final frage = StackFrageErzeuger(kern, altQuellen).erzeuge(a);
+      final frage = StackFrageErzeuger(
+        kern,
+        altQuellen,
+        druck: DruckFassungErzeuger(quellen),
+      ).erzeuge(a);
       // So exportiert Moodle über moocp: Kennung im Kommentar, Version
       // mehrzeilig.
       final export = frage

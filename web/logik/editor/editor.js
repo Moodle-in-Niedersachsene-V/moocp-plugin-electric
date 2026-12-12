@@ -1742,6 +1742,7 @@
   // bestimmt, damit das Modell ohne DOM (Tests in Node) ladbar bleibt.
   let svgNs = null;
   function SVG_NS() {
+    if (ohneDom) return 'svg';
     if (!svgNs) {
       const d = document.createElement('div');
       d.innerHTML = '<svg></svg>';
@@ -1750,8 +1751,28 @@
     return svgNs;
   }
 
+  // Papierfassung (Abschnitt „Papierfassung“ unten): Die Figurfunktionen laufen auch ohne Browser (in QuickJS
+  // im Plugin). Dann bauen sie statt DOM-Elementen einen kleinen Knotenbaum, der sich als Text ausgibt.
+  let ohneDom = false;
+  const xmlText = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  class DruckKnoten {
+    constructor(name) { this.name = name; this.attribute = []; this.kinder = []; }
+    setAttribute(name, wert) {
+      const a = this.attribute.find((x) => x[0] === name);
+      if (a) a[1] = String(wert); else this.attribute.push([name, String(wert)]);
+    }
+    getAttribute(name) { const a = this.attribute.find((x) => x[0] === name); return a ? a[1] : null; }
+    append(...kinder) { for (const k of kinder) this.kinder.push(k); }
+    set textContent(text) { this.kinder = [String(text)]; }
+    alsText() {
+      const attr = this.attribute.map(([k, v]) => ` ${k}="${xmlText(v)}"`).join('');
+      if (!this.kinder.length) return `<${this.name}${attr}/>`;
+      return `<${this.name}${attr}>${this.kinder.map((k) => (typeof k === 'string' ? xmlText(k) : k.alsText())).join('')}</${this.name}>`;
+    }
+  }
+
   function bauen(ns, name, attribute, kinder) {
-    const e = ns ? document.createElementNS(ns, name) : document.createElement(name);
+    const e = ohneDom ? new DruckKnoten(name) : ns ? document.createElementNS(ns, name) : document.createElement(name);
     for (const k in attribute || {}) {
       const v = attribute[k];
       if (v === null || v === undefined || v === false) continue;
@@ -1905,6 +1926,96 @@
     if (typ === 'I') return { figur: eingangKoerper('taster_schliesser', false), box: [-4, -4, EINGANG.w + PIN + 8, EINGANG.h + 8] };
     if (typ === 'Q') return { figur: ausgangKoerper(), box: [-PIN - 4, -4, AUSGANG.w + 2 * PIN + 8, AUSGANG.h + 8] };
     return { figur: bausteinFigur(typ, {}), box: [-12, -4, 84, FORMEN[typ].h + 8] };
+  }
+
+  // ------------------------------------------------------------------
+  // Papierfassung: SVG zum Ausdrucken (Schwarz auf Weiß, ohne Browser)
+  // ------------------------------------------------------------------
+  // Der Rahmen steht auf einer Seite ohne editor.css und wird als Bild eingebunden: Die Datei bringt ihre
+  // Stile mit. Den SVG-Namensraum setzt der Aufrufer (siehe SVG_NS: keine Adresse im Code des Editors).
+  const DRUCK_STIL = [
+    'text { font-family: Arial, Helvetica, sans-serif; fill: #000; }',
+    '.le-koerper { fill: #fff; stroke: #000; stroke-width: 1.5; }',
+    '.le-symbol { font-size: 18px; font-weight: 700; text-anchor: middle; }',
+    '.le-symbol-or, .le-symbol-nor, .le-symbol-xor, .le-symbol-rs { font-size: 15px; }',
+    '.le-pinname { font-size: 10px; font-weight: 700; }',
+    '.le-nummer { font-size: 10px; text-anchor: middle; }',
+    '.le-buchstabe { font-size: 18px; font-weight: 700; text-anchor: middle; }',
+    '.le-kopf { font-size: 11px; font-weight: 700; }',
+    '.le-etikett { font-size: 13px; font-weight: 700; text-anchor: middle; }',
+    '.le-negation { fill: #fff; stroke: #000; stroke-width: 1.5; }',
+    '.le-negation-voll { fill: #000; }',
+    '.le-stub, .le-leitung { fill: none; stroke: #000; stroke-width: 1.4; stroke-linejoin: miter; }',
+    '.le-punkt { fill: #000; stroke: none; }',
+    '.le-kontakt line { stroke: #000; stroke-width: 2; fill: none; stroke-linecap: round; }',
+    '.le-kontakt .le-hebel { stroke-width: 2.6; }',
+    '.le-pol, .le-knauf { fill: #000; }',
+  ].join('\n');
+
+  /** Führt `f` mit dem Knotenbaum statt des DOM aus (die Figurfunktionen bauen dann Text). */
+  function ohneBrowser(f) {
+    ohneDom = true;
+    try { return f(); } finally { ohneDom = false; }
+  }
+
+  /** Eigenständiges SVG (ohne Namensraum) auf weißer Fläche: Titel, Stil, Grundfläche, Inhalt. */
+  function druckSvg(titel, breite, hoehe, inhalt) {
+    return s('svg', { viewBox: `0 0 ${breite} ${hoehe}`, width: breite, height: hoehe, role: 'img' },
+      s('title', { text: titel }), s('style', { text: DRUCK_STIL }),
+      s('rect', { x: 0, y: 0, width: breite, height: hoehe, fill: '#fff' }), ...inhalt).alsText();
+  }
+
+  /** Die Bausteine der Leiste des Schülermodus in einer Zeile, darunter ihre Namen (SVG als Text, ohne Namensraum). */
+  function druckBausteine() {
+    return ohneBrowser(() => {
+      const typen = [].concat(...GRUPPEN.map((g) => g.typen));
+      const zelle = 96, figurHoehe = 88;
+      const inhalt = [];
+      typen.forEach((typ, i) => {
+        const v = vorlage(typ), [bx, by, bw, bh] = v.box;
+        inhalt.push(s('g', { transform: `translate(${i * zelle + (zelle - bw) / 2 - bx} ${(figurHoehe - bh) / 2 - by})` }, v.figur));
+        inhalt.push(s('text', { class: 'le-etikett', x: i * zelle + zelle / 2, y: figurHoehe + 18, text: TYPNAMEN[typ] }));
+      });
+      return druckSvg('Bausteine zum Zeichnen von Hand', typen.length * zelle, figurHoehe + 28, inhalt);
+    });
+  }
+
+  /**
+   * Die Ausgangsstellung der Aufgabe, wie der Editor sie beim Start zeigt, ohne Signale und Bedienelemente
+   * (SVG als Text, ohne Namensraum); null, wenn sie keine Bausteine hat.
+   */
+  function druckVorlage(aufgabe) {
+    const stand = aufgabe && aufgabe.ausgangsstellung;
+    if (!stand || !(stand.bloecke || []).length) return null;
+    return ohneBrowser(() => {
+      const modell = new Modell(aufgabe);
+      modell.lade(stand);
+      if (!modell.bloecke.length) return null;
+      const leitungen = modell.leitungen();
+      const groesse = modell.ausdehnung(leitungen);
+      const inhalt = [];
+      const nachQuelle = new Map();
+      for (const l of leitungen) {
+        if (!nachQuelle.has(l.quelle)) nachQuelle.set(l.quelle, []);
+        nachQuelle.get(l.quelle).push(l.weg);
+        inhalt.push(s('path', { class: 'le-leitung', d: pfad(l.weg) }));
+      }
+      for (const wege of nachQuelle.values()) {
+        if (wege.length < 2) continue;
+        for (const p of verzweigungen(wege)) inhalt.push(s('circle', { class: 'le-punkt', cx: p.x, cy: p.y, r: 3 }));
+      }
+      for (const b of modell.bloecke) {
+        if (b.typ === 'I') {
+          inhalt.push(eingangFigur(b, { nummer: b.eingang, kopf: modell.beschriftung(b.id), art: modell.einstellung(b.eingang).art, index: null, an: false }));
+        } else if (b.typ === 'Q') {
+          inhalt.push(ausgangFigur(b, { nummer: b.id, kopf: modell.beschriftung(b.id) }));
+        } else {
+          inhalt.push(s('g', { class: 'le-knoten le-baustein', transform: `translate(${b.x} ${b.y})` },
+            bausteinFigur(b.typ, { nummer: b.id, negEin: b.negEin, negAus: b.negAus })));
+        }
+      }
+      return druckSvg('Vorgegebene Schaltung', Math.ceil(groesse.x), Math.ceil(groesse.y), inhalt);
+    });
   }
 
   // ------------------------------------------------------------------
@@ -3930,6 +4041,8 @@
     starte,
     // Für die STACK-Frage und die heruntergeladene Seite (stack_frage.dart, stack_quellen.dart)
     standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, dateiname,
+    // Für die Papierfassung (druck_fassung.dart)
+    druckBausteine, druckVorlage,
     // Nur für Tests ohne Browser
     _modell: {
       Modell, neu: (aufgabe) => new Modell(aufgabe), FORMEN, wegBerechnen, routeLeitungen, verzweigungen, raster, LAYOUT,

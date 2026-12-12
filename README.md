@@ -110,6 +110,10 @@ Lernende sehen nur Moodle, nie das Plugin. Der Editor hat links die Bausteinleis
 - **Menü „Datei“:** „Öffnen …“ und „Speichern“ (mit `export`; im Moodle-Element fehlt „Speichern“), „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (mit `zwischenablage`). Der kopierte Text ist derselbe Stand wie in der Datei. Beim Laden öffnet sich ein Feld, in das man mit Strg+V einfügt; Strg+Z nimmt das Laden zurück. Ohne freigegebene Einträge gibt es kein Menü.
 - **Test:** Während der Arbeit rechnet der Editor im Hintergrund mit. Dauert das länger als eine halbe Sekunde (große Aufgaben), erscheinen oben und unten Leisten mit „Deine Lösung wird ausgewertet – bitte kurz warten, bevor du weitergehst.“ Nach der Abgabe ist die Schaltung schreibgeschützt; Ansehen und Simulieren gehen weiter.
 
+#### Drucken, wenn die Technik ausfällt
+
+Jede Logikaufgabe trägt eine Papierfassung. Lehrkräfte drucken die Moodle-Seite (Element) oder die Testvorschau (STACK-Frage) mit Strg+P oder dem Druck-Icon; auf dem Blatt steht statt des Editors der Aufgabentext, eine Zeile mit den Bausteinen und ihren Namen, eine Tabelle der Ein- und Ausgänge (Nummer, Kennzeichen, Bedeutung, Schaltverhalten), die Vorgabe (die Ausgangsstellung, falls die Aufgabe eine hat) und Platz zum Zeichnen von Hand. Die Lösung steht nie darauf. Die Papierfassung setzt die Druckaufbereitung „Aufgabenblatt-Druck“ voraus; ohne sie erscheint sie in Moodles einfachem Druck. Am Bildschirm sieht man sie nicht.
+
 #### Bewerteter Test: was Lehrkräfte sehen und tun
 
 Die Punkte rechnet der Editor im Browser der Lernenden aus und schreibt sie zusammen mit einer Kennzeichnung in ein verstecktes Antwortfeld; Moodle (STACK) prüft nur die Kennzeichnung und übernimmt Punkte und Rückmeldung. Zwei Fälle bringen 0 Punkte mit einer Meldung, die keinen Vorwurf macht:

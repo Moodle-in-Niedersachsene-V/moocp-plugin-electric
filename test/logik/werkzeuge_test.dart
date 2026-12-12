@@ -535,8 +535,12 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       final dateien = Directory(p.join(arbeit, 'plugin-elektro', 'dateien'))
           .listSync();
-      expect(dateien, hasLength(1));
-      expect(dateien.single.path, endsWith('.html'));
+      expect(dateien.map((d) => p.basename(d.path)).toList()..sort(), [
+        'pumpe-mit-hauptschalter-bausteine.svg',
+        'pumpe-mit-hauptschalter.html',
+      ]);
+      expect(a.text, contains('pumpe-mit-hauptschalter-bausteine.svg'));
+      expect(a.text, contains('ab-nur-drucken'));
     });
 
     test('lesen kennt nur XML und HTML', () async {

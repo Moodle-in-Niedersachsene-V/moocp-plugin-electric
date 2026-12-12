@@ -45,6 +45,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 - Alles, was zu einer Logikaufgabe gehört (Ein- und Ausgänge, Ausgangsstellung, Musterlösung, Anforderungen, Gegenproben, Anzeige-Schalter), steckt dort, wo sie eingesetzt ist: in der STACK-Frage oder im Element der Textseite, des Textfelds oder der Aufgabe. Es gibt keine zweite Ablage, weder lokal noch in Moodle, und keine Verweise zwischen Einsatzorten.
 - Aus jedem Einsatzort lässt sich die Logikaufgabe vollständig zurückgewinnen und bearbeiten.
+- Jeder Einsatzort trägt eine Papierfassung, die nur im Druck erscheint: die Bausteine, die Ein- und Ausgänge, die Ausgangsstellung und Platz zum Zeichnen von Hand, nie die Lösung. So lässt sich die Aufgabe drucken, wenn die Technik ausfällt (siehe `docs/design.md`, Papierfassung).
 
 ### L5 Was Lernende sehen dürfen
 

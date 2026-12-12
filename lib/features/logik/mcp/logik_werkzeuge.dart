@@ -581,8 +581,9 @@ final class LogikWerkzeuge {
         'Element (datei in dateien/ eines Ordners), ist dessen Ordner dann das '
         'Ziel. Ein Element ist für Lernende lesbar, auch '
         'Musterlösung und Anforderungen: Sag das der Lehrkraft; für eine '
-        'Bewertung nimm eine STACK-Frage (elektro_logik_frage). Antwort: Pfad '
-        'der Datei und der Ausschnitt; danach moocp (aktivitaet_anlegen oder '
+        'Bewertung nimm eine STACK-Frage (elektro_logik_frage). Antwort: Pfade '
+        'der Dateien (HTML und die SVG-Bilder der Papierfassung) und der '
+        'Ausschnitt (Rahmen und Papierfassung für den Druck); danach moocp (aktivitaet_anlegen oder '
         'aendern) mit dem Ausschnitt im Text. Eine Datei gleichen Namens wird '
         'ersetzt.',
     wirkung: Wirkung.schreibend,
@@ -624,14 +625,23 @@ final class LogikWerkzeuge {
       final erzeugt = ElementErzeuger(quellen).erzeuge(aufgabe);
       final dateien = Directory(p.join(ziel, 'dateien'))
         ..createSync(recursive: true);
-      final datei = File(p.join(dateien.path, erzeugt.dateiname))
-        ..writeAsStringSync(erzeugt.html);
+      final geschrieben = [
+        for (final MapEntry(key: name, value: inhalt) in {
+          erzeugt.dateiname: erzeugt.html,
+          ...erzeugt.dateien,
+        }.entries)
+          File(p.join(dateien.path, name))..writeAsStringSync(inhalt),
+      ];
       return Antwort.text(
         [
-          'Das Element „${aufgabe.titel}“ liegt im Arbeitsordner von moocp in:\n'
-              '${arbeitsordner.fuerAntwort(datei.path)}',
-          'Ausschnitt für den Text der Seite (so übernehmen, nichts ändern):',
-          erzeugt.rahmen,
+          'Das Element „${aufgabe.titel}“ liegt im Arbeitsordner von moocp, '
+              'dazu die Bilder der Papierfassung (insgesamt '
+              '${geschrieben.length} Dateien):\n'
+              '${geschrieben.map((d) => arbeitsordner.fuerAntwort(d.path)).join('\n')}',
+          'Ausschnitt für den Text der Seite, Rahmen und Papierfassung (so '
+              'übernehmen, nichts ändern; die Papierfassung erscheint nur im '
+              'Druck der Seite, den Lernende im Notfall brauchen):',
+          erzeugt.ausschnitt,
           if (ordner != null)
             'Der Ordner ist „$ordner“; mit aktivitaet_anlegen oder aendern '
                 'wandert die Datei mit.'

@@ -1,14 +1,17 @@
+import 'dart:convert';
 import 'dart:math';
 
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
+import 'druck_fassung.dart';
 import 'maxima_uebersetzung.dart';
 import 'stack_ablage.dart';
 import 'stack_bloecke.dart';
 import 'stack_quellen.dart';
 
+export 'druck_fassung.dart';
 export 'stack_ablage.dart';
 export 'stack_bloecke.dart';
 export 'stack_quellen.dart';
@@ -47,6 +50,9 @@ class StackFrage {
   final String allgemeinesFeedback;
   final List<StackTestfall> tests;
 
+  /// Dateien des Fragetexts (Name zu SVG-Text), in der XML als Base64.
+  final Map<String, String> dateien;
+
   const StackFrage({
     required this.name,
     required this.idnummer,
@@ -56,6 +62,7 @@ class StackFrage {
     required this.fragetext,
     required this.allgemeinesFeedback,
     required this.tests,
+    this.dateien = const {},
   });
 
   /// Moodle-XML einer Frage für `stack_version` der Instanz (siehe
@@ -90,11 +97,16 @@ ${t.eingaben.entries.map((e) => '      <testinput><name>${e.key}</name><value>${
     // der Abnahme (logo-abnahme.mac).
     const trefferText =
         '<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p><p>{@lk_text@}</p>';
+    final dateienXml = [
+      for (final d in dateien.entries)
+        '\n      <file name="${_xml(d.key)}" path="/" encoding="base64">'
+            '${base64.encode(utf8.encode(d.value))}</file>',
+    ].join();
     return '''<?xml version="1.0" encoding="UTF-8"?>
 <quiz>
 ${vorgaenger == null ? '' : '<!-- question: ${vorgaenger.frageId}  -->\n'}  <question type="stack">
     <name><text>${_xml(name)}</text></name>
-    <questiontext format="html"><text>${_cdata('$fragetext\n$verborgen')}</text></questiontext>
+    <questiontext format="html"><text>${_cdata('$fragetext\n$verborgen')}</text>$dateienXml</questiontext>
     <generalfeedback format="html"><text>${_cdata(allgemeinesFeedback)}</text></generalfeedback>
     <defaultgrade>$punkte</defaultgrade>
     <penalty>0.1</penalty>
@@ -214,12 +226,19 @@ class StackFrageErzeuger {
   final Pruefkern _kern;
   final StackQuellen _quellen;
   final Random _zufall;
+  final DruckFassungErzeuger _druck;
 
   /// [zufall] liefert Kennung und Schlüssel der Frage (ganze Zahlen unter
   /// 2^31); ohne Angabe sind es sichere Zufallszahlen, Tests geben einen
-  /// festen Startwert vor.
-  StackFrageErzeuger(this._kern, this._quellen, {Random? zufall})
-    : _zufall = zufall ?? Random.secure();
+  /// festen Startwert vor. [druck] zeichnet die Papierfassung; ohne Angabe aus
+  /// denselben Quellen wie der Editor.
+  StackFrageErzeuger(
+    this._kern,
+    this._quellen, {
+    Random? zufall,
+    DruckFassungErzeuger? druck,
+  }) : _zufall = zufall ?? Random.secure(),
+       _druck = druck ?? DruckFassungErzeuger(_quellen);
 
   /// Erzeugt die Frage. [aufgabentextHtml] steht über dem Editor; ohne ihn
   /// gilt `<p>aufgabentext</p>`. Die Punkte der Testfälle (Musterlösung, leere
@@ -317,15 +336,20 @@ class StackFrageErzeuger {
     final text = aufgabentextHtml == null || aufgabentextHtml.isEmpty
         ? '<p>${aufgabe.aufgabentext ?? ''}</p>'
         : aufgabentextHtml;
+    final papier = _druck.erzeuge(aufgabe, dateinamenStammZu(titel));
     return StackFrage(
       name: titel,
       idnummer: idnummerZu(titel),
       punkte: hoechst,
       beschreibung: 'Logikaufgabe, erzeugt mit dem Plugin elektro.',
       variablen: variablen,
+      // Die Papierfassung steht zwischen Aufgabentext und Editor; der Editor
+      // fällt aus dem Druck.
       fragetext:
-          '$text[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" '
-          'width="100%" height="${hoeheEditor}px"]]\n$code\n[[/jsxgraph]]',
+          '$text\n${papier.html}\n<div class="ab-nicht-drucken">'
+          '[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" '
+          'width="100%" height="${hoeheEditor}px"]]\n$code\n[[/jsxgraph]]</div>',
+      dateien: papier.dateien,
       // Moodle zeigt das allgemeine Feedback je nach Überprüfungsoptionen des
       // Tests (z. B. erst nach Testende); deshalb steht die Musterlösung
       // immer darin.
