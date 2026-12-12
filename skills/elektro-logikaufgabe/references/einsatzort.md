@@ -22,8 +22,12 @@ Gibt jemand ab, solange die Auswertung im Browser noch nicht fertig ist (große 
 
 Einstellungen setzt die Lehrkraft mit dir über `einstellungen.json` des Tests (Skill `moodle-fragen`, `references/tests.md`, „Testeinstellungen“); die Beschriftungen stehen dort, wie Moodle sie zeigt.
 
-- **Dauerhaftes Üben** (der Stand bleibt, die Lernenden kommen wieder): erlaubte Versuche **unbegrenzt**, „Jeder Versuch baut auf dem letzten auf“ **ja**, soll der Test zählen, Bewertungsmethode **Bester Versuch**. Ohne den mittleren Punkt beginnt jeder Versuch leer; ohne unbegrenzte Versuche ist der Stand irgendwann verbraucht.
-- **Prüfung**: ein Versuch, Zeitfenster und Browsersicherheit nach den Regeln von `moodle-fragen`; die vier Schalter nach Vorschlag aus. Sag dazu: Wer früh fertig ist, soll die Musterlösung nicht sehen, bis alle abgegeben haben (Überprüfungsoptionen „erst nach Testende“).
+- **Übung** (Ergebnisse gespeichert, die Lernenden kommen wieder): Diese Werte setzt du ohne Nachfrage und nennst sie im Plan.
+  - Erlaubte Versuche **unbegrenzt**, „Jeder Versuch baut auf dem letzten auf“ **ja**. Ohne das zweite beginnt jeder Versuch leer; ohne das erste ist der Stand irgendwann verbraucht.
+  - Bewertung nach der einen Frage an die Lehrkraft: *unbewertet* heißt Bestwertung 0, der Test zählt nicht; *bester Versuch* heißt Bewertungsmethode **Bester Versuch** mit der Punktzahl der Frage.
+  - Überprüfungsoptionen: „Der Versuch“, Punkte, Feedback und „Allgemeines Feedback“ in allen drei Spalten (direkt nach dem Versuch, später während der Test geöffnet ist, nach dem Schließen), damit Lernende ihre Lösungen jederzeit wieder aufrufen. Die Musterlösung sehen sie damit nach jedem abgegebenen Versuch; bei einer Übung ist das gewollt.
+  - Kein Zeitfenster, keine Zeitbegrenzung, keine Browsersicherheit, außer die Lehrkraft will sie.
+- **Prüfung**: ein Versuch, Zeitfenster und Browsersicherheit nach den Regeln von `moodle-fragen`. Überprüfungsoptionen: „Allgemeines Feedback“ erst nach dem Schließen des Tests, damit wer früh fertig ist die Musterlösung nicht sieht, bevor alle abgegeben haben; sag das im Plan.
 
 ## Element (Textseite, Textfeld, Aufgabe)
 
@@ -37,4 +41,10 @@ Einstellungen setzt die Lehrkraft mit dir über `einstellungen.json` des Tests (
 5. **Druck im Notfall:** Fällt die Technik aus, druckt die Lehrkraft die Seite oder die Testvorschau (Strg+P). Dann erscheint statt des Editors die Papierfassung mit Bausteinen, Ein- und Ausgängen, Ausgangsstellung und Platz zum Zeichnen, nie die Lösung. Das setzt die Druckaufbereitung „Aufgabenblatt-Druck“ voraus; ohne sie druckt Moodles einfacher Druck die Papierfassung ebenfalls. Auch eine STACK-Frage enthält sie (die Bilder stehen als Dateien in der XML); ob sie den Import über moocp überstehen und die Testvorschau sie druckt, ist noch nicht geprüft: Bitte die Lehrkraft, die Vorschau einmal zu drucken oder die Druckvorschau anzusehen.
 6. **Ansehen:** Auf einer Textseite nimmst du vor dem Sichtbarschalten ein `bildschirmfoto`; es zeigt den Ausgangszustand, nicht die Bedienung. Für ein Textfeld oder eine Beschreibung gibt es kein Bildschirmfoto; die Lehrkraft sieht nach, und du sagst ihr, worauf: bauen, simulieren, Feedback, Zwischenablage.
 
-Was im Element geht, bestimmen die Schalter. „Speichern“ als Datei gibt es im Moodle-Rahmen nie; zum Sichern dient die Zwischenablage, „Öffnen …“ geht. Ein Element merkt sich nichts und lädt nichts nach. In einer **Aufgabe** gibt das Plugin den Stand nicht ab: Klär mit der Lehrkraft, was Lernende abgeben (die Datei oder den kopierten Text als Online-Text), und schreib es in den Text der Aktivität.
+Was im Element geht, bestimmen die Schalter. „Speichern“ als Datei gibt es im Moodle-Rahmen nie; zum Sichern dient die Zwischenablage, „Öffnen …“ geht. Ein Element merkt sich nichts und lädt nichts nach.
+
+### Aufgabe
+
+Eine **Aufgabe** mit dem Editor richtest du ohne Nachfrage so ein, dass nichts abgegeben und nichts bewertet wird (Schlüssel im Skill `moodle`, „Aufgabe (`assign`)“): Abgabetypen alle **nein**, Bewertung Typ **Keine**, Fälligkeitsdatum, letzte Abgabemöglichkeit und Erinnerung an die Bewertung **aus**. So landet die Aufgabe weder in der Bewertungsübersicht noch bei der Lehrkraft unter „Zu bewerten“. Nenn es im Plan in einem Satz.
+
+Nur wenn die Lehrkraft ausdrücklich eine Abgabe will: Das Plugin gibt den Stand nicht selbst ab. Klär mit ihr, was Lernende abgeben (die Datei mit `export` oder den kopierten Text mit `zwischenablage` als Online-Text), setz den passenden Abgabetyp und schreib es in den Text der Aktivität. Die beiden Häkchen setzt sie im Editor.
