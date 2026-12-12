@@ -19,7 +19,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 - Alternativ beschreibt die Lehrkraft die Aufgabe, die KI baut einen Entwurf, und das Plugin zeigt ihn im Editor.
 - Der Editor bleibt offen, während die Lehrkraft mit der KI spricht. Die KI kann lesen, was gebaut ist, und auf Wunsch der Lehrkraft etwas einbauen; die Lehrkraft sieht es sofort, kann es mit einem Schritt zurücknehmen, und die KI überschreibt nie, was die Lehrkraft gerade gebaut hat.
 - „Fertig“ im Editor gibt den Stand frei, den die KI abholt.
-- Eine Logikaufgabe, die schon in Moodle steht, lässt sich auf demselben Weg wieder im Editor öffnen, ändern und neu einspielen.
+- Eine Logikaufgabe, die schon in Moodle steht, lässt sich auf demselben Weg wieder im Editor öffnen, ändern und neu einspielen. Das Plugin liest sie selbst aus der von moocp gelesenen Datei, ordnet die Änderung ein (nur Form, Schaltung, Ein- und Ausgänge) und prüft sie; die Logikaufgabe geht dabei nicht als JSON durch die KI, solange die Anforderungen unverändert gelten.
 - Die KI leitet die Anforderungen mit Punkten ab und legt sie der Lehrkraft in Worten vor. Die fachlichen Entscheidungen trifft die Lehrkraft (Abschnitt „Entscheidungen der Lehrkraft“ im Skill).
 
 ### L2 Logikaufgabe prüfen

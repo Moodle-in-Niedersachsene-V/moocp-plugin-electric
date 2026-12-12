@@ -97,7 +97,7 @@ Die Lehrkraft muss die Funktion nicht kennen: Kommt im Gespräch Steuerungstechn
 4. Das Plugin prüft die Aufgabe: Eine leere Abgabe und die unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die volle Punktzahl. Dann erzeugt es die Frage oder das Element, und die KI spielt es mit moocp in Moodle ein (mit Plan und Freigabe, wie bei moocp üblich).
 5. Die Lehrkraft probiert die Aufgabe in der Moodle-Vorschau aus: bauen, simulieren, Feedback, im Test auch absenden und neu laden.
 
-Zum Ändern liest die KI den Einsatzort mit moocp, und der Editor öffnet sich mit dem Stand der Aufgabe. Eine Frage kommt als neue Version in den Test; gibt es schon Versuche, fragt die KI vorher nach. Mit einer gesammelten Schülerlösung lässt sich die Aufgabe auch erproben: Die KI bewertet sie und nennt Punkte und je verletzter Anforderung ein kürzestes Gegenbeispiel. Abgaben von Lernenden liest das Plugin nie.
+Zum Ändern liest die KI den Einsatzort mit moocp, und der Editor öffnet sich mit dem Stand der Aufgabe; das Plugin liest sie selbst aus der Datei, sie geht nicht durch die KI. Nach „Fertig“ ordnet das Plugin die Änderung ein und prüft sie: Hat sich nur der Text, die Anordnung oder die Schaltung geändert und erfüllt die Musterlösung weiter alle Anforderungen, erzeugt es die neue Fassung gleich (nach Ihrem Ja); hat sich ein Ein- oder Ausgang geändert, sieht die KI die Anforderungen mit Ihnen neu durch. Eine Frage kommt als neue Version in den Test; gibt es schon Versuche, fragt die KI vorher nach. Mit einer gesammelten Schülerlösung lässt sich die Aufgabe auch erproben: Die KI bewertet sie und nennt Punkte und je verletzter Anforderung ein kürzestes Gegenbeispiel. Abgaben von Lernenden liest das Plugin nie.
 
 #### Was Lernende tun
 

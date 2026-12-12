@@ -9,6 +9,7 @@
 
 - **Logikaufgabe:** eine Aufgabe, in der Lernende eine Verknüpfungssteuerung im Editor bauen. Nicht zu verwechseln mit der Moodle-Aktivität **Aufgabe**, die immer „Aktivität Aufgabe“ heißt, wo Verwechslung droht. Im Code: `Logikaufgabe`, im Dateiformat weiter `aufgabe.json`.
 - **Einsatzort:** wo eine Logikaufgabe in Moodle steht: STACK-Frage in einem Test, Textseite, Textfeld, Beschreibung einer Aktivität Aufgabe.
+- **Ausgangsstand:** die Logikaufgabe, wie sie beim Ändern in Moodle steht und mit der der Editor geöffnet wurde. Mit ihr vergleicht das Plugin den fertigen Stand und ordnet die Änderung ein (nur Form, Schaltung, Ein- und Ausgänge).
 - **Prüfung / Übung:** Prüfung ist eine Logikaufgabe in einem bewerteten Test; Übung jeder andere Einsatz, auch ein Test ohne Gewicht.
 - **Editor:** der Baukasten-Editor im Stil von LOGO!Soft Comfort. **Schülermodus** für Lernende, **Erstellmodus** für Lehrkräfte.
 - **Schaltung:** was im Editor gebaut wird; Liste von Bausteinen (I, Q, AND, OR, NOT, XOR, NAND, NOR, RS) mit ihren Quellen.

@@ -12,6 +12,7 @@ import 'package:elektro/core/web/browser_oeffner.dart';
 import 'package:elektro/features/logik/data/stack_quellen.dart';
 import 'package:elektro/features/logik/domain/json_lesen.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
+import 'package:elektro/features/logik/domain/schaltung.dart';
 import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -65,6 +66,11 @@ class _Seite implements BrowserOeffner {
   /// JavaScript, das mit dem Entwurf `e` arbeitet, bevor er exportiert wird
   /// (die Eingaben der Lehrkraft); `null`: „Abbrechen“.
   String? aenderung = '';
+
+  /// Macht aus dem Stand, den die Seite bei „Fertig“ sendet, einen anderen: So
+  /// baut die „Lehrkraft“ eine Musterlösung um, ohne dass der Test Bausteine in
+  /// der Seite verschieben muss. `null`: der Stand bleibt, wie er ist.
+  Map<String, Object?> Function(Map<String, Object?> stand)? standAendern;
 
   /// Die Lehrkraft drückt weder „Fertig“ noch „Abbrechen“: Die Seite bleibt
   /// offen und fragt, wie die echte, einmal in kurzer Zeit nach Änderungen der KI.
@@ -141,7 +147,8 @@ class _Seite implements BrowserOeffner {
 
   /// Die Lehrkraft drückt „Fertig“.
   Future<void> fertigDruecken() async {
-    await _sende('fertig', _stand());
+    final stand = (_stand() as Map).cast<String, Object?>();
+    await _sende('fertig', standAendern?.call(stand) ?? stand);
     if (!beendet.isCompleted) beendet.complete();
   }
 
@@ -582,7 +589,7 @@ void main() {
 
     test('die Seite bekommt die Quelle; Fertig liefert die Aufgabe', () async {
       final q = quelle();
-      final a = await bauen({'aufgabe': q});
+      final a = await bauen({'entwurf': q});
       expect(seite.entwurf, q);
       final aufgabe = _ausAntwort(a);
       expect(a.text, startsWith('Die Lehrkraft hat den Editor mit „Fertig“'));
@@ -605,7 +612,7 @@ void main() {
     test(
       'der fertige Stand bleibt lesbar, bis ein neuer Editor geöffnet wird',
       () async {
-        final a = await bauen({'aufgabe': quelle()});
+        final a = await bauen({'entwurf': quelle()});
         final nochmal = await rufe(werkzeuge.editorLesen, {});
         expect(_ausAntwort(nochmal), _ausAntwort(a));
 
@@ -621,10 +628,10 @@ void main() {
       'der Editor ordnet die Bausteine der Musterlösung an; was er einmal '
       'vergeben hat, bleibt bei jedem weiteren Durchgang unverändert',
       () async {
-        final aufgabe = _ausAntwort(await bauen({'aufgabe': quelle()}));
+        final aufgabe = _ausAntwort(await bauen({'entwurf': quelle()}));
         seite = _Seite(engine);
         werkzeuge = LogikWerkzeuge(webOrdner: Directory('web'), browser: seite);
-        final zweiter = _ausAntwort(await bauen({'aufgabe': aufgabe}));
+        final zweiter = _ausAntwort(await bauen({'entwurf': aufgabe}));
         expect(zweiter, aufgabe);
         for (final b in (zweiter['musterloesung'] as Map)['bloecke'] as List) {
           expect((b as Map)['x'], isA<num>());
@@ -996,6 +1003,358 @@ void main() {
       );
       expect(werkzeuge.editorLesen.beschreibung, contains('Fertig'));
       expect(werkzeuge.editorAendern.beschreibung, contains('Standnummer'));
+    });
+  });
+
+  group('Logikaufgabe ändern: Plugin ordnet die Änderung ein', () {
+    const vorlageText =
+        '<quiz><question type="stack"><stackversion><text>2026101500'
+        '</text></stackversion></question></quiz>';
+
+    void neueSeite() {
+      seite.halte();
+      seite = _Seite(engine);
+      werkzeuge = LogikWerkzeuge(webOrdner: Directory('web'), browser: seite);
+    }
+
+    /// Öffnet den Editor und gibt zurück, was das Lesen nach „Fertig“ liefert.
+    Future<Antwort> bauen(Map<String, Object?> argumente) async {
+      final a = await rufe(werkzeuge.editor, argumente);
+      expect(a.fehler, isFalse, reason: a.text);
+      await seite.beendet.future.timeout(const Duration(seconds: 10));
+      return rufe(werkzeuge.editorLesen, {});
+    }
+
+    /// Die Aufgabe, wie der Editor sie ausgibt (Bausteine angeordnet, Pins
+    /// aufgefüllt): So steht sie in Moodle, wenn sie mit dem Plugin angelegt
+    /// wurde.
+    Future<Map<String, Object?>> normiert() async {
+      final j = _aufgabe('muehle-band');
+      j['gegenproben'] = [
+        {
+          'name': 'richtig_negiert',
+          'schaltung': _loesung('muehle-band', 'richtig_negiert'),
+        },
+      ];
+      final aufgabe = _ausAntwort(await bauen({'entwurf': j}));
+      neueSeite();
+      return aufgabe;
+    }
+
+    /// Schreibt die XML einer Frage, wie moocp sie von Moodle liest (Kennung
+    /// 18214, Sachnummer „alte-nummer“), in den Arbeitsordner.
+    Future<String> frageXml(Map<String, Object?> aufgabe) async {
+      final vorlage = File(p.join(arbeit, 'vorlage.xml'))
+        ..writeAsStringSync(vorlageText);
+      final a = await rufe(werkzeuge.frage, {
+        'aufgabe': aufgabe,
+        'vorlage': vorlage.path,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      final erzeugt = File(p.join(arbeit, a.text.split('\n')[1]));
+      final idnummer = RegExp(r'<idnumber>([^<]+)</idnumber>')
+          .firstMatch(erzeugt.readAsStringSync())![1]!;
+      final export = File(p.join(arbeit, 'frage-gelesen.xml'))
+        ..writeAsStringSync(
+          erzeugt
+              .readAsStringSync()
+              .replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n')
+              .replaceFirst(
+                '<idnumber>$idnummer</idnumber>',
+                '<idnumber>alte-nummer</idnumber>',
+              ),
+        );
+      erzeugt.deleteSync();
+      return export.path;
+    }
+
+    /// Schreibt das Element in `aktivitaet-1/dateien/` und gibt den Pfad zurück.
+    Future<String> elementDatei(Map<String, Object?> aufgabe) async {
+      final ordner = Directory(p.join(arbeit, 'aktivitaet-1'))..createSync();
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': aufgabe,
+        'ordner': ordner.path,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      return p.join(ordner.path, 'dateien', 'muehle-mit-zufuehrband.html');
+    }
+
+    test('datei: der Editor öffnet sich mit der Frage, ohne JSON', () async {
+      final aufgabe = await normiert();
+      final datei = await frageXml(aufgabe);
+      seite.offenLassen = true;
+
+      final a = await rufe(werkzeuge.editor, {'datei': datei});
+
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Mühle mit Zuführband'));
+      expect(a.text, contains('STACK-Frage'));
+      expect(a.text, isNot(contains('{')));
+      await seite.geoeffnet.future;
+      expect((seite.entwurf! as Map)['titel'], 'Mühle mit Zuführband');
+    });
+
+    test('datei: der Editor öffnet sich mit einem Element', () async {
+      final datei = await elementDatei(await normiert());
+      seite.offenLassen = true;
+
+      final a = await rufe(werkzeuge.editor, {'datei': datei});
+
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Element'));
+      await seite.geoeffnet.future;
+      expect((seite.entwurf! as Map)['titel'], 'Mühle mit Zuführband');
+    });
+
+    test('zwei Quellen werden abgewiesen', () async {
+      for (final zwei in [
+        {'datei': 'x.xml', 'aufgabe': <String, Object?>{}},
+        {'datei': 'x.xml', 'entwurf': <String, Object?>{}},
+      ]) {
+        final a = await rufe(werkzeuge.editor, zwei);
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('höchstens eines'));
+      }
+    });
+
+    test('datei außerhalb des Arbeitsordners wird abgewiesen', () async {
+      final fremd = File(p.join(temp.path, 'fremd.xml'))
+        ..writeAsStringSync('<quiz/>');
+      final a = await rufe(werkzeuge.editor, {'datei': fremd.path});
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('außerhalb'));
+    });
+
+    test('nur Form: kurze Antwort ohne JSON', () async {
+      final datei = await frageXml(await normiert());
+      seite.aenderung = "e.titel = 'Anderer Titel'";
+
+      final a = await bauen({'datei': datei});
+
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, isNot(contains(_marke)));
+      expect(a.text, contains('nur Titel, Aufgabentext'));
+      expect(a.text, contains('Anforderungen sind unverändert'));
+      expect(a.text, contains('Gegenproben sind unverändert'));
+      expect(a.text, contains('ohne „aufgabe“'));
+    });
+
+    test(
+      'Ein- und Ausgänge: Antwort mit betroffenen Anforderungen und JSON',
+      () async {
+        final datei = await frageXml(await normiert());
+        seite.aenderung = "e.setzeDefinition('Q1', {name: 'Motor'})";
+
+        final a = await bauen({'datei': datei});
+
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('sieh sie neu durch'));
+        expect(a.text, contains('- muehle_laeuft:'));
+        expect(a.text, contains('- notaus:'));
+        expect(a.text, isNot(contains('- kein_wiederanlauf_band:')));
+        expect(
+          (_ausAntwort(a)['ausgaenge'] as List).first,
+          containsPair('name', 'Motor'),
+        );
+      },
+    );
+
+    test('der Ausgangsstand bleibt nach editor_aendern derselbe', () async {
+      final aufgabe = await normiert();
+      seite.offenLassen = true;
+      await rufe(werkzeuge.editor, {'aufgabe': aufgabe});
+      await seite.geoeffnet.future;
+      final lies = await rufe(werkzeuge.editorLesen, {});
+      const marke = 'Entwurf (JSON):\n';
+      final entwurf = (jsonDecode(
+        lies.text.substring(lies.text.indexOf(marke) + marke.length),
+      ) as Map).cast<String, Object?>();
+      final ausgaenge = [
+        for (final a in entwurf['ausgaenge']! as List)
+          {...(a as Map).cast<String, Object?>()},
+      ];
+      ausgaenge.first['name'] = 'Motor';
+
+      final geaendert = await rufe(werkzeuge.editorAendern, {
+        'entwurf': {...entwurf, 'ausgaenge': ausgaenge},
+        'standnummer': 0,
+      });
+      expect(geaendert.fehler, isFalse, reason: geaendert.text);
+      await seite.fertigDruecken();
+
+      final a = await rufe(werkzeuge.editorLesen, {});
+      expect(a.text, contains('sieh sie neu durch'));
+      expect(a.text, contains(_marke));
+    });
+
+    test('frage ohne aufgabe und vorlage: neue Version der Frage', () async {
+      final datei = await frageXml(await normiert());
+      seite.aenderung = "e.titel = 'Mühle, geändert'";
+      final fertig = await bauen({'datei': datei});
+      expect(fertig.fehler, isFalse, reason: fertig.text);
+
+      final a = await rufe(werkzeuge.frage, {});
+
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('fragen_version_importieren'));
+      expect(a.text, contains('Sachnummer alte-nummer'));
+      final xml = File(p.join(arbeit, a.text.split('\n')[1]))
+          .readAsStringSync();
+      expect(xml, contains('<!-- question: 18214  -->'));
+      expect(xml, contains('<idnumber>alte-nummer</idnumber>'));
+      expect(xml, contains('Mühle, geändert'));
+    });
+
+    test(
+      'frage ohne aufgabe ohne Fertig oder bei Meldungen: Fehler mit Anleitung',
+      () async {
+        final datei = await frageXml(await normiert());
+        final ohneEditor = await rufe(werkzeuge.frage, {});
+        expect(ohneEditor.fehler, isTrue);
+        expect(ohneEditor.text, contains('aufgabe'));
+
+        seite.offenLassen = true;
+        await rufe(werkzeuge.editor, {'datei': datei});
+        await seite.geoeffnet.future;
+        final offen = await rufe(werkzeuge.frage, {});
+        expect(offen.fehler, isTrue);
+        expect(offen.text, contains('Fertig'));
+        await seite.fertigDruecken();
+        // „Fertig“ gedrückt, aber noch nicht mit editor_lesen geprüft.
+        final ungelesen = await rufe(werkzeuge.frage, {});
+        expect(ungelesen.fehler, isTrue);
+        expect(ungelesen.text, contains('elektro_logik_editor_lesen'));
+
+        neueSeite();
+        seite.aenderung = "e.setzeDefinition('Q1', {name: 'Motor'})";
+        await bauen({'datei': datei});
+        final meldung = await rufe(werkzeuge.frage, {});
+        expect(meldung.fehler, isTrue);
+        expect(meldung.text, contains('elektro_logik_pruefen'));
+      },
+    );
+
+    test(
+      'frage ohne aufgabe, Editor mit Element geöffnet: vorlage bleibt Pflicht',
+      () async {
+        final datei = await elementDatei(await normiert());
+        seite.aenderung = "e.titel = 'Anders'";
+        final fertig = await bauen({'datei': datei});
+        expect(fertig.text, isNot(contains(_marke)), reason: fertig.text);
+
+        final a = await rufe(werkzeuge.frage, {});
+
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('vorlage'));
+      },
+    );
+
+    test('frage mit aufgabe verhält sich wie bisher', () async {
+      final vorlage = File(p.join(arbeit, 'vorlage.xml'))
+        ..writeAsStringSync(vorlageText);
+      final ohneVorlage = await rufe(werkzeuge.frage, {
+        'aufgabe': _aufgabe('muehle-band'),
+      });
+      expect(ohneVorlage.fehler, isTrue);
+      expect(ohneVorlage.text, contains('vorlage'));
+      final a = await rufe(werkzeuge.frage, {
+        'aufgabe': _aufgabe('muehle-band'),
+        'vorlage': vorlage.path,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+    });
+
+    test(
+      'element ohne aufgabe und ordner schreibt nach <ordner>/dateien/',
+      () async {
+        final datei = await elementDatei(await normiert());
+        seite.aenderung =
+            "e.titel = 'Mühle mit Zuführband'; "
+            "e.aufgabentext = 'Neuer Aufgabentext.'";
+        final fertig = await bauen({'datei': datei});
+        expect(fertig.text, isNot(contains(_marke)), reason: fertig.text);
+        File(datei).deleteSync();
+
+        final a = await rufe(werkzeuge.element, {});
+
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(File(datei).existsSync(), isTrue);
+        expect(File(datei).readAsStringSync(), contains('Neuer Aufgabentext.'));
+        expect(a.text, contains('aktivitaet-1'));
+      },
+    );
+
+    Map<String, Object?> schaltung(String name) => Schaltung.ausJsonText(
+      File('$_beispiele/muehle-band/loesungen/$name.json').readAsStringSync(),
+    ).alsJson();
+
+    test(
+      'Musterlösung nur umgebaut: kurze Antwort, Erzeugen ohne aufgabe geht',
+      () async {
+        final datei = await frageXml(await normiert());
+        seite.standAendern = (stand) => {
+          ...stand,
+          'musterloesung': schaltung('richtig_negiert'),
+        };
+
+        final a = await bauen({'datei': datei});
+
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, isNot(contains(_marke)));
+        expect(a.text, contains('anders gebaut, verhält sich aber gleich'));
+        expect(a.text, contains('Anforderungen sind unverändert'));
+        final frage = await rufe(werkzeuge.frage, {});
+        expect(frage.fehler, isFalse, reason: frage.text);
+        expect(frage.text, contains('fragen_version_importieren'));
+      },
+    );
+
+    test('Musterlösung mit neuem Verhalten: Folge und JSON, Erzeugen ohne aufgabe gesperrt', () async {
+      final datei = await frageXml(await normiert());
+      // Die neue Musterlösung lässt das Band auch ohne Mühle laufen; die
+      // einzige Anforderung, die das prüft, fällt mit weg: Die Prüfung ist in
+      // Ordnung, nur der Vergleich der Musterlösungen findet den Unterschied.
+      seite.standAendern = (stand) => {
+        ...stand,
+        'musterloesung': schaltung('gefaehrlich_band_ohne_muehle'),
+        'anforderungen': [
+          for (final a in stand['anforderungen']! as List)
+            if ((a as Map)['id'] != 'band_nur_mit_muehle') a,
+        ],
+      };
+
+      final a = await bauen({'datei': datei});
+
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('verhält sich anders als die bisherige'));
+      expect(a.text, contains('Kürzeste Folge'));
+      expect(a.text, contains('Einschalten'));
+      expect(a.text, contains('M2=1'));
+      expect(a.text, contains(_marke));
+      final frage = await rufe(werkzeuge.frage, {});
+      expect(frage.fehler, isTrue);
+      expect(frage.text, contains('aufgabe'));
+    });
+
+    test(
+      'von Hand geschriebene Aufgabe, unverändert fertig: verhält sich gleich',
+      () async {
+        // Der Editor ordnet die Bausteine an und ergänzt Eingangsbausteine: Die
+        // Musterlösung sieht anders aus, verhält sich aber gleich.
+        final a = await bauen({'aufgabe': _aufgabe('muehle-band')});
+
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, isNot(contains(_marke)));
+        expect(a.text, contains('verhält sich aber gleich'));
+        final element = await rufe(werkzeuge.element, {});
+        expect(element.fehler, isFalse, reason: element.text);
+      },
+    );
+
+    test('element ohne aufgabe ohne Editor: Fehler mit Anleitung', () async {
+      final a = await rufe(werkzeuge.element, {});
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('aufgabe'));
     });
   });
 }

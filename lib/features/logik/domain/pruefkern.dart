@@ -49,8 +49,52 @@ abstract interface class Pruefkern {
     required int schluessel,
   });
 
+  /// Vergleicht das Verhalten von [alt] und [neu], zwei Schaltungen von
+  /// [aufgabe] (gleiche Ein- und Ausgänge): Zeigen beide bei jeder Folge von
+  /// Eingangswechseln ab dem Einschalten nach jedem Schritt dieselben Ausgänge?
+  /// Eine ungültige Schaltung oder ein zu großer Zustandsraum ergibt
+  /// [VerhaltenUnbestimmt], keine Ausnahme.
+  Verhaltensvergleich vergleiche(
+    Logikaufgabe aufgabe,
+    Schaltung alt,
+    Schaltung neu,
+  );
+
   /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
   void freigeben();
+}
+
+/// Das Ergebnis von [Pruefkern.vergleiche].
+sealed class Verhaltensvergleich {
+  const Verhaltensvergleich();
+}
+
+/// Beide Schaltungen zeigen bei jeder Folge dieselben Ausgänge.
+final class VerhaltenGleich extends Verhaltensvergleich {
+  const VerhaltenGleich();
+}
+
+/// Die kürzeste Folge, nach der die Ausgänge sich unterscheiden: [folge] ist
+/// das Einschalten und je Schritt ein Eingangswechsel in Worten, [alt] und
+/// [neu] sind die Ausgänge beider Schaltungen danach („M1=1 M2=0“ oder
+/// „Schaltung schwingt“).
+final class VerhaltenVerschieden extends Verhaltensvergleich {
+  const VerhaltenVerschieden(
+    this.folge, {
+    required this.alt,
+    required this.neu,
+  });
+
+  final List<String> folge;
+  final String alt;
+  final String neu;
+}
+
+/// Der Vergleich ließ sich nicht entscheiden; [grund] ist für die KI.
+final class VerhaltenUnbestimmt extends Verhaltensvergleich {
+  const VerhaltenUnbestimmt(this.grund);
+
+  final String grund;
 }
 
 /// Die Zahlenliste `[bl, aus]`, die `lk_bewerte` als Antwort erwartet.

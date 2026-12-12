@@ -859,6 +859,115 @@
     const ergebnis = bewerteListe(d, hinweis ? antwort.concat([hinweis]) : antwort);
     return berichtAus(aufgabe, netz, ergebnis, Math.round(jetzt() - t0));
   }
+  function vergleiche(aufgabe, alt, neu) {
+    const netzAlt = LogoSim.uebersetze(aufgabe, alt);
+    const netzNeu = LogoSim.uebersetze(aufgabe, neu);
+    const fehler = netzAlt.fehler.concat(netzNeu.fehler);
+    if (fehler.length) return { unbestimmt: 'Eine Schaltung ist ungültig: ' + fehler.join(' ') };
+    const art = (aufgabe.eingaenge || []).map((e) => LogoSim.ARTEN[e.art]);
+    const nAus = (aufgabe.ausgaenge || []).length;
+    const [blA, ausA] = LogoSim.antwortAusNetz(netzAlt);
+    const [blB, ausB] = LogoSim.antwortAusNetz(netzNeu);
+    if (!gueltig(art, nAus, blA, ausA) || !gueltig(art, nAus, blB, ausB)) {
+      return { unbestimmt: 'Eine Schaltung ist ungültig.' };
+    }
+    const A = rechner(art, blA, ausA);
+    const B = rechner(art, blB, ausB);
+    const n = art.length;
+    const laenge = n + A.m + B.m;
+    const schalter = [];
+    art.forEach((a, i) => { if (a === 2) schalter.push(i); });
+    const zustaende = [];
+    const eltern = [];
+    const eingangAm = [];
+    const wertAm = [];
+    const bekannt = new Set();
+    const schluessel = (v) => {
+      let s = '';
+      for (let a = 0; a < laenge; a += 15) {
+        let c = 0;
+        for (let x = a, ende = Math.min(a + 15, laenge); x < ende; x++) c = c * 2 + v[x];
+        s += String.fromCharCode(c);
+      }
+      return s;
+    };
+    const aus = (R, w) => R.ausIdx.map((j) => w[j]);
+    const gleichAus = (x, y) => x.every((v, k) => v === y[k]);
+    const ausgabeText = (a) => (a === null ? 'Schaltung schwingt' : aufgabe.ausgaenge.map((o, k) => `${o.name || o.id}=${a[k]}`).join(' '));
+    const geraetName = (i) => aufgabe.eingaenge[i].name || aufgabe.eingaenge[i].id;
+    const unterschied = (idx, i, b, beobachtetA, beobachtetB) => {
+      const schritte = [];
+      let k = idx;
+      while (eltern[k] !== -1) { schritte.push([eingangAm[k], wertAm[k] ]); k = eltern[k]; }
+      schritte.reverse();
+      if (i !== null) schritte.push([i + 1, b]);
+      const start = ein(zustaende[k], n);
+      const eingeschaltet = start.map((x) => geraetName(x - 1));
+      const folge = [`Einschalten${eingeschaltet.length ? ` (${eingeschaltet.join(', ')} steht auf Ein)` : ''}`];
+      for (const [x, wert] of schritte) folge.push(`${geraetName(x - 1)} ${schrittWort(aufgabe.eingaenge[x - 1], wert)}`);
+      return { gleich: false, folge, alt: ausgabeText(beobachtetA), neu: ausgabeText(beobachtetB) };
+    };
+    const beobachte = (R, w, stabil) => (stabil ? aus(R, w) : null);
+    const verschieden = (a, b) => (a === null || b === null ? a !== b : !gleichAus(a, b));
+    let ebene = [];
+    let nStart = 2 ** schalter.length;
+    for (let k = 0; k < nStart; k++) {
+      const p0 = new Uint8Array(n);
+      schalter.forEach((pos, j) => { p0[pos] = Math.floor(k / 2 ** j) % 2; });
+      const wA = Uint8Array.from(A.negA);
+      const wB = Uint8Array.from(B.negA);
+      A.setzeSignale(p0);
+      const okA = A.einschwingen(wA, A.sig, A.alle);
+      B.setzeSignale(p0);
+      const okB = B.einschwingen(wB, B.sig, B.alle);
+      const v = new Uint8Array(laenge);
+      v.set(p0);
+      v.set(wA, n);
+      v.set(wB, n + A.m);
+      zustaende.push(v);
+      eltern.push(-1);
+      eingangAm.push(0);
+      wertAm.push(0);
+      const idx = zustaende.length - 1;
+      const oA = beobachte(A, wA, okA);
+      const oB = beobachte(B, wB, okB);
+      if (verschieden(oA, oB)) return unterschied(idx, null, 0, oA, oB);
+      if (okA && okB) { bekannt.add(schluessel(v)); ebene.push(idx); }
+    }
+    const arbeit = new Uint8Array(laenge);
+    const arbeitP = arbeit.subarray(0, n);
+    const arbeitA = arbeit.subarray(n, n + A.m);
+    const arbeitB = arbeit.subarray(n + A.m);
+    while (ebene.length > 0) {
+      const naechste = [];
+      for (const idx of ebene) {
+        const z = zustaende[idx];
+        for (let i = 0; i < n; i++) {
+          arbeit.set(z);
+          arbeit[i] ^= 1;
+          A.setzeSignale(arbeitP);
+          const okA = A.einschwingen(arbeitA, A.sig, A.ve[i]);
+          B.setzeSignale(arbeitP);
+          const okB = B.einschwingen(arbeitB, B.sig, B.ve[i]);
+          const oA = beobachte(A, arbeitA, okA);
+          const oB = beobachte(B, arbeitB, okB);
+          if (verschieden(oA, oB)) return unterschied(idx, i, arbeitP[i], oA, oB);
+          if (!okA || !okB) continue;
+          const sl = schluessel(arbeit);
+          if (bekannt.has(sl)) continue;
+          bekannt.add(sl);
+          if (bekannt.size > GRENZE) return { unbestimmt: 'Der Vergleich ist zu groß (mehr als ' + GRENZE + ' Zustände).' };
+          zustaende.push(arbeit.slice());
+          eltern.push(idx);
+          eingangAm.push(i + 1);
+          wertAm.push(arbeitP[i]);
+          naechste.push(zustaende.length - 1);
+        }
+      }
+      ebene = naechste;
+    }
+    return { gleich: true, zustaende: bekannt.size };
+  }
   const MODUL = 2147483647;
   const mische = (h, x) => (h * 1000003 + x + 7) % MODUL;
   function kennzeichen(schluessel, kennung, zahlen, punkte, offen, text) {
@@ -928,7 +1037,7 @@
       },
     };
   }
-  return { GRENZE, aufgabeDaten, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL };
+  return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL };
 });
 ;
 (function (wurzel) {

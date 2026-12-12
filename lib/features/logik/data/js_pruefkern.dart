@@ -140,6 +140,38 @@ class JsPruefkern implements Pruefkern {
     );
   }
 
+  @override
+  Verhaltensvergleich vergleiche(
+    Logikaufgabe aufgabe,
+    Schaltung alt,
+    Schaltung neu,
+  ) {
+    final antwort = _rufe('vergleiche', [
+      aufgabe.alsJson(),
+      alt.alsJson(),
+      neu.alsJson(),
+    ]);
+    if (antwort is! Map) {
+      throw const PruefkernFehler('Der Prüfkern lieferte keinen Vergleich.');
+    }
+    if (antwort['unbestimmt'] is String) {
+      return VerhaltenUnbestimmt(antwort['unbestimmt'] as String);
+    }
+    if (antwort['gleich'] == true) return const VerhaltenGleich();
+    final folge = antwort['folge'];
+    if (antwort['gleich'] != false ||
+        folge is! List ||
+        antwort['alt'] is! String ||
+        antwort['neu'] is! String) {
+      throw const PruefkernFehler('Der Prüfkern lieferte keinen Vergleich.');
+    }
+    return VerhaltenVerschieden(
+      [for (final f in folge) '$f'],
+      alt: antwort['alt'] as String,
+      neu: antwort['neu'] as String,
+    );
+  }
+
   /// Der Kern meldet erwartbare Fehler (ungültiger Ausdruck, ungültige
   /// Schaltung) als `{fehler: text}`; sie gehören in die Meldung an die
   /// Lehrkraft, nicht in eine Panne des Kerns.

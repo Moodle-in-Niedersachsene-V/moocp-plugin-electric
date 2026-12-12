@@ -4,6 +4,8 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Logikaufgabe ändern: Verhalten der alten und neuen Musterlösung vergleichen (kürzeste Folge mit abweichenden Ausgängen)
+- Logikaufgabe ändern: Das Plugin öffnet den Editor aus der gelesenen Datei, ordnet die Änderung selbst ein (nur Form, Schaltung, Ein- und Ausgänge) und erzeugt die neue Fassung ohne JSON durch die KI
 - Dart-Projekt angelegt
 - QuickJS eingebunden (JsEngine)
 - Plugin-Gerüst: `plugin.json`, MCP-Server für moocp, Werkzeug `elektro_info`, Skripte zum Bauen und Entwickeln

@@ -65,8 +65,15 @@ var ElektroKern = (function () {
       return { fehler: fehler.message };
     }
   }
+  function vergleiche(aufgabe, alt, neu) {
+    try {
+      return LogoPruef.vergleiche(aufgabe, alt, neu);
+    } catch (fehler) {
+      return { unbestimmt: fehler.message };
+    }
+  }
   return {
-    bewerte, uebersetzungsfehler, aufgabeFehler, steigendeAusgaenge,
+    bewerte, vergleiche, uebersetzungsfehler, aufgabeFehler, steigendeAusgaenge,
     ausdrucksbaum, antwortliste, auswertung,
   };
 })();

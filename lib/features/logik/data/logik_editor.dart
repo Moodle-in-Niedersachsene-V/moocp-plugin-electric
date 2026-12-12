@@ -1,5 +1,6 @@
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
+import '../domain/aenderung.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 
@@ -37,6 +38,7 @@ final class LogikEditorFertig extends LogikEditorLage {
   const LogikEditorFertig(
     this.aufgabe, {
     required this.einUndAusgaengeGeaendert,
+    this.ausgangsstand,
   });
 
   final Map<String, Object?> aufgabe;
@@ -46,6 +48,11 @@ final class LogikEditorFertig extends LogikEditorLage {
   /// Der Vergleich gilt dem Entwurf, den die KI zuletzt in den Editor gegeben
   /// hat (beim Öffnen oder mit [LogikEditor.aendere]).
   final bool einUndAusgaengeGeaendert;
+
+  /// Die bestehende Logikaufgabe, mit der der Editor geöffnet wurde (so, wie sie
+  /// in Moodle steht); `null` bei einer neuen. Anders als der Vergleich oben
+  /// bleibt er über [LogikEditor.aendere] hinweg derselbe.
+  final Logikaufgabe? ausgangsstand;
 }
 
 /// Die Lehrkraft hat mit „Abbrechen“ beendet; es gibt keinen Stand.
@@ -72,6 +79,11 @@ final class LogikEditor {
   /// Der Entwurf, den die KI dem offenen Editor zuletzt gegeben hat.
   Map<String, Object?> _quelle = const {};
 
+  /// Die bestehende Logikaufgabe, mit der der Editor geöffnet wurde. [aendere]
+  /// rührt sie nicht an: Verglichen wird mit dem, was in Moodle steht, nicht
+  /// mit dem letzten Entwurf der KI.
+  Logikaufgabe? _ausgangsstand;
+
   /// Die Seite unter `web/`.
   static const seite = 'logik/editor/erstellen.html';
 
@@ -80,8 +92,14 @@ final class LogikEditor {
   /// Ein offener Editor endet dabei ohne Stand.
   ///
   /// Was der Editor nicht bearbeitet, übernimmt [aufgabeAusStand] aus [quelle].
-  Future<void> oeffne({Map<String, Object?>? quelle}) {
+  /// [ausgangsstand] ist die bestehende Logikaufgabe, die [quelle] wiedergibt
+  /// (`null` bei einem Entwurf oder leerem Editor).
+  Future<void> oeffne({
+    Map<String, Object?>? quelle,
+    Logikaufgabe? ausgangsstand,
+  }) {
     _quelle = quelle ?? const {};
+    _ausgangsstand = ausgangsstand;
     return _dienst.oeffne(
       seite: seite,
       entwurf: quelle,
@@ -129,6 +147,7 @@ final class LogikEditor {
         return LogikEditorFertig(
           aufgabe,
           einUndAusgaengeGeaendert: einUndAusgaengeGeaendert(_quelle, aufgabe),
+          ausgangsstand: _ausgangsstand,
         );
       case EditorAbbruchSeite():
         return const LogikEditorAbgebrochen();
@@ -205,26 +224,32 @@ Map<String, Object?> mischeStand(
 }
 
 /// Haben sich die Ein- oder Ausgänge von [quelle] zu [aufgabe] geändert
-/// (Nummer, Name, Schaltverhalten)?
+/// (Nummer, Name, Schaltverhalten)? Die [quelle] kann ein Entwurf sein, der
+/// noch keine Logikaufgabe ist; das Kriterium ist das der Domäne
+/// ([geaenderteEinUndAusgaenge]).
 bool einUndAusgaengeGeaendert(
   Map<String, Object?> quelle,
   Map<String, Object?> aufgabe,
 ) {
-  Map<String, String> kennzeichen(Map<String, Object?> j, String liste) => {
-    for (final e in _objekte(j[liste]))
-      '${e['id']}':
-          '${e['name'] ?? ''}|'
-          '${liste == 'eingaenge' ? (e['art'] ?? _artVorgabe) : ''}',
-  };
-  for (final liste in const ['eingaenge', 'ausgaenge']) {
-    final alt = kennzeichen(quelle, liste);
-    final neu = kennzeichen(aufgabe, liste);
-    if (alt.length != neu.length) return true;
-    for (final e in neu.entries) {
-      if (alt[e.key] != e.value) return true;
-    }
-  }
-  return false;
+  List<Eingang> eingaenge(Map<String, Object?> j) => [
+    for (final e in _objekte(j['eingaenge']))
+      Eingang(
+        id: '${e['id']}',
+        name: e['name']?.toString(),
+        art: '${e['art'] ?? _artVorgabe}',
+      ),
+  ];
+  List<Ausgang> ausgaenge(Map<String, Object?> j) => [
+    for (final e in _objekte(j['ausgaenge']))
+      Ausgang(id: '${e['id']}', name: e['name'] as String?),
+  ];
+  return geaenderteEinUndAusgaenge(
+        eingaenge(quelle),
+        ausgaenge(quelle),
+        eingaenge(aufgabe),
+        ausgaenge(aufgabe),
+      ) !=
+      null;
 }
 
 Iterable<Map<String, Object?>> _objekte(Object? liste) => [
