@@ -25,3 +25,4 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Werkzeuge nennen Dateien relativ zum Arbeitsordner von moocp, ohne den Benutzerordner von Windows
 - Ein einzelner Fehler in der Schaltung kostet nicht mehr alle Punkte, die an ihm hängen: Der JS-Kern sucht die beste Ein-Schritt-Korrektur (Negation, Bausteintyp, Verbindung), neues Feld `betrifft` je Anforderung, Rückmeldung nennt die vermutete Stelle; der Maxima-Kern rechnet dieselben Regeln mit
 - STACK-Frage: Der Editor bewertet im Browser und schreibt die Auswertung ins Antwortfeld, Maxima prüft nur den Hash; Warnleisten bei langer Auswertung, Nachbewerten durch die Lehrkraft in der Versuchsansicht (ADR 0008)
+- Erstellmodus: Beim Öffnen erklärt ein Fenster in drei Sätzen die Bedienung (Seiten umschalten, erst die Musterlösung, Häkchen für Schüler)

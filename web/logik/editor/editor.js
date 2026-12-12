@@ -3009,7 +3009,23 @@
     /** Startet den Editor im Erstellmodus mit einer anderen Quelle (Neu, Laden, Vorlage); der alte Editor wird abgebaut. */
     function neustart(quelle, text) {
       beende();
-      starte(container, quelle, { ...optionen, startMeldung: text || '' });
+      // Die Einführung gilt dem Öffnen der Seite, nicht jedem Neu oder Öffnen.
+      starte(container, quelle, { ...optionen, startMeldung: text || '', einfuehrung: false });
+    }
+
+    /**
+     * Einführung beim Öffnen des Erstellmodus (Option `einfuehrung`): die drei Dinge, die Lehrkräfte sonst übersehen.
+     * Ein Fenster statt einer Meldung im Kopf, weil es vor dem ersten Klick gelesen werden soll; Neu und Öffnen zeigen es nicht.
+     */
+    function zeigeEinfuehrung() {
+      const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Verstanden' });
+      ok.addEventListener('click', schliesseDialog);
+      oeffneDialog('So arbeitest du mit dem Editor', h('div', { class: 'le-dialog-inhalt' },
+        h('p', { class: 'le-frage-text', text: 'Mit den Knöpfen „Ausgangsstellung“ und „Musterlösung“ schaltest du hin und her zwischen der Aufgabe, mit der die Schüler beginnen, und der Musterlösung.' }),
+        h('p', { class: 'le-frage-text', text: 'Baue zuerst die Musterlösung, übernimm sie dann mit „Musterlösung als Ausgangsstellung“ und lösche dort alles, was die Schüler selbst bauen sollen.' }),
+        h('p', { class: 'le-frage-text', text: 'Stelle mit den Häkchen oben ein, was die Schüler sehen dürfen, z. B. die Musterlösung („Musterlösung für Schüler“) oder die Prüfung ihrer Lösung („Feedback für Schüler“).' }),
+        h('div', { class: 'le-form-knoepfe' }, ok)), true);
+      ok.focus({ preventScroll: true });
     }
 
     function leseDatei(datei) {
@@ -3903,6 +3919,7 @@
     einpassen(true);              // eine breite Ausgangsstellung soll nicht waagerecht scrollen lassen
     seite.gezeigt = true;
     if (lesen && kannPruefen()) pruefeLoesung();     // nach der Abgabe steht die Rückmeldung sofort da
+    if (erstellen && optionen.einfuehrung === true) zeigeEinfuehrung();
     if (erstellen && typeof optionen.beiStart === 'function') {
       try { optionen.beiStart(editor); } catch (fehler) { console.error('LogoEditor: beiStart', fehler); }
     }

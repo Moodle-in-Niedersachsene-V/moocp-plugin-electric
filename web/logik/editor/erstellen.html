@@ -202,6 +202,7 @@
         try {
           LogoEditor.starte(document.getElementById('editor'), entwurf || {}, {
             modus: 'erstellen',
+            einfuehrung: true,
             startMeldung: entwurf ? 'Entwurf der KI geladen.' : '',
             beiStart: function (editor) { window.logoEditor = editor; if (bekannt === null) bekannt = standText(); },
             beiFertig: async function (stand) {
