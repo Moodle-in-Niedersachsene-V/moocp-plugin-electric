@@ -1204,7 +1204,8 @@
         }
       });
 
-      const qx = L.spalteX + letzte * L.spaltenAbstand;
+      // Mindestens bei ausgangX, damit in einer Ausgangsstellung ohne Bausteine Platz für die Lösung bleibt.
+      const qx = Math.max(L.ausgangX, L.spalteX + letzte * L.spaltenAbstand);
       let cursor = L.startY;
       const ausgaenge = this.bloecke.filter((b) => b.typ === 'Q').map((b, k) => ({ b, k }))
         .sort(nachNummer(this.ausgangIds, (b) => b.id)).map((o) => o.b);

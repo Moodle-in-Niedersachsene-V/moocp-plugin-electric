@@ -8,6 +8,8 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Erstellmodus: Schalter für Lernende gruppiert unter „Für Schüler freigeben“, benannt wie die Knöpfe der Schüler, mit Erklärung hinter „?“
 - Skill: Die Häkchen der Lehrkraft im Editor gelten; die KI setzt die Anzeige-Schalter danach nicht mehr aus dem Gespräch neu
 - Skill: Fragt nach dem Zweck statt nach der Technik und stellt Aufgabe (ohne Abgabe und Bewertung) und Übungstest (unbegrenzte Versuche, Ergebnisse jederzeit abrufbar) selbst ein; der Editor öffnet ohne Häkchen, auf Textseite, Textfeld und Aufgabe nur mit „Lösung prüfen“; kurzer Weg, um nur die Häkchen zu ändern
+- Editor: Ausgänge stehen bei automatischer Anordnung mit Abstand rechts, auch in einer Ausgangsstellung ohne Bausteine, damit Platz für die Lösung bleibt
+- Skill: Spricht fachliche Fehler in den Vorgaben der Lehrkraft an (etwa Kennzeichnung abweichend von EN IEC 81346-2:2019), statt sie still zu übernehmen; korrigiert, wenn sie keine Absicht waren
 - Papierfassung für den Druck: Element und STACK-Frage tragen Bausteine, Ein- und Ausgänge, Ausgangsstellung und Platz zum Zeichnen als SVG und Tabelle, die nur im Druck erscheinen; der Editor fällt aus dem Druck
 - Logikaufgabe ändern: Verhalten der alten und neuen Musterlösung vergleichen (kürzeste Folge mit abweichenden Ausgängen)
 - Logikaufgabe ändern: Das Plugin öffnet den Editor aus der gelesenen Datei, ordnet die Änderung selbst ein (nur Form, Schaltung, Ein- und Ausgänge) und erzeugt die neue Fassung ohne JSON durch die KI

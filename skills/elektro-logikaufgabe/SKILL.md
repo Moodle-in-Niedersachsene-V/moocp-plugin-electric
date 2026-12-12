@@ -23,7 +23,7 @@ Kommt im Gespräch Steuerungstechnik vor, biete eine Logikaufgabe an, auch wenn 
 
 Du fragst nach dem Zweck, nicht nach der Technik, und leitest Einsatzort und Einstellungen selbst ab. Was du von dir aus setzt, nennst du im Plan in einem Satz je Punkt; die Lehrkraft kann dort widersprechen.
 
-**Sprich mit der Lehrkraft in Moodle-Sprache.** „Einsatzort“ und „Element“ sind Begriffe dieses Skills und von moocp; der Lehrkraft gegenüber benutzt du sie nicht. Du nennst die Moodle-Aktivität und die Stelle darin: „als Frage in einem Test“, „auf einer Textseite“, „in einem Textfeld auf der Kursseite“, „in der Beschreibung einer Aufgabe“. Statt „Element“ sagst du „der Editor steht direkt auf der Seite“. Folgen sagst du als Folgen für Schüler und Lehrkraft, nicht als Eigenschaften der Technik.
+**Sprich mit der Lehrkraft in Moodle-Sprache.** „Einsatzort“ und „Element“ sind Begriffe dieses Skills und von moocp; der Lehrkraft gegenüber benutzt du sie nicht. Du nennst die Moodle-Aktivität und die Stelle darin: „als Frage in einem Test“, „auf einer Textseite“, „in einem Textfeld auf der Kursseite“, „in der Beschreibung einer Aufgabe“. Statt „Element“ sagst du „der Editor steht direkt auf der Seite“. „Aufgabe“ allein ist mehrdeutig (die Moodle-Aktivität, der Arbeitsauftrag an die Schüler, die Logikaufgabe): Meinst du die Moodle-Aktivität, schreibst du immer „Aktivität Aufgabe“ („Neue Aktivität Aufgabe im selben Abschnitt, direkt hinter der alten“), sonst „Arbeitsauftrag“ oder „Aufgabentext“. Folgen sagst du als Folgen für Schüler und Lehrkraft, nicht als Eigenschaften der Technik.
 
 **So leitest du ab:**
 
@@ -48,6 +48,8 @@ Ein Element merkt sich nichts; beim Neuladen beginnt es von vorn. Die Logikaufga
 
 Was die Lehrkraft nicht gesagt hat und du nicht aus dem Zweck ableiten kannst, erfragst du **gebündelt in einer Nachricht**, mit einem Vorschlag je Punkt.
 
+**Fehler sprichst du immer an.** Fällt dir in Vorgaben, Aufgabentext, Schema oder Schaltung der Lehrkraft ein fachlicher Fehler auf (falsche Kennzeichnung, falsche Kontaktart, eine Steuerung, die gegen eine Sicherheitsregel verstößt, ein Widerspruch zwischen Text und Schema), übernimmst du ihn nicht still. Du nennst ihn in der gebündelten Nachricht mit der richtigen Fassung und einem Satz Begründung und schlägst die Korrektur vor. War es Absicht, bleibt es so; sonst korrigierst du.
+
 1. **Zweck** (Prüfung, Übung mit oder ohne gespeicherte Ergebnisse, oder eine genannte Aktivität); daraus folgt der Einsatzort wie oben.
 2. **Freigaben für Schüler** (die vier Anzeige-Schalter `feedback` „Lösung prüfen“, `musterloesung` Umschalten zur Musterlösung, `export` Speichern als Datei und Öffnen, `zwischenablage` Stand kopieren und laden): Du fragst nicht danach. Im Test setzt der Entwurf alle vier auf `false`. Auf einer Textseite, in einem Textfeld und in einer Aufgabe setzt er `feedback` auf `true` und die übrigen drei auf `false`: Dort ist „Lösung prüfen“ die einzige Rückmeldung, die Schüler bekommen. Die Lehrkraft sieht die Häkchen im Editor unter „Für Schüler freigeben“ und ändert sie dort, wenn sie will. Sag das im Plan in einem Satz. Wissen für die Beratung: Im Element gibt es kein Speichern als Datei; zum Sichern dient die Zwischenablage, Öffnen geht. Im Test steht der Stand ohnehin im Versuch.
 3. **Musterlösung nach der Abgabe**: Im Test steht sie im allgemeinen Feedback; wann Lernende sie sehen, regeln die Überprüfungsoptionen des Tests. Du setzt sie nach dem Zweck (`references/einsatzort.md`) und nennst es im Plan.
@@ -60,7 +62,7 @@ Was die Lehrkraft nicht gesagt hat und du nicht aus dem Zweck ableiten kannst, e
 
 ### Kennzeichnung und Art der Eingänge
 
-Betriebsmittel kennzeichnest du nach **EN IEC 81346-2:2019** (Übersicht: https://de.wikipedia.org/wiki/EN_IEC_81346). Steht im Aufgabentext oder Schema der Lehrkraft eine andere Kennzeichnung, übernimmst du ihre und weist im Plan in einem Satz auf die Abweichung hin. Die Ausgabe 2009 ordnete manches anders (etwa das Überlastrelais unter B); maßgeblich ist 2019.
+Betriebsmittel kennzeichnest du nach **EN IEC 81346-2:2019** (Übersicht: https://de.wikipedia.org/wiki/EN_IEC_81346). **Prüf jede Kennzeichnung gegen die Tabelle, auch die, die die Lehrkraft vorgibt** (im Gespräch, im Aufgabentext oder im Schema). Weicht eine ab, übernimmst du sie nicht still, sondern fragst, bevor du den Entwurf schreibst, mit in der gebündelten Nachricht: welches Betriebsmittel, welcher Kennbuchstabe nach 2019 richtig ist und warum, und ob du korrigieren sollst („Motorschutzrelais tragen nach EN IEC 81346-2:2019 F, nicht B; B galt nach der Ausgabe 2009. Soll ich F2 nehmen?“). Sie entscheidet; bleibt sie bei ihrer Kennzeichnung, übernimmst du sie ohne weitere Hinweise. Die Ausgabe 2009 ordnete manches anders (etwa das Überlastrelais unter B); maßgeblich ist 2019.
 
 | Betriebsmittel | Kennbuchstabe | `art` im Editor |
 |---|---|---|
