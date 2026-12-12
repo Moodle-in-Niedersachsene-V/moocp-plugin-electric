@@ -101,6 +101,29 @@ void main() {
     );
   });
 
+  test('Fehlermeldungen nennen keinen absoluten Pfad', () {
+    String meldung(void Function() aufruf) {
+      try {
+        aufruf();
+      } on PfadFehler catch (f) {
+        return f.meldung;
+      }
+      fail('kein PfadFehler');
+    }
+
+    final fehlt = meldung(
+      () => ordner.vorhandenerOrdner(p.join(ordner.wurzel, 'neu-aufgabe')),
+    );
+    expect(fehlt, contains('„neu-aufgabe“ gibt es nicht'));
+    expect(fehlt, isNot(contains(temp.path)));
+
+    final draussen = meldung(
+      () => ordner.vorhandeneDatei(p.join(temp.path, 'geheim.txt')),
+    );
+    expect(draussen, contains('außerhalb'));
+    expect(draussen, isNot(contains(temp.path)));
+  });
+
   test('Fehlendes und die falsche Art werden gemeldet', () {
     expect(
       () => ordner.vorhandeneDatei('gibt-es-nicht.xml'),

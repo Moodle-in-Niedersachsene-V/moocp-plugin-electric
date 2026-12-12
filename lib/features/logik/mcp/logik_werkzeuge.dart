@@ -612,8 +612,8 @@ final class LogikWerkzeuge {
       final String? ordner;
       final String ziel;
       if (ordnerArgument is String && ordnerArgument.isNotEmpty) {
-        ordner = ordnerArgument;
         ziel = arbeitsordner.vorhandenerOrdner(ordnerArgument);
+        ordner = arbeitsordner.fuerAntwort(ziel);
       } else if (ausEditor && _sitzung.elementOrdner != null) {
         ziel = _sitzung.elementOrdner!;
         ordner = arbeitsordner.fuerAntwort(ziel);

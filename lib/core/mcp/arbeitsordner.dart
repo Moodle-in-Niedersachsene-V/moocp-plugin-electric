@@ -85,23 +85,32 @@ final class Arbeitsordner {
           : File(voll).resolveSymbolicLinksSync();
     } on FileSystemException {
       throw PfadFehler(
-        '„$pfad“ gibt es nicht. Das Plugin arbeitet nur im Arbeitsordner von '
-        'moocp; nimm den Pfad, den moocp genannt hat.',
+        '${_benenne(pfad)} gibt es nicht. Das Plugin arbeitet nur im '
+        'Arbeitsordner von moocp; nimm den Pfad, den moocp genannt hat.',
       );
     }
     if (!p.isWithin(wurzel, aufgeloest)) {
       throw PfadFehler(
-        '„$pfad“ liegt außerhalb des Arbeitsordners von moocp. Das Plugin '
-        'liest und schreibt nur darin.',
+        '${_benenne(pfad)} liegt außerhalb des Arbeitsordners von moocp. Das '
+        'Plugin liest und schreibt nur darin.',
       );
     }
     if (FileSystemEntity.typeSync(aufgeloest) != art) {
       throw PfadFehler(
         art == FileSystemEntityType.directory
-            ? '„$pfad“ ist kein Ordner.'
-            : '„$pfad“ ist keine Datei.',
+            ? '${_benenne(pfad)} ist kein Ordner.'
+            : '${_benenne(pfad)} ist keine Datei.',
       );
     }
     return aufgeloest;
+  }
+
+  /// [pfad] für eine Fehlermeldung, aus demselben Grund wie [fuerAntwort] nie
+  /// absolut: Ein absoluter Pfad außerhalb des Arbeitsordners wird gar nicht
+  /// wiederholt, die KI kennt ihn ja.
+  String _benenne(String pfad) {
+    if (!p.isAbsolute(pfad)) return '„$pfad“';
+    if (p.isWithin(wurzel, pfad)) return '„${fuerAntwort(pfad)}“';
+    return 'Der genannte Pfad';
   }
 }
