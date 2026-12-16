@@ -1,0 +1,4 @@
+# Einheitlich LF, damit Diffs nur echte Änderungen zeigen; Binärdateien erkennt Git selbst.
+* text=auto eol=lf
+# cmd.exe liest Batch-Dateien mit LF nicht zuverlässig (Sprungmarken, goto).
+*.bat text eol=crlf
