@@ -4,6 +4,8 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Plugin-Schnittstelle 2 (moocp ab 0.15): Das Plugin endet mit moocp, und ein offener Editor endet, wenn sein Instanzprofil abgemeldet oder das Plugin dort ausgeschaltet wird
+- Archiv `elektro_windows_x64_<Version>.zip` mit Prüfsumme für „Plugin aus Datei installieren“ und die Update-Suche von moocp
 - Bewertung nur nach Verhalten: Hat eine Lösung genau einen Fehler, nennt die Rückmeldung ihn unter „Nur ein Fehler“, ohne die Punkte zu ändern; `betrifft` entfällt ([ADR 0009](docs/adr/0009-punkte-nur-nach-verhalten.md))
 - `elektro_logik_bewerten` bewertet mit `abgabe` auch Schaltungen von Lernenden
 - Editor: „Lösung prüfen“ zeigt die Punkte sofort und bleibt bei großen Aufgaben bedienbar; der Kasten „Nur ein Fehler“ kommt nach

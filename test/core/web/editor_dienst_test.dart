@@ -359,6 +359,89 @@ void main() {
     );
   });
 
+  group('Ende durch moocp', () {
+    Future<Uri> oeffneAus(String? profil) async {
+      final n = browser.adressen.length;
+      await dienst.oeffne(seite: seite, entwurf: null, profil: profil);
+      return browser.adresse(n);
+    }
+
+    test('der Editor aus dem Profil endet, der Server stoppt', () async {
+      final adresse = await oeffneAus('a');
+
+      await dienst.beendeProfil('a');
+
+      expect(dienst.lies(), isA<EditorGeschlossen>());
+      expect(dienst.offen, isFalse);
+      expect(dienst.laeuft, isFalse);
+      await _warteBisAus(adresse);
+      expect(await _erreichbar(adresse), isFalse);
+    });
+
+    test('ein anderes Profil und ein Editor ohne Profil bleiben', () async {
+      final a = await oeffneAus('a');
+      await dienst.beendeProfil('b');
+      expect(dienst.offen, isTrue);
+      expect(dienst.lies(), isA<EditorOffen>());
+      expect(
+        jsonDecode((await _hole(_api(a, 'status'))).text)['zustand'],
+        'offen',
+      );
+
+      await oeffneAus(null);
+      await dienst.beendeProfil('a');
+      expect(dienst.offen, isTrue);
+    });
+
+    test('ohne Editor geschieht nichts', () async {
+      await dienst.beendeProfil('a');
+      await dienst.beendeAlle();
+      expect(dienst.lies(), isNull);
+    });
+
+    test('beendeAlle beendet jeden offenen Editor', () async {
+      await oeffneAus(null);
+      await dienst.beendeAlle();
+      expect(dienst.lies(), isA<EditorGeschlossen>());
+      expect(dienst.laeuft, isFalse);
+
+      await oeffneAus('a');
+      await dienst.beendeAlle();
+      expect(dienst.lies(), isA<EditorGeschlossen>());
+    });
+
+    test('ein fertiges Ergebnis bleibt lesbar', () async {
+      final adresse = await oeffneAus('a');
+      await _anfrage('POST', _api(adresse, 'fertig'), {'nr': 1});
+      await _warteBis(() => !dienst.laeuft);
+
+      await dienst.beendeProfil('a');
+      await dienst.beendeAlle();
+
+      expect((dienst.lies() as EditorFertig).stand, {'nr': 1});
+    });
+
+    test('eine wartende Änderung bekommt ein Ergebnis', () async {
+      await oeffneAus('a');
+      final aenderung = dienst.aendere(entwurf: {'x': 1}, basisNummer: 0);
+
+      await dienst.beendeProfil('a');
+
+      expect(await aenderung, isA<EditorAenderungGeschlossen>());
+      expect(
+        await dienst.aendere(entwurf: {}, basisNummer: 0),
+        isA<EditorAenderungGeschlossen>(),
+      );
+    });
+
+    test('ein neuer Editor lässt das Ende vergessen', () async {
+      await oeffneAus('a');
+      await dienst.beendeAlle();
+      await oeffneAus('a');
+      expect(dienst.lies(), isA<EditorOffen>());
+    });
+  });
+
   group('Ende ohne Stand', () {
     test('Abbrechen in der Seite', () async {
       final adresse = await oeffneEditor();

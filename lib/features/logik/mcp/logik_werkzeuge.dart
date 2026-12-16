@@ -5,6 +5,7 @@ import 'package:mcp_dart/mcp_dart.dart' show JsonSchema;
 import 'package:path/path.dart' as p;
 
 import '../../../core/mcp/arbeitsordner.dart';
+import '../../../core/mcp/lebenszyklus.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
@@ -39,7 +40,7 @@ const _aufgabeBeschreibung =
 /// manchen Umgebungen (Claude Desktop) keine Dateien bearbeiten oder kopieren
 /// kann. Dateien gibt es nur, wo moocp sie braucht oder liefert: STACK-XML,
 /// Element-HTML und das, was moocp gelesen hat.
-final class LogikWerkzeuge {
+final class LogikWerkzeuge implements Lebenszyklus {
   /// [webOrdner] (`web/`) und [browser] ersetzt ein Test; ohne Angabe sucht das
   /// Plugin `web/` neben dem Programm und öffnet den Standardbrowser.
   LogikWerkzeuge({this._webOrdner, this._browser});
@@ -49,14 +50,38 @@ final class LogikWerkzeuge {
 
   Future<Directory> _web() async => _webOrdner ?? await findeWebOrdner();
 
-  // Ein Dienst für alle Aufrufe: Es ist höchstens ein Editor offen.
-  late final Future<EditorDienst> _editorDienst = _web().then(
-    (web) => EditorDienst(webOrdner: web, browser: _browser),
+  // Ein Dienst für alle Aufrufe: Es ist höchstens ein Editor offen. Erst der
+  // erste Aufruf legt ihn an; [profilEndet] und [appEndet] sollen nicht allein
+  // dafür den Webordner suchen.
+  Future<LogikEditor>? _editorFuture;
+
+  Future<LogikEditor> get _logikEditor => _editorFuture ??= _web().then(
+    (web) => LogikEditor(EditorDienst(webOrdner: web, browser: _browser)),
   );
 
-  late final Future<LogikEditor> _logikEditor = _editorDienst.then(
-    LogikEditor.new,
-  );
+  @override
+  Future<void> profilEndet(String profil) async {
+    final editor = await _bisherigerEditor();
+    await editor?.profilEndet(profil);
+  }
+
+  @override
+  Future<void> appEndet() async {
+    final editor = await _bisherigerEditor();
+    await editor?.appEndet();
+  }
+
+  /// Der Editor, falls schon einmal einer geöffnet wurde; sonst `null`. Scheiterte
+  /// das Anlegen (kein Webordner), gab es nie ein Fenster, das zu schließen wäre.
+  Future<LogikEditor?> _bisherigerEditor() async {
+    final future = _editorFuture;
+    if (future == null) return null;
+    try {
+      return await future;
+    } on Object {
+      return null;
+    }
+  }
 
   /// Was das Plugin zum offenen Editor weiß; ein neuer Editor ersetzt es.
   _Sitzung _sitzung = _Sitzung();
@@ -165,6 +190,7 @@ final class LogikWerkzeuge {
         await (await _logikEditor).oeffne(
           quelle: quelle,
           ausgangsstand: ausgangsstand,
+          profil: aufruf.profil,
         );
       } on BrowserFehler catch (f) {
         return Antwort.fehler(
@@ -224,6 +250,8 @@ final class LogikWerkzeuge {
             'Die Lehrkraft hat den Editor mit „Abbrechen“ beendet. Es gibt '
             'keinen neuen Stand; die Logikaufgabe ist unverändert.',
           );
+        case LogikEditorGeschlossen():
+          return const Antwort.text(_editorGeschlossen);
         case final LogikBewertungPruefenOffen offen:
           return _bewertungOffen(offen);
         case LogikBewertungPruefenFertig(:final ergebnis):
@@ -368,6 +396,9 @@ final class LogikWerkzeuge {
           'versuche es noch einmal.',
         ),
         EditorAenderungKeinEditor() => _keinEditor,
+        EditorAenderungGeschlossen() => const Antwort.fehler(
+          _editorGeschlossen,
+        ),
         EditorAenderungBeendet(:final fertig) => Antwort.fehler(
           fertig
               ? 'Die Lehrkraft hat im Editor „Fertig“ gedrückt; er ist zu. Lies '
@@ -380,6 +411,12 @@ final class LogikWerkzeuge {
       };
     }),
   );
+
+  static const _editorGeschlossen =
+      'Der Editor ist beendet: moocp hat das Instanzprofil abgemeldet oder das '
+      'Plugin dort ausgeschaltet, oder moocp endet. Der Stand der Lehrkraft ist '
+      'nicht bei dir angekommen. Öffne bei Bedarf mit elektro_logik_editor '
+      'einen neuen Editor.';
 
   static const _keinEditor = Antwort.fehler(
     'Es ist kein Editor offen. Öffne einen mit elektro_logik_editor (leer, mit '
@@ -480,7 +517,10 @@ final class LogikWerkzeuge {
       }
       _sitzung.gepruefteAufgabe = null;
       try {
-        await (await _logikEditor).oeffneBewertungPruefen(json);
+        await (await _logikEditor).oeffneBewertungPruefen(
+          json,
+          profil: aufruf.profil,
+        );
       } on BrowserFehler catch (f) {
         return Antwort.fehler(
           'Der Editor ließ sich nicht öffnen: ${f.meldung} Die Lehrkraft '
@@ -854,7 +894,9 @@ final class LogikWerkzeuge {
         ' Gib stattdessen „aufgabe“ an (vorher mit elektro_logik_pruefen '
         'prüfen).';
     throw _Anleitung(switch ((await _logikEditor).lies()) {
-      LogikEditorKeiner() || LogikEditorAbgebrochen() =>
+      LogikEditorKeiner() ||
+      LogikEditorAbgebrochen() ||
+      LogikEditorGeschlossen() =>
         'Ohne „aufgabe“ nimmt das Werkzeug die fertige Logikaufgabe aus dem '
             'Editor, aber es gibt keine.$ausweg',
       LogikEditorOffen() || LogikBewertungPruefenOffen() =>

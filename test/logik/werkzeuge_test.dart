@@ -1122,6 +1122,67 @@ void main() {
       expect(b.text, contains('elektro_logik_editor'));
     });
 
+    group('moocp beendet den Editor', () {
+      Future<void> oeffneAus(String? profil) async {
+        seite.offenLassen = true;
+        final a = await werkzeuge.editor.aufruf(
+          Werkzeugaufruf(
+            argumente: {'aufgabe': quelle()},
+            profil: profil,
+            appAdresse: null,
+            appZugang: null,
+          ),
+        );
+        expect(a.fehler, isFalse, reason: a.text);
+        await seite.geoeffnet.future;
+      }
+
+      test('der Editor des Profils endet, Lesen und Ändern sagen es', () async {
+        await oeffneAus('a');
+        final erst = await lies();
+
+        // Eine Änderung der KI wartet auf die Seite, die nicht mehr fragt.
+        seite.halte();
+        final wartende = aendere(erst['entwurf']! as Map<String, Object?>, 0);
+        await werkzeuge.profilEndet('a');
+
+        final b = await wartende;
+        expect(b.fehler, isTrue);
+        expect(b.text, contains('Der Editor ist beendet'));
+        final l = await rufe(werkzeuge.editorLesen, {});
+        expect(l.fehler, isFalse);
+        expect(l.text, contains('Der Editor ist beendet'));
+        expect(l.text, contains('elektro_logik_editor'));
+        expect(l.text, isNot(contains(_marke)));
+        final c = await aendere({}, 0);
+        expect(c.fehler, isTrue);
+        expect(c.text, contains('Der Editor ist beendet'));
+        final f = await rufe(werkzeuge.frage, {});
+        expect(f.fehler, isTrue);
+      });
+
+      test('ein anderes Profil und appEndet', () async {
+        await oeffneAus('a');
+        await werkzeuge.profilEndet('b');
+        expect(
+          (await rufe(werkzeuge.editorLesen, {})).text,
+          contains('noch offen'),
+        );
+
+        await werkzeuge.appEndet();
+        expect(
+          (await rufe(werkzeuge.editorLesen, {})).text,
+          contains('Der Editor ist beendet'),
+        );
+      });
+
+      test('ohne geöffneten Editor geschieht nichts', () async {
+        final ohneWeb = LogikWerkzeuge(webOrdner: Directory('gibt-es-nicht'));
+        await ohneWeb.profilEndet('a');
+        await ohneWeb.appEndet();
+      });
+    });
+
     test('ein neuer Editor beendet den alten ohne Stand', () async {
       await oeffneOffen();
       await rufe(werkzeuge.editor, {

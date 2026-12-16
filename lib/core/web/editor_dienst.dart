@@ -102,6 +102,9 @@ final class EditorDienst {
   /// gibt keinen. Ein offener Editor endet ohne Stand, sobald dieser Aufruf
   /// kommt, und das Ergebnis eines früheren Editors ist weg.
   ///
+  /// [profil] ist das Instanzprofil, aus dem der Aufruf kam (`null`, wenn
+  /// unbekannt); [beendeProfil] beendet den Editor, wenn moocp es abmeldet.
+  ///
   /// [pruefeStand] prüft den Stand, den die Seite mit „Fertig“ sendet: Gibt es
   /// eine Meldung zurück, lehnt der Server ab, die Seite zeigt die Meldung, und
   /// der Editor bleibt mit seinem Stand offen, statt dass die Arbeit verloren
@@ -113,12 +116,14 @@ final class EditorDienst {
     required String seite,
     required Object? entwurf,
     String? Function(Object? stand)? pruefeStand,
+    String? profil,
   }) async {
     final sitzung = _Sitzung(
       _neuerSchluessel(),
       entwurf,
       pruefeStand,
       _jetzt(),
+      profil,
     );
     // Alles bis zum ersten await läuft ohne Unterbrechung: Zwei Aufrufe
     // hintereinander sehen sich also immer gegenseitig als alt und neu.
@@ -146,6 +151,25 @@ final class EditorDienst {
       await _beende(sitzung, 'beendet', null);
       rethrow;
     }
+  }
+
+  /// moocp hat das Instanzprofil [profil] abgemeldet oder das Plugin dort
+  /// ausgeschaltet: Ein offener Editor, der aus genau diesem Profil geöffnet
+  /// wurde, endet ohne Stand ([EditorGeschlossen]). Ein Editor aus einem anderen
+  /// Profil oder ohne Profil bleibt, ebenso ein fertiges Ergebnis: Dann ist
+  /// kein Fenster mehr offen.
+  Future<void> beendeProfil(String profil) async {
+    final sitzung = _aktiv;
+    if (sitzung == null || sitzung.profil != profil) return;
+    await _beende(sitzung, 'geschlossen', const EditorGeschlossen());
+  }
+
+  /// moocp endet: Ein offener Editor endet ohne Stand, gleich aus welchem
+  /// Profil.
+  Future<void> beendeAlle() async {
+    final sitzung = _aktiv;
+    if (sitzung == null) return;
+    await _beende(sitzung, 'geschlossen', const EditorGeschlossen());
   }
 
   /// Wie es um den Editor steht: offen mit dem Stand, den die Seite zuletzt
@@ -181,6 +205,7 @@ final class EditorDienst {
       return switch (_ende) {
         EditorFertig() => const EditorAenderungBeendet(fertig: true),
         EditorAbbruchSeite() => const EditorAenderungBeendet(fertig: false),
+        EditorGeschlossen() => const EditorAenderungGeschlossen(),
         _ => const EditorAenderungKeinEditor(),
       };
     }
@@ -215,9 +240,10 @@ final class EditorDienst {
     return server;
   }
 
-  /// Beendet [sitzung] mit [zustand] (`fertig`, `abgebrochen`, `beendet`) und
-  /// merkt sich [ergebnis] (`null`: es gibt keines, weil `oeffne` stattdessen
-  /// den Fehler wirft). Stoppt den Server, wenn danach kein Editor mehr offen ist.
+  /// Beendet [sitzung] mit [zustand] (`fertig`, `abgebrochen`, `geschlossen`,
+  /// `beendet`) und merkt sich [ergebnis] (`null`: es gibt keines, weil
+  /// `oeffne` stattdessen den Fehler wirft). Stoppt den Server, wenn danach kein
+  /// Editor mehr offen ist.
   Future<void> _beende(
     _Sitzung sitzung,
     String zustand,
@@ -238,7 +264,9 @@ final class EditorDienst {
     if (sitzung.beendet) return;
     sitzung.zustand = zustand;
     sitzung.beendeAenderung(
-      EditorAenderungBeendet(fertig: zustand == 'fertig'),
+      zustand == 'geschlossen'
+          ? const EditorAenderungGeschlossen()
+          : EditorAenderungBeendet(fertig: zustand == 'fertig'),
     );
     if (identical(_aktiv, sitzung)) {
       _aktiv = null;
@@ -501,16 +529,24 @@ final class _Aenderung {
 }
 
 final class _Sitzung {
-  _Sitzung(this.schluessel, this.entwurf, this.pruefeStand, this.zuletztGesehen)
-    : stand = entwurf;
+  _Sitzung(
+    this.schluessel,
+    this.entwurf,
+    this.pruefeStand,
+    this.zuletztGesehen,
+    this.profil,
+  ) : stand = entwurf;
 
   final String schluessel;
+
+  /// Das Instanzprofil, aus dem der Editor geöffnet wurde; `null`: unbekannt.
+  final String? profil;
   final Object? entwurf;
   final String? Function(Object? stand)? pruefeStand;
 
   /// `offen`, `ersetzt` (ein neuer Aufruf hat sie abgelöst), `fertig`,
-  /// `abgebrochen` oder `beendet` (der Start scheiterte); so heißt es auch in
-  /// `api/status`.
+  /// `abgebrochen`, `geschlossen` (moocp hat sie beendet) oder `beendet` (der
+  /// Start scheiterte); so heißt es auch in `api/status`.
   String zustand = 'offen';
 
   /// Was die Seite zuletzt gemeldet hat; bis dahin der Entwurf, mit dem sie

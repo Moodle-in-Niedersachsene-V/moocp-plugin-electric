@@ -2,10 +2,11 @@
   "name": "moocp-plugin-electric",
   "kurzname": "elektro",
   "version": "0.1.0",
-  "schnittstelle": 1,
+  "schnittstelle": 2,
+  "werkzeuge": true,
   "programm": "bin/elektro.exe",
   "herkunft": "moocp-plugin-electric von Tobias Steinmann",
-  "updateQuellen": [],
+  "updateQuellen": ["Moodle-in-Niedersachsene-V/moocp-plugin-electric"],
   "skills": ["elektro-logikaufgabe"],
   "entwicklungsPort": 47902
 }

@@ -4,7 +4,7 @@ Aktuelle Architektur und Interaktionsgestaltung. Nur der aktuelle Stand. Entsche
 
 ## Architektur
 
-Das Plugin ist ein Kommandozeilenprogramm in Dart ohne Flutter ([ADR 0001](adr/0001-dart-mit-quickjs.md)). moocp startet es und spricht es als MCP-Server auf `127.0.0.1` an (moocp E35). Eine eigene Oberfläche hat es nicht; der Editor läuft im Standardbrowser ([ADR 0002](adr/0002-editor-im-browser.md)).
+Das Plugin ist ein Kommandozeilenprogramm in Dart ohne Flutter ([ADR 0001](adr/0001-dart-mit-quickjs.md)). moocp startet es und spricht es als MCP-Server auf `127.0.0.1` an, nach der Plugin-Schnittstelle 2 von moocp (moocp E42, [Beschreibung](https://github.com/Moodle-in-Niedersachsene-V/moocp/blob/main/docs/plugins/schnittstelle-v2.md); Abschnitt [Schnittstelle zu moocp](#schnittstelle-zu-moocp)). Eine eigene Oberfläche hat es nicht; der Editor läuft im Standardbrowser ([ADR 0002](adr/0002-editor-im-browser.md)).
 
 ### Ordner
 
@@ -12,11 +12,11 @@ Das Plugin ist ein Kommandozeilenprogramm in Dart ohne Flutter ([ADR 0001](adr/0
 plugin.json                   Beschreibungsdatei für moocp (Kurzname „elektro“)
 bin/elektro.dart              Einstieg
 lib/elektro.dart              Name, Kurzname, Version
-lib/plugin_start.dart         Start wie moocp ihn verlangt (Port, Schlüssel, Ende mit der Standardeingabe)
-lib/werkzeuge.dart            führt die Werkzeuge der Funktionen zusammen, dazu elektro_info
+lib/plugin_start.dart         Start wie moocp ihn verlangt (Port, Schlüssel) und Ende (Standardeingabe, Mitteilungen von moocp)
+lib/werkzeuge.dart            führt die Werkzeuge und den Lebenszyklus der Funktionen zusammen, dazu elektro_info
 lib/core/                     gemeinsam für alle Funktionen
   js/                         JsEngine: QuickJS über FFI
-  mcp/                        MCP-Server, Verbindung zu moocp (`AppZugang`: Arbeitsordner über die Adresse der App; `Arbeitsordner`: prüft, dass Pfade darin liegen)
+  mcp/                        MCP-Server, Verbindung zu moocp (`Lebenszyklus`: was eine Funktion beim Ende von moocp oder eines Instanzprofils schließt; `AppZugang`: Arbeitsordner über die Adresse der App; `Arbeitsordner`: prüft, dass Pfade darin liegen)
   web/                        EditorDienst: lokaler Webserver (dart:io HttpServer), Sitzungen der Editoren, Browser öffnen
 lib/features/logik/           Funktion „Logikaufgaben“
   domain/                     Logikaufgabe, Schaltung, Bericht, Bewertung, Ergebnis des Modus „Bewertung prüfen“; Schnittstelle Pruefkern (rein Dart, ohne Dateien)
@@ -46,6 +46,21 @@ Was im Browser oder im Prüfkern rechnet, bleibt JavaScript und wird im Plugin �
 Die Domäne ruft den JS-Kern nur über die Schnittstelle `Pruefkern` auf; `JsPruefkern` in `data/` liest `web/logik/kern/` (neben `bin/` und `lib/` des Plugins, bei der Entwicklung im Paketordner), lädt die unveränderten Dateien in eine eigene `JsEngine` und tauscht Aufgabe, Schaltungen und Berichte als JSON aus. Wer einen `JsPruefkern` anlegt, gibt ihn wieder frei.
 
 Es gibt zwei Prüfkerne mit derselben Bedeutung: den JS-Kern (`logo-pruef.js`), der im Browser bewertet (auch in der STACK-Frage) und für die Prüfungen im Plugin, und den Maxima-Kern (`logo-kern.mac`). Seit der Bewertung im Browser ([ADR 0008](adr/0008-bewertung-im-browser.md)) ist der Maxima-Kern nicht mehr im Bewertungsweg der STACK-Frage; er bleibt als gleichwertige zweite Umsetzung der Bewertung nach Verhalten erhalten; die Suche nach dem Einzelfehler gibt es nur im JS-Kern. Ein Test verlangt bitgleiche Ergebnisse der Bewertung; er läuft nur auf dem Entwicklungsrechner, weil er Maxima braucht.
+
+### Schnittstelle zu moocp
+
+Das Plugin meldet in `plugin.json` die Schnittstelle 2 und `"werkzeuge": true`, keine Zusatzadressen ([ADR 0006](adr/0006-kein-eigener-moodle-zugang.md)) und keine Aktionen; die Update-Quelle ist das eigene Repository. Alle Werkzeuge kehren in Sekunden zurück, deshalb nennt keines eine eigene Zeitgrenze (Vorgabe von moocp: 5 Minuten).
+
+- **Ende von moocp** (`notifications/moocp/ende`): Das Plugin schließt den offenen Editor und endet, wie beim Ende seiner Standardeingabe; kommen beide, endet es einmal. Mit `--entwicklung` schließt es nur den Editor und läuft weiter, denn das Startskript des Entwicklers hält es über moocp hinaus am Leben.
+- **Ende eines Instanzprofils** (`notifications/moocp/profil` mit `abgemeldet`, `ausgeschaltet` oder `entfernt`): Ein offener Editor, der aus diesem Profil geöffnet wurde, endet ohne Stand. Ein Editor aus einem anderen Profil bleibt, ebenso ein fertiges Ergebnis, denn dazu ist kein Fenster mehr offen. `angemeldet` ändert nichts.
+- „Schließen“ heißt beim Editor: Seine Sitzung endet, der Server stoppt. Den Tab im Browser kann das Plugin nicht schließen; die Seite sagt, dass der Editor beendet ist, und behält den Stand der Lehrkraft (Abschnitt [Editor für Lehrkräfte](#editor-für-lehrkräfte)). `elektro_logik_editor_lesen` meldet der KI, dass moocp den Editor beendet hat.
+
+Verworfen:
+
+- Den Editor beim Abmelden des Profils offen lassen. Er zeigt keine Daten aus Moodle, und nach dem Neuanmelden könnte die KI ihn weiterlesen; die Schnittstelle verlangt aber, dass die Fenster eines Profils mit ihm zugehen.
+- Mit `--entwicklung` bei `ende` enden: Der Entwickler müsste das Plugin nach jedem Neustart von moocp selbst neu starten.
+- Eine Aktion `fenster` („Editor öffnen“) als Knopf in moocp: Der Editor lebt vom Gespräch mit der KI, die ihn mit einem Entwurf öffnet und das Ergebnis abholt ([ADR 0002](adr/0002-editor-im-browser.md)); allein geöffnet bliebe sein Ergebnis ohne Abnehmer.
+- Plugin-Sitzung, Datenordner, Einstellungen, Geheimnisspeicher und `/v1/zustand` von moocp: Das Plugin liest Moodle nicht selbst, speichert nichts über einen Lauf hinaus und hängt an keinem fremden Dienst, dessen Zustand die Lehrkraft sehen müsste.
 
 ### Weg nach Moodle
 
@@ -201,8 +216,8 @@ Die Logikaufgabe geht als JSON-Objekt in den Parameter `aufgabe` hinein und als 
 ### Editor für Lehrkräfte
 
 - Das Plugin startet einen Webserver auf `127.0.0.1` und öffnet den Standardbrowser. Die Adresse trägt einen Zufallsschlüssel als erstes Pfadsegment (`http://127.0.0.1:<Port>/<Schlüssel>/logik/editor/erstellen.html`); Anfragen ohne den Schlüssel und mit fremdem Host-Kopf lehnt der Server ab, ausgeliefert wird nur aus `web/`, und die Seite darf nichts von außen laden. Jeder Aufruf bekommt einen eigenen Schlüssel. `elektro_logik_editor` kehrt zurück, sobald der Browser gestartet ist; der Editor bleibt offen, und die KI redet mit der Lehrkraft weiter. „Fertig – an die KI geben“ legt den Stand als fertig ab, und die Seite sagt, dass sich das Fenster schließen lässt; „Abbrechen“ in der Seite beendet den Editor ohne Stand. Die KI holt beides mit `elektro_logik_editor_lesen` ab.
-- Es ist höchstens ein Editor offen. Ein neuer Aufruf beendet einen offenen ohne Stand, und dessen Seite sagt es. Die Seite fragt dazu einmal je Sekunde den Zustand ihrer Sitzung ab; ist das Plugin schon beendet, sagt sie auch das. Eine beendete Seite bleibt mit dem Stand der Lehrkraft sichtbar, nur geht nichts mehr an die KI.
-- Der Server endet, sobald kein Editor mehr offen ist, also mit „Fertig“ oder „Abbrechen“. Das Ergebnis liegt dann im `EditorDienst` im Speicher des Plugins und bleibt lesbar (auch mehrfach), bis ein neuer Editor geöffnet wird oder das Plugin endet. So wartet kein Server auf die KI, und der fertige Stand geht nicht verloren, wenn die KI ihn erst später abholt. Ein offener Editor, dessen Fenster die Lehrkraft schließt, bleibt bis zum nächsten Editor offen; `lies` meldet dann, dass sich die Seite lange nicht gemeldet hat (zehn Sekunden), und liefert den letzten Stand, den sie gemeldet hat.
+- Es ist höchstens ein Editor offen. Ein neuer Aufruf beendet einen offenen ohne Stand, und dessen Seite sagt es. Die Seite fragt dazu einmal je Sekunde den Zustand ihrer Sitzung ab; ist das Plugin schon beendet oder hat moocp den Editor geschlossen (Zustand `geschlossen`, Abschnitt [Schnittstelle zu moocp](#schnittstelle-zu-moocp)), sagt sie auch das. Eine beendete Seite bleibt mit dem Stand der Lehrkraft sichtbar, nur geht nichts mehr an die KI.
+- Der Server endet, sobald kein Editor mehr offen ist, also mit „Fertig“, „Abbrechen“ oder wenn moocp den Editor schließt. Das Ergebnis liegt dann im `EditorDienst` im Speicher des Plugins und bleibt lesbar (auch mehrfach), bis ein neuer Editor geöffnet wird oder das Plugin endet. So wartet kein Server auf die KI, und der fertige Stand geht nicht verloren, wenn die KI ihn erst später abholt. Ein offener Editor, dessen Fenster die Lehrkraft schließt, bleibt bis zum nächsten Editor offen; `lies` meldet dann, dass sich die Seite lange nicht gemeldet hat (zehn Sekunden), und liefert den letzten Stand, den sie gemeldet hat.
 - Der Editor für eine Funktion ist `lib/features/<name>/data/` zugeordnet und nennt dem `EditorDienst` nur seine Seite und den Entwurf; die Sitzungen, Schlüssel und das Öffnen des Browsers sind Sache von `lib/core/web/`.
 
 ### KI ändert den offenen Editor

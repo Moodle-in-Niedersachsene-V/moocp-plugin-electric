@@ -28,6 +28,8 @@ final class PluginServer {
     required this._schluessel,
     required List<Werkzeug> werkzeuge,
     this._port = 0,
+    this.beiEnde,
+    this.beiProfilEnde,
   }) : _werkzeuge = List.unmodifiable(werkzeuge) {
     final gesehen = <String>{};
     for (final werkzeug in _werkzeuge) {
@@ -47,6 +49,23 @@ final class PluginServer {
   final String _schluessel;
   final List<Werkzeug> _werkzeuge;
   final int _port;
+
+  /// Wird gerufen, wenn moocp `notifications/moocp/ende` schickt.
+  final void Function()? beiEnde;
+
+  /// Wird mit dem technischen Profilnamen gerufen, wenn moocp mitteilt, dass
+  /// das Profil abgemeldet, ausgeschaltet oder entfernt ist.
+  final void Function(String profil)? beiProfilEnde;
+
+  /// Die Mitteilung, dass die App endet (moocp E42, Schnittstelle 2).
+  static const methodeEnde = 'notifications/moocp/ende';
+
+  /// Die Mitteilung über den Zustand eines Instanzprofils (moocp E42,
+  /// Schnittstelle 2); `params`: `profil` und `zustand`.
+  static const methodeProfil = 'notifications/moocp/profil';
+
+  /// Die Zustände aus [methodeProfil], nach denen Fenster des Profils zugehen.
+  static const _zustaendeMitEnde = {'abgemeldet', 'ausgeschaltet', 'entfernt'};
 
   /// Der Satz, den die KI bei einer unerwarteten Ausnahme bekommt, statt ihrer
   /// Meldung: Die Meldung könnte Namen oder Pfade tragen.
@@ -85,6 +104,33 @@ final class PluginServer {
   /// jedem Wiederverbinden neu.
   McpServer _mcpServer() {
     final server = McpServer(Implementation(name: name, version: version));
+    server.server.setNotificationHandler<JsonRpcNotification>(
+      methodeEnde,
+      (_) async => beiEnde?.call(),
+      (params, meta) =>
+          JsonRpcNotification(method: methodeEnde, params: params, meta: meta),
+    );
+    server.server.setNotificationHandler<JsonRpcNotification>(
+      methodeProfil,
+      (mitteilung) async {
+        // Eingabe von außen: nur ein nichtleerer Name und ein bekannter
+        // Zustand zählen, alles andere wird übergangen.
+        final params = mitteilung.params;
+        final profil = params?['profil'];
+        final zustand = params?['zustand'];
+        if (profil is String &&
+            profil.isNotEmpty &&
+            zustand is String &&
+            _zustaendeMitEnde.contains(zustand)) {
+          beiProfilEnde?.call(profil);
+        }
+      },
+      (params, meta) => JsonRpcNotification(
+        method: methodeProfil,
+        params: params,
+        meta: meta,
+      ),
+    );
     for (final werkzeug in _werkzeuge) {
       server.registerTool(
         werkzeug.name,

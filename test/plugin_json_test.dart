@@ -1,5 +1,6 @@
 // Prüft `plugin.json` gegen die Regeln, nach denen moocp ein Plugin lädt
-// (README von moocp, Teil 4, „Plugins“): Bricht die Datei eine Regel, lädt
+// (README von moocp, Teil 4, „Plugins“, und `docs/plugins/schnittstelle-v2.md`
+// dort, „Beschreibungsdatei“): Bricht die Datei eine Regel, lädt
 // moocp das Plugin nicht, und das fiele sonst erst beim Ausprobieren mit moocp
 // auf. Dazu die Version, die in `pubspec.yaml`, `plugin.json` und im Code
 // steht.
@@ -10,10 +11,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elektro/elektro.dart';
+import 'package:elektro/werkzeuge.dart';
 import 'package:test/test.dart';
 
 /// Die Versionen der Plugin-Schnittstelle, die moocp bietet.
-const _angeboteneSchnittstellen = {1};
+const _angeboteneSchnittstellen = {2};
 
 /// Die Skills von moocp; ein Skill eines Plugins darf nicht so heißen.
 const _skillsVonMoocp = {'lernsituation', 'moodle', 'moodle-fragen'};
@@ -95,5 +97,21 @@ void main() {
 
   test('plugin.json enthält keine Zusatzadressen (ADR 0006)', () {
     expect(json.containsKey('zusatzadressen'), isFalse);
+  });
+
+  test('„werkzeuge“ sagt, dass das Plugin Werkzeuge meldet', () {
+    // Meldet ein Plugin ohne die Angabe Werkzeuge, lädt moocp es nicht.
+    expect(ausgelieferteWerkzeuge(), isNotEmpty);
+    expect(json['werkzeuge'], isTrue);
+  });
+
+  test('plugin.json meldet keine Aktionen (docs/design.md)', () {
+    expect(json.containsKey('aktionen'), isFalse);
+  });
+
+  test('die Update-Quelle ist das eigene Repository', () {
+    expect(json['updateQuellen'], [
+      'Moodle-in-Niedersachsene-V/moocp-plugin-electric',
+    ]);
   });
 }

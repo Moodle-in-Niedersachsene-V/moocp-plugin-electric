@@ -28,10 +28,10 @@ Im Erstellmodus baut die Lehrkraft Ausgangsstellung und Musterlösung und legt E
 
 ## Quickstart
 
-Für Lehrkräfte, die moocp schon benutzen (Windows):
+Für Lehrkräfte, die moocp schon benutzen (Windows, moocp ab Version 0.15):
 
 1. moocp beenden.
-2. `elektro_setup_<Version>.exe` ausführen. Der Installer braucht keine Administratorrechte und legt das Plugin in den Einstellungsordner von moocp (`%APPDATA%\moocp\plugins\elektro`). Ist moocp nie gestartet worden, bricht er ab; dann moocp einmal starten und beenden.
+2. `elektro_setup_<Version>.exe` ausführen. Der Installer braucht keine Administratorrechte und legt das Plugin in den Einstellungsordner von moocp (`%APPDATA%\moocp\plugins\elektro`). Ist moocp nie gestartet worden, bricht er ab; dann moocp einmal starten und beenden. Statt des Installers geht auch „Plugin aus Datei installieren“ in moocp mit dem Archiv `elektro_windows_x64_<Version>.zip` aus demselben Release.
 3. moocp starten. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seinen Skill „elektro-logikaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
 4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser und bleibt mit dir im Gespräch, während du baust; sobald dort „Fertig – an die KI geben“ gedrückt ist, legt sie die Aufgabe in Moodle an.
 
@@ -158,7 +158,7 @@ build/cli/<Plattform>/bundle/bin/elektro
 
 ## Als Plugin bauen und mit moocp entwickeln
 
-moocp startet das Plugin als eigenes Programm und spricht es über MCP an (moocp E35; README von moocp, Teil 4, „Plugins“). Den fertigen Plugin-Ordner (`bin/`, `lib/`, `web/`, `plugin.json`, `skills/`, `LICENSE.md`, `LIZENZEN.txt`) baut unter Windows
+moocp startet das Plugin als eigenes Programm und spricht es über MCP an, nach der Plugin-Schnittstelle 2 ([Beschreibung im Repository von moocp](https://github.com/Moodle-in-Niedersachsene-V/moocp/blob/main/docs/plugins/schnittstelle-v2.md); was das Plugin davon nutzt: [docs/design.md](docs/design.md#schnittstelle-zu-moocp)). Den fertigen Plugin-Ordner (`bin/`, `lib/`, `web/`, `plugin.json`, `skills/`, `LICENSE.md`, `LIZENZEN.txt`) baut unter Windows
 
 ```
 powershell -ExecutionPolicy Bypass -File bauen.ps1 [-Ziel <Ordner>]
@@ -185,7 +185,7 @@ QuickJS aktualisiert man von Hand mit `./update_quickjs.sh` (lädt den neuesten 
 create_installer.bat
 ```
 
-baut das Plugin mit `bauen.ps1` neu nach `build\elektro`, liest Kurzname, Version und Programm aus `plugin.json` und legt `installer\elektro_setup_<Version>.exe` an (Windows mit Dart und NSIS 3; `makensis` im Suchpfad oder unter `%ProgramFiles(x86)%\NSIS`). Der Installer folgt dem Beispiel-Plugin von moocp (`installer/plugin.nsi` nennt in den Kommentaren, welche Regel von moocp jeder Abschnitt erfüllt): Er läuft ohne Administratorrechte für den angemeldeten Benutzer, bricht ab, wenn moocp fehlt, ersetzt `%APPDATA%\moocp\plugins\elektro` ganz und schreibt sonst nichts im Einstellungsordner von moocp. Unter dem Namen `elektro_setup_<Version>.exe` gehört er in jedes Release; die Version steht nur in `plugin.json`.
+baut das Plugin mit `bauen.ps1` neu nach `build\elektro`, liest Kurzname, Version und Programm aus `plugin.json` und legt `installer\elektro_setup_<Version>.exe` an (Windows mit Dart und NSIS 3; `makensis` im Suchpfad oder unter `%ProgramFiles(x86)%\NSIS`). Der Installer folgt dem Beispiel-Plugin von moocp (`installer/plugin.nsi` nennt in den Kommentaren, welche Regel von moocp jeder Abschnitt erfüllt): Er läuft ohne Administratorrechte für den angemeldeten Benutzer, bricht ab, wenn moocp fehlt, ersetzt `%APPDATA%\moocp\plugins\elektro` ganz und schreibt sonst nichts im Einstellungsordner von moocp. Danach packt `erstelle_archiv.ps1` den Plugin-Ordner zu `installer\elektro_windows_<x64|arm64>_<Version>.zip` mit `plugin.json` an der Wurzel und legt die Prüfsumme `….zip.sha256` daneben; aus diesem Archiv installiert moocp mit „Plugin aus Datei installieren“, und nur solche Archive findet seine Update-Suche in den Releases der Update-Quelle. In jedes Release gehören `elektro_setup_<Version>.exe`, das Archiv und seine `.sha256`; die Version steht nur in `plugin.json`, das Release trägt sie als Tag.
 
 ## Fremder Code
 

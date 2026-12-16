@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -219,6 +220,100 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  group('Mitteilungen von moocp', () {
+    // Mitteilungen haben keine Antwort: Der Test wartet auf das Eintreffen
+    // beim Server, nie auf eine Zeit.
+    Future<
+      ({
+        TestVerbindung verbindung,
+        List<String> profile,
+        StreamController<String> eingang,
+      })
+    >
+    aufbauen(Completer<void> ende) async {
+      final profile = <String>[];
+      final eingang = StreamController<String>.broadcast();
+      final server = PluginServer(
+        kurzname: 'elektro',
+        name: 'test',
+        version: '1',
+        schluessel: testSchluessel,
+        werkzeuge: const [],
+        beiEnde: () {
+          if (!ende.isCompleted) ende.complete();
+        },
+        beiProfilEnde: (profil) {
+          profile.add(profil);
+          eingang.add(profil);
+        },
+      );
+      await server.start();
+      addTearDown(server.stop);
+      final verbindung = await TestVerbindung.verbinden(server.port);
+      addTearDown(verbindung.schliessen);
+      addTearDown(eingang.close);
+      return (verbindung: verbindung, profile: profile, eingang: eingang);
+    }
+
+    test('ende erreicht beiEnde', () async {
+      final ende = Completer<void>();
+      final lauf = await aufbauen(ende);
+      await lauf.verbindung.benachrichtigen(PluginServer.methodeEnde);
+      await ende.future.timeout(const Duration(seconds: 5));
+    });
+
+    test(
+      'abgemeldet, ausgeschaltet und entfernt erreichen beiProfilEnde',
+      () async {
+        final lauf = await aufbauen(Completer<void>());
+        final gesehen = lauf.eingang.stream.take(3).toList();
+        for (final zustand in ['abgemeldet', 'ausgeschaltet', 'entfernt']) {
+          await lauf.verbindung.benachrichtigen(PluginServer.methodeProfil, {
+            'profil': 'p-$zustand',
+            'zustand': zustand,
+          });
+        }
+        expect(await gesehen.timeout(const Duration(seconds: 5)), [
+          'p-abgemeldet',
+          'p-ausgeschaltet',
+          'p-entfernt',
+        ]);
+      },
+    );
+
+    test(
+      'angemeldet, unbekannte Zustände und fehlende Angaben zählen nicht',
+      () async {
+        final lauf = await aufbauen(Completer<void>());
+        final erstes = lauf.eingang.stream.first;
+        final ungueltig = <Map<String, dynamic>>[
+          {'profil': 'a', 'zustand': 'angemeldet'},
+          {'profil': 'b', 'zustand': 'unbekannt'},
+          {'zustand': 'abgemeldet'},
+          {'profil': '', 'zustand': 'abgemeldet'},
+          {'profil': 7, 'zustand': 'abgemeldet'},
+          {'profil': 'c'},
+          {'profil': 'd', 'zustand': 1},
+        ];
+        for (final params in ungueltig) {
+          await lauf.verbindung.benachrichtigen(
+            PluginServer.methodeProfil,
+            params,
+          );
+        }
+        await lauf.verbindung.benachrichtigen(PluginServer.methodeProfil);
+        // Die Mitteilungen kommen der Reihe nach an: Ist die gültige da, waren
+        // die davor schon verarbeitet.
+        await lauf.verbindung.benachrichtigen(PluginServer.methodeProfil, {
+          'profil': 'ok',
+          'zustand': 'entfernt',
+        });
+        await erstes.timeout(const Duration(seconds: 5));
+        expect(lauf.profile, ['ok']);
+      },
+    );
   });
 
   group('Aufruf', () {

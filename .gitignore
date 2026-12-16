@@ -6,3 +6,6 @@
 /build/
 # Der gebaute Installer (create_installer.bat)
 /installer/*.exe
+# Archiv und Prüfsumme für den moocp-Katalog (erstelle_archiv.ps1)
+/installer/*.zip
+/installer/*.zip.sha256

@@ -89,6 +89,14 @@ final class LogikEditorAbgebrochen extends LogikEditorLage {
   const LogikEditorAbgebrochen();
 }
 
+/// moocp hat den Editor beendet (Instanzprofil abgemeldet, Plugin dort
+/// ausgeschaltet oder moocp endet), ohne dass die Lehrkraft „Fertig“ oder
+/// „Abbrechen“ gedrückt hat; der Stand der Lehrkraft ist nicht angekommen. Gilt
+/// für beide Modi.
+final class LogikEditorGeschlossen extends LogikEditorLage {
+  const LogikEditorGeschlossen();
+}
+
 /// Der Editor für Logikaufgaben im Browser: der Erstellmodus unter
 /// `web/logik/editor/`. Entwurf und Stand sind JSON-Objekte im Aufbau der
 /// Entwurfsdatei des Editors (`entwurf: true`, Titel, Aufgabentext, Ein- und
@@ -132,10 +140,12 @@ final class LogikEditor {
   ///
   /// Was der Editor nicht bearbeitet, übernimmt [aufgabeAusStand] aus [quelle].
   /// [ausgangsstand] ist die bestehende Logikaufgabe, die [quelle] wiedergibt
-  /// (`null` bei einem Entwurf oder leerem Editor).
+  /// (`null` bei einem Entwurf oder leerem Editor). [profil] ist das
+  /// Instanzprofil des Aufrufs.
   Future<void> oeffne({
     Map<String, Object?>? quelle,
     Logikaufgabe? ausgangsstand,
+    String? profil,
   }) {
     _bewertung = false;
     _quelle = quelle ?? const {};
@@ -143,6 +153,7 @@ final class LogikEditor {
     return _dienst.oeffne(
       seite: seite,
       entwurf: quelle,
+      profil: profil,
       // „Fertig“ mit einer Aufgabe, die sich nicht lesen lässt, lehnt der
       // Server ab: Die Seite zeigt der Lehrkraft die Meldung und bleibt offen,
       // statt dass die KI später einen Stand bekommt, mit dem sie nichts tun
@@ -163,14 +174,19 @@ final class LogikEditor {
   /// geprüft, mit Musterlösung und Anforderungen) und kehrt zurück, sobald der
   /// Browser gestartet ist. Die Seite rechnet die Probelösungen selbst; die
   /// Gegenproben mit `punkte` in [aufgabe] sind die Lösungen mit Urteil von
-  /// früher. Ein offener Editor endet dabei ohne Stand.
-  Future<void> oeffneBewertungPruefen(Map<String, Object?> aufgabe) {
+  /// früher. Ein offener Editor endet dabei ohne Stand. [profil] ist das
+  /// Instanzprofil des Aufrufs.
+  Future<void> oeffneBewertungPruefen(
+    Map<String, Object?> aufgabe, {
+    String? profil,
+  }) {
     _bewertung = true;
     _quelle = const {};
     _ausgangsstand = null;
     return _dienst.oeffne(
       seite: bewertungSeite,
       entwurf: aufgabe,
+      profil: profil,
       pruefeStand: (stand) {
         try {
           BewertungPruefenErgebnis.ausJson(stand);
@@ -181,6 +197,13 @@ final class LogikEditor {
       },
     );
   }
+
+  /// moocp hat das Instanzprofil [profil] abgemeldet: Ein Editor aus diesem
+  /// Profil endet ohne Stand.
+  Future<void> profilEndet(String profil) => _dienst.beendeProfil(profil);
+
+  /// moocp endet: Ein offener Editor endet ohne Stand.
+  Future<void> appEndet() => _dienst.beendeAlle();
 
   /// Der Stand des Editors; siehe [LogikEditorLage].
   LogikEditorLage lies() {
@@ -215,6 +238,8 @@ final class LogikEditor {
         );
       case EditorAbbruchSeite():
         return const LogikEditorAbgebrochen();
+      case EditorGeschlossen():
+        return const LogikEditorGeschlossen();
     }
   }
 
@@ -244,6 +269,8 @@ final class LogikEditor {
         );
       case EditorAbbruchSeite():
         return const LogikEditorAbgebrochen();
+      case EditorGeschlossen():
+        return const LogikEditorGeschlossen();
     }
   }
 

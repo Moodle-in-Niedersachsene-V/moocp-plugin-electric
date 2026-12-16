@@ -38,6 +38,14 @@ final class EditorAbbruchSeite extends EditorErgebnis {
   const EditorAbbruchSeite();
 }
 
+/// moocp hat den Editor beendet, ohne dass die Lehrkraft „Fertig“ oder
+/// „Abbrechen“ gedrückt hat: Das Instanzprofil, aus dem er geöffnet wurde, ist
+/// abgemeldet oder das Plugin dort ausgeschaltet, oder moocp endet. Ein Stand ist
+/// nicht bei der KI angekommen.
+final class EditorGeschlossen extends EditorErgebnis {
+  const EditorGeschlossen();
+}
+
 /// Wie `EditorDienst.aendere` ausging.
 sealed class EditorAenderung {
   const EditorAenderung();
@@ -72,6 +80,12 @@ final class EditorAenderungNichtBestaetigt extends EditorAenderung {
 /// Es ist kein Editor offen.
 final class EditorAenderungKeinEditor extends EditorAenderung {
   const EditorAenderungKeinEditor();
+}
+
+/// moocp hat den Editor beendet ([EditorGeschlossen]); die Änderung ging nicht
+/// mehr an die Seite.
+final class EditorAenderungGeschlossen extends EditorAenderung {
+  const EditorAenderungGeschlossen();
 }
 
 /// Die Lehrkraft hat „Fertig“ ([fertig]) oder „Abbrechen“ gedrückt.

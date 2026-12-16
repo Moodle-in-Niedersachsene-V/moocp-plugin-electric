@@ -56,7 +56,7 @@ final class TestVerbindung {
         protocol: McpProtocol.legacy,
         capabilities: ClientCapabilities(
           experimental: {
-            'moocp': {'schnittstelle': 1, 'adresse': adresse},
+            'moocp': {'schnittstelle': 2, 'adresse': adresse},
           },
         ),
       ),
@@ -90,6 +90,15 @@ final class TestVerbindung {
     ),
     CallToolResult.fromJson,
     RequestOptions(timeout: const Duration(seconds: 10)),
+  );
+
+  /// Schickt die Mitteilung [methode] an das Plugin, wie moocp es mit `ende`
+  /// und `profil` tut.
+  Future<void> benachrichtigen(
+    String methode, [
+    Map<String, dynamic>? params,
+  ]) => _client.notification(
+    JsonRpcNotification(method: methode, params: params),
   );
 
   Future<void> schliessen() => _schliessen(_client, _transport);

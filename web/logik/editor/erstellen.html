@@ -175,12 +175,13 @@
             const status = antwort.ok ? await antwort.json() : { zustand: 'beendet' };
             fehlgeschlagen = 0;
             if (status.zustand === 'ersetzt') sitzungEnde('Dieser Editor ist beendet: Die KI hat einen neuen Editor geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+            else if (status.zustand === 'geschlossen') sitzungEnde('Dieser Editor ist beendet: Das Plugin hat ihn beendet oder läuft nicht mehr (etwa weil moocp endet oder das Instanzprofil abgemeldet wurde). Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
             else if (status.zustand === 'fertig' || status.zustand === 'abgebrochen') sitzungEnde('Dieser Editor ist beendet: „Fertig“ oder „Abbrechen“ wurde schon gedrückt. Das Fenster lässt sich schließen.');
             else if (status.zustand !== 'offen') sitzungEnde('Dieser Editor ist beendet: Die KI hat ihn beendet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
             else if (status.aenderung && status.aenderung.id !== behandelteId) await behandleAenderung(status.aenderung);
           } catch (f) {
             fehlgeschlagen += 1;
-            if (fehlgeschlagen >= 2) sitzungEnde('Dieser Editor ist beendet: Das Plugin läuft nicht mehr. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
+            if (fehlgeschlagen >= 2) sitzungEnde('Dieser Editor ist beendet: Das Plugin hat ihn beendet oder läuft nicht mehr (etwa weil moocp endet oder das Instanzprofil abgemeldet wurde). Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
           } finally {
             laeuft = false;
           }
@@ -191,11 +192,11 @@
         let entwurf = null;
         try {
           const antwort = await fetch(api('entwurf'));
-          if (antwort.status === 410) { zeigeEnde('Dieser Editor ist beendet', 'Die KI hat ihn beendet oder einen neuen geöffnet. Das Fenster lässt sich schließen.'); return; }
+          if (antwort.status === 410) { zeigeEnde('Dieser Editor ist beendet', 'Die KI hat ihn beendet oder einen neuen geöffnet, oder moocp hat ihn geschlossen. Das Fenster lässt sich schließen.'); return; }
           if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
           entwurf = await antwort.json();
         } catch (f) {
-          zeigeEnde('Der Editor ist nicht erreichbar', 'Das Plugin läuft nicht mehr oder hat den Editor beendet. Das Fenster lässt sich schließen; die KI kann einen neuen Editor öffnen.');
+          zeigeEnde('Der Editor ist nicht erreichbar', 'Das Plugin hat den Editor beendet oder läuft nicht mehr (etwa weil moocp endet oder das Instanzprofil abgemeldet wurde). Das Fenster lässt sich schließen; die KI kann einen neuen Editor öffnen.');
           return;
         }
         entwurf = entwurf && typeof entwurf === 'object' ? entwurf : null;

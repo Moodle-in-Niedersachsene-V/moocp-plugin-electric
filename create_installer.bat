@@ -1,8 +1,10 @@
 @echo off
 rem Baut den Installer des Plugins moocp-plugin-electric: erst den Plugin-Ordner mit
-rem bauen.ps1, dann NSIS. Ergebnis: installer\<kurzname>_setup_<Version>.exe,
-rem hier installer\elektro_setup_0.1.0.exe. Kurzname, Version und Programm
-rem kommen aus plugin.json; die Version steht nur dort.
+rem bauen.ps1, dann NSIS, dann mit erstelle_archiv.ps1 das Archiv, aus dem
+rem moocp installiert und aktualisiert. Ergebnis: installer\<kurzname>_setup_<Version>.exe,
+rem hier installer\elektro_setup_0.1.0.exe, und dazu
+rem installer\<kurzname>_windows_<arch>_<Version>.zip mit .zip.sha256.
+rem Kurzname, Version und Programm kommen aus plugin.json; die Version steht nur dort.
 rem
 rem Voraussetzungen: das Dart-SDK (dart im Suchpfad, eigenständig oder aus
 rem dem Flutter-SDK), NSIS 3 (makensis im Suchpfad oder unter
@@ -50,7 +52,7 @@ if "%PROGRAMM%"=="" (
 )
 
 echo.
-echo [1/2] Plugin %KURZNAME% %VERSION% bauen
+echo [1/3] Plugin %KURZNAME% %VERSION% bauen
 rem Der Bauordner wird ganz neu angelegt: bauen.ps1 lässt in einem
 rem bestehenden Ordner stehen, was es nicht selbst hinlegt, und der Installer
 rem packt alles, was darin liegt.
@@ -63,7 +65,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bauen.ps1 -Ziel "build\%KURZ
 if errorlevel 1 goto fehler
 
 echo.
-echo [2/2] Installer bauen
+echo [2/3] Installer bauen
 "%MAKENSIS%" /V2 /DKURZNAME=%KURZNAME% /DVERSION=%VERSION% /DPROGRAMM=%PROGRAMM% installer\plugin.nsi
 if errorlevel 1 goto fehler
 
@@ -71,6 +73,11 @@ if not exist "installer\%KURZNAME%_setup_%VERSION%.exe" (
   echo Der Installer fehlt: installer\%KURZNAME%_setup_%VERSION%.exe
   goto fehler
 )
+echo.
+echo [3/3] Archiv packen
+powershell -NoProfile -ExecutionPolicy Bypass -File erstelle_archiv.ps1 -Plugin "build\%KURZNAME%" -Ausgabe installer
+if errorlevel 1 goto fehler
+
 echo.
 echo Fertig: installer\%KURZNAME%_setup_%VERSION%.exe
 chcp %ALTE_CODEPAGE% >nul
