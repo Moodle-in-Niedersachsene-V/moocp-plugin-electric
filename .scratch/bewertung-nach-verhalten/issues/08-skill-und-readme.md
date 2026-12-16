@@ -1,6 +1,6 @@
 # 08 Skill und README: Punkte nach Verhalten, Einzelfehler, Nachbewerten
 
-Status: ready-for-agent
+Status: done
 Blocked by: 04, 05, 06, 07
 
 Abschnitt 7 der [Spec](../spec.md); dort steht je Datei, was sich ändert. Der Skill ist die Arbeitsanweisung der KI und bleibt deutsch. Schreib für eine KI, die den Skill zum ersten Mal liest und die alte Regel nie kannte: nur der neue Stand, kein „nicht mehr“, kein Rückblick.
@@ -38,3 +38,13 @@ Abschnitt 7 der [Spec](../spec.md); dort steht je Datei, was sich ändert. Der S
 - `rg -i "betrifft|zählt trotzdem|vermutete|Gesamtbegrenzung" skills/ README.md` findet nichts.
 - Lies den Skill einmal als KI ohne Vorwissen von Anfang bis Ende: Zu jeder Abweichung aus dem Modus „Bewertung prüfen“ ist klar, was als Nächstes zu tun ist, und an keiner Stelle verspricht der Skill der Lehrkraft Punkte, die die Bewertung nicht gibt.
 - `CHANGELOG.md`: eine Zeile. Formatter, Analyzer, Tests grün.
+
+## Comments
+
+Umgesetzt wie im Auftrag: `anforderungen.md` (Abschnitt „Ein einzelner Fehler“, Satz zu Mindestpunkten und Abzug, letzter Absatz von „setzt_voraus“ entfällt), `SKILL.md` (Beratung, Entscheidung 6, Schritt 3, Schritt 4 mit den zwei getrennten Fällen, Satz zu älteren Fragen unter „Eine Logikaufgabe ändern“, „Eine Lösung bewerten“ mit `Einzelfehler:` und `abgabe: true`), `einsatzort.md` (Nachbewerten unter „Prüfung“, `betrifft` und der Abschnitt zur offenen Auswertung entfallen), README (Leisten „bitte kurz warten“ entfernt, Erproben mit Einzelfehler und `abgabe`), CHANGELOG (eine Zeile).
+
+- Der Satz zu älteren Fragen steht nur einmal, unter „Eine Logikaufgabe ändern“, mit Verweis auf „Wenn eine Logikaufgabe nicht mehr geht“, Schritt 2. Der `rg` der Akzeptanz findet deshalb genau diese Zeile (wegen „Zählt trotzdem“, den der Auftrag verlangt); sonst nichts.
+- Bildschirmfotos: `bilder.ps1` neu ausgeführt; `editor-simulation.png`, `editor-pruefen.png` und `editor-erstellen.png` sind bytegleich zu vorher (sie zeigen die alte Rückmeldung nicht), `editor-bewertung.png` ist das aus Ticket 06.
+- CHANGELOG „Unveröffentlicht“ gelesen: keine Zeile widerspricht dem Stand.
+- Das Soll über den Punkten behandelt der Skill im Fall „Das Schema kann es nicht ausdrücken“ wie in Abschnitt 7 der Spec und wie der Hinweis in `elektro_logik_editor_lesen` („siehe Skill“).
+- `dart format`, `dart analyze` ohne Befunde; `dart test` (mit Maxima) 512 Tests grün.

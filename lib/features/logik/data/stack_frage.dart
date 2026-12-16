@@ -311,7 +311,7 @@ class StackFrageErzeuger {
                 schluessel: schluessel,
               )
               .auswertung,
-          mitKorrektur: berichte[i].korrektur != null,
+          einzelfehler: berichte[i].korrektur != null,
         ),
       // Eine Auswertung, die nicht zur abgegebenen Schaltung gehört, zählt nicht.
       _testfall(
@@ -330,7 +330,7 @@ class StackFrageErzeuger {
               schluessel: schluessel,
             )
             .auswertung,
-        mitKorrektur: false,
+        einzelfehler: false,
       ),
     ];
 
@@ -367,14 +367,14 @@ class StackFrageErzeuger {
     int hoechst,
     String antwort,
     String auswertung, {
-    required bool mitKorrektur,
+    required bool einzelfehler,
   }) {
     final anteil = erreicht / hoechst;
     final voll = anteil == 1;
     return StackTestfall(
       beschreibung:
           '${f.name}: $erreicht von $hoechst Punkten'
-          '${mitKorrektur ? ' (mit vermuteter Korrektur)' : ''}',
+          '${einzelfehler ? ' (Einzelfehler)' : ''}',
       eingaben: {'ans1': antwort, 'ans2': '"{}"', 'ans3': '"$auswertung"'},
       punkte: (anteil * 10000).round() / 10000,
       abzug: voll ? 0 : 0.1,

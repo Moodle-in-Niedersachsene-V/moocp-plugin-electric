@@ -23,8 +23,16 @@ import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/steinmuehle_pruefbeispiel.dart';
+
 const _beispiel = 'test/logik/beispiele/muehle-band';
 const _marke = 'Logikaufgabe (JSON):\n';
+
+Map<String, Object?> _pruefbeispiel() => {
+  ...pruefbeispielAufgabe,
+  'musterloesung': pruefbeispielMuster,
+  'ausgangsstellung': {'bloecke': <Object?>[]},
+};
 
 String _datei(String pfad) => File(pfad).readAsStringSync();
 
@@ -109,8 +117,10 @@ class _Seite implements BrowserOeffner {
         let l = BP.ausGegenproben(__A).map(BP.ausGespeicherter);
         l = BP.fuehreZusammen(LogoPruef.probeloesungen(__A), l).loesungen;
         for (const x of l) {
+          // Wie der Editor: Der Bericht (mit der Korrektur) kommt für jede Lösung.
+          const b = LogoPruef.bericht(__A, x.schaltung, undefined, undefined, true);
+          x.korrektur = BP.korrekturAus(b);
           if (x.punkte === null) {
-            const b = LogoPruef.bericht(__A, x.schaltung, undefined, undefined, true);
             x.punkte = b.punkte; x.hoechst = b.hoechstpunkte; x.angerechnet = BP.angerechnetAus(b);
           }
           BP.urteilNachBewertung(x);
@@ -328,7 +338,7 @@ void main() {
         for (var x of l) {
           if (x.punkte === null) {
             var b = LogoPruef.bericht(neu, x.schaltung, undefined, undefined, true);
-            x.punkte = b.punkte; x.hoechst = b.hoechstpunkte; x.angerechnet = BP.angerechnetAus(b);
+            x.punkte = b.punkte; x.hoechst = b.hoechstpunkte; x.angerechnet = BP.angerechnetAus(b); x.korrektur = BP.korrekturAus(b);
           }
           BP.urteilNachBewertung(x);
         }
@@ -419,7 +429,7 @@ void main() {
         var proben = LogoPruef.probeloesungen(A);
         for (var x of gespeichert) {
           var b = LogoPruef.bericht(A, x.schaltung, undefined, undefined, true);
-          x.punkte = b.punkte; x.hoechst = b.hoechstpunkte; x.angerechnet = BP.angerechnetAus(b);
+          x.punkte = b.punkte; x.hoechst = b.hoechstpunkte; x.angerechnet = BP.angerechnetAus(b); x.korrektur = BP.korrekturAus(b);
           BP.urteilNachBewertung(x);
         }
         return zusammen(BP.fuehreZusammen(proben, gespeichert).loesungen);
@@ -475,6 +485,82 @@ void main() {
       expect(r, [
         ['richtig_negiert', 'passt'],
       ]);
+    });
+  });
+
+  group('Erklärung unter dem Urteil', () {
+    // Das Prüfbeispiel der Spec: Die Probelösungen werden wie im Editor
+    // bewertet (mit Suche nach dem Einzelfehler); der Text unter dem Urteil
+    // (`BP.erklaerung`) und der Kasten rechts (`rueckmeldungAnzeige`) kommen
+    // aus demselben Bericht.
+    late List<Map<String, Object?>> zeilen;
+
+    setUpAll(() {
+      final r = engine.auswerten(
+        '(function(){ var BP = LogoBewertungPruefen;'
+        ' var A = ${jsonEncode(_pruefbeispiel())};'
+        ' var l = BP.fuehreZusammen(LogoPruef.probeloesungen(A), []).loesungen;'
+        ' return JSON.stringify(l.map(function(x){'
+        '   var b = LogoPruef.bericht(A, x.schaltung, undefined, undefined, true);'
+        '   x.punkte = b.punkte; x.hoechst = b.hoechstpunkte; x.korrektur = BP.korrekturAus(b);'
+        '   var neu = Object.assign({}, x, { punkte: null });'
+        '   return { beschreibung: x.beschreibung, punkte: x.punkte, hoechst: x.hoechst,'
+        '     korrektur: x.korrektur, erklaerung: BP.erklaerung(x), ohnePunkte: BP.erklaerung(neu),'
+        '     kasten: LogoEditor._modell.rueckmeldungAnzeige(b).korrektur };'
+        ' })); })()',
+      );
+      expect(r.istFehler, isFalse, reason: r.text);
+      zeilen = [for (final z in jsonDecode(r.text) as List) (z as Map).cast()];
+    });
+
+    test('Einzelfehler und Teillösungen kommen beide vor', () {
+      expect(
+        zeilen.any((z) => z['korrektur'] != null),
+        isTrue,
+        reason: jsonEncode([
+          for (final z in zeilen)
+            [z['beschreibung'], z['punkte'], z['korrektur']],
+        ]),
+      );
+      expect(zeilen.any((z) => z['korrektur'] == null), isTrue);
+    });
+
+    test('der Text steht bei jeder Lösung mit Korrektur und nur dort', () {
+      for (final z in zeilen) {
+        if (z['korrektur'] != null) {
+          expect(
+            z['erklaerung'],
+            startsWith('Diese Lösung hat genau einen Fehler. '),
+            reason: '${z['beschreibung']}',
+          );
+          expect(
+            z['erklaerung'],
+            endsWith('kannst Teilpunkte selbst eintragen.'),
+          );
+        } else {
+          expect(z['erklaerung'], '', reason: '${z['beschreibung']}');
+        }
+      }
+    });
+
+    test('der Kasten „Nur ein Fehler“ rechts steht genau dann, wenn der Text '
+        'darunter steht', () {
+      for (final z in zeilen) {
+        expect(
+          z['kasten'] != null,
+          z['erklaerung'] != '',
+          reason: '${z['beschreibung']}',
+        );
+        if (z['kasten'] != null) {
+          expect((z['kasten']! as Map)['text'], z['korrektur']);
+        }
+      }
+    });
+
+    test('ohne Punkte (Bewertung läuft oder fehlt) steht nichts da', () {
+      for (final z in zeilen) {
+        expect(z['ohnePunkte'], '', reason: '${z['beschreibung']}');
+      }
     });
   });
 
@@ -727,11 +813,78 @@ void main() {
       ]);
     });
 
+    // Die Lehrkraft will bei jeder Lösung mit Einzelfehler einen Punkt mehr,
+    // bei den übrigen passen die Punkte.
+    const einzelfehlerMehr = '''
+      for (const l of offene) l.urteil = l.korrektur
+        ? { art: 'abweichung', soll: l.punkte + 1, grund: 'nur ein kleiner Fehler' }
+        : { art: 'passt' };
+    ''';
+
+    test('abweichende Lösung mit Einzelfehler: die Antwort nennt ihn und '
+        'sagt, dass das Schema das Soll nicht erfüllen kann', () async {
+      seite.urteile = einzelfehlerMehr;
+      final a = await durchlaufen(_pruefbeispiel());
+      final zeilen = a.text
+          .split('\n')
+          .where((z) => z.contains('Einzelfehler: '))
+          .toList();
+      expect(zeilen, isNotEmpty, reason: a.text);
+      for (final z in zeilen) {
+        expect(
+          z,
+          matches(
+            RegExp(
+              r'^  Einzelfehler: .+[^.]\. Liegt das Soll über den Punkten, '
+              r'kann das Schema es nicht erfüllen \(siehe Skill\)\.$',
+            ),
+          ),
+        );
+      }
+      final abweichende = RegExp(
+        r'^- Probelösung',
+        multiLine: true,
+      ).allMatches(a.text).length;
+      expect(zeilen, hasLength(abweichende));
+    });
+
+    test('abweichende Lösung ohne Einzelfehler: keine Zeile dazu', () async {
+      seite.urteile = abweichend;
+      final a = await durchlaufen(_aufgabe());
+      expect(a.text, contains('Bei 1 von 5 Lösungen'));
+      expect(a.text, isNot(contains('Einzelfehler')));
+    });
+
     test('Abbrechen liefert keine Urteile', () async {
       seite.urteile = null;
       final a = await durchlaufen(_aufgabe());
       expect(a.text, contains('Abbrechen'));
       expect(a.text, isNot(contains(_marke)));
+    });
+
+    test('das Ergebnis der Seite trägt die Korrektur, wenn es sie gibt', () {
+      Map<String, Object?> lsg(Map<String, Object?> mehr) => {
+        'art': 'probe',
+        'beschreibung': 'Q2 fehlt',
+        'punkte': 3,
+        'hoechstpunkte': 12,
+        'soll': 3,
+        'urteil': 'passt',
+        'angerechnet': <String>[],
+        ...mehr,
+      };
+      final e = BewertungPruefenErgebnis.ausJson({
+        'aufgabe': _aufgabe(),
+        'loesungen': [
+          lsg({'korrektur': 'Am Eingang R von B1 fehlt eine Negation.'}),
+          lsg({}),
+        ],
+      });
+      expect(
+        e.loesungen.first.korrektur,
+        'Am Eingang R von B1 fehlt eine Negation.',
+      );
+      expect(e.loesungen.last.korrektur, isNull);
     });
 
     test('das Ergebnis der Seite wird gelesen', () {

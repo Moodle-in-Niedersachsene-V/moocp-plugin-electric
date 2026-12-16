@@ -24,6 +24,10 @@ class BeurteilteLoesung {
   /// Die Ids der Anforderungen mit Punkten, die angerechnet wurden.
   final List<String> angerechnet;
 
+  /// Der Text der Korrektur („Nur ein Fehler“), wenn die Lösung genau einen
+  /// Fehler hat; sonst `null`.
+  final String? korrektur;
+
   const BeurteilteLoesung({
     required this.eigene,
     required this.beschreibung,
@@ -32,6 +36,7 @@ class BeurteilteLoesung {
     required this.soll,
     required this.grund,
     required this.angerechnet,
+    this.korrektur,
   });
 
   /// Die Lehrkraft will andere Punkte, als die Bewertung gibt.
@@ -49,6 +54,7 @@ class BeurteilteLoesung {
     soll: j.ganzzahl('soll'),
     grund: j.textOderNull('grund') ?? '',
     angerechnet: j.texte('angerechnet'),
+    korrektur: j.textOderNull('korrektur'),
   );
 }
 
@@ -77,7 +83,7 @@ class BewertungPruefenErgebnis {
 
   /// Liest den Stand, den die Seite mit „Fertig“ sendet:
   /// `{aufgabe, loesungen: [{art, beschreibung, punkte, hoechstpunkte, soll,
-  /// grund, angerechnet}]}`. Wirft [LogikFormatFehler].
+  /// grund, angerechnet, korrektur?}]}`. Wirft [LogikFormatFehler].
   factory BewertungPruefenErgebnis.ausJson(Object? stand) {
     final j = JsonObjekt.von(stand, 'Ergebnis');
     final aufgabe = j.objektOderNull('aufgabe', Logikaufgabe.ausJson);

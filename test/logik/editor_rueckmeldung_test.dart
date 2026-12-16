@@ -1,5 +1,5 @@
-// Was die Rückmeldungsleiste des Editors zu einem Bericht mit vermuteter
-// Korrektur zeigt, geprüft an `rueckmeldungAnzeige` (ohne Oberfläche in
+// Was die Rückmeldungsleiste des Editors zu einem Bericht mit einem
+// Einzelfehler zeigt, geprüft an `rueckmeldungAnzeige` (ohne Oberfläche in
 // QuickJS). Kein Maxima nötig.
 import 'dart:convert';
 
@@ -37,21 +37,33 @@ void main() {
     return (jsonDecode(r.text) as Map).cast();
   }
 
-  test('die vermutete Korrektur steht in der Anzeige', () {
-    final a = anzeige();
-    final k = a['korrektur'] as Map;
-    expect(k['text'], 'Am Eingang R von B1 fehlt vermutlich eine Negation.');
-    expect(k['gewinn'], 1);
-    expect(k['zaehlt_text'], ['S3 schaltet M ein.']);
+  test('der Kasten „Nur ein Fehler“ hat die drei Texte', () {
+    final k = anzeige()['korrektur'] as Map;
+    expect(k['titel'], 'Nur ein Fehler');
+    expect(k['text'], 'Am Eingang R von B1 fehlt eine Negation.');
+    expect(
+      k['erklaerung'],
+      'Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. '
+      'Die Punkte zeigen, was sie ohne die Änderung leistet.',
+    );
   });
 
-  test('Zeilen, die nur dank der Korrektur zählen, sind gekennzeichnet', () {
+  test('ohne Einzelfehler gibt es keinen Kasten', () {
+    final r = engine.auswerten(
+      '(function(){ var b = LogoPruef.bericht(${jsonEncode(korrekturAufgabe)}, ${jsonEncode(korrekturMuster)});'
+      ' return JSON.stringify(LogoEditor._modell.rueckmeldungAnzeige(b).korrektur); })()',
+    );
+    expect(r.text, 'null');
+  });
+
+  test('die Punkte der Zeilen sind die nach Verhalten', () {
     final zeilen = (anzeige()['zeilen'] as List).cast<Map>();
     final nachId = {for (final z in zeilen) (z['r'] as Map)['id']: z};
-    expect(nachId['ein']!['durchKorrektur'], isTrue);
-    expect(nachId['ein']!['art'], 'falsch');
-    expect(nachId['haelt']!['durchKorrektur'], isFalse);
-    expect(nachId['aus']!['durchKorrektur'], isFalse);
+    for (final id in ['ein', 'haelt', 'aus']) {
+      expect(nachId[id]!['art'], 'falsch', reason: id);
+      expect((nachId[id]!['r'] as Map)['erreicht'], 0, reason: id);
+    }
+    expect(jsonEncode(zeilen), isNot(contains('trotzdem')));
   });
 
   test('ohne Texte der Anforderungen zeigt die Zeile die Id', () {

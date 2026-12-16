@@ -33,9 +33,8 @@ class Anforderungsergebnis {
   final String? grund;
   final String? grundId;
 
-  /// Nicht erfüllt, aber mit Punkten angerechnet, weil die vermutete
-  /// Korrektur ([Bericht.korrektur]) den Fehler dieser Anforderung erklärt.
-  final bool durchKorrektur;
+  /// Name für Berichte: der Text, ohne Text (oder leer) die Id.
+  String get name => (text == null || text!.isEmpty) ? id : text!;
 
   const Anforderungsergebnis({
     required this.id,
@@ -50,7 +49,6 @@ class Anforderungsergebnis {
     this.nichtAngerechnet = false,
     this.grund,
     this.grundId,
-    this.durchKorrektur = false,
   });
 
   factory Anforderungsergebnis.ausJson(JsonObjekt j) => Anforderungsergebnis(
@@ -71,7 +69,6 @@ class Anforderungsergebnis {
     nichtAngerechnet: j.wahrheitswertOderNull('nicht_angerechnet') ?? false,
     grund: j.textOderNull('grund'),
     grundId: j.textOderNull('grund_id'),
-    durchKorrektur: j.wahrheitswertOderNull('durch_korrektur') ?? false,
   );
 
   /// Reihenfolge der Schlüssel wie im Bericht des Baukastens.
@@ -88,62 +85,39 @@ class Anforderungsergebnis {
     if (nichtAngerechnet) 'nicht_angerechnet': true,
     'grund': ?grund,
     'grund_id': ?grundId,
-    if (durchKorrektur) 'durch_korrektur': true,
   };
 }
 
-/// Die vermutete Ein-Schritt-Korrektur, mit der ein Bericht gerechnet hat:
-/// Ein einzelner Fehler in der Schaltung kippt mehrere Anforderungen, und die
-/// nicht vom Fehler betroffenen zählen trotzdem.
+/// Die Korrektur eines Einzelfehlers: die Ein-Schritt-Änderung, nach der die
+/// Schaltung die volle Punktzahl erreicht. Der Bericht nennt sie; die Punkte
+/// ändert sie nie.
 class Korrektur {
   /// Die Korrektur in der Sprache der Lernenden („Am Eingang R von B002 fehlt
-  /// vermutlich eine Negation.“).
+  /// eine Negation.“).
   final String text;
 
-  /// `[art, baustein, pin, wert]`, wie ihn der Maxima-Kern als Hinweis liest.
+  /// `[art, baustein, pin, wert]`, wie `alleHinweise` im JS-Kern ihn bildet.
   final List<int> hinweis;
 
   /// Id des Bausteins, an dem die Korrektur ansetzt.
   final String baustein;
 
-  /// Eingänge (Namen), die vom Fehler betroffen sind.
-  final List<String> ort;
-
-  /// Anforderungen mit Punkten, die nur dank der Korrektur zählen (Ids und Texte).
-  final List<String> zaehlt;
-  final List<String> zaehltText;
-
-  /// Punkte, die die Korrektur bringt.
-  final int gewinn;
-
   const Korrektur({
     required this.text,
     required this.hinweis,
     required this.baustein,
-    required this.ort,
-    required this.zaehlt,
-    required this.zaehltText,
-    required this.gewinn,
   });
 
   factory Korrektur.ausJson(JsonObjekt j) => Korrektur(
     text: j.text('text'),
     hinweis: j.ganzzahlen('hinweis'),
     baustein: j.text('baustein'),
-    ort: j.texte('ort'),
-    zaehlt: j.texte('zaehlt'),
-    zaehltText: j.texte('zaehlt_text'),
-    gewinn: j.ganzzahl('gewinn'),
   );
 
   Map<String, Object?> alsJson() => {
     'text': text,
     'hinweis': hinweis,
     'baustein': baustein,
-    'ort': ort,
-    'zaehlt': zaehlt,
-    'zaehlt_text': zaehltText,
-    'gewinn': gewinn,
   };
 }
 
@@ -161,7 +135,7 @@ class Bericht {
   final int ms;
   final List<Anforderungsergebnis> ergebnisse;
 
-  /// Die vermutete Korrektur, wenn sie Punkte bringt, sonst `null`.
+  /// Die Korrektur des Einzelfehlers, wenn die Lösung einen hat, sonst `null`.
   final Korrektur? korrektur;
 
   const Bericht({

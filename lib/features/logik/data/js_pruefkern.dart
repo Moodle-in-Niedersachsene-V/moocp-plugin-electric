@@ -49,10 +49,15 @@ class JsPruefkern implements Pruefkern {
   }
 
   @override
-  List<Bericht> bewerte(Logikaufgabe aufgabe, List<Schaltung> schaltungen) {
+  List<Bericht> bewerte(
+    Logikaufgabe aufgabe,
+    List<Schaltung> schaltungen, {
+    bool abgabe = false,
+  }) {
     final antwort = _rufe('bewerte', [
       aufgabe.alsJson(),
       [for (final s in schaltungen) s.alsJson()],
+      abgabe,
     ]);
     if (antwort is! List) {
       throw const PruefkernFehler('Der Prüfkern lieferte keine Berichte.');

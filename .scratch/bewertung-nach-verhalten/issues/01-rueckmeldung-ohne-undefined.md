@@ -1,6 +1,6 @@
 # 01 Rückmeldung nennt „undefined“, wenn eine Anforderung keinen Text hat
 
-Status: ready-for-agent
+Status: done
 Blocked by: –
 
 Unabhängig von der [Spec](../spec.md); steht hier vorn, weil Ticket 02 dieselbe Funktion umbaut.
@@ -21,3 +21,7 @@ Nachstellen: die Aufgabe aus dem Prüfbeispiel der Spec (Anforderungen ohne `tex
 - Test: Aufgabe mit Anforderungen ohne `text`; der Bericht einer Schaltung mit fehlender Voraussetzung nennt in `grund` die Id, und `berichtText` nennt in jeder Zeile die Id. Nirgends „undefined“ oder ein leerer Name.
 - Test mit Text: unverändert.
 - CHANGELOG: eine Zeile. Formatter, Analyzer, Tests grün.
+
+## Comments
+
+Umgesetzt: Hilfsfunktion `anfName` (Text, sonst Id) in `logo-pruef.js` für `grund` (beide Zweige), `zaehlt_text` und `rueckmeldungsText`; `Anforderungsergebnis.name` in `bericht.dart` für `berichtText`; `logik_werkzeuge.dart` behandelt auch leeren Text. Tests in `test/logik/pruefkern_test.dart` (ohne Text, leerer Text, mit Text). `editor.js` nutzt bereits `r.text || r.id`, keine Änderung nötig. `dart format`, `dart analyze` und `dart test test/logik/pruefkern_test.dart` grün; Gesamtlauf siehe Bericht.

@@ -11,23 +11,20 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/kern_zugriff.dart';
-import '../support/korrektur_beispiel.dart';
 import '../support/maxima.dart';
+import '../support/steinmuehle_pruefbeispiel.dart';
 
 const _kennung = 4711;
 const _unbestaetigt =
     'Die Auswertung deiner Lösung konnte nicht bestätigt werden. '
     'Deine Lehrkraft sieht sie sich an.';
-const _offen =
-    'Deine Lösung konnte in der verfügbaren Zeit nicht vollständig '
-    'ausgewertet werden. Deine Lehrkraft bewertet sie nach.';
 
 void main() {
   late KernZugriff kern;
 
   setUpAll(() async {
     kern = await KernZugriff.laden();
-    kern.ladeAufgabe('ticket', korrekturAufgabe);
+    kern.ladeAufgabe('ticket', pruefbeispielAufgabe);
   });
   tearDownAll(() => kern.freigeben());
 
@@ -44,7 +41,7 @@ void main() {
       // jsonEncode einer Zeichenkette ist auch ein Maxima-Zeichenkettenliteral
       // (die Texte enthalten keinen Rückstrich und keine Anführungszeichen).
       zeilen.add(
-        'lk_r: lk_abnahme(98765, ${f.kennung}, 4, ${jsonEncode(f.ans1)}, '
+        'lk_r: lk_abnahme(98765, ${f.kennung}, 25, ${jsonEncode(f.ans1)}, '
         '${f.ans3 is String ? jsonEncode(f.ans3) : f.ans3})\$',
       );
       zeilen.add('printf(true, "LKABN ~d ~d~%", $i, lk_r[1])\$');
@@ -72,19 +69,26 @@ void main() {
   test(
     'Maxima nimmt die Auswertung des Editors an und weist alles andere ab',
     () async {
-      final fehler = kern.auswerten('ticket', korrekturFehler);
-      final muster = kern.auswerten('ticket', korrekturMuster);
-      final offen = kern.auswerten('ticket', korrekturFehler, budgetMs: 0);
+      // Die Korrektur dieser Lösung steht weit hinten in der Suche: Mit
+      // budgetMs 0 läuft sie in Stücken, und zuerst steht die Auswertung ohne
+      // die Zeile „Nur ein Fehler“ im Feld.
+      final fehler = kern.auswerten('ticket', pruefbeispielFehler);
+      final muster = kern.auswerten('ticket', pruefbeispielMuster);
+      final stuecke = kern.auswerten(
+        'ticket',
+        pruefbeispielFehler,
+        budgetMs: 0,
+      );
       final a1Fehler = jsonDecode(fehler.single[0] as String);
       final a3Fehler = fehler.single[1] as String;
       final a1Muster = jsonDecode(muster.single[0] as String);
       final a3Muster = muster.single[1] as String;
       final teile = a3Fehler.split(';');
       String mit(int i, String neu) => (teile.toList()..[i] = neu).join(';');
-      final textFehler = teile.sublist(3).join(';');
+      final textFehler = teile.sublist(2).join(';');
       expect(
         textFehler,
-        contains('Negation'),
+        contains('Eingang 2 von B003'),
         reason: 'Umlaute und Text prüfen',
       );
 
@@ -95,7 +99,7 @@ void main() {
           name: 'mehr Punkte',
           kennung: _kennung,
           ans1: a1Fehler,
-          ans3: mit(0, '4'),
+          ans3: mit(0, '25'),
         ),
         (
           name: 'anderer Text',
@@ -116,42 +120,36 @@ void main() {
           ans3: a3Fehler,
         ),
         (
-          name: 'Suche offen',
+          name: 'Suche läuft noch',
           kennung: _kennung,
           ans1: a1Fehler,
-          ans3: offen.first[1],
-        ),
-        (
-          name: 'Vermerk offen entfernt',
-          kennung: _kennung,
-          ans1: a1Fehler,
-          ans3: ((offen.first[1] as String).split(';')..[2] = '0').join(';'),
+          ans3: stuecke.first[1],
         ),
         (
           name: 'Suche fertig',
           kennung: _kennung,
           ans1: a1Fehler,
-          ans3: offen.last[1],
+          ans3: stuecke.last[1],
         ),
         (name: 'leer', kennung: _kennung, ans1: a1Fehler, ans3: ''),
-        (name: 'kein Hash', kennung: _kennung, ans1: a1Fehler, ans3: '2;;0;'),
+        (name: 'kein Hash', kennung: _kennung, ans1: a1Fehler, ans3: '23;;'),
         (
           name: 'zu wenige Teile',
           kennung: _kennung,
           ans1: a1Fehler,
-          ans3: '2;5',
+          ans3: '23;5',
         ),
         (
           name: 'keine Ziffern',
           kennung: _kennung,
           ans1: a1Fehler,
-          ans3: 'kill(all);1;0;',
+          ans3: 'kill(all);1;',
         ),
         (
           name: 'Punkte zu groß',
           kennung: _kennung,
           ans1: a1Fehler,
-          ans3: '99;1;0;',
+          ans3: '99;1;',
         ),
         (
           name: 'keine Zeichenkette',
@@ -169,16 +167,17 @@ void main() {
         for (final (i, f) in faelle.indexed) f.name: r[i],
       };
       final e = nach();
-      expect(e['Fehlerfall'], (punkte: 2, text: textFehler));
-      expect(e['Muster'], (punkte: 4, text: ''));
-      expect(e['Suche fertig'], (punkte: 2, text: textFehler));
-      expect(e['Suche offen'], (punkte: 0, text: _offen));
+      expect(e['Fehlerfall'], (punkte: 23, text: textFehler));
+      expect(e['Muster'], (punkte: 25, text: ''));
+      expect(e['Suche fertig'], (punkte: 23, text: textFehler));
+      expect(e['Suche läuft noch']!.punkte, 23);
+      expect(e['Suche läuft noch']!.text, isNot(contains('Nur ein Fehler')));
+      expect(e['Suche läuft noch']!.text, isNot(_unbestaetigt));
       for (final name in [
         'mehr Punkte',
         'anderer Text',
         'andere Schaltung',
         'andere Frage',
-        'Vermerk offen entfernt',
         'leer',
         'kein Hash',
         'zu wenige Teile',

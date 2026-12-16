@@ -1,5 +1,5 @@
 {
-  "beschreibung": "Wie richtig_negiert, aber am UND vor dem Rücksetzen fehlt die Negation des Ausgangs: Ein Öffner im Ruhezustand setzt das Flipflop dauernd zurück, die Mühle läuft nie an. Ein einzelner Fehler im Weg von S3 und S0 kippt viele Anforderungen; die Korrektursuche rechnet mit einer vermuteten Korrektur (8 Punkte, vermutet wird die fehlende Negation am Ausgang von B001).",
+  "beschreibung": "Wie richtig_negiert, aber am UND vor dem Rücksetzen fehlt die Negation des Ausgangs: Ein Öffner im Ruhezustand setzt das Flipflop dauernd zurück, die Mühle läuft nie an. Ein einzelner Fehler im Weg von S3 und S0 kippt viele Anforderungen; die Punkte zählen nur das Verhalten (7 Punkte), die Rückmeldung nennt die fehlende Negation am Ausgang von B001 als Einzelfehler.",
   "bloecke": [
     { "id": "B001", "typ": "AND", "ein": ["I3", "I4"] },
     { "id": "B002", "typ": "RS",  "ein": ["I1", "B001"] },
@@ -9,5 +9,5 @@
     { "id": "Q1",   "typ": "Q",   "ein": ["B002"] },
     { "id": "Q2",   "typ": "Q",   "ein": ["B005"] }
   ],
-  "erwartet": { "punkte": 8, "verletzt": ["muehle_ein", "muehle_haelt", "aus", "notaus"] }
+  "erwartet": { "punkte": 7, "verletzt": ["muehle_ein", "muehle_haelt", "aus", "notaus"] }
 }

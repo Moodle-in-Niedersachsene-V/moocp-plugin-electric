@@ -1,6 +1,6 @@
 # 07 `elektro_logik_bewerten` bewertet auch eine Abgabe von Lernenden
 
-Status: ready-for-agent
+Status: done
 Blocked by: 02
 
 Abschnitt 8 der [Spec](../spec.md). Teilpunkte für einen Einzelfehler vergibt die Lehrkraft ([ADR 0009](../../../docs/adr/0009-punkte-nur-nach-verhalten.md)). Dafür muss sich jede Schaltung, die Lernende abgeben können, mit demselben Ergebnis wie in der STACK-Frage bewerten lassen, auch außerhalb des Editors. Heute weist das Werkzeug eine Schaltung mit Ein- oder Ausgängen ab, die die Aufgabe nicht hat, obwohl die Frage sie bewertet.
@@ -29,3 +29,7 @@ Abschnitt 8 der [Spec](../spec.md). Teilpunkte für einen Einzelfehler vergibt d
 
 - Formatter, Analyzer, Tests grün.
 - `docs/requirements.md` bleibt wahr: Das Plugin liest keine Abgaben und keine Versuche.
+
+## Comments
+
+Umgesetzt wie im Auftrag. `abgabe` geht als benannter Parameter durch `Bewertung.bewerte`, `Pruefkern.bewerte`, `JsPruefkern` und `kern_klebstoff.dart` (dort `fremde`) bis `LogoPruef.bericht`; alle anderen Aufrufer bleiben bei `false`. `Schaltung.ausJson` liest nur bekannte Felder, `x`, `y` und `einstellungen` waren schon unkritisch, der Test mit Positionen, Eingangsbausteinen und `einstellungen` belegt das. Tests in `test/logik/werkzeuge_test.dart` (Gruppe „Abgabe von Lernenden“): ohne `abgabe` Fehler, mit `abgabe` dieselben Punkte wie `bewerteListe` der Frage, Editorstand, Einzelfehler-Zeile. Doku: `docs/design.md` (Tabelle, ein Satz), CHANGELOG. Skill und README: Ticket 08.

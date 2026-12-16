@@ -100,8 +100,10 @@ class KernZugriff {
   Object? bewerteListe(String schluessel, Object? antwort, {int? grenze}) =>
       rufe('T.bewerteListe', [schluessel, antwort, grenze]);
 
-  /// Die beste Ein-Schritt-Korrektur der Antwort [antwort] (`[bl, aus]`), oder
-  /// `null`; mit [ohneAbkuerzung] ohne die ergebnisneutralen Abkürzungen.
+  /// Die Korrektur des Einzelfehlers der Antwort [antwort] (`[bl, aus]`): die
+  /// erste Ein-Schritt-Änderung, nach der die Schaltung nicht schwingt und die
+  /// volle Punktzahl erreicht, oder `null`; mit [ohneAbkuerzung] ohne die
+  /// ergebnisneutralen Abkürzungen.
   List<int>? suche(
     String schluessel,
     Object? antwort, {
@@ -111,10 +113,29 @@ class KernZugriff {
     return h == null ? null : [for (final x in h as List) x as int];
   }
 
+  /// Alle Ein-Schritt-Änderungen (Hinweise) der Antwort [antwort] in der festen
+  /// Reihenfolge der Suche, auch die unzulässigen.
+  List<List<int>> hinweise(String schluessel, Object? antwort) => [
+    for (final h in rufe('T.hinweise', [schluessel, antwort]) as List)
+      [for (final x in h as List) x as int],
+  ];
+
+  /// Die Antwort mit der Änderung [hinweis], oder `null`, wenn sie dort nicht
+  /// zulässig ist.
+  List<Object?>? anwenden(
+    String schluessel,
+    Object? antwort,
+    List<int> hinweis,
+  ) => rufe('T.anwenden', [schluessel, antwort, hinweis]) as List<Object?>?;
+
+  /// Die Höchstpunktzahl der Aufgabe.
+  int hoechstpunkte(String schluessel) =>
+      rufe('T.hoechstpunkte', [schluessel]) as int;
+
   /// Wie der Editor in der STACK-Frage: [schaltung] ändern, der Auswerter
   /// schreibt Zwischenergebnisse. Mit [budgetMs] 0 läuft die Suche in Stücken,
   /// die hier sofort der Reihe nach ablaufen. Liefert alle Schreibvorgänge
-  /// `[antwortText, auswertung, offen]` in der Reihenfolge.
+  /// `[antwortText, auswertung]` in der Reihenfolge.
   List<List<Object?>> auswerten(
     String schluessel,
     Map<String, Object?> schaltung, {
@@ -142,13 +163,16 @@ class KernZugriff {
     bool fremde = false,
   }) => (rufe('T.bericht', [schluessel, schaltung, fremde]) as Map).cast();
 
-  /// Bericht aus dem Ergebnis eines anderen Kerns (`LogoPruef.berichtAus`).
+  /// Bericht aus dem Ergebnis eines anderen Kerns (`LogoPruef.berichtAus`),
+  /// mit der Korrektur [hinweis], wenn es eine gibt.
   Map<String, Object?> berichtAus(
     String schluessel,
     int netz,
     Object? ergebnis,
-    int ms,
-  ) => (rufe('T.berichtAus', [schluessel, netz, ergebnis, ms]) as Map).cast();
+    int ms, {
+    List<int>? hinweis,
+  }) => (rufe('T.berichtAus', [schluessel, netz, ergebnis, ms, hinweis]) as Map)
+      .cast();
 
   /// Masken aller möglichen Einschaltzustände der Aufgabe.
   List<int> startMasken(String schluessel) => [
@@ -252,7 +276,7 @@ var T = (function () {
     const schreibe = [];
     const warteschlange = [];
     const a = LogoPruef.auswerter(g.a, 4711, 98765, { budgetMs: 0, stueckMs: 0, warte: (f) => warteschlange.push(f) });
-    const cb = (antwort, text, offen) => schreibe.push([antwort, text, offen]);
+    const cb = (antwort, text) => schreibe.push([antwort, text]);
     a.aendere(s1, cb);
     a.aendere(s2, cb);
     while (warteschlange.length) warteschlange.shift()();
@@ -264,7 +288,7 @@ var T = (function () {
     const schreibe = [];
     const warteschlange = [];
     const a = LogoPruef.auswerter(g.a, kennung, geheim, { budgetMs: budget, stueckMs: 0, warte: (f) => warteschlange.push(f) });
-    a.aendere(schaltung, (antwort, text, offen) => schreibe.push([antwort, text, offen]));
+    a.aendere(schaltung, (antwort, text) => schreibe.push([antwort, text]));
     while (warteschlange.length) warteschlange.shift()();
     return schreibe;
   }
@@ -272,7 +296,13 @@ var T = (function () {
     const g = eigene(key);
     return LogoPruef.bericht(g.a, schaltung, g.daten, undefined, fremde);
   };
-  const berichtAus = (key, id, ergebnis, ms) => LogoPruef.berichtAus(eigene(key).a, netze[id], ergebnis, ms);
+  const berichtAus = (key, id, ergebnis, ms, hinweis) => LogoPruef.berichtAus(eigene(key).a, netze[id], ergebnis, ms, hinweis);
+  const hinweise = (key, antwort) => [...LogoPruef.intern.alleHinweise(eigene(key).daten.art.length, antwort[0])];
+  function anwenden(key, antwort, h) {
+    const k = LogoPruef.intern.anwende(eigene(key).daten.art.length, antwort[0], h);
+    return k === null ? null : [k.bl, antwort[1]];
+  }
+  const hoechstpunkte = (key) => LogoPruef.intern.hoechstpunkte(eigene(key).daten);
   const startMasken = (key) => LogoSim.startMasken(eigene(key).a.eingaenge);
   const arten = (key) => eigene(key).a.eingaenge.map((e) => LogoSim.ARTEN[e.art]);
 
@@ -330,7 +360,7 @@ var T = (function () {
   }
 
   return {
-    aufgabe, netz, antwortNetz, antwortListe, bewerteListe, grenze, suche, auswerten, verwerfen, bericht, berichtAus,
+    aufgabe, netz, antwortNetz, antwortListe, bewerteListe, grenze, suche, hinweise, anwenden, hoechstpunkte, auswerten, verwerfen, bericht, berichtAus,
     startMasken, arten, folge, spiele, bedienfolge,
   };
 })();

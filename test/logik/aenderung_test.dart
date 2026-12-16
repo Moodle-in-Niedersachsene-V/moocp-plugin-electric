@@ -114,7 +114,7 @@ void main() {
       final ids = (a as EinUndAusgaengeGeaendert).betroffeneAnforderungen
           .map((x) => x.id)
           .toList();
-      // S3 steht in betrifft oder im Ausdruck.
+      // S3 steht im Ausdruck.
       expect(ids, contains('aus'));
       expect(ids, contains('muehle_ein'));
       expect(ids, contains('muehle_haelt'));

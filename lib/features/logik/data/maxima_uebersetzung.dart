@@ -75,25 +75,8 @@ class MaximaUebersetzung {
             'is(${ausdruckZuMaxima(links)}))',
       _ => 'false',
     };
-    final betrifft = {
-      for (final name in a.betrifft)
-        _eingangsnummer(aufgabe, name) ??
-            (throw LogikFormatFehler(
-              'Anforderung ${a.id}: betrifft nennt „$name“, das ist kein '
-              'Eingang der Aufgabe.',
-            )),
-    }.toList()..sort();
     return '[$typ, lambda([betV, ausV, betN, ausN], is($bedingung)), '
-        '${a.punkte}, [${voraus.join(', ')}], [${betrifft.join(', ')}], '
-        '$eintritt]';
-  }
-
-  /// Nummer (ab 1) des Eingangs mit dieser Id oder diesem Namen, sonst `null`.
-  static int? _eingangsnummer(Logikaufgabe aufgabe, String name) {
-    for (final (i, e) in aufgabe.eingaenge.indexed) {
-      if (e.id == name || e.name == name) return i + 1;
-    }
-    return null;
+        '${a.punkte}, [${voraus.join(', ')}], $eintritt]';
   }
 
   /// Maxima-Bedingung über `betV`, `ausV`, `betN`, `ausN` (Eingänge als
@@ -127,15 +110,10 @@ class MaximaUebersetzung {
   }
 
   /// Maxima-Ausdruck `[bl, aus]` für das zweite Argument von `lk_bewerte`
-  /// (dasselbe schreibt der Editor), mit [hinweis] als drittem Eintrag: die
-  /// vermutete Ein-Schritt-Korrektur. Wirft [LogikFormatFehler] bei ungültiger
+  /// (dasselbe schreibt der Editor). Wirft [LogikFormatFehler] bei ungültiger
   /// Schaltung.
-  String antwortZuMaxima(
-    Logikaufgabe aufgabe,
-    Schaltung schaltung, {
-    List<int>? hinweis,
-  }) {
+  String antwortZuMaxima(Logikaufgabe aufgabe, Schaltung schaltung) {
     final antwort = _kern.antwortliste(aufgabe, schaltung);
-    return jsonEncode([antwort.bloecke, antwort.ausgaenge, ?hinweis]);
+    return jsonEncode([antwort.bloecke, antwort.ausgaenge]);
   }
 }

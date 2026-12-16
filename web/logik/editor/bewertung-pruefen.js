@@ -194,6 +194,7 @@
         urteil: l.urteil.art,
         grund: l.urteil.art === 'abweichung' ? l.urteil.grund || '' : '',
         angerechnet: l.angerechnet || [],
+        ...(l.korrektur ? { korrektur: l.korrektur } : {}),
       })),
     };
   }
@@ -204,7 +205,16 @@
     return bericht.ergebnisse.filter((r) => r.punkte > 0 && r.erreicht > 0).map((r) => r.id);
   }
 
+  /** Aus dem Bericht einer Bewertung: der Text der Korrektur („Nur ein Fehler“) oder null. */
+  const korrekturAus = (bericht) => (bericht && bericht.gueltig && bericht.korrektur ? bericht.korrektur.text : null);
+
+  const ERKLAERUNG_EINZELFEHLER = 'Diese Lösung hat genau einen Fehler. Die Punkte zeigen, was die Schaltung damit noch leistet, nicht wie nah sie an der Musterlösung ist. Mehr Punkte kann die Bewertung dafür nicht geben. In einer Prüfung siehst du den Fehler beim Nachbewerten und kannst Teilpunkte selbst eintragen.';
+
+  /** Der feste Text unter dem Urteil: nur bei einer bewerteten Lösung mit Korrektur, sonst leer. */
+  const erklaerung = (l) => (l && l.punkte !== null && l.korrektur ? ERKLAERUNG_EINZELFEHLER : '');
+
   return {
+    korrekturAus, erklaerung,
     aufbau, gegenprobenName, liesGegenprobe, ausGegenproben, ausGespeicherter, ausProbe, eigene, fuehreZusammen,
     urteilNachBewertung, urteilGilt, soll, offene, urteilText, ergebnis, angerechnetAus, punkteWort,
   };

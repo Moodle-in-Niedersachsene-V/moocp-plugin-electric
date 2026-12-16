@@ -13,9 +13,13 @@ class Bewertung {
 
   Bewertung(this._kern);
 
-  /// Ein Bericht je Schaltung.
-  List<Bericht> bewerte(Logikaufgabe aufgabe, List<Schaltung> schaltungen) =>
-      _kern.bewerte(aufgabe, schaltungen);
+  /// Ein Bericht je Schaltung. Mit [abgabe] sind fremde Ein- und Ausgänge
+  /// erlaubt, siehe [Pruefkern.bewerte].
+  List<Bericht> bewerte(
+    Logikaufgabe aufgabe,
+    List<Schaltung> schaltungen, {
+    bool abgabe = false,
+  }) => _kern.bewerte(aufgabe, schaltungen, abgabe: abgabe);
 
   /// Statische Prüfung der Aufgabe, dann leere Abgabe (muss 0 Punkte bekommen),
   /// unveränderte Ausgangsstellung (0 Punkte) und Musterlösung (volle Punkte).
@@ -172,24 +176,6 @@ class Bewertung {
 
   static String _punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
 
-  /// Hinweise zur Aufgabe, die keine Fehler sind: Anforderungen ohne
-  /// `betrifft` zählen nie über eine vermutete Korrektur (ein einzelner Fehler
-  /// in der Schaltung kostet dann alle Punkte, die an ihm hängen).
-  List<String> hinweise(Logikaufgabe aufgabe) {
-    final ohne = [
-      for (final a in aufgabe.anforderungen)
-        if (a.betrifft.isEmpty && a.punkte > 0) a.id,
-    ];
-    if (ohne.isEmpty) return const [];
-    return [
-      'Anforderungen ohne „betrifft“: ${ohne.join(', ')}. Sie zählen nie über '
-          'eine vermutete Korrektur: Ein einzelner Fehler in der Schaltung, '
-          'etwa eine fehlende Negation, kostet dann alle Punkte, die an ihm '
-          'hängen. „betrifft“ nennt die Eingänge, deren Wirkung die '
-          'Anforderung prüft (siehe references/anforderungen.md des Skills).',
-    ];
-  }
-
   static String _ids(Iterable<Anforderungsergebnis> ergebnisse) =>
       ergebnisse.map((r) => r.id).join(', ');
 }
@@ -206,9 +192,8 @@ String berichtText(Bericht b, {String kern = 'JS'}) {
   final korrektur = b.korrektur;
   if (korrektur != null) {
     zeilen.add(
-      '  Vermutlich ein einzelner Fehler: ${korrektur.text} '
-      'Deshalb zählen trotzdem (+${korrektur.gewinn} Punkte): '
-      '${korrektur.zaehltText.map((t) => '„$t“').join(', ')}.',
+      '  Einzelfehler: ${korrektur.text} '
+      'Mit dieser einen Änderung erreicht die Schaltung die volle Punktzahl.',
     );
   }
   for (final (k, r) in b.ergebnisse.indexed) {
@@ -218,12 +203,8 @@ String berichtText(Bericht b, {String kern = 'JS'}) {
     if (k == 0 && r.erfuellt) continue;
     if (k > 0 && b.schwingt) break;
     final zeichen = !r.erfuellt ? '✗' : (r.nichtAngerechnet ? '○' : '✓');
-    final zusatz = r.nichtAngerechnet
-        ? ' – nicht angerechnet: ${r.grund}'
-        : r.durchKorrektur
-        ? ' – zählt trotzdem (vermutete Korrektur)'
-        : '';
-    zeilen.add('  $zeichen ${r.text ?? ''} (${r.erreicht}/${r.punkte})$zusatz');
+    final zusatz = r.nichtAngerechnet ? ' – nicht angerechnet: ${r.grund}' : '';
+    zeilen.add('  $zeichen ${r.name} (${r.erreicht}/${r.punkte})$zusatz');
     final gegenbeispiel = r.gegenbeispiel;
     if (gegenbeispiel != null) {
       for (final (i, s) in gegenbeispiel.indexed) {

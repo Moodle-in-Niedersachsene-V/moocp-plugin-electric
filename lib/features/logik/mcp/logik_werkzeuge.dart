@@ -29,8 +29,7 @@ const _aufgabeBeschreibung =
     'Plugins sie zurückgegeben hat (nichts weglassen, auch Positionen x und y '
     'der Bausteine nicht). Aufbau: titel, aufgabentext, eingaenge[{id, name, '
     'art, text}], ausgaenge[{id, name, text, anlaufschutz?}], '
-    'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, betrifft?, '
-    'text?}], '
+    'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, text?}], '
     'anzeige{feedback, musterloesung, export, zwischenablage}, '
     'ausgangsstellung{bloecke}, musterloesung{bloecke}, gegenproben[{name, '
     'schaltung}].';
@@ -467,7 +466,7 @@ final class LogikWerkzeuge {
           for (final g in aufgabe.gegenproben)
             if (g.punkte == null) g.alsJson(),
         ];
-      final (meldungen, _) = await _pruefeAufgabe(
+      final meldungen = await _pruefeAufgabe(
         Logikaufgabe.ausJson(JsonObjekt.von(ohneUrteile, 'aufgabe')),
       );
       if (meldungen.isNotEmpty) {
@@ -532,9 +531,7 @@ final class LogikWerkzeuge {
     ),
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = _aufgabe(aufruf);
-      // Hinweise sind keine Fehler: Die Aufgabe lässt sich trotzdem einspielen.
-      final (meldungen, hinweise) = await _pruefeAufgabe(aufgabe);
-      final hinweisZeilen = [for (final h in hinweise) 'Hinweis: $h'];
+      final meldungen = await _pruefeAufgabe(aufgabe);
       if (meldungen.isEmpty) {
         final hoechst = aufgabe.anforderungen.fold(0, (s, a) => s + a.punkte);
         return Antwort.text(
@@ -542,7 +539,6 @@ final class LogikWerkzeuge {
             'Die Logikaufgabe „${aufgabe.titel ?? ''}“ ist in Ordnung '
                 '($hoechst Punkte). Als Nächstes: elektro_logik_frage für einen '
                 'Test oder elektro_logik_element für eine Seite.',
-            ...hinweisZeilen,
           ].join('\n'),
         );
       }
@@ -553,7 +549,6 @@ final class LogikWerkzeuge {
           for (final m in meldungen) '- $m',
           'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
               'erneut.',
-          ...hinweisZeilen,
         ].join('\n'),
       );
     }),
@@ -566,9 +561,11 @@ final class LogikWerkzeuge {
         'Bewertet eine Schaltung gegen die Anforderungen einer Logikaufgabe, '
         'etwa eine Lösung zum Erproben oder einen gesammelten Schülerfehler. '
         'Antwort: Punkte und je Anforderung erfüllt oder nicht, bei einer '
-        'verletzten mit kürzestem Gegenbeispiel (Eingänge, Ablauf in Worten). '
-        'Eine Schaltung, die nicht zur Aufgabe passt, wird mit dem Grund '
-        'gemeldet. Ändert nichts und liest nichts aus Moodle.',
+        'verletzten mit kürzestem Gegenbeispiel (Eingänge, Ablauf in Worten), '
+        'dazu ein Einzelfehler, wenn die Schaltung nach einer einzigen '
+        'Änderung die volle Punktzahl erreicht. Eine Schaltung, die nicht '
+        'zur Aufgabe passt, wird mit dem Grund gemeldet. Ändert nichts und '
+        'liest nichts aus Moodle.',
     wirkung: Wirkung.lesend,
     eingabe: JsonSchema.object(
       properties: {
@@ -582,6 +579,14 @@ final class LogikWerkzeuge {
               'neg_aus?}]}; typ ist AND, NAND, OR, NOR, XOR, NOT, RS, Q oder I.',
           additionalProperties: true,
         ),
+        'abgabe': JsonSchema.boolean(
+          defaultValue: false,
+          description:
+              '`true`, wenn die Schaltung die Lösung einer oder eines '
+              'Lernenden ist: Ein- und Ausgänge, die die Aufgabe nicht hat, '
+              'sind dann erlaubt und werden wie in der Testfrage bewertet. '
+              'Ohne den Parameter ist so eine Schaltung ein Fehler.',
+        ),
       },
       required: ['aufgabe', 'schaltung'],
     ),
@@ -590,8 +595,12 @@ final class LogikWerkzeuge {
       final schaltung = Schaltung.ausJson(
         JsonObjekt.von(aufruf.argumente['schaltung'], 'schaltung'),
       );
+      final abgabe = aufruf.argumente['abgabe'] == true;
       final bericht = await _mitKern(
-        (kern) => Bewertung(kern).bewerte(aufgabe, [schaltung]).single,
+        (kern) =>
+            Bewertung(kern)
+                .bewerte(aufgabe, [schaltung], abgabe: abgabe)
+                .single,
       );
       return Antwort.text(berichtText(bericht));
     }),
@@ -856,12 +865,9 @@ final class LogikWerkzeuge {
     });
   }
 
-  /// Prüft [aufgabe] wie `elektro_logik_pruefen`: Meldungen und Hinweise.
-  Future<(List<String>, List<String>)> _pruefeAufgabe(Logikaufgabe aufgabe) =>
-      _mitKern((kern) {
-        final bewertung = Bewertung(kern);
-        return (bewertung.pruefeAufgabe(aufgabe), bewertung.hinweise(aufgabe));
-      });
+  /// Prüft [aufgabe] wie `elektro_logik_pruefen` und gibt die Meldungen.
+  Future<List<String>> _pruefeAufgabe(Logikaufgabe aufgabe) =>
+      _mitKern((kern) => Bewertung(kern).pruefeAufgabe(aufgabe));
 
   /// Die Antwort von `elektro_logik_editor_lesen`, solange der Modus „Bewertung
   /// prüfen“ offen ist.
@@ -917,7 +923,7 @@ final class LogikWerkzeuge {
         for (final g in aufgabe.gegenproben)
           if (!ohneAbweichung.contains(g)) g.alsJson(),
       ];
-    final (meldungen, hinweise) = await _pruefeAufgabe(
+    final meldungen = await _pruefeAufgabe(
       Logikaufgabe.ausJson(JsonObjekt.von(geprueft, 'aufgabe')),
     );
     const kopf =
@@ -941,7 +947,6 @@ final class LogikWerkzeuge {
                     'stehen als Gegenproben mit Soll-Punkten in der '
                     'Logikaufgabe; die Prüfung ist in Ordnung.',
           'Die Anforderungen sind unverändert und gelten weiter.',
-          for (final h in hinweise) 'Hinweis: $h',
           'Als Nächstes, nach Zustimmung der Lehrkraft (siehe Skill): '
               'elektro_logik_frage oder elektro_logik_element ohne „aufgabe“ '
               '(die Urteile gehen nur so als Testfälle mit; bei einer neuen '
@@ -950,7 +955,10 @@ final class LogikWerkzeuge {
       );
     }
 
-    final namen = {for (final a in aufgabe.anforderungen) a.id: a.text ?? a.id};
+    final namen = {
+      for (final a in aufgabe.anforderungen)
+        a.id: (a.text == null || a.text!.isEmpty) ? a.id : a.text!,
+    };
     String punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
     String zeile(BeurteilteLoesung l) {
       final angerechnet = l.angerechnet.isEmpty
@@ -960,8 +968,13 @@ final class LogikWerkzeuge {
           'bekommt ${punkte(l.punkte)} von ${l.hoechstpunkte}, die Lehrkraft '
           'will ${punkte(l.soll)}';
       final grund = l.grund.isEmpty ? '' : ' Begründung: ${l.grund}';
+      final fehler = l.korrektur?.replaceFirst(RegExp(r'\.$'), '');
+      final einzelfehler = fehler == null
+          ? ''
+          : '\n  Einzelfehler: $fehler. Liegt das Soll über den Punkten, '
+                'kann das Schema es nicht erfüllen (siehe Skill).';
       return '- ${l.eigene ? 'Eigene Lösung' : 'Probelösung'} '
-          '„${l.beschreibung}“: $urteil ($angerechnet).$grund';
+          '„${l.beschreibung}“: $urteil ($angerechnet).$grund$einzelfehler';
     }
 
     return Antwort.text(
@@ -980,7 +993,6 @@ final class LogikWerkzeuge {
               '${meldungen.length == 1 ? 'Punkt' : 'Punkte'}:',
           for (final m in meldungen) '- $m',
         ],
-        for (final h in hinweise) 'Hinweis: $h',
         'Besprich jede Abweichung mit der Lehrkraft: Nenne die Lösung, die '
             'angerechneten Anforderungen und die Soll-Punkte und frag, was '
             'gemeint ist (etwa: „Bei ‚…‘ wolltest du 1 statt 7 Punkte. Soll '
@@ -1015,7 +1027,7 @@ final class LogikWerkzeuge {
     // Der Vergleich der Musterlösungen lohnt erst, wenn die Prüfung nichts
     // meldet: Sonst muss die KI ohnehin eingreifen. Mit anderen Ein- oder
     // Ausgängen gibt es nichts zu vergleichen.
-    final (meldungen, hinweise, vergleich) = await _mitKern((kern) {
+    final (meldungen, vergleich) = await _mitKern((kern) {
       final bewertung = Bewertung(kern);
       final meldungen = bewertung.pruefeAufgabe(aufgabe);
       final alt = ausgangsstand.musterloesung;
@@ -1030,9 +1042,8 @@ final class LogikWerkzeuge {
                   )
                 : kern.vergleiche(aufgabe, alt, neu)
           : null;
-      return (meldungen, bewertung.hinweise(aufgabe), vergleich);
+      return (meldungen, vergleich);
     });
-    final hinweisZeilen = [for (final h in hinweise) 'Hinweis: $h'];
     const kopf = 'Die Lehrkraft hat den Editor mit „Fertig“ geschlossen.';
     final anforderungen = aufgabe.anforderungen.length;
 
@@ -1072,7 +1083,6 @@ final class LogikWerkzeuge {
                 'elektro_logik_bewerten gegen die Anforderungen.'
           else
             'Die Gegenproben sind unverändert und gelten weiter.',
-          ...hinweisZeilen,
           'Als Nächstes, nach Zustimmung der Lehrkraft (siehe Skill): '
               'elektro_logik_frage oder elektro_logik_element ohne „aufgabe“'
               ' (bei einer Frage aus der XML und einem Element aus '
@@ -1120,7 +1130,6 @@ final class LogikWerkzeuge {
         if (aenderung.gegenprobenGeaendert)
           'Die Gegenproben sind geändert: Bewerte sie neu mit '
               'elektro_logik_bewerten.',
-        ...hinweisZeilen,
         'Passe die Anforderungen an, prüfe mit elektro_logik_pruefen und gib '
             'die Logikaufgabe dann als „aufgabe“ an elektro_logik_frage oder '
             'elektro_logik_element.',

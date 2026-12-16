@@ -120,6 +120,62 @@ void main() {
     });
   }
 
+  group('Anforderung ohne Text wird in der Rückmeldung mit der Id genannt', () {
+    Logikaufgabe aufgabeMit({String? textA}) => Logikaufgabe.ausJsonText(
+      jsonEncode({
+        'eingaenge': [
+          {'id': 'I1', 'name': 'S1', 'art': 'schalter'},
+        ],
+        'ausgaenge': [
+          {'id': 'Q1', 'name': 'M1'},
+        ],
+        'anforderungen': [
+          {
+            'id': 'a',
+            'art': 'erreichbar',
+            'ausdruck': 'M1',
+            'punkte': 1,
+            'text': ?textA,
+          },
+          {
+            'id': 'b',
+            'art': 'immer',
+            'ausdruck': 'S1 oder nicht S1',
+            'punkte': 1,
+            'setzt_voraus': ['a'],
+          },
+        ],
+      }),
+    );
+
+    test('ohne Text nennen Grund und Zeilen die Id', () {
+      final bericht = bewertung.bewerte(aufgabeMit(), [Schaltung.leer]).single;
+      final b = bericht.ergebnisse[2];
+      expect(b.nichtAngerechnet, isTrue);
+      expect(b.grund, '„a“ ist nicht erfüllt.');
+      final text = berichtText(bericht);
+      expect(text, isNot(contains('undefined')));
+      expect(text, contains('✗ a (0/1)'));
+      expect(text, contains('○ b (0/1) – nicht angerechnet: „a“ ist nicht'));
+    });
+
+    test('leerer Text zählt wie fehlender Text', () {
+      final bericht = bewertung.bewerte(aufgabeMit(textA: ''), [
+        Schaltung.leer,
+      ]).single;
+      expect(bericht.ergebnisse[2].grund, '„a“ ist nicht erfüllt.');
+      expect(berichtText(bericht), contains('✗ a (0/1)'));
+    });
+
+    test('mit Text bleibt der Text', () {
+      final bericht = bewertung.bewerte(aufgabeMit(textA: 'Mühle läuft'), [
+        Schaltung.leer,
+      ]).single;
+      expect(bericht.ergebnisse[2].grund, '„Mühle läuft“ ist nicht erfüllt.');
+      expect(berichtText(bericht), contains('✗ Mühle läuft (0/1)'));
+    });
+  });
+
   group('Fehlerfälle', () {
     test('ungültiges JSON der Aufgabe gibt LogikFormatFehler', () {
       expect(

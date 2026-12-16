@@ -1,7 +1,8 @@
 /// Die Aufgabe aus Ticket 19: S3 schaltet M ein, der Öffner S4 schaltet aus.
 /// Fehlt am R-Eingang des Flipflops die Negation für den Öffner, läuft M nur
-/// an, solange S4 gedrückt ist: Das Einschalten (betrifft S3) ist richtig,
-/// Halten und Ausschalten (betreffen S4) sind es nicht.
+/// an, solange S4 gedrückt ist: Das Einschalten (S3) ist richtig, Halten und
+/// Ausschalten (S4) sind es nicht. Die Punkte zählen nur dieses Verhalten; die
+/// Korrektur nennt die fehlende Negation.
 final Map<String, Object?> korrekturAufgabe = {
   'titel': 'Ein-Aus',
   'aufgabentext': 'S3 schaltet M ein, der Öffner S4 schaltet aus.',
@@ -18,7 +19,6 @@ final Map<String, Object?> korrekturAufgabe = {
       'art': 'erreichbar',
       'ausdruck': 'M',
       'punkte': 0,
-      'betrifft': ['S3'],
       'text': 'M läuft überhaupt einmal.',
     },
     {
@@ -26,7 +26,6 @@ final Map<String, Object?> korrekturAufgabe = {
       'art': 'immer',
       'ausdruck': 'S3 und nicht S4 -> M',
       'punkte': 1,
-      'betrifft': ['S3'],
       'setzt_voraus': ['kein_anlauf'],
       'text': 'S3 schaltet M ein.',
     },
@@ -35,7 +34,6 @@ final Map<String, Object?> korrekturAufgabe = {
       'art': 'immer',
       'ausdruck': 'vorher(M) und nicht S4 -> M',
       'punkte': 1,
-      'betrifft': ['S3', 'S4'],
       'setzt_voraus': ['ein'],
       'text': 'M läuft nach dem Loslassen von S3 weiter.',
     },
@@ -44,7 +42,6 @@ final Map<String, Object?> korrekturAufgabe = {
       'art': 'immer',
       'ausdruck': 'S4 -> nicht M',
       'punkte': 1,
-      'betrifft': ['S4'],
       'setzt_voraus': ['laeuft'],
       'text': 'S4 schaltet M aus.',
     },
@@ -53,7 +50,6 @@ final Map<String, Object?> korrekturAufgabe = {
       'art': 'immer',
       'ausdruck': 'steigt(M) -> S3',
       'punkte': 1,
-      'betrifft': ['S3', 'S4'],
       'setzt_voraus': ['laeuft'],
       'text': 'M läuft nur mit S3 an.',
     },

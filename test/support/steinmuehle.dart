@@ -3,7 +3,6 @@ Map<String, Object?> _anforderung(
   String art,
   String ausdruck,
   int punkte,
-  List<String> betrifft,
   String text, {
   List<String> voraus = const [],
 }) => {
@@ -11,14 +10,9 @@ Map<String, Object?> _anforderung(
   'art': art,
   'ausdruck': ausdruck,
   'punkte': punkte,
-  'betrifft': betrifft,
   'setzt_voraus': voraus,
   'text': text,
 };
-
-/// Alle Eingänge: Die Anforderung hängt über die Mühle von jedem ab, eine
-/// einzelne Korrektur kann sie nie freigeben.
-const _alle = ['S1', 'S2', 'F1', 'S3', 'S4', 'F2'];
 
 /// Die Steinmühle (Aufgabe 2 im Kurs 47): Das Band läuft nur, solange die Mühle
 /// läuft. Die Anforderungen „S1 schaltet das Band ein, wenn die Mühle läuft“
@@ -39,18 +33,25 @@ final Map<String, Object?> steinmuehleAufgabe = {
     {'id': 'Q2', 'name': 'Q2', 'text': 'Mühle'},
   ],
   'anforderungen': [
-    _anforderung('muehle_laeuft', 'erreichbar', 'Q2', 0, [
-      'S3',
-    ], 'Die Mühle läuft überhaupt einmal.'),
-    _anforderung('band_laeuft', 'erreichbar', 'Q1', 0, [
-      'S1',
-    ], 'Das Band läuft überhaupt einmal.'),
+    _anforderung(
+      'muehle_laeuft',
+      'erreichbar',
+      'Q2',
+      0,
+      'Die Mühle läuft überhaupt einmal.',
+    ),
+    _anforderung(
+      'band_laeuft',
+      'erreichbar',
+      'Q1',
+      0,
+      'Das Band läuft überhaupt einmal.',
+    ),
     _anforderung(
       'muehle_ein',
       'immer',
       'S3 und nicht S4 und F2 -> Q2',
       1,
-      ['S3', 'S4', 'F2'],
       'S3 schaltet die Mühle ein.',
       voraus: ['muehle_laeuft'],
     ),
@@ -59,7 +60,6 @@ final Map<String, Object?> steinmuehleAufgabe = {
       'immer',
       'S4 -> nicht Q2',
       1,
-      ['S4', 'S3', 'F2'],
       'S4 schaltet die Mühle aus.',
       voraus: ['muehle_laeuft'],
     ),
@@ -68,7 +68,6 @@ final Map<String, Object?> steinmuehleAufgabe = {
       'immer',
       'S1 und Q2 und nicht S2 und F1 -> Q1',
       1,
-      _alle,
       'S1 schaltet das Band ein, wenn die Mühle läuft.',
       voraus: ['anlauf_band'],
     ),
@@ -77,7 +76,6 @@ final Map<String, Object?> steinmuehleAufgabe = {
       'immer',
       'vorher(Q1) und Q2 und nicht S2 und F1 -> Q1',
       1,
-      _alle,
       'Das Band läuft nach dem Loslassen von S1 weiter.',
       voraus: ['band_laeuft'],
     ),
@@ -86,7 +84,6 @@ final Map<String, Object?> steinmuehleAufgabe = {
       'immer',
       'S2 -> nicht Q1',
       1,
-      ['S2', 'S1', 'F1'],
       'S2 schaltet das Band aus.',
       voraus: ['band_laeuft'],
     ),
@@ -95,7 +92,6 @@ final Map<String, Object?> steinmuehleAufgabe = {
       'immer',
       'Q1 -> Q2',
       2,
-      _alle,
       'Das Band läuft nie ohne die Mühle.',
       voraus: ['band_laeuft'],
     ),
@@ -104,7 +100,6 @@ final Map<String, Object?> steinmuehleAufgabe = {
       'immer',
       'steigt(Q1) -> S1',
       1,
-      _alle,
       'Das Band läuft nur mit S1 an.',
       voraus: ['band_laeuft'],
     ),

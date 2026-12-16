@@ -5,17 +5,6 @@ import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'kern_zugriff.dart';
 import 'maxima.dart';
 
-/// Die Antwort mit dem Hinweis, den die Korrektursuche des JS-Kerns findet
-/// (wie der Editor ihn abgibt); ohne Korrektur unverändert.
-List<Object?> _mitHinweis(
-  KernZugriff kern,
-  String schluessel,
-  List<Object?> antwort,
-) {
-  final hinweis = kern.suche(schluessel, antwort);
-  return [...antwort, ?hinweis];
-}
-
 /// Die Aufgabe als Maxima-Ausdruck für `lk_bewerte`.
 String aufgabeMaxima(MaximaUebersetzung uebersetzung, Map<String, Object?> a) =>
     uebersetzung.aufgabeZuMaxima(
@@ -23,7 +12,8 @@ String aufgabeMaxima(MaximaUebersetzung uebersetzung, Map<String, Object?> a) =>
     );
 
 /// Berichte zu [schaltungen], bewertet im Maxima-Kern (ein Lauf für alle
-/// gültigen, mit dem Hinweis der Korrektursuche des JS-Kerns) und aufbereitet vom JS-Kern (`berichtAus`). Die Aufgabe muss
+/// gültigen) und aufbereitet vom JS-Kern (`berichtAus`, mit der Korrektur, die
+/// seine Suche findet; Maxima sucht nicht). Die Aufgabe muss
 /// vorher mit [KernZugriff.ladeAufgabe] unter [schluessel] geladen sein.
 Future<List<Map<String, Object?>>> maximaBerichte(
   KernZugriff kern,
@@ -43,11 +33,7 @@ Future<List<Map<String, Object?>>> maximaBerichte(
           for (final i in gueltig)
             (
               name: 'Schaltung $i',
-              antwort: _mitHinweis(
-                kern,
-                schluessel,
-                kern.antwort(netze[i].netz),
-              ),
+              antwort: kern.antwort(netze[i].netz),
               grenze: null,
             ),
         ]);
@@ -59,6 +45,9 @@ Future<List<Map<String, Object?>>> maximaBerichte(
         n.netz,
         nachIndex[i]?.ergebnis,
         nachIndex[i]?.ms ?? 0,
+        hinweis: nachIndex[i] == null
+            ? null
+            : kern.suche(schluessel, kern.antwort(n.netz)),
       ),
   ];
 }

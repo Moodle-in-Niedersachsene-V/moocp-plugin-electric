@@ -1,6 +1,6 @@
 # 04 STACK-Frage: Auswertung ohne „offen“, Warnleisten entfernen
 
-Status: ready-for-agent
+Status: done
 Blocked by: 02
 
 Abschnitt 4 der [Spec](../spec.md). Seit Ticket 02 stehen die Punkte in Millisekunden fest; die Suche liefert nur noch eine Zeile der Rückmeldung. Eine Abgabe während der Suche darf deshalb nichts mehr kosten.
@@ -43,3 +43,13 @@ Abschnitt 4 der [Spec](../spec.md). Seit Ticket 02 stehen die Punkte in Millisek
 - `rg -i "offen = 1|lk_meldung_offen|warnleist|auswertungLaeuft"` findet außerhalb von `docs/adr/0009…` und `.scratch/` nichts.
 - Formatter, Analyzer, Tests grün (mit `maxima`, sonst im Kommentar vermerken).
 - Im Kommentar des Tickets steht, was sich nur in Moodle zeigt und offen ist: eine neu erzeugte Frage im Testkurs einspielen, `stack_testen`, eine Lösung abgeben, den Versuch als Lehrkraft öffnen. Das macht der Entwickler.
+
+## Comments
+
+Umgesetzt wie im Auftrag. `kennzeichen(schluessel, kennung, zahlen, punkte, text)`, `auswertungText(aufgabe, b, antwort, kennung, schluessel)` und `auswerter` in `logo-pruef.js` ohne `offen`; `auswerter` sucht ohne `anzeige.feedback` nichts. `lk_abnahme` liest `punkte;z;text`, `lk_meldung_offen` ist weg. Startcode (`stack_vorlagen.dart`), Editor (Option `warnleisten`, `editor.auswertungLaeuft`, beide Leisten, Stil, Kopfkommentar) und die Testhilfen in `kern_zugriff.dart` folgen dem neuen Format. In `kern_klebstoff.dart`, `stack_frage.dart` und `stack_bloecke.dart` war nichts zu ändern (kein `offen` darin).
+
+Tests: `abnahme_test.dart` (die Auswertung mitten in der Suche und die fertige gelten beide, 0 Punkte nur bei „nicht bestätigt“), Gruppe „Auswertung für die STACK-Frage“ in `korrektur_test.dart` mit zwei neuen Fällen mit `budgetMs: 0` (kein Zeitbezug): „B003 Pin 2 an I4“ schreibt genau zwei Auswertungen mit denselben 23 Punkten, die erste ohne „Nur ein Fehler“ und mit gültigem Hash, die zweite mit; „ohne Band“ (keine Korrektur) bleibt bei einer Auswertung mit 11 Punkten. Der Fall „Auswertung gehört nicht zur Schaltung“ bleibt. `stack_frage_test.dart` vergleicht nur mit den Vergleichsdaten; diese sind mit dem Generator der Tests neu erzeugt (nicht von Hand).
+
+Doku: ADR 0008 neu auf den geltenden Stand, `docs/design.md` („Bewertung in der STACK-Frage“, „Warnleisten“ entfällt), `GLOSSARY.md`, README (Bewerteter Test), CHANGELOG; `docs/requirements.md` nannte die offene Auswertung nicht. ADR 0007 nannte die Warnleisten als Beispiel und ist entsprechend gekürzt.
+
+Nur in Moodle zu sehen, offen für den Entwickler: eine neu erzeugte Frage im Testkurs einspielen, mit `stack_testen` prüfen, eine Lösung abgeben (auch eine, bei der die Suche länger als das Budget braucht: große Aufgabe, schnell abgeben), den Versuch als Lehrkraft öffnen und prüfen, dass Punkte und „Nur ein Fehler“ dort stehen. Fragen, die schon in Moodle stehen, tragen ihren alten Code und bewerten wie bisher, bis sie neu erzeugt werden.

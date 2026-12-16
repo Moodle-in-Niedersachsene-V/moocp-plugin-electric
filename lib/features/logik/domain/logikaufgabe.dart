@@ -71,11 +71,6 @@ class Anforderung {
   final int punkte;
   final List<String> setztVoraus;
 
-  /// Die Eingänge (Id oder Name), deren Wirkung die Anforderung prüft. Nur sie
-  /// entscheiden, ob die Anforderung bei einem einzelnen Fehler an anderer
-  /// Stelle der Schaltung noch zählt (siehe `docs/design.md`, Korrektur). Leer:
-  /// Sie zählt nie über eine Korrektur.
-  final List<String> betrifft;
   final String? text;
 
   const Anforderung({
@@ -84,7 +79,6 @@ class Anforderung {
     required this.ausdruck,
     this.punkte = 0,
     this.setztVoraus = const [],
-    this.betrifft = const [],
     this.text,
   });
 
@@ -94,7 +88,6 @@ class Anforderung {
     ausdruck: j.text('ausdruck'),
     punkte: j.ganzzahl('punkte', vorgabe: 0),
     setztVoraus: j.texte('setzt_voraus'),
-    betrifft: j.texte('betrifft'),
     text: j.textOderNull('text'),
   );
 
@@ -104,7 +97,6 @@ class Anforderung {
     'ausdruck': ausdruck,
     'punkte': punkte,
     if (setztVoraus.isNotEmpty) 'setzt_voraus': setztVoraus,
-    if (betrifft.isNotEmpty) 'betrifft': betrifft,
     'text': ?text,
   };
 }

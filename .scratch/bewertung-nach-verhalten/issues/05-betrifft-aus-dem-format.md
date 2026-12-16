@@ -1,6 +1,6 @@
 # 05 `betrifft` aus Format, Prüfung und Einordnung entfernen
 
-Status: ready-for-agent
+Status: done
 Blocked by: 03
 
 Abschnitt 5 der [Spec](../spec.md). Seit den Tickets 02 und 03 wertet kein Prüfkern `betrifft` mehr aus; hier verschwindet das Feld aus dem Dart-Modell und allem, was es beschreibt oder verlangt.
@@ -22,3 +22,7 @@ Abschnitt 5 der [Spec](../spec.md). Seit den Tickets 02 und 03 wertet kein Prüf
 - `rg betrifft` findet nur noch `docs/adr/0009-punkte-nur-nach-verhalten.md`, `.scratch/`, den Lesetest für Altbestand und `skills/elektro-logikaufgabe/` außer `references/format.md` (Ticket 08).
 - `elektro_logik_pruefen` meldet für die Beispiele „in Ordnung“ ohne Zusatz.
 - Formatter, Analyzer, Tests grün.
+
+## Comments
+
+Umgesetzt wie im Auftrag. `Anforderung.ausJson` liest nur bekannte Felder, ein `betrifft` im Altbestand wird also ohne Fehler übergangen und von `alsJson` nicht geschrieben; neuer Test `test/logik/logikaufgabe_test.dart`. `Bewertung.hinweise` und der ganze Weg der Hinweise in `logik_werkzeuge.dart` sind weg (`_pruefeAufgabe` gibt nur noch die Meldungen), `elektro_logik_pruefen` antwortet für die Beispiele mit einer Zeile ohne Zusatz (Test in `werkzeuge_test.dart`, auch für Altbestand mit `betrifft`). `ordneAenderungEin` findet Anforderungen nur über den Namen im `ausdruck`. In `editor.js` kam `betrifft` nicht vor. `betrifft` entfernt aus den Beispielaufgaben, `steinmuehle.dart`, `korrektur_beispiel.dart`, `probeloesungen_test.dart`, `format.md`, `docs/design.md`, CHANGELOG. Der Test „ein betrifft in der Aufgabe ändert nichts“ in `korrektur_test.dart` setzt jetzt `betrifft` und vergleicht mit der Aufgabe ohne. `test/logik/vergleich/*/aufgabe.stack.xml` mit dem Generator aus `stack_frage_test.dart` neu erzeugt (nicht von Hand): Die eingebettete Aufgabe trägt kein `betrifft` mehr. Die Dateien `*.json` mit LF-Zeilenenden sind LF geblieben; die Dart-Dateien `logikaufgabe.dart`, `bewertung.dart`, `aenderung.dart`, `logik_werkzeuge.dart`, `steinmuehle.dart`, `probeloesungen_test.dart`, `werkzeuge_test.dart`, `korrektur_test.dart` sind im Repository schon mit CRLF eingecheckt und behielten es.

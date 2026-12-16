@@ -1,6 +1,6 @@
 # 02 JS-Kern, Bericht und Anzeige: Punkte nach Verhalten, Einzelfehler als Diagnose
 
-Status: ready-for-agent
+Status: done
 Blocked by: 01
 
 Abschnitte 1, 2, 3 und die ersten beiden Punkte von Abschnitt 6 der [Spec](../spec.md); Entscheidung in [ADR 0009](../../../docs/adr/0009-punkte-nur-nach-verhalten.md). Das ist das Kernticket: Danach rechnet alles, was im Browser und im Plugin bewertet, nach der neuen Regel.
@@ -60,3 +60,31 @@ Abschnitte 1, 2, 3 und die ersten beiden Punkte von Abschnitt 6 der [Spec](../sp
 - Alle genannten Tests grün, dazu Formatter und Analyzer.
 - Außerhalb von `web/logik/kern/logo-kern.mac`, der Übersetzung nach Maxima und ihren Tests (Ticket 03), dem Feld `betrifft` im Dart-Modell und seinen Texten (Ticket 05), dem Skill (Ticket 08), `docs/adr/` und `.scratch/` beschreibt nichts mehr eine Gutschrift über eine Korrektur. Zur Kontrolle: `rg "Fehlerort|mitKorrektur|durch_korrektur|durchKorrektur|zaehlt_text|Zählt trotzdem"` findet dort nichts, und jede Fundstelle von „vermutlich“ oder „vermutet“ hat mit der Korrektur nichts zu tun.
 - Im Kommentar des Tickets: die neuen Messwerte; ob die Tests mit dem Tag `maxima` gelaufen sind; was du im Browser nicht ansehen konntest. Dauert die Suche für die große Aufgabe in Node länger als 2 s, steht das dort mit der Zahl.
+
+## Comments
+
+Umgesetzt wie im Auftrag. Abweichungen und Beobachtungen:
+
+- Die Suche (`sucher`) bildet die „Heilungsmenge“: jede nicht angerechnete Anforderung mit Punkten und jede nicht erfüllte Anforderung in der Hülle ihrer Voraussetzungen. Der Baustein muss in den Kegel der Ausgänge jeder dieser Anforderungen wirken (Schnitt, nicht Vereinigung wie früher); für jede verletzte „immer“-Anforderung der Menge muss die Korrektur ihr Gegenbeispiel überstehen. Mit `ohneAbkuerzung` identisches Ergebnis in allen Tests.
+- `anwende` liefert nur noch `{ bl }` (`vor`/`nach` dienten allein dem Fehlerort). `bewerteOhne` heißt jetzt `bewerteListe`.
+- `rueckmeldungAnzeige` liefert den Kasten als `korrektur: { titel, text, erklaerung }` (`kastenEinzelfehler`), damit die drei Texte ohne DOM testbar sind; `zeichneRueckmeldung` zeichnet ihn nur noch.
+- Gestrichen: der Test „betrifft mit einem unbekannten Eingang wird gemeldet“ (`werkzeuge_test.dart`) und seine Entsprechung in `korrektur_test.dart`; `aufgabeDaten` liest `betrifft` nicht mehr und meldet dazu nichts (ersetzt durch Tests, dass ein `betrifft` nicht stört). Die Hinweis-Meldung „Anforderungen ohne betrifft“ in `Bewertung.hinweise` bleibt bis Ticket 05.
+- `abnahme_test.dart` (Maxima) rechnet jetzt mit dem Prüfbeispiel statt dem Ticket-Beispiel, weil dessen Korrektur bei Budget 0 im ersten Schritt gefunden wird und es dort keine „offene“ Auswertung gibt.
+- Zufallsschaltungen: Mit allen sieben Anforderungen erreicht keine Zufallsschaltung durch eine Änderung die volle Punktzahl; die Tests der Suche nehmen die Anforderungen a1, a2, a7 (jede dritte nicht schwingende Schaltung hat dann eine Korrektur).
+- Entfernt aus `kern_vergleich_test.dart` (Maxima): Antworten mit Hinweis (drei Abschnitte) und der Vergleich der Suche. `test/support/maxima_bericht.dart` bewertet in Maxima ohne Hinweis und übergibt die Korrektur der JS-Suche an `berichtAus`. Die Hilfe `maximaSuchen` in `test/support/maxima.dart` ist jetzt ungenutzt (Ticket 03).
+- Neu: `test/support/steinmuehle_pruefbeispiel.dart` (Prüfbeispiel der Spec); die Punkte der Tabelle „Erwartet“ stimmen alle; 221 Ein-Schritt-Änderungen der Musterlösung kosten Punkte und haben alle eine Korrektur, die zur vollen Punktzahl führt. Für `muehle-band` sind es 252.
+- Vergleichsdaten erzeugt (nicht von Hand): `test/logik/vergleich/*/aufgabe.stack.xml` mit dem Generator aus `stack_frage_test.dart`, `fehler_negation_fehlt.bericht.txt/.json` mit `Bewertung`; die Lösung `fehler_negation_fehlt.json` hat jetzt 7 statt 8 Punkte.
+
+Messungen (Node, V8, Rechner des Entwicklers; alle Ein-Schritt-Änderungen der Musterlösung, die nicht schwingen und Punkte kosten, je mit voller Suche):
+
+| Aufgabe | Bewertung | Suche Median | Suche größte |
+|---|---|---|---|
+| muehle-band (4 Eingänge, 10 Bausteine), 252 Fälle | 0,2 ms | 1,2 ms | 7 ms |
+| Steinmühle `test/support/steinmuehle.dart` (6/8), 267 Fälle | 0,5 ms | 2,3 ms | 30 ms |
+| groß (8 Eingänge, 16 Bausteine, 300 Zustände), 648 Fälle | 1,7 ms | 80 ms (ohne Abkürzungen 0,53 s) | 1,3 s |
+
+Die große Aufgabe liegt nicht im Repository. Ich habe sie aus dem Prüfbeispiel gebaut: dazu die Eingänge S5 (Taster Schließer) und S6 (Taster Öffner), die Ausgänge Q3 (Pumpe) und Q4, fünf weitere Anforderungen (Pumpe läuft nur mit S5 an, nur mit dem Band, S6 schaltet sie aus, Pumpe ein, Q4 nur mit Pumpe und Mühle) und die Bausteine B006 bis B012 samt Q3 und Q4 (insgesamt 16 Bausteine). Die Suche für sie dauerte in einzelnen Läufen bei hoher Last des Rechners bis 4,2 s (größte Zeit), im ruhigen Lauf 1,3 s, mehr als 2 s ist also möglich (auf einem Schulrechner bis zum Dreifachen); das Budget des Auswerters (150 ms) fängt das ab: Die Punkte stehen sofort fest, nur die Zeile „Nur ein Fehler“ kommt später. Probelösungen in Node: 17 ms, 72 ms, 1,9 s; in QuickJS: 0,4 s, 1,8 s, 42 s (muehle-band, Steinmühle, groß).
+
+Tests: `dart format` (keine Änderung offen), `dart analyze` ohne Befunde, `dart test` grün (503 Tests, darunter die 29 mit Tag `maxima`: Maxima 5.50 unter `C:\maxima-5.50.0\bin\maxima.bat` lief, nichts übersprungen). Das neue `korrektur_test.dart` braucht in QuickJS rund drei Minuten.
+
+Nicht im Browser angesehen: der Kasten „Nur ein Fehler“ in `zeichneRueckmeldung` (DOM, Aussehen, Platz in der Rückmeldung bei langem Text), die Rückmeldung in den drei Orten (Lösung prüfen, Versuch im Lesemodus, Modus „Bewertung prüfen“); getestet sind nur die Daten dafür (`rueckmeldungAnzeige`) und der Text der STACK-Rückmeldung.

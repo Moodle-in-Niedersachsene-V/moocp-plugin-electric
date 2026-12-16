@@ -12,8 +12,14 @@ import 'probeloesung.dart';
 abstract interface class Pruefkern {
   /// Bewertet [schaltungen] gegen [aufgabe]; ein Bericht je Schaltung in
   /// derselben Reihenfolge. Eine ungültige Schaltung ergibt einen Bericht mit
-  /// `gueltig == false`, keine Ausnahme.
-  List<Bericht> bewerte(Logikaufgabe aufgabe, List<Schaltung> schaltungen);
+  /// `gueltig == false`, keine Ausnahme. Mit [abgabe] darf eine Schaltung Ein-
+  /// und Ausgänge haben, die die Aufgabe nicht hat (Lösung von Lernenden); sie
+  /// werden wie in der STACK-Frage bewertet.
+  List<Bericht> bewerte(
+    Logikaufgabe aufgabe,
+    List<Schaltung> schaltungen, {
+    bool abgabe = false,
+  });
 
   /// Fehler beim Übersetzen von [schaltung] in ein Netz (leer = in Ordnung).
   List<String> uebersetzungsfehler(Logikaufgabe aufgabe, Schaltung schaltung);

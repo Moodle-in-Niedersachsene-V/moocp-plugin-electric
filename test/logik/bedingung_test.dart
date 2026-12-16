@@ -111,7 +111,6 @@ void main() {
     expect(r.erfuellt, isTrue, reason: '$id ist nicht verletzt');
     expect(r.nichtAngerechnet, isTrue, reason: '$id ist nicht angerechnet');
     expect(r.erreicht, 0, reason: id);
-    expect(r.durchKorrektur, isFalse, reason: id);
     expect(r.grund, _grundNie, reason: id);
     expect(r.gegenbeispiel, isNull, reason: '$id hat kein Gegenbeispiel');
     expect(r.start, isNull, reason: id);

@@ -16,8 +16,8 @@
 
   if (!LogoSim || !LogoPruef) throw new Error('LogoPruef (kern/logo-pruef.js) muss vor logo-probe.js geladen sein.');
   const {
-    aufgabeDaten, bewerteListe, sucheKorrektur, korrekturText,
-    intern: { NE, hoechstpunkte, alleHinweise, anwende, fehlerort, jetzt },
+    aufgabeDaten, bewerteListe, korrekturText,
+    intern: { NE, hoechstpunkte, alleHinweise, anwende, jetzt },
   } = LogoPruef;
 
   const TYP_NAME = ['AND', 'NAND', 'OR', 'NOR', 'XOR', 'NOT', 'RS', 'Q'];
@@ -142,9 +142,9 @@
    * Musterlösung und Anforderungen); die Auswahl ist deterministisch.
    *
    * Kandidaten: je Ausgang die Teillösung (Musterlösung ohne ihn und ohne die Bausteine, die nur zu ihm führen) und
-   * jede Ein-Schritt-Änderung der Musterlösung aus dem Vorrat der Korrektursuche (alleHinweise), ohne die mit leerem
-   * Fehlerort, ohne schwingende und ohne die, die die volle Punktzahl behalten. Jeder Kandidat wird bewertet wie eine
-   * Abgabe, mit Korrektursuche. Das Bewertungsbild eines Kandidaten ist die Menge der angerechneten Anforderungen mit
+   * jede Ein-Schritt-Änderung der Musterlösung aus dem Vorrat der Suche nach dem Einzelfehler (alleHinweise), ohne
+   * schwingende und ohne die, die die volle Punktzahl behalten. Jeder Kandidat wird einmal nach Verhalten bewertet
+   * wie eine Abgabe (bewerteListe), ohne Suche. Das Bewertungsbild eines Kandidaten ist die Menge der angerechneten Anforderungen mit
    * Punkten; die Auswahl (waehleProben) lässt Kandidaten mit gleichem Bild zusammenfallen.
    *
    * Ergebnis: Liste von { art ('teilloesung' | 'einzelfehler'), regel (1..5, die Auswahlregel), beschreibung,
@@ -163,22 +163,15 @@
     const ids = netz.plan.map((b) => b.id);
     const n = daten.art.length;
 
-    /**
-     * Bewertung einer Antwort: { punkte, bild, zaehlt, verletzt } oder null (ungültig, zu groß, schwingt). Mit `korrektur`
-     * wie bei einer Abgabe samt Korrektursuche, sonst ohne (nur eine Untergrenze der Punkte, aber viel billiger).
-     */
-    const bewerte = (antwort, korrektur) => {
-      const hinweis = korrektur ? sucheKorrektur(daten, antwort) : null;
-      const r = bewerteListe(daten, hinweis ? antwort.concat([hinweis]) : antwort);
+    /** Bewertung einer Antwort nach Verhalten: { punkte, bild, zaehlt, verletzt } oder null (ungültig, zu groß, schwingt). */
+    const bewerte = (antwort) => {
+      const r = bewerteListe(daten, antwort);
       if (r === false || r[1][0][0] === 0) return null;
       const zaehlt = anf.filter((a, k) => (a.punkte || 0) > 0 && r[1][k + 1][1] > 0).map((a) => a.id);
       const verletzt = new Set(anf.filter((a) => (a.punkte || 0) > 0 && !zaehlt.includes(a.id)).map((a) => a.id));
       return { punkte: r[0], bild: zaehlt.join('|'), zaehlt, verletzt };
     };
 
-    // Alle Kandidaten werden zunächst ohne Korrektursuche bewertet (eine Untergrenze). Gewählt wird nach diesen
-    // Werten; nur die Gewählten werden voll bewertet (mit Suche) und gehen mit dem genauen Wert zurück in die Wahl,
-    // bis alle Gewählten genau bewertet sind. Die Suche kostet bei einer großen Aufgabe Sekunden je Kandidat.
     const kandidaten = [];
     const ausgang = (a) => {
       const name = a.name && a.name !== a.id ? ` (${a.name})` : '';
@@ -192,7 +185,7 @@
       const teilNetz = LogoSim.uebersetze(aufgabe, schaltung);
       if (teilNetz.fehler.length) continue;
       const antwort = LogoSim.antwortAusNetz(teilNetz);
-      const r = bewerte(antwort, false);
+      const r = bewerte(antwort);
       yield;
       if (r === null) continue;
       kandidaten.push({
@@ -202,30 +195,18 @@
     }
     for (const h of alleHinweise(n, bl)) {
       const k = anwende(n, bl, h);
-      if (k === null || fehlerort(bl, k).length === 0) continue;
+      if (k === null) continue;
       const antwort = [k.bl, aus];
-      const r = bewerte(antwort, false);
+      const r = bewerte(antwort);
       yield;
       if (r === null || r.punkte >= hoechst) continue;
       kandidaten.push({
         ...r, art: 'fehler', nr: kandidaten.length, antwort, h, k,
-        beschreibung: korrekturText(aufgabe, ids, k.bl, umkehrung(bl, h), undefined, true),
+        beschreibung: korrekturText(aufgabe, ids, k.bl, umkehrung(bl, h)),
       });
     }
 
-    let gewaehlt;
-    for (;;) {
-      gewaehlt = waehleProben(kandidaten.filter((c) => !c.aus), anf);
-      const offen = gewaehlt.filter((c) => !c.genau);
-      if (offen.length === 0) break;
-      for (const c of offen) {
-        c.genau = true;
-        const r = bewerte(c.antwort, true);
-        yield;
-        if (r === null || (c.art === 'fehler' && r.punkte >= hoechst)) c.aus = true;
-        else Object.assign(c, r);
-      }
-    }
+    const gewaehlt = waehleProben(kandidaten, anf);
 
     return gewaehlt.map((c) => ({
       art: c.art === 'teil' ? 'teilloesung' : 'einzelfehler',

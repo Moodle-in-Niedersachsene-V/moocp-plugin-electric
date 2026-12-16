@@ -501,21 +501,9 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-werkzeugleiste > .le-hinweis-pruefen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .le-hinweis-pruefen { font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }
 
-/* Warnleisten oben und unten, solange die Auswertung in der STACK-Frage läuft. Sie behalten ihren Platz (feste
-   Höhe) und sind ohne laufende Auswertung leer und unsichtbar, damit nichts springt. Nur im Editor der Frage
-   gibt es sie, im Lesemodus und im Erstellmodus bleiben sie leer. */
-.le-warnung { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border: 0 solid #C77700; background: #FFF1D0; color: #5A2600; font-size: 14px; visibility: hidden; }
-.le-warnung-oben { border-bottom-width: 2px; }
-.le-warnung-unten { border-top-width: 2px; }
-.le-warnung-an { visibility: visible; }
-.le-warnung-dreher { display: inline-block; font-size: 20px; font-weight: 700; line-height: 1; animation: le-dreh 1s linear infinite; }
-@keyframes le-dreh { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .le-warnung-dreher { animation: none; } }
-
-/* Vermuteter einzelner Fehler in der Rückmeldung */
+/* Kasten „Nur ein Fehler“ in der Rückmeldung */
 .le-fb-korrektur { margin-bottom: 8px; padding: 6px 8px; border: 1px solid #1565C0; border-radius: 3px; background: #E8F1FB; color: #0D2F5A; }
 .le-fb-korrektur p { margin: 4px 0 0; }
-.le-fb-korr { color: #0D47A1; }
 
 /* --- Modus „Bewertung prüfen“ (nur auf der Seite der Lehrkraft): Kopf mit Durchblättern und Fertig, Urteil unter der Bewertung --- */
 .le-pk-kopf { flex: none; padding: 5px 10px 6px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
@@ -542,6 +530,8 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-urteil .le-formzeile .le-feld { flex: none; }
 .le-urteil-hinweis { margin: 6px 4px 0; font-size: 12px; color: #444; }
 .le-urteil-hinweis:empty { display: none; }
+.le-urteil-erklaerung { margin: 8px 4px 0; padding: 6px 8px; border: 1px solid #1565C0; border-radius: 3px; background: #E8F1FB; color: #0D2F5A; font-size: 12px; }
+.le-urteil-erklaerung:empty { display: none; }
 .le-pk-liste { margin: 0 0 12px; padding: 0; list-style: none; max-height: 55vh; overflow-y: auto; }
 .le-pk-eintrag { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 8px; align-items: baseline; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-bottom-color: #E0E0E0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .le-pk-eintrag:hover, .le-pk-eintrag:focus-visible { background: #DCEBFA; border-color: #1976D2; }

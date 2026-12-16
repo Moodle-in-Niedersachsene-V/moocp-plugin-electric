@@ -1,7 +1,7 @@
 {
   "gueltig": true,
   "fehler": [],
-  "punkte": 8,
+  "punkte": 7,
   "hoechstpunkte": 12,
   "zustaende": 28,
   "ms": 0,
@@ -33,7 +33,7 @@
       "text": "S1 schaltet die Mühle ein.",
       "punkte": 1,
       "erfuellt": false,
-      "erreicht": 1,
+      "erreicht": 0,
       "start": [],
       "ablauf": [
         [
@@ -44,8 +44,7 @@
       "gegenbeispiel": [
         "Einschalten → M1=0 M2=0",
         "S1 betätigen → M1=0 M2=0"
-      ],
-      "durch_korrektur": true
+      ]
     },
     {
       "id": "muehle_haelt",
@@ -158,24 +157,13 @@
     }
   ],
   "korrektur": {
-    "text": "Am Ausgang von B001 fehlt vermutlich eine Negation.",
+    "text": "Am Ausgang von B001 fehlt eine Negation.",
     "hinweis": [
       1,
       1,
       4,
       0
     ],
-    "baustein": "B001",
-    "ort": [
-      "S3",
-      "S0"
-    ],
-    "zaehlt": [
-      "muehle_ein"
-    ],
-    "zaehlt_text": [
-      "S1 schaltet die Mühle ein."
-    ],
-    "gewinn": 1
+    "baustein": "B001"
   }
 }

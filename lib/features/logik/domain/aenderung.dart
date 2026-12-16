@@ -48,7 +48,7 @@ final class SchaltungGeaendert extends Aenderung {
 /// Nummer, Name oder Schaltverhalten eines Ein- oder Ausgangs hat sich
 /// geändert, oder einer ist weggefallen oder neu. [betroffeneAnforderungen]
 /// sprechen einen geänderten oder weggefallenen Ein- oder Ausgang an (über
-/// `betrifft` oder im `ausdruck`, mit altem Namen oder alter Id); sie sind neu
+/// `ausdruck`, mit altem Namen oder alter Id); sie sind neu
 /// durchzusehen. Lässt sich das nicht sicher bestimmen, sind es alle.
 final class EinUndAusgaengeGeaendert extends Aenderung {
   const EinUndAusgaengeGeaendert(
@@ -162,9 +162,7 @@ List<Anforderung> _betroffene(Logikaufgabe alt, Set<String> namen) {
   if (!namen.every(_nurWort.hasMatch)) return alt.anforderungen;
   return [
     for (final a in alt.anforderungen)
-      if (a.betrifft.any(namen.contains) ||
-          _wort.allMatches(a.ausdruck).any((m) => namen.contains(m[0])))
-        a,
+      if (_wort.allMatches(a.ausdruck).any((m) => namen.contains(m[0]))) a,
   ];
 }
 

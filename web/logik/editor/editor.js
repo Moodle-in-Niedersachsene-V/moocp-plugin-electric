@@ -26,8 +26,6 @@
  *   editor.pruefe()     wie der Knopf „Lösung prüfen“ (nur mit anzeige.feedback); gibt den Bericht zurück
  *                       Im Lesemodus mit Anforderungen und LogoPruef (abgegebener Versuch) rechnet der Editor auch ohne
  *                       anzeige.feedback die Auswertung und zeigt Punkte und Rückmeldung (Nachbewerten durch die Lehrkraft)
- *   editor.auswertungLaeuft(offen)  zeigt die Warnleisten (nur mit der Option warnleisten), wenn die Auswertung der
- *                       STACK-Frage länger als eine halbe Sekunde läuft; false verbirgt sie
  *   editor.modus(m)     'bearbeiten' | 'simulation' setzen; ohne Argument den Modus lesen
  *   editor.zoom(z)      Zoomstufe setzen (1 = 100 %); ohne Argument lesen
  *   editor.einpassen()  Zoom und Ausschnitt so wählen, dass die ganze Schaltung sichtbar ist
@@ -50,8 +48,6 @@
  *   beiFertig           nur Erstellmodus: Funktion (entwurf) → Promise. Mit ihr heißt der Menüpunkt „Fertig – an die KI geben“
  *                       (statt „Speichern“) und gibt den Entwurf (Aufbau: Entwurf.exportiere) an die Funktion statt in den Download-Ordner;
  *                       lehnt das Promise ab, bleibt der Entwurf stehen und der Fehler erscheint in der Meldung
- *   warnleisten         true: oben und unten je eine Warnleiste mit festem Platz, die editor.auswertungLaeuft(true) nach
- *                       einer halben Sekunde zeigt („Deine Lösung wird ausgewertet …“); nur für die STACK-Frage
  *   beiAbbruch          nur Erstellmodus: Funktion () → Promise. Mit ihr gibt es einen Knopf „Abbrechen“ (fragt bei
  *                       Änderungen vorher nach)
  *
@@ -1774,7 +1770,8 @@
 
   /**
    * Was die Rückmeldungsleiste zu einem Bericht (LogoPruef.bericht) zeigt, ohne DOM:
-   *   { summe, schwingt, zeilen: [{ k, r, art, text, grund, grundK }] }
+   *   { summe, schwingt, korrektur, zeilen: [{ k, r, art, text, grund, grundK }] }
+   * korrektur ist null oder der Kasten „Nur ein Fehler“: { titel, text, erklaerung } (die Punkte bleiben die der Schaltung).
    * Schwingt die Schaltung (bericht.schwingt), ist schwingt = { text, schwingend } (Text und Bausteine aus
    * ergebnisse[0]), summe = null und zeilen leer: Es gibt keine Bewertung, also auch keine Punkte. Sonst ist schwingt null.
    * zeilen enthält nur sichtbare Zeilen. k ist der Index in bericht.ergebnisse. art: 'ok' | 'falsch' | 'offen'
@@ -1783,8 +1780,17 @@
    * grund = „nicht angerechnet: …“ (art 'offen'), grundK = Index der genannten Anforderung (aus r.grund_id) oder null,
    * wenn es sie nicht gibt oder ihre Zeile ausgeblendet ist (der Grund bleibt dann als Text lesbar).
    */
+  function kastenEinzelfehler(korrektur) {
+    if (!korrektur) return null;
+    return {
+      titel: 'Nur ein Fehler',
+      text: korrektur.text,
+      erklaerung: 'Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. Die Punkte zeigen, was sie ohne die Änderung leistet.',
+    };
+  }
+
   function rueckmeldungAnzeige(bericht) {
-    const o = { summe: `Punkte: ${bericht.punkte} von ${bericht.hoechstpunkte}`, schwingt: null, korrektur: bericht.korrektur || null, zeilen: [] };
+    const o = { summe: `Punkte: ${bericht.punkte} von ${bericht.hoechstpunkte}`, schwingt: null, korrektur: kastenEinzelfehler(bericht.korrektur), zeilen: [] };
     if (!bericht.gueltig) return o;
     const erste = bericht.ergebnisse[0];
     if (bericht.schwingt && erste) {
@@ -1797,7 +1803,7 @@
     bericht.ergebnisse.forEach((r, k) => {
       if (!sichtbar(r, k)) return;
       const art = !r.erfuellt ? 'falsch' : r.nicht_angerechnet ? 'offen' : 'ok';
-      const z = { k, r, art, text: r.text || r.id, grund: null, grundK: null, durchKorrektur: !!r.durch_korrektur };
+      const z = { k, r, art, text: r.text || r.id, grund: null, grundK: null };
       if (art === 'offen') {
         z.grund = 'nicht angerechnet: ' + r.grund;
         if (r.grund_id && nachId.has(r.grund_id) && sichtbar(bericht.ergebnisse[nachId.get(r.grund_id)], nachId.get(r.grund_id))) z.grundK = nachId.get(r.grund_id);
@@ -2303,7 +2309,7 @@
       ek.schalter = h('div', { class: 'le-ek-schalter', role: 'group', 'aria-labelledby': fid('schalter') },
         h('span', { class: 'le-ek-schalter-titel', id: fid('schalter'), text: 'Für Schüler freigeben:' }),
         schalterMit(ek.feedback, 'feedback', 'Lösung prüfen',
-          'Schüler bekommen den Knopf „Lösung prüfen“. Er zeigt, welche Anforderungen ihre Schaltung erfüllt und wo der Fehler vermutlich steckt. Für Übungen an, für bewertete Tests meist aus.'),
+          'Schüler bekommen den Knopf „Lösung prüfen“. Er zeigt, welche Anforderungen ihre Schaltung erfüllt und wo der Fehler steckt, wenn es nur einer ist. Für Übungen an, für bewertete Tests meist aus.'),
         schalterMit(ek.muster, 'muster', 'Musterlösung',
           'Schüler bekommen den Knopf „Musterlösung“ und schalten damit während der Bearbeitung zwischen ihrer Lösung und der Musterlösung um. Für bewertete Tests aus.'),
         schalterMit(ek.export, 'export', 'Speichern und Öffnen',
@@ -2330,37 +2336,6 @@
         h('div', { class: 'le-ek-zeile le-ek-textzeile' },
           feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', ek.text, 'text', 'le-ek-breit'), ek.textMehr),
         ek.meldung);
-    }
-    // Warnleiste oben und unten, solange die Auswertung in der STACK-Frage länger läuft (editor.auswertungLaeuft):
-    // Wer weitergeht, bevor die Suche fertig ist, gibt eine Lösung ab, die die Lehrkraft nachbewerten muss.
-    // Die Leisten behalten ihren Platz und ihre Höhe immer; ohne laufende Auswertung sind sie leer und unsichtbar,
-    // damit das Bild beim Ein- und Ausblenden nicht springt.
-    const mitWarnung = !erstellen && optionen.warnleisten === true;   // nur der Editor der STACK-Frage wertet während der Arbeit aus
-    const warnText = 'Deine Lösung wird ausgewertet – bitte kurz warten, bevor du weitergehst.';
-    const warnung = (klasse) => {
-      const dreher = h('span', { class: 'le-warnung-dreher', 'aria-hidden': 'true', text: '↻' });
-      const text = h('strong', { class: 'le-warnung-text' });
-      return { dreher, text, element: h('div', { class: 'le-warnung ' + klasse }, dreher, text) };
-    };
-    const warnOben = warnung('le-warnung-oben');
-    const warnUnten = warnung('le-warnung-unten');
-    let warnTimer = null;
-    const zeigeWarnung = (an) => {
-      for (const w of [warnOben, warnUnten]) {
-        w.element.classList.toggle('le-warnung-an', an);
-        w.text.textContent = an ? warnText : '';
-      }
-    };
-    /** Zeigt die Warnleisten, wenn die Auswertung (offen = true) länger als eine halbe Sekunde läuft; sonst oder danach leert sie. */
-    function auswertungLaeuft(offen) {
-      if (!mitWarnung) return;
-      if (!offen) {
-        if (warnTimer !== null) { global.clearTimeout(warnTimer); warnTimer = null; }
-        zeigeWarnung(false);
-        return;
-      }
-      if (warnTimer !== null || warnOben.element.classList.contains('le-warnung-an')) return;
-      warnTimer = global.setTimeout(() => { warnTimer = null; zeigeWarnung(true); }, 500);
     }
     // Band ganz oben im Lesemodus (nach der Abgabe, Musterlösung im Feedback)
     const lesenBand = h('div', { class: 'le-seitenband le-lesenband', role: 'status', hidden: !lesen },
@@ -2395,11 +2370,12 @@
       pk.grundZeile = h('div', { class: 'le-formzeile' }, h('label', { for: fid('grund'), text: 'Warum? (optional)' }), pk.grund);
       pk.frueher = h('p', { class: 'le-urteil-hinweis' });
       pk.hinweis = h('p', { class: 'le-urteil-hinweis', role: 'status' });
+      pk.erklaerung = h('p', { class: 'le-urteil-erklaerung' });
       pk.urteil = h('fieldset', { class: 'le-urteil' },
         h('legend', { class: 'le-urteil-titel', text: 'Urteil' }),
         h('label', { class: 'le-radio', for: fid('passt') }, pk.passt, h('span', { text: 'Punkte passen' })),
         h('div', { class: 'le-urteil-zeile' }, pk.abweichung, h('label', { for: fid('abweichung'), text: 'Sollte' }), pk.soll, h('label', { for: fid('soll'), text: 'Punkte bekommen' })),
-        pk.grundZeile, pk.frueher, pk.hinweis);
+        pk.grundZeile, pk.frueher, pk.hinweis, pk.erklaerung);
     } else {
       pk.kopf = null;
       pk.urteil = null;
@@ -2452,7 +2428,7 @@
     const haupt = h('div', { class: 'le-haupt' }, leisteRahmen, flaeche, feedbackSpalte);
     const statusZeile = h('div', { class: 'le-status' });
     const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (pruefen ? ' le-pruefen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : ''), tabindex: '0' },
-      mitWarnung ? warnOben.element : null, pk.kopf, lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, statusZeile, mitWarnung ? warnUnten.element : null, erstellen ? ek.datei : null, dateiWahl);
+      pk.kopf, lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, statusZeile, erstellen ? ek.datei : null, dateiWahl);
     container.textContent = '';
     container.appendChild(wurzel);
 
@@ -3079,14 +3055,14 @@
         }
         teile.push(h('div', { class: 'le-fb-summe' }, h('span', { class: 'le-fb-punkte', text: an.summe })));
         if (an.korrektur) {
-          // Ein einzelner Fehler kippt mehrere Anforderungen: die vermutete Stelle und was deshalb trotzdem zählt
+          // Einzelfehler: die Stelle, die Punkte bleiben die der abgegebenen Schaltung
           teile.push(h('div', { class: 'le-fb-korrektur' },
-            h('strong', { text: 'Vermutlich ein einzelner Fehler' }),
+            h('strong', { text: an.korrektur.titel }),
             h('p', { text: an.korrektur.text }),
-            h('p', { text: `Deshalb zählen trotzdem (+${an.korrektur.gewinn} Punkte): ` + an.korrektur.zaehlt_text.map((t) => `„${t}“`).join(', ') })));
+            h('p', { text: an.korrektur.erklaerung })));
         }
         const liste = h('ul', { class: 'le-fb-liste' });
-        an.zeilen.forEach(({ k, r, art, text, grund, grundK, durchKorrektur }) => {
+        an.zeilen.forEach(({ k, r, art, text, grund, grundK }) => {
           const klickbar = art === 'falsch' && !rm.veraltet;
           const inhalt = [
             h('span', { class: 'le-fb-zeichen', 'aria-hidden': 'true', text: ZEICHEN[art] }),
@@ -3094,7 +3070,6 @@
               h('span', { class: 'le-fb-text', text }),
               art === 'offen' && grundK === null ? h('span', { class: 'le-fb-grund', text: grund }) : null,
               art === 'offen' && grundK !== null ? h('button', { type: 'button', class: 'le-fb-grund le-fb-grundlink', 'data-grund': grundK, title: 'Zur genannten Anforderung springen', text: grund }) : null,
-              art === 'falsch' && durchKorrektur ? h('span', { class: 'le-fb-grund le-fb-korr', text: 'Zählt trotzdem: Der vermutete Fehler liegt an anderer Stelle der Schaltung.' }) : null,
               art === 'falsch' && klickbar ? h('span', { class: 'le-fb-grund', text: r.ablauf ? 'Klicken zeigt Fehler und Ablauf' : 'Klicken zeigt die beteiligten Teile' }) : null),
             r.punkte > 0 ? h('span', { class: 'le-fb-pkt', text: `${r.erreicht}/${r.punkte}` }) : null,
           ];
@@ -4163,7 +4138,7 @@
     }
 
     /**
-     * Bewertet die Seite wie eine Abgabe (mit Korrektursuche), in Stücken: Bei einer großen Aufgabe dauert die Suche
+     * Bewertet die Seite wie eine Abgabe (nach Verhalten, mit Suche nach dem Einzelfehler), in Stücken: Bei einer großen Aufgabe dauert die Suche
      * Sekunden, und der Editor soll bedienbar bleiben. Die Rückmeldung rechts zeigt bis dahin die alte Bewertung als
      * veraltet oder „Wird bewertet …“.
      */
@@ -4205,6 +4180,7 @@
         l.punkte = b.gueltig ? b.punkte : null;
         l.hoechst = b.hoechstpunkte;
         l.angerechnet = BP.angerechnetAus(b);
+        l.korrektur = BP.korrekturAus(b);
         l.bewertetSchluessel = s.rueckmeldung.schluessel;
         BP.urteilNachBewertung(l);
       }
@@ -4229,7 +4205,7 @@
       const schluessel = seite.modell.pruefSchluessel();
       if (l.bewertetSchluessel !== schluessel) {
         const hatteUrteil = !!l.urteil;
-        Object.assign(l, { urteil: null, punkte: null, angerechnet: null, gespeichert: null, frueher: null, bewertetSchluessel: null });
+        Object.assign(l, { urteil: null, punkte: null, angerechnet: null, korrektur: null, gespeichert: null, frueher: null, bewertetSchluessel: null });
         if (hatteUrteil) zeigeMeldung('Die Lösung wurde geändert: Das Urteil gilt nicht mehr, die Bewertung läuft neu.', false);
         bewerteSeite(seite);
         meldeFortschritt();
@@ -4316,6 +4292,8 @@
       else if (u.art === 'abweichung' && u.soll === l.punkte) hinweis = 'So viele Punkte bekommt die Lösung schon: Dann passen sie.';
       else if (u.art === 'abweichung' && (u.soll < 0 || u.soll > l.hoechst)) hinweis = `Zwischen 0 und ${l.hoechst} Punkten.`;
       pk.hinweis.textContent = hinweis;
+      // Unter den Feldern, damit nichts verspringt, wenn der Text nach der Bewertung erscheint.
+      pk.erklaerung.textContent = rechnet ? '' : BP.erklaerung(l);
     }
 
     function setzeUrteil(u, ausEingabe) {
@@ -4560,8 +4538,6 @@
         return zoom;
       },
       einpassen: () => einpassen(false),
-      /** Zeigt die Warnleisten „wird ausgewertet“, wenn die Auswertung der Frage länger läuft (true); false verbirgt sie. */
-      auswertungLaeuft,
       /** Wie der Knopf „Lösung prüfen“ (nur mit anzeige.feedback); gibt den Bericht zurück. */
       pruefe: pruefeLoesung,
       // Nur im Erstellmodus

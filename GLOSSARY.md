@@ -24,11 +24,10 @@
 - **Eigene Lösung:** eine Schaltung, die die Lehrkraft im Modus „Bewertung prüfen“ selbst anlegt (leer, von der Musterlösung oder von der gezeigten Lösung) und ausprobiert; sie braucht wie eine Probelösung ein Urteil.
 - **Urteil:** die Entscheidung der Lehrkraft zu einer Lösung: „Punkte passen“ oder „Sollte N Punkte bekommen“ (mit optionalem Grund). Jedes Urteil wird eine Gegenprobe mit Soll-Punkten; ein Urteil gilt nach einer Änderung des Schemas nur weiter, wenn die Punkte gleich geblieben sind und zum Soll passen.
 - **Prüfkern:** rechnet die Bewertung aus; der **JS-Kern** (im Browser, auch in der STACK-Frage, und für die Prüfungen im Plugin) und der **Maxima-Kern** (gleichwertige zweite Umsetzung, nicht im Bewertungsweg der STACK-Frage) mit bitgleichen Ergebnissen.
-- **Korrektur:** die Ein-Schritt-Änderung an der Schaltung eines Lernenden (Negation, Bausteintyp, Verbindung), mit der der JS-Kern die meisten Punkte findet; als **Hinweis** wandert sie mit der Antwort. Die Rückmeldung nennt sie als vermutete Stelle.
-- **Fehlerort:** die Eingänge, deren Signalweg durch die korrigierte Stelle läuft (Eingangskegel des Anschlusses). Eine Anforderung zählt über eine Korrektur nur, wenn keiner der Eingänge, die sie `betrifft`, im Fehlerort liegt.
-- **betrifft:** je Anforderung die Eingänge, deren Wirkung sie prüft; ohne `betrifft` zählt eine Anforderung nie über eine Korrektur.
-- **Auswertung:** was der Editor in der STACK-Frage ins Antwortfeld schreibt (Punkte, Rückmeldung, Vermerk „offen“, Hash); Maxima prüft nur den Hash und übernimmt Punkte und Rückmeldung.
-- **Nachbewerten:** Die Lehrkraft öffnet einen Versuch, der Editor rechnet die Auswertung im Browser der Lehrkraft aus, sie trägt die Punkte mit „Bewertung überschreiben“ ein; nötig bei einer offenen oder nicht bestätigten Auswertung.
+- **Einzelfehler:** eine Lösung, die nach genau einer Ein-Schritt-Änderung (Negation umschalten, Bausteintyp tauschen, Quelle eines Pins ändern) die volle Punktzahl erreicht; auch die Art einer Probelösung. Nur der JS-Kern sucht ihn.
+- **Korrektur:** die Ein-Schritt-Änderung, die einen Einzelfehler behebt; die Rückmeldung nennt sie unter „Nur ein Fehler“, die Punkte ändert sie nie.
+- **Auswertung:** was der Editor in der STACK-Frage ins Antwortfeld schreibt (Punkte, Rückmeldung, Hash; die Punkte stehen von Anfang an fest, nur die Zeile „Nur ein Fehler“ kann später dazukommen); Maxima prüft nur den Hash und übernimmt Punkte und Rückmeldung.
+- **Nachbewerten:** Die Lehrkraft öffnet einen Versuch, der Editor rechnet die Auswertung im Browser der Lehrkraft aus, sie trägt die Punkte mit „Bewertung überschreiben“ ein; nötig bei einer nicht bestätigten Auswertung, möglich immer, etwa für Teilpunkte bei einem Einzelfehler.
 - **Feedback:** „Lösung prüfen“ im Editor durch den JS-Kern; keine Note.
 - **Anzeige-Schalter:** Freigaben der Lehrkraft für Lernende: Feedback, Musterlösung, Export, Zwischenablage.
 - **Entwurf:** Logikaufgabe ohne Anforderungen, wie sie aus dem Erstellmodus kommt.

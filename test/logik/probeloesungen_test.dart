@@ -52,7 +52,6 @@ Map<String, Object?> _rueckfuehrung() => {
       'art': 'erreichbar',
       'ausdruck': 'Q1',
       'punkte': 0,
-      'betrifft': ['S1'],
       'text': 'Q1 läuft einmal.',
     },
     {
@@ -60,7 +59,6 @@ Map<String, Object?> _rueckfuehrung() => {
       'art': 'immer',
       'ausdruck': 'nicht S1 -> nicht Q1',
       'punkte': 2,
-      'betrifft': ['S1', 'S2', 'S3'],
       'setzt_voraus': ['q1_laeuft'],
       'text': 'Ohne S1 steht Q1.',
     },
@@ -69,7 +67,6 @@ Map<String, Object?> _rueckfuehrung() => {
       'art': 'immer',
       'ausdruck': 'S3 -> nicht Q2',
       'punkte': 1,
-      'betrifft': ['S3'],
       'text': 'S3 schaltet Q2 aus.',
     },
   ],
@@ -170,6 +167,18 @@ void main() {
         );
       }
     });
+
+    test(
+      'jeder Einzelfehler hat im Bericht eine Korrektur, die Punkte bleiben',
+      () {
+        final aufgabe = _aufgabe(steinmuehleAufgabe);
+        for (final p in auswahl.where((p) => p.art == Probeart.einzelfehler)) {
+          final b = pruefkern.bewerte(aufgabe, [p.schaltung]).single;
+          expect(b.korrektur, isNotNull, reason: p.beschreibung);
+          expect(b.punkte, p.punkte, reason: p.beschreibung);
+        }
+      },
+    );
 
     test('Einzelfehler sind in der Sprache der Rückmeldung beschrieben', () {
       final fehler = auswahl.where((p) => p.art == Probeart.einzelfehler);

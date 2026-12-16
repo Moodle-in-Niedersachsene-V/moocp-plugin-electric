@@ -17,6 +17,8 @@ import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/kern_zugriff.dart';
+
 const _beispiele = 'test/logik/beispiele';
 const _marke = 'Logikaufgabe (JSON):\n';
 
@@ -316,33 +318,27 @@ void main() {
       expect(a.text, contains('elektro_logik_frage'));
     });
 
-    test('Anforderungen ohne betrifft sind ein Hinweis, kein Fehler', () async {
-      final j = _aufgabe('muehle-band');
-      final anf = (j['anforderungen'] as List).cast<Map<String, Object?>>();
-      anf[2].remove('betrifft');
-      final a = await rufe(werkzeuge.pruefen, {'aufgabe': j});
-      expect(a.fehler, isFalse);
-      expect(a.text, contains('in Ordnung'));
-      expect(
-        a.text,
-        contains('Hinweis: Anforderungen ohne „betrifft“: muehle_ein.'),
-      );
+    test('eine vollständige Aufgabe hat keinen Zusatz', () async {
+      for (final name in ['muehle-band', 'hauptschalter']) {
+        final a = await rufe(werkzeuge.pruefen, {'aufgabe': _aufgabe(name)});
+        expect(a.text, isNot(contains('Hinweis')), reason: name);
+        expect(a.text.split('\n'), hasLength(1), reason: name);
+      }
     });
 
-    test('eine Aufgabe mit betrifft hat keinen Hinweis', () async {
-      final a = await rufe(werkzeuge.pruefen, {
-        'aufgabe': _aufgabe('muehle-band'),
-      });
-      expect(a.text, isNot(contains('Hinweis:')));
-    });
-
-    test('betrifft mit einem unbekannten Eingang wird gemeldet', () async {
-      final j = _aufgabe('muehle-band');
-      ((j['anforderungen'] as List).first as Map)['betrifft'] = ['S9'];
-      final a = await rufe(werkzeuge.pruefen, {'aufgabe': j});
-      expect(a.text, contains('betrifft'));
-      expect(a.text, contains('S9'));
-    });
+    test(
+      'eine Aufgabe mit betrifft (Altbestand) wird ohne Zusatz geprüft',
+      () async {
+        final j = _aufgabe('muehle-band');
+        for (final a in j['anforderungen'] as List) {
+          (a as Map)['betrifft'] = ['S1'];
+        }
+        final a = await rufe(werkzeuge.pruefen, {'aufgabe': j});
+        expect(a.fehler, isFalse);
+        expect(a.text, contains('in Ordnung'));
+        expect(a.text, isNot(contains('Hinweis')));
+      },
+    );
 
     test('Meldungen kommen in Worten', () async {
       final j = _aufgabe('muehle-band')..remove('musterloesung');
@@ -381,18 +377,160 @@ void main() {
       expect(a.text, contains('0. '));
     });
 
-    test(
-      'ein einzelner Fehler wird mit Korrektur und Punkten gemeldet',
-      () async {
+    test('ein Einzelfehler wird mit Korrektur gemeldet, die Punkte zählen nur das Verhalten', () async {
+      final a = await rufe(werkzeuge.bewerten, {
+        'aufgabe': _aufgabe('muehle-band'),
+        'schaltung': _loesung('muehle-band', 'fehler_negation_fehlt'),
+      });
+      expect(a.fehler, isFalse);
+      expect(a.text, contains('Einzelfehler: Am Ausgang von B001 fehlt'));
+      expect(
+        a.text,
+        contains(
+          'Mit dieser einen Änderung erreicht die Schaltung die volle Punktzahl.',
+        ),
+      );
+      expect(a.text, contains('7 von 12 Punkten'));
+      expect(a.text, isNot(contains('trotzdem')));
+    });
+
+    group('Abgabe von Lernenden', () {
+      Map<String, Object?> kopie(Map<String, Object?> s) =>
+          (jsonDecode(jsonEncode(s)) as Map).cast<String, Object?>();
+
+      List<Map<String, Object?>> bloeckeVon(Map<String, Object?> s) => [
+        for (final b in s['bloecke'] as List)
+          (b as Map).cast<String, Object?>(),
+      ];
+
+      // I5 und Q3 hat die Aufgabe nicht; I5 liegt am UND der Mühle, sie läuft nie.
+      Map<String, Object?> mitFremden(Map<String, Object?> basis) {
+        final s = kopie(basis);
+        final bloecke = bloeckeVon(s);
+        bloecke.firstWhere((b) => b['id'] == 'B002')['ein'] = [
+          'B001',
+          'I3',
+          'I4',
+          'I5',
+        ];
+        bloecke.add({
+          'id': 'Q3',
+          'typ': 'Q',
+          'ein': ['B002'],
+        });
+        s['bloecke'] = bloecke;
+        return s;
+      }
+
+      // Die Punkte, die die STACK-Frage für die Schaltung vergibt.
+      Future<int> punkteDerFrage(Map<String, Object?> s) async {
+        final kern = await KernZugriff.laden();
+        try {
+          kern.ladeAufgabe('w', _aufgabe('muehle-band'));
+          final antwort = kern.antwortListe('w', s, fremde: true);
+          return (kern.bewerteListe('w', antwort) as List)[0] as int;
+        } finally {
+          kern.freigeben();
+        }
+      }
+
+      int punkteAus(Antwort a) {
+        expect(a.fehler, isFalse, reason: a.text);
+        return int.parse(
+          RegExp(r'(\d+) von \d+ Punkten').firstMatch(a.text)![1]!,
+        );
+      }
+
+      test('ohne abgabe ist ein Ein- oder Ausgang, den die Aufgabe nicht hat, ein Fehler', () async {
         final a = await rufe(werkzeuge.bewerten, {
           'aufgabe': _aufgabe('muehle-band'),
-          'schaltung': _loesung('muehle-band', 'fehler_negation_fehlt'),
+          'schaltung': mitFremden(
+            _loesung('muehle-band', 'richtig_selbsthaltung'),
+          ),
         });
         expect(a.fehler, isFalse);
-        expect(a.text, contains('Vermutlich ein einzelner Fehler:'));
-        expect(a.text, contains('zählt trotzdem'));
-      },
-    );
+        expect(a.text, startsWith('Schaltung ungültig:'));
+      });
+
+      test(
+        'mit abgabe gibt es einen Bericht mit den Punkten der Frage',
+        () async {
+          final s = mitFremden(
+            _loesung('muehle-band', 'richtig_selbsthaltung'),
+          );
+          final a = await rufe(werkzeuge.bewerten, {
+            'aufgabe': _aufgabe('muehle-band'),
+            'schaltung': s,
+            'abgabe': true,
+          });
+          final erwartet = await punkteDerFrage(s);
+          expect(erwartet, lessThan(12));
+          expect(punkteAus(a), erwartet);
+        },
+      );
+
+      test('ein Stand des Schülereditors mit Positionen und einstellungen wird bewertet', () async {
+        final s = mitFremden(_loesung('muehle-band', 'richtig_selbsthaltung'));
+        final bloecke = bloeckeVon(s);
+        for (final (i, b) in bloecke.indexed) {
+          b['x'] = 40 + 120 * i;
+          b['y'] = 60 + 30 * (i % 3);
+        }
+        // Ein Eingangsbaustein für I5 und einer für I1, wie der Editor sie ablegt.
+        bloecke.add({
+          'id': 'B010',
+          'typ': 'I',
+          'eingang': 'I5',
+          'x': 10,
+          'y': 10,
+        });
+        bloecke.add({
+          'id': 'B011',
+          'typ': 'I',
+          'eingang': 'I1',
+          'x': 10,
+          'y': 50,
+        });
+        bloecke.firstWhere((b) => b['id'] == 'B002')['ein'] = [
+          'B001',
+          'I3',
+          'I4',
+          'B010',
+        ];
+        bloecke.firstWhere((b) => b['id'] == 'B001')['ein'] = ['B011', 'Q1'];
+        s['bloecke'] = bloecke;
+        s['einstellungen'] = {
+          'I5': {'name': 'Reserve', 'art': 'schalter'},
+          'Q3': {'name': 'Meldeleuchte'},
+        };
+        final a = await rufe(werkzeuge.bewerten, {
+          'aufgabe': _aufgabe('muehle-band'),
+          'schaltung': s,
+          'abgabe': true,
+        });
+        expect(punkteAus(a), await punkteDerFrage(s));
+      });
+
+      test('mit abgabe nennt die Antwort einen Einzelfehler', () async {
+        // I5 an einem ODER-Pin zählt 0, Q3 ist ein fremder Ausgang.
+        final s = kopie(_loesung('muehle-band', 'fehler_negation_fehlt'));
+        final bloecke = bloeckeVon(s);
+        (bloecke.firstWhere((b) => b['id'] == 'B004')['ein'] as List).add('I5');
+        bloecke.add({
+          'id': 'Q3',
+          'typ': 'Q',
+          'ein': ['B001'],
+        });
+        s['bloecke'] = bloecke;
+        final a = await rufe(werkzeuge.bewerten, {
+          'aufgabe': _aufgabe('muehle-band'),
+          'schaltung': s,
+          'abgabe': true,
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('Einzelfehler: '));
+      });
+    });
 
     test('eine Schaltung, die nicht passt, wird gemeldet', () async {
       final a = await rufe(werkzeuge.bewerten, {

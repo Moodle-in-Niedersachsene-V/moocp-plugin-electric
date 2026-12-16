@@ -9,9 +9,9 @@
 const kernKlebstoff = r'''
 var ElektroKern = (function () {
   'use strict';
-  function bewerte(aufgabe, schaltungen) {
+  function bewerte(aufgabe, schaltungen, fremde) {
     const daten = LogoPruef.aufgabeDaten(aufgabe);
-    return schaltungen.map((s) => LogoPruef.bericht(aufgabe, s, daten));
+    return schaltungen.map((s) => LogoPruef.bericht(aufgabe, s, daten, undefined, fremde));
   }
   function uebersetzungsfehler(aufgabe, schaltung) {
     return LogoSim.uebersetze(aufgabe, schaltung).fehler;

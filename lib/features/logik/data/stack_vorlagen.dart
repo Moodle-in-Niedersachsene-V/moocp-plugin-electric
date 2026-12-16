@@ -34,9 +34,9 @@ const startFehler = r'''
 /// In der Frage bewertet der Editor selbst: Bei jeder Änderung schreibt
 /// `schreibe` Zahlenliste (ans1), Schaltung (ans2) und die zugehörige
 /// Auswertung (ans3) im selben Zug, nie die Schaltung ohne neue Auswertung.
-/// Die Korrektursuche kann bei großen Aufgaben in Stücken weiterlaufen und
-/// schreibt jedes bessere Zwischenergebnis sofort; bis sie fertig ist, trägt
-/// die Auswertung den Vermerk „offen“, und Maxima vergibt keine Punkte.
+/// Die Auswertung trägt immer die endgültigen Punkte; die Suche nach dem
+/// Einzelfehler kann bei großen Aufgaben in Stücken weiterlaufen und ergänzt
+/// danach nur die Zeile „Nur ein Fehler“.
 const editorStart = r'''
 
   var stil = document.createElement('style');
@@ -128,14 +128,13 @@ const editorStart = r'''
       var schaltung = ed.schaltung();
       try {
         // Schaltung und Auswertung gehen immer zusammen ins Antwortfeld: Wer jetzt abgibt, hat zu seiner Schaltung eine passende Auswertung.
-        auswerter.aendere(schaltung, function (antwort, auswertung, offen) {
+        auswerter.aendere(schaltung, function (antwort, auswertung) {
           e1.value = antwort;
           e2.value = JSON.stringify(schaltung);
           e3.value = auswertung;
           e1.dispatchEvent(new Event('change'));
           e2.dispatchEvent(new Event('change'));
           e3.dispatchEvent(new Event('change'));
-          if (ed.auswertungLaeuft) ed.auswertungLaeuft(offen);
         });
       } catch (fehler) {
         if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
@@ -143,7 +142,6 @@ const editorStart = r'''
     };
     var o2 = exportOptionen();
     o2.nurLesen = lesen;
-    o2.warnleisten = true;
     if (e2.value) {
       try {
         var d = JSON.parse(e2.value);

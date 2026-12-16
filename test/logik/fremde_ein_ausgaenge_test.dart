@@ -79,7 +79,7 @@ void main() {
       _block(b, 'B002')['ein'] = ['B001', 'I3', 'I4', 'I5'];
     },
   );
-  // Dasselbe ohne fremden Eingang: unbeschalteter, negierter UND-Pin (offen = 1, negiert 0).
+  // Dasselbe ohne fremden Eingang: unbeschalteter, negierter UND-Pin (Pin offen, Wert 1, negiert 0).
   final undPinNegiert = _mit(
     _lies('$_beispiel/loesungen/richtig_selbsthaltung.json'),
     (b) {
