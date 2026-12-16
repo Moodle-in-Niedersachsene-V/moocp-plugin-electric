@@ -16,7 +16,7 @@ Der Maxima-Prüfkern (`logo-kern.mac`, die Übersetzung nach Maxima) bleibt als 
 
 ## Gründe
 
-- Laufzeit, gemessen: Die Suche nach dem Einzelfehler kostet in Maxima bei der Aufgabe muehle-band (4 Eingänge) bis zu 6 s, bei einer großen Aufgabe (8 Eingänge, 16 bis 18 Bausteine) Stunden; schon die Bewertung allein braucht dort 3 bis 12 s und liegt über dem vermuteten Zeitlimit des CAS in STACK. Im JS-Kern im Browser sind es Millisekunden bis wenige Sekunden.
+- Laufzeit, gemessen an der früheren Korrektursuche im Maxima-Kern (`lk_suche`), die wie die Suche nach dem Einzelfehler jede Ein-Schritt-Änderung bewertete: Sie kostete bei der Aufgabe muehle-band (4 Eingänge) bis zu 6 s, bei einer großen Aufgabe (8 Eingänge, 16 bis 18 Bausteine) Stunden; schon die Bewertung allein braucht dort 3 bis 12 s und liegt über dem vermuteten Zeitlimit des CAS in STACK. Im JS-Kern im Browser sind es Millisekunden bis wenige Sekunden.
 - Klausuren laufen im Safe Exam Browser; dort ist der Quelltext der Frage kein Geheimnis, das sich lohnt zu schützen. Die Prüfsumme verhindert nur, dass Lernende ihre Punkte durch Eintragen im Antwortfeld ändern; sie ist kein Schutz gegen jemanden, der den Quelltext liest und den Hash nachbaut.
 
 ## Verworfen

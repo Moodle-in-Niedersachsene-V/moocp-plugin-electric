@@ -61,6 +61,11 @@ class Ausgang {
   };
 }
 
+/// Wie Berichte und Antworten eine Anforderung nennen: mit ihrem Text, ohne
+/// Text (oder bei leerem Text) mit ihrer Id.
+String anforderungsName(String id, String? text) =>
+    (text == null || text.isEmpty) ? id : text;
+
 /// Eine Anforderung an die Schaltung.
 class Anforderung {
   final String id;
@@ -72,6 +77,8 @@ class Anforderung {
   final List<String> setztVoraus;
 
   final String? text;
+
+  String get name => anforderungsName(id, text);
 
   const Anforderung({
     required this.id,

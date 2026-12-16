@@ -30,7 +30,7 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
 - `ausgangsstellung`: die Schaltung, mit der Lernende beginnen: leer (`{ "bloecke": [] }`), nur Ein- und Ausgänge oder teilweise gebaut. Weder die leere Fläche noch die unveränderte Ausgangsstellung darf Punkte bringen.
 - `musterloesung`: eine richtige Schaltung; sie muss die volle Punktzahl erreichen.
 - `gegenproben`: je `name`, `schaltung` und optional `punkte` (ganze Zahl, die Soll-Punkte der Lehrkraft); siehe `anforderungen.md`. Der Editor bearbeitet sie nicht; sie bleiben aus deiner Eingabe erhalten.
-- `anforderungen`: siehe `anforderungen.md`. Je Anforderung `id`, `art`, `ausdruck`, `punkte`, `text` und optional `setzt_voraus` (Ids) (Ids).
+- `anforderungen`: siehe `anforderungen.md`. Je Anforderung `id`, `art`, `ausdruck`, `punkte`, `text` und optional `setzt_voraus` (Ids).
 
 ## Schaltung
 

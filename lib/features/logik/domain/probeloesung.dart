@@ -27,7 +27,7 @@ class Probeloesung {
   /// Die geänderte Musterlösung mit den Positionen der Musterlösung.
   final Schaltung schaltung;
 
-  /// Punkte der Probelösung, bewertet wie eine Abgabe (nach Verhalten, ohne Gutschrift für die Korrektur).
+  /// Punkte der Probelösung, bewertet wie eine Abgabe nach dem Verhalten der Schaltung.
   final int punkte;
   final int hoechstpunkte;
 

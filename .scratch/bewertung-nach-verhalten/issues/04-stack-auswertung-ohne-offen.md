@@ -1,6 +1,6 @@
 # 04 STACK-Frage: Auswertung ohne „offen“, Warnleisten entfernen
 
-Status: done
+Status: resolved
 Blocked by: 02
 
 Abschnitt 4 der [Spec](../spec.md). Seit Ticket 02 stehen die Punkte in Millisekunden fest; die Suche liefert nur noch eine Zeile der Rückmeldung. Eine Abgabe während der Suche darf deshalb nichts mehr kosten.

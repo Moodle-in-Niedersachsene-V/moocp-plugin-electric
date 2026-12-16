@@ -1768,6 +1768,15 @@
     return { schaltung };
   }
 
+  function kastenEinzelfehler(korrektur) {
+    if (!korrektur) return null;
+    return {
+      titel: 'Nur ein Fehler',
+      text: korrektur.text,
+      erklaerung: 'Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. Die Punkte zeigen, was sie ohne die Änderung leistet.',
+    };
+  }
+
   /**
    * Was die Rückmeldungsleiste zu einem Bericht (LogoPruef.bericht) zeigt, ohne DOM:
    *   { summe, schwingt, korrektur, zeilen: [{ k, r, art, text, grund, grundK }] }
@@ -1780,15 +1789,6 @@
    * grund = „nicht angerechnet: …“ (art 'offen'), grundK = Index der genannten Anforderung (aus r.grund_id) oder null,
    * wenn es sie nicht gibt oder ihre Zeile ausgeblendet ist (der Grund bleibt dann als Text lesbar).
    */
-  function kastenEinzelfehler(korrektur) {
-    if (!korrektur) return null;
-    return {
-      titel: 'Nur ein Fehler',
-      text: korrektur.text,
-      erklaerung: 'Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. Die Punkte zeigen, was sie ohne die Änderung leistet.',
-    };
-  }
-
   function rueckmeldungAnzeige(bericht) {
     const o = { summe: `Punkte: ${bericht.punkte} von ${bericht.hoechstpunkte}`, schwingt: null, korrektur: kastenEinzelfehler(bericht.korrektur), zeilen: [] };
     if (!bericht.gueltig) return o;
@@ -3006,23 +3006,58 @@
     }
 
     // ---------------- Rückmeldung (Lösung prüfen) ----------------
-    /** Prüft die angezeigte Seite mit dem JS-Prüfkern (immer mit dem Schaltverhalten der Aufgabe) und öffnet die Rückmeldung. */
+    /**
+     * Prüft die angezeigte Seite mit dem JS-Prüfkern (immer mit dem Schaltverhalten der Aufgabe) und öffnet die Rückmeldung.
+     * Die Punkte stehen sofort da. Die Suche nach dem Einzelfehler dauert bei einer großen Aufgabe Sekunden: Ist sie nach
+     * 100 ms nicht fertig, läuft sie in Stücken weiter, damit der Editor bedienbar bleibt, und der Kasten „Nur ein Fehler“
+     * kommt nach, wenn sie eine Korrektur findet. Eine Änderung der Schaltung oder eine neue Prüfung beendet sie.
+     */
     function pruefeLoesung() {
       if (!kannPruefen() || sim) return null;
-      let bericht;
+      const s = seite;
+      const schaltung = modell.schaltung();
+      const schluessel = modell.pruefSchluessel();
+      const meins = (s.pruefLauf = (s.pruefLauf || 0) + 1);
+      const berichtMit = (hinweis) => {
+        try {
+          return global.LogoPruef.bericht(aufgabe, schaltung, daten, hinweis, true);
+        } catch (fehler) {
+          return { gueltig: false, fehler: [fehler.message], ergebnisse: [], punkte: 0, hoechstpunkte: 0 };
+        }
+      };
+      let daten;
+      let such = null;
+      let fertig = true;
       try {
-        bericht = global.LogoPruef.bericht(aufgabe, modell.schaltung(), undefined, undefined, true);
+        daten = global.LogoPruef.aufgabeDaten(aufgabe);
+        const netz = LogoSim.uebersetze(aufgabe, schaltung, true);
+        if (!netz.fehler.length) {
+          such = global.LogoPruef.sucher(daten, LogoSim.antwortAusNetz(netz));
+          fertig = such.weiter(100);
+        }
       } catch (fehler) {
-        bericht = { gueltig: false, fehler: [fehler.message], ergebnisse: [], punkte: 0, hoechstpunkte: 0 };
+        // Was hier scheitert, meldet berichtMit gleich als ungültige Schaltung; gesucht wird dann nicht.
+        such = null;
+        fertig = true;
       }
-      seite.rueckmeldung = { bericht, schluessel: modell.pruefSchluessel(), veraltet: false, aktiv: null, markiert: [] };
+      const rm = { bericht: berichtMit(fertig && such ? such.hinweis() : null), schluessel, veraltet: false, aktiv: null, markiert: [] };
+      s.rueckmeldung = rm;
       rueckmeldungZu = false;
       meldung = '';
       zeichne();
       zeichneRueckmeldung();
       // Die Leiste hat die Fläche schmaler gemacht: Passt die Schaltung nicht mehr in die Breite, wird verkleinert.
       if (flaeche.scrollWidth > flaeche.clientWidth + 1) einpassen(true);
-      return bericht;
+      const gilt = () => !abgebaut && s.pruefLauf === meins && s.rueckmeldung === rm && !rm.veraltet;
+      const takt = () => {
+        if (!gilt()) return;
+        if (!such.weiter(25)) { global.setTimeout(takt, 0); return; }
+        if (such.hinweis() === null) return;
+        rm.bericht = berichtMit(such.hinweis());
+        if (seite === s) zeichneRueckmeldung();
+      };
+      if (!fertig) global.setTimeout(takt, 0);
+      return rm.bericht;
     }
 
     const ZEICHEN = { ok: '✓', falsch: '✗', offen: '○' };

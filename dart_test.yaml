@@ -3,3 +3,6 @@ tags:
   maxima:
     # Ein Maxima-Lauf bewertet viele Schaltungen und braucht Minuten.
     timeout: 15m
+  # Messungen ohne Prüfung (test/logik/messung_suche_test.dart); laufen nur mit --run-skipped -t messung.
+  messung:
+    skip: "Messung, nur auf Anfrage: dart test --run-skipped -t messung"

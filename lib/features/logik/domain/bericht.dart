@@ -1,4 +1,5 @@
 import 'json_lesen.dart';
+import 'logikaufgabe.dart';
 
 /// Ein Schritt eines Gegenbeispiels: [eingang] (ab 1) wechselt auf [wert].
 class Schritt {
@@ -33,8 +34,7 @@ class Anforderungsergebnis {
   final String? grund;
   final String? grundId;
 
-  /// Name für Berichte: der Text, ohne Text (oder leer) die Id.
-  String get name => (text == null || text!.isEmpty) ? id : text!;
+  String get name => anforderungsName(id, text);
 
   const Anforderungsergebnis({
     required this.id,

@@ -9,9 +9,11 @@
 const kernKlebstoff = r'''
 var ElektroKern = (function () {
   'use strict';
-  function bewerte(aufgabe, schaltungen, fremde) {
+  // abgabe: eine Schaltung von Lernenden, die Ein- und Ausgänge haben darf, die die Aufgabe nicht kennt (`fremde` im Kern).
+  function bewerte(aufgabe, schaltungen, abgabe) {
     const daten = LogoPruef.aufgabeDaten(aufgabe);
-    return schaltungen.map((s) => LogoPruef.bericht(aufgabe, s, daten, undefined, fremde));
+    // Ohne vorgegebene Korrektur (undefined) sucht der Bericht den Einzelfehler selbst.
+    return schaltungen.map((s) => LogoPruef.bericht(aufgabe, s, daten, undefined, abgabe));
   }
   function uebersetzungsfehler(aufgabe, schaltung) {
     return LogoSim.uebersetze(aufgabe, schaltung).fehler;

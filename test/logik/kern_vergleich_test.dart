@@ -658,6 +658,8 @@ void main() {
         aender('Baustein 1 ist ${json(wert)}', (a) => bl(a)[0] = wert);
       }
       ersetze('Antwort nur [bl]', (a) => [a[0]]);
+      // Der frühere Hinweis als dritter Eintrag gehört nicht mehr zur Antwort.
+      ersetze('Antwort mit drittem Eintrag', (a) => [a[0], a[1], 0]);
       ersetze('Antwort mit vier Einträgen', (a) => [a[0], a[1], 1, 1]);
       ersetze('Antwort leer', (a) => <dynamic>[]);
       for (final wert in <Object?>[42, 'abc', null, true, 1.5]) {

@@ -1,6 +1,6 @@
 # 01 Rückmeldung nennt „undefined“, wenn eine Anforderung keinen Text hat
 
-Status: done
+Status: resolved
 Blocked by: –
 
 Unabhängig von der [Spec](../spec.md); steht hier vorn, weil Ticket 02 dieselbe Funktion umbaut.

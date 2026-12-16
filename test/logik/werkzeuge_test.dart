@@ -387,7 +387,7 @@ void main() {
       expect(
         a.text,
         contains(
-          'Mit dieser einen Änderung erreicht die Schaltung die volle Punktzahl.',
+          'Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl.',
         ),
       );
       expect(a.text, contains('7 von 12 Punkten'));
@@ -529,6 +529,16 @@ void main() {
         });
         expect(a.fehler, isFalse, reason: a.text);
         expect(a.text, contains('Einzelfehler: '));
+      });
+
+      test('abgabe, das kein Wahrheitswert ist, wird gemeldet', () async {
+        final a = await rufe(werkzeuge.bewerten, {
+          'aufgabe': _aufgabe('muehle-band'),
+          'schaltung': _loesung('muehle-band', 'fehler_negation_fehlt'),
+          'abgabe': 'ja',
+        });
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('abgabe muss wahr oder falsch sein.'));
       });
     });
 

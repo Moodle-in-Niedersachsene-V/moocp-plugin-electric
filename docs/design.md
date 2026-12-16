@@ -96,9 +96,9 @@ Lokal liegen nur Arbeitsdateien einer Sitzung.
 
 **Rückmeldung.** Der Bericht trägt `korrektur: { text, hinweis, baustein }` oder nichts. `text` nennt die Stelle in der Sprache der Lernenden („Am Eingang R von B002 fehlt eine Negation.“, „Am Eingang S von B002 ist eine Negation zu viel.“, „B003 ist kein UND, sondern ein ODER.“, „Bei B004 sind die Eingänge S und R vertauscht.“, „Eingang 1 von B001 ist falsch angeschlossen; dorthin gehört S4.“, „Eingang 2 von B003 sollte nicht angeschlossen sein.“). Ein Pin an einem Ein- oder Ausgang, den die Aufgabe nicht hat, ist in der Zahlenliste unbeschaltet und wird so gesucht, der Text nennt ihn aber als angeschlossen (`plan` in `korrekturText`). `berichtAus` baut den Text für beide Kerne aus dem Ergebnis und der Korrektur; Maxima liefert nur die Zahlen. Dieselben Texte gelten für Lernende und Lehrkraft:
 
-- Editor (Lösung prüfen, Versuch im Lesemodus, Modus „Bewertung prüfen“): ein Kasten über der Liste der Anforderungen mit der Überschrift „Nur ein Fehler“, darunter `korrektur.text` und „Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. Die Punkte zeigen, was sie ohne die Änderung leistet.“ Die Zeilen der Anforderungen zeigen die Punkte nach Verhalten.
+- Editor (Lösung prüfen, Versuch im Lesemodus, Modus „Bewertung prüfen“): Die Suche läuft in Stücken, damit der Editor bedienbar bleibt. Bei „Lösung prüfen“ und im Lesemodus stehen die Punkte sofort da; ist die Suche nach 100 ms nicht fertig, kommt der Kasten nach, sobald sie eine Korrektur findet, und eine Änderung der Schaltung beendet sie. Im Modus „Bewertung prüfen“ steht bis zum Ende „Wird bewertet …“. Der Kasten steht über der Liste der Anforderungen mit der Überschrift „Nur ein Fehler“, darunter `korrektur.text` und „Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. Die Punkte zeigen, was sie ohne die Änderung leistet.“ Die Zeilen der Anforderungen zeigen die Punkte nach Verhalten.
 - STACK-Frage (`rueckmeldungsText`): „Nur ein Fehler: <text> Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl.“, danach „Nicht erfüllt: „…“, „…“.“ mit allen verletzten Anforderungen mit Punkten.
-- `berichtText` (Antwort von `elektro_logik_bewerten`): zweite Zeile „  Einzelfehler: <text> Mit dieser einen Änderung erreicht die Schaltung die volle Punktzahl.“
+- `berichtText` (Antwort von `elektro_logik_bewerten`): zweite Zeile „  Einzelfehler: <text> Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl.“
 
 **Messung** (Rechner des Entwicklers, Node mit V8; die Zeiten im Browser liegen in derselben Größe, auf einem Schulrechner bis zum Dreifachen). Gemessen sind alle Ein-Schritt-Änderungen der Musterlösung, die nicht schwingen und Punkte kosten, jede mit voller Suche:
 
@@ -109,6 +109,18 @@ Lokal liegen nur Arbeitsdateien einer Sitzung.
 | groß (8 Eingänge, 16 Bausteine, 300 Zustände) | 1,7 ms | 0,08 s im Median, 0,41 s im 90. Perzentil, 1,3 s größte (648 Fälle) |
 
 Die Suche hört bei der ersten Korrektur auf; gefunden wird bei jeder Änderung der Musterlösung eine. Ohne Korrektur (eine Lösung mit zwei Fehlern) läuft sie über den ganzen Vorrat. Die Abkürzungen verkürzen den Median bei der großen Aufgabe von 0,53 auf 0,08 s. Bei hoher Last des Rechners schwankt die größte Zeit der großen Aufgabe (gemessen bis 4,2 s). Von der Änderung bis zum Antwortfeld (nur die Rechnung des Auswerters, ohne `postMessage` an STACK, das sich nur in Moodle messen lässt) vergehen bei der Mühle und bei kurzer Suche 20 bis 40 ms; läuft die Suche über das Budget von 150 ms hinaus, steht nach etwa 150 ms die Auswertung ohne die Zeile „Nur ein Fehler“ im Feld und nach dem Ende der Suche die vollständige, mit denselben Punkten.
+
+Lösungen mit zwei Fehlern sind der ungünstigste Fall, weil die Suche dann meist über den ganzen Vorrat läuft. `test/logik/messung_suche_test.dart` misst ihn (Tag `messung`, nur mit `dart test --run-skipped -t messung`); „+ 10 je Ausgang“ hängt vor jeden Ausgang zehn UND-Bausteine, die das Verhalten nicht ändern, aber im Kegel liegen. Je 20 Lösungen, Median und größte Zeit:
+
+| Aufgabe | Node (V8) | QuickJS |
+|---|---|---|
+| muehle-band (10 Bausteine) | 4 ms, 17 ms | 34 ms, 0,2 s |
+| muehle-band + 10 je Ausgang (30 Bausteine) | 10 ms, 71 ms | 0,26 s, 1,8 s |
+| muehle-band + 20 je Ausgang (50 Bausteine) | 65 ms, 0,5 s | 1,7 s, 13 s |
+| Prüfbeispiel Steinmühle (7 Bausteine) | 12 ms, 42 ms | 0,23 s, 0,55 s |
+| Prüfbeispiel Steinmühle + 10 je Ausgang (27 Bausteine) | 30 ms, 0,33 s | 0,62 s, 6,6 s |
+
+Im Browser bleibt der Editor bedienbar, weil die Suche dort in Stücken läuft. `elektro_logik_bewerten` sucht in QuickJS in einem Zug und ohne Zeitgrenze: Eine Grenze machte das Ergebnis von der Last des Rechners abhängig, und die KI wartet bei großen Schaltungen dafür einige Sekunden.
 
 Der Maxima-Kern sucht nicht.
 

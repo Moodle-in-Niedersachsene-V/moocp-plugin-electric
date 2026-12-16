@@ -1,6 +1,6 @@
 # 03 Maxima-Kern und Übersetzung: Korrektur und `betrifft` entfernen
 
-Status: done
+Status: resolved
 Blocked by: 02
 
 Abschnitte 1 und 2 (letzter Punkt) der [Spec](../spec.md). Der Maxima-Kern rechnet danach nur noch die Bewertung nach Verhalten, bitgleich mit dem JS-Kern.

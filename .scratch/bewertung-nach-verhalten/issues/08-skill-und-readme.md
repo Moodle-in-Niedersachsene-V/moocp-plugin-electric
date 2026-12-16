@@ -1,6 +1,6 @@
 # 08 Skill und README: Punkte nach Verhalten, Einzelfehler, Nachbewerten
 
-Status: done
+Status: resolved
 Blocked by: 04, 05, 06, 07
 
 Abschnitt 7 der [Spec](../spec.md); dort steht je Datei, was sich ändert. Der Skill ist die Arbeitsanweisung der KI und bleibt deutsch. Schreib für eine KI, die den Skill zum ersten Mal liest und die alte Regel nie kannte: nur der neue Stand, kein „nicht mehr“, kein Rückblick.

@@ -1,6 +1,6 @@
 # 07 `elektro_logik_bewerten` bewertet auch eine Abgabe von Lernenden
 
-Status: done
+Status: resolved
 Blocked by: 02
 
 Abschnitt 8 der [Spec](../spec.md). Teilpunkte für einen Einzelfehler vergibt die Lehrkraft ([ADR 0009](../../../docs/adr/0009-punkte-nur-nach-verhalten.md)). Dafür muss sich jede Schaltung, die Lernende abgeben können, mit demselben Ergebnis wie in der STACK-Frage bewerten lassen, auch außerhalb des Editors. Heute weist das Werkzeug eine Schaltung mit Ein- oder Ausgängen ab, die die Aufgabe nicht hat, obwohl die Frage sie bewertet.

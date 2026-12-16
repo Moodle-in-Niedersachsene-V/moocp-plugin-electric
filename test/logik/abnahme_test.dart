@@ -79,6 +79,11 @@ void main() {
         pruefbeispielFehler,
         budgetMs: 0,
       );
+      expect(
+        stuecke,
+        hasLength(2),
+        reason: 'erst ohne, dann mit der Zeile „Nur ein Fehler“',
+      );
       final a1Fehler = jsonDecode(fehler.single[0] as String);
       final a3Fehler = fehler.single[1] as String;
       final a1Muster = jsonDecode(muster.single[0] as String);

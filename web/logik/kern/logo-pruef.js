@@ -308,7 +308,7 @@
   }
 
   /**
-   * Bewertet eine Antwort [bl, aus] gegen daten (Port von lk_bewerte ohne Hinweis): `false` (ungültig oder zu groß)
+   * Bewertet eine Antwort [bl, aus] gegen daten (Port von lk_bewerte): `false` (ungültig oder zu groß)
    * oder [punkte, [[erfuellt, erreicht, start, ablauf], …], zustaende]. Punkte gibt es nur für das Verhalten der
    * Schaltung. Innen zählt alles ab 0 (Eingänge, Bausteine); nach außen (start, ablauf) ab 1 wie in Maxima.
    */
@@ -995,7 +995,7 @@
 
   /**
    * Die Auswertung „punkte;z;text“ zu einem Bericht (siehe bericht). antwort ist die Zahlenliste
-   * [bl, aus] ohne Hinweis, wie der Editor sie ins Antwortfeld schreibt.
+   * [bl, aus], wie der Editor sie ins Antwortfeld schreibt.
    * Ohne Feedback der Aufgabe bleibt der Text leer: Maxima zeigt dann nur die Punkte.
    */
   function auswertungText(aufgabe, b, antwort, kennung, schluessel) {

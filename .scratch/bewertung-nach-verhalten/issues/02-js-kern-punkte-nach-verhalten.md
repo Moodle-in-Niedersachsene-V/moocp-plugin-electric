@@ -1,6 +1,6 @@
 # 02 JS-Kern, Bericht und Anzeige: Punkte nach Verhalten, Einzelfehler als Diagnose
 
-Status: done
+Status: resolved
 Blocked by: 01
 
 Abschnitte 1, 2, 3 und die ersten beiden Punkte von Abschnitt 6 der [Spec](../spec.md); Entscheidung in [ADR 0009](../../../docs/adr/0009-punkte-nur-nach-verhalten.md). Das ist das Kernticket: Danach rechnet alles, was im Browser und im Plugin bewertet, nach der neuen Regel.

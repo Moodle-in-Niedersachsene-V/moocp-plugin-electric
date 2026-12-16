@@ -1,6 +1,6 @@
 # Bewertung nach Verhalten: Punkte ohne Korrektur, Einzelfehler als Diagnose
 
-Status: ready-for-agent
+Status: resolved
 
 Entscheidung und Gründe: [ADR 0009](../../docs/adr/0009-punkte-nur-nach-verhalten.md). Diese Spec sagt, was sich dadurch ändert; die Tickets unter `issues/` teilen es in Arbeitspakete.
 

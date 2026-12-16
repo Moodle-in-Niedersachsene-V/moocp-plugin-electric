@@ -193,7 +193,7 @@ String berichtText(Bericht b, {String kern = 'JS'}) {
   if (korrektur != null) {
     zeilen.add(
       '  Einzelfehler: ${korrektur.text} '
-      'Mit dieser einen Änderung erreicht die Schaltung die volle Punktzahl.',
+      'Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl.',
     );
   }
   for (final (k, r) in b.ergebnisse.indexed) {

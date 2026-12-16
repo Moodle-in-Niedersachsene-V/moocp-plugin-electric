@@ -595,7 +595,12 @@ final class LogikWerkzeuge {
       final schaltung = Schaltung.ausJson(
         JsonObjekt.von(aufruf.argumente['schaltung'], 'schaltung'),
       );
-      final abgabe = aufruf.argumente['abgabe'] == true;
+      final abgabe =
+          JsonObjekt.von(
+            aufruf.argumente,
+            '',
+          ).wahrheitswertOderNull('abgabe') ??
+          false;
       final bericht = await _mitKern(
         (kern) =>
             Bewertung(kern)
@@ -955,10 +960,7 @@ final class LogikWerkzeuge {
       );
     }
 
-    final namen = {
-      for (final a in aufgabe.anforderungen)
-        a.id: (a.text == null || a.text!.isEmpty) ? a.id : a.text!,
-    };
+    final namen = {for (final a in aufgabe.anforderungen) a.id: a.name};
     String punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
     String zeile(BeurteilteLoesung l) {
       final angerechnet = l.angerechnet.isEmpty

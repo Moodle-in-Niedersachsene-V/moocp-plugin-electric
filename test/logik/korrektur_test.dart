@@ -95,7 +95,7 @@ void main() {
           allOf(
             contains(
               'Einzelfehler: Am Eingang R von B1 fehlt eine Negation. '
-              'Mit dieser einen Änderung erreicht die Schaltung die volle Punktzahl.',
+              'Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl.',
             ),
             isNot(contains('trotzdem')),
           ),

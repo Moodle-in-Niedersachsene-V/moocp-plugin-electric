@@ -1,5 +1,5 @@
 7 von 12 Punkten   [28 Zustände, 0 ms in JS]
-  Einzelfehler: Am Ausgang von B001 fehlt eine Negation. Mit dieser einen Änderung erreicht die Schaltung die volle Punktzahl.
+  Einzelfehler: Am Ausgang von B001 fehlt eine Negation. Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl.
   ✓ Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt). (0/0)
   ✓ Das Band läuft überhaupt einmal (Hilfsanforderung). (0/0)
   ✗ S1 schaltet die Mühle ein. (0/1)

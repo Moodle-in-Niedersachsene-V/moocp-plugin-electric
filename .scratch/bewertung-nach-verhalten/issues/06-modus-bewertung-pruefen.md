@@ -1,6 +1,6 @@
 # 06 Modus „Bewertung prüfen“: Einzelfehler erklären, bevor die Lehrkraft urteilt
 
-Status: done
+Status: resolved
 Blocked by: 02
 
 Abschnitt 6 der [Spec](../spec.md), ab dem dritten Punkt. Die Lehrkraft denkt beim Korrigieren oft in „Abzug je Fehler“ und setzt für eine Lösung mit einem einzigen Fehler ein Soll, das kein Schema erfüllen kann. Der Modus sagt ihr deshalb an der Lösung, was die Punkte bedeuten, und gibt der KI mit, um welche Lösungen es geht.
