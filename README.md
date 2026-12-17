@@ -139,6 +139,10 @@ Die Punkte rechnet der Editor im Browser der Lernenden aus und schreibt sie zusa
 
 Die Lehrkraft findet einen solchen Versuch in der Ergebnisübersicht des Tests an den 0 Punkten. Nachbewerten: den Versuch öffnen; der Editor zeigt die Lösung nur lesend, rechnet die Auswertung im Browser der Lehrkraft aus und zeigt Punkte und Rückmeldung rechts (auch wenn `feedback` aus ist), bei einem Einzelfehler mit dem Kasten „Nur ein Fehler“. Die Punkte trägt die Lehrkraft mit „Bewertung überschreiben“ ein; mit ihr vergibt sie auch Teilpunkte für eine Lösung mit einem Einzelfehler.
 
+#### Debug-Informationen kopieren
+
+Wirkt etwas seltsam (eine unerwartete Bewertung, eine Schaltung, die sich anders verhält als gedacht), hilft der Knopf „Debug-Informationen kopieren“ ganz rechts in der Werkzeugleiste. Er steht in „Bewertung prüfen“. Er legt den ganzen Stand des Werkzeugs als Text in die Zwischenablage: Aufgabe, Schaltung, Simulation, Bewertung (mit Gegenbeispielen), in „Bewertung prüfen“ alle Lösungen mit Urteil, dazu die letzten Fehler der Seite. Der Text lässt sich ins Gespräch mit der KI einfügen, statt den Zustand zu beschreiben; Schlüssel des Plugins und Sitzungsparameter sind darin unkenntlich gemacht. Erlaubt der Browser das Kopieren nicht, zeigt der Editor den Text in einem Fenster zum Kopieren mit Strg+C.
+
 # Entwicklerhandbuch
 
 ## Voraussetzungen

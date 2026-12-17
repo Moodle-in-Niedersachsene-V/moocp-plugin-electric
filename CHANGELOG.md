@@ -4,6 +4,8 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Ein nicht angeschlossener Eingang wirkt nicht mit, auch wenn er negiert ist (wie bei LOGO!): Die Negation an einem freien Pin zählt erst, wenn der Pin angeschlossen wird; ein fremder Eingang steht im Antwortformat jetzt als Quelle -(n+1)
+- Editor: Knopf „Debug-Informationen kopieren“ im Modus „Bewertung prüfen“ legt den ganzen Stand des Werkzeugs als Text in die Zwischenablage
 - Plugin-Schnittstelle 2 (moocp ab 0.15): Das Plugin endet mit moocp, und ein offener Editor endet, wenn sein Instanzprofil abgemeldet oder das Plugin dort ausgeschaltet wird
 - Archiv `elektro_windows_x64_<Version>.zip` mit Prüfsumme für „Plugin aus Datei installieren“ und die Update-Suche von moocp
 - Bewertung nur nach Verhalten: Hat eine Lösung genau einen Fehler, nennt die Rückmeldung ihn unter „Nur ein Fehler“, ohne die Punkte zu ändern; `betrifft` entfällt ([ADR 0009](docs/adr/0009-punkte-nur-nach-verhalten.md))

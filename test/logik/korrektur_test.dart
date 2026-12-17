@@ -236,7 +236,9 @@ void main() {
       erwarteHeilung(s, b);
     });
 
-    test('ein Pin an einem Eingang ohne Aufgabe: gesucht wie unbeschaltet, genannt als angeschlossen', () {
+    test('ein Pin an einem Eingang ohne Aufgabe: dieselbe Korrektur wie am freien Pin, genannt als angeschlossen', () {
+      // Das Verhalten ist verschieden (der negierte fremde Eingang liefert 1, die Negation am freien Pin wirkt
+      // nicht), die Korrektur ist dieselbe: Pin 1 an I5.
       final fremd = pruefbeispielMit({
         'id': 'B001',
         'typ': 'OR',
@@ -251,7 +253,6 @@ void main() {
       });
       final bf = kern.bericht(name, fremd, fremde: true);
       final bo = kern.bericht(name, offen);
-      expect(bf['punkte'], bo['punkte']);
       final kf = bf['korrektur']! as Map;
       final ko = bo['korrektur']! as Map;
       expect(kf['hinweis'], ko['hinweis']);
@@ -309,7 +310,7 @@ void main() {
             kern.bewerteListe(name, kern.anwenden(name, geaendert, k!)) as List;
         expect(heil[0], voll, reason: 'Änderung $h, Korrektur $k');
       }
-      expect(kosten, 221);
+      expect(kosten, 216);
     });
   });
 
@@ -424,9 +425,11 @@ void main() {
             ], reason: '$grund schwingt');
           } else {
             ohneEinzelfehler++;
+            // Eine schwingende Antwort wird nicht nach einem Einzelfehler durchsucht.
+            final schwingt = ((r[1] as List)[0] as List)[0] == 0;
             for (final h in kern.hinweise(schluessel, antwort)) {
               final neu = kern.anwenden(schluessel, antwort, h);
-              if (neu == null || r[0] == voll) continue;
+              if (neu == null || r[0] == voll || schwingt) continue;
               final rk = kern.bewerteListe(schluessel, neu);
               if (rk is! List || ((rk[1] as List)[0] as List)[0] == 0) continue;
               expect(rk[0], lessThan(voll), reason: '$grund, Änderung $h');

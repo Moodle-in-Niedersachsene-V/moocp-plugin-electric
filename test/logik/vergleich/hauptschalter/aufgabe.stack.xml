@@ -82,11 +82,10 @@
     return { fehler, plan, eingaenge, ausgaenge };
   }
   function antwortAusNetz(netz) {
+    const fremd = -(netz.eingaenge.length + 1);
     const bl = netz.plan.map((b) => {
-      const offen = TYPEN[b.typ].offen;
-      const negEin = b.negEin.map((x, k) => x ^ (b.quellen[k] !== null && b.quellen[k].art === 'x' ? offen : 0));
-      const neg = negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null || s.art === 'x' ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+      const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
+      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
     });
     return [bl, netz.ausgaenge.map((a) => a.block + 1)];
   }
@@ -108,7 +107,7 @@
       for (let j = 0; j < plan.length; j++) {
         const b = plan[j];
         const typ = TYPEN[b.typ];
-        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]);
+        const e = b.quellen.map((q, k) => (q === null ? typ.offen : (q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]));
         const alt = w[j] ^ b.negAus;
         const roh = typ.speichernd ? (e[1] === 1 ? 0 : e[0] === 1 ? 1 : alt) : typ.f(e) ? 1 : 0;
         const neu = roh ^ b.negAus;
@@ -318,7 +317,7 @@
       if (b.length !== 2 + k0) return false;
       const neg = b[b.length - 1];
       if (!(Number.isInteger(neg) && neg >= 0 && neg < 2 ** (1 + k0))) return false;
-      for (let k = 1; k <= k0; k++) if (!(Number.isInteger(b[k]) && b[k] >= -n && b[k] <= m)) return false;
+      for (let k = 1; k <= k0; k++) if (!(Number.isInteger(b[k]) && b[k] >= -(n + 1) && b[k] <= m)) return false;
     }
     if (aus.length !== nAus) return false;
     for (const j of aus) if (!(Number.isInteger(j) && j >= 1 && j <= m)) return false;
@@ -365,7 +364,7 @@
     const oe = art.map((a) => (a === 1 ? 1 : 0)); // lk_oe: Taster-Öffner liefern 1 in Ruhestellung
     const ausIdx = aus.map((j) => j - 1);
     const vb = Array.from({ length: m }, () => []);
-    const ve = Array.from({ length: n }, () => []);
+    const ve = Array.from({ length: n + 1 }, () => []); // ve[n] (fremder Eingang) wechselt nie und bleibt leer
     for (let c = 0; c < m; c++) {
       for (let k = 0; k < kEin[c]; k++) {
         const q = quelle[c * MAX_PINS + k];
@@ -381,7 +380,7 @@
       let e1 = 0;
       for (let k = 0; k < k0; k++) {
         const q = quelle[b + k];
-        const v = (q === 0 ? offen[j] : q < 0 ? sig[-q - 1] : w[q - 1]) ^ negE[b + k];
+        const v = q === 0 ? offen[j] : (q < 0 ? sig[-q - 1] : w[q - 1]) ^ negE[b + k];
         summe += v;
         if (k === 0) e0 = v;
         else if (k === 1) e1 = v;
@@ -429,7 +428,7 @@
       return false;
     }
     const alle = Array.from({ length: m }, (_, j) => j);
-    const sig = new Uint8Array(n);
+    const sig = new Uint8Array(n + 1); // sig[n] = fremder Eingang, immer 0
     const setzeSignale = (p) => { for (let i = 0; i < n; i++) sig[i] = p[i] ^ oe[i]; };
     return { n, m, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale };
   }
@@ -578,6 +577,7 @@
     let r;
     if (art === 1) {
       if (v !== 0 || k < 0 || k > k0) return null;
+      if (k < k0 && b[k + 1] === 0) return null;
       r = mit(b.slice(0, k0 + 1).concat([neg ^ (1 << k)]));
     } else if (art === 2) {
       if (k !== 0) return null;
@@ -590,7 +590,7 @@
         const k2 = NE[v - 1];
         if (k2 === k0) r = mit([v].concat(b.slice(1)));
         else if (k2 < k0) {
-          if (b[3] !== 0 || b[4] !== 0 || ((neg >> 2) & 3) !== 0) return null;
+          if (b[3] !== 0 || b[4] !== 0) return null;
           r = mit([v, b[1], b[2], (neg & 3) + (((neg >> k0) & 1) << k2)]);
         } else {
           r = mit([v, b[1], b[2], 0, 0, (neg & 3) + (((neg >> k0) & 1) << k2)]);
@@ -724,7 +724,7 @@
     return texte;
   }
   const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q'];
-  function korrekturText(aufgabe, ids, bl, h, plan) {
+  function korrekturText(aufgabe, ids, bl, h) {
     const [art, j, k, v] = h;
     const b = bl[j - 1];
     const t = b[0];
@@ -741,10 +741,9 @@
         ? `Bei ${ids[j - 1]} sind die Eingänge S und R vertauscht.`
         : `${ids[j - 1]} ist kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
     }
-    const fremd = !!plan && plan[j - 1].quellen[k - 1] !== null && plan[j - 1].quellen[k - 1].art === 'x';
     const alt = b[k];
     if (v === 0) return `${pin(k)} sollte nicht angeschlossen sein.`;
-    const wie = alt === 0 && !fremd ? 'nicht' : 'falsch';
+    const wie = alt === 0 ? 'nicht' : 'falsch';
     return `${pin(k)} ist ${wie} angeschlossen; dorthin gehört ${quelle(v)}.`;
   }
   const anfName = (a) => a.text || a.id;
@@ -795,7 +794,7 @@
     if (hinweis) {
       const [bl] = LogoSim.antwortAusNetz(netz);
       bericht.korrektur = {
-        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, hinweis, netz.plan),
+        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, hinweis),
         hinweis,
         baustein: netz.plan[hinweis[1] - 1].id,
       };
@@ -994,7 +993,7 @@
 ;
 (function (wurzel) {
   'use strict';
-  const offen = (wert) => `Ein nicht angeschlossener Eingang zählt als ${wert}.`;
+  const offen = () => 'Ein nicht angeschlossener Eingang wirkt nicht mit, auch wenn er negiert ist.';
   const hilfe = {
     I: {
       titel: 'Eingang (I)',
@@ -1008,27 +1007,27 @@
     },
     AND: {
       titel: 'UND (AND)',
-      kurz: `Der Ausgang ist 1, wenn alle Eingänge 1 sind. Sobald ein Eingang 0 ist, ist der Ausgang 0. ${offen(1)}`,
+      kurz: `Der Ausgang ist 1, wenn alle Eingänge 1 sind. Sobald ein Eingang 0 ist, ist der Ausgang 0. ${offen()}`,
       anschluesse: [ ['Eingänge 1–4', 'Bedingungen, die alle erfüllt sein müssen'], ['Ausgang', '1, wenn alle Eingänge 1 sind'] ],
     },
     NAND: {
       titel: 'UND-NICHT (NAND)',
-      kurz: `Wie UND, aber mit umgekehrtem Ausgang: Der Ausgang ist 0, wenn alle Eingänge 1 sind, sonst 1. ${offen(1)}`,
+      kurz: `Wie UND, aber mit umgekehrtem Ausgang: Der Ausgang ist 0, wenn alle Eingänge 1 sind, sonst 1. ${offen()}`,
       anschluesse: [ ['Eingänge 1–4', 'Bedingungen'], ['Ausgang', '0, wenn alle Eingänge 1 sind, sonst 1'] ],
     },
     OR: {
       titel: 'ODER (OR)',
-      kurz: `Der Ausgang ist 1, wenn mindestens ein Eingang 1 ist. Nur wenn alle Eingänge 0 sind, ist der Ausgang 0. ${offen(0)}`,
+      kurz: `Der Ausgang ist 1, wenn mindestens ein Eingang 1 ist. Nur wenn alle Eingänge 0 sind, ist der Ausgang 0. ${offen()}`,
       anschluesse: [ ['Eingänge 1–4', 'Bedingungen, von denen eine genügt'], ['Ausgang', '1, wenn mindestens ein Eingang 1 ist'] ],
     },
     NOR: {
       titel: 'ODER-NICHT (NOR)',
-      kurz: `Wie ODER, aber mit umgekehrtem Ausgang: Der Ausgang ist 1 nur dann, wenn alle Eingänge 0 sind. ${offen(0)}`,
+      kurz: `Wie ODER, aber mit umgekehrtem Ausgang: Der Ausgang ist 1 nur dann, wenn alle Eingänge 0 sind. ${offen()}`,
       anschluesse: [ ['Eingänge 1–4', 'Bedingungen'], ['Ausgang', '1, wenn alle Eingänge 0 sind'] ],
     },
     XOR: {
       titel: 'Exklusiv-ODER (XOR)',
-      kurz: `Der Ausgang ist 1, wenn die beiden Eingänge verschieden sind. Sind beide gleich, ist der Ausgang 0. ${offen(0)}`,
+      kurz: `Der Ausgang ist 1, wenn die beiden Eingänge verschieden sind. Sind beide gleich, ist der Ausgang 0. ${offen()}`,
       anschluesse: [ ['Eingang 1', 'erstes Signal'], ['Eingang 2', 'zweites Signal'], ['Ausgang', '1, wenn die Eingänge verschieden sind'] ],
     },
     NOT: {
@@ -4034,11 +4033,10 @@
     return { fehler, plan, eingaenge, ausgaenge };
   }
   function antwortAusNetz(netz) {
+    const fremd = -(netz.eingaenge.length + 1);
     const bl = netz.plan.map((b) => {
-      const offen = TYPEN[b.typ].offen;
-      const negEin = b.negEin.map((x, k) => x ^ (b.quellen[k] !== null && b.quellen[k].art === 'x' ? offen : 0));
-      const neg = negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null || s.art === 'x' ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+      const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
+      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
     });
     return [bl, netz.ausgaenge.map((a) => a.block + 1)];
   }
@@ -4060,7 +4058,7 @@
       for (let j = 0; j < plan.length; j++) {
         const b = plan[j];
         const typ = TYPEN[b.typ];
-        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]);
+        const e = b.quellen.map((q, k) => (q === null ? typ.offen : (q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]));
         const alt = w[j] ^ b.negAus;
         const roh = typ.speichernd ? (e[1] === 1 ? 0 : e[0] === 1 ? 1 : alt) : typ.f(e) ? 1 : 0;
         const neu = roh ^ b.negAus;

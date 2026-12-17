@@ -4,7 +4,8 @@
 // wird nie betätigt (Signal 0), ein fremder Ausgang zählt bei keiner
 // Anforderung, ein fehlender Ausgang der Aufgabe bleibt 0. Der Editor schreibt
 // dafür eine gewöhnliche Zahlenliste (siehe `antwortAusNetz`), die der
-// Maxima-Kern ohne Sonderfall rechnet; der Vergleich mit Maxima trägt den Tag
+// Maxima-Kern ohne Sonderfall rechnet (ein fremder Eingang steht als Quelle
+// -(n+1), ein beschalteter Pin, der immer 0 liefert); der Vergleich mit Maxima trägt den Tag
 // `maxima` und wird ohne Maxima übersprungen.
 import 'dart:convert';
 import 'dart:io';
@@ -79,13 +80,34 @@ void main() {
       _block(b, 'B002')['ein'] = ['B001', 'I3', 'I4', 'I5'];
     },
   );
-  // Dasselbe ohne fremden Eingang: unbeschalteter, negierter UND-Pin (Pin offen, Wert 1, negiert 0).
-  final undPinNegiert = _mit(
+  // Dasselbe ohne fremden Eingang: Der Pin hängt an einem ODER ohne Eingänge, das immer 0 liefert.
+  final undPinNull = _mit(
     _lies('$_beispiel/loesungen/richtig_selbsthaltung.json'),
     (b) {
-      _block(b, 'B002')['ein'] = ['B001', 'I3', 'I4', null];
+      b.add({'id': 'B099', 'typ': 'OR', 'ein': <String>[]});
+      _block(b, 'B002')['ein'] = ['B001', 'I3', 'I4', 'B099'];
+    },
+  );
+  // Fremder Eingang an einem negierten UND-Pin: Der Pin liefert 1, die Mühle läuft wie ohne den Pin.
+  final eingangAmUndNegiert = _mit(
+    _lies('$_beispiel/loesungen/richtig_selbsthaltung.json'),
+    (b) {
+      _block(b, 'B002')['ein'] = ['B001', 'I3', 'I4', 'I5'];
       _block(b, 'B002')['neg_ein'] = [4];
     },
+  );
+  // Dasselbe ohne fremden Eingang: Der Pin hängt an einem NOR ohne Eingänge, das immer 1 liefert.
+  final undPinEins = _mit(
+    _lies('$_beispiel/loesungen/richtig_selbsthaltung.json'),
+    (b) {
+      b.add({'id': 'B099', 'typ': 'NOR', 'ein': <String>[]});
+      _block(b, 'B002')['ein'] = ['B001', 'I3', 'I4', 'B099'];
+    },
+  );
+  // Freier, aber negierter UND-Pin: Die Negation wirkt nicht, die Lösung bleibt richtig.
+  final undPinFreiNegiert = _mit(
+    _lies('$_beispiel/loesungen/richtig_selbsthaltung.json'),
+    (b) => _block(b, 'B002')['neg_ein'] = [4],
   );
   // Zusätzlicher Ausgang Q3 am selben Baustein wie Q1.
   final fremderAusgang = _mit(
@@ -108,19 +130,16 @@ void main() {
   );
 
   group('Zahlenliste', () {
-    test('ein fremder Eingang an einem ODER-Pin ergibt dieselbe Liste wie ohne ihn', () {
-      expect(jsonEncode(antwort(eingangAmOder)), jsonEncode(antwort(basis)));
+    test('ein fremder Eingang steht als beschalteter Pin -(n+1), nie als unbeschaltet', () {
+      final n = (aufgabe['eingaenge'] as List).length;
+      final bl = antwort(eingangAmOder)[0] as List;
+      expect((bl[0] as List)[3], -(n + 1));
+      // Eine unbeschaltete Quelle (0) bliebe bei einer Negation wirkungslos.
+      expect(
+        jsonEncode(antwort(eingangAmOder)),
+        isNot(jsonEncode(antwort(basis))),
+      );
     });
-
-    test(
-      'ein fremder Eingang an einem UND-Pin ist ein negierter offener Pin',
-      () {
-        expect(
-          jsonEncode(antwort(eingangAmUnd)),
-          jsonEncode(antwort(undPinNegiert)),
-        );
-      },
-    );
 
     test('ein fremder Ausgang steht als Baustein in der Liste, nicht in den Ausgängen', () {
       final a = antwort(fremderAusgang);
@@ -144,11 +163,27 @@ void main() {
       expect(jsonEncode(bewerte(fremderAusgang)), jsonEncode(bewerte(basis)));
     });
 
-    test('ein fremder Eingang wird nie betätigt', () {
+    test('ein fremder Eingang wird nie betätigt und liefert 0', () {
       expect(_punkte(bewerte(eingangAmUnd)), lessThan(12));
       expect(
         jsonEncode(bewerte(eingangAmUnd)),
-        jsonEncode(bewerte(undPinNegiert)),
+        jsonEncode(bewerte(undPinNull)),
+      );
+    });
+
+    test('ein negierter fremder Eingang liefert 1', () {
+      expect(_punkte(bewerte(eingangAmUndNegiert)), 12);
+      expect(
+        jsonEncode(bewerte(eingangAmUndNegiert)),
+        jsonEncode(bewerte(undPinEins)),
+      );
+    });
+
+    test('die Negation eines freien Pins wirkt nicht', () {
+      expect(_punkte(bewerte(undPinFreiNegiert)), 12);
+      expect(
+        jsonEncode(bewerte(undPinFreiNegiert)),
+        jsonEncode(bewerte(basis)),
       );
     });
 
@@ -190,6 +225,8 @@ void main() {
       final faelle = {
         'fremder Eingang am ODER': eingangAmOder,
         'fremder Eingang am UND': eingangAmUnd,
+        'negierter fremder Eingang am UND': eingangAmUndNegiert,
+        'freier negierter UND-Pin': undPinFreiNegiert,
         'fremder Ausgang': fremderAusgang,
         'Ausgang umnummeriert': umnummeriert,
       };

@@ -237,8 +237,8 @@ void main() {
         M.verbinde('E1', 'Q3', 0);
         var a = JSON.parse(M.antwort());
         return JSON.stringify(a);''');
-      // Q1 liest einen fremden Eingang (Pin offen, 0), Q3 ist fremd; Q2 bleibt unbeschaltet.
-      expect(r, '[[[8,0,0],[8,0,0],[8,-1,0]],[1,2]]');
+      // Q1 liest einen fremden Eingang (Quelle -(n+1), n = 4, liefert 0), Q3 ist fremd; Q2 bleibt unbeschaltet.
+      expect(r, '[[[8,-5,0],[8,0,0],[8,-1,0]],[1,2]]');
     });
 
     test(

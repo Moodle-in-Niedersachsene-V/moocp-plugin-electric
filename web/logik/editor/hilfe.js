@@ -8,7 +8,7 @@
  */
 (function (wurzel) {
   'use strict';
-  const offen = (wert) => `Ein nicht angeschlossener Eingang zählt als ${wert}.`;
+  const offen = () => 'Ein nicht angeschlossener Eingang wirkt nicht mit, auch wenn er negiert ist.';
   const hilfe = {
     I: {
       titel: 'Eingang (I)',
@@ -22,27 +22,27 @@
     },
     AND: {
       titel: 'UND (AND)',
-      kurz: `Der Ausgang ist 1, wenn alle Eingänge 1 sind. Sobald ein Eingang 0 ist, ist der Ausgang 0. ${offen(1)}`,
+      kurz: `Der Ausgang ist 1, wenn alle Eingänge 1 sind. Sobald ein Eingang 0 ist, ist der Ausgang 0. ${offen()}`,
       anschluesse: [['Eingänge 1–4', 'Bedingungen, die alle erfüllt sein müssen'], ['Ausgang', '1, wenn alle Eingänge 1 sind']],
     },
     NAND: {
       titel: 'UND-NICHT (NAND)',
-      kurz: `Wie UND, aber mit umgekehrtem Ausgang: Der Ausgang ist 0, wenn alle Eingänge 1 sind, sonst 1. ${offen(1)}`,
+      kurz: `Wie UND, aber mit umgekehrtem Ausgang: Der Ausgang ist 0, wenn alle Eingänge 1 sind, sonst 1. ${offen()}`,
       anschluesse: [['Eingänge 1–4', 'Bedingungen'], ['Ausgang', '0, wenn alle Eingänge 1 sind, sonst 1']],
     },
     OR: {
       titel: 'ODER (OR)',
-      kurz: `Der Ausgang ist 1, wenn mindestens ein Eingang 1 ist. Nur wenn alle Eingänge 0 sind, ist der Ausgang 0. ${offen(0)}`,
+      kurz: `Der Ausgang ist 1, wenn mindestens ein Eingang 1 ist. Nur wenn alle Eingänge 0 sind, ist der Ausgang 0. ${offen()}`,
       anschluesse: [['Eingänge 1–4', 'Bedingungen, von denen eine genügt'], ['Ausgang', '1, wenn mindestens ein Eingang 1 ist']],
     },
     NOR: {
       titel: 'ODER-NICHT (NOR)',
-      kurz: `Wie ODER, aber mit umgekehrtem Ausgang: Der Ausgang ist 1 nur dann, wenn alle Eingänge 0 sind. ${offen(0)}`,
+      kurz: `Wie ODER, aber mit umgekehrtem Ausgang: Der Ausgang ist 1 nur dann, wenn alle Eingänge 0 sind. ${offen()}`,
       anschluesse: [['Eingänge 1–4', 'Bedingungen'], ['Ausgang', '1, wenn alle Eingänge 0 sind']],
     },
     XOR: {
       titel: 'Exklusiv-ODER (XOR)',
-      kurz: `Der Ausgang ist 1, wenn die beiden Eingänge verschieden sind. Sind beide gleich, ist der Ausgang 0. ${offen(0)}`,
+      kurz: `Der Ausgang ist 1, wenn die beiden Eingänge verschieden sind. Sind beide gleich, ist der Ausgang 0. ${offen()}`,
       anschluesse: [['Eingang 1', 'erstes Signal'], ['Eingang 2', 'zweites Signal'], ['Ausgang', '1, wenn die Eingänge verschieden sind']],
     },
     NOT: {

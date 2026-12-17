@@ -143,7 +143,8 @@
   // ------------------------------------------------------------------
   /**
    * Gültigkeit der Zahlenliste, Wort für Wort wie lk_gueltig: Typen 1..8, Länge je
-   * Typ, Quellen von -n bis m, Negationsmaske unter 2^(1+K), Ausgangsliste der
+   * Typ, Quellen von -(n+1) bis m (-(n+1) ist der fremde Eingang: ein Eingang, den die Aufgabe nicht hat und der
+   * immer 0 liefert), Negationsmaske unter 2^(1+K), Ausgangsliste der
    * richtigen Länge mit Bausteinnummern. Zahlen müssen ganze Zahlen sein.
    */
   function gueltig(art, nAus, bl, aus) {
@@ -156,7 +157,7 @@
       if (b.length !== 2 + k0) return false;
       const neg = b[b.length - 1];
       if (!(Number.isInteger(neg) && neg >= 0 && neg < 2 ** (1 + k0))) return false;
-      for (let k = 1; k <= k0; k++) if (!(Number.isInteger(b[k]) && b[k] >= -n && b[k] <= m)) return false;
+      for (let k = 1; k <= k0; k++) if (!(Number.isInteger(b[k]) && b[k] >= -(n + 1) && b[k] <= m)) return false;
     }
     if (aus.length !== nAus) return false;
     for (const j of aus) if (!(Number.isInteger(j) && j >= 1 && j <= m)) return false;
@@ -221,7 +222,7 @@
 
     // lk_verbraucher: vb[j] = aufsteigend, wer Baustein j liest; ve[i] = wer Eingang i liest.
     const vb = Array.from({ length: m }, () => []);
-    const ve = Array.from({ length: n }, () => []);
+    const ve = Array.from({ length: n + 1 }, () => []); // ve[n] (fremder Eingang) wechselt nie und bleibt leer
     for (let c = 0; c < m; c++) {
       for (let k = 0; k < kEin[c]; k++) {
         const q = quelle[c * MAX_PINS + k];
@@ -232,8 +233,9 @@
 
     /**
      * lk_f / lk_fneg: neuer Ausgang von Baustein j. Negierte Eingänge kehren den
-     * ankommenden Wert um (auch den offenen), ein negierter Ausgang den Ausgang;
-     * der gespeicherte RS-Zustand ist w[j] ^ negA[j].
+     * ankommenden Wert um, ein negierter Ausgang den Ausgang; der gespeicherte
+     * RS-Zustand ist w[j] ^ negA[j]. Ein freier Pin wirkt nicht mit: Er bekommt den
+     * neutralen Wert, auch wenn seine Negation gesetzt ist.
      */
     function rechne(j, w, sig) {
       const b = j * MAX_PINS;
@@ -243,7 +245,7 @@
       let e1 = 0;
       for (let k = 0; k < k0; k++) {
         const q = quelle[b + k];
-        const v = (q === 0 ? offen[j] : q < 0 ? sig[-q - 1] : w[q - 1]) ^ negE[b + k];
+        const v = q === 0 ? offen[j] : (q < 0 ? sig[-q - 1] : w[q - 1]) ^ negE[b + k];
         summe += v;
         if (k === 0) e0 = v;
         else if (k === 1) e1 = v;
@@ -301,7 +303,7 @@
       return false;
     }
     const alle = Array.from({ length: m }, (_, j) => j);
-    const sig = new Uint8Array(n);
+    const sig = new Uint8Array(n + 1); // sig[n] = fremder Eingang, immer 0
     // Taster-Öffner liefern in Ruhestellung 1: Signal = Stellung xor oe.
     const setzeSignale = (p) => { for (let i = 0; i < n; i++) sig[i] = p[i] ^ oe[i]; };
     return { n, m, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale };
@@ -470,7 +472,7 @@
   // Einzelfehler: eine Ein-Schritt-Änderung (Korrektur) der Schaltung des Schülers
   // ------------------------------------------------------------------
   // Ein Hinweis [art, j, k, v] nennt eine Änderung der abgegebenen Schaltung (j ab 1, Baustein in bl):
-  //   art 1  Negation umschalten: k = Bit der Negationsmaske (0 .. K-1 Eingangspin k+1, K Ausgang), v = 0
+  //   art 1  Negation umschalten: k = Bit der Negationsmaske (0 .. K-1 Eingangspin k+1, K Ausgang), v = 0; ein freier Pin kommt nicht in Frage
   //   art 2  Bausteintyp tauschen: k = 0, v = neuer Typ 1..5 (AND, NAND, OR, NOR, XOR) oder 7 (RS: S und R tauschen)
   //   art 3  Eingang umverbinden: k = Pin 1..K, v = neue Quelle (0 offen, -i Eingang i, j' Baustein j')
   // Die Punkte ändern sie nie: Eine Lösung hat einen Einzelfehler, wenn eine Änderung sie zu einer Schaltung macht, die
@@ -490,6 +492,8 @@
     let r;
     if (art === 1) {
       if (v !== 0 || k < 0 || k > k0) return null;
+      // Die Negation eines freien Pins wirkt nicht; die Änderung wäre keine Korrektur.
+      if (k < k0 && b[k + 1] === 0) return null;
       r = mit(b.slice(0, k0 + 1).concat([neg ^ (1 << k)]));
     } else if (art === 2) {
       if (k !== 0) return null;
@@ -503,8 +507,8 @@
         const k2 = NE[v - 1];
         if (k2 === k0) r = mit([v].concat(b.slice(1)));
         else if (k2 < k0) {
-          // 4 Eingänge → XOR: Pins 3 und 4 müssen frei und nicht negiert sein; das Bit des Ausgangs rückt auf Bit 2.
-          if (b[3] !== 0 || b[4] !== 0 || ((neg >> 2) & 3) !== 0) return null;
+          // 4 Eingänge → XOR: Pins 3 und 4 müssen frei sein (ihre Negation wirkt dort nicht); das Bit des Ausgangs rückt auf Bit 2.
+          if (b[3] !== 0 || b[4] !== 0) return null;
           r = mit([v, b[1], b[2], (neg & 3) + (((neg >> k0) & 1) << k2)]);
         } else {
           // XOR → 4 Eingänge: Pins 3 und 4 offen, das Bit des Ausgangs rückt auf Bit 4.
@@ -690,10 +694,9 @@
   /**
    * Die Korrektur in der Sprache der Lernenden. bl = Antwort der abgegebenen Schaltung,
    * h = Hinweis; die Bausteine heißen wie im Editor (ids = Id je Baustein in der Reihenfolge von bl).
-   * plan (netz.plan, freiwillig) verrät, an welchen Pins ein fremder Eingang liegt: Dort steht in bl „unbeschaltet“,
-   * die Lernenden haben aber etwas angeschlossen, das nur nichts bewirkt.
+   * Ein fremder Eingang (-(n+1) in bl) zählt als angeschlossen, aber falsch.
    */
-  function korrekturText(aufgabe, ids, bl, h, plan) {
+  function korrekturText(aufgabe, ids, bl, h) {
     const [art, j, k, v] = h;
     const b = bl[j - 1];
     const t = b[0];
@@ -710,10 +713,9 @@
         ? `Bei ${ids[j - 1]} sind die Eingänge S und R vertauscht.`
         : `${ids[j - 1]} ist kein ${TYP_WORT[t - 1]}, sondern ein ${TYP_WORT[v - 1]}.`;
     }
-    const fremd = !!plan && plan[j - 1].quellen[k - 1] !== null && plan[j - 1].quellen[k - 1].art === 'x';
     const alt = b[k];
     if (v === 0) return `${pin(k)} sollte nicht angeschlossen sein.`;
-    const wie = alt === 0 && !fremd ? 'nicht' : 'falsch';
+    const wie = alt === 0 ? 'nicht' : 'falsch';
     return `${pin(k)} ist ${wie} angeschlossen; dorthin gehört ${quelle(v)}.`;
   }
 
@@ -785,7 +787,7 @@
     if (hinweis) {
       const [bl] = LogoSim.antwortAusNetz(netz);
       bericht.korrektur = {
-        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, hinweis, netz.plan),
+        text: korrekturText(aufgabe, netz.plan.map((b) => b.id), bl, hinweis),
         hinweis,
         baustein: netz.plan[hinweis[1] - 1].id,
       };

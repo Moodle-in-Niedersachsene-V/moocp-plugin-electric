@@ -617,7 +617,8 @@ void main() {
         }
         final quellen = <Object?>[
           m + 1,
-          -(n + 1),
+          // -(n + 1) ist der fremde Eingang und gültig; ungültig wird es erst darunter.
+          -(n + 2),
           1000,
           -1000,
           1.5,
@@ -712,6 +713,10 @@ void main() {
       gueltig(
         'alle Quellen letzter Eingang',
         (a) => quellenSetzen(a, (j) => -n),
+      );
+      gueltig(
+        'alle Quellen fremder Eingang',
+        (a) => quellenSetzen(a, (j) => -(n + 1)),
       );
       gueltig(
         'alle Quellen letzter Baustein',

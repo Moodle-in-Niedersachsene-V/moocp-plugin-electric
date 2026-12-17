@@ -51,6 +51,9 @@
  *   beiAbbruch          nur Erstellmodus: Funktion () → Promise. Mit ihr gibt es einen Knopf „Abbrechen“ (fragt bei
  *                       Änderungen vorher nach)
  *
+ * Knopf „Debug-Informationen kopieren“ (ganz rechts in der Werkzeugleiste): nur im Modus „Bewertung prüfen“
+ *                       (debugKnopfSichtbar). Option `version` (Text) steht darin.
+ *
  * Werkzeugleiste: links das Menü „Datei“, dann feste Gruppen (Bearbeiten, Ansicht, im Erstellmodus Seitenwahl,
  * Prüfen), rechts die Simulation. Das Menü hat im Lösungsmodus „Öffnen …“ und „Speichern“ (anzeige.export), „In
  * Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (anzeige.zwischenablage); im Erstellmodus Neu, Öffnen …,
@@ -2145,6 +2148,75 @@
   }
 
   // ==================================================================
+  // 3b. Debug-Informationen (Knopf „Debug-Informationen kopieren“ in den Ansichten der Lehrkraft)
+  // ==================================================================
+  // Der Text soll für sich allein reichen, damit ein Gespräch mit einer KI das Verhalten nachrechnen kann. Er wird hier
+  // aus Abschnitten zusammengesetzt; die Oberfläche (starte) liefert nur die Abschnitte. Jeder Abschnitt wird einzeln
+  // gesammelt, damit der Knopf gerade dann funktioniert, wenn etwas kaputt ist.
+
+  /** Zuletzt aufgetretene Fehler der Seite (window.onerror, unhandledrejection), die ältesten fallen heraus. */
+  const FEHLER_MAX = 20;
+  const letzteFehler = [];
+  function merkeFehler(art, text) {
+    letzteFehler.push({ art, text: String(text) });
+    if (letzteFehler.length > FEHLER_MAX) letzteFehler.shift();
+  }
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('error', (ev) => {
+      merkeFehler('Fehler', `${ev.message || ev.error || 'unbekannt'}${ev.filename ? ` (${ev.filename}:${ev.lineno || '?'})` : ''}`);
+    });
+    global.addEventListener('unhandledrejection', (ev) => {
+      const grund = ev.reason;
+      merkeFehler('Abgelehntes Versprechen', grund && grund.message ? grund.message : grund);
+    });
+  }
+
+  /**
+   * Nimmt Schlüssel aus dem Text: Das Plugin trägt seinen Schlüssel im Pfad (/<Schlüssel>/logik/… und /<Schlüssel>/api/…),
+   * und Adressen können Schlüssel als Parameter tragen.
+   */
+  function schwaerzeSchluessel(text) {
+    return text
+      .replace(/\/[^\/\s"'<>?#\\]+(\/(?:logik|api)\/)/g, '/<Schlüssel>$1')
+      .replace(/([?&;](?:token|key|sesskey|schluessel|sitzung|session)=)[^&\s"'<>]+/gi, '$1<ausgelassen>');
+  }
+
+  /** JSON mit Einzug; Mengen und Tabellen werden Listen und Objekte, ein Fehler beim Umwandeln steht als Text da. */
+  function debugJson(wert) {
+    if (wert === undefined) return '(nicht vorhanden)';
+    try {
+      return JSON.stringify(wert, (k, v) => (v instanceof Set ? [...v] : v instanceof Map ? Object.fromEntries(v) : v), 2);
+    } catch (fehler) {
+      return JSON.stringify({ fehler: `Der Abschnitt ließ sich nicht in Text umwandeln: ${fehler && fehler.message ? fehler.message : fehler}` });
+    }
+  }
+
+  /** Führt `holen` aus; scheitert es, steht die Fehlermeldung an der Stelle des Werts. */
+  function versuche(holen) {
+    try { return holen(); } catch (fehler) { return { fehler: fehler && fehler.message ? fehler.message : String(fehler) }; }
+  }
+
+  /**
+   * Der Text der Debug-Informationen: eine Kopfzeile, dann je Abschnitt eine Überschrift und JSON. `abschnitte` ist eine
+   * Liste [Name, Funktion]; scheitert eine Funktion, steht ihre Fehlermeldung im Abschnitt, und die übrigen bleiben.
+   */
+  function debugText(abschnitte) {
+    const teile = ['# Debug-Informationen LOGO-Editor', 'Jeder Abschnitt ist JSON. Schaltungen stehen im Dateiformat des Editors (neg_ein, neg_aus, Lage x/y); „antwort“ ist die Zahlenliste [bl, aus], die an den Prüfkern geht.'];
+    for (const [name, holen] of abschnitte) {
+      teile.push('', `## ${name}`, debugJson(versuche(holen)));
+    }
+    return schwaerzeSchluessel(teile.join('\n')) + '\n';
+  }
+
+  /**
+   * Gehört der Knopf in diese Ansicht? Nur in „Bewertung prüfen“. Beim Nachbewerten eines Versuchs in Moodle fehlt er,
+   * weil der Editor dort Lehrkraft und Lernende nicht unterscheiden kann und der Text die Musterlösung enthält.
+   */
+  function debugKnopfSichtbar({ pruefen }) {
+    return !!pruefen;
+  }
+
+  // ==================================================================
   // 4. Editor
   // ==================================================================
   let instanzZaehler = 0;
@@ -2261,6 +2333,11 @@
     });
     // Menü „Datei“: der Inhalt steht in dateiEintraege(); ohne Einträge ist der Knopf verborgen.
     const dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
+    // Nur in „Bewertung prüfen“ (debugKnopfSichtbar, gesetzt in aktualisiereAnzeige); ganz rechts, kleiner als die Hauptaktionen.
+    const debugKnopf = h('button', {
+      type: 'button', class: 'le-knopf le-debugknopf', hidden: true, text: 'Debug-Informationen kopieren',
+      title: 'Kopiert den ganzen Stand des Werkzeugs (Aufgabe, Schaltung, Bewertung, Simulation) als Text, zum Einfügen in ein Gespräch mit der KI, wenn etwas seltsam läuft',
+    });
     const gruppe = (name, ...kinder) => h('span', { class: 'le-leistengruppe', role: 'group', 'aria-label': name }, ...kinder);
     const werkzeugleiste = h('div', { class: 'le-werkzeugleiste', role: 'toolbar', 'aria-label': 'Werkzeuge' },
       dateiKnopf,
@@ -2275,7 +2352,7 @@
         text: 'Prüfen möglich, sobald die KI die Anforderungen ergänzt hat',
       }) : null,
       h('span', { class: 'le-abstand' }),
-      schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation);
+      schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation, debugKnopf);
 
     // Band unter der Werkzeugleiste: auf der Musterlösung die deutliche Kennzeichnung samt Zurücksetzen
     const musterText = h('span', { class: 'le-seitenband-text' });
@@ -2619,6 +2696,7 @@
       wurzel.classList.toggle('le-lesen', lesen);
       lesenBand.hidden = !lesen;
       dateiKnopf.hidden = !dateiEintraege().length;
+      debugKnopf.hidden = !debugKnopfSichtbar({ erstellen, pruefen, nachbewertung, lesen });
       wurzel.classList.toggle('le-simulation', laeuft);
       wurzel.classList.toggle('le-platzieren', !!platzTyp);
       wurzel.classList.toggle('le-seite-muster', istMuster());
@@ -3468,31 +3546,34 @@
     }
 
     /** Letzter Rückweg beim Kopieren: ein Fenster mit dem markierten Stand für Strg+C. */
-    function oeffneKopierDialog(text) {
-      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', readonly: true, spellcheck: 'false', 'aria-label': 'Stand zum Kopieren' });
+    function oeffneKopierDialog(text, titel, beiKopiert) {
+      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', readonly: true, spellcheck: 'false', 'aria-label': 'Text zum Kopieren' });
       feld.value = text;
       feld.addEventListener('focus', () => feld.select());
       // Erst nach dem Kopieren schließen: sonst verschwindet die Markierung, bevor der Browser sie liest.
-      feld.addEventListener('copy', () => global.setTimeout(() => { schliesseDialog(); zeigeMeldung('In die Zwischenablage kopiert.', false); }, 0));
+      feld.addEventListener('copy', () => global.setTimeout(() => { schliesseDialog(); beiKopiert(); }, 0));
       const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Schließen' });
       zu.addEventListener('click', schliesseDialog);
-      oeffneDialog('In Zwischenablage kopieren', h('div', { class: 'le-dialog-inhalt' },
+      oeffneDialog(titel, h('div', { class: 'le-dialog-inhalt' },
         h('p', { class: 'le-frage-text', text: 'Der Browser erlaubt das Kopieren hier nicht von selbst. Der Text ist markiert: mit Strg+C kopieren.' }),
         feld, h('div', { class: 'le-form-knoepfe' }, zu)), true);
       feld.focus({ preventScroll: true });
       feld.select();
     }
 
-    /** „In Zwischenablage kopieren“: clipboard.writeText, sonst execCommand über ein verstecktes Feld, zuletzt das Fenster. */
-    function kopiereStand() {
-      const text = standAlsText(standObjekt());
-      const fertig = () => zeigeMeldung('In die Zwischenablage kopiert.', false);
-      const ohneSchnittstelle = () => { if (kopiereMitMarkierung(text)) fertig(); else oeffneKopierDialog(text); };
+    /** Kopiert `text`: clipboard.writeText, sonst execCommand über ein verstecktes Feld, zuletzt das Fenster `titel`. */
+    function kopiereText(text, titel, fertig) {
+      const ohneSchnittstelle = () => { if (kopiereMitMarkierung(text)) fertig(); else oeffneKopierDialog(text, titel, fertig); };
       const ablage = global.navigator && global.navigator.clipboard;
       if (!ablage || typeof ablage.writeText !== 'function') { ohneSchnittstelle(); return; }
       let versprechen;
       try { versprechen = ablage.writeText(text); } catch (fehler) { ohneSchnittstelle(); return; }
       Promise.resolve(versprechen).then(fertig, ohneSchnittstelle);
+    }
+
+    /** „In Zwischenablage kopieren“ im Menü „Datei“. */
+    function kopiereStand() {
+      kopiereText(standAlsText(standObjekt()), 'In Zwischenablage kopieren', () => zeigeMeldung('In die Zwischenablage kopiert.', false));
     }
 
     /** Rückweg beim Laden: ein Fenster mit einem Feld, in das Strg+V den Stand einfügt. */
@@ -4527,6 +4608,91 @@
       wurzel.focus({ preventScroll: true });
     }
 
+    // ---------------- Debug-Informationen kopieren ----------------
+    const berichtVon = (rm) => (rm ? { schluessel: rm.schluessel, veraltet: !!rm.veraltet, rechnet: !!rm.rechnet, gewaehlteZeile: rm.aktiv, bericht: rm.bericht } : null);
+    const seitenInfo = (s) => ({
+      id: s.id, titel: s.titel || null, nurLesen: s.modell.nurLesen,
+      schaltung: versuche(() => s.modell.schaltung()), antwort: versuche(() => s.modell.antwort()),
+    });
+
+    function debugSimulation() {
+      if (!sim) return { laeuft: false };
+      const z = sim.zustand;
+      const signale = LogoSim.signale(sim.netz.eingaenge, z.maske);
+      // Quellen der Pins als Text: null = unbeschaltet, sonst Eingang, Baustein oder fremder Eingang.
+      const quelleText = (q) => (q === null ? null : q.art === 'e' ? `Eingang ${sim.netz.eingaenge[q.i].id}` : q.art === 'b' ? sim.netz.plan[q.i].id : 'fremder Eingang');
+      return {
+        laeuft: true,
+        seite: seite.id,
+        maske: z.maske,
+        eingaenge: sim.netz.eingaenge.map((e, i) => ({ id: e.id, art: e.art, betaetigt: (z.maske >> i) & 1, signal: signale[i] })),
+        bausteine: sim.netz.plan.map((b, j) => ({ id: b.id, typ: b.typ, quellen: b.quellen.map(quelleText), negEin: b.negEin, negAus: b.negAus, wert: z.werte[j] })),
+        ausgaenge: sim.netz.ausgaenge.map((a) => ({ id: a.id, wert: z.werte[a.block] })),
+        schwingt: !z.stabil,
+        schwinger: z.schwinger,
+        ablaufwiedergabe: sim.replay ? {
+          zeile: sim.replay.zeile, text: sim.replay.text, schritt: sim.replay.schritt, start: sim.replay.start,
+          ablauf: sim.replay.ablauf, gegenbeispiel: sim.replay.gegenbeispiel,
+        } : null,
+      };
+    }
+
+    function debugAbschnitte() {
+      const ansicht = erstellen ? 'Erstellmodus (Aufgabe erstellen oder ändern)' : pruefen ? 'Bewertung prüfen' : 'Nachbewerten (Versuch, nur lesen)';
+      const ort = global.location;
+      const abschnitte = [
+        ['Allgemein', () => ({
+          ansicht,
+          zeitpunkt: new Date().toISOString(),
+          browser: global.navigator ? global.navigator.userAgent : null,
+          adresse: ort ? `${ort.pathname}${ort.search}` : null,
+          version: optionen.version || null,
+          editorModus: modusName,
+          angezeigteSeite: seite.id,
+          nurLesen: lesen,
+          zoom,
+          statusmeldung: meldung || null,
+          ...(erstellen ? { kopfmeldung: kopfMeldung || null, veraendertSeitSpeichern: veraendert(), anKiLaeuft } : {}),
+        })],
+        ['Aufgabe', () => (erstellen ? entwurf.exportiere() : aufgabe)],
+        ['Angezeigte Seite: Schaltung', () => seitenInfo(seite)],
+        ['Weitere Seiten', () => satz.liste.filter((s) => s !== seite && !loesungVon(s)).map(seitenInfo)],
+        ['Simulation', debugSimulation],
+        ['Bewertung der angezeigten Seite', () => berichtVon(seite.rueckmeldung)],
+      ];
+      if (pruefen) {
+        abschnitte.push(['Bewertung prüfen: Lösungen', () => ({
+          fortschritt: { gesamt: loesungen.length, offen: BP.offene(loesungen).length, berechnet: probenFertig },
+          probeFehler: probeFehler || null,
+          rechenSekunden: probenFertig ? null : Math.round((Date.now() - rechenStart) / 1000),
+          fertigGemeldet,
+          gezeigteLoesung: (aktuelleLoesung() || {}).id || null,
+          loesungen: loesungen.map((l) => ({
+            id: l.id, art: l.art, beschreibung: l.beschreibung,
+            urteil: l.urteil, urteilText: BP.urteilText(l), urteilGilt: BP.urteilGilt(l),
+            punkte: l.punkte, hoechstpunkte: l.hoechst, angerechnet: l.angerechnet, korrektur: l.korrektur || null,
+            frueher: l.frueher, gespeichert: l.gespeichert, bearbeitet: !!l.bearbeitet,
+            schaltung: versuche(() => l.seite.modell.schaltung()), antwort: versuche(() => l.seite.modell.antwort()),
+            bewertung: berichtVon(l.seite.rueckmeldung),
+          })),
+        })]);
+      }
+      abschnitte.push(['Letzte Fehler der Seite', () => letzteFehler.slice()]);
+      return abschnitte;
+    }
+
+    const debugKnopfText = debugKnopf.textContent;
+    let debugTimer = null;
+    function debugKopiert() {
+      debugKnopf.textContent = 'Kopiert ✓';
+      zeigeMeldung('Debug-Informationen in die Zwischenablage kopiert: In das Gespräch mit der KI einfügen.', false);
+      global.clearTimeout(debugTimer);
+      debugTimer = global.setTimeout(() => { debugKnopf.textContent = debugKnopfText; }, 2500);
+    }
+    debugKnopf.addEventListener('click', () => {
+      kopiereText(debugText(debugAbschnitte()), 'Debug-Informationen kopieren', debugKopiert);
+    });
+
     // ---------------- Schnittstelle ----------------
     const seiteMitId = (id) => {
       const x = id === undefined ? eigen : satz.finde(id);
@@ -4613,6 +4779,8 @@
 
   const LogoEditor = {
     starte,
+    // Debug-Informationen und die Frage, wer den Knopf sieht (Test ohne Browser: test/logik/editor_debug_test.dart)
+    debugText, debugKnopfSichtbar,
     // Für die STACK-Frage und die heruntergeladene Seite (stack_frage.dart, stack_quellen.dart)
     standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, dateiname,
     // Für die Papierfassung (druck_fassung.dart)

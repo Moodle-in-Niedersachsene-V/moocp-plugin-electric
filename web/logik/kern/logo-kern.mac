@@ -25,10 +25,12 @@
  *   bl   Liste der Bausteine [typ, q1, …, qK, neg] in Auswertereihenfolge
  *        typ: 1 AND, 2 NAND, 3 OR, 4 NOR, 5 XOR, 6 NOT, 7 RS [S,R], 8 Q
  *        K = Eingangszahl des Typs (4,4,4,4,2,1,2,1)
- *        q: 0 unbeschaltet, -i Eingang i, j Baustein j (ab 1)
+ *        q: 0 unbeschaltet, -i Eingang i, -(n+1) fremder Eingang (einer, den die
+ *           Aufgabe nicht hat; liefert immer 0), j Baustein j (ab 1)
  *        neg: Negationen als Bitmaske, Bit k-1 = Eingang k, Bit K = Ausgang
  *             (0 = keine). Ein negierter Eingang kehrt den ankommenden Wert
- *             um, auch den Wert eines offenen Eingangs. Ein negierter Ausgang
+ *             um; die Negation eines unbeschalteten Eingangs wirkt nicht (der
+ *             Pin zählt mit seinem neutralen Wert). Ein negierter Ausgang
  *             kehrt den Ausgang um; beim RS bleibt der gespeicherte Zustand
  *             der unnegierte.
  *   aus  Bausteinindex je Ausgang der Aufgabe
@@ -58,7 +60,7 @@ lk_ne: [4, 4, 4, 4, 2, 1, 2, 1];
 lk_gen: 0;
 lk_grenze: 100000;
 
-/* Wert eines unbeschalteten Eingangs: AND/NAND 1, sonst 0 (wie LOGO). */
+/* Wert eines unbeschalteten Eingangs: AND/NAND 1, sonst 0 (wie LOGO); ein negierter freier Pin bleibt neutral. */
 lk_offen(t) := if t = 1 or t = 2 then 1 else 0;
 
 lk_f(t, e, alt) :=
@@ -76,7 +78,8 @@ lk_f(t, e, alt) :=
    weil lk_sig in jedem Schritt läuft und eine Fallunterscheidung darin den
    Kern deutlich bremst (gemessen 2,6-fach). */
 lk_oe(art) := makelist(if a = 1 then 1 else 0, a, art);
-lk_sig(oe, p) := makelist(abs(p[i] - oe[i]), i, 1, length(p));
+/* Das Signal n+1 ist der fremde Eingang, der nie betätigt wird und immer 0 liefert. */
+lk_sig(oe, p) := endcons(0, makelist(abs(p[i] - oe[i]), i, 1, length(p)));
 
 /*
  * Bausteine in Listenreihenfolge durchrechnen, bis sich nichts mehr ändert;
@@ -121,12 +124,15 @@ lk_fneg(t, e, alt, negE, negA) := block([r],
 
 /*
  * Innere Form eines Bausteins [typ, q1..qK, neg] → [typ, [q1..qK], negE, negA, hatNeg]
- * mit negE = Liste 0/1 je Eingang, negA = 0/1, hatNeg = true, wenn eine Negation gesetzt ist.
+ * mit negE = Liste 0/1 je Eingang, negA = 0/1, hatNeg = true, wenn eine wirksame Negation gesetzt ist.
+ * Die Negation eines unbeschalteten Pins wirkt nicht und kommt in negE als 0 an.
  */
 lk_intern(bl) := makelist(
-  block([t: b[1], k0, qs, neg],
+  block([t: b[1], k0, qs, neg, ne, na],
     k0: lk_ne[t], qs: makelist(b[k + 1], k, 1, k0), neg: b[k0 + 2],
-    [t, qs, makelist(mod(floor(neg / 2^(k - 1)), 2), k, 1, k0), mod(floor(neg / 2^k0), 2), is(neg > 0)]),
+    ne: makelist(if qs[k] = 0 then 0 else mod(floor(neg / 2^(k - 1)), 2), k, 1, k0),
+    na: mod(floor(neg / 2^k0), 2),
+    [t, qs, ne, na, is(na = 1 or apply("+", ne) > 0)]),
   b, bl);
 
 /* Bausteinwerte beim Einschalten: jeder Baustein im Zustand 0, ein negierter Ausgang zeigt also 1. */
@@ -171,7 +177,7 @@ lk_gueltig(art, nAus, bl, aus) := block([m, n, ok: true],
     if not (listp(b) and length(b) >= 1 and integerp(b[1]) and b[1] >= 1 and b[1] <= 8) then ok: false
     elseif length(b) # 2 + lk_ne[b[1]] then ok: false
     elseif not (integerp(last(b)) and last(b) >= 0 and last(b) < 2^(1 + lk_ne[b[1]])) then ok: false
-    else for k: 2 thru 1 + lk_ne[b[1]] do if not (integerp(b[k]) and b[k] >= -n and b[k] <= m) then ok: false),
+    else for k: 2 thru 1 + lk_ne[b[1]] do if not (integerp(b[k]) and b[k] >= -(n + 1) and b[k] <= m) then ok: false),
   if length(aus) # nAus then ok: false
   else for j in aus do if not (integerp(j) and j >= 1 and j <= m) then ok: false,
   ok);

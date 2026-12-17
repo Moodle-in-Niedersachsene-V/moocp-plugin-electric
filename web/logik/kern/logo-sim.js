@@ -139,19 +139,18 @@
   /**
    * Übersetztes Netz → Zahlenliste [bl, aus], wie sie lk_bewerte (kern/logo-kern.mac)
    * und bewerteListe (kern/logo-pruef.js) erwarten; dasselbe schreibt der Editor.
-   * Je Baustein [typcode, q1, …, qK, neg] mit q: 0 unbeschaltet, -i Eingang i,
-   * j Baustein j (ab 1) und neg als Bitmaske (Bit k-1 = Eingang k, Bit K = Ausgang).
-   * Ein fremder Eingang (Quelle {art:'x'}, immer 0) hat im Zahlenformat keinen eigenen Wert: Der Pin steht dort
-   * als unbeschaltet, und seine Negation ist so umgeschaltet, dass der Pin trotzdem 0 (bzw. bei einem negierten Pin
-   * 1) liefert, denn ein unbeschalteter Pin liefert bei UND und NAND 1, sonst 0. So ist die Antwort eine gewöhnliche
-   * Zahlenliste, und beide Prüfkerne rechnen sie ohne Sonderfall gleich.
+   * Je Baustein [typcode, q1, …, qK, neg] mit q: 0 unbeschaltet, -i Eingang i, j Baustein j (ab 1) und neg als
+   * Bitmaske (Bit k-1 = Eingang k, Bit K = Ausgang). Ein fremder Eingang (Quelle {art:'x'}, immer 0) ist ein
+   * beschalteter Pin und steht als -(n+1) für „Eingang n+1“, den es in der Aufgabe nicht gibt und der nie betätigt
+   * wird. Er darf nicht als unbeschaltet stehen: Ein freier Pin wirkt nicht mit, auch nicht negiert, ein fremder
+   * Eingang liefert dagegen 0 (negiert 1). So ist die Antwort eine gewöhnliche Zahlenliste, und beide Prüfkerne
+   * rechnen sie mit einem Signal mehr (immer 0) ohne Sonderfall gleich.
    */
   function antwortAusNetz(netz) {
+    const fremd = -(netz.eingaenge.length + 1);
     const bl = netz.plan.map((b) => {
-      const offen = TYPEN[b.typ].offen;
-      const negEin = b.negEin.map((x, k) => x ^ (b.quellen[k] !== null && b.quellen[k].art === 'x' ? offen : 0));
-      const neg = negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null || s.art === 'x' ? 0 : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+      const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
+      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
     });
     return [bl, netz.ausgaenge.map((a) => a.block + 1)];
   }
@@ -188,10 +187,11 @@
       for (let j = 0; j < plan.length; j++) {
         const b = plan[j];
         const typ = TYPEN[b.typ];
-        // Negierte Eingänge kehren den ankommenden Wert um (auch den offenen),
-        // ein negierter Ausgang den Ausgang; w[j] ist der Ausgang nach der
-        // Negation, der gespeicherte RS-Zustand also w[j] ^ negAus.
-        const e = b.quellen.map((q, k) => (q === null ? typ.offen : q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]);
+        // Negierte Eingänge kehren den ankommenden Wert um, ein negierter Ausgang
+        // den Ausgang; w[j] ist der Ausgang nach der Negation, der gespeicherte
+        // RS-Zustand also w[j] ^ negAus. Ein freier Pin wirkt nicht mit: Er
+        // bekommt den neutralen Wert, auch wenn seine Negation gesetzt ist.
+        const e = b.quellen.map((q, k) => (q === null ? typ.offen : (q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]));
         const alt = w[j] ^ b.negAus;
         const roh = typ.speichernd ? (e[1] === 1 ? 0 : e[0] === 1 ? 1 : alt) : typ.f(e) ? 1 : 0;
         const neu = roh ^ b.negAus;
