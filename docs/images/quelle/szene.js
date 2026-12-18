@@ -27,21 +27,13 @@
     });
   } else if (szene === 'erstellen') {
     LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
-  } else if (szene === 'bewertung') {
-    // Modus „Bewertung prüfen“: eine Lösung mit Einzelfehler (Kasten „Nur ein Fehler“ rechts, Erklärung unter dem
-    // Urteil) mit Urteil „Sollte … Punkte bekommen“, die übrigen mit „Punkte passen“. Die Probelösungen entstehen in
-    // Stücken und werden danach bewertet; die Szene wartet, bis beides fertig ist.
-    const editor = LogoEditor.starte(behaelter, D.aufgabe, { modus: 'bewertung', fuellen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
-    const warte = () => {
-      if (!editor.pruefen.bereit() || !editor.pruefen.loesungen().every((l) => l.bewertetSchluessel)) { setTimeout(warte, 50); return; }
-      const liste = editor.pruefen.loesungen();
-      const fehler = liste.find((l) => l.korrektur) || liste[0];
-      for (const l of liste) if (l !== fehler) editor.pruefen.urteil(l.id, { art: 'passt' });
-      editor.pruefen.urteil(fehler.id, { art: 'abweichung', soll: fehler.punkte + 1, grund: 'Nur ein kleiner Fehler.' });
-      editor.einpassen();
-      document.body.setAttribute('data-bereit', 'ja');
-    };
-    warte();
+  } else if (szene === 'ausprobieren') {
+    // Erstellmodus, Seite „Ausprobieren“: eine Lösung mit Einzelfehler, „Lösung prüfen“ zeigt den Kasten „Nur ein
+    // Fehler“ und darunter die Erklärung für die Lehrkraft.
+    const editor = LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
+    editor.lade(D.loesungen.fehler_negation_fehlt, 'probe');
+    editor.einpassen();
+    editor.pruefe();
   } else {
     behaelter.textContent = 'Unbekannte Szene: ' + szene;
   }

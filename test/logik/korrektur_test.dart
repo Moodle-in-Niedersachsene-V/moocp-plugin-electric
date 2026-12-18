@@ -310,7 +310,9 @@ void main() {
             kern.bewerteListe(name, kern.anwenden(name, geaendert, k!)) as List;
         expect(heil[0], voll, reason: 'Änderung $h, Korrektur $k');
       }
-      expect(kosten, 216);
+      // 216 vor der Rückführungsregel (ADR 0009); 18 davon schlossen eine
+      // Schleife ohne Merker oder Ausgang, die anwende jetzt ablehnt (ADR 0010).
+      expect(kosten, 198);
     });
   });
 

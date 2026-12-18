@@ -17,7 +17,7 @@ $ausgabe = Join-Path $projekt 'build\bilder'
 New-Item -ItemType Directory -Force -Path $ausgabe | Out-Null
 
 function Lies([string]$pfad) { (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8).Trim() }
-$loesungen = foreach ($name in 'richtig_selbsthaltung', 'gefaehrlich_notaus_fehlt') {
+$loesungen = foreach ($name in 'richtig_selbsthaltung', 'gefaehrlich_notaus_fehlt', 'fehler_negation_fehlt') {
     '"' + $name + '":' + (Lies (Join-Path $beispiel "loesungen\$name.json"))
 }
 $daten = 'window.BILD_DATEN={aufgabe:' + (Lies (Join-Path $beispiel 'aufgabe.json')) + ',loesungen:{' + ($loesungen -join ',') + '}};'
@@ -25,7 +25,7 @@ $daten = 'window.BILD_DATEN={aufgabe:' + (Lies (Join-Path $beispiel 'aufgabe.jso
 
 $seite = [Uri](Join-Path $PSScriptRoot 'szene.html')
 $bilder = Join-Path $projekt 'docs\images'
-foreach ($szene in 'simulation', 'pruefen', 'erstellen', 'bewertung') {
+foreach ($szene in 'simulation', 'pruefen', 'erstellen', 'ausprobieren') {
     $png = Join-Path $bilder "editor-$szene.png"
     & $Chrome --headless=new --hide-scrollbars --window-size=1400,850 --virtual-time-budget=5000 "--screenshot=$png" "$($seite.AbsoluteUri)?szene=$szene" | Out-Null
     Write-Host "Geschrieben: $png"

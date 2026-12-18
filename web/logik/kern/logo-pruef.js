@@ -24,7 +24,7 @@
  *   bericht(aufgabe, schaltung[, daten, vorgabe, fremde]) → Bericht wie Bericht in lib/features/logik/domain/bericht.dart, mit diesem Kern
  *   berichtAus(aufgabe, netz, ergebnis, ms, hinweis) → Bericht aus einem Ergebnis und der Korrektur (gleich für beide Kerne)
  *   gegenbeispielText(aufgabe, netz, start, ablauf) → Zeilen des nachgespielten Gegenbeispiels
- *   Die Probelösungen („Bewertung prüfen“) stehen in kern/logo-probe.js, das LogoPruef erweitert.
+ *   Die Teillösungen der Schema-Prüfung stehen in kern/logo-teil.js, das LogoPruef erweitert.
  *
  * daten = { art, nAus, anf, grenze }
  *   art      je Eingang 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
@@ -47,8 +47,8 @@
 
   if (!LogoSim) throw new Error('LogoPruef: LogoSim (kern/logo-sim.js) muss vorher geladen sein.');
 
-  /** Eingänge je Bausteintyp 1..8 (AND, NAND, OR, NOR, XOR, NOT, RS, Q), wie lk_ne. */
-  const NE = [4, 4, 4, 4, 2, 1, 2, 1];
+  /** Eingänge je Bausteintyp 1..9 (AND, NAND, OR, NOR, XOR, NOT, RS, Q, M), wie lk_ne. */
+  const NE = [4, 4, 4, 4, 2, 1, 2, 1, 1];
   /** Höchstzahl untersuchter Zustände, wie lk_grenze. */
   const GRENZE = 100000;
   const MAX_PINS = 4;
@@ -142,17 +142,18 @@
   // Port von lk_bewerte
   // ------------------------------------------------------------------
   /**
-   * Gültigkeit der Zahlenliste, Wort für Wort wie lk_gueltig: Typen 1..8, Länge je
+   * Gültigkeit der Zahlenliste, Wort für Wort wie lk_gueltig: Typen 1..9, Länge je
    * Typ, Quellen von -(n+1) bis m (-(n+1) ist der fremde Eingang: ein Eingang, den die Aufgabe nicht hat und der
    * immer 0 liefert), Negationsmaske unter 2^(1+K), Ausgangsliste der
-   * richtigen Länge mit Bausteinnummern. Zahlen müssen ganze Zahlen sein.
+   * richtigen Länge mit Bausteinnummern, jede Schleife über einen Q- oder M-Baustein (ohneKreis).
+   * Zahlen müssen ganze Zahlen sein.
    */
   function gueltig(art, nAus, bl, aus) {
     if (!(Array.isArray(bl) && Array.isArray(aus))) return false;
     const m = bl.length;
     const n = art.length;
     for (const b of bl) {
-      if (!(Array.isArray(b) && b.length >= 1 && Number.isInteger(b[0]) && b[0] >= 1 && b[0] <= 8)) return false;
+      if (!(Array.isArray(b) && b.length >= 1 && Number.isInteger(b[0]) && b[0] >= 1 && b[0] <= 9)) return false;
       const k0 = NE[b[0] - 1];
       if (b.length !== 2 + k0) return false;
       const neg = b[b.length - 1];
@@ -161,7 +162,16 @@
     }
     if (aus.length !== nAus) return false;
     for (const j of aus) if (!(Number.isInteger(j) && j >= 1 && j <= m)) return false;
-    return true;
+    return ohneKreis(bl);
+  }
+
+  /**
+   * Rückführungsregel auf der Zahlenliste (lk_rueckfuehrung_ok): Jede Schleife führt über einen Baustein vom Typ 8 (Q)
+   * oder 9 (M). Dieselbe Prüfung wie LogoSim.uebersetze, über dieselbe Funktion. bl muss sonst gültig sein.
+   */
+  function ohneKreis(bl) {
+    const quellen = bl.map((b) => b.slice(1, 1 + NE[b[0] - 1]).filter((q) => q > 0).map((q) => q - 1));
+    return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] >= 8)).length === 0;
   }
 
   /**
@@ -474,7 +484,8 @@
   // Ein Hinweis [art, j, k, v] nennt eine Änderung der abgegebenen Schaltung (j ab 1, Baustein in bl):
   //   art 1  Negation umschalten: k = Bit der Negationsmaske (0 .. K-1 Eingangspin k+1, K Ausgang), v = 0; ein freier Pin kommt nicht in Frage
   //   art 2  Bausteintyp tauschen: k = 0, v = neuer Typ 1..5 (AND, NAND, OR, NOR, XOR) oder 7 (RS: S und R tauschen)
-  //   art 3  Eingang umverbinden: k = Pin 1..K, v = neue Quelle (0 offen, -i Eingang i, j' Baustein j')
+  //   art 3  Eingang umverbinden: k = Pin 1..K, v = neue Quelle (0 offen, -i Eingang i, j' Baustein j', auch ein
+  //          Merker); eine Änderung, die eine Schleife ohne Q oder M schließt, ist unzulässig
   // Die Punkte ändern sie nie: Eine Lösung hat einen Einzelfehler, wenn eine Änderung sie zu einer Schaltung macht, die
   // nicht schwingt und die volle Punktzahl erreicht; diese Änderung ist die Korrektur (ADR 0009).
 
@@ -520,6 +531,9 @@
       const nb = b.slice();
       nb[k] = v;
       r = mit(nb);
+      // Nur eine neue Leitung von einem Baustein kann eine Schleife schließen; eine Änderung, die die Rückführungsregel
+      // verletzt, ist keine Lösung, die jemand bauen kann (also auch keine Korrektur).
+      if (v > 0 && !ohneKreis(r.bl)) return null;
     } else return null;
     return r;
   }
@@ -689,7 +703,7 @@
     return texte;
   }
 
-  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q'];
+  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q', 'Merker'];
 
   /**
    * Die Korrektur in der Sprache der Lernenden. bl = Antwort der abgegebenen Schaltung,
@@ -1048,6 +1062,6 @@
   }
 
   return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
-    // für kern/logo-probe.js
-    intern: { NE, hoechstpunkte, alleHinweise, anwende, jetzt } };
+    // für kern/logo-teil.js und die Kerntests
+    intern: { hoechstpunkte, alleHinweise, anwende } };
 });

@@ -1,7 +1,7 @@
 // Eine „immer“-Anforderung `A -> B` zählt nur, wenn ihre Bedingung A in der
-// Schaltung eintreten kann (Ticket 01 von „Bewertung prüfen“). Sonst ist sie
-// „nicht angerechnet“ mit eigenem Grund und ohne Gegenbeispiel. Die Aufgabe ist
-// die Steinmühle: Das Band läuft nur mit der Mühle, die Anforderungen
+// Schaltung eintreten kann. Sonst ist sie „nicht angerechnet“ mit eigenem
+// Grund und ohne Gegenbeispiel. Die Aufgabe ist die Steinmühle: Das Band läuft
+// nur mit der Mühle, die Anforderungen
 // „S1 schaltet das Band ein, wenn die Mühle läuft“ und „Das Band läuft weiter“
 // haben Q2 (Mühle) in der Bedingung und galten bei einer Schaltung, in der die
 // Mühle nie läuft, als erfüllt.

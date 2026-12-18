@@ -281,7 +281,6 @@ void main() {
       'elektro_logik_editor',
       'elektro_logik_editor_lesen',
       'elektro_logik_editor_aendern',
-      'elektro_logik_bewertung_pruefen',
       'elektro_logik_pruefen',
       'elektro_logik_bewerten',
       'elektro_logik_frage',
@@ -294,7 +293,7 @@ void main() {
     for (final w in werkzeuge.alle) {
       expect(w.beschreibung, isNotEmpty);
       // Lesend sind die Werkzeuge, die nur prüfen, bewerten oder lesen; wer
-      // einen Editor öffnet, schreibt (auch `elektro_logik_bewertung_pruefen`).
+      // einen Editor öffnet oder ändert, schreibt.
       expect(
         w.wirkung == Wirkung.lesend,
         const {
@@ -318,12 +317,69 @@ void main() {
       expect(a.text, contains('elektro_logik_frage'));
     });
 
-    test('eine vollständige Aufgabe hat keinen Zusatz', () async {
-      for (final name in ['muehle-band', 'hauptschalter']) {
-        final a = await rufe(werkzeuge.pruefen, {'aufgabe': _aufgabe(name)});
-        expect(a.text, isNot(contains('Hinweis')), reason: name);
-        expect(a.text.split('\n'), hasLength(1), reason: name);
-      }
+    test(
+      'eine vollständige Aufgabe hat außer den Teillösungen keinen Zusatz',
+      () async {
+        for (final name in ['muehle-band', 'hauptschalter']) {
+          final a = await rufe(werkzeuge.pruefen, {'aufgabe': _aufgabe(name)});
+          expect(a.text, isNot(contains('Hinweis')), reason: name);
+          final zeilen = a.text.split('\n');
+          expect(zeilen.first, contains('in Ordnung'), reason: name);
+          // Hauptschalter hat nur einen Ausgang: Seine Teillösung wäre die
+          // leere Schaltung, die die Prüfung schon bewertet.
+          if (name == 'hauptschalter') expect(zeilen, hasLength(1));
+          for (final z in zeilen.skip(1)) {
+            expect(z, isNot(startsWith('Meldung')), reason: name);
+          }
+        }
+      },
+    );
+
+    group('Schema-Prüfung an der Steinmühle', () {
+      test('nennt die Teillösung ohne Förderband mit ihren Punkten und meldet '
+          'nichts zur leeren Schaltung', () async {
+        final a = await rufe(werkzeuge.pruefen, {
+          'aufgabe': _aufgabe('steinmuehle'),
+        });
+        expect(a.fehler, isFalse);
+        expect(a.text, contains('in Ordnung'));
+        expect(a.text, contains('Teillösungen (Tatsachen, keine Meldungen'));
+        expect(
+          a.text,
+          matches(RegExp(r'- Q1 [^\n]*: 14 von 32 Punkten \(angerechnet: ')),
+        );
+        expect(a.text, isNot(contains('leere Schaltung')));
+      });
+
+      test('ohne die Hilfsanforderungen bekommt die leere Schaltung Punkte, '
+          'und die Prüfung meldet es', () async {
+        final j = _aufgabe('steinmuehle');
+        const hilfen = {'muehle_laeuft', 'band_laeuft'};
+        j['anforderungen'] = [
+          for (final x in (j['anforderungen'] as List).cast<Map>())
+            if (!hilfen.contains(x['id']))
+              {
+                ...x.cast<String, Object?>(),
+                if (x['setzt_voraus'] != null)
+                  'setzt_voraus': [
+                    for (final v in x['setzt_voraus'] as List)
+                      if (!hilfen.contains(v)) v,
+                  ],
+              }..removeWhere(
+                (k, v) => k == 'setzt_voraus' && (v as List).isEmpty,
+              ),
+        ];
+        final a = await rufe(werkzeuge.pruefen, {'aufgabe': j});
+        expect(a.fehler, isFalse);
+        expect(a.text, isNot(contains('in Ordnung')));
+        expect(
+          a.text,
+          contains(
+            'Die leere Schaltung (kein Baustein, alle Ausgänge offen) bekommt',
+          ),
+        );
+        expect(a.text, contains('„läuft überhaupt einmal“'));
+      });
     });
 
     test(
@@ -862,6 +918,36 @@ void main() {
       expect(a.fehler, isFalse);
     });
 
+    test(
+      'ein Entwurf mit einer Schleife ohne Merker öffnet keinen Editor',
+      () async {
+        final a = await rufe(werkzeuge.editor, {
+          'entwurf': {
+            'titel': 'Schleife',
+            'musterloesung': {
+              'bloecke': [
+                {
+                  'id': 'B001',
+                  'typ': 'OR',
+                  'ein': ['I1', 'B001'],
+                },
+              ],
+            },
+          },
+        });
+        expect(a.fehler, isTrue);
+        expect(
+          a.text,
+          contains(
+            'Abgewiesen, der Editor ist nicht geöffnet: Musterlösung: B001 '
+            'liest seinen eigenen Ausgang',
+          ),
+        );
+        expect(a.text, contains('Merker (typ M, id M1–M7)'));
+        expect(seite.geoeffnet.isCompleted, isFalse);
+      },
+    );
+
     test('aufgabe und entwurf zugleich werden abgewiesen', () async {
       final a = await rufe(werkzeuge.editor, {'aufgabe': {}, 'entwurf': {}});
       expect(a.fehler, isTrue);
@@ -1022,6 +1108,43 @@ void main() {
         'return JSON.stringify([n, m.bloecke.length]);',
       );
       expect(jsonDecode(zurueck), [vorher + 1, vorher]);
+    });
+
+    test('eine Änderung mit einer Schleife ohne Merker wird abgewiesen, der '
+        'Stand bleibt', () async {
+      final erst = await oeffneOffen();
+      final entwurf = erst['entwurf']! as Map<String, Object?>;
+      final neu = {
+        ...entwurf,
+        'ausgangsstellung': {
+          'bloecke': [
+            {
+              'id': 'B001',
+              'typ': 'AND',
+              'ein': ['B002', null],
+            },
+            {
+              'id': 'B002',
+              'typ': 'NOT',
+              'ein': ['B001'],
+            },
+          ],
+        },
+      };
+
+      final a = await aendere(neu, 0);
+
+      expect(a.fehler, isTrue);
+      expect(
+        a.text,
+        contains(
+          'Abgewiesen, nichts wurde geändert: Ausgangsstellung: '
+          'Rückführung über B001, B002',
+        ),
+      );
+      final nach = await lies();
+      expect(nach['nummer'], 0);
+      expect(nach['entwurf'], entwurf);
     });
 
     test(

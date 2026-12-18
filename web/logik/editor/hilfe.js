@@ -20,6 +20,11 @@
       kurz: 'Ein Ausgang schaltet ein Gerät an der Anlage, zum Beispiel ein Schütz für einen Motor. Liegt am Eingang 1, ist das Gerät eingeschaltet.',
       anschluesse: [['Eingang', 'Signal, das den Ausgang schaltet']],
     },
+    M: {
+      titel: 'Merker (M)',
+      kurz: 'Ein Merker gibt das Signal an seinem Eingang unverändert weiter, wie ein Ausgang, der kein Gerät schaltet. Man braucht ihn für eine Rückführung: Soll ein Baustein sein eigenes Ergebnis wieder lesen (zum Beispiel eine Selbsthaltung mit ODER und UND), muss die Leitung wie bei LOGO! über einen Merker oder einen Ausgang laufen. Eine direkte Rückführung lässt der Editor nicht zu. Es gibt die Merker M1 bis M7.',
+      anschluesse: [['Eingang', 'Signal, das der Merker weitergibt'], ['Ausgang', 'dasselbe Signal, für andere Bausteine']],
+    },
     AND: {
       titel: 'UND (AND)',
       kurz: `Der Ausgang ist 1, wenn alle Eingänge 1 sind. Sobald ein Eingang 0 ist, ist der Ausgang 0. ${offen()}`,

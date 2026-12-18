@@ -84,7 +84,9 @@ void main() {
       final a = _mitGegenprobe(_leereGegenprobe(punkte: 7));
       expect(bewertung.pruefeAufgabe(a), [
         'Die Gegenprobe „nichts gebaut“ bekommt 0 Punkte, '
-            'die Lehrkraft hat 7 Punkte festgelegt.',
+            'die Lehrkraft hat 7 Punkte festgelegt. Frag die Lehrkraft: '
+            'Passen die neuen Punkte, setze punkte der Gegenprobe auf 0 oder '
+            'entferne die Gegenprobe; sonst passe die Anforderungen an.',
       ]);
     });
 
@@ -92,7 +94,7 @@ void main() {
       final a = _mitGegenprobe(_leereGegenprobe(punkte: 1));
       expect(
         bewertung.pruefeAufgabe(a).single,
-        endsWith('die Lehrkraft hat 1 Punkt festgelegt.'),
+        contains('die Lehrkraft hat 1 Punkt festgelegt.'),
       );
     });
   });

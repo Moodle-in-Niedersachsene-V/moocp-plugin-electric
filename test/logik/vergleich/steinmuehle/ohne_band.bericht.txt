@@ -1,0 +1,17 @@
+14 von 32 Punkten   [72 Zustände, 0 ms in JS]
+  ✓ Die Mühle läuft überhaupt einmal (Hilfsanforderung). (0/0)
+  ✓ Die Mühle läuft nur an, wenn S3 betätigt wird. (4/4)
+  ✓ S4 schaltet die Mühle aus. (3/3)
+  ✓ Löst der Motorschutz F2 aus, steht die Mühle. (3/3)
+  ✓ S3 schaltet die Mühle ein. (2/2)
+  ✓ Die Mühle läuft nach dem Loslassen von S3 weiter. (2/2)
+  ✗ Das Förderband läuft überhaupt einmal (Hilfsanforderung). (0/0)
+  ○ Das Förderband läuft nur an, wenn S1 betätigt wird. (0/4) – nicht angerechnet: „Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.
+  ○ Das Förderband läuft nur, solange die Mühle läuft. (0/4) – nicht angerechnet: „Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.
+  ○ S2 schaltet das Förderband aus. (0/3) – nicht angerechnet: „Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.
+  ○ Löst der Motorschutz F1 aus, steht das Förderband. (0/3) – nicht angerechnet: „Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.
+  ✗ S1 schaltet das Förderband ein, wenn die Mühle läuft. (0/2)
+        0. Einschalten (F1, F2 steht auf Ein) → Q1=0 Q2=0
+        1. S1 betätigen → Q1=0 Q2=0
+        2. S3 betätigen → Q1=0 Q2=1
+  ○ Das Förderband läuft nach dem Loslassen von S1 weiter. (0/2) – nicht angerechnet: „Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.

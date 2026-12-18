@@ -1,0 +1,12 @@
+{
+  "beschreibung": "Leere Abgabe.",
+  "bloecke": [],
+  "erwartet": {
+    "punkte": 0,
+    "verletzt": [
+      "muehle_laeuft",
+      "muehle_ein",
+      "band_laeuft"
+    ]
+  }
+}

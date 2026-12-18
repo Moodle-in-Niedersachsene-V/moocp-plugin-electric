@@ -16,7 +16,7 @@ Status: gilt.
 
 **Leitsatz.** Die Bewertung darf strenger sein als die Lehrkraft, aber nie großzügiger. Zu wenig Punkte fallen auf (Lernende fragen nach, die Korrektur steht im Bericht) und lassen sich nachtragen; zu viele Punkte bemerkt niemand.
 
-**Modus „Bewertung prüfen“.** Er bleibt und zeigt, was das Schema konkreten Lösungen gibt. Ein Soll der Lehrkraft, das mehr Punkte verlangt, als die Schaltung an Verhalten zeigt, kann kein Schema erfüllen; der Modus sagt das an der Lösung, und der Skill ändert dafür kein Schema.
+**Schema an konkreten Lösungen.** Wie die Lehrkraft sieht, was das Schema konkreten Lösungen gibt, regelt [ADR 0011](0011-bewertung-ausprobieren-statt-beurteilen.md). Ein Wunsch der Lehrkraft, der mehr Punkte verlangt, als die Schaltung an Verhalten zeigt, kann kein Schema erfüllen; der Skill ändert dafür kein Schema.
 
 **Zwei Prüfkerne.** Der Maxima-Kern rechnet weiter dieselbe Bewertung nach Verhalten wie der JS-Kern, bitgleich. Die Suche nach dem Einzelfehler gibt es nur im JS-Kern, wie den Vergleich zweier Schaltungen.
 
@@ -26,7 +26,7 @@ Status: gilt.
 
 Gemessen an der Aufgabe „Steuerung einer Steinmühle“ (6 Eingänge, 2 RS-Flipflops, 13 Anforderungen, 25 Punkte) mit allen 216 Ein-Schritt-Änderungen der Musterlösung, die Punkte kosten:
 
-- Die Gutschrift über die Korrektur traf das Urteil der Lehrkraft nicht. In einem Durchgang mit fünf Probelösungen passten die Punkte genau dort, wo die Korrektur keine Rolle spielte (23 und 20 Punkte, mit und ohne Korrektur gleich), und wichen dort ab, wo sie im Spiel war.
+- Die Gutschrift über die Korrektur traf das Urteil der Lehrkraft nicht. In einem Durchgang mit fünf unfertigen Lösungen passten die Punkte genau dort, wo die Korrektur keine Rolle spielte (23 und 20 Punkte, mit und ohne Korrektur gleich), und wichen dort ab, wo sie im Spiel war.
 - Sie gab zu viel: 9 der 216 Lösungen bekamen die volle Punktzahl, obwohl sie eine Anforderung verletzen (das Band startet nur, wenn S1 und S3 zugleich gedrückt sind). Eine Lösung, in der ein Ausgang ganz fehlt, bekam Punkte für „das Band läuft weiter“, weil die Korrektur „Q1 an B002 anschließen“ eine Schaltung erzeugt, die niemand gebaut hat.
 - Sie gab zu wenig: 11 Lösungen mit einem einzigen falschen Anschluss blieben bei 0 Punkten, weil die falsche Quelle über eine Rückführung läuft und der Fehlerort dann fast alle Eingänge umfasst.
 - Sie ergab kein „Abzug je Fehler“: Bei 113 der 216 änderte sie nichts, bei 103 gab sie 2 bis 8 Punkte dazu, die Punkte streuten weiter von 0 bis 25.
@@ -41,4 +41,4 @@ Die neue Bestimmung des Einzelfehlers ist dagegen eine Tatsache und braucht kein
 - **Fester Abzug je Einzelfehler** („wer genau einen Fehler hat, bekommt mindestens 80 %“): einfach und nah am Denken „Abzug je Fehler“, hebt aber auch gefährliche Fehler an (die Mühle läuft beim Einschalten ohne Befehl an), die nach Urteil der Lehrkraft viele Punkte kosten sollen. Eine Ausnahme für Sicherheitsanforderungen wäre wieder eine Näherung an ein Urteil.
 - **Die Korrektur mit den meisten Punkten nennen**, auch wenn sie nicht zur vollen Punktzahl führt: Die Rückmeldung nennt dann Stellen, die keine Fehler sind. Bei der Lösung ohne Band wäre es „Eingang von Q1 ist nicht angeschlossen; dorthin gehört S1“ (16 statt 11 Punkte), eine Schaltung, in der das Band nur läuft, solange S1 gedrückt ist.
 - **Die KI bewertet Prüfungen allein:** Ihr Urteil ist nicht wiederholbar, und für eine Note steht die Lehrkraft ein. Als Vorschlag, den die Lehrkraft bestätigt, ist es außerhalb dieses Plugins möglich (siehe Entscheidung).
-- **Den Modus „Bewertung prüfen“ streichen:** Er findet weiter, was das Schema beheben kann und muss, nämlich zu viele Punkte für unfertige Lösungen und Gewichte, die die Lehrkraft anders will.
+- Ob es einen eigenen Schritt gibt, in dem die Lehrkraft die Bewertung konkreter Lösungen beurteilt: entschieden in [ADR 0011](0011-bewertung-ausprobieren-statt-beurteilen.md).

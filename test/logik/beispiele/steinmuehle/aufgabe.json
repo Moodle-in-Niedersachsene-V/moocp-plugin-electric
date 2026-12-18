@@ -1,0 +1,61 @@
+{
+  "titel": "Steuerung einer Steinmühle",
+  "aufgabentext": "Eine Steinmühle (Q2) wird über ein Förderband (Q1) befüllt. Das Förderband darf sich nur einschalten lassen, wenn die Mühle bereits läuft, und muss stoppen, sobald die Mühle stoppt. Verwenden Sie Flipflop-Bausteine.",
+  "eingaenge": [
+    { "id": "I1", "name": "S1", "art": "taster_schliesser", "text": "Band Ein" },
+    { "id": "I2", "name": "S2", "art": "taster_oeffner", "text": "Band Aus" },
+    { "id": "I3", "name": "F1", "art": "schalter", "text": "Motorschutz ok" },
+    { "id": "I4", "name": "S3", "art": "taster_schliesser", "text": "Mühle Ein" },
+    { "id": "I5", "name": "S4", "art": "taster_oeffner", "text": "Mühle Aus" },
+    { "id": "I6", "name": "F2", "art": "schalter", "text": "Motorschutz ok" }
+  ],
+  "ausgaenge": [
+    { "id": "Q1", "name": "Q1", "text": "Förderband" },
+    { "id": "Q2", "name": "Q2", "text": "Mühle" }
+  ],
+  "anforderungen": [
+    { "id": "muehle_laeuft", "art": "erreichbar", "ausdruck": "Q2", "punkte": 0, "text": "Die Mühle läuft überhaupt einmal (Hilfsanforderung)." },
+    { "id": "muehle_anlauf", "art": "immer", "ausdruck": "steigt(Q2) -> S3", "punkte": 4, "setzt_voraus": ["muehle_laeuft"], "text": "Die Mühle läuft nur an, wenn S3 betätigt wird." },
+    { "id": "muehle_aus", "art": "immer", "ausdruck": "S4 -> nicht Q2", "punkte": 3, "setzt_voraus": ["muehle_laeuft"], "text": "S4 schaltet die Mühle aus." },
+    { "id": "muehle_motorschutz", "art": "immer", "ausdruck": "nicht F2 -> nicht Q2", "punkte": 3, "setzt_voraus": ["muehle_laeuft"], "text": "Löst der Motorschutz F2 aus, steht die Mühle." },
+    { "id": "muehle_ein", "art": "immer", "ausdruck": "S3 und nicht S4 und F2 -> Q2", "punkte": 2, "setzt_voraus": ["muehle_anlauf"], "text": "S3 schaltet die Mühle ein." },
+    { "id": "muehle_halten", "art": "immer", "ausdruck": "vorher(Q2) und nicht S4 und F2 -> Q2", "punkte": 2, "setzt_voraus": ["muehle_anlauf"], "text": "Die Mühle läuft nach dem Loslassen von S3 weiter." },
+    { "id": "band_laeuft", "art": "erreichbar", "ausdruck": "Q1", "punkte": 0, "text": "Das Förderband läuft überhaupt einmal (Hilfsanforderung)." },
+    { "id": "band_anlauf", "art": "immer", "ausdruck": "steigt(Q1) -> S1", "punkte": 4, "setzt_voraus": ["band_laeuft"], "text": "Das Förderband läuft nur an, wenn S1 betätigt wird." },
+    { "id": "band_nur_mit_muehle", "art": "immer", "ausdruck": "Q1 -> Q2", "punkte": 4, "setzt_voraus": ["band_laeuft"], "text": "Das Förderband läuft nur, solange die Mühle läuft." },
+    { "id": "band_aus", "art": "immer", "ausdruck": "S2 -> nicht Q1", "punkte": 3, "setzt_voraus": ["band_laeuft"], "text": "S2 schaltet das Förderband aus." },
+    { "id": "band_motorschutz", "art": "immer", "ausdruck": "nicht F1 -> nicht Q1", "punkte": 3, "setzt_voraus": ["band_laeuft"], "text": "Löst der Motorschutz F1 aus, steht das Förderband." },
+    { "id": "band_ein", "art": "immer", "ausdruck": "S1 und Q2 und nicht S2 und F1 -> Q1", "punkte": 2, "setzt_voraus": ["band_anlauf"], "text": "S1 schaltet das Förderband ein, wenn die Mühle läuft." },
+    { "id": "band_halten", "art": "immer", "ausdruck": "vorher(Q1) und Q2 und nicht S2 und F1 -> Q1", "punkte": 2, "setzt_voraus": ["band_anlauf"], "text": "Das Förderband läuft nach dem Loslassen von S1 weiter." }
+  ],
+  "anzeige": { "feedback": true, "musterloesung": false, "export": false, "zwischenablage": false },
+  "ausgangsstellung": {
+    "bloecke": [
+      { "id": "E1", "typ": "I", "eingang": "I1", "x": 30, "y": 40 },
+      { "id": "E2", "typ": "I", "eingang": "I2", "x": 30, "y": 150 },
+      { "id": "E3", "typ": "I", "eingang": "I3", "x": 30, "y": 260 },
+      { "id": "E4", "typ": "I", "eingang": "I4", "x": 30, "y": 370 },
+      { "id": "E5", "typ": "I", "eingang": "I5", "x": 30, "y": 480 },
+      { "id": "E6", "typ": "I", "eingang": "I6", "x": 30, "y": 590 },
+      { "id": "Q1", "typ": "Q", "ein": [null], "x": 560, "y": 40 },
+      { "id": "Q2", "typ": "Q", "ein": [null], "x": 560, "y": 130 }
+    ]
+  },
+  "musterloesung": {
+    "bloecke": [
+      { "id": "E1", "typ": "I", "eingang": "I1", "x": 30, "y": 40 },
+      { "id": "E2", "typ": "I", "eingang": "I2", "x": 30, "y": 150 },
+      { "id": "E3", "typ": "I", "eingang": "I3", "x": 30, "y": 260 },
+      { "id": "E4", "typ": "I", "eingang": "I4", "x": 30, "y": 370 },
+      { "id": "E5", "typ": "I", "eingang": "I5", "x": 30, "y": 480 },
+      { "id": "E6", "typ": "I", "eingang": "I6", "x": 30, "y": 590 },
+      { "id": "B001", "typ": "RS", "ein": ["E4", "B002"], "x": 260, "y": 470 },
+      { "id": "B002", "typ": "OR", "ein": ["E5", "E6", null, null], "neg_ein": [1, 2], "x": 150, "y": 540 },
+      { "id": "Q2", "typ": "Q", "ein": ["B001"], "x": 560, "y": 480 },
+      { "id": "B003", "typ": "AND", "ein": ["E1", "Q2", null, null], "x": 150, "y": 40 },
+      { "id": "B004", "typ": "OR", "ein": ["E2", "E3", "Q2", null], "neg_ein": [1, 2, 3], "x": 150, "y": 210 },
+      { "id": "B005", "typ": "RS", "ein": ["B003", "B004"], "x": 260, "y": 140 },
+      { "id": "Q1", "typ": "Q", "ein": ["B005"], "x": 560, "y": 150 }
+    ]
+  }
+}

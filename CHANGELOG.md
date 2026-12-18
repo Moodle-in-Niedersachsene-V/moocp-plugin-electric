@@ -4,19 +4,21 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Merker M1–M7 und die Rückführungsregel wie bei LOGO!: Jede Schleife muss über einen Ausgang oder Merker laufen, sonst ist die Schaltung ungültig; Editor und Suche lassen keine solche Schleife mehr zu ([ADR 0010](docs/adr/0010-rueckfuehrung-nur-ueber-merker-oder-ausgang.md))
+- Editor offen: Die KI beendet nach dem Öffnen ihre Antwort, statt auf „Fertig“ zu warten, und bleibt so für Nachrichten erreichbar; nach „Fertig – an die KI geben“ sagt die Seite, dass die Lehrkraft der KI im Chat Bescheid geben muss
+
 - Ein nicht angeschlossener Eingang wirkt nicht mit, auch wenn er negiert ist (wie bei LOGO!): Die Negation an einem freien Pin zählt erst, wenn der Pin angeschlossen wird; ein fremder Eingang steht im Antwortformat jetzt als Quelle -(n+1)
-- Editor: Knopf „Debug-Informationen kopieren“ im Modus „Bewertung prüfen“ legt den ganzen Stand des Werkzeugs als Text in die Zwischenablage
+- Editor: Knopf „Debug-Informationen kopieren“ legt den ganzen Stand des Werkzeugs als Text in die Zwischenablage; im Erstellmodus sichtbar, wo Schüler den Editor sehen erst nach fünfmal Statuszeile, dort ohne Musterlösung und Gegenproben
 - Plugin-Schnittstelle 2 (moocp ab 0.15): Das Plugin endet mit moocp, und ein offener Editor endet, wenn sein Instanzprofil abgemeldet oder das Plugin dort ausgeschaltet wird
 - Archiv `elektro_windows_x64_<Version>.zip` mit Prüfsumme für „Plugin aus Datei installieren“ und die Update-Suche von moocp
 - Bewertung nur nach Verhalten: Hat eine Lösung genau einen Fehler, nennt die Rückmeldung ihn unter „Nur ein Fehler“, ohne die Punkte zu ändern; `betrifft` entfällt ([ADR 0009](docs/adr/0009-punkte-nur-nach-verhalten.md))
 - `elektro_logik_bewerten` bewertet mit `abgabe` auch Schaltungen von Lernenden
 - Editor: „Lösung prüfen“ zeigt die Punkte sofort und bleibt bei großen Aufgaben bedienbar; der Kasten „Nur ein Fehler“ kommt nach
 - Eine Anforderung ohne Text wird mit ihrer Id genannt statt als „undefined“
-- Skill: Anlegen und Ändern öffnen nach dem Prüfen den Modus „Bewertung prüfen“ statt eine Tabelle der Anforderungen vorzulegen; die KI bespricht jede Abweichung, ändert das Schema erst nach dem Ja und ändert nie die Soll-Punkte der Lehrkraft
-- Bewertung prüfen: Das neue Werkzeug `elektro_logik_bewertung_pruefen` öffnet im Editor den Modus „Bewertung prüfen“: Die Lehrkraft blättert durch Probelösungen und eigene Lösungen, sieht ihre Bewertung, urteilt („Punkte passen“ oder „Sollte N Punkte bekommen“) und gibt alle Urteile als Gegenproben mit Soll-Punkten an die KI; nach einer Änderung des Schemas bleibt ein Urteil nur, wenn die Punkte gleich sind und zum Soll passen
-- Probelösungen stehen in einer eigenen Datei (`logo-probe.js`), die nur das Plugin und der neue Modus laden; STACK-Frage und Element werden kleiner. „Q2 Mühle ist nicht angeschlossen“ beschreibt eine Teillösung, deren Flipflop ein anderer Ausgang weiter nutzt
-- Probelösungen: Das Plugin erzeugt aus der Musterlösung höchstens fünf Teillösungen und Einzelfehler mit Beschreibung, Punkten und Bewertungsbild (`probeloesungen` im JS-Kern und in `JsPruefkern`)
-- Gegenproben mit Soll-Punkten (`punkte`): `elektro_logik_pruefen` meldet jede Gegenprobe, die andere Punkte bekommt; in der STACK-Frage sind es die Punkte des Testfalls
+- Skill: Nach dem Prüfen legt die KI das Schema als Tabelle in Worten vor, sagt, was unfertige Lösungen bekommen, und fragt einmal nach Gewichtung und Ausprobieren ([ADR 0011](docs/adr/0011-bewertung-ausprobieren-statt-beurteilen.md))
+- Erstellmodus: Seite „Ausprobieren“, auf der die Lehrkraft eine beliebige Lösung baut und mit „Lösung prüfen“ die Rückmeldung der Schüler sieht; sie gehört nicht zur Aufgabe
+- `elektro_logik_pruefen` prüft das Schema an unfertigen Lösungen: Punkte für die leere Schaltung sind eine Meldung, die Punkte der Teillösungen (Musterlösung ohne je einen Ausgang, aus `logo-teil.js`, das nur das Plugin lädt) stehen als Tatsachen in der Antwort
+- Gegenproben mit Soll-Punkten (`punkte`): `elektro_logik_pruefen` meldet jede Gegenprobe, die andere Punkte bekommt, und sagt, wie es weitergeht; in der STACK-Frage sind es die Punkte des Testfalls
 - Bewertung: Eine „immer“-Anforderung `A -> B` zählt nur, wenn `A` in der Schaltung eintreten kann, sonst „nicht angerechnet“ (beide Kerne)
 - Antworten und Fehlermeldungen an die KI nennen Pfade nur relativ zum Arbeitsordner, also ohne den Windows-Benutzernamen
 - Editor: Ein- und Ausgänge bekommen wie in LOGO!Soft Comfort die kleinste freie Nummer, Lernende stellen Nummer, Name, Beschreibung und Schaltverhalten in den Eigenschaften ein und dürfen Teile legen, die die Aufgabe nicht hat

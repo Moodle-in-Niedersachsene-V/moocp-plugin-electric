@@ -144,6 +144,46 @@ void main() {
       return jsonDecode(r.text);
     }
 
+    group('Seite „Ausprobieren“', () {
+      // Wie der Editor sie beim ersten Wählen anlegt (findeSeite in starte).
+      const probe =
+          'e.seiten.fuegeHinzu("probe", "Ausprobieren", m.schaltung(), new E.ProbeModell(e))';
+
+      test('gehört nicht zur Aufgabe: Entwurf und Stand bleiben', () {
+        final r = werte('''(function(){
+          var vorher = JSON.stringify(e.exportiere());
+          var schluessel = e.schluessel();
+          var p = $probe;
+          var s = p.modell.schaltung();
+          s.bloecke = s.bloecke.filter(function (b) { return b.id !== 'B001'; });
+          p.modell.lade(s);
+          e.seiten.uebernimm('muster', 'probe');
+          return { gleich: JSON.stringify(e.exportiere()) === vorher, schluessel: e.schluessel() === schluessel,
+                   seiten: e.aufgabenSeiten().map(function (s) { return s.id; }), probe: p.modell.schaltung().bloecke.length };
+        })()''') as Map;
+        expect(r['gleich'], isTrue);
+        expect(r['schluessel'], isTrue);
+        expect(r['seiten'], ['eigen', 'muster']);
+        expect(r['probe'], 3);
+      });
+
+      test('eine Änderung der KI lässt die Schaltung stehen, die '
+          'Rückmeldung veraltet', () {
+        final r = werte('''(function(){
+          var p = $probe;
+          p.modell.lade({ bloecke: [{ id: 'E1', typ: 'I', eingang: 'I1', x: 30, y: 40 }] });
+          var vorher = p.modell.pruefSchluessel();
+          var neu = JSON.parse(JSON.stringify(e.exportiere()));
+          neu.eingaenge[0].art = 'taster_schliesser';
+          e.uebernimm(neu);
+          return { bloecke: p.modell.schaltung().bloecke.map(function (b) { return b.id; }),
+                   veraltet: p.modell.pruefSchluessel() !== vorher };
+        })()''') as Map;
+        expect(r['bloecke'], ['E1']);
+        expect(r['veraltet'], isTrue);
+      });
+    });
+
     test(
       'ein Baustein ohne Position bekommt eine freie Stelle, nichts rückt',
       () {
@@ -263,6 +303,39 @@ void main() {
       expect(r['entfernt'], 3);
       expect(r['leer'], 0);
       expect(r['hinweise'], [contains('I9')]);
+    });
+
+    test('eine Schleife ohne Merker weist die ganze Änderung ab, nichts ändert sich', () {
+      final r = werte('''(function(){
+        var vor = JSON.stringify(e.exportiere());
+        var neu = JSON.parse(JSON.stringify(e.exportiere()));
+        neu.titel = 'Neu';
+        neu.musterloesung.bloecke[1] = { id: 'B001', typ: 'AND', ein: ['E1', 'B001'], x: 150, y: 40 };
+        var fehler = null;
+        try { e.uebernimm(neu); } catch (f) { fehler = f.message; }
+        return { fehler: fehler, gleich: JSON.stringify(e.exportiere()) === vor, schritt: m.kannRueckgaengig() };
+      })()''') as Map;
+      expect(
+        r['fehler'],
+        'Musterlösung: B001 liest seinen eigenen Ausgang: Eine Rückführung '
+        'braucht einen Merker (M) oder Ausgang (Q) dazwischen.',
+      );
+      expect(r['gleich'], isTrue);
+      expect(r['schritt'], isFalse);
+    });
+
+    test('ein Entwurf mit einer Schleife ohne Merker startet nicht', () {
+      final r = engine.auswerten(
+        '(function(){ try { new LogoEditor._modell.Entwurf({ musterloesung: { bloecke: ['
+        "{ id: 'B001', typ: 'OR', ein: ['B002'] }, { id: 'B002', typ: 'NOT', ein: ['B001'] }] } });"
+        " return 'gestartet'; } catch (f) { return f.message; } })()",
+      );
+      expect(
+        r.text,
+        'LogoEditor: „Musterlösung“ wird nicht geladen: Rückführung über '
+        'B001, B002: Eine Rückführung braucht einen Merker (M) oder Ausgang '
+        '(Q) dazwischen.',
+      );
     });
   });
 

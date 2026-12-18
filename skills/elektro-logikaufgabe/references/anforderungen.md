@@ -20,7 +20,7 @@ Muster, die sich bewährt haben:
 
 ## Punkte
 
-Jede Anforderung zählt für sich. Sicherheit (Not-Aus, Verriegelung, Anlauf-Regel) bekommt mehr Punkte als Funktion. Es gibt weder Mindestpunkte noch einen festen Abzug je Fehler. Die Lehrkraft prüft die Punkte im Modus „Bewertung prüfen“ an konkreten Lösungen (Schritt 4 im Skill); ihre Soll-Punkte gelten, du änderst sie nie.
+Jede Anforderung zählt für sich. Sicherheit (Not-Aus, Verriegelung, Anlauf-Regel) bekommt mehr Punkte als Funktion. Es gibt weder Mindestpunkte noch einen festen Abzug je Fehler. Die Lehrkraft sieht die Punkte als Tabelle in Worten und kann die Bewertung im Editor auf der Seite „Ausprobieren“ an eigenen Lösungen ausprobieren (Schritt 4 im Skill); die Gewichte, die sie festlegt, gelten. Gegenproben mit `punkte` in bestehenden Aufgaben änderst du nur mit ihrem Ja.
 
 ## Ein einzelner Fehler
 

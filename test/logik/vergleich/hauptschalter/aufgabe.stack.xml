@@ -19,7 +19,56 @@
     NOT:  { code: 6, eingaenge: 1, offen: 0, f: (e) => e[0] === 0 },
     RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
     Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
+    M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
+  const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+  function kreiseOhneMerker(quellen, durchlass) {
+    const m = quellen.length;
+    const kanten = quellen.map((qs, j) => (durchlass[j] ? [] : qs.filter((q) => !durchlass[q])));
+    const index = new Array(m).fill(-1);
+    const tief = new Array(m).fill(0);
+    const aufStapel = new Array(m).fill(false);
+    const stapel = [];
+    const ergebnis = [];
+    let zaehler = 0;
+    for (let s = 0; s < m; s++) {
+      if (index[s] !== -1 || durchlass[s]) continue;
+      const weg = [ [s, 0] ];
+      index[s] = tief[s] = zaehler++;
+      stapel.push(s); aufStapel[s] = true;
+      while (weg.length) {
+        const oben = weg[weg.length - 1];
+        const v = oben[0];
+        if (oben[1] < kanten[v].length) {
+          const w = kanten[v][oben[1]++];
+          if (index[w] === -1) {
+            index[w] = tief[w] = zaehler++;
+            stapel.push(w); aufStapel[w] = true;
+            weg.push([w, 0]);
+          } else if (aufStapel[w]) tief[v] = Math.min(tief[v], index[w]);
+          continue;
+        }
+        weg.pop();
+        if (weg.length) { const u = weg[weg.length - 1][0]; tief[u] = Math.min(tief[u], tief[v]); }
+        if (tief[v] !== index[v]) continue;
+        const komp = [];
+        let w;
+        do { w = stapel.pop(); aufStapel[w] = false; komp.push(w); } while (w !== v);
+        if (komp.length > 1 || kanten[v].includes(v)) ergebnis.push(komp.sort((a, b) => a - b));
+      }
+    }
+    return ergebnis.sort((a, b) => a[0] - b[0]);
+  }
+  function rueckfuehrungenOhneMerker(bloecke) {
+    const liste = (bloecke || []).filter((b) => b && b.typ !== 'I');
+    const nr = new Map(liste.map((b, j) => [b.id, j]));
+    const quellen = liste.map((b) => (Array.isArray(b.ein) ? b.ein : []).filter((q) => nr.has(q)).map((q) => nr.get(q)));
+    return kreiseOhneMerker(quellen, liste.map((b) => b.typ === 'Q' || b.typ === 'M')).map((k) => k.map((j) => liste[j].id));
+  }
+  function rueckfuehrungText(ids) {
+    const wer = ids.length === 1 ? `${ids[0]} liest seinen eigenen Ausgang` : `Rückführung über ${ids.join(', ')}`;
+    return `${wer}: Eine Rückführung braucht einen Merker (M) oder Ausgang (Q) dazwischen.`;
+  }
   const ARTEN = { taster_schliesser: 0, taster_oeffner: 1, schalter: 2 };
   function uebersetze(aufgabe, schaltung, fremde) {
     const fehler = [];
@@ -55,6 +104,7 @@
       }
       if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
+      if (b.typ === 'M' && !MERKER_NUMMERN.includes(b.id)) fehler.push(`${b.id}: Ein Merker heißt M1 bis M7.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
       const negEin = new Array(typ.eingaenge).fill(0);
@@ -78,6 +128,7 @@
       }
       return { id: b.id, typ: b.typ, quellen, negEin, negAus };
     });
+    for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
     const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
     return { fehler, plan, eingaenge, ausgaenge };
   }
@@ -223,7 +274,7 @@
     throw new Error('Unbekannter Knoten ' + baum.op);
   }
   return {
-    TYPEN, ARTEN, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+    TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
     startMasken, namensraum, parse, werte,
   };
 });
@@ -234,7 +285,7 @@
 })(typeof self !== 'undefined' ? self : this, function (LogoSim) {
   'use strict';
   if (!LogoSim) throw new Error('LogoPruef: LogoSim (kern/logo-sim.js) muss vorher geladen sein.');
-  const NE = [4, 4, 4, 4, 2, 1, 2, 1];
+  const NE = [4, 4, 4, 4, 2, 1, 2, 1, 1];
   const GRENZE = 100000;
   const MAX_PINS = 4;
   const jetzt = typeof performance !== 'undefined' && performance.now ? () => performance.now() : () => Date.now();
@@ -312,7 +363,7 @@
     const m = bl.length;
     const n = art.length;
     for (const b of bl) {
-      if (!(Array.isArray(b) && b.length >= 1 && Number.isInteger(b[0]) && b[0] >= 1 && b[0] <= 8)) return false;
+      if (!(Array.isArray(b) && b.length >= 1 && Number.isInteger(b[0]) && b[0] >= 1 && b[0] <= 9)) return false;
       const k0 = NE[b[0] - 1];
       if (b.length !== 2 + k0) return false;
       const neg = b[b.length - 1];
@@ -321,7 +372,11 @@
     }
     if (aus.length !== nAus) return false;
     for (const j of aus) if (!(Number.isInteger(j) && j >= 1 && j <= m)) return false;
-    return true;
+    return ohneKreis(bl);
+  }
+  function ohneKreis(bl) {
+    const quellen = bl.map((b) => b.slice(1, 1 + NE[b[0] - 1]).filter((q) => q > 0).map((q) => q - 1));
+    return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] >= 8)).length === 0;
   }
   function huelle(k, voraus) {
     const h = new Set();
@@ -601,6 +656,7 @@
       const nb = b.slice();
       nb[k] = v;
       r = mit(nb);
+      if (v > 0 && !ohneKreis(r.bl)) return null;
     } else return null;
     return r;
   }
@@ -723,7 +779,7 @@
     }
     return texte;
   }
-  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q'];
+  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q', 'Merker'];
   function korrekturText(aufgabe, ids, bl, h) {
     const [art, j, k, v] = h;
     const b = bl[j - 1];
@@ -988,7 +1044,7 @@
     };
   }
   return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
-    intern: { NE, hoechstpunkte, alleHinweise, anwende, jetzt } };
+    intern: { hoechstpunkte, alleHinweise, anwende } };
 });
 ;
 (function (wurzel) {
@@ -1004,6 +1060,11 @@
       titel: 'Ausgang (Q)',
       kurz: 'Ein Ausgang schaltet ein Gerät an der Anlage, zum Beispiel ein Schütz für einen Motor. Liegt am Eingang 1, ist das Gerät eingeschaltet.',
       anschluesse: [ ['Eingang', 'Signal, das den Ausgang schaltet'] ],
+    },
+    M: {
+      titel: 'Merker (M)',
+      kurz: 'Ein Merker gibt das Signal an seinem Eingang unverändert weiter, wie ein Ausgang, der kein Gerät schaltet. Man braucht ihn für eine Rückführung: Soll ein Baustein sein eigenes Ergebnis wieder lesen (zum Beispiel eine Selbsthaltung mit ODER und UND), muss die Leitung wie bei LOGO! über einen Merker oder einen Ausgang laufen. Eine direkte Rückführung lässt der Editor nicht zu. Es gibt die Merker M1 bis M7.',
+      anschluesse: [ ['Eingang', 'Signal, das der Merker weitergibt'], ['Ausgang', 'dasselbe Signal, für andere Bausteine'] ],
     },
     AND: {
       titel: 'UND (AND)',
@@ -3970,7 +4031,56 @@
     NOT:  { code: 6, eingaenge: 1, offen: 0, f: (e) => e[0] === 0 },
     RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
     Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
+    M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
+  const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+  function kreiseOhneMerker(quellen, durchlass) {
+    const m = quellen.length;
+    const kanten = quellen.map((qs, j) => (durchlass[j] ? [] : qs.filter((q) => !durchlass[q])));
+    const index = new Array(m).fill(-1);
+    const tief = new Array(m).fill(0);
+    const aufStapel = new Array(m).fill(false);
+    const stapel = [];
+    const ergebnis = [];
+    let zaehler = 0;
+    for (let s = 0; s < m; s++) {
+      if (index[s] !== -1 || durchlass[s]) continue;
+      const weg = [ [s, 0] ];
+      index[s] = tief[s] = zaehler++;
+      stapel.push(s); aufStapel[s] = true;
+      while (weg.length) {
+        const oben = weg[weg.length - 1];
+        const v = oben[0];
+        if (oben[1] < kanten[v].length) {
+          const w = kanten[v][oben[1]++];
+          if (index[w] === -1) {
+            index[w] = tief[w] = zaehler++;
+            stapel.push(w); aufStapel[w] = true;
+            weg.push([w, 0]);
+          } else if (aufStapel[w]) tief[v] = Math.min(tief[v], index[w]);
+          continue;
+        }
+        weg.pop();
+        if (weg.length) { const u = weg[weg.length - 1][0]; tief[u] = Math.min(tief[u], tief[v]); }
+        if (tief[v] !== index[v]) continue;
+        const komp = [];
+        let w;
+        do { w = stapel.pop(); aufStapel[w] = false; komp.push(w); } while (w !== v);
+        if (komp.length > 1 || kanten[v].includes(v)) ergebnis.push(komp.sort((a, b) => a - b));
+      }
+    }
+    return ergebnis.sort((a, b) => a[0] - b[0]);
+  }
+  function rueckfuehrungenOhneMerker(bloecke) {
+    const liste = (bloecke || []).filter((b) => b && b.typ !== 'I');
+    const nr = new Map(liste.map((b, j) => [b.id, j]));
+    const quellen = liste.map((b) => (Array.isArray(b.ein) ? b.ein : []).filter((q) => nr.has(q)).map((q) => nr.get(q)));
+    return kreiseOhneMerker(quellen, liste.map((b) => b.typ === 'Q' || b.typ === 'M')).map((k) => k.map((j) => liste[j].id));
+  }
+  function rueckfuehrungText(ids) {
+    const wer = ids.length === 1 ? `${ids[0]} liest seinen eigenen Ausgang` : `Rückführung über ${ids.join(', ')}`;
+    return `${wer}: Eine Rückführung braucht einen Merker (M) oder Ausgang (Q) dazwischen.`;
+  }
   const ARTEN = { taster_schliesser: 0, taster_oeffner: 1, schalter: 2 };
   function uebersetze(aufgabe, schaltung, fremde) {
     const fehler = [];
@@ -4006,6 +4116,7 @@
       }
       if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
+      if (b.typ === 'M' && !MERKER_NUMMERN.includes(b.id)) fehler.push(`${b.id}: Ein Merker heißt M1 bis M7.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
       const negEin = new Array(typ.eingaenge).fill(0);
@@ -4029,6 +4140,7 @@
       }
       return { id: b.id, typ: b.typ, quellen, negEin, negAus };
     });
+    for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
     const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
     return { fehler, plan, eingaenge, ausgaenge };
   }
@@ -4174,7 +4286,7 @@
     throw new Error('Unbekannter Knoten ' + baum.op);
   }
   return {
-    TYPEN, ARTEN, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+    TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
     startMasken, namensraum, parse, werte,
   };
 });

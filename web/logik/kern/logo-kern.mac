@@ -23,8 +23,10 @@
  *
  * antwort = [bl, aus]   (erzeugt vom Editor)
  *   bl   Liste der Bausteine [typ, q1, …, qK, neg] in Auswertereihenfolge
- *        typ: 1 AND, 2 NAND, 3 OR, 4 NOR, 5 XOR, 6 NOT, 7 RS [S,R], 8 Q
- *        K = Eingangszahl des Typs (4,4,4,4,2,1,2,1)
+ *        typ: 1 AND, 2 NAND, 3 OR, 4 NOR, 5 XOR, 6 NOT, 7 RS [S,R], 8 Q, 9 M (Merker)
+ *        K = Eingangszahl des Typs (4,4,4,4,2,1,2,1,1)
+ *        Jede Schleife muss über einen Baustein vom Typ 8 oder 9 führen (Rückführungsregel), sonst ist die
+ *        Antwort ungültig.
  *        q: 0 unbeschaltet, -i Eingang i, -(n+1) fremder Eingang (einer, den die
  *           Aufgabe nicht hat; liefert immer 0), j Baustein j (ab 1)
  *        neg: Negationen als Bitmaske, Bit k-1 = Eingang k, Bit K = Ausgang
@@ -56,7 +58,7 @@
  *              sie; die Schaltung bekommt dann keine Punkte.
  */
 
-lk_ne: [4, 4, 4, 4, 2, 1, 2, 1];
+lk_ne: [4, 4, 4, 4, 2, 1, 2, 1, 1];
 lk_gen: 0;
 lk_grenze: 100000;
 
@@ -174,13 +176,32 @@ lk_gueltig(art, nAus, bl, aus) := block([m, n, ok: true],
   if not (listp(bl) and listp(aus)) then return(false),
   m: length(bl), n: length(art),
   for b in bl do (
-    if not (listp(b) and length(b) >= 1 and integerp(b[1]) and b[1] >= 1 and b[1] <= 8) then ok: false
+    if not (listp(b) and length(b) >= 1 and integerp(b[1]) and b[1] >= 1 and b[1] <= 9) then ok: false
     elseif length(b) # 2 + lk_ne[b[1]] then ok: false
     elseif not (integerp(last(b)) and last(b) >= 0 and last(b) < 2^(1 + lk_ne[b[1]])) then ok: false
     else for k: 2 thru 1 + lk_ne[b[1]] do if not (integerp(b[k]) and b[k] >= -(n + 1) and b[k] <= m) then ok: false),
   if length(aus) # nAus then ok: false
   else for j in aus do if not (integerp(j) and j >= 1 and j <= m) then ok: false,
+  if ok then ok: lk_rueckfuehrung_ok(bl),
   ok);
+
+/* Rückführungsregel (wie kreiseOhneMerker in logo-sim.js): Jede Schleife führt über einen Baustein vom Typ 8 (Q)
+   oder 9 (M). Ohne diese Durchlässe darf der Graph keinen Kreis haben: Bausteine ohne Quelle unter den übrigen
+   werden wiederholt entfernt (Kahn); bleibt einer übrig, liegt er auf einer Schleife oder dahinter. grad[j] zählt
+   die Pins von j, deren Quelle ein Baustein ohne Durchlass ist. bl ist sonst gültig (lk_gueltig). */
+lk_rueckfuehrung_ok(bl) := block([m: length(bl), innen, grad, offen, entfernt: 0, j],
+  innen: makelist(is(bl[c][1] < 8), c, 1, m),
+  grad: makelist(
+    if innen[c] then length(sublist(makelist(bl[c][k], k, 2, 1 + lk_ne[bl[c][1]]), lambda([q], q > 0 and innen[q])))
+    else 0, c, 1, m),
+  offen: sublist(makelist(c, c, 1, m), lambda([c], innen[c] and grad[c] = 0)),
+  while offen # [] do (
+    j: first(offen), offen: rest(offen), entfernt: entfernt + 1,
+    for c: 1 thru m do
+      if innen[c] then
+        for k: 2 thru 1 + lk_ne[bl[c][1]] do
+          if bl[c][k] = j then (grad[c]: grad[c] - 1, if grad[c] = 0 then offen: cons(c, offen))),
+  is(entfernt = length(sublist(innen, lambda([x], x)))));
 
 /* Hülle der Voraussetzungen von k: alle direkt oder über andere vorausgesetzten
    Anforderungen. Kreise sind erlaubt (z. B. „S2 startet“ und „läuft nicht ohne

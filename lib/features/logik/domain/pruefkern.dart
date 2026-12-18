@@ -2,7 +2,7 @@ import 'ausdruck.dart';
 import 'logikaufgabe.dart';
 import 'schaltung.dart';
 import 'bericht.dart';
-import 'probeloesung.dart';
+import 'teilloesung.dart';
 
 /// Der Prüfkern, wie ihn die Bewertung braucht. Die Fassung des Plugins ist
 /// JavaScript (`web/logik/kern/`), ausgeführt in QuickJS; die Domäne kennt
@@ -23,6 +23,12 @@ abstract interface class Pruefkern {
 
   /// Fehler beim Übersetzen von [schaltung] in ein Netz (leer = in Ordnung).
   List<String> uebersetzungsfehler(Logikaufgabe aufgabe, Schaltung schaltung);
+
+  /// Je Schleife in [schaltung], die über keinen Merker und keinen Ausgang
+  /// führt, eine Meldung (leer = in Ordnung; ADR 0010). [schaltung] ist im
+  /// Schaltungsformat, auch ungeprüft, wie ein Entwurf sie mitbringt: Der Editor
+  /// lädt eine solche Schaltung nicht, also soll sie gar nicht erst hinein.
+  List<String> rueckfuehrungsfehler(Map<String, Object?> schaltung);
 
   /// Meldung, falls die Eingänge oder Anforderungen von [aufgabe] der Kern
   /// nicht verarbeiten kann (unbekannte Art, unbekannte Voraussetzung,
@@ -67,11 +73,11 @@ abstract interface class Pruefkern {
     Schaltung neu,
   );
 
-  /// Höchstens fünf Probelösungen zu [aufgabe] (Musterlösung und
-  /// Anforderungen nötig; ohne Musterlösung keine), in der Reihenfolge der
-  /// Auswahlregeln. Deterministisch; bei einer großen Aufgabe dauert es
-  /// Sekunden (Messung in docs/design.md).
-  List<Probeloesung> probeloesungen(Logikaufgabe aufgabe);
+  /// Je Ausgang, den die Musterlösung von [aufgabe] baut, die [Teilloesung]
+  /// in der Reihenfolge der Ausgänge (ohne Musterlösung keine). Eine Teillösung
+  /// ohne Bausteine (nur ein Ausgang) oder eine, die schwingt, fehlt. Wirft
+  /// [LogikFormatFehler], wenn die Musterlösung ungültig ist.
+  List<Teilloesung> teilloesungen(Logikaufgabe aufgabe);
 
   /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
   void freigeben();

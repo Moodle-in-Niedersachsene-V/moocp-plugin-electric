@@ -19,7 +19,56 @@
     NOT:  { code: 6, eingaenge: 1, offen: 0, f: (e) => e[0] === 0 },
     RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
     Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
+    M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
+  const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+  function kreiseOhneMerker(quellen, durchlass) {
+    const m = quellen.length;
+    const kanten = quellen.map((qs, j) => (durchlass[j] ? [] : qs.filter((q) => !durchlass[q])));
+    const index = new Array(m).fill(-1);
+    const tief = new Array(m).fill(0);
+    const aufStapel = new Array(m).fill(false);
+    const stapel = [];
+    const ergebnis = [];
+    let zaehler = 0;
+    for (let s = 0; s < m; s++) {
+      if (index[s] !== -1 || durchlass[s]) continue;
+      const weg = [ [s, 0] ];
+      index[s] = tief[s] = zaehler++;
+      stapel.push(s); aufStapel[s] = true;
+      while (weg.length) {
+        const oben = weg[weg.length - 1];
+        const v = oben[0];
+        if (oben[1] < kanten[v].length) {
+          const w = kanten[v][oben[1]++];
+          if (index[w] === -1) {
+            index[w] = tief[w] = zaehler++;
+            stapel.push(w); aufStapel[w] = true;
+            weg.push([w, 0]);
+          } else if (aufStapel[w]) tief[v] = Math.min(tief[v], index[w]);
+          continue;
+        }
+        weg.pop();
+        if (weg.length) { const u = weg[weg.length - 1][0]; tief[u] = Math.min(tief[u], tief[v]); }
+        if (tief[v] !== index[v]) continue;
+        const komp = [];
+        let w;
+        do { w = stapel.pop(); aufStapel[w] = false; komp.push(w); } while (w !== v);
+        if (komp.length > 1 || kanten[v].includes(v)) ergebnis.push(komp.sort((a, b) => a - b));
+      }
+    }
+    return ergebnis.sort((a, b) => a[0] - b[0]);
+  }
+  function rueckfuehrungenOhneMerker(bloecke) {
+    const liste = (bloecke || []).filter((b) => b && b.typ !== 'I');
+    const nr = new Map(liste.map((b, j) => [b.id, j]));
+    const quellen = liste.map((b) => (Array.isArray(b.ein) ? b.ein : []).filter((q) => nr.has(q)).map((q) => nr.get(q)));
+    return kreiseOhneMerker(quellen, liste.map((b) => b.typ === 'Q' || b.typ === 'M')).map((k) => k.map((j) => liste[j].id));
+  }
+  function rueckfuehrungText(ids) {
+    const wer = ids.length === 1 ? `${ids[0]} liest seinen eigenen Ausgang` : `Rückführung über ${ids.join(', ')}`;
+    return `${wer}: Eine Rückführung braucht einen Merker (M) oder Ausgang (Q) dazwischen.`;
+  }
   const ARTEN = { taster_schliesser: 0, taster_oeffner: 1, schalter: 2 };
   function uebersetze(aufgabe, schaltung, fremde) {
     const fehler = [];
@@ -55,6 +104,7 @@
       }
       if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
+      if (b.typ === 'M' && !MERKER_NUMMERN.includes(b.id)) fehler.push(`${b.id}: Ein Merker heißt M1 bis M7.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
       const negEin = new Array(typ.eingaenge).fill(0);
@@ -78,6 +128,7 @@
       }
       return { id: b.id, typ: b.typ, quellen, negEin, negAus };
     });
+    for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
     const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
     return { fehler, plan, eingaenge, ausgaenge };
   }
@@ -223,7 +274,7 @@
     throw new Error('Unbekannter Knoten ' + baum.op);
   }
   return {
-    TYPEN, ARTEN, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+    TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
     startMasken, namensraum, parse, werte,
   };
 });
@@ -234,7 +285,7 @@
 })(typeof self !== 'undefined' ? self : this, function (LogoSim) {
   'use strict';
   if (!LogoSim) throw new Error('LogoPruef: LogoSim (kern/logo-sim.js) muss vorher geladen sein.');
-  const NE = [4, 4, 4, 4, 2, 1, 2, 1];
+  const NE = [4, 4, 4, 4, 2, 1, 2, 1, 1];
   const GRENZE = 100000;
   const MAX_PINS = 4;
   const jetzt = typeof performance !== 'undefined' && performance.now ? () => performance.now() : () => Date.now();
@@ -312,7 +363,7 @@
     const m = bl.length;
     const n = art.length;
     for (const b of bl) {
-      if (!(Array.isArray(b) && b.length >= 1 && Number.isInteger(b[0]) && b[0] >= 1 && b[0] <= 8)) return false;
+      if (!(Array.isArray(b) && b.length >= 1 && Number.isInteger(b[0]) && b[0] >= 1 && b[0] <= 9)) return false;
       const k0 = NE[b[0] - 1];
       if (b.length !== 2 + k0) return false;
       const neg = b[b.length - 1];
@@ -321,7 +372,11 @@
     }
     if (aus.length !== nAus) return false;
     for (const j of aus) if (!(Number.isInteger(j) && j >= 1 && j <= m)) return false;
-    return true;
+    return ohneKreis(bl);
+  }
+  function ohneKreis(bl) {
+    const quellen = bl.map((b) => b.slice(1, 1 + NE[b[0] - 1]).filter((q) => q > 0).map((q) => q - 1));
+    return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] >= 8)).length === 0;
   }
   function huelle(k, voraus) {
     const h = new Set();
@@ -601,6 +656,7 @@
       const nb = b.slice();
       nb[k] = v;
       r = mit(nb);
+      if (v > 0 && !ohneKreis(r.bl)) return null;
     } else return null;
     return r;
   }
@@ -723,7 +779,7 @@
     }
     return texte;
   }
-  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q'];
+  const TYP_WORT = ['UND', 'NAND', 'ODER', 'NOR', 'XOR', 'NICHT', 'RS', 'Q', 'Merker'];
   function korrekturText(aufgabe, ids, bl, h) {
     const [art, j, k, v] = h;
     const b = bl[j - 1];
@@ -988,7 +1044,7 @@
     };
   }
   return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
-    intern: { NE, hoechstpunkte, alleHinweise, anwende, jetzt } };
+    intern: { hoechstpunkte, alleHinweise, anwende } };
 });
 ;
 (function (wurzel) {
@@ -1004,6 +1060,11 @@
       titel: 'Ausgang (Q)',
       kurz: 'Ein Ausgang schaltet ein Gerät an der Anlage, zum Beispiel ein Schütz für einen Motor. Liegt am Eingang 1, ist das Gerät eingeschaltet.',
       anschluesse: [ ['Eingang', 'Signal, das den Ausgang schaltet'] ],
+    },
+    M: {
+      titel: 'Merker (M)',
+      kurz: 'Ein Merker gibt das Signal an seinem Eingang unverändert weiter, wie ein Ausgang, der kein Gerät schaltet. Man braucht ihn für eine Rückführung: Soll ein Baustein sein eigenes Ergebnis wieder lesen (zum Beispiel eine Selbsthaltung mit ODER und UND), muss die Leitung wie bei LOGO! über einen Merker oder einen Ausgang laufen. Eine direkte Rückführung lässt der Editor nicht zu. Es gibt die Merker M1 bis M7.',
+      anschluesse: [ ['Eingang', 'Signal, das der Merker weitergibt'], ['Ausgang', 'dasselbe Signal, für andere Bausteine'] ],
     },
     AND: {
       titel: 'UND (AND)',
@@ -3970,7 +4031,56 @@
     NOT:  { code: 6, eingaenge: 1, offen: 0, f: (e) => e[0] === 0 },
     RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
     Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
+    M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
+  const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+  function kreiseOhneMerker(quellen, durchlass) {
+    const m = quellen.length;
+    const kanten = quellen.map((qs, j) => (durchlass[j] ? [] : qs.filter((q) => !durchlass[q])));
+    const index = new Array(m).fill(-1);
+    const tief = new Array(m).fill(0);
+    const aufStapel = new Array(m).fill(false);
+    const stapel = [];
+    const ergebnis = [];
+    let zaehler = 0;
+    for (let s = 0; s < m; s++) {
+      if (index[s] !== -1 || durchlass[s]) continue;
+      const weg = [ [s, 0] ];
+      index[s] = tief[s] = zaehler++;
+      stapel.push(s); aufStapel[s] = true;
+      while (weg.length) {
+        const oben = weg[weg.length - 1];
+        const v = oben[0];
+        if (oben[1] < kanten[v].length) {
+          const w = kanten[v][oben[1]++];
+          if (index[w] === -1) {
+            index[w] = tief[w] = zaehler++;
+            stapel.push(w); aufStapel[w] = true;
+            weg.push([w, 0]);
+          } else if (aufStapel[w]) tief[v] = Math.min(tief[v], index[w]);
+          continue;
+        }
+        weg.pop();
+        if (weg.length) { const u = weg[weg.length - 1][0]; tief[u] = Math.min(tief[u], tief[v]); }
+        if (tief[v] !== index[v]) continue;
+        const komp = [];
+        let w;
+        do { w = stapel.pop(); aufStapel[w] = false; komp.push(w); } while (w !== v);
+        if (komp.length > 1 || kanten[v].includes(v)) ergebnis.push(komp.sort((a, b) => a - b));
+      }
+    }
+    return ergebnis.sort((a, b) => a[0] - b[0]);
+  }
+  function rueckfuehrungenOhneMerker(bloecke) {
+    const liste = (bloecke || []).filter((b) => b && b.typ !== 'I');
+    const nr = new Map(liste.map((b, j) => [b.id, j]));
+    const quellen = liste.map((b) => (Array.isArray(b.ein) ? b.ein : []).filter((q) => nr.has(q)).map((q) => nr.get(q)));
+    return kreiseOhneMerker(quellen, liste.map((b) => b.typ === 'Q' || b.typ === 'M')).map((k) => k.map((j) => liste[j].id));
+  }
+  function rueckfuehrungText(ids) {
+    const wer = ids.length === 1 ? `${ids[0]} liest seinen eigenen Ausgang` : `Rückführung über ${ids.join(', ')}`;
+    return `${wer}: Eine Rückführung braucht einen Merker (M) oder Ausgang (Q) dazwischen.`;
+  }
   const ARTEN = { taster_schliesser: 0, taster_oeffner: 1, schalter: 2 };
   function uebersetze(aufgabe, schaltung, fremde) {
     const fehler = [];
@@ -4006,6 +4116,7 @@
       }
       if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
+      if (b.typ === 'M' && !MERKER_NUMMERN.includes(b.id)) fehler.push(`${b.id}: Ein Merker heißt M1 bis M7.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
       const negEin = new Array(typ.eingaenge).fill(0);
@@ -4029,6 +4140,7 @@
       }
       return { id: b.id, typ: b.typ, quellen, negEin, negAus };
     });
+    for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
     const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
     return { fehler, plan, eingaenge, ausgaenge };
   }
@@ -4174,7 +4286,7 @@
     throw new Error('Unbekannter Knoten ' + baum.op);
   }
   return {
-    TYPEN, ARTEN, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+    TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
     startMasken, namensraum, parse, werte,
   };
 });
@@ -6966,7 +7078,7 @@
     <hidden>0</hidden>
     <idnumber>logo-muehle-mit-zufuehrband</idnumber>
     <stackversion><text>2026101500</text></stackversion>
-    <questionvariables><text>/* ELEKTRO_LOGIKAUFGABE {"titel":"Mühle mit Zuführband","aufgabentext":"Eine Mühle (M1) wird über ein Zuführband (M2) mit Material beschickt. S1 schaltet die Mühle ein, S2 das Band. Das Band darf nur laufen, solange die Mühle läuft, sonst verstopft die Mühle. S3 schaltet die Anlage aus. Der Not-Aus S0 schaltet sofort alles ab. Nach jedem Abschalten darf kein Antrieb von selbst wieder anlaufen. S3 und S0 sind Öffner.","eingaenge":[{"id":"I1","name":"S1","art":"taster_schliesser","text":"Mühle Ein"},{"id":"I2","name":"S2","art":"taster_schliesser","text":"Band Ein"},{"id":"I3","name":"S3","art":"taster_oeffner","text":"Aus"},{"id":"I4","name":"S0","art":"taster_oeffner","text":"Not-Aus"}],"ausgaenge":[{"id":"Q1","name":"M1","text":"Mühle"},{"id":"Q2","name":"M2","text":"Zuführband"}],"anforderungen":[{"id":"muehle_laeuft","art":"erreichbar","ausdruck":"M1","punkte":0,"text":"Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt)."},{"id":"band_laeuft","art":"erreichbar","ausdruck":"M2","punkte":0,"text":"Das Band läuft überhaupt einmal (Hilfsanforderung)."},{"id":"muehle_ein","art":"immer","ausdruck":"S1 und nicht S3 und nicht S0 -&gt; M1","punkte":1,"setzt_voraus":["kein_wiederanlauf_muehle"],"text":"S1 schaltet die Mühle ein."},{"id":"muehle_haelt","art":"immer","ausdruck":"vorher(M1) und nicht S3 und nicht S0 -&gt; M1","punkte":1,"setzt_voraus":["muehle_ein"],"text":"Die Mühle läuft nach dem Loslassen von S1 weiter (Selbsthaltung)."},{"id":"band_ein","art":"immer","ausdruck":"S2 und M1 -&gt; M2","punkte":1,"setzt_voraus":["muehle_laeuft","kein_wiederanlauf_band"],"text":"S2 schaltet das Band ein, wenn die Mühle läuft."},{"id":"band_haelt","art":"immer","ausdruck":"vorher(M2) und M1 -&gt; M2","punkte":1,"setzt_voraus":["band_ein"],"text":"Das Band läuft nach dem Loslassen von S2 weiter, solange die Mühle läuft."},{"id":"aus","art":"immer","ausdruck":"S3 -&gt; nicht M1 und nicht M2","punkte":1,"setzt_voraus":["muehle_laeuft","band_laeuft"],"text":"S3 schaltet Mühle und Band ab."},{"id":"notaus","art":"immer","ausdruck":"S0 -&gt; nicht M1 und nicht M2","punkte":2,"setzt_voraus":["muehle_laeuft","band_laeuft"],"text":"Not-Aus schaltet Mühle und Band sofort ab."},{"id":"band_nur_mit_muehle","art":"immer","ausdruck":"M2 -&gt; M1","punkte":2,"setzt_voraus":["band_laeuft"],"text":"Das Band läuft nie ohne die Mühle."},{"id":"kein_wiederanlauf_muehle","art":"immer","ausdruck":"steigt(M1) -&gt; S1","punkte":1,"setzt_voraus":["muehle_laeuft"],"text":"Die Mühle läuft nur an, wenn S1 betätigt wird."},{"id":"kein_wiederanlauf_band","art":"immer","ausdruck":"steigt(M2) -&gt; S2","punkte":2,"setzt_voraus":["band_laeuft"],"text":"Das Band läuft nur an, wenn S2 betätigt wird."}],"anzeige":{"feedback":true,"musterloesung":true,"export":true},"ausgangsstellung":{"beschreibung":"Ein- und Ausgänge liegen schon auf der Fläche, ohne Verbindungen.","bloecke":[{"id":"E1","typ":"I","eingang":"I1","x":30,"y":40},{"id":"E2","typ":"I","eingang":"I2","x":30,"y":140},{"id":"E3","typ":"I","eingang":"I3","x":30,"y":240},{"id":"E4","typ":"I","eingang":"I4","x":30,"y":340},{"id":"Q1","typ":"Q","ein":[null],"x":760,"y":120},{"id":"Q2","typ":"Q","ein":[null],"x":760,"y":230}]},"musterloesung":{"beschreibung":"Zwei RS-Flipflops. Das Band-Flipflop wird zurückgesetzt, sobald die Mühle nicht läuft.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"NOT","ein":["I4"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["I1","B003"]},{"id":"B005","typ":"AND","ein":["I2","B004"]},{"id":"B006","typ":"NOT","ein":["B004"]},{"id":"B007","typ":"OR","ein":["B003","B006"]},{"id":"B008","typ":"RS","ein":["B005","B007"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B008"]}]},"gegenproben":[{"name":"fehler_negation_fehlt","schaltung":{"beschreibung":"Wie richtig_negiert, aber am UND vor dem Rücksetzen fehlt die Negation des Ausgangs: Ein Öffner im Ruhezustand setzt das Flipflop dauernd zurück, die Mühle läuft nie an. Ein einzelner Fehler im Weg von S3 und S0 kippt viele Anforderungen; die Punkte zählen nur das Verhalten (7 Punkte), die Rückmeldung nennt die fehlende Negation am Ausgang von B001 als Einzelfehler.","bloecke":[{"id":"B001","typ":"AND","ein":["I3","I4"]},{"id":"B002","typ":"RS","ein":["I1","B001"]},{"id":"B003","typ":"AND","ein":["I2","B002"]},{"id":"B004","typ":"OR","ein":["B001","B002"],"neg_ein":[2]},{"id":"B005","typ":"RS","ein":["B003","B004"]},{"id":"Q1","typ":"Q","ein":["B002"]},{"id":"Q2","typ":"Q","ein":["B005"]}]}},{"name":"gefaehrlich_band_ohne_muehle","schaltung":{"beschreibung":"Gefährlich: Das Band hat ein eigenes Flipflop ohne Bezug zur Mühle und läuft auch bei stehender Mühle.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"NOT","ein":["I4"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["I1","B003"]},{"id":"B005","typ":"RS","ein":["I2","B003"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B005"]}]}},{"name":"gefaehrlich_notaus_am_ausgang","schaltung":{"beschreibung":"Gefährlich: Not-Aus sperrt nur den Ausgang, das Mühlen-Flipflop bleibt gesetzt. Nach Entriegeln des Not-Aus läuft die Mühle von selbst wieder an.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"RS","ein":["I1","B001"]},{"id":"B003","typ":"AND","ein":["B002","I4"]},{"id":"B004","typ":"AND","ein":["I2","Q1"]},{"id":"B005","typ":"NOT","ein":["Q1"]},{"id":"B006","typ":"OR","ein":["B001","B005"]},{"id":"B007","typ":"RS","ein":["B004","B006"]},{"id":"Q1","typ":"Q","ein":["B003"]},{"id":"Q2","typ":"Q","ein":["B007"]}]}},{"name":"gefaehrlich_notaus_fehlt","schaltung":{"beschreibung":"Gefährlich: Not-Aus ist nicht angeschlossen, nur S3 schaltet ab.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B004","typ":"RS","ein":["I1","B001"]},{"id":"B005","typ":"AND","ein":["I2","B004"]},{"id":"B006","typ":"NOT","ein":["B004"]},{"id":"B007","typ":"OR","ein":["B001","B006"]},{"id":"B008","typ":"RS","ein":["B005","B007"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B008"]}]}},{"name":"gefaehrlich_versteckter_ff","schaltung":{"beschreibung":"Gefährlich: Das Band-Flipflop wird nur vom Not-Aus zurückgesetzt, die Verriegelung sitzt im UND dahinter. Nach S3 bleibt es gesetzt; startet die Mühle wieder, läuft das Band ohne S2 mit an. Bei normalen Prüfabläufen fällt das nicht auf.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"NOT","ein":["I4"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["I1","B003"]},{"id":"B005","typ":"RS","ein":["I2","B002"]},{"id":"B006","typ":"AND","ein":["B005","B004"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B006"]}]}},{"name":"leer","schaltung":{"beschreibung":"Leere Abgabe. Die Sicherheitsanforderungen sind trivial erfüllt, zählen aber wegen „setzt_voraus“ nicht, solange die Mühle nicht einschaltbar ist.","bloecke":[]}},{"name":"richtig_eingangsbausteine","schaltung":{"beschreibung":"Musterlösung mit Eingangsbausteinen statt direkter Eingangs-Ids; S3 und S0 liegen je zweimal auf der Fläche (wie im Editor erlaubt). Muss genau wie die Musterlösung bewertet werden.","bloecke":[{"id":"E1","typ":"I","eingang":"I1"},{"id":"E2","typ":"I","eingang":"I2"},{"id":"E3a","typ":"I","eingang":"I3"},{"id":"E3b","typ":"I","eingang":"I3"},{"id":"E4a","typ":"I","eingang":"I4"},{"id":"E4b","typ":"I","eingang":"I4"},{"id":"B001","typ":"NOT","ein":["E3a"]},{"id":"B002","typ":"NOT","ein":["E4a"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["E1","B003"]},{"id":"B005","typ":"AND","ein":["E2","B004","E3b","E4b"]},{"id":"B006","typ":"NOT","ein":["B004"]},{"id":"B007","typ":"OR","ein":["B003","B006"]},{"id":"B008","typ":"RS","ein":["B005","B007"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B008"]}]}},{"name":"richtig_negiert","schaltung":{"beschreibung":"Richtige Lösung mit Negationen statt NOT-Bausteinen: Stopp über ein UND mit negiertem Ausgang (S3 oder S0 betätigt), Band-Rücksetzen über ein ODER mit negiertem Eingang (Mühle steht).","bloecke":[{"id":"B001","typ":"AND","ein":["I3","I4"],"neg_aus":true},{"id":"B002","typ":"RS","ein":["I1","B001"]},{"id":"B003","typ":"AND","ein":["I2","B002"]},{"id":"B004","typ":"OR","ein":["B001","B002"],"neg_ein":[2]},{"id":"B005","typ":"RS","ein":["B003","B004"]},{"id":"Q1","typ":"Q","ein":["B002"]},{"id":"Q2","typ":"Q","ein":["B005"]}]}},{"name":"richtig_selbsthaltung","schaltung":{"beschreibung":"Richtige Lösung ohne Flipflop: Selbsthaltung über ODER mit Rückführung des Ausgangs, Öffner direkt im UND.","bloecke":[{"id":"B001","typ":"OR","ein":["I1","Q1"]},{"id":"B002","typ":"AND","ein":["B001","I3","I4"]},{"id":"B003","typ":"OR","ein":["I2","Q2"]},{"id":"B004","typ":"AND","ein":["B003","Q1","I3","I4"]},{"id":"Q1","typ":"Q","ein":["B002"]},{"id":"Q2","typ":"Q","ein":["B004"]}]}},{"name":"schwingt","schaltung":{"beschreibung":"Rückkopplung über NOT: Sobald S1 betätigt wird, schwingt die Schaltung.","bloecke":[{"id":"B001","typ":"NOT","ein":["B002"]},{"id":"B002","typ":"AND","ein":["I1","B001"]},{"id":"Q1","typ":"Q","ein":["B002"]}]}}]} */
+    <questionvariables><text>/* ELEKTRO_LOGIKAUFGABE {"titel":"Mühle mit Zuführband","aufgabentext":"Eine Mühle (M1) wird über ein Zuführband (M2) mit Material beschickt. S1 schaltet die Mühle ein, S2 das Band. Das Band darf nur laufen, solange die Mühle läuft, sonst verstopft die Mühle. S3 schaltet die Anlage aus. Der Not-Aus S0 schaltet sofort alles ab. Nach jedem Abschalten darf kein Antrieb von selbst wieder anlaufen. S3 und S0 sind Öffner.","eingaenge":[{"id":"I1","name":"S1","art":"taster_schliesser","text":"Mühle Ein"},{"id":"I2","name":"S2","art":"taster_schliesser","text":"Band Ein"},{"id":"I3","name":"S3","art":"taster_oeffner","text":"Aus"},{"id":"I4","name":"S0","art":"taster_oeffner","text":"Not-Aus"}],"ausgaenge":[{"id":"Q1","name":"M1","text":"Mühle"},{"id":"Q2","name":"M2","text":"Zuführband"}],"anforderungen":[{"id":"muehle_laeuft","art":"erreichbar","ausdruck":"M1","punkte":0,"text":"Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt)."},{"id":"band_laeuft","art":"erreichbar","ausdruck":"M2","punkte":0,"text":"Das Band läuft überhaupt einmal (Hilfsanforderung)."},{"id":"muehle_ein","art":"immer","ausdruck":"S1 und nicht S3 und nicht S0 -&gt; M1","punkte":1,"setzt_voraus":["kein_wiederanlauf_muehle"],"text":"S1 schaltet die Mühle ein."},{"id":"muehle_haelt","art":"immer","ausdruck":"vorher(M1) und nicht S3 und nicht S0 -&gt; M1","punkte":1,"setzt_voraus":["muehle_ein"],"text":"Die Mühle läuft nach dem Loslassen von S1 weiter (Selbsthaltung)."},{"id":"band_ein","art":"immer","ausdruck":"S2 und M1 -&gt; M2","punkte":1,"setzt_voraus":["muehle_laeuft","kein_wiederanlauf_band"],"text":"S2 schaltet das Band ein, wenn die Mühle läuft."},{"id":"band_haelt","art":"immer","ausdruck":"vorher(M2) und M1 -&gt; M2","punkte":1,"setzt_voraus":["band_ein"],"text":"Das Band läuft nach dem Loslassen von S2 weiter, solange die Mühle läuft."},{"id":"aus","art":"immer","ausdruck":"S3 -&gt; nicht M1 und nicht M2","punkte":1,"setzt_voraus":["muehle_laeuft","band_laeuft"],"text":"S3 schaltet Mühle und Band ab."},{"id":"notaus","art":"immer","ausdruck":"S0 -&gt; nicht M1 und nicht M2","punkte":2,"setzt_voraus":["muehle_laeuft","band_laeuft"],"text":"Not-Aus schaltet Mühle und Band sofort ab."},{"id":"band_nur_mit_muehle","art":"immer","ausdruck":"M2 -&gt; M1","punkte":2,"setzt_voraus":["band_laeuft"],"text":"Das Band läuft nie ohne die Mühle."},{"id":"kein_wiederanlauf_muehle","art":"immer","ausdruck":"steigt(M1) -&gt; S1","punkte":1,"setzt_voraus":["muehle_laeuft"],"text":"Die Mühle läuft nur an, wenn S1 betätigt wird."},{"id":"kein_wiederanlauf_band","art":"immer","ausdruck":"steigt(M2) -&gt; S2","punkte":2,"setzt_voraus":["band_laeuft"],"text":"Das Band läuft nur an, wenn S2 betätigt wird."}],"anzeige":{"feedback":true,"musterloesung":true,"export":true},"ausgangsstellung":{"beschreibung":"Ein- und Ausgänge liegen schon auf der Fläche, ohne Verbindungen.","bloecke":[{"id":"E1","typ":"I","eingang":"I1","x":30,"y":40},{"id":"E2","typ":"I","eingang":"I2","x":30,"y":140},{"id":"E3","typ":"I","eingang":"I3","x":30,"y":240},{"id":"E4","typ":"I","eingang":"I4","x":30,"y":340},{"id":"Q1","typ":"Q","ein":[null],"x":760,"y":120},{"id":"Q2","typ":"Q","ein":[null],"x":760,"y":230}]},"musterloesung":{"beschreibung":"Zwei RS-Flipflops. Das Band-Flipflop wird zurückgesetzt, sobald die Mühle nicht läuft.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"NOT","ein":["I4"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["I1","B003"]},{"id":"B005","typ":"AND","ein":["I2","B004"]},{"id":"B006","typ":"NOT","ein":["B004"]},{"id":"B007","typ":"OR","ein":["B003","B006"]},{"id":"B008","typ":"RS","ein":["B005","B007"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B008"]}]},"gegenproben":[{"name":"fehler_negation_fehlt","schaltung":{"beschreibung":"Wie richtig_negiert, aber am UND vor dem Rücksetzen fehlt die Negation des Ausgangs: Ein Öffner im Ruhezustand setzt das Flipflop dauernd zurück, die Mühle läuft nie an. Ein einzelner Fehler im Weg von S3 und S0 kippt viele Anforderungen; die Punkte zählen nur das Verhalten (7 Punkte), die Rückmeldung nennt die fehlende Negation am Ausgang von B001 als Einzelfehler.","bloecke":[{"id":"B001","typ":"AND","ein":["I3","I4"]},{"id":"B002","typ":"RS","ein":["I1","B001"]},{"id":"B003","typ":"AND","ein":["I2","B002"]},{"id":"B004","typ":"OR","ein":["B001","B002"],"neg_ein":[2]},{"id":"B005","typ":"RS","ein":["B003","B004"]},{"id":"Q1","typ":"Q","ein":["B002"]},{"id":"Q2","typ":"Q","ein":["B005"]}]}},{"name":"gefaehrlich_band_ohne_muehle","schaltung":{"beschreibung":"Gefährlich: Das Band hat ein eigenes Flipflop ohne Bezug zur Mühle und läuft auch bei stehender Mühle.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"NOT","ein":["I4"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["I1","B003"]},{"id":"B005","typ":"RS","ein":["I2","B003"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B005"]}]}},{"name":"gefaehrlich_notaus_am_ausgang","schaltung":{"beschreibung":"Gefährlich: Not-Aus sperrt nur den Ausgang, das Mühlen-Flipflop bleibt gesetzt. Nach Entriegeln des Not-Aus läuft die Mühle von selbst wieder an.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"RS","ein":["I1","B001"]},{"id":"B003","typ":"AND","ein":["B002","I4"]},{"id":"B004","typ":"AND","ein":["I2","Q1"]},{"id":"B005","typ":"NOT","ein":["Q1"]},{"id":"B006","typ":"OR","ein":["B001","B005"]},{"id":"B007","typ":"RS","ein":["B004","B006"]},{"id":"Q1","typ":"Q","ein":["B003"]},{"id":"Q2","typ":"Q","ein":["B007"]}]}},{"name":"gefaehrlich_notaus_fehlt","schaltung":{"beschreibung":"Gefährlich: Not-Aus ist nicht angeschlossen, nur S3 schaltet ab.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B004","typ":"RS","ein":["I1","B001"]},{"id":"B005","typ":"AND","ein":["I2","B004"]},{"id":"B006","typ":"NOT","ein":["B004"]},{"id":"B007","typ":"OR","ein":["B001","B006"]},{"id":"B008","typ":"RS","ein":["B005","B007"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B008"]}]}},{"name":"gefaehrlich_versteckter_ff","schaltung":{"beschreibung":"Gefährlich: Das Band-Flipflop wird nur vom Not-Aus zurückgesetzt, die Verriegelung sitzt im UND dahinter. Nach S3 bleibt es gesetzt; startet die Mühle wieder, läuft das Band ohne S2 mit an. Bei normalen Prüfabläufen fällt das nicht auf.","bloecke":[{"id":"B001","typ":"NOT","ein":["I3"]},{"id":"B002","typ":"NOT","ein":["I4"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["I1","B003"]},{"id":"B005","typ":"RS","ein":["I2","B002"]},{"id":"B006","typ":"AND","ein":["B005","B004"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B006"]}]}},{"name":"leer","schaltung":{"beschreibung":"Leere Abgabe. Die Sicherheitsanforderungen sind trivial erfüllt, zählen aber wegen „setzt_voraus“ nicht, solange die Mühle nicht einschaltbar ist.","bloecke":[]}},{"name":"richtig_eingangsbausteine","schaltung":{"beschreibung":"Musterlösung mit Eingangsbausteinen statt direkter Eingangs-Ids; S3 und S0 liegen je zweimal auf der Fläche (wie im Editor erlaubt). Muss genau wie die Musterlösung bewertet werden.","bloecke":[{"id":"E1","typ":"I","eingang":"I1"},{"id":"E2","typ":"I","eingang":"I2"},{"id":"E3a","typ":"I","eingang":"I3"},{"id":"E3b","typ":"I","eingang":"I3"},{"id":"E4a","typ":"I","eingang":"I4"},{"id":"E4b","typ":"I","eingang":"I4"},{"id":"B001","typ":"NOT","ein":["E3a"]},{"id":"B002","typ":"NOT","ein":["E4a"]},{"id":"B003","typ":"OR","ein":["B001","B002"]},{"id":"B004","typ":"RS","ein":["E1","B003"]},{"id":"B005","typ":"AND","ein":["E2","B004","E3b","E4b"]},{"id":"B006","typ":"NOT","ein":["B004"]},{"id":"B007","typ":"OR","ein":["B003","B006"]},{"id":"B008","typ":"RS","ein":["B005","B007"]},{"id":"Q1","typ":"Q","ein":["B004"]},{"id":"Q2","typ":"Q","ein":["B008"]}]}},{"name":"richtig_negiert","schaltung":{"beschreibung":"Richtige Lösung mit Negationen statt NOT-Bausteinen: Stopp über ein UND mit negiertem Ausgang (S3 oder S0 betätigt), Band-Rücksetzen über ein ODER mit negiertem Eingang (Mühle steht).","bloecke":[{"id":"B001","typ":"AND","ein":["I3","I4"],"neg_aus":true},{"id":"B002","typ":"RS","ein":["I1","B001"]},{"id":"B003","typ":"AND","ein":["I2","B002"]},{"id":"B004","typ":"OR","ein":["B001","B002"],"neg_ein":[2]},{"id":"B005","typ":"RS","ein":["B003","B004"]},{"id":"Q1","typ":"Q","ein":["B002"]},{"id":"Q2","typ":"Q","ein":["B005"]}]}},{"name":"richtig_selbsthaltung","schaltung":{"beschreibung":"Richtige Lösung ohne Flipflop: Selbsthaltung über ODER mit Rückführung des Ausgangs, Öffner direkt im UND.","bloecke":[{"id":"B001","typ":"OR","ein":["I1","Q1"]},{"id":"B002","typ":"AND","ein":["B001","I3","I4"]},{"id":"B003","typ":"OR","ein":["I2","Q2"]},{"id":"B004","typ":"AND","ein":["B003","Q1","I3","I4"]},{"id":"Q1","typ":"Q","ein":["B002"]},{"id":"Q2","typ":"Q","ein":["B004"]}]}},{"name":"schwingt","schaltung":{"beschreibung":"Rückkopplung über NOT und einen Merker: Sobald S1 betätigt wird, schwingt die Schaltung.","bloecke":[{"id":"B001","typ":"NOT","ein":["M1"]},{"id":"B002","typ":"AND","ein":["I1","B001"]},{"id":"M1","typ":"M","ein":["B002"]},{"id":"Q1","typ":"Q","ein":["B002"]}]}}]} */
 lk_modul: 2147483647;
 lk_meldung_unbestaetigt: "Die Auswertung deiner Lösung konnte nicht bestätigt werden. Deine Lehrkraft sieht sie sich an.";
 lk_mische(h, x) := mod(h * 1000003 + x + 7, lk_modul);
@@ -7193,9 +7305,9 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
     <qtest>
       <testcase>12</testcase>
       <description>schwingt: 0 von 12 Punkten</description>
-      <testinput><name>ans1</name><value>[[[6,2,0],[1,-1,1,0,0,0],[8,2,0],[8,0,0]],[3,4]]</value></testinput>
+      <testinput><name>ans1</name><value>[[[6,3,0],[1,-1,1,0,0,0],[9,2,0],[8,2,0],[8,0,0]],[4,5]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
-      <testinput><name>ans3</name><value>"0;1664854222;Die Schaltung schwingt, deshalb gibt es keine Punkte."</value></testinput>
+      <testinput><name>ans3</name><value>"0;1826505305;Die Schaltung schwingt, deshalb gibt es keine Punkte."</value></testinput>
       <expected><name>prt1</name><expectedscore>0.0000000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>

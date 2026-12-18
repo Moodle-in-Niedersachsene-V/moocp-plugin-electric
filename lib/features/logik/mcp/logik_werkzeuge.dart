@@ -17,11 +17,11 @@ import '../data/stack_frage.dart';
 import '../data/web_ordner.dart';
 import '../domain/aenderung.dart';
 import '../domain/bewertung.dart';
-import '../domain/bewertung_pruefen.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
+import '../domain/teilloesung.dart';
 
 /// Das Format der Logikaufgabe, wie jedes Werkzeug es in `aufgabe` erwartet und
 /// zurückgibt.
@@ -90,7 +90,6 @@ final class LogikWerkzeuge implements Lebenszyklus {
     editor,
     editorLesen,
     editorAendern,
-    bewertungPruefen,
     pruefen,
     bewerten,
     frage,
@@ -111,8 +110,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'die Datei, die moocp von der Frage oder dem Element gelesen hat '
         '(frage_lesen, aktivitaet_lesen); das Plugin liest die Logikaufgabe '
         'selbst, sie geht nicht durch dich. Ablauf: '
-        '1. Öffne den Editor und sprich mit der Lehrkraft weiter, sie baut '
-        'inzwischen. 2. Mit elektro_logik_editor_lesen siehst du, was sie '
+        '1. Öffne den Editor, sag der Lehrkraft, dass sie dir im Chat '
+        'schreibt, wenn sie fertig ist oder du etwas ändern sollst, und '
+        'beende deine Antwort; warte nicht auf sie, sonst erreichen dich ihre '
+        'Nachrichten nicht. 2. Mit elektro_logik_editor_lesen siehst du, was sie '
         'gebaut hat; mit elektro_logik_editor_aendern baust du auf ihren '
         'Wunsch selbst etwas ein, sie sieht es sofort und kann es mit Strg+Z '
         'zurücknehmen. 3. Sagt die Lehrkraft, sie sei fertig, lies mit '
@@ -120,7 +121,12 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'nicht gedrückt, bitte sie darum, erst dann gibt das Lesen die fertige '
         'Logikaufgabe. Danach bei einer neuen Logikaufgabe: Anforderungen mit '
         'der Lehrkraft klären, mit elektro_logik_pruefen prüfen, dann '
-        'elektro_logik_frage oder elektro_logik_element. Bei einer geänderten '
+        'elektro_logik_frage oder elektro_logik_element. Bringt die '
+        'Logikaufgabe Anforderungen mit (aufgabe oder datei), hat der Editor '
+        'die Seite „Ausprobieren“: Dort baut die '
+        'Lehrkraft eine beliebige Lösung und sieht mit „Lösung prüfen“ die '
+        'Bewertung, die Lernende bekämen; die Seite gehört nicht zur Aufgabe. '
+        'Bei einer geänderten '
         '(datei oder aufgabe) ordnet das Plugin die Änderung selbst ein und '
         'sagt in der Antwort von elektro_logik_editor_lesen, wie es '
         'weitergeht. Höchstens ein Editor ist offen; ein neuer Aufruf beendet '
@@ -185,6 +191,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
           JsonObjekt.von(aufgabe, 'aufgabe'),
         );
       }
+      await _pruefeRueckfuehrungen(quelle, 'der Editor ist nicht geöffnet');
       _sitzung = sitzung;
       try {
         await (await _logikEditor).oeffne(
@@ -200,7 +207,12 @@ final class LogikWerkzeuge implements Lebenszyklus {
       }
       return Antwort.text(
         'Der Editor ist im Browser der Lehrkraft geöffnet$herkunft '
-        '(Standnummer 0) und bleibt offen. Sprich mit der Lehrkraft weiter. '
+        '(Standnummer 0) und bleibt offen. Beende jetzt deine Antwort: Sag '
+        'der Lehrkraft in ein, zwei Sätzen, was sie im Editor sieht und dass '
+        'sie dir im Chat schreibt, wenn sie fertig ist oder du etwas ändern '
+        'sollst. Warte nicht auf „Fertig“ (kein wiederholtes Lesen, kein '
+        'Warte-Befehl): Solange deine Antwort läuft, erreichen dich ihre '
+        'Nachrichten nicht. '
         'Was sie gebaut hat, zeigt elektro_logik_editor_lesen; selbst ändern '
         'kannst du mit elektro_logik_editor_aendern. Sagt die Lehrkraft, sie '
         'sei fertig, lies mit elektro_logik_editor_lesen; ohne „Fertig – an die '
@@ -236,10 +248,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'gebaut hat, vor jeder Änderung mit elektro_logik_editor_aendern und '
         'immer, wenn die Lehrkraft sagt, sie sei fertig. Ist „Fertig“ noch '
         'nicht gedrückt, bitte die Lehrkraft darum. Die fertige Logikaufgabe '
-        'bleibt lesbar, bis du einen neuen Editor öffnest. Nach '
-        'elektro_logik_bewertung_pruefen meldet es, wie viele Lösungen noch '
-        'kein Urteil haben, und nach „Fertig“ je Lösung Punkte, Soll-Punkte und '
-        'Begründung der Lehrkraft. Ändert nichts.',
+        'bleibt lesbar, bis du einen neuen Editor öffnest. Ändert nichts.',
     wirkung: Wirkung.lesend,
     aufruf: (aufruf) => _melde(() async {
       switch ((await _logikEditor).lies()) {
@@ -252,10 +261,6 @@ final class LogikWerkzeuge implements Lebenszyklus {
           );
         case LogikEditorGeschlossen():
           return const Antwort.text(_editorGeschlossen);
-        case final LogikBewertungPruefenOffen offen:
-          return _bewertungOffen(offen);
-        case LogikBewertungPruefenFertig(:final ergebnis):
-          return _bewertungFertig(ergebnis);
         case LogikEditorOffen(
           :final entwurf,
           :final nummer,
@@ -361,13 +366,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
           'elektro_logik_editor_lesen.',
         );
       }
-      if ((await _logikEditor).istBewertungPruefen) {
-        return const Antwort.fehler(
-          'Der Editor ist im Modus „Bewertung prüfen“: Die Lehrkraft sieht '
-          'Probelösungen durch, du kannst ihn nicht ändern. Warte auf „Fertig“ '
-          'und lies mit elektro_logik_editor_lesen.',
-        );
-      }
+      await _pruefeRueckfuehrungen(entwurf, 'nichts wurde geändert');
       final ergebnis = await (await _logikEditor).aendere(
         entwurf,
         basisNummer: nummer.toInt(),
@@ -423,142 +422,23 @@ final class LogikWerkzeuge implements Lebenszyklus {
     'entwurf oder mit aufgabe).',
   );
 
-  Werkzeug get bewertungPruefen => Werkzeug(
-    name: 'elektro_logik_bewertung_pruefen',
-    titel: 'Bewertung an Probelösungen prüfen',
-    beschreibung:
-        'Öffnet im Browser der Lehrkraft den Modus „Bewertung prüfen“ des '
-        'Editors und kehrt sofort zurück; der Editor bleibt offen. Das Plugin '
-        '(nicht du) erzeugt aus der Musterlösung höchstens fünf Probelösungen '
-        '(Teillösungen und Einzelfehler). Die Lehrkraft sieht jede mit Schaltung, '
-        'Simulation und der Bewertung nach deinen Anforderungen, gibt ein Urteil '
-        '(„Punkte passen“ oder „Sollte N Punkte bekommen“, mit Grund) und kann '
-        'eigene Lösungen ausprobieren. So merkt sie, wenn das Schema eine '
-        'unfertige Lösung zu hoch oder zu niedrig bewertet, was die Tabelle '
-        'der Anforderungen in Worten nie zeigt. Nimm es nach '
-        'elektro_logik_pruefen (in Ordnung), sobald Anforderungen, Punkte oder '
-        'das Verhalten der Musterlösung neu oder geändert sind (bei einer '
-        'Änderung nur der Form nicht). Ohne aufgabe gilt die fertige, geprüfte '
-        'Logikaufgabe des Editors. Ablauf: 1. Öffne den Modus und sag der '
-        'Lehrkraft, was sie tun soll: jede Lösung durchsehen, Urteil geben, '
-        '„Fertig – an die KI geben“ (geht erst, wenn jede Lösung ein Urteil '
-        'hat). 2. Lies mit elektro_logik_editor_lesen; vorher bitte die '
-        'Lehrkraft um „Fertig“. 3. Weicht ein Urteil ab, besprich jede '
-        'Abweichung mit ihr (Lösung, angerechnete Anforderungen, Soll-Punkte, '
-        'was gemeint ist), schlage die Änderung am Schema in Worten vor und '
-        'warte auf das Ja. 4. Ändere die Logikaufgabe, prüfe sie mit '
-        'elektro_logik_pruefen und öffne diesen Modus noch einmal mit der '
-        'geänderten Logikaufgabe: Die Urteile stehen darin als Gegenproben mit '
-        'punkte (nichts davon entfernen). Lösungen, deren Punkte sich geändert '
-        'haben oder nicht dem Soll entsprechen, sind dann wieder offen. '
-        'Wiederhole, bis alle Urteile passen. elektro_logik_editor_aendern gilt '
-        'für diesen Editor nicht; ein neuer Aufruf eines Editors beendet ihn '
-        'ohne Ergebnis.',
-    wirkung: Wirkung.schreibend,
-    eingabe: JsonSchema.object(
-      properties: {
-        'aufgabe': JsonSchema.object(
-          description:
-              'Optional: die fertige Logikaufgabe mit Musterlösung und '
-              'Anforderungen. Beim erneuten Aufruf die geänderte aus der '
-              'Antwort von elektro_logik_editor_lesen samt ihren Gegenproben '
-              'mit punkte. Ohne Angabe die fertige Logikaufgabe aus dem Editor '
-              '(siehe oben). $_aufgabeBeschreibung',
-          additionalProperties: true,
-        ),
-      },
-    ),
-    aufruf: (aufruf) => _melde(() async {
-      final roh = _objektOderNull(aufruf.argumente['aufgabe']);
-      final Logikaufgabe aufgabe;
-      final Map<String, Object?> json;
-      if (roh != null) {
-        aufgabe = _aufgabe(aufruf);
-        json = roh;
-      } else {
-        final geprueft = _sitzung.gepruefteAufgabe;
-        if (geprueft == null) {
-          throw const _Anleitung(
-            'Ohne „aufgabe“ nimmt das Werkzeug die fertige Logikaufgabe aus '
-            'dem Editor, aber es gibt keine geprüfte: Lies zuerst mit '
-            'elektro_logik_editor_lesen. Oder gib „aufgabe“ an (vorher mit '
-            'elektro_logik_pruefen prüfen).',
-          );
-        }
-        aufgabe = geprueft;
-        json = geprueft.alsJson();
-      }
-      if (aufgabe.musterloesung == null || aufgabe.anforderungen.isEmpty) {
-        throw const _Anleitung(
-          'Die Logikaufgabe braucht eine Musterlösung und Anforderungen: Die '
-          'Probelösungen entstehen aus der Musterlösung und werden nach den '
-          'Anforderungen bewertet.',
-        );
-      }
-      // Gegenproben mit Soll-Punkten sind beim erneuten Öffnen die Urteile von
-      // früher; dass sie noch andere Punkte bekommen, ist der Grund für den
-      // neuen Durchgang und keine Meldung.
-      final ohneUrteile = aufgabe.alsJson()
-        ..['gegenproben'] = [
-          for (final g in aufgabe.gegenproben)
-            if (g.punkte == null) g.alsJson(),
-        ];
-      final meldungen = await _pruefeAufgabe(
-        Logikaufgabe.ausJson(JsonObjekt.von(ohneUrteile, 'aufgabe')),
-      );
-      if (meldungen.isNotEmpty) {
-        throw _Anleitung(
-          'Die Prüfung der Logikaufgabe meldet noch '
-          '${meldungen.length} ${meldungen.length == 1 ? 'Punkt' : 'Punkte'}: '
-          '${meldungen.join(' ')} Behebe sie und prüfe mit '
-          'elektro_logik_pruefen; erst dann lohnt der Blick auf '
-          'Probelösungen.',
-        );
-      }
-      _sitzung.gepruefteAufgabe = null;
-      try {
-        await (await _logikEditor).oeffneBewertungPruefen(
-          json,
-          profil: aufruf.profil,
-        );
-      } on BrowserFehler catch (f) {
-        return Antwort.fehler(
-          'Der Editor ließ sich nicht öffnen: ${f.meldung} Die Lehrkraft '
-          'braucht einen Standardbrowser auf diesem Rechner.',
-        );
-      }
-      final urteile = aufgabe.gegenproben.where((g) => g.punkte != null).length;
-      return Antwort.text(
-        [
-          'Der Editor ist im Modus „Bewertung prüfen“ im Browser der Lehrkraft '
-              'geöffnet und bleibt offen. Das Plugin berechnet die Probelösungen '
-              'dort (bei einer großen Aufgabe dauert es einige Sekunden).',
-          if (urteile > 0)
-            'Die $urteile Gegenproben mit Soll-Punkten sind Lösungen mit '
-                'Urteil von früher; ihr Urteil bleibt nur, wenn sich ihre Punkte '
-                'nicht geändert haben und zum Soll passen.',
-          'Sag der Lehrkraft: Jede Lösung durchsehen (◀ ▶, Bild auf/ab), unter '
-              'der Bewertung „Punkte passen“ oder „Sollte … Punkte bekommen“ '
-              'wählen, bei Bedarf eigene Lösungen hinzufügen, dann „Fertig – an '
-              'die KI geben“. Danach lies mit elektro_logik_editor_lesen.',
-        ].join('\n'),
-      );
-    }),
-  );
-
   Werkzeug get pruefen => Werkzeug(
     name: 'elektro_logik_pruefen',
     titel: 'Logikaufgabe prüfen',
     beschreibung:
         'Prüft eine Logikaufgabe vor dem Einspielen: Anforderungen verständlich '
         'und ohne Doppelungen, Anzeige-Schalter entschieden, Anlauf-Regel je '
-        'Ausgang, Schaltungen übersetzbar; eine leere Abgabe und die '
+        'Ausgang, Schaltungen übersetzbar; die leere Schaltung und die '
         'unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die '
-        'volle Punktzahl. Ruf es nach elektro_logik_editor_lesen (fertiger Stand) und vor '
+        'volle Punktzahl, Gegenproben mit punkte genau diese. Dazu prüft es das '
+        'Schema an unfertigen Lösungen: Je Ausgang bewertet es die Teillösung '
+        '(Musterlösung ohne diesen Ausgang und ohne die Bausteine, die nur zu '
+        'ihm führen) und nennt ihre Punkte als Tatsache. Ruf es nach '
+        'elektro_logik_editor_lesen (fertiger Stand) und vor '
         'elektro_logik_frage oder elektro_logik_element auf. Antwort: „in '
-        'Ordnung“ oder die Meldungen in Worten; behebe sie, frage bei '
-        'fachlichen Entscheidungen die Lehrkraft und prüfe erneut. Ändert '
-        'nichts.',
+        'Ordnung“ oder die Meldungen in Worten, danach die Teillösungen; behebe '
+        'die Meldungen, frage bei fachlichen Entscheidungen die Lehrkraft und '
+        'prüfe erneut. Ändert nichts.',
     wirkung: Wirkung.lesend,
     eingabe: JsonSchema.object(
       properties: {
@@ -571,14 +451,17 @@ final class LogikWerkzeuge implements Lebenszyklus {
     ),
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = _aufgabe(aufruf);
-      final meldungen = await _pruefeAufgabe(aufgabe);
+      final (meldungen, teile) = await _pruefeMitSchema(aufgabe);
+      final teilText = teilloesungenText(teile);
       if (meldungen.isEmpty) {
         final hoechst = aufgabe.anforderungen.fold(0, (s, a) => s + a.punkte);
         return Antwort.text(
           [
             'Die Logikaufgabe „${aufgabe.titel ?? ''}“ ist in Ordnung '
-                '($hoechst Punkte). Als Nächstes: elektro_logik_frage für einen '
+                '($hoechst Punkte). Als Nächstes: das Schema der Lehrkraft '
+                'vorlegen (siehe Skill), dann elektro_logik_frage für einen '
                 'Test oder elektro_logik_element für eine Seite.',
+            if (teilText.isNotEmpty) teilText,
           ].join('\n'),
         );
       }
@@ -589,6 +472,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
           for (final m in meldungen) '- $m',
           'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
               'erneut.',
+          if (teilText.isNotEmpty) teilText,
         ].join('\n'),
       );
     }),
@@ -616,7 +500,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'schaltung': JsonSchema.object(
           description:
               'Die Schaltung: {bloecke: [{id, typ, eingang?, ein, neg_ein?, '
-              'neg_aus?}]}; typ ist AND, NAND, OR, NOR, XOR, NOT, RS, Q oder I.',
+              'neg_aus?}]}; typ ist AND, NAND, OR, NOR, XOR, NOT, RS, Q, M '
+              '(Merker M1–M7) oder I. Jede Rückführung läuft über Q oder M.',
           additionalProperties: true,
         ),
         'abgabe': JsonSchema.boolean(
@@ -899,12 +784,12 @@ final class LogikWerkzeuge implements Lebenszyklus {
       LogikEditorGeschlossen() =>
         'Ohne „aufgabe“ nimmt das Werkzeug die fertige Logikaufgabe aus dem '
             'Editor, aber es gibt keine.$ausweg',
-      LogikEditorOffen() || LogikBewertungPruefenOffen() =>
+      LogikEditorOffen() =>
         'Ohne „aufgabe“ nimmt das Werkzeug die fertige Logikaufgabe aus dem '
             'Editor, aber die Lehrkraft hat „Fertig – an die KI geben“ noch '
             'nicht gedrückt. Bitte sie darum und lies mit '
             'elektro_logik_editor_lesen.$ausweg',
-      LogikEditorFertig() || LogikBewertungPruefenFertig() =>
+      LogikEditorFertig() =>
         'Ohne „aufgabe“ nimmt das Werkzeug die fertige Logikaufgabe aus dem '
             'Editor, aber sie ist nicht geprüft oder die Prüfung hat '
             'Meldungen: Lies mit elektro_logik_editor_lesen (das Plugin prüft '
@@ -912,148 +797,14 @@ final class LogikWerkzeuge implements Lebenszyklus {
     });
   }
 
-  /// Prüft [aufgabe] wie `elektro_logik_pruefen` und gibt die Meldungen.
-  Future<List<String>> _pruefeAufgabe(Logikaufgabe aufgabe) =>
-      _mitKern((kern) => Bewertung(kern).pruefeAufgabe(aufgabe));
-
-  /// Die Antwort von `elektro_logik_editor_lesen`, solange der Modus „Bewertung
-  /// prüfen“ offen ist.
-  Antwort _bewertungOffen(LogikBewertungPruefenOffen lage) {
-    final gesamt = lage.gesamt;
-    final offen = lage.offen;
-    return Antwort.text(
-      [
-        'Der Modus „Bewertung prüfen“ ist noch offen: Die Lehrkraft hat „Fertig '
-            '– an die KI geben“ nicht gedrückt, es gibt noch keine Urteile. '
-            'Sagt sie, sie sei fertig, bitte sie darum (der Knopf geht erst, '
-            'wenn jede Lösung ein Urteil hat) und lies dann noch einmal.',
-        if (!lage.seiteHatGemeldet)
-          'Die Seite hat sich noch nicht gemeldet (sie lädt noch).'
-        else if (!lage.seiteAktiv)
-          'Die Seite hat sich seit einiger Zeit nicht gemeldet: Das Fenster ist '
-              'wohl geschlossen oder ruht. Frag die Lehrkraft; zur Not öffne den '
-              'Modus mit elektro_logik_bewertung_pruefen neu (ihre Urteile '
-              'gehen dann verloren).'
-        else if (!lage.berechnet)
-          'Das Plugin berechnet im Browser noch die Probelösungen.'
-        else if (gesamt != null && offen != null)
-          gesamt == 0
-              ? 'Es gibt keine Probelösungen und noch keine eigenen Lösungen.'
-              : 'Von $gesamt Lösungen haben $offen noch kein Urteil.',
-      ].join('\n'),
-    );
-  }
-
-  /// Die Antwort von `elektro_logik_editor_lesen` nach „Fertig“ im Modus
-  /// „Bewertung prüfen“: Passt jede Lösung, kurz und ohne JSON, und die fertige
-  /// Logikaufgabe (mit den Urteilen als Gegenproben) darf `elektro_logik_frage`
-  /// und `elektro_logik_element` ohne `aufgabe` nehmen. Sonst nennt sie jede
-  /// Abweichung und gibt die Logikaufgabe als JSON.
-  Future<Antwort> _bewertungFertig(BewertungPruefenErgebnis ergebnis) async {
-    final aufgabe = ergebnis.aufgabe;
-    final abweichungen = ergebnis.abweichungen;
-    // Eine Gegenprobe, die andere Punkte bekommt, als die Lehrkraft will, ist
-    // die Abweichung selbst und keine Meldung der Prüfung. Die Gegenproben mit
-    // Soll-Punkten stehen am Ende, in der Reihenfolge der Lösungen.
-    final mitSoll = [
-      for (final g in aufgabe.gegenproben)
-        if (g.punkte != null) g,
-    ];
-    final ohneAbweichung = mitSoll.length == ergebnis.loesungen.length
-        ? [
-            for (final (i, g) in mitSoll.indexed)
-              if (ergebnis.loesungen[i].weicht) g,
-          ]
-        : const <Gegenprobe>[];
-    final geprueft = aufgabe.alsJson()
-      ..['gegenproben'] = [
-        for (final g in aufgabe.gegenproben)
-          if (!ohneAbweichung.contains(g)) g.alsJson(),
-      ];
-    final meldungen = await _pruefeAufgabe(
-      Logikaufgabe.ausJson(JsonObjekt.von(geprueft, 'aufgabe')),
-    );
-    const kopf =
-        'Die Lehrkraft hat im Modus „Bewertung prüfen“ „Fertig“ gedrückt.';
-    final eigene = ergebnis.loesungen.where((l) => l.eigene).length;
-    final zahl =
-        '${ergebnis.loesungen.length} Lösungen '
-        '(${ergebnis.loesungen.length - eigene} Probelösungen, $eigene eigene)';
-
-    if (abweichungen.isEmpty && meldungen.isEmpty) {
-      _sitzung.gepruefteAufgabe = aufgabe;
-      return Antwort.text(
-        [
-          kopf,
-          ergebnis.loesungen.isEmpty
-              ? 'Es gab keine Lösungen zu beurteilen: Die Aufgabe hat keine '
-                    'Probelösungen, und die Lehrkraft hat keine eigene '
-                    'hinzugefügt.'
-              : 'Bei allen $zahl passen die Punkte: Die Bewertung nach den '
-                    'Anforderungen ist, was die Lehrkraft will. Die Urteile '
-                    'stehen als Gegenproben mit Soll-Punkten in der '
-                    'Logikaufgabe; die Prüfung ist in Ordnung.',
-          'Die Anforderungen sind unverändert und gelten weiter.',
-          'Als Nächstes, nach Zustimmung der Lehrkraft (siehe Skill): '
-              'elektro_logik_frage oder elektro_logik_element ohne „aufgabe“ '
-              '(die Urteile gehen nur so als Testfälle mit; bei einer neuen '
-              'Frage mit „vorlage“).',
-        ].join('\n'),
-      );
-    }
-
-    final namen = {for (final a in aufgabe.anforderungen) a.id: a.name};
-    String punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
-    String zeile(BeurteilteLoesung l) {
-      final angerechnet = l.angerechnet.isEmpty
-          ? 'keine Anforderung angerechnet'
-          : 'angerechnet: ${l.angerechnet.map((id) => '„${namen[id] ?? id}“').join(', ')}';
-      final urteil =
-          'bekommt ${punkte(l.punkte)} von ${l.hoechstpunkte}, die Lehrkraft '
-          'will ${punkte(l.soll)}';
-      final grund = l.grund.isEmpty ? '' : ' Begründung: ${l.grund}';
-      final fehler = l.korrektur?.replaceFirst(RegExp(r'\.$'), '');
-      final einzelfehler = fehler == null
-          ? ''
-          : '\n  Einzelfehler: $fehler. Liegt das Soll über den Punkten, '
-                'kann das Schema es nicht erfüllen (siehe Skill).';
-      return '- ${l.eigene ? 'Eigene Lösung' : 'Probelösung'} '
-          '„${l.beschreibung}“: $urteil ($angerechnet).$grund$einzelfehler';
-    }
-
-    return Antwort.text(
-      [
-        kopf,
-        if (abweichungen.isNotEmpty)
-          'Bei ${abweichungen.length} von $zahl will die Lehrkraft andere '
-              'Punkte, als die Bewertung gibt:',
-        for (final l in abweichungen) zeile(l),
-        if (abweichungen.isNotEmpty &&
-            abweichungen.length < ergebnis.loesungen.length)
-          'Bei den übrigen ${ergebnis.loesungen.length - abweichungen.length} '
-              'passen die Punkte.',
-        if (meldungen.isNotEmpty) ...[
-          'Die Prüfung meldet ${meldungen.length} '
-              '${meldungen.length == 1 ? 'Punkt' : 'Punkte'}:',
-          for (final m in meldungen) '- $m',
-        ],
-        'Besprich jede Abweichung mit der Lehrkraft: Nenne die Lösung, die '
-            'angerechneten Anforderungen und die Soll-Punkte und frag, was '
-            'gemeint ist (etwa: „Bei ‚…‘ wolltest du 1 statt 7 Punkte. Soll '
-            'das Band nur zählen, wenn es mit der Mühle zusammen läuft?“). '
-            'Schlage dann die Änderung am Schema in Worten vor (Punkte, '
-            'Voraussetzungen, neue Hilfsanforderung) und warte auf das Ja.',
-        'Danach: Passe die Logikaufgabe an, behalte ihre Gegenproben mit '
-            'punkte (das sind die Urteile), prüfe mit elektro_logik_pruefen '
-            '(es meldet die Gegenproben, die noch andere Punkte bekommen, bis '
-            'das Schema stimmt) und öffne elektro_logik_bewertung_pruefen noch '
-            'einmal mit der geänderten Logikaufgabe. Wiederhole, bis alle '
-            'Urteile passen.',
-        'Logikaufgabe (JSON):',
-        jsonEncode(ergebnis.aufgabeJson),
-      ].join('\n'),
-    );
-  }
+  /// Prüft [aufgabe] wie `elektro_logik_pruefen`: die Meldungen und die
+  /// Teillösungen der Schema-Prüfung.
+  Future<(List<String>, List<Teilloesung>)> _pruefeMitSchema(
+    Logikaufgabe aufgabe,
+  ) => _mitKern((kern) {
+    final bewertung = Bewertung(kern);
+    return (bewertung.pruefeAufgabe(aufgabe), bewertung.teilloesungen(aufgabe));
+  });
 
   /// Die Antwort von `elektro_logik_editor_lesen` nach „Fertig“, wenn der Editor
   /// mit einer bestehenden Logikaufgabe ([ausgangsstand]) geöffnet wurde: Das
@@ -1071,9 +822,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
     // Der Vergleich der Musterlösungen lohnt erst, wenn die Prüfung nichts
     // meldet: Sonst muss die KI ohnehin eingreifen. Mit anderen Ein- oder
     // Ausgängen gibt es nichts zu vergleichen.
-    final (meldungen, vergleich) = await _mitKern((kern) {
+    final (meldungen, teile, vergleich) = await _mitKern((kern) {
       final bewertung = Bewertung(kern);
       final meldungen = bewertung.pruefeAufgabe(aufgabe);
+      final teile = bewertung.teilloesungen(aufgabe);
       final alt = ausgangsstand.musterloesung;
       final neu = aufgabe.musterloesung;
       final vergleich =
@@ -1086,8 +838,9 @@ final class LogikWerkzeuge implements Lebenszyklus {
                   )
                 : kern.vergleiche(aufgabe, alt, neu)
           : null;
-      return (meldungen, vergleich);
+      return (meldungen, teile, vergleich);
     });
+    final teilText = teilloesungenText(teile);
     const kopf = 'Die Lehrkraft hat den Editor mit „Fertig“ geschlossen.';
     final anforderungen = aufgabe.anforderungen.length;
 
@@ -1131,6 +884,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
               'elektro_logik_frage oder elektro_logik_element ohne „aufgabe“'
               ' (bei einer Frage aus der XML und einem Element aus '
               'dateien/ auch ohne „vorlage“ bzw. „ordner“).',
+          if (teilText.isNotEmpty) teilText,
         ].join('\n'),
       );
     }
@@ -1177,6 +931,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'Passe die Anforderungen an, prüfe mit elektro_logik_pruefen und gib '
             'die Logikaufgabe dann als „aufgabe“ an elektro_logik_frage oder '
             'elektro_logik_element.',
+        if (teilText.isNotEmpty) teilText,
         'Logikaufgabe (JSON):',
         jsonEncode(fertig),
       ].join('\n'),
@@ -1192,6 +947,42 @@ final class LogikWerkzeuge implements Lebenszyklus {
     final wert = aufruf.argumente[name];
     if (wert is String && wert.isNotEmpty) return wert;
     throw LogikFormatFehler('$name fehlt.');
+  }
+
+  /// Weist eine Quelle für den Editor ab, deren Ausgangsstellung, Musterlösung
+  /// oder Gegenprobe eine Schleife ohne Merker oder Ausgang hat: Der Editor
+  /// lädt sie nicht (ADR 0010), und die KI soll das hier erfahren statt an
+  /// einem Editor, der nicht startet oder nicht antwortet. [folge] sagt, was
+  /// mit dem Aufruf geschehen ist.
+  Future<void> _pruefeRueckfuehrungen(
+    Map<String, Object?>? quelle,
+    String folge,
+  ) async {
+    if (quelle == null) return;
+    final schaltungen = <String, Map<String, Object?>>{
+      for (final (feld, name) in const [
+        ('ausgangsstellung', 'Ausgangsstellung'),
+        ('musterloesung', 'Musterlösung'),
+      ])
+        name: ?_objektOderNull(quelle[feld]),
+      if (quelle['gegenproben'] case final List gegenproben)
+        for (final g in gegenproben)
+          if (_objektOderNull(g) case final g?)
+            'Gegenprobe „${g['name']}“': ?_objektOderNull(g['schaltung']),
+    };
+    if (schaltungen.isEmpty) return;
+    final meldungen = await _mitKern(
+      (kern) => [
+        for (final MapEntry(key: name, value: s) in schaltungen.entries)
+          for (final t in kern.rueckfuehrungsfehler(s)) '$name: $t',
+      ],
+    );
+    if (meldungen.isEmpty) return;
+    throw _Anleitung(
+      'Abgewiesen, $folge: ${meldungen.join(' ')} Setze in jede solche '
+      'Rückführung einen Merker (typ M, id M1–M7) oder führe sie über einen '
+      'Ausgang.',
+    );
   }
 
   /// Lädt den Prüfkern für einen Aufruf und gibt ihn danach frei.

@@ -1,0 +1,68 @@
+{
+  "beschreibung": "Das Förderband fehlt ganz, nur die Mühle ist gebaut.",
+  "bloecke": [
+    {
+      "id": "E4",
+      "typ": "I",
+      "eingang": "I4",
+      "x": 30,
+      "y": 370
+    },
+    {
+      "id": "E5",
+      "typ": "I",
+      "eingang": "I5",
+      "x": 30,
+      "y": 480
+    },
+    {
+      "id": "E6",
+      "typ": "I",
+      "eingang": "I6",
+      "x": 30,
+      "y": 590
+    },
+    {
+      "id": "B001",
+      "typ": "RS",
+      "ein": [
+        "E4",
+        "B002"
+      ],
+      "x": 260,
+      "y": 470
+    },
+    {
+      "id": "B002",
+      "typ": "OR",
+      "ein": [
+        "E5",
+        "E6",
+        null,
+        null
+      ],
+      "neg_ein": [
+        1,
+        2
+      ],
+      "x": 150,
+      "y": 540
+    },
+    {
+      "id": "Q2",
+      "typ": "Q",
+      "ein": [
+        "B001"
+      ],
+      "x": 560,
+      "y": 480
+    }
+  ],
+  "erwartet": {
+    "punkte": 14,
+    "verletzt": [
+      "band_laeuft",
+      "band_ein"
+    ]
+  }
+}

@@ -4,7 +4,7 @@ import 'json_lesen.dart';
 class Baustein {
   final String id;
 
-  /// AND, NAND, OR, NOR, XOR, NOT, RS, Q oder I. Ob der Typ gültig ist,
+  /// AND, NAND, OR, NOR, XOR, NOT, RS, Q, M (Merker) oder I. Ob der Typ gültig ist,
   /// entscheidet der Prüfkern, damit die Meldung dieselbe bleibt wie im Editor.
   final String typ;
 

@@ -9,7 +9,7 @@
   "ergebnisse": [
     {
       "id": "stabil",
-      "text": "Keine Bewertung möglich: Die Schaltung schwingt. B001, B002, Q1 schalten ständig hin und her (Rückkopplung).",
+      "text": "Keine Bewertung möglich: Die Schaltung schwingt. B001, B002, M1, Q1 schalten ständig hin und her (Rückkopplung).",
       "punkte": 0,
       "erfuellt": false,
       "erreicht": 0,
@@ -27,6 +27,7 @@
       "schwingend": [
         "B001",
         "B002",
+        "M1",
         "Q1"
       ]
     },

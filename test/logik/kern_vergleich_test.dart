@@ -476,6 +476,95 @@ void main() {
   );
 
   _maximaTest(
+    'Rückführungsregel: Merker reicht durch, Schleife ohne Q oder M ist in '
+    'beiden Kernen ungültig',
+    () async {
+      const schluessel = 'rueckfuehrung';
+      final aufgabe = <String, Object?>{
+        'eingaenge': [
+          {'id': 'I1', 'name': 'S1', 'art': 'taster_schliesser'},
+          {'id': 'I2', 'name': 'S2', 'art': 'taster_oeffner'},
+        ],
+        'ausgaenge': [
+          {'id': 'Q1', 'name': 'K1'},
+        ],
+        'anforderungen': [
+          {'id': 'a', 'art': 'immer', 'ausdruck': 'S1 -> K1', 'punkte': 1},
+          {'id': 'b', 'art': 'erreichbar', 'ausdruck': 'K1', 'punkte': 1},
+        ],
+      };
+      kern.ladeAufgabe(schluessel, aufgabe);
+      // Zahlenlisten direkt: die ungültigen lässt LogoSim.uebersetze gar nicht
+      // erst entstehen. Typ 9 = Merker, 8 = Q.
+      final listen = <String, List<Object?>>{
+        'Merker reicht durch': [
+          [
+            [9, -1, 0],
+            [8, 1, 0],
+          ],
+          [2],
+        ],
+        'Merker negiert am Eingang und am Ausgang': [
+          [
+            [9, -1, 3],
+            [8, 1, 0],
+          ],
+          [2],
+        ],
+        'Merker offen': [
+          [
+            [9, 0, 0],
+            [8, 1, 0],
+          ],
+          [2],
+        ],
+        'Selbsthaltung über einen Merker': [
+          [
+            [3, -1, 3, 0, 0, 0],
+            [1, 1, -2, 0, 0, 0],
+            [9, 2, 0],
+            [8, 1, 0],
+          ],
+          [4],
+        ],
+        'Selbstschleife': [
+          [
+            [3, -1, 1, 0, 0, 0],
+            [8, 1, 0],
+          ],
+          [2],
+        ],
+        'Schleife über zwei Gatter': [
+          [
+            [3, -1, 2, 0, 0, 0],
+            [1, 1, -2, 0, 0, 0],
+            [8, 1, 0],
+          ],
+          [3],
+        ],
+        'RS über ein Gatter auf sich selbst': [
+          [
+            [7, 2, -2, 0],
+            [1, -1, 1, 0, 0, 0],
+            [8, 1, 0],
+          ],
+          [3],
+        ],
+      };
+      final eintraege = [
+        for (final MapEntry(:key, :value) in listen.entries)
+          (name: key, antwort: value, grenze: null),
+      ];
+      final r = await vergleiche(schluessel, aufgabe, eintraege);
+      expect(
+        [for (final e in r.js) e == false],
+        [false, false, false, false, true, true, true],
+      );
+      keineBefunde(r.befunde, 'Rückführungsregel');
+    },
+  );
+
+  _maximaTest(
     'Ketten: lange Ketten gegen die Bausteinreihenfolge und Ringe',
     () async {
       // Steht ein Baustein vor seiner Quelle in der Liste, wandert eine
@@ -519,20 +608,24 @@ void main() {
 
       for (var l = 2; l <= 24; l++) {
         // Kette B1 ← B2 ← … ← BL mit RS-Rückführung auf den Kettenanfang (XOR),
-        // mehrere Wellen.
+        // mehrere Wellen. Die Rückführung läuft über den Merker M1
+        // (Rückführungsregel, ADR 0010), der wie die Kette vor seiner Quelle
+        // steht.
         nimm('Kette mit Rückführung, Länge $l', [
-          _baustein('R1', 'RS', ['B1', 'I2']),
+          _baustein('M1', 'M', ['B1']),
+          _baustein('R1', 'RS', ['M1', 'I2']),
           _baustein('R2', 'RS', ['NB', 'I2']),
-          _baustein('NB', 'NOT', ['B1']),
+          _baustein('NB', 'NOT', ['M1']),
           ...nots(1, l),
           _baustein('B$l', 'XOR', ['R1', 'R2']),
           _baustein('Q1', 'Q', ['B1']),
         ]);
         // Ring aus L Negierern, mit S1 aufgetrennt: schwingt bei ungerader
-        // Länge, sobald S1 betätigt ist.
+        // Länge, sobald S1 betätigt ist. Der Merker M1 schließt den Ring.
         nimm('Ring, Länge $l', [
+          _baustein('M1', 'M', ['B1']),
           ...nots(1, l),
-          _baustein('B$l', 'NAND', ['I1', 'B1']),
+          _baustein('B$l', 'NAND', ['I1', 'M1']),
           _baustein('Q1', 'Q', ['B${(l / 2).ceil()}']),
         ]);
       }
@@ -605,7 +698,7 @@ void main() {
         aender('$name leer', (a) => bl(a)[j] = <dynamic>[]);
         for (final wert in <Object?>[
           0,
-          9,
+          10,
           -1,
           1.5,
           '1',
@@ -688,6 +781,16 @@ void main() {
         aender('aus mit ${json(wert)}', (a) => (a[1] as List)[0] = wert);
       }
       aender('bl leer', (a) => a[0] = <dynamic>[]);
+      // Jeder Baustein liest sich selbst: Rückführung ohne Merker oder Ausgang
+      // (ADR 0010).
+      aender('alle Quellen der Baustein selbst', (a) {
+        for (final (j, b) in bl(a).indexed) {
+          final baustein = b as List<dynamic>;
+          for (var k = 1; k <= baustein.length - 2; k++) {
+            baustein[k] = j + 1;
+          }
+        }
+      });
 
       // Extrem, aber gültig: beide müssen dasselbe liefern (auch Schwinger).
       void quellenSetzen(List<dynamic> a, int Function(int j) quelle) {
@@ -721,10 +824,6 @@ void main() {
       gueltig(
         'alle Quellen letzter Baustein',
         (a) => quellenSetzen(a, (j) => m),
-      );
-      gueltig(
-        'alle Quellen der Baustein selbst',
-        (a) => quellenSetzen(a, (j) => j + 1),
       );
       gueltig(
         'alle Quellen der Vorgänger',

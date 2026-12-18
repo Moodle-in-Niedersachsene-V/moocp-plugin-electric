@@ -1,0 +1,152 @@
+{
+  "gueltig": true,
+  "fehler": [],
+  "punkte": 0,
+  "hoechstpunkte": 32,
+  "zustaende": 64,
+  "ms": 0,
+  "schwingt": false,
+  "ergebnisse": [
+    {
+      "id": "stabil",
+      "text": "Die Schaltung schwingt nicht (kein Ausgang schaltet ständig hin und her).",
+      "punkte": 0,
+      "erfuellt": true,
+      "erreicht": 0
+    },
+    {
+      "id": "muehle_laeuft",
+      "text": "Die Mühle läuft überhaupt einmal (Hilfsanforderung).",
+      "punkte": 0,
+      "erfuellt": false,
+      "erreicht": 0
+    },
+    {
+      "id": "muehle_anlauf",
+      "text": "Die Mühle läuft nur an, wenn S3 betätigt wird.",
+      "punkte": 4,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Die Mühle läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "muehle_laeuft"
+    },
+    {
+      "id": "muehle_aus",
+      "text": "S4 schaltet die Mühle aus.",
+      "punkte": 3,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Die Mühle läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "muehle_laeuft"
+    },
+    {
+      "id": "muehle_motorschutz",
+      "text": "Löst der Motorschutz F2 aus, steht die Mühle.",
+      "punkte": 3,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Die Mühle läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "muehle_laeuft"
+    },
+    {
+      "id": "muehle_ein",
+      "text": "S3 schaltet die Mühle ein.",
+      "punkte": 2,
+      "erfuellt": false,
+      "erreicht": 0,
+      "start": [
+        6
+      ],
+      "ablauf": [
+        [
+          4,
+          1
+        ]
+      ],
+      "gegenbeispiel": [
+        "Einschalten (F2 steht auf Ein) → Q1=0 Q2=0",
+        "S3 betätigen → Q1=0 Q2=0"
+      ]
+    },
+    {
+      "id": "muehle_halten",
+      "text": "Die Mühle läuft nach dem Loslassen von S3 weiter.",
+      "punkte": 2,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Die Mühle läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "muehle_laeuft"
+    },
+    {
+      "id": "band_laeuft",
+      "text": "Das Förderband läuft überhaupt einmal (Hilfsanforderung).",
+      "punkte": 0,
+      "erfuellt": false,
+      "erreicht": 0
+    },
+    {
+      "id": "band_anlauf",
+      "text": "Das Förderband läuft nur an, wenn S1 betätigt wird.",
+      "punkte": 4,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "band_laeuft"
+    },
+    {
+      "id": "band_nur_mit_muehle",
+      "text": "Das Förderband läuft nur, solange die Mühle läuft.",
+      "punkte": 4,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "band_laeuft"
+    },
+    {
+      "id": "band_aus",
+      "text": "S2 schaltet das Förderband aus.",
+      "punkte": 3,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "band_laeuft"
+    },
+    {
+      "id": "band_motorschutz",
+      "text": "Löst der Motorschutz F1 aus, steht das Förderband.",
+      "punkte": 3,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "band_laeuft"
+    },
+    {
+      "id": "band_ein",
+      "text": "S1 schaltet das Förderband ein, wenn die Mühle läuft.",
+      "punkte": 2,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "band_laeuft"
+    },
+    {
+      "id": "band_halten",
+      "text": "Das Förderband läuft nach dem Loslassen von S1 weiter.",
+      "punkte": 2,
+      "erfuellt": true,
+      "erreicht": 0,
+      "nicht_angerechnet": true,
+      "grund": "„Das Förderband läuft überhaupt einmal (Hilfsanforderung).“ ist nicht erfüllt.",
+      "grund_id": "band_laeuft"
+    }
+  ]
+}

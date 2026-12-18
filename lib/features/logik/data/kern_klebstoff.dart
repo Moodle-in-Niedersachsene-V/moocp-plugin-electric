@@ -18,6 +18,10 @@ var ElektroKern = (function () {
   function uebersetzungsfehler(aufgabe, schaltung) {
     return LogoSim.uebersetze(aufgabe, schaltung).fehler;
   }
+  function rueckfuehrungsfehler(schaltung) {
+    const bloecke = schaltung && Array.isArray(schaltung.bloecke) ? schaltung.bloecke : [];
+    return LogoSim.rueckfuehrungenOhneMerker(bloecke).map((ids) => LogoSim.rueckfuehrungText(ids));
+  }
   function aufgabeFehler(aufgabe) {
     try {
       LogoPruef.aufgabeDaten(aufgabe);
@@ -74,16 +78,16 @@ var ElektroKern = (function () {
       return { unbestimmt: fehler.message };
     }
   }
-  function probeloesungen(aufgabe) {
+  function teilloesungen(aufgabe) {
     try {
-      return LogoPruef.probeloesungen(aufgabe);
+      return LogoPruef.teilloesungen(aufgabe);
     } catch (fehler) {
       return { fehler: fehler.message };
     }
   }
   return {
-    probeloesungen,
-    bewerte, vergleiche, uebersetzungsfehler, aufgabeFehler, steigendeAusgaenge,
+    teilloesungen,
+    bewerte, vergleiche, uebersetzungsfehler, rueckfuehrungsfehler, aufgabeFehler, steigendeAusgaenge,
     ausdrucksbaum, antwortliste, auswertung,
   };
 })();

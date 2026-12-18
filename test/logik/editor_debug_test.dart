@@ -1,7 +1,8 @@
-// Die Debug-Informationen des Editors (Knopf „Debug-Informationen kopieren“
-// in den Ansichten der Lehrkraft), geprüft an den reinen Funktionen von
-// `editor.js` ohne Oberfläche in QuickJS. Ob der Knopf im Browser wirklich
-// kopiert, prüft nur ein Browser. Kein Maxima nötig.
+// Die Debug-Informationen des Editors (Knopf „Debug-Informationen kopieren“:
+// im Erstellmodus immer, für Lernende erst nach dem Freischalten), geprüft an
+// den reinen Funktionen von `editor.js` ohne Oberfläche in QuickJS. Ob der
+// Knopf im Browser wirklich kopiert und das Freischalten über die Statuszeile
+// klappt, prüft nur ein Browser. Kein Maxima nötig.
 import 'dart:convert';
 import 'dart:io';
 
@@ -104,14 +105,14 @@ void main() {
     test('Schlüssel des Plugins im Pfad und Parameter stehen nicht darin', () {
       final text = js('''E.debugText([
         ['Adresse', function () { return {
-          a: 'http://127.0.0.1:8123/GEHEIM123/logik/editor/bewertung.html',
+          a: 'http://127.0.0.1:8123/GEHEIM123/logik/editor/erstellen.html',
           b: '/GEHEIM123/api/entwurf',
           c: 'https://moodle.example/review.php?attempt=7&sesskey=GEHEIM456',
           fehler: 'Fehler (http://127.0.0.1:8123/GEHEIM123/logik/editor/editor.js:12)',
         }; }],
       ])''');
       expect(text, isNot(contains('GEHEIM')));
-      expect(text, contains('/<Schlüssel>/logik/editor/bewertung.html'));
+      expect(text, contains('/<Schlüssel>/logik/editor/erstellen.html'));
       expect(text, contains('attempt=7'));
     });
   });
@@ -119,31 +120,64 @@ void main() {
   group('Wer den Knopf sieht', () {
     String sichtbar(String ansicht) => js(
       'String(E.debugKnopfSichtbar(Object.assign('
-      "{ erstellen: false, pruefen: false, nachbewertung: false, lesen: false }, $ansicht)))",
+      "{ erstellen: false, freigeschaltet: false }, $ansicht)))",
     );
 
-    test('„Bewertung prüfen“ hat ihn', () {
-      expect(sichtbar('{ pruefen: true, lesen: true }'), 'true');
+    test('der Erstellmodus hat ihn immer', () {
+      expect(sichtbar('{ erstellen: true }'), 'true');
     });
 
-    test('Erstellmodus und Nachbewerten haben ihn nicht', () {
-      expect(sichtbar('{ erstellen: true }'), 'false');
-      // Die Rückblick-Seite in Moodle sehen auch Lernende.
-      expect(sichtbar('{ nachbewertung: true, lesen: true }'), 'false');
-    });
-
-    test('Ansicht der Lernenden hat ihn nicht', () {
-      // Bearbeiten ohne und mit „Lösung prüfen“, abgegebener Versuch mit
-      // Rückmeldung, Musterlösung im Feedback.
+    test('Seiten für Lernende haben ihn erst nach dem Freischalten', () {
+      // Schülermodus und Rückblick auf einen Versuch: Der Editor kann die
+      // Lehrkraft dort nicht von Lernenden unterscheiden.
       expect(sichtbar('{}'), 'false');
-      expect(sichtbar('{ lesen: true }'), 'false');
-      expect(sichtbar('{ nachbewertung: true }'), 'false');
+      expect(sichtbar('{ freigeschaltet: true }'), 'true');
+    });
+
+    test('Freischalten: fünfmal die Statuszeile in drei Sekunden', () {
+      expect(js('E.DEBUG_KLICKS'), '5');
+      expect(js('E.DEBUG_FENSTER_MS'), '3000');
+    });
+  });
+
+  group('Aufgabe im Text für Lernende', () {
+    test(
+      'ohne den Schalter „Musterlösung“ fehlen Musterlösung und Gegenproben',
+      () {
+        final text = js('''E.debugText([
+        ['Aufgabe', function () {
+          var a = Object.assign({}, aufgabe, { anzeige: { feedback: true },
+            gegenproben: [{ name: 'leer', schaltung: { bloecke: [] }, punkte: 0 }] });
+          return E.debugAufgabe(a);
+        }],
+      ])''');
+        expect(text, isNot(contains('"musterloesung"')));
+        expect(text, isNot(contains('"gegenproben"')));
+        expect(text, contains('ausgelassen: musterloesung, gegenproben'));
+        // Anforderungen stehen ohnehin in der Seite (ADR 0008) und bleiben.
+        expect(text, contains('"anforderungen"'));
+      },
+    );
+
+    test('mit dem Schalter „Musterlösung“ bleibt die Aufgabe ganz', () {
+      final text = js('''E.debugText([
+        ['Aufgabe', function () {
+          return E.debugAufgabe(Object.assign({}, aufgabe, { anzeige: { musterloesung: true } }));
+        }],
+      ])''');
+      expect(text, contains('"musterloesung"'));
+      expect(text, isNot(contains('ausgelassen')));
     });
   });
 
   test('der Editor setzt den Knopf nur über diese Entscheidung', () async {
     // Schutz gegen ein späteres Zeigen des Knopfes an anderer Stelle.
     final quelle = lies('web/logik/editor/editor.js');
+    // Lernende schalten ihn über die Statuszeile frei, auch mit der Tastatur.
+    expect(
+      quelle,
+      contains("class: 'le-status', tabindex: erstellen ? null : '0'"),
+    );
     expect(
       RegExp(r'debugKnopf\.hidden = ').allMatches(quelle).length,
       1,

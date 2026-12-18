@@ -20,9 +20,11 @@
  *   editor.antwort()    Zahlenliste für den Maxima-Prüfkern als Text, z. B. "[[[6,-3,0],[8,1,0]],[2]]", die eigene
  *                       Lösung (nie die Musterlösung), mit der unveränderten Aufgabe: LogoSim.antwortListe
  *   editor.lade(s)      Schaltung in die eigene Lösung laden (und diese Seite zeigen); ohne Positionen wird automatisch
- *                       angeordnet; die Ansicht passt sich an, wenn die Schaltung sonst breiter als die Fläche wäre
- *   editor.seite(id)    'eigen' | 'muster' zeigen; ohne Argument die angezeigte Seite lesen. schaltung(id) und lade(s, id)
- *                       nehmen ebenfalls eine Seite (Vorbereitung für einen Erstellmodus)
+ *                       angeordnet; die Ansicht passt sich an, wenn die Schaltung sonst breiter als die Fläche wäre.
+ *                       Eine Schleife ohne Merker oder Ausgang lädt es nicht (Meldung, Ergebnis false)
+ *   editor.seite(id)    'eigen' | 'muster' zeigen (im Erstellmodus mit Anforderungen auch 'probe', die Seite
+ *                       „Ausprobieren“); ohne Argument die angezeigte Seite lesen. schaltung(id) und lade(s, id)
+ *                       nehmen ebenfalls eine Seite
  *   editor.pruefe()     wie der Knopf „Lösung prüfen“ (nur mit anzeige.feedback); gibt den Bericht zurück
  *                       Im Lesemodus mit Anforderungen und LogoPruef (abgegebener Versuch) rechnet der Editor auch ohne
  *                       anzeige.feedback die Auswertung und zeigt Punkte und Rückmeldung (Nachbewerten durch die Lehrkraft)
@@ -51,8 +53,9 @@
  *   beiAbbruch          nur Erstellmodus: Funktion () → Promise. Mit ihr gibt es einen Knopf „Abbrechen“ (fragt bei
  *                       Änderungen vorher nach)
  *
- * Knopf „Debug-Informationen kopieren“ (ganz rechts in der Werkzeugleiste): nur im Modus „Bewertung prüfen“
- *                       (debugKnopfSichtbar). Option `version` (Text) steht darin.
+ * Knopf „Debug-Informationen kopieren“ (rechts in der Statuszeile): im Erstellmodus sichtbar, auf Seiten
+ *                       für Lernende erst nach fünfmaligem Betätigen der Statuszeile (debugKnopfSichtbar). Option
+ *                       `version` (Text) steht darin.
  *
  * Werkzeugleiste: links das Menü „Datei“, dann feste Gruppen (Bearbeiten, Ansicht, im Erstellmodus Seitenwahl,
  * Prüfen), rechts die Simulation. Das Menü hat im Lösungsmodus „Öffnen …“ und „Speichern“ (anzeige.export), „In
@@ -125,14 +128,15 @@
 
   // Bausteinleiste links (wie in LOGO!Soft: Gruppen mit Symbol und Namen).
   const GRUPPEN = [
-    { name: 'Ein- und Ausgänge', typen: ['I', 'Q'] },
+    { name: 'Ein- und Ausgänge, Merker', typen: ['I', 'Q', 'M'] },
     { name: 'Grundfunktionen', typen: ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR'] },
     { name: 'Sonderfunktionen', typen: ['RS'] },
   ];
-  const TYPNAMEN = { I: 'Eingang (I)', Q: 'Ausgang (Q)', AND: 'AND', OR: 'OR', NOT: 'NOT', NAND: 'NAND', NOR: 'NOR', XOR: 'XOR', RS: 'RS-Flipflop' };
+  const TYPNAMEN = { I: 'Eingang (I)', Q: 'Ausgang (Q)', M: 'Merker (M)', AND: 'AND', OR: 'OR', NOT: 'NOT', NAND: 'NAND', NOR: 'NOR', XOR: 'XOR', RS: 'RS-Flipflop' };
   const TYPINFO = {
     I: 'Eingang: Taster oder Schalter der Anlage',
     Q: 'Ausgang: Gerät der Anlage, zum Beispiel ein Motorschütz',
+    M: 'Merker: gibt sein Signal weiter; eine Rückführung braucht einen Merker oder Ausgang dazwischen',
     AND: 'UND', OR: 'ODER', NOT: 'Negation (NICHT)', NAND: 'NICHT-UND', NOR: 'NICHT-ODER',
     XOR: 'Exklusiv-ODER', RS: 'RS-Flipflop: S setzt, R setzt zurück (Rücksetzen hat Vorrang)',
   };
@@ -396,6 +400,7 @@
    *   Baustein  {id: 'B001', typ: 'AND'…, ein: [quelle|null, …], negEin: [0|1, …], negAus, x, y}
    *   Eingang   {id: 'E1', typ: 'I', eingang: 'I1', ein: [], x, y}
    *   Ausgang   {id: 'Q1', typ: 'Q', ein: [quelle|null], x, y}       (id = Nummer)
+   *   Merker    {id: 'M1', typ: 'M', ein: [quelle|null], x, y}       (id = Nummer M1–M7, ohne Name und Negation)
    * Wie in LOGO!Soft Comfort liegt jede Nummer I1–I8 und Q1–Q4 höchstens einmal auf der Fläche (nur eine geladene
    * Datei kann einen Eingang mehrfach enthalten; sie bleibt dann unverändert).
    * Name, Beschreibung und Schaltverhalten gelten je Nummer (Eingang I3, Ausgang Q1), nicht je Knoten, und stehen in
@@ -509,20 +514,26 @@
       return this.ausgangIds.find((id) => !this.knoten(id)) || null;
     }
 
+    /** Die kleinste Merkernummer (M1–M7), die noch nicht auf der Fläche liegt; null, wenn alle liegen. */
+    freierMerker() {
+      return MERKER_NUMMERN.find((id) => !this.knoten(id)) || null;
+    }
+
     /**
-     * Die Nummern, die ein Ein- oder Ausgang `id` annehmen kann: seine eigene und die, die noch nicht auf der Fläche
+     * Die Nummern, die ein Ein- oder Ausgang oder ein Merker `id` annehmen kann: seine eigene und die, die noch nicht auf der Fläche
      * liegen, in der Reihenfolge der Nummern.
      */
     freieNummern(id) {
       const b = this.knoten(id);
-      if (!b || (b.typ !== 'I' && b.typ !== 'Q')) return [];
+      if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M')) return [];
       if (b.typ === 'Q') return this.ausgangIds.filter((n) => n === id || !this.knoten(n));
+      if (b.typ === 'M') return MERKER_NUMMERN.filter((n) => n === id || !this.knoten(n));
       const belegt = this._belegteEingaenge();
       return this.eingangIds.filter((n) => n === b.eingang || !belegt.has(n));
     }
 
     /**
-     * Legt einen Baustein, einen Eingang ('I') oder einen Ausgang ('Q') an. Ein Eingang oder Ausgang bekommt die
+     * Legt einen Baustein, einen Eingang ('I'), einen Ausgang ('Q') oder einen Merker ('M') an. Ein Eingang, Ausgang oder Merker bekommt die
      * kleinste Nummer, die noch nicht auf der Fläche liegt (wie in LOGO!Soft Comfort), auch eine, die die Aufgabe nicht
      * kennt. Gibt die Id zurück, oder null (unbekannter Typ, alle Nummern dieser Art liegen schon).
      */
@@ -542,6 +553,11 @@
         const nr = this.freierAusgang();
         if (!nr) return null;
         return this.buche(() => { this.bloecke.push({ id: nr, typ: 'Q', ein: [null], ...pos }); return nr; });
+      }
+      if (typ === 'M') {
+        const nr = this.freierMerker();
+        if (!nr) return null;
+        return this.buche(() => { this.bloecke.push({ id: nr, typ: 'M', ein: [null], ...pos }); return nr; });
       }
       const form = FORMEN[typ];
       if (!form) return null;
@@ -592,7 +608,23 @@
       const z = this.zielObjekt(ziel);
       if (!g || !g.aus || !z || !Number.isInteger(pin) || pin < 0 || pin >= z.ein.length) return false;
       if (z.ein[pin] === quelle) return false;
+      if (this.schleifeOhneMerker(quelle, { ziel, pin })) return false;
       return this.buche(() => { z.ein[pin] = quelle; return true; });
+    }
+
+    /**
+     * Schlösse die Leitung von `quelle` an den Pin `nach` ({ziel, pin}) eine Schleife, die über keinen Merker und keinen
+     * Ausgang führt? Dann die Bausteine dieser Schleife (Ids), sonst null. `von` ({ziel, pin}, freiwillig) wird dabei
+     * frei (Umhängen). Weil `lade` keine solche Schaltung annimmt, kann nur die neue Leitung eine schließen. Geprüft wird
+     * mit derselben Regel wie in der Bewertung (LogoSim).
+     */
+    schleifeOhneMerker(quelle, nach, von) {
+      const bloecke = this.schaltung().bloecke.map((b) => ({ ...b, ein: (b.ein || []).slice() }));
+      const finde = (id) => bloecke.find((b) => b.id === id);
+      if (von && finde(von.ziel)) finde(von.ziel).ein[von.pin] = null;
+      if (!finde(nach.ziel)) return null;
+      finde(nach.ziel).ein[nach.pin] = quelle;
+      return LogoSim.rueckfuehrungenOhneMerker(bloecke).find((k) => k.includes(nach.ziel) && k.includes(quelle)) || null;
     }
 
     trenne(ziel, pin) {
@@ -613,6 +645,7 @@
       if (!zv || !zn || !Number.isInteger(nach.pin) || nach.pin < 0 || nach.pin >= zn.ein.length) return false;
       const quelle = zv.ein[von.pin];
       if (!quelle || (von.ziel === nach.ziel && von.pin === nach.pin)) return false;
+      if (this.schleifeOhneMerker(quelle, nach, von)) return false;
       return this.buche(() => { zv.ein[von.pin] = null; zn.ein[nach.pin] = quelle; return true; });
     }
 
@@ -647,10 +680,10 @@
     }
 
     // ---------------- Nummer, Name, Schaltverhalten ----------------
-    /** Nummer eines Eingangs- oder Ausgangsknotens (I3, Q1). */
+    /** Nummer eines Eingangs-, Ausgangs- oder Merkerknotens (I3, Q1, M2). */
     nummerVon(id) {
       const b = this.knoten(id);
-      return !b ? null : b.typ === 'I' ? b.eingang : b.typ === 'Q' ? b.id : null;
+      return !b ? null : b.typ === 'I' ? b.eingang : b.typ === 'Q' || b.typ === 'M' ? b.id : null;
     }
 
     /** Vorgabe der Aufgabe für den Namen: `name`, sonst `text`. */
@@ -757,15 +790,16 @@
     }
 
     /**
-     * Gibt einem Eingangs- oder Ausgangsknoten eine andere Nummer (ohne Verlaufseintrag), und zwar nur eine, die noch
-     * nicht auf der Fläche liegt. Beim Ausgang ändert sich die Id; Leitungen, die vom Ausgang ausgehen, folgen. Gibt die
+     * Gibt einem Eingangs-, Ausgangs- oder Merkerknoten eine andere Nummer (ohne Verlaufseintrag), und zwar nur eine, die
+     * noch nicht auf der Fläche liegt. Beim Ausgang und beim Merker ändert sich die Id; Leitungen, die vom Ausgang ausgehen, folgen. Gibt die
      * (neue) Id zurück, sonst null.
      */
     _nummer(id, nummer) {
       const b = this.knoten(id);
       if (!b || !this.freieNummern(id).includes(nummer)) return null;
       if (nummer === this.nummerVon(id)) return id;
-      this._uebertrageEinstellung(this.nummerVon(id), nummer);
+      // Ein Merker hat keine Einstellungen (Name, Beschreibung), die mitwandern könnten.
+      if (b.typ !== 'M') this._uebertrageEinstellung(this.nummerVon(id), nummer);
       if (b.typ === 'I') {
         b.eingang = nummer;
         return id;
@@ -776,21 +810,21 @@
     }
 
     /**
-     * Ändert die Eigenschaften eines Eingangs oder Ausgangs in einem Rückgängig-Schritt:
-     * felder = {nummer?, name?, text?, art?}; Name, Beschreibung und Schaltverhalten gelten dann für die (neue) Nummer.
+     * Ändert die Eigenschaften eines Eingangs, Ausgangs oder Merkers in einem Rückgängig-Schritt:
+     * felder = {nummer?, name?, text?, art?} (beim Merker nur nummer); Name, Beschreibung und Schaltverhalten gelten dann für die (neue) Nummer.
      * Gibt die (neue) Id des Knotens zurück, bei ungültigen Angaben null (nichts geändert).
      */
     aendereEigenschaften(id, felder) {
       if (this.nurLesen) return null;
       const b = this.knoten(id);
-      if (!b || (b.typ !== 'I' && b.typ !== 'Q')) return null;
+      if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M')) return null;
       const vorher = this.merke();
       let neu = id;
       if (felder.nummer !== undefined) {
         neu = this._nummer(id, felder.nummer);
         if (neu === null) return null;
       }
-      if (felder.name !== undefined || felder.art !== undefined || felder.text !== undefined) this._einstellung(this.nummerVon(neu), felder);
+      if (b.typ !== 'M' && (felder.name !== undefined || felder.art !== undefined || felder.text !== undefined)) this._einstellung(this.nummerVon(neu), felder);
       this.verbuche(vorher);
       return neu;
     }
@@ -825,7 +859,7 @@
     }
 
     /**
-     * Geometrie eines Knotens: {art: 'I'|'B'|'Q', id, typ, x, y, w, h, ein: [{x, y}], aus: {x, y}|null, unten, sperr}.
+     * Geometrie eines Knotens: {art: 'I'|'B'|'Q'|'M', id, typ, x, y, w, h, ein: [{x, y}], aus: {x, y}|null, unten, sperr}.
      * `unten` ist der tiefste Punkt samt Beschriftung (für den einfachen Weg unterhalb). `sperr` sind die
      * Rechtecke {x0, y0, x1, y1} (Rand eingeschlossen), durch die keine Leitung laufen soll: Kasten und Beschriftung.
      * Hat ein Baustein mit eingebautem Ausgangskreis zusätzlich einen negierten Ausgang, ist seine
@@ -845,11 +879,11 @@
           ],
         };
       }
-      if (b.typ === 'Q') {
+      if (b.typ === 'Q' || b.typ === 'M') {
         return {
-          art: 'Q', id, typ: 'Q', x: b.x, y: b.y, w: AUSGANG.w, h: AUSGANG.h,
+          art: b.typ, id, typ: b.typ, x: b.x, y: b.y, w: AUSGANG.w, h: AUSGANG.h,
           ein: [{ x: b.x - PIN, y: b.y + AUSGANG.ein }],
-          aus: { x: b.x + AUSGANG.w + PIN, y: b.y + AUSGANG.aus },   // Q darf als Quelle dienen (Rückführung)
+          aus: { x: b.x + AUSGANG.w + PIN, y: b.y + AUSGANG.aus },   // Q und M dürfen Quelle sein (Rückführung)
           unten: b.y + AUSGANG.h,
           sperr: [
             { x0: b.x, y0: b.y, x1: b.x + AUSGANG.w, y1: b.y + AUSGANG.h },
@@ -985,7 +1019,7 @@
     schaltung() {
       const bloecke = this.bloecke.map((b) => {
         if (b.typ === 'I') return { id: b.id, typ: 'I', eingang: b.eingang, x: b.x, y: b.y };
-        if (b.typ === 'Q') return { id: b.id, typ: 'Q', ein: b.ein.slice(), x: b.x, y: b.y };
+        if (b.typ === 'Q' || b.typ === 'M') return { id: b.id, typ: b.typ, ein: b.ein.slice(), x: b.x, y: b.y };
         const o = { id: b.id, typ: b.typ, ein: b.ein.slice() };
         const neg = [];
         b.negEin.forEach((n, k) => { if (n) neg.push(k + 1); });
@@ -1027,77 +1061,21 @@
 
     /**
      * Stellt eine Schaltung wieder her (Schaltungsformat samt `einstellungen`; Dateien ohne `text` darin sind gültig). Unbekannte Bausteine
-     * und Quellen werden ausgelassen, die Reihenfolge bleibt; bekannt sind die Nummern I1–I8 und Q1–Q4, auch wenn
+     * und Quellen werden ausgelassen, die Reihenfolge bleibt; bekannt sind die Nummern I1–I8, Q1–Q4 und M1–M7, auch wenn
      * die Aufgabe sie nicht hat. Nennt eine Quelle direkt einen Eingang (ohne Eingangsbaustein), entsteht ein
      * Eingangsbaustein; nennt sie einen nicht gelegten Ausgang, entsteht ein unbeschalteter Ausgang. Fehlende Positionen werden automatisch
-     * angeordnet. Rückgängig-fähig.
+     * angeordnet. Rückgängig-fähig. Eine Schaltung mit einer Schleife ohne Merker oder Ausgang (`ladeFehler`) lädt sie
+     * nicht: Dann bleibt alles, wie es war, und das Ergebnis ist false.
      */
     lade(s) {
       if (this.nurLesen) return false;
+      const a = this._aufbau(s);
+      if (LogoSim.rueckfuehrungenOhneMerker(a.bloecke).length) return false;
       const vorher = this.merke();
-      const eing = new Set(this.eingangIds);
-      const ausg = new Set(this.ausgangIds);
-      const pos = {};
-      const merkePos = (id, o) => {
-        if (o && Number.isFinite(o.x) && Number.isFinite(o.y)) pos[id] = { x: begrenze(o.x), y: begrenze(o.y) };
-      };
-      const geladen = [];
-      const roh = new Map();
-      const ids = new Set();
-      for (const b of (s && s.bloecke) || []) {
-        if (!b || typeof b.id !== 'string' || ids.has(b.id) || eing.has(b.id)) continue;
-        let k;
-        if (b.typ === 'I') {
-          if (!eing.has(b.eingang)) continue;
-          k = { id: b.id, typ: 'I', eingang: b.eingang, ein: [], x: 0, y: 0 };
-        } else if (b.typ === 'Q') {
-          if (!ausg.has(b.id)) continue;
-          k = { id: b.id, typ: 'Q', ein: [null], x: 0, y: 0 };
-        } else if (FORMEN[b.typ] && !ausg.has(b.id)) {
-          const negIn = Array.isArray(b.neg_ein) ? b.neg_ein : [];
-          k = {
-            id: b.id, typ: b.typ, ein: FORMEN[b.typ].ein.map(() => null),
-            negEin: FORMEN[b.typ].ein.map((_, i) => (negIn.includes(i + 1) ? 1 : 0)), negAus: !!b.neg_aus, x: 0, y: 0,
-          };
-        } else continue;
-        ids.add(b.id);
-        geladen.push(k);
-        roh.set(k, Array.isArray(b.ein) ? b.ein : []);
-        merkePos(b.id, b);
-      }
-      const zahl = (re) => [...ids].reduce((m, id) => { const r = re.exec(id); return r ? Math.max(m, Number(r[1])) : m; }, 0);
-      this.zaehler = zahl(/^B(\d+)$/);
-      this.zaehlerE = zahl(/^E(\d+)$/);
-
-      // Quellen auflösen; fehlende Eingangs- und Ausgangsknoten ergänzen
-      const neuI = new Map();     // Eingang → ergänzter Eingangsbaustein
-      const neuQ = [];            // ergänzte, unbeschaltete Ausgänge
-      const loese = (q) => {
-        if (typeof q !== 'string') return null;
-        if (ids.has(q)) return q;
-        if (eing.has(q)) {
-          const da = geladen.find((k) => k.typ === 'I' && k.eingang === q) || neuI.get(q);
-          if (da) return da.id;
-          let id;
-          do { id = 'E' + (++this.zaehlerE); } while (ids.has(id) || eing.has(id) || ausg.has(id));
-          ids.add(id);
-          neuI.set(q, { id, typ: 'I', eingang: q, ein: [], x: 0, y: 0 });
-          return id;
-        }
-        if (ausg.has(q)) {
-          ids.add(q);
-          neuQ.push({ id: q, typ: 'Q', ein: [null], x: 0, y: 0 });
-          return q;
-        }
-        return null;
-      };
-      for (const k of geladen) {
-        const r = roh.get(k);
-        k.ein = k.ein.map((_, i) => loese(r[i]));
-      }
-      const vorn = [...neuI.values()].sort((a, c) => this.eingangIds.indexOf(a.eingang) - this.eingangIds.indexOf(c.eingang));
-      this.bloecke = vorn.concat(geladen, neuQ.sort((a, c) => this.ausgangIds.indexOf(a.id) - this.ausgangIds.indexOf(c.id)));
-
+      const pos = a.pos;
+      this.zaehler = a.zaehler;
+      this.zaehlerE = a.zaehlerE;
+      this.bloecke = a.bloecke;
       this.einstellungen = this._ladeEinstellungen(s);
 
       const auto = this.berechneAnordnung();
@@ -1119,9 +1097,88 @@
       return true;
     }
 
+    /**
+     * Warum `lade` die Schaltung `s` ablehnen würde (Text für Lehrkraft und Lernende), sonst null. Abgelehnt wird eine
+     * Schleife, die über keinen Merker und keinen Ausgang führt (ADR 0010), geprüft an dem, was `lade` daraus machte.
+     */
+    ladeFehler(s) {
+      const kreise = LogoSim.rueckfuehrungenOhneMerker(this._aufbau(s).bloecke);
+      return kreise.length ? kreise.map((k) => LogoSim.rueckfuehrungText(k)).join(' ') : null;
+    }
+
+    /** Was `lade` aus der Schaltung `s` macht, ohne etwas zu ändern: { bloecke, pos, zaehler, zaehlerE }; Positionen fehlen noch. */
+    _aufbau(s) {
+      const eing = new Set(this.eingangIds);
+      const ausg = new Set(this.ausgangIds);
+      const pos = {};
+      const merkePos = (id, o) => {
+        if (o && Number.isFinite(o.x) && Number.isFinite(o.y)) pos[id] = { x: begrenze(o.x), y: begrenze(o.y) };
+      };
+      const geladen = [];
+      const roh = new Map();
+      const ids = new Set();
+      for (const b of (s && s.bloecke) || []) {
+        if (!b || typeof b.id !== 'string' || ids.has(b.id) || eing.has(b.id)) continue;
+        let k;
+        if (b.typ === 'I') {
+          if (!eing.has(b.eingang)) continue;
+          k = { id: b.id, typ: 'I', eingang: b.eingang, ein: [], x: 0, y: 0 };
+        } else if (b.typ === 'Q') {
+          if (!ausg.has(b.id)) continue;
+          k = { id: b.id, typ: 'Q', ein: [null], x: 0, y: 0 };
+        } else if (b.typ === 'M') {
+          if (!MERKER_NUMMERN.includes(b.id)) continue;
+          k = { id: b.id, typ: 'M', ein: [null], x: 0, y: 0 };
+        } else if (FORMEN[b.typ] && !ausg.has(b.id) && !MERKER_NUMMERN.includes(b.id)) {
+          const negIn = Array.isArray(b.neg_ein) ? b.neg_ein : [];
+          k = {
+            id: b.id, typ: b.typ, ein: FORMEN[b.typ].ein.map(() => null),
+            negEin: FORMEN[b.typ].ein.map((_, i) => (negIn.includes(i + 1) ? 1 : 0)), negAus: !!b.neg_aus, x: 0, y: 0,
+          };
+        } else continue;
+        ids.add(b.id);
+        geladen.push(k);
+        roh.set(k, Array.isArray(b.ein) ? b.ein : []);
+        merkePos(b.id, b);
+      }
+      const zahl = (re) => [...ids].reduce((m, id) => { const r = re.exec(id); return r ? Math.max(m, Number(r[1])) : m; }, 0);
+      const zaehler = zahl(/^B(\d+)$/);
+      let zaehlerE = zahl(/^E(\d+)$/);
+
+      // Quellen auflösen; fehlende Eingangs- und Ausgangsknoten ergänzen
+      const neuI = new Map();     // Eingang → ergänzter Eingangsbaustein
+      const neuQ = [];            // ergänzte, unbeschaltete Ausgänge
+      const loese = (q) => {
+        if (typeof q !== 'string') return null;
+        if (ids.has(q)) return q;
+        if (eing.has(q)) {
+          const da = geladen.find((k) => k.typ === 'I' && k.eingang === q) || neuI.get(q);
+          if (da) return da.id;
+          let id;
+          do { id = 'E' + (++zaehlerE); } while (ids.has(id) || eing.has(id) || ausg.has(id));
+          ids.add(id);
+          neuI.set(q, { id, typ: 'I', eingang: q, ein: [], x: 0, y: 0 });
+          return id;
+        }
+        if (ausg.has(q)) {
+          ids.add(q);
+          neuQ.push({ id: q, typ: 'Q', ein: [null], x: 0, y: 0 });
+          return q;
+        }
+        return null;
+      };
+      for (const k of geladen) {
+        const r = roh.get(k);
+        k.ein = k.ein.map((_, i) => loese(r[i]));
+      }
+      const vorn = [...neuI.values()].sort((a, c) => this.eingangIds.indexOf(a.eingang) - this.eingangIds.indexOf(c.eingang));
+      const bloecke = vorn.concat(geladen, neuQ.sort((a, c) => this.ausgangIds.indexOf(a.id) - this.ausgangIds.indexOf(c.id)));
+      return { bloecke, pos, zaehler, zaehlerE };
+    }
+
     /** Fläche eines Knotens an Position `p` samt Rand für Pins, Beschriftung und eine Handbreit Luft (für freie Plätze). */
     _kasten(o, p) {
-      const f = o.typ === 'I' ? EINGANG : o.typ === 'Q' ? AUSGANG : FORMEN[o.typ];
+      const f = kastenVon(o.typ);
       return {
         x0: p.x - PIN - RASTER, y0: p.y - 2 * RASTER - 4, x1: p.x + f.w + PIN + RASTER, y1: p.y + f.h + RASTER,
         ueberlappt(k) { return this.x0 < k.x1 && k.x0 < this.x1 && this.y0 < k.y1 && k.y0 < this.y1; },
@@ -1160,11 +1217,12 @@
         .sort(nachNummer(this.eingangIds, (b) => b.eingang)).map((o) => o.b);
       eingaenge.forEach((b, i) => { pos[b.id] = { x: L.eingangX, y: L.startY + i * L.eingangAbstand }; });
 
-      const gatter = new Map(this.bloecke.filter((b) => FORMEN[b.typ]).map((b) => [b.id, b]));
+      // Merker stehen wie Bausteine in den Spalten: Sie sitzen meist mitten in einer Rückführung.
+      const gatter = new Map(this.bloecke.filter((b) => FORMEN[b.typ] || b.typ === 'M').map((b) => [b.id, b]));
       // Höhe des Ausgangspins; bei Bausteinen die Mitte, deshalb laufen Leitungen zwischen einzeln stehenden Bausteinen gerade
       const ausHoeheVon = (id) => {
         const b = this.knoten(id);
-        return !b ? 0 : b.typ === 'I' ? EINGANG.aus : b.typ === 'Q' ? AUSGANG.aus : FORMEN[b.typ].aus;
+        return !b ? 0 : kastenVon(b.typ).aus;
       };
 
       const tiefe = new Map(), imGang = new Set();
@@ -1196,7 +1254,7 @@
         eintraege.sort((a, c) => (a.wunsch === null ? Infinity : a.wunsch) - (c.wunsch === null ? Infinity : c.wunsch) || a.k - c.k);
         let cursor = L.startY;
         for (const { b, wunsch } of eintraege) {
-          const h = FORMEN[b.typ].h;
+          const h = kastenVon(b.typ).h;
           const y = wunsch === null ? cursor : Math.max(cursor, raster(wunsch - h / 2));
           pos[b.id] = { x, y };
           cursor = y + h + L.zeilenLuecke;
@@ -1227,7 +1285,8 @@
    * stellt diesen Anfang wieder her (rückgängig-fähig). Der Editor hängt jeder Seite weitere Felder an
    * (Zoom, Ausschnitt, Rückmeldung). Der Erstellmodus (Entwurf) benutzt dieselbe Klasse: 'eigen' ist dort
    * die Ausgangsstellung, 'muster' die Musterlösung; über `optionen` gibt er eigene Modelle (neuesModell),
-   * Titel und Anfänge (anfaenge: {eigen, muster}) mit.
+   * Titel und Anfänge (anfaenge: {eigen, muster}) mit. Die Seite „Ausprobieren“ des Erstellmodus kommt mit
+   * `fuegeHinzu` dazu.
    */
   class Seiten {
     constructor(aufgabe, mitMuster, optionen) {
@@ -1236,35 +1295,29 @@
       const anfang = o.anfaenge || { eigen: aufgabe.ausgangsstellung, muster: aufgabe.musterloesung };
       this.aufgabe = aufgabe;
       this._neuesModell = o.neuesModell || ((a) => new Modell(a));
-      // Der Modus „Bewertung prüfen“ (leer) legt seine Seiten selbst an: die Musterlösung und je eine je Lösung.
-      this.liste = o.leer ? [] : [this._neu('eigen', titel.eigen || 'Eigene Lösung', anfang.eigen)];
-      if (mitMuster && !o.leer) this.liste.push(this._neu('muster', titel.muster || 'Musterlösung', anfang.muster));
-      this.aktuell = this.liste[0] || null;
+      this.liste = [this._neu('eigen', titel.eigen || 'Eigene Lösung', anfang.eigen)];
+      if (mitMuster) this.liste.push(this._neu('muster', titel.muster || 'Musterlösung', anfang.muster));
+      this.aktuell = this.liste[0];
       if (o.nurLesen) this.sperre();
     }
     /** Sperrt alle Seiten gegen Änderungen (Lesemodus); Simulation und Ansicht bleiben möglich. */
     sperre() { for (const s of this.liste) s.modell.sperre(); }
-    _neu(id, titel, anfang) {
-      const modell = this._neuesModell(this.aufgabe);
+    _neu(id, titel, anfang, eigenesModell) {
+      const modell = eigenesModell || this._neuesModell(this.aufgabe);
+      // Die Aufgabe selbst bringt eine Schaltung mit, die der Editor nie halten darf: Der Fehler liegt bei ihr, nicht bei
+      // den Lernenden, und der Editor startet nicht.
+      const fehler = modell.ladeFehler(anfang || { bloecke: [] });
+      if (fehler) throw new Error(`LogoEditor: „${titel}“ wird nicht geladen: ${fehler}`);
       modell.lade(anfang || { bloecke: [] });
       modell.vergissVerlauf();
       return { id, titel, modell, anfang: anfang || { bloecke: [] }, original: modell.strukturSchluessel(), schalter: [] };
     }
     finde(id) { return this.liste.find((s) => s.id === id) || null; }
-    /** Legt eine Seite mit der Schaltung `anfang` an (hinten); `gesperrt` macht sie zur Seite zum Ansehen. */
-    fuegeHinzu(id, titel, anfang, gesperrt) {
-      const s = this._neu(id, titel, anfang);
-      if (gesperrt) s.modell.sperre();
+    /** Legt eine Seite mit der Schaltung `anfang` an (hinten); `modell` ersetzt das Modell, das neuesModell gäbe. */
+    fuegeHinzu(id, titel, anfang, modell) {
+      const s = this._neu(id, titel, anfang, modell);
       this.liste.push(s);
-      if (!this.aktuell) this.aktuell = s;
       return s;
-    }
-    /** Entfernt die Seite; war es die aktuelle, gibt es keine mehr (der Aufrufer wechselt vorher). */
-    entferne(id) {
-      const i = this.liste.findIndex((s) => s.id === id);
-      if (i < 0) return false;
-      this.liste.splice(i, 1);
-      return true;
     }
     wechsle(id) {
       const s = this.finde(id);
@@ -1332,8 +1385,11 @@
   /** Angebotene Nummern: höchstens 8 Eingänge (Laufzeit der Prüfung, siehe CLAUDE.md) und 4 Ausgänge. */
   const EINGANG_NUMMERN = Array.from({ length: 8 }, (_, i) => 'I' + (i + 1));
   const AUSGANG_NUMMERN = Array.from({ length: 4 }, (_, i) => 'Q' + (i + 1));
+  const MERKER_NUMMERN = LogoSim.MERKER_NUMMERN;
   /** Schaltverhalten eines neuen Eingangs und eines geladenen Eingangs ohne Angabe: Taster Schließer. */
   const ART_VORGABE = 'taster_schliesser';
+  /** Die Seiten, die zur Aufgabe gehören; die Seite „Ausprobieren“ ('probe') gehört nicht dazu. */
+  const AUFGABEN_SEITEN = ['eigen', 'muster'];
   /** Felder, die der Erstellmodus selbst bearbeitet; alle anderen Felder einer geladenen Aufgabe gehen unverändert durch. */
   const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'ausgangsstellung', 'musterloesung'];
   const klon = (wert) => (wert === undefined ? undefined : JSON.parse(JSON.stringify(wert)));
@@ -1428,15 +1484,15 @@
       }
       const ausgang = objekt(q.ausgangsstellung), muster = objekt(q.musterloesung);
       this.beschreibung = { eigen: text(ausgang && ausgang.beschreibung), muster: text(muster && muster.beschreibung) };
-      const gueltig = new Set(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN));
+      const gueltig = new Set(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN, MERKER_NUMMERN));
       for (const s of [ausgang, muster]) {
         for (const b of s && Array.isArray(s.bloecke) ? s.bloecke : []) {
           if (!b || typeof b !== 'object') continue;
-          const nummern = [b.typ === 'I' ? b.eingang : b.typ === 'Q' ? b.id : null].concat(Array.isArray(b.ein) ? b.ein : []);
-          for (const n of nummern) if (typeof n === 'string' && /^[IQ]\d+$/.test(n) && !gueltig.has(n)) unbekannt.add(n);
+          const nummern = [b.typ === 'I' ? b.eingang : b.typ === 'Q' || b.typ === 'M' ? b.id : null].concat(Array.isArray(b.ein) ? b.ein : []);
+          for (const n of nummern) if (typeof n === 'string' && /^[IQM]\d+$/.test(n) && !gueltig.has(n)) unbekannt.add(n);
         }
       }
-      if (unbekannt.size) this.ladeHinweise.push(`Nicht übernommen: ${[...unbekannt].join(', ')} (es gibt nur I1–I8 und Q1–Q4).`);
+      if (unbekannt.size) this.ladeHinweise.push(`Nicht übernommen: ${[...unbekannt].join(', ')} (es gibt nur I1–I8, Q1–Q4 und M1–M7).`);
       return { ausgang, muster };
     }
 
@@ -1447,9 +1503,16 @@
      * Texte, Schalter und Definitionen von Ein- und Ausgängen gehören wie sonst nicht zum Rückgängig-Verlauf.
      * Gibt zurück {seiten: {eigen|muster: {neu, geaendert, entfernt, ids}}, felder: [Namen], hinweise}: `ids` sind die
      * Knoten, die neu oder verändert sind (auch verschoben); `felder` nennt die geänderten Felder neben den Schaltungen
-     * (titel, aufgabentext, schalter, ein- und ausgaenge, rest).
+     * (titel, aufgabentext, schalter, ein- und ausgaenge, rest). Wirft, ohne etwas zu ändern, wenn eine Seite eine Schleife
+     * ohne Merker oder Ausgang hätte (`Modell.ladeFehler`).
      */
     uebernimm(quelle) {
+      // Erst prüfen, dann ändern: Eine abgelehnte Seite darf auch an Feldern und der anderen Seite nichts geändert haben.
+      for (const [id, feld, name] of [['eigen', 'ausgangsstellung', 'Ausgangsstellung'], ['muster', 'musterloesung', 'Musterlösung']]) {
+        const q = quelle && quelle[feld];
+        const fehler = q && typeof q === 'object' ? this.seiten.finde(id).modell.ladeFehler(q) : null;
+        if (fehler) throw new Error(`${name}: ${fehler}`);
+      }
       const vorher = { titel: this.titel, aufgabentext: this.aufgabentext, schalter: JSON.stringify(this.anzeige),
         ea: JSON.stringify(this.defs) + JSON.stringify(this.beschreibung), rest: JSON.stringify(this.rest) };
       const alteRest = Object.keys(this.rest);
@@ -1464,7 +1527,7 @@
       if (vorher.rest !== JSON.stringify(this.rest)) felder.push('rest');
 
       const seiten = {};
-      for (const s of this.seiten.liste) {
+      for (const s of this.aufgabenSeiten()) {
         const q = (s.id === 'eigen' ? ausgang : muster) || { bloecke: [] };
         const alt = new Map(s.modell.schaltung().bloecke.map((b) => [b.id, b]));
         const bloecke = (Array.isArray(q.bloecke) ? q.bloecke : []).map((b) => {
@@ -1485,10 +1548,15 @@
       return { seiten, felder, hinweise: this.ladeHinweise };
     }
 
-    /** Nummern der Eingänge und Ausgänge, die auf mindestens einer Seite liegen, nach Nummer sortiert. */
+    /** Ausgangsstellung und Musterlösung, ohne die Seite „Ausprobieren“. */
+    aufgabenSeiten() {
+      return this.seiten ? this.seiten.liste.filter((s) => AUFGABEN_SEITEN.includes(s.id)) : [];
+    }
+
+    /** Nummern der Eingänge und Ausgänge, die auf Ausgangsstellung oder Musterlösung liegen, nach Nummer sortiert. */
     verwendet() {
       const e = new Set(), a = new Set();
-      for (const s of this.seiten ? this.seiten.liste : []) {
+      for (const s of this.aufgabenSeiten()) {
         for (const b of s.modell.bloecke) {
           if (b.typ === 'I') e.add(b.eingang); else if (b.typ === 'Q') a.add(b.id);
         }
@@ -1614,6 +1682,32 @@
         }
       }
       return h;
+    }
+  }
+
+  /**
+   * Modell der Seite „Ausprobieren“ im Erstellmodus: eine Lösung wie bei Lernenden, gegen die Aufgabe des Entwurfs. Name,
+   * Beschreibung und Schaltverhalten aus der Aufgabe gelten wie bei Lernenden als Vorgabe, eigene Einstellungen nur für
+   * diese Seite; so ändert nichts hier die Aufgabe. Die Aufgabe folgt dem Entwurf: Ihre Ein- und Ausgänge stehen auf
+   * Ausgangsstellung und Musterlösung.
+   */
+  class ProbeModell extends Modell {
+    constructor(entwurf) {
+      super(entwurf.aufgabe);
+      this.entwurf = entwurf;
+    }
+    _initNamen() { /* die Angaben der Aufgabe ändern sich mit dem Entwurf: siehe `daten` unten */ }
+    get daten() {
+      return new Map(this.entwurf.eingaengeListe().concat(this.entwurf.ausgaengeListe()).map((d) => [d.id, d]));
+    }
+    /**
+     * Wie beim Modell; dazu alles am Entwurf, was eine gezeigte Rückmeldung veralten lässt: Ein- und Ausgänge samt
+     * Schaltverhalten, Anforderungen und die Musterlösung.
+     */
+    pruefSchluessel() {
+      const e = this.entwurf;
+      return super.pruefSchluessel() + '|' + JSON.stringify([e.eingaengeListe(), e.ausgaengeListe(), e.rest.anforderungen,
+        e.seiten.finde('muster').modell.strukturSchluessel()]);
     }
   }
 
@@ -1758,16 +1852,16 @@
       return { fehler: 'Der gespeicherte Stand hat ein unbekanntes Format (weder Stand noch Schaltung).' };
     }
     if (!schaltung || typeof schaltung !== 'object' || !Array.isArray(schaltung.bloecke)) return { fehler: 'Im gespeicherten Stand fehlt die Schaltung.' };
-    // Nummern außerhalb von I1–I8 und Q1–Q4 kennt der Editor nicht (auch nicht als fremde Ein- und Ausgänge, die die Aufgabe
+    // Nummern außerhalb von I1–I8, Q1–Q4 und M1–M7 kennt der Editor nicht (auch nicht als fremde Ein- und Ausgänge, die die Aufgabe
     // nicht hat): Eine solche Schaltung stammt von woanders und würde beim Laden still Teile verlieren.
-    const bekannt = new Set(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN));
+    const bekannt = new Set(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN, MERKER_NUMMERN));
     const fremd = new Set();
     for (const b of schaltung.bloecke) {
       if (!b || typeof b !== 'object') continue;
-      const namen = [b.typ === 'I' ? b.eingang : b.typ === 'Q' ? b.id : null].concat(Array.isArray(b.ein) ? b.ein : []);
-      for (const n of namen) if (typeof n === 'string' && /^[IQ]\d+$/.test(n) && !bekannt.has(n)) fremd.add(n);
+      const namen = [b.typ === 'I' ? b.eingang : b.typ === 'Q' || b.typ === 'M' ? b.id : null].concat(Array.isArray(b.ein) ? b.ein : []);
+      for (const n of namen) if (typeof n === 'string' && /^[IQM]\d+$/.test(n) && !bekannt.has(n)) fremd.add(n);
     }
-    if (fremd.size) return { fehler: 'Die Schaltung nennt ' + [...fremd].join(', ') + ', das der Editor nicht kennt (Eingänge I1–I8, Ausgänge Q1–Q4). Sie gehört zu einer anderen Aufgabe und wurde nicht geladen.' };
+    if (fremd.size) return { fehler: 'Die Schaltung nennt ' + [...fremd].join(', ') + ', das der Editor nicht kennt (Eingänge I1–I8, Ausgänge Q1–Q4, Merker M1–M7). Sie gehört zu einer anderen Aufgabe und wurde nicht geladen.' };
     return { schaltung };
   }
 
@@ -1957,11 +2051,14 @@
     return g;
   }
 
-  /** Ausgangsknoten ohne Kopfzeile: Kästchen mit Nummer („Q1“; ohne Nummer „Q“) und die Pins. Auch Vorlage in der Leiste. */
-  function ausgangKoerper(einKlasse, ausKlasse, nummer) {
-    const g = s('g', { class: 'le-figur' });
+  /**
+   * Ausgangsknoten ohne Kopfzeile: Kästchen mit Nummer („Q1“; ohne Nummer „Q“) und die Pins. Auch Vorlage in der Leiste.
+   * Der Merker hat dasselbe Kästchen (`merker`: Klasse le-merker, ohne Nummer „M“).
+   */
+  function ausgangKoerper(einKlasse, ausKlasse, nummer, merker) {
+    const g = s('g', { class: 'le-figur' + (merker ? ' le-merker' : '') });
     g.append(s('rect', { class: 'le-koerper', x: 0, y: 0, width: AUSGANG.w, height: AUSGANG.h, rx: 2 }));
-    g.append(s('text', { class: 'le-buchstabe', x: AUSGANG.w / 2, y: AUSGANG.h / 2, dy: '0.35em', text: nummer || 'Q' }));
+    g.append(s('text', { class: 'le-buchstabe', x: AUSGANG.w / 2, y: AUSGANG.h / 2, dy: '0.35em', text: nummer || (merker ? 'M' : 'Q') }));
     g.append(s('line', { class: 'le-stub ' + (einKlasse || ''), x1: -PIN, y1: AUSGANG.ein, x2: 0, y2: AUSGANG.ein }));
     g.append(s('line', { class: 'le-stub ' + (ausKlasse || ''), x1: AUSGANG.w, y1: AUSGANG.aus, x2: AUSGANG.w + PIN, y2: AUSGANG.aus }));
     return g;
@@ -2002,12 +2099,28 @@
   }
 
   /**
+   * Merker M auf der Fläche: Kästchen mit Nummer wie ein Ausgang, ohne Kopfzeile (ein Merker hat keinen Namen).
+   * o: {nummer, ein, aus, rot, gewaehlt, markiert ('' | 'normal' | 'stark')}.
+   */
+  function merkerFigur(b, o) {
+    const g = s('g', {
+      class: 'le-knoten le-merker-knoten' + (o.rot ? ' le-rot' : '') + (o.gewaehlt ? ' le-gewaehlt' : '') + (o.markiert ? ' le-markiert' : ''),
+      'data-art': 'knoten', 'data-id': b.id, transform: `translate(${b.x} ${b.y})`,
+    });
+    if (o.markiert) g.append(markierung(AUSGANG.w, AUSGANG.h, o.markiert === 'stark'));
+    if (o.gewaehlt) g.append(s('rect', { class: 'le-halo', x: -4, y: -4, width: AUSGANG.w + 8, height: AUSGANG.h + 8 }));
+    g.append(ausgangKoerper(o.ein, o.aus, o.nummer, true));
+    return g;
+  }
+
+  /**
    * Vorlage eines Typs für die Leiste und die Ziehfigur: {figur, box: [x, y, breite, höhe]} (viewBox).
    * Bausteine, Eingang I und Ausgang Q.
    */
   function vorlage(typ) {
     if (typ === 'I') return { figur: eingangKoerper('taster_schliesser', false), box: [-4, -4, EINGANG.w + PIN + 8, EINGANG.h + 8] };
     if (typ === 'Q') return { figur: ausgangKoerper(), box: [-PIN - 4, -4, AUSGANG.w + 2 * PIN + 8, AUSGANG.h + 8] };
+    if (typ === 'M') return { figur: ausgangKoerper(null, null, null, true), box: [-PIN - 4, -4, AUSGANG.w + 2 * PIN + 8, AUSGANG.h + 8] };
     return { figur: bausteinFigur(typ, {}), box: [-12, -4, 84, FORMEN[typ].h + 8] };
   }
 
@@ -2092,6 +2205,8 @@
           inhalt.push(eingangFigur(b, { nummer: b.eingang, kopf: modell.beschriftung(b.id), art: modell.einstellung(b.eingang).art, index: null, an: false }));
         } else if (b.typ === 'Q') {
           inhalt.push(ausgangFigur(b, { nummer: b.id, kopf: modell.beschriftung(b.id) }));
+        } else if (b.typ === 'M') {
+          inhalt.push(merkerFigur(b, { nummer: b.id }));
         } else {
           inhalt.push(s('g', { class: 'le-knoten le-baustein', transform: `translate(${b.x} ${b.y})` },
             bausteinFigur(b.typ, { nummer: b.id, negEin: b.negEin, negAus: b.negAus })));
@@ -2209,11 +2324,37 @@
   }
 
   /**
-   * Gehört der Knopf in diese Ansicht? Nur in „Bewertung prüfen“. Beim Nachbewerten eines Versuchs in Moodle fehlt er,
-   * weil der Editor dort Lehrkraft und Lernende nicht unterscheiden kann und der Text die Musterlösung enthält.
+   * Ist der Knopf in dieser Ansicht zu sehen? Im Erstellmodus immer. Seiten, die auch Lernende sehen (Schülermodus,
+   * Rückblick auf einen Versuch), kann der Editor nicht von der Lehrkraft unterscheiden: Dort erscheint er erst, wenn
+   * die Statuszeile fünfmal kurz nacheinander betätigt wurde (`freigeschaltet`). Das ist kein Schutz; der Text enthält
+   * dort nur, was die Seite ohnehin zeigen darf (debugAufgabe).
    */
-  function debugKnopfSichtbar({ pruefen }) {
-    return !!pruefen;
+  function debugKnopfSichtbar({ erstellen, freigeschaltet }) {
+    return !!erstellen || !!freigeschaltet;
+  }
+
+  /** Wie oft und in wie vielen Millisekunden die Statuszeile betätigt werden muss, damit der Debug-Knopf erscheint. */
+  const DEBUG_KLICKS = 5;
+  const DEBUG_FENSTER_MS = 3000;
+
+  /** Felder der Aufgabe, die eine Seite für Lernende ohnehin zeigt (Anforderungen: ADR 0008). */
+  const DEBUG_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anforderungen', 'anzeige', 'ausgangsstellung'];
+
+  /**
+   * Die Aufgabe im Text der Debug-Informationen auf Seiten für Lernende: Mit dem Schalter „Musterlösung“ ganz, sonst nur
+   * die Felder in DEBUG_FELDER; was fehlt (Musterlösung, Gegenproben), nennt ein Vermerk. Eine Liste der erlaubten
+   * Felder statt der verbotenen, damit der Editor in der STACK-Frage die Namen verborgener Felder nicht mitbringt.
+   */
+  function debugAufgabe(aufgabe) {
+    if ((aufgabe.anzeige || {}).musterloesung === true) return aufgabe;
+    const ergebnis = {};
+    const fehlt = [];
+    for (const k of Object.keys(aufgabe)) {
+      if (DEBUG_FELDER.includes(k)) ergebnis[k] = aufgabe[k];
+      else fehlt.push(k);
+    }
+    if (fehlt.length) ergebnis.ausgelassen = `Nur mit dem Schalter „Musterlösung“ steht hier die ganze Aufgabe (ausgelassen: ${fehlt.join(', ')}).`;
+    return ergebnis;
   }
 
   // ==================================================================
@@ -2227,35 +2368,23 @@
     // Erstellmodus: `aufgabe` ist dann eine Entwurfsdatei, eine aufgabe.json oder leer; der Editor arbeitet mit dem
     // Entwurf (zwei Seiten, Ein- und Ausgänge von der Lehrkraft) und sieht als Aufgabe immer dessen aktuellen Stand.
     const erstellen = optionen.modus === 'erstellen';
-    // Modus „Bewertung prüfen“ (nur auf der Seite der Lehrkraft, bewertung.html): `aufgabe` ist die fertige Logikaufgabe mit
-    // Anforderungen. Der Editor zeigt Probelösungen des Plugins (gesperrt) und eigene Lösungen der Lehrkraft mit der
-    // Bewertung rechts; jede bekommt ein Urteil. Lernende sehen den Modus nie: Er hat keinen Eingang in STACK-Frage
-    // und Element, und sein Code (kern/logo-probe.js, editor/bewertung-pruefen.js) steht nicht darin.
-    const pruefen = optionen.modus === 'bewertung';
     const anKi = erstellen && typeof optionen.beiFertig === 'function';   // „Fertig – an die KI geben“ statt Datei im Download-Ordner
     const entwurf = erstellen ? new Entwurf(aufgabe) : null;
     if (erstellen) aufgabe = entwurf.aufgabe;
     const anzeige = aufgabe.anzeige || {};
-    // Im Erstellmodus gibt es „Lösung prüfen“ nur, wenn die Aufgabe schon Anforderungen hat.
-    const mitFeedback = !pruefen && (erstellen
+    // Im Erstellmodus gibt es „Lösung prüfen“ und die Seite „Ausprobieren“ nur, wenn die Aufgabe schon Anforderungen hat.
+    const mitFeedback = erstellen
       ? (aufgabe.anforderungen || []).length > 0 && !!(global.LogoPruef && global.LogoPruef.bericht)
-      : anzeige.feedback === true);
+      : anzeige.feedback === true;
     // Nachbewerten: Ohne den Schalter feedback gibt es kein „Lösung prüfen“. Ist die Lösung aber abgegeben (Lesemodus,
     // etwa der Versuch einer Lernenden, den die Lehrkraft öffnet), rechnet der Editor die vollständige Auswertung im
     // Browser aus und zeigt Punkte und Rückmeldung; die Lehrkraft trägt sie mit „Bewertung überschreiben“ ein.
-    const nachbewertung = !erstellen && !pruefen && !mitFeedback && !!(global.LogoPruef && global.LogoPruef.bericht) && (aufgabe.anforderungen || []).length > 0;
+    const nachbewertung = !erstellen && !mitFeedback && !!(global.LogoPruef && global.LogoPruef.bericht) && (aufgabe.anforderungen || []).length > 0;
     const kannPruefen = () => mitFeedback || (nachbewertung && lesen);
-    const mitMuster = !erstellen && !pruefen && anzeige.musterloesung === true;
-    const mitExport = !erstellen && !pruefen && anzeige.export === true;
-    const mitZwischenablage = !erstellen && !pruefen && anzeige.zwischenablage === true;
-    // Lesemodus; editor.sperre() schaltet später dorthin um. Im Modus „Bewertung prüfen“ gilt er je Seite (Probelösungen
-    // und Musterlösung sind gesperrt, eigene Lösungen nicht).
-    let lesen = pruefen || (!erstellen && optionen.nurLesen === true);
-    if (pruefen) {
-      const fehlt = ['LogoPruef', 'LogoBewertungPruefen'].filter((n) => !global[n]).concat(global.LogoPruef && !global.LogoPruef.probeSucher ? ['LogoPruef.probeSucher (kern/logo-probe.js)'] : []);
-      if (fehlt.length) throw new Error(`LogoEditor: Für den Modus „Bewertung prüfen“ fehlt ${fehlt.join(', ')}.`);
-      if (!aufgabe.musterloesung || !(aufgabe.anforderungen || []).length) throw new Error('LogoEditor: Der Modus „Bewertung prüfen“ braucht eine Aufgabe mit Musterlösung und Anforderungen.');
-    }
+    const mitMuster = !erstellen && anzeige.musterloesung === true;
+    const mitExport = !erstellen && anzeige.export === true;
+    const mitZwischenablage = !erstellen && anzeige.zwischenablage === true;
+    let lesen = !erstellen && optionen.nurLesen === true;   // Lesemodus; editor.sperre() schaltet später dorthin um
     if (!erstellen && mitFeedback && !(global.LogoPruef && global.LogoPruef.bericht)) {
       throw new Error('LogoEditor: Für anzeige.feedback muss LogoPruef (kern/logo-pruef.js) vorher geladen sein.');
     }
@@ -2266,14 +2395,29 @@
 
     // ---------------- Seiten ----------------
     // Die Seiten (eigene Lösung, Musterlösung) verwaltet `Seiten` im Modell. Der Editor hängt jeder Seite
-    // seinen Zustand der Oberfläche an: Zoom, Ausschnitt, ob sie schon gezeigt wurde, ihre Rückmeldung.
-    const satzOptionen = { nurLesen: lesen && !pruefen, leer: pruefen };
+    // seinen Zustand der Oberfläche an: Zoom, Ausschnitt, ob sie schon gezeigt wurde, ihre Rückmeldung. Die Seite
+    // „Ausprobieren“ des Erstellmodus entsteht erst, wenn die Lehrkraft sie zum ersten Mal wählt (findeSeite).
+    const satzOptionen = { nurLesen: lesen };
     if (optionen.stand) satzOptionen.anfaenge = { eigen: optionen.stand, muster: aufgabe.musterloesung };
     const satz = erstellen ? entwurf.seiten : new Seiten(aufgabe, mitMuster, satzOptionen);
     const seiten = satz.liste;
-    if (pruefen) satz.fuegeHinzu('muster', 'Musterlösung', aufgabe.musterloesung, true);
     const eigen = satz.finde('eigen');
-    for (const x of seiten) Object.assign(x, { zoom: 1, scroll: { x: 0, y: 0 }, gezeigt: false, rueckmeldung: null });
+    const oberflaeche = (x) => Object.assign(x, { zoom: 1, scroll: { x: 0, y: 0 }, gezeigt: false, rueckmeldung: null });
+    seiten.forEach(oberflaeche);
+    const mitProbe = erstellen && mitFeedback;
+    const OHNE_ANFORDERUNGEN = 'Prüfen möglich, sobald die KI die Anforderungen ergänzt hat';
+    /** Die Seite mit `id`; die Seite „Ausprobieren“ beginnt beim ersten Mal als Kopie der Ausgangsstellung. */
+    function findeSeite(id) {
+      if (id === 'probe' && mitProbe && !satz.finde('probe')) {
+        oberflaeche(satz.fuegeHinzu('probe', 'Ausprobieren', klon(eigen.modell.schaltung()), new ProbeModell(entwurf)));
+      }
+      return satz.finde(id);
+    }
+    /** Gehört die angezeigte Seite zur Aufgabe (Ausgangsstellung, Musterlösung im Erstellmodus)? */
+    const aufgabenSeite = () => erstellen && seite.id !== 'probe';
+    // Seiten für Lernende: Der Debug-Knopf erscheint erst nach fünfmaligem Betätigen der Statuszeile (debugKnopfSichtbar).
+    let debugFrei = false;
+    let statusDruecke = [];
     let seite = satz.aktuell;
     let modell = seite.modell;
 
@@ -2321,6 +2465,14 @@
       // Erstellmodus: Seitenwahl und Übernehmen
       seiteAusgang: erstellen ? h('button', { type: 'button', class: 'le-knopf le-knopf-seite le-knopf-seite-ausgang', 'aria-pressed': 'true', title: 'Ausgangsstellung bearbeiten: damit beginnen die Schüler', text: 'Ausgangsstellung' }) : null,
       seiteMuster: erstellen ? h('button', { type: 'button', class: 'le-knopf le-knopf-seite le-knopf-seite-muster', 'aria-pressed': 'false', title: 'Musterlösung bearbeiten: so soll die Schaltung am Ende aussehen', text: 'Musterlösung' }) : null,
+      // Ohne Anforderungen bleibt der Knopf erreichbar, damit er sagt, warum es die Seite noch nicht gibt.
+      seiteProbe: erstellen ? h('button', {
+        type: 'button', class: 'le-knopf le-knopf-seite le-knopf-seite-probe', 'aria-pressed': 'false', 'aria-disabled': mitProbe ? 'false' : 'true',
+        title: mitProbe ? 'Eine beliebige Lösung bauen und mit „Lösung prüfen“ sehen, wie sie bewertet wird; gehört nicht zur Aufgabe' : OHNE_ANFORDERUNGEN,
+        text: 'Ausprobieren',
+      }) : null,
+      probeVonAusgang: mitProbe ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Seite mit einer Kopie der Ausgangsstellung neu beginnen (Strg+Z nimmt es zurück)', text: 'Von der Ausgangsstellung beginnen' }) : null,
+      probeVonMuster: mitProbe ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Seite mit einer Kopie der Musterlösung neu beginnen (Strg+Z nimmt es zurück)', text: 'Von der Musterlösung beginnen' }) : null,
       uebernehmeAM: erstellen ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Schaltung der Ausgangsstellung als Musterlösung übernehmen (Kopie)', text: 'Ausgangsstellung in Musterlösung übernehmen' }) : null,
       uebernehmeMA: erstellen ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Schaltung der Musterlösung als Ausgangsstellung übernehmen (Kopie)', text: 'Musterlösung als Ausgangsstellung' }) : null,
       zurueck: h('button', { type: 'button', class: 'le-knopf', text: 'Zurück' }),
@@ -2333,7 +2485,8 @@
     });
     // Menü „Datei“: der Inhalt steht in dateiEintraege(); ohne Einträge ist der Knopf verborgen.
     const dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
-    // Nur in „Bewertung prüfen“ (debugKnopfSichtbar, gesetzt in aktualisiereAnzeige); ganz rechts, kleiner als die Hauptaktionen.
+    // Sichtbar nach debugKnopfSichtbar (gesetzt in aktualisiereAnzeige). Er steht rechts in der Statuszeile: In der
+    // Werkzeugleiste des Erstellmodus ist neben der Seitenwahl kein Platz, und dort unten fällt er nicht auf.
     const debugKnopf = h('button', {
       type: 'button', class: 'le-knopf le-debugknopf', hidden: true, text: 'Debug-Informationen kopieren',
       title: 'Kopiert den ganzen Stand des Werkzeugs (Aufgabe, Schaltung, Bewertung, Simulation) als Text, zum Einfügen in ein Gespräch mit der KI, wenn etwas seltsam läuft',
@@ -2343,16 +2496,16 @@
       dateiKnopf,
       gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.loeschen),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen),
-      erstellen ? h('span', { class: 'le-leistengruppe le-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'le-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteAusgang, knoepfe.seiteMuster) : null,
+      erstellen ? h('span', { class: 'le-leistengruppe le-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'le-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteAusgang, knoepfe.seiteMuster, knoepfe.seiteProbe) : null,
       (knoepfe.pruefen || knoepfe.muster) ? gruppe('Prüfen', knoepfe.pruefen, knoepfe.muster) : null,
       // Erstellmodus ohne Anforderungen: sagen, warum es (noch) kein „Lösung prüfen“ gibt.
       erstellen && !mitFeedback ? h('span', {
         class: 'le-hinweis-pruefen',
         title: 'Bewertet wird gegen Anforderungen, die die KI aus Aufgabentext und Musterlösung ableitet. Erst danach lässt sich hier prüfen.',
-        text: 'Prüfen möglich, sobald die KI die Anforderungen ergänzt hat',
+        text: OHNE_ANFORDERUNGEN,
       }) : null,
       h('span', { class: 'le-abstand' }),
-      schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation, debugKnopf);
+      schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation);
 
     // Band unter der Werkzeugleiste: auf der Musterlösung die deutliche Kennzeichnung samt Zurücksetzen
     const musterText = h('span', { class: 'le-seitenband-text' });
@@ -2361,7 +2514,7 @@
     const erstellBandName = erstellen ? h('strong', { class: 'le-seitenband-name' }) : null;
     const erstellBandText = erstellen ? h('span', { class: 'le-seitenband-text' }) : null;
     const erstellBand = erstellen
-      ? h('div', { class: 'le-seitenband le-erstellband' }, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.uebernehmeAM, knoepfe.uebernehmeMA)
+      ? h('div', { class: 'le-seitenband le-erstellband' }, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.uebernehmeAM, knoepfe.uebernehmeMA, knoepfe.probeVonAusgang, knoepfe.probeVonMuster)
       : null;
     // Erstellmodus: Kopfbereich mit Titel, Aufgabentext und den Schaltern für die Schüler (Neu, Öffnen, Beispiel und Speichern stehen im Menü „Datei“)
     const ek = {};
@@ -2417,46 +2570,6 @@
     // Band ganz oben im Lesemodus (nach der Abgabe, Musterlösung im Feedback)
     const lesenBand = h('div', { class: 'le-seitenband le-lesenband', role: 'status', hidden: !lesen },
       h('strong', { text: optionen.lesenHinweis || 'Abgegeben – nur Ansicht und Simulation' }));
-    // Modus „Bewertung prüfen“: Kopf (Durchblättern, Übersicht, eigene Lösung, Fertig) und Urteil unter der Bewertung.
-    // Das Verhalten steht im Abschnitt „Modus Bewertung prüfen“ weiter unten.
-    const pk = {};
-    if (pruefen) {
-      const fid = (n) => `le-pk-${kennung}-${n}`;
-      const knopf = (klasse, titel, text, ...kinder) => h('button', { type: 'button', class: 'le-knopf ' + klasse, title: titel, text }, ...kinder);
-      pk.zurueck = h('button', { type: 'button', class: 'le-knopf le-pk-pfeil', title: 'Vorherige Lösung (Bild auf oder Alt+←)', 'aria-label': 'Vorherige Lösung', text: '◀' });
-      pk.weiter = h('button', { type: 'button', class: 'le-knopf le-pk-pfeil', title: 'Nächste Lösung (Bild ab oder Alt+→)', 'aria-label': 'Nächste Lösung', text: '▶' });
-      pk.nummer = h('strong', { class: 'le-pk-nummer', role: 'status' });
-      pk.uebersicht = knopf('', 'Alle Lösungen mit ihrem Urteil', 'Übersicht');
-      pk.neu = knopf('', 'Eine eigene Lösung ausprobieren: leer, von der Musterlösung oder von der gezeigten Lösung', 'Eigene Lösung hinzufügen');
-      pk.rest = h('span', { class: 'le-pk-rest', role: 'status' });
-      pk.abbrechen = knopf('', 'Schließt den Editor, ohne der KI Urteile zu geben', 'Abbrechen');
-      pk.fertig = knopf('le-knopf-ok', '', 'Fertig – an die KI geben');
-      pk.titel = h('h2', { class: 'le-pk-titel' });
-      pk.beschreibung = h('input', { class: 'le-feld le-pk-beschreibung', type: 'text', maxlength: '120', autocomplete: 'off', 'aria-label': 'Beschreibung der eigenen Lösung', placeholder: 'Beschreibung der eigenen Lösung' });
-      pk.entfernen = knopf('', 'Entfernt diese eigene Lösung samt Urteil', 'Entfernen');
-      pk.rechnenText = h('span');
-      pk.rechnen = h('div', { class: 'le-pk-rechnen', role: 'status' }, h('progress', { class: 'le-pk-balken', 'aria-hidden': 'true' }), pk.rechnenText);
-      pk.kopf = h('div', { class: 'le-pk-kopf' },
-        h('div', { class: 'le-pk-zeile' }, pk.zurueck, pk.nummer, pk.weiter, pk.uebersicht, pk.neu, h('span', { class: 'le-abstand' }), pk.rest, pk.abbrechen, pk.fertig),
-        h('div', { class: 'le-pk-zeile' }, pk.titel, pk.beschreibung, pk.entfernen),
-        pk.rechnen);
-      pk.passt = h('input', { type: 'radio', name: fid('urteil'), id: fid('passt'), value: 'passt' });
-      pk.abweichung = h('input', { type: 'radio', name: fid('urteil'), id: fid('abweichung'), value: 'abweichung' });
-      pk.soll = h('input', { class: 'le-feld le-urteil-zahl', type: 'number', min: '0', step: '1', id: fid('soll'), 'aria-label': 'Soll-Punkte' });
-      pk.grund = h('input', { class: 'le-feld', type: 'text', maxlength: '200', autocomplete: 'off', id: fid('grund'), placeholder: 'z. B. Das Band darf ohne Mühle nicht zählen' });
-      pk.grundZeile = h('div', { class: 'le-formzeile' }, h('label', { for: fid('grund'), text: 'Warum? (optional)' }), pk.grund);
-      pk.frueher = h('p', { class: 'le-urteil-hinweis' });
-      pk.hinweis = h('p', { class: 'le-urteil-hinweis', role: 'status' });
-      pk.erklaerung = h('p', { class: 'le-urteil-erklaerung' });
-      pk.urteil = h('fieldset', { class: 'le-urteil' },
-        h('legend', { class: 'le-urteil-titel', text: 'Urteil' }),
-        h('label', { class: 'le-radio', for: fid('passt') }, pk.passt, h('span', { text: 'Punkte passen' })),
-        h('div', { class: 'le-urteil-zeile' }, pk.abweichung, h('label', { for: fid('abweichung'), text: 'Sollte' }), pk.soll, h('label', { for: fid('soll'), text: 'Punkte bekommen' })),
-        pk.grundZeile, pk.frueher, pk.hinweis, pk.erklaerung);
-    } else {
-      pk.kopf = null;
-      pk.urteil = null;
-    }
     // Band der Ablaufwiedergabe
     const wdTitel = h('strong', { class: 'le-wd-titel' });
     const wdSchritt = h('span', { class: 'le-wd-schritt' });
@@ -2497,15 +2610,16 @@
     // Rückmeldung rechts: die Fläche wird schmaler, nichts wird überdeckt
     const fbZu = h('button', { type: 'button', class: 'le-fb-zu', title: 'Rückmeldung einklappen', 'aria-label': 'Rückmeldung einklappen', text: '▸' });
     const fbInhalt = h('div', { class: 'le-fb-inhalt' });
-    const feedbackSpalte = (mitFeedback || nachbewertung || pruefen) ? h('div', { class: 'le-feedback', hidden: true },
+    const feedbackSpalte = (mitFeedback || nachbewertung) ? h('div', { class: 'le-feedback', hidden: true },
       h('div', { class: 'le-fb-innen' },
-        h('div', { class: 'le-fb-kopf' }, h('span', { class: 'le-fb-titel', text: pruefen ? 'Bewertung' : 'Rückmeldung' }), fbZu), fbInhalt, pk.urteil)) : null;
+        h('div', { class: 'le-fb-kopf' }, h('span', { class: 'le-fb-titel', text: 'Rückmeldung' }), fbZu), fbInhalt)) : null;
 
     const dateiWahl = mitExport ? h('input', { type: 'file', accept: '.html,.htm,.json,text/html,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     const haupt = h('div', { class: 'le-haupt' }, leisteRahmen, flaeche, feedbackSpalte);
-    const statusZeile = h('div', { class: 'le-status' });
-    const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (pruefen ? ' le-pruefen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : ''), tabindex: '0' },
-      pk.kopf, lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, statusZeile, erstellen ? ek.datei : null, dateiWahl);
+    // Auf Seiten für Lernende fokussierbar, damit der versteckte Debug-Knopf auch mit der Tastatur erscheint; ohne Hinweis.
+    const statusZeile = h('div', { class: 'le-status', tabindex: erstellen ? null : '0' });
+    const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : ''), tabindex: '0' },
+      lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, h('div', { class: 'le-statusleiste' }, statusZeile, debugKnopf), erstellen ? ek.datei : null, dateiWahl);
     container.textContent = '';
     container.appendChild(wurzel);
 
@@ -2606,6 +2720,11 @@
             rot: sig === 1, ein: sigKlasse(b.ein[0] ? signal(b.ein[0]) : null), aus: sigKlasse(sig), gewaehlt,
             markiert: markierte.has(b.id) ? (letzterSchritt ? 'stark' : 'normal') : '',
           }));
+        } else if (b.typ === 'M') {
+          knoten.push(merkerFigur(b, {
+            nummer: b.id, rot: sig === 1, ein: sigKlasse(b.ein[0] ? signal(b.ein[0]) : null), aus: sigKlasse(sig), gewaehlt,
+            markiert: markierte.has(b.id) ? (letzterSchritt ? 'stark' : 'normal') : '',
+          }));
         } else {
           const fig = bausteinFigur(b.typ, {
             nummer: b.id, ein: b.ein.map((q) => sigKlasse(q ? signal(q) : null)), aus: sigKlasse(sig),
@@ -2628,7 +2747,7 @@
       if (kiMarke) {
         modell.bloecke.forEach((b, i) => {
           if (!kiMarke.has(b.id)) return;
-          const k = b.typ === 'I' ? EINGANG : b.typ === 'Q' ? AUSGANG : FORMEN[b.typ];
+          const k = kastenVon(b.typ);
           knoten[i].append(s('rect', { class: 'le-ki-marke', x: -7, y: -7, width: k.w + 14, height: k.h + 14, rx: 5 }));
         });
       }
@@ -2658,8 +2777,11 @@
         if (!aktion.quelle || aktion.bewegt) {
           const ende = aktion.ziel ? aktion.ziel.punkt : { x: aktion.x, y: aktion.y };
           const loescht = aktion.quelle && !aktion.ziel && aktion.leer;
-          teile.push(s('path', { class: 'le-vorschau' + (loescht ? ' le-vorschau-loeschen' : ''), d: pfad(einfacherWeg(start, ende)) }));
-          if (aktion.ziel) teile.push(s('circle', { class: 'le-ziel', cx: ende.x, cy: ende.y, r: 8 }));
+          const verboten = !!(aktion.ziel && aktion.verboten);
+          teile.push(s('path', { class: 'le-vorschau' + (loescht || verboten ? ' le-vorschau-loeschen' : ''), d: pfad(einfacherWeg(start, ende)) }));
+          if (aktion.ziel) teile.push(s('circle', { class: 'le-ziel' + (verboten ? ' le-ziel-verboten' : ''), cx: ende.x, cy: ende.y, r: 8 }));
+          // Am Zielpin, wo die Ursache liegt: was hilft (die beteiligten Bausteine nennt die Statuszeile nach dem Loslassen).
+          if (verboten) teile.push(s('text', { class: 'le-verboten-text', x: ende.x, y: ende.y - 14, 'text-anchor': 'middle', text: 'Rückführung braucht einen Merker oder Ausgang dazwischen' }));
         }
       } else if (aktion && aktion.art === 'rahmen' && aktion.bewegt) {
         teile.push(s('rect', {
@@ -2696,7 +2818,7 @@
       wurzel.classList.toggle('le-lesen', lesen);
       lesenBand.hidden = !lesen;
       dateiKnopf.hidden = !dateiEintraege().length;
-      debugKnopf.hidden = !debugKnopfSichtbar({ erstellen, pruefen, nachbewertung, lesen });
+      debugKnopf.hidden = !debugKnopfSichtbar({ erstellen, freigeschaltet: debugFrei });
       wurzel.classList.toggle('le-simulation', laeuft);
       wurzel.classList.toggle('le-platzieren', !!platzTyp);
       wurzel.classList.toggle('le-seite-muster', istMuster());
@@ -2708,6 +2830,7 @@
       for (const [typ, eintrag] of leistenEintraege) eintrag.classList.toggle('le-aktiv', typ === platzTyp);
       leistenEintraege.get('I').classList.toggle('le-erschoepft', !modell.freierEingang());
       leistenEintraege.get('Q').classList.toggle('le-erschoepft', !modell.freierAusgang());
+      leistenEintraege.get('M').classList.toggle('le-erschoepft', !modell.freierMerker());
 
       // Seitenumschalter und Band der Musterlösung
       if (knoepfe.muster) {
@@ -2723,17 +2846,32 @@
 
       // Erstellmodus: bearbeitete Seite, Übernehmen, Stand und Meldung im Kopfbereich
       if (erstellen) {
-        const muster = istMuster();
-        wurzel.classList.toggle('le-seite-ausgang', !muster);
-        for (const [knopf, an] of [[knoepfe.seiteAusgang, !muster], [knoepfe.seiteMuster, muster]]) {
+        const id = seite.id;
+        const probe = id === 'probe';
+        wurzel.classList.toggle('le-seite-ausgang', id === 'eigen');
+        wurzel.classList.toggle('le-seite-probe', probe);
+        for (const [knopf, an] of [[knoepfe.seiteAusgang, id === 'eigen'], [knoepfe.seiteMuster, id === 'muster'], [knoepfe.seiteProbe, probe]]) {
           knopf.classList.toggle('le-aktiv', an);
           knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
         }
-        erstellBand.classList.toggle('le-erstellband-muster', muster);
-        erstellBandName.textContent = muster ? 'Du bearbeitest: Musterlösung' : 'Du bearbeitest: Ausgangsstellung';
-        erstellBandText.textContent = muster ? 'So soll die Schaltung am Ende aussehen.' : 'Damit beginnen die Schüler (leer oder vorbereitet).';
+        erstellBand.classList.toggle('le-erstellband-muster', id === 'muster');
+        erstellBand.classList.toggle('le-erstellband-probe', probe);
+        erstellBandName.textContent = { eigen: 'Du bearbeitest: Ausgangsstellung', muster: 'Du bearbeitest: Musterlösung', probe: 'Ausprobieren – gehört nicht zur Aufgabe' }[id];
+        erstellBandText.textContent = {
+          eigen: 'Damit beginnen die Schüler (leer oder vorbereitet).',
+          muster: 'So soll die Schaltung am Ende aussehen.',
+          probe: 'Baue eine Lösung wie die Schüler und sieh mit „Lösung prüfen“, wie sie bewertet wird. „Fertig“ gibt sie nicht weiter; nach dem Schließen ist sie weg.',
+        }[id];
+        knoepfe.uebernehmeAM.hidden = probe;
+        knoepfe.uebernehmeMA.hidden = probe;
         knoepfe.uebernehmeAM.disabled = laeuft;
         knoepfe.uebernehmeMA.disabled = laeuft;
+        if (mitProbe) {
+          for (const knopf of [knoepfe.probeVonAusgang, knoepfe.probeVonMuster]) {
+            knopf.hidden = !probe;
+            knopf.disabled = laeuft;
+          }
+        }
         ek.stand.hidden = !veraendert();
         if (ek.fertig) ek.fertig.disabled = anKiLaeuft;
         ek.meldung.textContent = kopfMeldung;
@@ -2763,17 +2901,11 @@
         text = 'Mit „Zurück“ und „Weiter“ durch den Ablauf gehen. Rote Rahmen und Leitungen haben Signal 1; die gelb-orange markierten Ein- und Ausgänge kommen in der Anforderung vor.';
       } else if (laeuft) {
         text = 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter anklicken. Rote Rahmen und Leitungen haben Signal 1.';
-      } else if (pruefen && lesen) {
-        text = seite.id === 'muster'
-          ? 'Die Musterlösung zum Vergleich: nur Ansicht und Simulation. Mit ▶ (oder Bild ab) geht es zur ersten Lösung.'
-          : 'Probelösung: nur Ansicht und Simulation. Rechts steht, wie sie bewertet wird; darunter das Urteil. Ein Klick auf eine verletzte Anforderung zeigt den Ablauf.';
-      } else if (pruefen && !platzTyp) {
-        text = 'Eigene Lösung: Bausteine aus der Leiste auf die Fläche ziehen und verbinden. Die Bewertung rechts folgt jeder Änderung; Strg+Z macht rückgängig.';
       } else if (lesen) {
         text = 'Nur Ansicht: Die Schaltung lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert die Schaltung aus.';
       } else if (platzTyp) {
         text = `${TYPNAMEN[platzTyp]} platzieren: auf die Arbeitsfläche klicken (Esc bricht ab).`;
-      } else if (erstellen) {
+      } else if (aufgabenSeite()) {
         text = 'Bausteine, Ein- und Ausgänge aus der Leiste auf die Fläche ziehen. Ein- und Ausgänge festlegen: Doppelklick (oder Rechtsklick → Eigenschaften) für Nummer, Name, Beschreibung und Schaltverhalten. '
           + 'Verbinden: vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt. Doppelklick auf einen Pin negiert ihn. Entf löscht die Auswahl, Strg+Z macht rückgängig.';
       } else {
@@ -2783,7 +2915,6 @@
           + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, Entf löscht, Strg+Mausrad zoomt.';
       }
       statusZeile.textContent = text;
-      if (pruefen) aktualisiereKopf();
     }
 
     // ---------------- Änderungen melden ----------------
@@ -2809,7 +2940,6 @@
       }
       if (erstellen) { kopfMeldung = ''; kopfFehler = false; }
       zeichne();
-      if (pruefen) nachAenderung();
       zeichneRueckmeldung();
       if (typeof optionen.beiAenderung === 'function') {
         try { optionen.beiAenderung(editor, seite.id); } catch (fehler) { console.error('LogoEditor: beiAenderung', fehler); }
@@ -2936,7 +3066,7 @@
           waehleKnoten([knotenId]);
           const typ = modell.knoten(knotenId).typ;
           eintraege = [['Hilfe', () => zeigeHilfe(typ)], ['Löschen', loescheAuswahl]];
-          if (typ === 'I' || typ === 'Q') eintraege.unshift(['Eigenschaften', () => oeffneEigenschaften(knotenId)]);
+          if (typ === 'I' || typ === 'Q' || typ === 'M') eintraege.unshift(['Eigenschaften', () => oeffneEigenschaften(knotenId)]);
         }
       } else {
         const ziel = e.target.closest ? e.target.closest('[data-art="leitung"]') : null;
@@ -2995,17 +3125,19 @@
 
     /**
      * Eigenschaften eines Eingangs oder Ausgangs: Nummer (zur Wahl stehen die eigene und die freien), Name,
-     * Beschreibung und (Eingang) Schaltverhalten. Im Erstellmodus gehören sie zur Nummer und sind für die Aufgabe
+     * Beschreibung und (Eingang) Schaltverhalten. Ein Merker hat nur die Nummer. Im Erstellmodus gehören sie zur Nummer und sind für die Aufgabe
      * verbindlich (beide Seiten teilen sie). Bei Lernenden gehören sie zum Teil: Es behält sie bei einer neuen Nummer,
      * und sie wirken nur in der eigenen Ansicht und Simulation, nicht in der Bewertung.
      */
     function oeffneEigenschaften(id) {
       const b = modell.knoten(id);
-      if (!b || (b.typ !== 'I' && b.typ !== 'Q')) return;
+      if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M')) return;
       const istEingang = b.typ === 'I';
+      // Ein Merker hat nur die Nummer: dieselbe Auswahl wie bei Ein- und Ausgängen, ohne Name und Beschreibung.
+      const istMerker = b.typ === 'M';
       const feld = (name) => `le-f-${kennung}-${name}`;
       // Im Erstellmodus zeigt die Auswahl zur Nummer auch den Namen („I1 · S1“).
-      const nummerText = (n) => { const e = erstellen && modell.einstellung(n); return e && e.name ? `${n} · ${e.name}` : n; };
+      const nummerText = (n) => { const e = aufgabenSeite() && !istMerker && modell.einstellung(n); return e && e.name ? `${n} · ${e.name}` : n; };
       const wahlNummer = h('select', { class: 'le-feld', id: feld('nummer') }, ...modell.freieNummern(id).map((n) => h('option', { value: n, text: nummerText(n) })));
       wahlNummer.value = modell.nummerVon(id);
       const feldName = h('input', {
@@ -3027,8 +3159,9 @@
       // zeigt das Fenster deren Werte, doch eine Nummer ohne Definition behält die eingetragenen (Umnummerieren).
       // Bei Lernenden behält das Teil seine Einstellungen, auch wenn die Nummer wechselt.
       const fuelle = (zwingend) => {
+        if (istMerker) return;
         const nr = wahlNummer.value;
-        if (!zwingend && (!erstellen || !entwurf.istDefiniert(nr))) return;
+        if (!zwingend && (!aufgabenSeite() || !entwurf.istDefiniert(nr))) return;
         const e = modell.einstellung(nr);
         feldName.value = e.name;
         feldText.value = e.text;
@@ -3039,7 +3172,7 @@
       const angabe = h('p', { class: 'le-form-hinweis' });
       // Bei Lernenden: ob und was die Aufgabe zu der gewählten Nummer sagt (die Bewertung richtet sich danach).
       function zeigeAngabe() {
-        if (erstellen) return;
+        if (aufgabenSeite() || istMerker) return;
         const nr = wahlNummer.value;
         if (!modell.daten.has(nr)) {
           angabe.textContent = istEingang
@@ -3055,30 +3188,33 @@
       const zeile = (beschriftung, element, name) => h('div', { class: 'le-formzeile' }, h('label', { for: feld(name), text: beschriftung }), element);
       const abbrechen = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
       abbrechen.addEventListener('click', schliesseDialog);
-      const hinweis = erstellen
+      const hinweis = istMerker
+        ? 'Jede Merkernummer liegt nur einmal auf der Fläche. Ein Merker gibt sein Signal weiter; eine Rückführung braucht einen Merker oder Ausgang dazwischen.'
+        : aufgabenSeite()
         ? 'Diese Angaben sind für die Aufgabe verbindlich und gelten für alle Teile mit dieser Nummer, auf beiden Seiten. Strg+Z nimmt sie nicht zurück; eine geänderte Nummer schon.'
         : 'Jede Nummer liegt nur einmal auf der Fläche. Wählst du eine andere Nummer, behält das Teil seine Einstellungen.';
       const form = h('form', { class: 'le-form' },
-        zeile(istEingang ? 'Eingangsnummer' : 'Ausgangsnummer', wahlNummer, 'nummer'),
-        zeile(erstellen ? 'Name / Gerät' : 'Name', feldName, 'name'),
-        zeile('Beschreibung', feldText, 'text'),
+        zeile(istEingang ? 'Eingangsnummer' : istMerker ? 'Merkernummer' : 'Ausgangsnummer', wahlNummer, 'nummer'),
+        istMerker ? null : zeile(aufgabenSeite() ? 'Name / Gerät' : 'Name', feldName, 'name'),
+        istMerker ? null : zeile('Beschreibung', feldText, 'text'),
         wahlArt,
-        erstellen ? null : angabe,
+        aufgabenSeite() || istMerker ? null : angabe,
         h('p', { class: 'le-form-hinweis', text: hinweis }),
         h('div', { class: 'le-form-knoepfe' }, h('button', { type: 'submit', class: 'le-knopf le-knopf-ok', text: 'OK' }), abbrechen));
       form.addEventListener('submit', (ev) => {
         ev.preventDefault();
         const vorher = modell.merke();
-        const neu = modell.aendereEigenschaften(id, {
+        const neu = modell.aendereEigenschaften(id, istMerker ? { nummer: wahlNummer.value } : {
           nummer: wahlNummer.value, name: feldName.value.trim(), text: feldText.value.trim(), art: wahlArt ? artWert() : undefined,
         });
         schliesseDialog();
         if (neu === null) return;
         waehleKnoten([neu]);
         // Im Erstellmodus stehen Name und Schaltverhalten nicht in der Seite: Auch ohne neue Momentaufnahme hat sich etwas geändert.
-        if (erstellen || vorher !== modell.merke()) geaendert(); else zeichne();
+        if (aufgabenSeite() || vorher !== modell.merke()) geaendert(); else zeichne();
       });
-      oeffneDialog(istEingang ? 'Eigenschaften – Eingang' : 'Eigenschaften – Ausgang', form, false);
+      oeffneDialog(istEingang ? 'Eigenschaften – Eingang' : istMerker ? 'Eigenschaften – Merker' : 'Eigenschaften – Ausgang', form, false);
+      if (istMerker) { wahlNummer.focus({ preventScroll: true }); return; }
       feldName.focus({ preventScroll: true });
       feldName.select();
     }
@@ -3150,8 +3286,12 @@
       fbZu.title = rueckmeldungZu ? 'Rückmeldung ausklappen' : 'Rückmeldung einklappen';
       fbZu.setAttribute('aria-label', fbZu.title);
       const b = rm.bericht;
+      const probe = seite.id === 'probe';
       const teile = [];
-      if (!b) { fbInhalt.replaceChildren(h('div', { class: 'le-fb-veraltet', role: 'status', text: 'Wird bewertet …' })); return; }
+      if (probe && entwurf.anzeige.feedback !== true) {
+        teile.push(h('div', { class: 'le-fb-probe-hinweis', text: 'Schüler sehen diese Rückmeldung nicht: „Lösung prüfen“ ist für sie nicht freigegeben.' }));
+      }
+      if (!b) { fbInhalt.replaceChildren(...teile, h('div', { class: 'le-fb-veraltet', role: 'status', text: 'Wird bewertet …' })); return; }
       if (rm.veraltet) teile.push(h('div', { class: 'le-fb-veraltet', role: 'status', text: rm.rechnet ? 'Wird bewertet …' : 'Lösung geändert – neu prüfen' }));
       if (!b.gueltig) {
         teile.push(h('div', { class: 'le-fb-fehler', text: 'Die Lösung kann nicht geprüft werden: ' + b.fehler.join(' ') }));
@@ -3194,6 +3334,8 @@
           liste.append(h('li', { 'data-k': k }, zeile));
         });
         teile.push(liste);
+        // Nur für die Lehrkraft: warum eine Lösung mit einem einzigen Fehler so wenige Punkte haben kann (ADR 0009).
+        if (probe && an.korrektur) teile.push(h('p', { class: 'le-fb-probe-erklaerung', text: 'Diese Lösung hat genau einen Fehler. Die Punkte zeigen, was die Schaltung damit noch leistet, nicht wie nah sie an der Musterlösung ist. Mehr Punkte kann die Bewertung dafür nicht geben. In einer Prüfung siehst du den Fehler beim Nachbewerten und kannst Teilpunkte selbst eintragen.' }));
       }
       fbInhalt.replaceChildren(...teile);
     }
@@ -3241,7 +3383,7 @@
 
     // ---------------- Seiten wechseln ----------------
     function wechsleSeite(id) {
-      const neu = satz.finde(id);
+      const neu = findeSeite(id);
       if (!neu) throw new Error(`Unbekannte Seite „${id}“ (${seiten.map((x) => x.id).join(', ')}).`);
       if (neu === seite) return;
       schliesseMenue();
@@ -3252,21 +3394,37 @@
       satz.wechsle(id);
       seite = satz.aktuell;
       modell = seite.modell;
-      if (pruefen) lesen = modell.nurLesen;
       auswahl = null; platzTyp = null; aktion = null; meldung = '';
       zoom = seite.zoom;
       zeichne();
       flaeche.scrollLeft = seite.scroll.x; flaeche.scrollTop = seite.scroll.y;
       if (!seite.gezeigt) { seite.gezeigt = true; einpassen(true); }
       zeichneRueckmeldung();
-      if (pruefen) nachSeitenwechsel();
+    }
+
+    /** Lädt die Schaltung der Seite `von` auf die Seite „Ausprobieren“: ohne Rückfrage, denn dort ist nichts, was zur Aufgabe gehört. */
+    function probeVon(von) {
+      if (sim) return;
+      satz.uebernimm(von, 'probe');
+      auswahl = null;
+      geaendert();
+      einpassen(true);
+      zeigeMeldung(`Die ${SEITENNAME[von]} ist geladen. Strg+Z nimmt es zurück.`);
     }
 
     if (erstellen) {
       knoepfe.seiteAusgang.addEventListener('click', () => wechsleSeite('eigen'));
       knoepfe.seiteMuster.addEventListener('click', () => wechsleSeite('muster'));
+      knoepfe.seiteProbe.addEventListener('click', () => {
+        if (mitProbe) wechsleSeite('probe');
+        else zeigeMeldung(OHNE_ANFORDERUNGEN);
+      });
       knoepfe.uebernehmeAM.addEventListener('click', () => uebernehmen('eigen', 'muster'));
       knoepfe.uebernehmeMA.addEventListener('click', () => uebernehmen('muster', 'eigen'));
+      if (mitProbe) {
+        knoepfe.probeVonAusgang.addEventListener('click', () => probeVon('eigen'));
+        knoepfe.probeVonMuster.addEventListener('click', () => probeVon('muster'));
+      }
     }
     if (knoepfe.muster) {
       knoepfe.muster.addEventListener('click', () => wechsleSeite(istMuster() ? 'eigen' : 'muster'));
@@ -3456,16 +3614,18 @@
 
     /** Verlässt der Benutzer die Seite mit Ungespeichertem, warnt der Browser. */
     function vorVerlassen(e) {
-      if (!(erstellen ? veraendert() : ungesichertePruefung())) return undefined;
+      if (!veraendert()) return undefined;
       e.preventDefault();
       e.returnValue = '';
       return '';
     }
 
+    // Eine Prüfung, die erst nach dem Abbau fertig wird, zeichnet nichts mehr.
+    let abgebaut = false;
     /** Baut den Editor ab (Warnung beim Verlassen, offene Fenster); nötig, bevor ein neuer startet. */
     function beende() {
       global.clearTimeout(kiMarkenTimer);
-      if (erstellen || pruefen) global.removeEventListener('beforeunload', vorVerlassen);
+      if (erstellen) global.removeEventListener('beforeunload', vorVerlassen);
       abgebaut = true;
       schliesseMenue();
       schliesseDialog();
@@ -3511,8 +3671,15 @@
       if (sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
       const r = standLesen(text, aufgabe);
       if (r.fehler) { zeigeMeldung(r.fehler, true); return { ok: false, meldung: r.fehler }; }
+      const wer = name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '');
+      const abgelehnt = eigen.modell.ladeFehler(r.schaltung);
+      if (abgelehnt) {
+        const f = wer + ' wurde nicht geladen: ' + abgelehnt;
+        zeigeMeldung(f, true);
+        return { ok: false, meldung: f };
+      }
       editor.lade(r.schaltung);
-      const m = (name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '')) + ' ist geladen. Strg+Z macht es rückgängig.';
+      const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
       zeigeMeldung(m, false);
       return { ok: true, meldung: m };
     }
@@ -3688,6 +3855,7 @@
         entwurf.anzeige[feldName] = element.checked;
         kopfMeldung = ''; kopfFehler = false;
         aktualisiereAnzeige();
+        zeichneRueckmeldung();   // die Zeile „Schüler sehen diese Rückmeldung nicht“ der Seite „Ausprobieren“
       });
       schalter('feedback', ek.feedback);
       schalter('musterloesung', ek.muster);
@@ -3768,6 +3936,7 @@
       let grund = '';
       if (typ === 'I' && !modell.freierEingang()) grund = 'Alle Eingänge I1–I8 liegen schon auf der Fläche.';
       if (typ === 'Q' && !modell.freierAusgang()) grund = 'Alle Ausgänge Q1–Q4 liegen schon auf der Fläche.';
+      if (typ === 'M' && !modell.freierMerker()) grund = 'Alle Merker M1–M7 liegen schon auf der Fläche.';
       if (grund) { meldung = grund; meldungFehler = false; platzTyp = null; aktualisiereAnzeige(); }
       return !grund;
     }
@@ -3885,7 +4054,7 @@
         const k = modell.knoten(id);
         letzterKnotenKlick = { id, zeit: e.timeStamp, cx: e.clientX, cy: e.clientY };
         if (l && l.id === id && e.timeStamp - l.zeit <= DOPPELKLICK_MS && Math.hypot(e.clientX - l.cx, e.clientY - l.cy) <= 8
-          && k && (k.typ === 'I' || k.typ === 'Q')) {
+          && k && (k.typ === 'I' || k.typ === 'Q' || k.typ === 'M')) {
           letzterKnotenKlick = null;
           waehleKnoten([id]);
           zeichne();
@@ -3936,6 +4105,7 @@
         // Ein aufgenommenes Leitungsende kann nur an einem Eingang abgelegt werden; sonst verbinden Ausgang und Eingang.
         const zielArt = aktion.quelle ? 'ein' : aktion.von.art === 'aus' ? 'ein' : 'aus';
         aktion.ziel = modell.pinBei(p.x, p.y, PIN_TREFFER / zoom, zielArt);
+        aktion.verboten = verbotenFuer(aktion);
         aktion.leer = !modell.pinBei(p.x, p.y, PIN_TREFFER / zoom) && !modell.knotenBei(p.x, p.y);
         // Wer vom Pin weggezogen hat, hat nicht geklickt: Dieser Druck darf nicht
         // der erste Klick eines Doppelklicks sein, sonst negieren zwei schnelle
@@ -3943,6 +4113,29 @@
         if (neuBewegt) letzterPinKlick = null;
         if (neuBewegt && !aktion.bewegt) { aktion.bewegt = true; zeichne(); } else zeichneVorschau();
       }
+    }
+
+    /**
+     * Würde das Loslassen über dem Zielpin eine Schleife ohne Merker oder Ausgang schließen? Dann die Bausteine der
+     * Schleife (die Vorschau zeigt es schon während des Ziehens, das Loslassen verbindet nicht), sonst null. Gerechnet
+     * wird nur, wenn sich der Zielpin ändert.
+     */
+    function verbotenFuer(a) {
+      if (!a.ziel) return null;
+      const schluessel = `${a.ziel.id}.${a.ziel.pin}`;
+      if (a.verbotenSchluessel === schluessel) return a.verboten;
+      a.verbotenSchluessel = schluessel;
+      if (a.quelle) return modell.schleifeOhneMerker(a.quelle, { ziel: a.ziel.id, pin: a.ziel.pin }, a.ursprung);
+      const quelle = a.von.art === 'aus' ? a.von.id : a.ziel.id;
+      const ziel = a.von.art === 'aus' ? a.ziel : a.von;
+      return modell.schleifeOhneMerker(quelle, { ziel: ziel.id, pin: ziel.pin });
+    }
+
+    /** Meldung in der Statuszeile, wenn eine Leitung abgelehnt wurde, weil sie eine Schleife ohne Merker schlösse. */
+    function meldeVerboteneSchleife(ids) {
+      meldung = 'Nicht verbunden: ' + LogoSim.rueckfuehrungText(ids);
+      meldungFehler = true;
+      aktualisiereAnzeige();
     }
 
     /** Ende einer Mausaktion; bei `abbruch` wird nichts Neues angelegt. */
@@ -3969,6 +4162,7 @@
           else if (a.leer) neu = modell.trenne(a.ursprung.ziel, a.ursprung.pin);
         }
         if (neu) geaendert(); else zeichne();
+        if (!neu && !abbruch && a.bewegt && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
       } else {
         let neu = false;
         if (!abbruch && a.ziel) {
@@ -3977,6 +4171,7 @@
           neu = modell.verbinde(quelle, ziel.id, ziel.pin);
         }
         if (neu) geaendert(); else zeichneVorschau();
+        if (!neu && !abbruch && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
       }
     }
 
@@ -4063,12 +4258,6 @@
         }
         // Ohne eigenes Speichern hielte sonst der Browser „Seite speichern“ bereit: eine Moodle-Seite statt der Lösung.
         if (kuerzel === 'Strg+S') { e.preventDefault(); return; }
-      }
-      // Modus „Bewertung prüfen“: Bild auf/ab und Alt+←/→ blättern durch die Lösungen, auch aus den Feldern des Urteils heraus.
-      if (pruefen && !dialog && !menue && !e.defaultPrevented && !e.ctrlKey && !e.metaKey) {
-        const rueck = e.key === 'PageUp' || (e.altKey && e.key === 'ArrowLeft');
-        const vor = e.key === 'PageDown' || (e.altKey && e.key === 'ArrowRight');
-        if (rueck || vor) { e.preventDefault(); blaettere(vor ? 1 : -1); return; }
       }
       if (dialog || menue || sim || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
@@ -4221,393 +4410,6 @@
       if (kannPruefen()) pruefeLoesung();
     }
 
-    // ---------------- Modus Bewertung prüfen ----------------
-    // Die Lösungen (Aufbau und Regeln: editor/bewertung-pruefen.js) sind die gespeicherten Gegenproben mit Soll-Punkten,
-    // die Probelösungen des Plugins (kern/logo-probe.js, in Stücken berechnet, damit der Editor bedienbar bleibt) und die
-    // eigenen der Lehrkraft. Jede hat eine Seite (`satz`) mit eigenem Modell: Probelösungen sind gesperrt, eigene frei.
-    // Bis die Probelösungen da sind, zeigt der Editor die Musterlösung zum Vergleich.
-    const BP = global.LogoBewertungPruefen;
-    let loesungen = [];          // in Anzeigereihenfolge: Probelösungen, dann eigene
-    let probenFertig = !pruefen;
-    let probeFehler = '';
-    let abgebaut = false;
-    let fertigGemeldet = false;
-    let eigeneZaehler = 0;
-    let rechenStart = 0;
-    const datenKern = pruefen ? global.LogoPruef.aufgabeDaten(aufgabe) : null;
-    const musterSeite = pruefen ? satz.finde('muster') : null;
-
-    const loesungVon = (s) => loesungen.find((l) => l.id === s.id) || null;
-    const aktuelleLoesung = () => (pruefen ? loesungVon(seite) : null);
-    const loesungsName = (l) => {
-      const art = loesungen.filter((x) => x.art === l.art);
-      return `${l.art === 'probe' ? 'Probelösung' : 'Eigene Lösung'} ${art.indexOf(l) + 1} von ${art.length}`;
-    };
-    const hatArbeit = () => loesungen.some((l) => l.urteil || (l.art === 'eigen' && l.bearbeitet));
-    function ungesichertePruefung() { return pruefen && !fertigGemeldet && hatArbeit(); }
-
-    /** Legt die Seite zur Lösung an und merkt sie sich. */
-    function neueSeiteFuer(l) {
-      const s = satz.fuegeHinzu(l.id, l.beschreibung, l.schaltung, l.art === 'probe');
-      Object.assign(s, { zoom: 1, scroll: { x: 0, y: 0 }, gezeigt: false, rueckmeldung: null });
-      l.seite = s;
-    }
-
-    /**
-     * Bewertet die Seite wie eine Abgabe (nach Verhalten, mit Suche nach dem Einzelfehler), in Stücken: Bei einer großen Aufgabe dauert die Suche
-     * Sekunden, und der Editor soll bedienbar bleiben. Die Rückmeldung rechts zeigt bis dahin die alte Bewertung als
-     * veraltet oder „Wird bewertet …“.
-     */
-    function bewerteSeite(s) {
-      const schluessel = s.modell.pruefSchluessel();
-      const alt = s.rueckmeldung;
-      if (alt && alt.schluessel === schluessel) return;
-      const meins = (s.lauf = (s.lauf || 0) + 1);
-      s.rueckmeldung = { bericht: alt ? alt.bericht : null, schluessel, veraltet: !!alt, rechnet: true, aktiv: null, markiert: [] };
-      const fertig = (hinweis) => {
-        if (s.lauf !== meins || abgebaut) return;
-        let bericht;
-        try {
-          bericht = global.LogoPruef.bericht(aufgabe, s.modell.schaltung(), datenKern, hinweis, true);
-        } catch (fehler) {
-          bericht = { gueltig: false, fehler: [fehler.message], ergebnisse: [], punkte: 0, hoechstpunkte: 0 };
-        }
-        s.rueckmeldung = { bericht, schluessel, veraltet: false, rechnet: false, aktiv: null, markiert: [] };
-        bewertungFertig(s);
-      };
-      const netz = LogoSim.uebersetze(aufgabe, s.modell.schaltung(), true);
-      if (netz.fehler.length) { fertig(undefined); return; }
-      const such = global.LogoPruef.sucher(datenKern, LogoSim.antwortAusNetz(netz));
-      const takt = (ms) => {
-        if (s.lauf !== meins || abgebaut) return;
-        let ok;
-        try { ok = such.weiter(ms); } catch (fehler) { fertig(undefined); return; }
-        if (ok) fertig(such.hinweis());
-        else global.setTimeout(() => takt(25), 0);
-      };
-      takt(100);
-    }
-
-    /** Die Bewertung der Seite ist da: Punkte der Lösung nachtragen, gespeichertes Urteil prüfen, anzeigen. */
-    function bewertungFertig(s) {
-      const b = s.rueckmeldung.bericht;
-      const l = loesungVon(s);
-      if (l) {
-        l.punkte = b.gueltig ? b.punkte : null;
-        l.hoechst = b.hoechstpunkte;
-        l.angerechnet = BP.angerechnetAus(b);
-        l.korrektur = BP.korrekturAus(b);
-        l.bewertetSchluessel = s.rueckmeldung.schluessel;
-        BP.urteilNachBewertung(l);
-      }
-      if (s === seite) { zeichne(); zeichneRueckmeldung(); zeichneUrteil(); }
-      aktualisiereAnzeige();
-      meldeFortschritt();
-      bewerteWartende();
-    }
-
-    /** Im Hintergrund die Seiten bewerten, die noch keine aktuelle Bewertung haben, eine nach der anderen. */
-    function bewerteWartende() {
-      if (abgebaut || [musterSeite].concat(loesungen.map((l) => l.seite)).some((s) => s.rueckmeldung && s.rueckmeldung.rechnet)) return;
-      const wartet = loesungen.find((l) => !l.seite.rueckmeldung || l.seite.rueckmeldung.schluessel !== l.seite.modell.pruefSchluessel());
-      if (wartet) bewerteSeite(wartet.seite);
-    }
-
-    /** Nach jeder Änderung an einer eigenen Lösung: Das Urteil galt für die frühere Bewertung, jetzt wird neu bewertet. */
-    function nachAenderung() {
-      const l = aktuelleLoesung();
-      if (!l || l.art !== 'eigen') return;
-      l.bearbeitet = true;
-      const schluessel = seite.modell.pruefSchluessel();
-      if (l.bewertetSchluessel !== schluessel) {
-        const hatteUrteil = !!l.urteil;
-        Object.assign(l, { urteil: null, punkte: null, angerechnet: null, korrektur: null, gespeichert: null, frueher: null, bewertetSchluessel: null });
-        if (hatteUrteil) zeigeMeldung('Die Lösung wurde geändert: Das Urteil gilt nicht mehr, die Bewertung läuft neu.', false);
-        bewerteSeite(seite);
-        meldeFortschritt();
-      }
-      zeichneUrteil();
-    }
-
-    function nachSeitenwechsel() {
-      bewerteSeite(seite);
-      zeichneUrteil();
-      aktualisiereAnzeige();
-      zeichneRueckmeldung();
-    }
-
-    // ---- Kopf, Fortschritt, Fertig ----
-    /** Warum „Fertig“ noch nicht geht, und wohin der Knopf dann führt (die erste Lösung ohne Urteil). */
-    function fertigHindernis() {
-      if (probeFehler) return { grund: `Die Probelösungen ließen sich nicht berechnen: ${probeFehler}`, ziel: null };
-      if (!probenFertig) return { grund: 'Die Probelösungen werden noch berechnet.', ziel: null };
-      const ohne = BP.offene(loesungen);
-      if (!ohne.length) return null;
-      return { grund: `Noch ${ohne.length} ${ohne.length === 1 ? 'Lösung' : 'Lösungen'} ohne Urteil`, ziel: ohne[0] };
-    }
-
-    function aktualisiereKopf() {
-      const l = aktuelleLoesung();
-      const i = loesungen.indexOf(l);
-      pk.nummer.textContent = l ? `${loesungsName(l)}` : 'Musterlösung zum Vergleich';
-      pk.zurueck.disabled = !l || i === 0;
-      pk.weiter.disabled = l ? i === loesungen.length - 1 : !loesungen.length;
-      const eigene = !!l && l.art === 'eigen';
-      pk.titel.hidden = eigene;
-      pk.titel.textContent = l ? l.beschreibung : 'Die Musterlösung: so soll die Schaltung am Ende aussehen';
-      pk.beschreibung.hidden = !eigene;
-      if (eigene && global.document.activeElement !== pk.beschreibung) pk.beschreibung.value = l.beschreibung;
-      pk.entfernen.hidden = !eigene;
-      pk.rechnen.hidden = probenFertig || !!probeFehler;
-      pk.rechnenText.textContent = `Die Probelösungen werden berechnet … (${Math.round((Date.now() - rechenStart) / 1000)} s). Du kannst schon eine eigene Lösung hinzufügen.`;
-      const hindernis = fertigHindernis();
-      pk.rest.textContent = hindernis ? hindernis.grund : (loesungen.length ? 'Alle Lösungen haben ein Urteil' : 'Es gibt keine Probelösungen');
-      pk.rest.classList.toggle('le-pk-rest-offen', !!hindernis);
-      pk.fertig.setAttribute('aria-disabled', hindernis ? 'true' : 'false');
-      pk.fertig.classList.toggle('le-pk-gesperrt', !!hindernis);
-      pk.fertig.disabled = anKiLaeuft;
-      pk.fertig.title = hindernis
-        ? `${hindernis.grund}${hindernis.ziel ? ': Ein Klick führt zur ersten' : ''}`
-        : 'Gibt alle Urteile an die KI und beendet den Editor';
-      lesenBand.firstChild.textContent = seite.id === 'muster' ? 'Musterlösung – nur Ansicht und Simulation' : 'Probelösung – nur Ansicht und Simulation; ändern lässt sich nur eine eigene Lösung';
-      wurzel.classList.toggle('le-pk-eigen', eigene);
-    }
-
-    /** Meldet dem Plugin, wie weit die Lehrkraft ist (Standnummer zählt jede Änderung); die Seite fragt es selbst ab. */
-    function meldeFortschritt() {
-      if (typeof optionen.beiFortschritt !== 'function') return;
-      const offen = BP.offene(loesungen).length;
-      try { optionen.beiFortschritt({ gesamt: loesungen.length, offen, berechnet: probenFertig }); } catch (fehler) { console.error('LogoEditor: beiFortschritt', fehler); }
-    }
-
-    // ---- Urteil ----
-    function zeichneUrteil(ausEingabe) {
-      const l = aktuelleLoesung();
-      pk.urteil.hidden = !l;
-      if (!l) return;
-      const rm = seite.rueckmeldung;
-      const rechnet = !rm || rm.rechnet;
-      const bereit = l.punkte !== null && !rechnet;
-      const u = l.urteil;
-      for (const feld of [pk.passt, pk.abweichung, pk.soll, pk.grund]) feld.disabled = !bereit;
-      pk.passt.checked = !!u && u.art === 'passt';
-      pk.abweichung.checked = !!u && u.art === 'abweichung';
-      pk.soll.max = String(l.hoechst === null ? '' : l.hoechst);
-      if (!ausEingabe) {
-        pk.soll.value = u && u.art === 'abweichung' && u.soll !== null ? String(u.soll) : '';
-        pk.grund.value = u && u.art === 'abweichung' ? u.grund || '' : '';
-      }
-      pk.grundZeile.hidden = !(u && u.art === 'abweichung');
-      pk.frueher.textContent = l.frueher || '';
-      pk.frueher.hidden = !l.frueher;
-      let hinweis = '';
-      if (rechnet) hinweis = 'Die Bewertung läuft noch; dann lässt sich ein Urteil geben.';
-      else if (l.punkte === null) hinweis = 'Diese Lösung lässt sich nicht bewerten (siehe oben). Ändere sie oder entferne sie; ohne Bewertung gibt es kein Urteil.';
-      else if (!u) hinweis = `Die Lösung bekommt ${BP.punkteWort(l.punkte)} von ${l.hoechst}. Passt das?`;
-      else if (u.art === 'abweichung' && !Number.isInteger(u.soll)) hinweis = 'Wie viele Punkte sollte die Lösung bekommen?';
-      else if (u.art === 'abweichung' && u.soll === l.punkte) hinweis = 'So viele Punkte bekommt die Lösung schon: Dann passen sie.';
-      else if (u.art === 'abweichung' && (u.soll < 0 || u.soll > l.hoechst)) hinweis = `Zwischen 0 und ${l.hoechst} Punkten.`;
-      pk.hinweis.textContent = hinweis;
-      // Unter den Feldern, damit nichts verspringt, wenn der Text nach der Bewertung erscheint.
-      pk.erklaerung.textContent = rechnet ? '' : BP.erklaerung(l);
-    }
-
-    function setzeUrteil(u, ausEingabe) {
-      const l = aktuelleLoesung();
-      if (!l || l.punkte === null) return;
-      l.urteil = u;
-      l.frueher = null;
-      zeichneUrteil(ausEingabe);
-      aktualisiereAnzeige();
-      meldeFortschritt();
-    }
-
-    const leseSoll = () => (pk.soll.value.trim() === '' ? null : Number(pk.soll.value));
-    const abweichung = () => ({ art: 'abweichung', soll: leseSoll(), grund: pk.grund.value });
-    if (pruefen) {
-      pk.passt.addEventListener('change', () => setzeUrteil({ art: 'passt' }));
-      pk.abweichung.addEventListener('change', () => { setzeUrteil(abweichung()); pk.soll.focus({ preventScroll: true }); });
-      pk.soll.addEventListener('input', () => setzeUrteil(abweichung(), true));
-      pk.grund.addEventListener('input', () => {
-        const l = aktuelleLoesung();
-        if (l && l.urteil && l.urteil.art === 'abweichung') l.urteil.grund = pk.grund.value;
-      });
-      pk.beschreibung.addEventListener('input', () => {
-        const l = aktuelleLoesung();
-        if (!l || l.art !== 'eigen') return;
-        l.beschreibung = pk.beschreibung.value.trim() || 'Eigene Lösung';
-        l.bearbeitet = true;
-        l.seite.titel = l.beschreibung;
-      });
-    }
-
-    // ---- Durchblättern, Übersicht ----
-    function blaettere(richtung) {
-      const l = aktuelleLoesung();
-      const i = l ? loesungen.indexOf(l) + richtung : (richtung > 0 ? 0 : -1);
-      if (i >= 0 && i < loesungen.length) wechsleSeite(loesungen[i].id);
-    }
-
-    function zustandsText(l) {
-      if (l.punkte === null) return l.seite.rueckmeldung && l.seite.rueckmeldung.rechnet ? 'wird bewertet' : 'nicht bewertbar';
-      return `${l.punkte} von ${l.hoechst} Punkten · ${BP.urteilText(l)}`;
-    }
-
-    function oeffneUebersicht() {
-      const liste = h('ul', { class: 'le-pk-liste' });
-      const eintrag = (name, text, zustand, id, klasse) => {
-        const knopf = h('button', { type: 'button', class: `le-pk-eintrag ${klasse}`, 'data-id': id },
-          h('span', { class: 'le-pk-eintrag-name', text: name }),
-          h('span', { class: 'le-pk-eintrag-text', text }),
-          h('span', { class: 'le-pk-eintrag-zustand', text: zustand }));
-        knopf.addEventListener('click', () => { schliesseDialog(); wechsleSeite(id); });
-        return h('li', null, knopf);
-      };
-      liste.append(eintrag('Muster', 'Musterlösung zum Vergleich', 'volle Punktzahl', 'muster', 'le-pk-e-muster'));
-      for (const l of loesungen) {
-        liste.append(eintrag(l.art === 'probe' ? 'Probe' : 'Eigene', l.beschreibung, zustandsText(l),
-          l.id, BP.urteilGilt(l) ? (l.urteil.art === 'passt' ? 'le-pk-e-passt' : 'le-pk-e-soll') : 'le-pk-e-offen'));
-      }
-      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Schließen' });
-      zu.addEventListener('click', schliesseDialog);
-      oeffneDialog('Übersicht der Lösungen', h('div', { class: 'le-dialog-inhalt' },
-        probenFertig ? null : h('p', { class: 'le-frage-text', text: 'Die Probelösungen werden noch berechnet.' }),
-        liste, h('div', { class: 'le-form-knoepfe' }, zu)), true);
-      const aktuell = liste.querySelector(`[data-id="${seite.id}"]`);
-      (aktuell || liste.querySelector('button')).focus({ preventScroll: true });
-    }
-
-    // ---- Eigene Lösungen ----
-    function legeEigeneAn(name, schaltung) {
-      const l = BP.eigene(`Eigene Lösung ${++eigeneZaehler}${name ? ` (${name})` : ''}`, schaltung);
-      l.bearbeitet = true;
-      loesungen.push(l);
-      neueSeiteFuer(l);
-      wechsleSeite(l.id);
-      zeigeMeldung('Eigene Lösung angelegt. Sie lässt sich ändern; die Bewertung rechts folgt jeder Änderung.', false);
-      pk.beschreibung.focus({ preventScroll: true });
-      pk.beschreibung.select();
-      meldeFortschritt();
-    }
-
-    function oeffneNeueLoesung() {
-      const aktuell = aktuelleLoesung();
-      const wahl = (titel, hilfe, schaltung, name) => {
-        const knopf = h('button', { type: 'button', class: 'le-knopf le-pk-wahl' }, h('strong', { text: titel }), h('span', { text: hilfe }));
-        knopf.addEventListener('click', () => { schliesseDialog(); legeEigeneAn(name, schaltung); });
-        return knopf;
-      };
-      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
-      zu.addEventListener('click', schliesseDialog);
-      const knoepfe = [
-        wahl('Leer', 'Ohne Bausteine beginnen', { bloecke: [] }, ''),
-        wahl('Von der Musterlösung', 'Die Musterlösung kopieren und verändern', klon(aufgabe.musterloesung), 'aus der Musterlösung'),
-      ];
-      if (aktuell) {
-        knoepfe.push(wahl(aktuell.art === 'probe' ? 'Von der gezeigten Probelösung' : 'Von der gezeigten Lösung', aktuell.beschreibung,
-          klon(seite.modell.schaltung()), `aus „${aktuell.beschreibung}“`));
-      }
-      oeffneDialog('Eigene Lösung hinzufügen', h('div', { class: 'le-dialog-inhalt le-pk-wahlen' },
-        h('p', { class: 'le-frage-text', text: 'Womit soll die Lösung beginnen?' }), ...knoepfe, h('div', { class: 'le-form-knoepfe' }, zu)), false);
-      knoepfe[0].focus({ preventScroll: true });
-    }
-
-    function entferneEigene() {
-      const l = aktuelleLoesung();
-      if (!l || l.art !== 'eigen') return;
-      frage('Eigene Lösung entfernen', `„${l.beschreibung}“ wird mit ihrem Urteil entfernt. Das lässt sich nicht zurücknehmen.`, 'Entfernen', () => {
-        const i = loesungen.indexOf(l);
-        const nachbar = loesungen[i + 1] || loesungen[i - 1] || null;
-        wechsleSeite(nachbar ? nachbar.id : 'muster');
-        loesungen.splice(i, 1);
-        satz.entferne(l.id);
-        aktualisiereAnzeige();
-        meldeFortschritt();
-      });
-    }
-
-    // ---- Fertig und Abbrechen ----
-    function fertigPruefen() {
-      const hindernis = fertigHindernis();
-      if (hindernis) {
-        if (hindernis.ziel) wechsleSeite(hindernis.ziel.id);
-        zeigeMeldung(`${hindernis.grund}${hindernis.ziel ? ': Hier fehlt das Urteil.' : '.'}`, true);
-        return;
-      }
-      let ergebnis;
-      try { ergebnis = BP.ergebnis(aufgabe, loesungen); } catch (fehler) { zeigeMeldung(fehler.message, true); return; }
-      anKiLaeuft = true;
-      zeigeMeldung('Die Urteile werden an die KI gegeben …', false);
-      Promise.resolve().then(() => optionen.beiFertig(ergebnis)).then(
-        () => { fertigGemeldet = true; },
-        (f) => zeigeMeldung(`Die Urteile konnten nicht an die KI gegeben werden: ${f && f.message ? f.message : f} Sie bleiben hier erhalten; versuche es noch einmal.`, true),
-      ).then(() => { anKiLaeuft = false; aktualisiereAnzeige(); });
-    }
-
-    function abbrechenPruefen() {
-      const tu = () => Promise.resolve().then(() => optionen.beiAbbruch()).catch((f) => zeigeMeldung(`Das Abbrechen ist nicht gelungen: ${f && f.message ? f.message : f}`, true));
-      if (!hatArbeit()) { tu(); return; }
-      frage('Abbrechen', 'Die Urteile und eigenen Lösungen gehen verloren, und die KI bekommt nichts.', 'Verwerfen und abbrechen', tu);
-    }
-
-    if (pruefen) {
-      pk.zurueck.addEventListener('click', () => blaettere(-1));
-      pk.weiter.addEventListener('click', () => blaettere(1));
-      pk.uebersicht.addEventListener('click', oeffneUebersicht);
-      pk.neu.addEventListener('click', oeffneNeueLoesung);
-      pk.entfernen.addEventListener('click', entferneEigene);
-      pk.fertig.addEventListener('click', fertigPruefen);
-      pk.abbrechen.addEventListener('click', abbrechenPruefen);
-    }
-
-    // ---- Start: gespeicherte Lösungen sofort, die Probelösungen in Stücken ----
-    function starteProben() {
-      let sucher;
-      try { sucher = global.LogoPruef.probeSucher(aufgabe); } catch (fehler) { probeFehler = fehler.message; aktualisiereAnzeige(); return; }
-      rechenStart = Date.now();
-      const takt = () => {
-        if (abgebaut) return;
-        let ok;
-        try { ok = sucher.weiter(30); } catch (fehler) { probeFehler = fehler.message; aktualisiereAnzeige(); return; }
-        if (!ok) { aktualisiereKopf(); global.setTimeout(takt, 0); return; }
-        probenKommen(sucher.ergebnis());
-      };
-      takt();
-    }
-
-    /** Die Probelösungen sind berechnet: Sie stehen vorn; gespeicherte Lösungen, die gleich aussehen, sind diese. */
-    function probenKommen(proben) {
-      const bisher = loesungen;
-      const { loesungen: neu } = BP.fuehreZusammen(proben, bisher);
-      for (const l of neu) {
-        if (!l.seite) neueSeiteFuer(l);
-        else if (l.art === 'probe') {
-          // gespeicherte Lösung, die jetzt eine Probelösung ist: gesperrt, mit der Beschreibung des Plugins
-          l.seite.modell.sperre();
-          l.seite.titel = l.beschreibung;
-        }
-      }
-      loesungen = neu;
-      probenFertig = true;
-      // Lag die Lehrkraft nur beim Vergleich (Musterlösung), geht es jetzt zur ersten Lösung.
-      if (seite.id === 'muster' && loesungen.length) wechsleSeite(loesungen[0].id);
-      else { lesen = seite.modell.nurLesen; zeichne(); zeichneUrteil(); }
-      aktualisiereAnzeige();
-      meldeFortschritt();
-      bewerteWartende();
-    }
-
-    function startePruefen() {
-      loesungen = BP.ausGegenproben(aufgabe).map(BP.ausGespeicherter);
-      for (const l of loesungen) neueSeiteFuer(l);
-      global.addEventListener('beforeunload', vorVerlassen);
-      bewerteSeite(musterSeite);
-      if (loesungen.length) wechsleSeite(loesungen[0].id);
-      else { aktualisiereAnzeige(); zeichneUrteil(); }
-      starteProben();
-      wurzel.focus({ preventScroll: true });
-    }
-
     // ---------------- Debug-Informationen kopieren ----------------
     const berichtVon = (rm) => (rm ? { schluessel: rm.schluessel, veraltet: !!rm.veraltet, rechnet: !!rm.rechnet, gewaehlteZeile: rm.aktiv, bericht: rm.bericht } : null);
     const seitenInfo = (s) => ({
@@ -4638,7 +4440,7 @@
     }
 
     function debugAbschnitte() {
-      const ansicht = erstellen ? 'Erstellmodus (Aufgabe erstellen oder ändern)' : pruefen ? 'Bewertung prüfen' : 'Nachbewerten (Versuch, nur lesen)';
+      const ansicht = erstellen ? 'Erstellmodus (Aufgabe erstellen oder ändern)' : lesen ? 'Abgegebene Lösung (nur lesen)' : 'Schülermodus';
       const ort = global.location;
       const abschnitte = [
         ['Allgemein', () => ({
@@ -4654,30 +4456,13 @@
           statusmeldung: meldung || null,
           ...(erstellen ? { kopfmeldung: kopfMeldung || null, veraendertSeitSpeichern: veraendert(), anKiLaeuft } : {}),
         })],
-        ['Aufgabe', () => (erstellen ? entwurf.exportiere() : aufgabe)],
+        ['Aufgabe', () => (erstellen ? entwurf.exportiere() : debugAufgabe(aufgabe))],
         ['Angezeigte Seite: Schaltung', () => seitenInfo(seite)],
-        ['Weitere Seiten', () => satz.liste.filter((s) => s !== seite && !loesungVon(s)).map(seitenInfo)],
+        ['Weitere Seiten', () => satz.liste.filter((s) => s !== seite).map((s) => ({ ...seitenInfo(s), bewertung: berichtVon(s.rueckmeldung) }))],
         ['Simulation', debugSimulation],
         ['Bewertung der angezeigten Seite', () => berichtVon(seite.rueckmeldung)],
+        ['Letzte Fehler der Seite', () => letzteFehler.slice()],
       ];
-      if (pruefen) {
-        abschnitte.push(['Bewertung prüfen: Lösungen', () => ({
-          fortschritt: { gesamt: loesungen.length, offen: BP.offene(loesungen).length, berechnet: probenFertig },
-          probeFehler: probeFehler || null,
-          rechenSekunden: probenFertig ? null : Math.round((Date.now() - rechenStart) / 1000),
-          fertigGemeldet,
-          gezeigteLoesung: (aktuelleLoesung() || {}).id || null,
-          loesungen: loesungen.map((l) => ({
-            id: l.id, art: l.art, beschreibung: l.beschreibung,
-            urteil: l.urteil, urteilText: BP.urteilText(l), urteilGilt: BP.urteilGilt(l),
-            punkte: l.punkte, hoechstpunkte: l.hoechst, angerechnet: l.angerechnet, korrektur: l.korrektur || null,
-            frueher: l.frueher, gespeichert: l.gespeichert, bearbeitet: !!l.bearbeitet,
-            schaltung: versuche(() => l.seite.modell.schaltung()), antwort: versuche(() => l.seite.modell.antwort()),
-            bewertung: berichtVon(l.seite.rueckmeldung),
-          })),
-        })]);
-      }
-      abschnitte.push(['Letzte Fehler der Seite', () => letzteFehler.slice()]);
       return abschnitte;
     }
 
@@ -4692,10 +4477,27 @@
     debugKnopf.addEventListener('click', () => {
       kopiereText(debugText(debugAbschnitte()), 'Debug-Informationen kopieren', debugKopiert);
     });
+    // Seiten für Lernende: fünfmal die Statuszeile (Klick, oder Enter/Leertaste mit Fokus darauf) in drei Sekunden.
+    function statusBetaetigt() {
+      if (debugFrei) return;
+      const jetzt = Date.now();
+      statusDruecke = statusDruecke.filter((t) => jetzt - t < DEBUG_FENSTER_MS).concat(jetzt);
+      if (statusDruecke.length < DEBUG_KLICKS) return;
+      debugFrei = true;
+      aktualisiereAnzeige();
+    }
+    if (!erstellen) {
+      statusZeile.addEventListener('click', statusBetaetigt);
+      statusZeile.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        statusBetaetigt();
+      });
+    }
 
     // ---------------- Schnittstelle ----------------
     const seiteMitId = (id) => {
-      const x = id === undefined ? eigen : satz.finde(id);
+      const x = id === undefined ? eigen : findeSeite(id);
       if (!x) throw new Error(`Unbekannte Seite „${id}“ (${seiten.map((y) => y.id).join(', ')}).`);
       return x;
     };
@@ -4713,9 +4515,14 @@
       nurLesen: () => lesen,
       /** Schaltet in den Lesemodus (nicht umkehrbar); mit anzeige.feedback öffnet sich die Rückmeldung. */
       sperre: sperreEditor,
-      /** Lädt eine Schaltung in die eigene Lösung (mit `id` in eine andere Seite) und zeigt sie. */
+      /**
+       * Lädt eine Schaltung in die eigene Lösung (mit `id` in eine andere Seite) und zeigt sie. Eine Schleife ohne Merker
+       * oder Ausgang lädt sie nicht (Meldung in der Statuszeile, false).
+       */
       lade(schaltung, id) {
         if (lesen) return false;
+        const abgelehnt = seiteMitId(id).modell.ladeFehler(schaltung);
+        if (abgelehnt) { zeigeMeldung('Nicht geladen: ' + abgelehnt, true); return false; }
         wechsleSeite(seiteMitId(id).id);
         setzeModus('bearbeiten');
         modell.lade(schaltung);
@@ -4724,12 +4531,13 @@
         flaeche.scrollLeft = 0; flaeche.scrollTop = 0;
         geaendert();
         einpassen(true);          // sonst müsste man waagerecht scrollen
+        return true;
       },
       modus(neu) {
         if (neu !== undefined) setzeModus(neu);
         return modusName;
       },
-      /** Angezeigte Seite: 'eigen' oder 'muster'; mit Argument umschalten. */
+      /** Angezeigte Seite: 'eigen', 'muster' oder im Erstellmodus 'probe' (Ausprobieren); mit Argument umschalten. */
       seite(neu) {
         if (neu !== undefined) wechsleSeite(neu);
         return seite.id;
@@ -4754,15 +4562,6 @@
       meldung: (text, fehler) => setzeKopfMeldung(text, fehler),
       /** Baut den Editor ab (entfernt die Warnung beim Verlassen der Seite). */
       beende,
-      // Nur im Modus „Bewertung prüfen“ (für Tests und Bildschirmfotos)
-      pruefen: pruefen ? {
-        loesungen: () => loesungen.map(({ seite: _s, ...rest }) => rest),
-        bereit: () => probenFertig && !probeFehler,
-        zeige: (id) => wechsleSeite(id),
-        urteil: (id, u) => { wechsleSeite(id); setzeUrteil(u); },
-        /** Lädt eine Schaltung in die gezeigte eigene Lösung, wie eine Änderung der Lehrkraft. */
-        lade: (schaltung) => { if (lesen) return false; modell.lade(schaltung); geaendert(); return true; },
-      } : null,
     };
 
     zeichne();
@@ -4770,8 +4569,7 @@
     seite.gezeigt = true;
     if (lesen && kannPruefen()) pruefeLoesung();     // nach der Abgabe steht die Rückmeldung sofort da
     if (erstellen && optionen.einfuehrung === true) zeigeEinfuehrung();
-    if (pruefen) startePruefen();
-    if ((erstellen || pruefen) && typeof optionen.beiStart === 'function') {
+    if (erstellen && typeof optionen.beiStart === 'function') {
       try { optionen.beiStart(editor); } catch (fehler) { console.error('LogoEditor: beiStart', fehler); }
     }
     return editor;
@@ -4780,7 +4578,7 @@
   const LogoEditor = {
     starte,
     // Debug-Informationen und die Frage, wer den Knopf sieht (Test ohne Browser: test/logik/editor_debug_test.dart)
-    debugText, debugKnopfSichtbar,
+    debugText, debugKnopfSichtbar, debugAufgabe, DEBUG_KLICKS, DEBUG_FENSTER_MS,
     // Für die STACK-Frage und die heruntergeladene Seite (stack_frage.dart, stack_quellen.dart)
     standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, dateiname,
     // Für die Papierfassung (druck_fassung.dart)
@@ -4790,7 +4588,7 @@
       Modell, neu: (aufgabe) => new Modell(aufgabe), FORMEN, wegBerechnen, routeLeitungen, verzweigungen, raster, LAYOUT,
       Seiten, ausdruckGroessen, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
       // Erstellmodus
-      ErstellModell, Entwurf, dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN,
+      ErstellModell, ProbeModell, Entwurf, dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN,
     },
   };
   global.LogoEditor = LogoEditor;

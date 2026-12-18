@@ -74,8 +74,8 @@
   background: #2E7D32;
   border-color: #1B5E20;
 }
-/* Hilfsknopf der Lehrkraft: bleibt hinter der Simulation und fällt nicht auf. */
-.le-debugknopf { padding: 3px 8px; font-size: .85em; color: #555; background: transparent; border-color: #C4C4C4; }
+/* Hilfsknopf der Lehrkraft: steht rechts in der Statuszeile und fällt nicht auf. */
+.le-debugknopf { flex: 0 0 auto; margin: 2px 8px; padding: 2px 8px; font-size: 12px; color: #555; background: transparent; border-color: #C4C4C4; white-space: nowrap; }
 .le-debugknopf[hidden] { display: none; }
 .le-knopf-pruefen { font-weight: 600; }
 .le-knopf-muster.le-aktiv { color: #fff; font-weight: 700; background: var(--le-muster); border-color: #1B5E20; }
@@ -183,10 +183,12 @@
 
 .le-status.le-status-fehler { color: #B00020; font-weight: 700; }
 .le-status.le-status-hinweis { color: #7A4A00; font-weight: 700; }
+.le-statusleiste { display: flex; align-items: center; border-top: 1px solid #B5B5B5; }
 .le-status {
+  flex: 1;
+  min-width: 0;
   min-height: 1.9em;
   padding: 4px 10px;
-  border-top: 1px solid #B5B5B5;
   font-size: 12px;
   color: #444;
 }
@@ -195,6 +197,7 @@
 /* --- Zeichnung --- */
 .le-wurzel svg text { font-family: inherit; fill: #111; pointer-events: none; user-select: none; }
 .le-koerper { fill: var(--le-gelb); stroke: var(--le-rand); stroke-width: 1.5; }
+.le-merker > .le-koerper { fill: #fff; }
 /* Simulation: Ein Teil, dessen Ausgangssignal 1 ist, bekommt nur einen roten Rahmen (Füllung bleibt gelb). */
 .le-rot > .le-koerper, .le-rot .le-figur > .le-koerper { stroke: var(--le-sig1); stroke-width: 3.5; }
 .le-symbol { font-size: 18px; font-weight: 700; text-anchor: middle; }
@@ -234,6 +237,8 @@
 .le-vorschau-loeschen { stroke: var(--le-sig1); }          /* Loslassen ins Leere löscht die Verbindung */
 .le-rahmen { fill: rgba(25, 118, 210, .12); stroke: var(--le-auswahl); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .le-ziel { fill: rgba(25, 118, 210, .25); stroke: var(--le-auswahl); stroke-width: 1.5; pointer-events: none; }
+.le-ziel-verboten { fill: rgba(211, 47, 47, .25); stroke: var(--le-sig1); }
+.le-verboten-text { fill: var(--le-sig1); font-size: 12px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 
 /* Kontaktsymbol im Eingang: zeigt die Betätigung nur durch die Stellung (Hebel, Stößel), nicht durch Farbe */
 .le-kontakt line { stroke: #222; stroke-width: 2; fill: none; stroke-linecap: round; }
@@ -351,10 +356,10 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-radio:hover { background: #DCEBFA; }
 .le-radio input { margin: 0; cursor: pointer; }
 
-/* --- Erstellmodus: Lehrkraft baut Ausgangsstellung und Musterlösung ---
-   Die beiden Seiten haben je eine eigene Farbe (Band, Rahmen der Fläche, Knopf), beide ohne das Grün der
-   Musterlösung im Schülermodus. */
-.le-erstellen { --le-e-ausgang: #283593; --le-e-muster: #7B1FA2; }
+/* --- Erstellmodus: Lehrkraft baut Ausgangsstellung und Musterlösung, probiert auf „Ausprobieren“ die Bewertung aus ---
+   Jede Seite hat eine eigene Farbe (Band, Rahmen der Fläche, Knopf), alle ohne das Grün der Musterlösung im
+   Schülermodus. */
+.le-erstellen { --le-e-ausgang: #283593; --le-e-muster: #7B1FA2; --le-e-probe: #00695C; }
 .le-erstellkopf { padding: 5px 10px 4px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
 .le-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }
 .le-ek-pruef { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 4px; white-space: nowrap; }
@@ -391,15 +396,21 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-knopf-seite.le-aktiv { color: #fff; font-weight: 700; border-color: transparent; }
 .le-knopf-seite-ausgang.le-aktiv, .le-knopf-seite-ausgang.le-aktiv:hover:not(:disabled) { background: var(--le-e-ausgang); border-color: transparent; }
 .le-knopf-seite-muster.le-aktiv, .le-knopf-seite-muster.le-aktiv:hover:not(:disabled) { background: var(--le-e-muster); border-color: transparent; }
+.le-knopf-seite-probe.le-aktiv, .le-knopf-seite-probe.le-aktiv:hover:not(:disabled) { background: var(--le-e-probe); border-color: transparent; }
+/* Ohne Anforderungen: erreichbar (sagt beim Klick, warum), sieht aber nicht wählbar aus */
+.le-knopf-seite[aria-disabled="true"] { opacity: .55; cursor: help; }
 
 .le-erstellband { background: #E3E6F7; border-bottom-color: var(--le-e-ausgang); color: #1A237E; }
 .le-erstellband.le-erstellband-muster { background: #F3E1F7; border-bottom-color: var(--le-e-muster); color: #4A148C; }
+.le-erstellband.le-erstellband-probe { background: #DFF2EF; border-bottom-color: var(--le-e-probe); color: #004D40; }
 .le-erstellband .le-seitenband-text { font-weight: 400; }
 .le-erstellband .le-knopf { margin-left: 0; }
 .le-erstellen.le-seite-ausgang .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang); }
 .le-erstellen.le-seite-muster .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster); }
 .le-erstellen.le-seite-ausgang.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang), inset 0 0 0 7px #C62828; }
 .le-erstellen.le-seite-muster.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster), inset 0 0 0 7px #C62828; }
+.le-erstellen.le-seite-probe .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-probe); }
+.le-erstellen.le-seite-probe.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-probe), inset 0 0 0 7px #C62828; }
 
 
 /* --- Füllen: Der Editor nimmt die Höhe seines Behälters (STACK-Frage, heruntergeladene Seite) --- */
@@ -507,41 +518,6 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 /* Kasten „Nur ein Fehler“ in der Rückmeldung */
 .le-fb-korrektur { margin-bottom: 8px; padding: 6px 8px; border: 1px solid #1565C0; border-radius: 3px; background: #E8F1FB; color: #0D2F5A; }
 .le-fb-korrektur p { margin: 4px 0 0; }
-
-/* --- Modus „Bewertung prüfen“ (nur auf der Seite der Lehrkraft): Kopf mit Durchblättern und Fertig, Urteil unter der Bewertung --- */
-.le-pk-kopf { flex: none; padding: 5px 10px 6px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
-.le-pk-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; }
-.le-pk-pfeil { min-width: 34px; font-weight: 700; }
-.le-pk-nummer { min-width: 12em; padding: 0 4px; font-size: 15px; }
-.le-pk-titel { margin: 0; font-size: 16px; font-weight: 700; }
-.le-pk-beschreibung { flex: 1 1 18em; font-weight: 600; }
-.le-pk-rest { font-size: 13px; color: #1B5E20; font-weight: 600; }
-.le-pk-rest.le-pk-rest-offen { color: #7A4A00; }
-.le-pk-gesperrt { opacity: .55; }
-.le-pk-gesperrt:hover:not(:disabled) { opacity: .75; }
-.le-pk-rechnen { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: #E8F1FB; border: 1px solid #9DB8E0; border-radius: 3px; color: #0D3B73; font-size: 13px; }
-.le-pk-balken { width: 120px; height: 10px; }
-.le-pruefen .le-feedback { flex-basis: 360px; }
-.le-pruefen.le-pk-eigen .le-flaeche { box-shadow: inset 0 0 0 4px #1565C0; }
-.le-urteil { flex: none; margin: 0; padding: 8px 10px 10px; border: 0; border-top: 2px solid #1565C0; background: #F3F8FD; }
-.le-urteil-titel { padding: 0 4px; font-weight: 700; color: #0D3B73; }
-.le-urteil-zeile { display: flex; align-items: center; gap: 6px; padding: 3px 4px; }
-.le-urteil-zeile input[type="radio"] { margin: 0 2px 0 0; }
-.le-urteil .le-urteil-zahl { flex: 0 0 4.5em; width: 4.5em; }
-.le-urteil .le-formzeile { flex-direction: column; align-items: stretch; gap: 2px; margin: 6px 0 0; }
-.le-urteil .le-formzeile label { flex: 0 0 auto; }
-.le-urteil .le-formzeile .le-feld { flex: none; }
-.le-urteil-hinweis { margin: 6px 4px 0; font-size: 12px; color: #444; }
-.le-urteil-hinweis:empty { display: none; }
-.le-urteil-erklaerung { margin: 8px 4px 0; padding: 6px 8px; border: 1px solid #1565C0; border-radius: 3px; background: #E8F1FB; color: #0D2F5A; font-size: 12px; }
-.le-urteil-erklaerung:empty { display: none; }
-.le-pk-liste { margin: 0 0 12px; padding: 0; list-style: none; max-height: 55vh; overflow-y: auto; }
-.le-pk-eintrag { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 8px; align-items: baseline; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-bottom-color: #E0E0E0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
-.le-pk-eintrag:hover, .le-pk-eintrag:focus-visible { background: #DCEBFA; border-color: #1976D2; }
-.le-pk-eintrag-name { font-weight: 700; color: #455A64; }
-.le-pk-eintrag-zustand { font-size: 12px; font-weight: 700; white-space: nowrap; }
-.le-pk-e-offen .le-pk-eintrag-zustand { color: #7A4A00; }
-.le-pk-e-passt .le-pk-eintrag-zustand { color: #1B5E20; }
-.le-pk-e-soll .le-pk-eintrag-zustand { color: #0D47A1; }
-.le-pk-wahlen .le-pk-wahl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-bottom: 8px; padding: 8px 10px; text-align: left; }
-.le-pk-wahlen .le-pk-wahl span { font-size: 12px; color: #555; font-weight: 400; }
+/* Seite „Ausprobieren“: was nur die Lehrkraft liest (Lernende sehen es nicht) */
+.le-fb-probe-hinweis { margin-bottom: 8px; padding: 5px 8px; border: 1px solid #D9B26B; border-radius: 3px; background: #FFF6E0; color: #6B4200; font-size: 12px; }
+.le-fb-probe-erklaerung { margin: 8px 0 0; padding: 6px 8px; border: 1px solid var(--le-e-probe); border-radius: 3px; background: #DFF2EF; color: #004D40; font-size: 12px; }

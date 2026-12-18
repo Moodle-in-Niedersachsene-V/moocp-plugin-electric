@@ -32,7 +32,81 @@
     // Eingänge [S, R]. Wie bei LOGO hat Rücksetzen Vorrang (S=R=1 → 0).
     RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
     Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
+    // Merker: reicht sein Signal durch wie Q, ist aber nie ein Ausgang der Aufgabe. Wie bei LOGO! läuft jede
+    // Rückführung über einen Merker oder Ausgang (rueckfuehrungenOhneMerker).
+    M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
+
+  /** Nummern der Merker wie in LOGO! (M1 bis M7; Sondermerker gibt es nicht). */
+  const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+
+  // ------------------------------------------------------------------
+  // Rückführungsregel
+  // ------------------------------------------------------------------
+  /**
+   * Die Schleifen, die über keinen Durchlass (Q- oder M-Baustein) führen: die starken Zusammenhangskomponenten des
+   * Graphen ohne die Durchlässe, die eine Schleife enthalten (mehr als ein Baustein oder ein Baustein, der sich selbst
+   * liest). quellen[j] = Indizes der Bausteine, die Baustein j liest; durchlass[j] = j ist Q oder M. Ergebnis: Liste
+   * der Komponenten, je aufsteigend sortiert, nach kleinstem Index geordnet; leer, wenn die Regel erfüllt ist.
+   * Linear in Bausteinen und Leitungen (Tarjan, ohne Rekursion), weil die Suche nach dem Einzelfehler es je Kandidat
+   * aufruft. Die Zahlenliste prüft dasselbe in logo-pruef.js (über diese Funktion) und in lk_gueltig (logo-kern.mac).
+   */
+  function kreiseOhneMerker(quellen, durchlass) {
+    const m = quellen.length;
+    const kanten = quellen.map((qs, j) => (durchlass[j] ? [] : qs.filter((q) => !durchlass[q])));
+    const index = new Array(m).fill(-1);
+    const tief = new Array(m).fill(0);
+    const aufStapel = new Array(m).fill(false);
+    const stapel = [];
+    const ergebnis = [];
+    let zaehler = 0;
+    for (let s = 0; s < m; s++) {
+      if (index[s] !== -1 || durchlass[s]) continue;
+      const weg = [[s, 0]];
+      index[s] = tief[s] = zaehler++;
+      stapel.push(s); aufStapel[s] = true;
+      while (weg.length) {
+        const oben = weg[weg.length - 1];
+        const v = oben[0];
+        if (oben[1] < kanten[v].length) {
+          const w = kanten[v][oben[1]++];
+          if (index[w] === -1) {
+            index[w] = tief[w] = zaehler++;
+            stapel.push(w); aufStapel[w] = true;
+            weg.push([w, 0]);
+          } else if (aufStapel[w]) tief[v] = Math.min(tief[v], index[w]);
+          continue;
+        }
+        weg.pop();
+        if (weg.length) { const u = weg[weg.length - 1][0]; tief[u] = Math.min(tief[u], tief[v]); }
+        if (tief[v] !== index[v]) continue;
+        const komp = [];
+        let w;
+        do { w = stapel.pop(); aufStapel[w] = false; komp.push(w); } while (w !== v);
+        if (komp.length > 1 || kanten[v].includes(v)) ergebnis.push(komp.sort((a, b) => a - b));
+      }
+    }
+    return ergebnis.sort((a, b) => a[0] - b[0]);
+  }
+
+  /**
+   * Die Schleifen einer Schaltung (Schaltungsformat: bloecke mit id, typ, ein), die über keinen Merker und keinen
+   * Ausgang führen, als Listen von Bausteinbezeichnungen in der Reihenfolge der Schaltung; leer, wenn jede Rückführung
+   * über Q oder M läuft. Quellen, die keinen Baustein der Liste nennen (Eingänge, Unbekanntes), zählen nicht.
+   * Dieselbe Funktion prüft der Editor beim Verbinden.
+   */
+  function rueckfuehrungenOhneMerker(bloecke) {
+    const liste = (bloecke || []).filter((b) => b && b.typ !== 'I');
+    const nr = new Map(liste.map((b, j) => [b.id, j]));
+    const quellen = liste.map((b) => (Array.isArray(b.ein) ? b.ein : []).filter((q) => nr.has(q)).map((q) => nr.get(q)));
+    return kreiseOhneMerker(quellen, liste.map((b) => b.typ === 'Q' || b.typ === 'M')).map((k) => k.map((j) => liste[j].id));
+  }
+
+  /** Meldung zu einer Schleife ohne Merker oder Ausgang (Bausteinbezeichnungen) für Lehrkraft und Lernende. */
+  function rueckfuehrungText(ids) {
+    const wer = ids.length === 1 ? `${ids[0]} liest seinen eigenen Ausgang` : `Rückführung über ${ids.join(', ')}`;
+    return `${wer}: Eine Rückführung braucht einen Merker (M) oder Ausgang (Q) dazwischen.`;
+  }
 
   // ------------------------------------------------------------------
   // Eingangsarten
@@ -59,6 +133,9 @@
    * {art:'x'}); ein fremder Ausgang bleibt als Q-Baustein im Plan (er kann Quelle einer Rückführung sein), gehört aber
    * nicht zu `ausgaenge` und zählt bei keiner Anforderung. Ohne `fremde` (Prüfung von Schaltungen der Lehrkraft)
    * sind sie ein Fehler, damit ein Tippfehler in einer Musterlösung auffällt.
+   *
+   * Merker (typ 'M', M1–M7) reichen ihr Signal durch und dürfen Quelle anderer Bausteine sein. Eine Schleife, die über
+   * keinen Q- oder M-Baustein führt, ist ein Fehler (Rückführungsregel wie bei LOGO!, ADR 0010).
    * @returns {{fehler: string[], plan: object[], eingaenge: object[], ausgaenge: object[]}}
    *   plan[j] = {id, typ, quellen: [null | {art:'e', i} | {art:'b', i}]}, ausgaenge[k].block = Planindex
    */
@@ -104,6 +181,7 @@
       }
       if (b.typ === 'Q' && !ausgabeIds.has(b.id) && !(fremde === true && /^Q\d+$/.test(b.id))) fehler.push(`${b.id}: Ausgang gibt es in der Aufgabe nicht.`);
       if (b.typ !== 'Q' && ausgabeIds.has(b.id)) fehler.push(`${b.id}: Name eines Ausgangs für einen ${b.typ}-Baustein.`);
+      if (b.typ === 'M' && !MERKER_NUMMERN.includes(b.id)) fehler.push(`${b.id}: Ein Merker heißt M1 bis M7.`);
       const ein = b.ein || [];
       if (ein.length > typ.eingaenge) fehler.push(`${b.id}: ${b.typ} hat höchstens ${typ.eingaenge} Eingänge.`);
       // Negationen: neg_ein = Pinnummern ab 1, neg_aus = true/false.
@@ -128,6 +206,7 @@
       }
       return { id: b.id, typ: b.typ, quellen, negEin, negAus };
     });
+    for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
 
     const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
     return { fehler, plan, eingaenge, ausgaenge };
@@ -342,7 +421,7 @@
   }
 
   return {
-    TYPEN, ARTEN, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+    TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
     startMasken, namensraum, parse, werte,
   };
 });

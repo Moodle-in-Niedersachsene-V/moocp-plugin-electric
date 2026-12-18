@@ -23,7 +23,8 @@
     <details class="seite-erklaerung">
       <summary>So geht es (Ein- und Ausgänge, Fertigstellen)</summary>
       <p>Hier baust du Ausgangsstellung und Musterlösung einer Aufgabe selbst. Die Ein- und Ausgänge legst du dabei fest (Doppelklick auf einen Ein- oder Ausgang: Nummer, Name, Beschreibung, Schaltverhalten); sie gelten für die ganze Aufgabe.</p>
-      <p>„Fertig – an die KI geben“ (Menü „Datei“, Strg+S) schickt deinen Entwurf an die KI; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI, nicht du.</p>
+      <p>„Fertig – an die KI geben“ (Menü „Datei“, Strg+S) legt deinen Entwurf für die KI bereit. Sie holt ihn erst ab, wenn du ihr im Chat schreibst, dass du fertig bist; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI, nicht du.</p>
+      <p>Hat die KI die Anforderungen geschrieben, kannst du auf der Seite „Ausprobieren“ selbst eine Lösung bauen und mit „Lösung prüfen“ sehen, welche Rückmeldung und wie viele Punkte Schüler dafür bekämen. Was du dort baust, gehört nicht zur Aufgabe.</p>
       <p>Der Editor bleibt offen, während du mit der KI sprichst. Sie kann lesen, was du gebaut hast, und auf deinen Wunsch etwas einbauen: Das erscheint nach etwa einer Sekunde, ist ein paar Sekunden blau umrahmt, und Strg+Z nimmt es zurück (je Seite). Hast du gleichzeitig selbst etwas geändert, baut die KI nicht darüber, sondern liest erst neu.</p>
     </details>
 
@@ -208,7 +209,7 @@
             beiStart: function (editor) { window.logoEditor = editor; if (bekannt === null) bekannt = standText(); },
             beiFertig: async function (stand) {
               await sende('fertig', stand);
-              zeigeEnde('Fertig – der Entwurf ist bei der KI', 'Du kannst dieses Fenster jetzt schließen und mit der KI weiterarbeiten.');
+              zeigeEnde('Fertig – der Entwurf ist bei der KI', 'Die KI holt ihn erst ab, wenn du es ihr sagst: Wechsle jetzt in den Chat und schreib ihr, dass du fertig bist. Dieses Fenster kannst du schließen.');
             },
             beiAbbruch: async function () {
               await sende('abbrechen');

@@ -1,8 +1,9 @@
 {
-  "beschreibung": "Rückkopplung über NOT: Sobald S1 betätigt wird, schwingt die Schaltung.",
+  "beschreibung": "Rückkopplung über NOT und einen Merker: Sobald S1 betätigt wird, schwingt die Schaltung.",
   "bloecke": [
-    { "id": "B001", "typ": "NOT", "ein": ["B002"] },
+    { "id": "B001", "typ": "NOT", "ein": ["M1"] },
     { "id": "B002", "typ": "AND", "ein": ["I1", "B001"] },
+    { "id": "M1", "typ": "M", "ein": ["B002"] },
     { "id": "Q1", "typ": "Q", "ein": ["B002"] }
   ],
   "erwartet": { "punkte": 0, "verletzt": ["stabil", "muehle_laeuft", "band_laeuft"] }

@@ -1,0 +1,19 @@
+24 von 32 Punkten   [74 Zustände, 0 ms in JS]
+  Einzelfehler: Am Eingang S von B001 ist eine Negation zu viel. Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl.
+  ✓ Die Mühle läuft überhaupt einmal (Hilfsanforderung). (0/0)
+  ✗ Die Mühle läuft nur an, wenn S3 betätigt wird. (0/4)
+        0. Einschalten (F2 steht auf Ein) → Q1=0 Q2=1
+  ✓ S4 schaltet die Mühle aus. (3/3)
+  ✓ Löst der Motorschutz F2 aus, steht die Mühle. (3/3)
+  ✗ S3 schaltet die Mühle ein. (0/2)
+        0. Einschalten → Q1=0 Q2=0
+        1. S3 betätigen → Q1=0 Q2=0
+        2. F2 einschalten → Q1=0 Q2=0
+  ○ Die Mühle läuft nach dem Loslassen von S3 weiter. (0/2) – nicht angerechnet: „Die Mühle läuft nur an, wenn S3 betätigt wird.“ ist nicht erfüllt.
+  ✓ Das Förderband läuft überhaupt einmal (Hilfsanforderung). (0/0)
+  ✓ Das Förderband läuft nur an, wenn S1 betätigt wird. (4/4)
+  ✓ Das Förderband läuft nur, solange die Mühle läuft. (4/4)
+  ✓ S2 schaltet das Förderband aus. (3/3)
+  ✓ Löst der Motorschutz F1 aus, steht das Förderband. (3/3)
+  ✓ S1 schaltet das Förderband ein, wenn die Mühle läuft. (2/2)
+  ✓ Das Förderband läuft nach dem Loslassen von S1 weiter. (2/2)

@@ -104,7 +104,7 @@ void main() {
     });
 
     test(
-      'enthält alle neun Typen mit ihrem Namen, in der Reihenfolge der Leiste',
+      'enthält alle zehn Typen mit ihrem Namen, in der Reihenfolge der Leiste',
       () {
         final namen = RegExp(r'<text class="le-etikett"[^>]*>([^<]*)</text>')
             .allMatches(svg)
@@ -113,6 +113,7 @@ void main() {
         expect(namen, [
           'Eingang (I)',
           'Ausgang (Q)',
+          'Merker (M)',
           'AND',
           'OR',
           'NOT',

@@ -2,6 +2,7 @@ import 'bericht.dart';
 import 'logikaufgabe.dart';
 import 'pruefkern.dart';
 import 'schaltung.dart';
+import 'teilloesung.dart';
 
 /// Größte Zahl Eingänge, für die die Prüfung in STACK noch schnell genug ist.
 const hoechstzahlEingaenge = 8;
@@ -21,9 +22,11 @@ class Bewertung {
     bool abgabe = false,
   }) => _kern.bewerte(aufgabe, schaltungen, abgabe: abgabe);
 
-  /// Statische Prüfung der Aufgabe, dann leere Abgabe (muss 0 Punkte bekommen),
-  /// unveränderte Ausgangsstellung (0 Punkte) und Musterlösung (volle Punkte).
-  /// Leer = Aufgabe in Ordnung.
+  /// Statische Prüfung der Aufgabe, dann leere Schaltung (muss 0 Punkte
+  /// bekommen), unveränderte Ausgangsstellung (0 Punkte), Musterlösung (volle
+  /// Punkte) und Gegenproben mit festgelegten Punkten. Leer = Aufgabe in
+  /// Ordnung. Die Teillösungen der Schema-Prüfung sind keine Meldungen, sondern
+  /// Tatsachen: [teilloesungen].
   List<String> pruefeAufgabe(Logikaufgabe aufgabe) {
     final meldungen = <String>[];
     final anforderungen = aufgabe.anforderungen;
@@ -121,8 +124,10 @@ class Bewertung {
     final (leer, start, muster) = (berichte[0], berichte[1], berichte[2]);
     if (leer.punkte > 0) {
       meldungen.add(
-        'Leere Abgabe bekommt ${leer.punkte} Punkte (${_ids(leer.ergebnisse.where((r) => r.erreicht > 0))}). '
-        'Diesen Anforderungen fehlt „setzt_voraus“.',
+        'Die leere Schaltung (kein Baustein, alle Ausgänge offen) bekommt '
+        '${_punkte(leer.punkte)} (${_ids(leer.ergebnisse.where((r) => r.erreicht > 0))}). '
+        'Diesen Anforderungen fehlt eine Voraussetzung, etwa „läuft überhaupt '
+        'einmal“ (setzt_voraus auf eine Hilfsanforderung ohne Punkte).',
       );
     }
     if (start.punkte > 0) {
@@ -165,19 +170,55 @@ class Bewertung {
           'Die Gegenprobe „${g.name}“ ist ungültig: ${bericht.fehler.join(' ')}',
         );
       } else if (bericht.punkte != soll) {
+        // Gegenproben mit Punkten stehen in bestehenden Aufgaben; ändert sich
+        // das Schema, darf die Meldung das Ändern nicht ohne Ausweg sperren.
         meldungen.add(
           'Die Gegenprobe „${g.name}“ bekommt ${_punkte(bericht.punkte)}, '
-          'die Lehrkraft hat ${_punkte(soll)} festgelegt.',
+          'die Lehrkraft hat ${_punkte(soll)} festgelegt. Frag die Lehrkraft: '
+          'Passen die neuen Punkte, setze punkte der Gegenprobe auf '
+          '${bericht.punkte} oder entferne die Gegenprobe; sonst passe die '
+          'Anforderungen an.',
         );
       }
     }
     return meldungen;
   }
 
+  /// Die Teillösungen der Schema-Prüfung (siehe [Pruefkern.teilloesungen]):
+  /// Tatsachen, keine Meldungen. Leer ohne Anforderungen und solange
+  /// Musterlösung oder Anforderungen fehlerhaft sind; das meldet
+  /// [pruefeAufgabe].
+  List<Teilloesung> teilloesungen(Logikaufgabe aufgabe) {
+    final muster = aufgabe.musterloesung;
+    if (muster == null || aufgabe.anforderungen.isEmpty) return const [];
+    if (_kern.uebersetzungsfehler(aufgabe, muster).isNotEmpty ||
+        _kern.aufgabeFehler(aufgabe) != null) {
+      return const [];
+    }
+    return _kern.teilloesungen(aufgabe);
+  }
+
   static String _punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
 
   static String _ids(Iterable<Anforderungsergebnis> ergebnisse) =>
       ergebnisse.map((r) => r.id).join(', ');
+}
+
+/// Die Teillösungen in Worten für die KI (leer, wenn es keine gibt): je
+/// Teillösung Beschreibung, Punkte, Höchstpunkte und die angerechneten
+/// Anforderungen.
+String teilloesungenText(List<Teilloesung> teilloesungen) {
+  if (teilloesungen.isEmpty) return '';
+  return [
+    'Teillösungen (Tatsachen, keine Meldungen: die Musterlösung ohne einen '
+        'Ausgang, bewertet wie eine Abgabe):',
+    for (final t in teilloesungen)
+      '- ${t.beschreibung}: ${t.punkte} von ${t.hoechstpunkte} Punkten '
+          '(${t.angerechnet.isEmpty ? 'keine Anforderung angerechnet' : 'angerechnet: ${t.angerechnet.join(', ')}'}).',
+    'Bekommt eine Teillösung Punkte für Anforderungen des fehlenden Ausgangs, '
+        'fehlt diesen eine Voraussetzung (setzt_voraus): Behebe das Schema und '
+        'prüfe erneut.',
+  ].join('\n');
 }
 
 /// Lesbarer Bericht für Kommandozeile und KI. [kern] nennt in der Kopfzeile

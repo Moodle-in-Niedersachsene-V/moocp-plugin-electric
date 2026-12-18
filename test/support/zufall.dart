@@ -57,8 +57,10 @@ const _eingaengeJeTyp = {
 };
 
 /// Erzeugt [anzahl] Zufallsschaltungen mit [nEin] Eingängen und [nBl]
-/// Bausteinen (dazu vier Ausgangsbausteine) für dieselbe Aufgabe, auch mit
-/// Rückkopplungen und Schwingern; für denselben [seed] immer dieselben.
+/// Bausteinen (dazu vier Ausgangsbausteine und bis zu sieben Merker) für
+/// dieselbe Aufgabe, auch mit Rückkopplungen und Schwingern; für denselben
+/// [seed] immer dieselben. Jede Schaltung hält die Rückführungsregel ein
+/// (jede Schleife führt über Q oder M, ADR 0010): siehe [_mitMerkern].
 ///
 /// Gleicher Aufbau wie `werkzeuge/zufall.js` des Baukastens, einschließlich
 /// der Reihenfolge, in der Zufallszahlen verbraucht werden. Eingangsarten:
@@ -172,6 +174,7 @@ Zufallsschaltungen erzeugeZufallsschaltungen(
         'ein': [zufall.wahl(ids)],
       });
     }
+    _mitMerkern(bloecke, ids);
     // Reihenfolge mischen, damit auch Q-Bausteine mitten in der Liste vorkommen.
     for (var i = bloecke.length - 1; i > 0; i--) {
       final j = zufall.ganz(i + 1);
@@ -186,4 +189,36 @@ Zufallsschaltungen erzeugeZufallsschaltungen(
     aufgabe: aufgabe,
     schaltungen: [for (var i = 0; i < anzahl; i++) zufallsSchaltung()],
   );
+}
+
+/// Führt jede Rückführung zwischen Bausteinen über einen Merker: Liest ein
+/// Baustein einen Baustein, der in [ids] nicht vor ihm steht (sich selbst
+/// eingeschlossen), liest er stattdessen dessen Merker. Danach laufen
+/// Leitungen zwischen Bausteinen nur noch vorwärts, jede Schleife also über Q
+/// oder M; Rückkopplungen und Schwinger bleiben (über den Merker). Es gibt nur
+/// sieben Merker: Weitere solche Pins bleiben unbeschaltet. Verbraucht keine
+/// Zufallszahlen, damit Aufbau und Verdrahtung dieselben bleiben.
+void _mitMerkern(List<Map<String, Object?>> bloecke, List<String> ids) {
+  final rang = {for (final (i, id) in ids.indexed) id: i};
+  final merker = <String, String>{};
+  for (final b in [...bloecke]) {
+    final eigen = rang[b['id']];
+    if (eigen == null) continue;
+    final ein = b['ein'] as List<String?>;
+    for (var k = 0; k < ein.length; k++) {
+      final q = ein[k];
+      final r = rang[q];
+      if (q == null || r == null || r < eigen) continue;
+      var m = merker[q];
+      if (m == null && merker.length < 7) {
+        m = merker[q] = 'M${merker.length + 1}';
+        bloecke.add({
+          'id': m,
+          'typ': 'M',
+          'ein': [q],
+        });
+      }
+      ein[k] = m;
+    }
+  }
 }
