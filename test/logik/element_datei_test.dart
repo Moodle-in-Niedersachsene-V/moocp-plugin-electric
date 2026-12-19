@@ -214,10 +214,7 @@ void main() {
         contains('<iframe sandbox="allow-scripts" src='),
       );
       expect(keiner['rahmen'], isNot(contains('allowfullscreen')));
-      expect(
-        keiner['code'],
-        contains('{ fuellen: true, dateiErzeugen: null }'),
-      );
+      expect(keiner['code'], contains('{ fuellen: true }'));
 
       final export = je(true, false);
       expect(
@@ -232,10 +229,7 @@ void main() {
         vollbild['rahmen'],
         contains('<iframe sandbox="allow-scripts" allowfullscreen src='),
       );
-      expect(
-        vollbild['code'],
-        contains('{ fuellen: true, dateiErzeugen: null, vollbild: true }'),
-      );
+      expect(vollbild['code'], contains('{ fuellen: true, vollbild: true }'));
 
       final beide = je(true, true);
       expect(

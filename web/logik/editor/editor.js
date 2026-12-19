@@ -2553,7 +2553,7 @@
         schalterMit(ek.muster, 'muster', 'Musterlösung',
           'Schüler bekommen den Knopf „Musterlösung“ und schalten damit während der Bearbeitung zwischen ihrer Lösung und der Musterlösung um. Für bewertete Tests aus.'),
         schalterMit(ek.export, 'export', 'Speichern und Öffnen',
-          'Schüler bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihre Lösung als Datei und arbeiten später daran weiter. Steht der Editor direkt auf einer Moodle-Seite, fehlt „Speichern“. Für bewertete Tests aus.'),
+          'Schüler bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihre Lösung als Datei und arbeiten später daran weiter. Auf einer Moodle-Seite (Element) laden die Schüler die Datei herunter; moocp fragt Sie dafür beim Schreiben der Seite in einer roten Codewarnung. Für bewertete Tests aus.'),
         schalterMit(ek.zwischenablage, 'zwischenablage', 'Zwischenablage',
           'Schüler bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'));
       ek.textMehr = h('button', { type: 'button', class: 'le-knopf le-ek-mehr', 'aria-expanded': 'false', 'aria-controls': fid('text'), title: 'Aufgabentext groß oder klein anzeigen', text: 'Text aufklappen' });
@@ -3808,8 +3808,8 @@
             aus: !!sim, grund: 'Während der Simulation lässt sich nichts öffnen.', tu: waehleDatei,
           });
         }
-        // Wo Speichern nie gehen kann (Moodle-Rahmen, STACK ohne Quelle), fehlt der Eintrag: Ein ausgegrauter Punkt mit
-        // Begründung verwirrt Schüler mehr, als er hilft.
+        // Wo Speichern nie gehen kann (STACK-Frage ohne lesbaren Quelltext: dateiErzeugen null), fehlt der Eintrag: Ein
+        // ausgegrauter Punkt mit Begründung verwirrt Schüler mehr, als er hilft.
         if (optionen.dateiErzeugen !== null) {
           eintraege.push({
             text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',

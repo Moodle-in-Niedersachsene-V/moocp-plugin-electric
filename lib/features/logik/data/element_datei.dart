@@ -71,20 +71,19 @@ class ElementDatei {
 }
 
 /// Start des Editors in der Element-Datei: Die Aufgabe kommt aus dem JSON-Block
-/// der Datei, damit sie nur einmal darin steht. Im Standardrahmen
-/// (`sandbox="allow-scripts"`) geht Herunterladen nicht, deshalb
-/// `dateiErzeugen: null`: „Speichern“ fehlt dann im Menü, „Öffnen …“ und die
-/// Zwischenablage bleiben. Mit `anzeige.export` trägt der Rahmen
-/// `allow-downloads` (nur mit Codeausnahme); der Editor bietet „Speichern“ an
-/// und speichert den Stand als JSON (Vorgabe des Editors ohne `dateiErzeugen`;
-/// „Öffnen …“ liest ihn wieder). Die Option
-/// `vollbild` setzt nur, wer `allowfullscreen` am Rahmen hat; der Editor zeigt
-/// den Knopf ohnehin nur, wo der Browser Vollbild erlaubt.
-String _start({required bool herunterladen, required bool vollbild}) =>
+/// der Datei, damit sie nur einmal darin steht. „Öffnen …“ und „Speichern“
+/// hängen im Editor beide an `anzeige.export`: Ohne den Schalter gibt es im
+/// Element keinen Dateieintrag, nur die Zwischenablage. Mit `anzeige.export`
+/// trägt der Rahmen `allow-downloads` (nur mit Codeausnahme), und „Speichern“
+/// speichert den Stand als JSON (Vorgabe des Editors ohne `dateiErzeugen`;
+/// „Öffnen …“ liest ihn wieder). Die Option `vollbild` setzt nur, wer
+/// `allowfullscreen` am Rahmen hat; der Editor zeigt den Knopf ohnehin nur, wo
+/// der Browser Vollbild erlaubt.
+String _start({required bool vollbild}) =>
     '''
 
   var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
-  window.LogoEditor.starte(document.getElementById('logo-editor'), AUFGABE, { fuellen: true${herunterladen ? '' : ', dateiErzeugen: null'}${vollbild ? ', vollbild: true' : ''} });''';
+  window.LogoEditor.starte(document.getElementById('logo-editor'), AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });''';
 
 String _html(String s) => const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
 
@@ -138,7 +137,7 @@ class ElementErzeuger {
     ].map(ohneKommentare);
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
-    final start = _start(herunterladen: herunterladen, vollbild: vollbild);
+    final start = _start(vollbild: vollbild);
     final code =
         "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();";
     final css = _quellen.editorCss;

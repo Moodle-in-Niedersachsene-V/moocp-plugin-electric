@@ -59,12 +59,12 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 ### L6 Anzeige-Schalter
 
-Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern als Datei und Öffnen; im Element trägt der Rahmen dann `allow-downloads`), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export) und freiwillig **Vollbild** (nur im Element, Rahmen mit `allowfullscreen`; im Test nicht möglich). Ein Rahmen mit mehr Rechten schreibt moocp nur mit Codeausnahme und der Zustimmung der Lehrkraft.
+Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern und Öffnen; als Datei, im Test als HTML-Seite, im Element als JSON; im Element trägt der Rahmen dann `allow-downloads`, ohne Export bleibt dort nur die Zwischenablage), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export) und freiwillig **Vollbild** (nur im Element, Rahmen mit `allowfullscreen`; im Test nicht möglich). Ein Rahmen mit mehr Rechten schreibt moocp nur mit Codeausnahme und der Zustimmung der Lehrkraft.
 
 ### L7 Beratung
 
 - Kommt im Gespräch Steuerungstechnik vor (SPS, LOGO!, Verknüpfungssteuerung, Selbsthaltung, Schütz, Not-Aus, Lernfeld …), bietet die KI Logikaufgaben von sich aus an, mit einem kurzen didaktischen Vorschlag. Die Lehrkraft muss die Funktion nicht kennen.
-- Die KI berät zum Einsatzort: Ein Test speichert und kann bewerten; Textseite, Textfeld und Aufgabe speichern nichts, und in einer Aufgabe kann das Plugin den Stand nicht selbst abgeben. Für eine Bewertung nur der Test, weil ein Element die Musterlösung für geschickte Lernende lesbar enthält. Herunterladen und Vollbild im Element rät sie nur, wenn die Lehrkraft es will, und nennt den Preis: die rote Codewarnung von moocp bei jedem Schreiben der Seite.
+- Die KI berät zum Einsatzort: Ein Test speichert und kann bewerten; Textseite, Textfeld und Aufgabe speichern nichts, und in einer Aufgabe kann das Plugin den Stand nicht selbst abgeben. Für eine Bewertung nur der Test, weil ein Element die Musterlösung für geschickte Lernende lesbar enthält. Herunterladen und Vollbild im Element rät sie nur, wenn die Lehrkraft es will, und nennt den Preis: die rote Codewarnung von moocp beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei.
 
 ### L8 Weitere Funktionen
 

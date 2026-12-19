@@ -38,15 +38,15 @@ Einstellungen setzt die Lehrkraft mit dir über `einstellungen.json` des Tests (
 5. **Druck im Notfall:** Fällt die Technik aus, druckt die Lehrkraft die Seite oder die Testvorschau (Strg+P). Dann erscheint statt des Editors die Papierfassung mit Bausteinen, Ein- und Ausgängen, Ausgangsstellung und Platz zum Zeichnen, nie die Lösung. Das setzt die Druckaufbereitung „Aufgabenblatt-Druck“ voraus; ohne sie druckt Moodles einfacher Druck die Papierfassung ebenfalls. Auch eine STACK-Frage enthält sie (die Bilder stehen als Dateien in der XML); ob sie den Import über moocp überstehen und die Testvorschau sie druckt, ist noch nicht geprüft: Bitte die Lehrkraft, die Vorschau einmal zu drucken oder die Druckvorschau anzusehen.
 6. **Ansehen:** Auf einer Textseite nimmst du vor dem Sichtbarschalten ein `bildschirmfoto`; es zeigt den Ausgangszustand, nicht die Bedienung. Für ein Textfeld oder eine Beschreibung gibt es kein Bildschirmfoto; die Lehrkraft sieht nach, und du sagst ihr, worauf: bauen, simulieren, Feedback, Zwischenablage.
 
-Was im Element geht, bestimmen die Schalter. Im Standardrahmen (`sandbox="allow-scripts"`) gibt es kein „Speichern“ als Datei und kein Vollbild; zum Sichern dient die Zwischenablage, „Öffnen …“ geht. Ein Element merkt sich nichts und lädt nichts nach.
+Was im Element geht, bestimmen die Schalter. Im Standardrahmen (`sandbox="allow-scripts"`) gibt es kein „Speichern“ als Datei und kein Vollbild; zum Sichern dient die Zwischenablage. „Öffnen …“ und „Speichern“ gehören beide zu `export` und kosten im Element die Codeausnahme. Ein Element merkt sich nichts und lädt nichts nach.
 
 #### Herunterladen und Vollbild im Element
 
 Beides schaltest du **nie von dir aus** ein; du berätst und fragst.
 
-- **Herunterladen** (`anzeige.export`, Rahmen mit `allow-downloads`): „Speichern“ legt den Stand als Datei auf den Rechner der Lernenden. Sinnvoll, wenn sie ihren Stand sichern oder in einer Aufgabe als Datei abgeben sollen.
+- **Herunterladen** (`anzeige.export`, Rahmen mit `allow-downloads`): „Speichern“ legt den Stand als JSON-Datei auf den Rechner der Lernenden, „Öffnen …“ liest sie wieder; beides hängt an `export`. Ohne `export` bleibt im Element nur die Zwischenablage. Sinnvoll, wenn sie ihren Stand sichern oder in einer Aufgabe als Datei abgeben sollen.
 - **Vollbild** (`anzeige.vollbild`, Rahmen mit `allowfullscreen`): Der Editor füllt den Bildschirm. Lohnt bei großen Schaltungen und kleinen Bildschirmen; unkritisch, es gibt der Seite kein Recht über sich hinaus.
-- **Preis:** Ein Rahmen mit mehr Rechten schreibt moocp nur mit der Codeausnahme: Die Lehrkraft sieht bei jedem Schreiben der Seite, auch bei jeder späteren Änderung der Elementdatei, die rote Codewarnung und entscheidet neu.
+- **Preis:** Ein Rahmen mit mehr Rechten schreibt moocp nur mit der Codeausnahme: Die Lehrkraft sieht beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei die rote Codewarnung und entscheidet neu.
 - **Im Test gibt es kein Vollbild:** STACK legt den Rahmen selbst an, ohne `allowfullscreen`, der Browser lehnt Vollbild ab, und das Plugin kann den Rahmen nicht ändern. Herunterladen geht dort mit `export` wie bisher. Setzt die Lehrkraft `vollbild` für eine Frage, sag ihr das; `elektro_logik_frage` weist in der Antwort darauf hin.
 - **Ablauf:** Nenne die Rechte im Plan (welches Recht, wozu, dass moocp dafür die rote Codewarnung zeigt), hol das Ja der Lehrkraft, und schreib dann mit `code_ausnahme` (eine Begründung als Text, etwa „Lernende sollen ihren Stand als Datei speichern“) im schreibenden moocp-Werkzeug (`aktivitaet_anlegen`, `aendern` …). Ohne Ja bleibt es beim Standardrahmen: Schalter aus.
 
