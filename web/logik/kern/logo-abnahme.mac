@@ -31,11 +31,13 @@ lk_summe(schluessel, kennung, zahlen, punkte, text) := block([h],
   for c in charlist(text) do h: lk_mische(h, cint(c)),
   h);
 
-/* Eine Zeichenkette aus 1 bis 12 Ziffern als ganze Zahl, sonst false. Nur Ziffern werden gelesen: nichts aus dem Antwortfeld wird als Maxima-Ausdruck ausgewertet. */
-lk_ziffern(s) := block([zeichen: charlist(s)],
+/* Eine Zeichenkette aus 1 bis 12 Ziffern als ganze Zahl, sonst false. Nur Ziffern werden gelesen und Ziffer für Ziffer aufsummiert: nichts aus dem Antwortfeld wird als Maxima-Ausdruck ausgewertet. */
+lk_ziffern(s) := block([zeichen: charlist(s), wert: 0],
   if zeichen = [] or length(zeichen) > 12 or not every(lambda([c], member(c, ["0","1","2","3","4","5","6","7","8","9"])), zeichen)
     then false
-    else parse_string(s));
+    else (
+      for c in zeichen do wert: 10 * wert + ssearch(c, "0123456789") - 1,
+      wert));
 
 lk_abnahme(schluessel, kennung, hoechst, ans1, ans3) := block([p1, p2, punkte, z, text, zahlen],
   if not (stringp(ans3) and listp(ans1)) then return([0, lk_meldung_unbestaetigt]),

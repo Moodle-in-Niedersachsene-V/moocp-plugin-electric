@@ -64,12 +64,45 @@ var ElektroKern = (function () {
     }
     return ergebnis;
   }
-  function antwortliste(aufgabe, schaltung) {
+  // Länge in UTF-8-Bytes; nach bereinigeText (logo-pruef.js) gibt es nur Zeichen der Grundebene.
+  function utf8Laenge(text) {
+    let n = 0;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      n += c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
+    }
+    return n;
+  }
+  // Der Hash kommt aus LogoPruef.kennzeichen, damit es nur eine Rechnung gibt; die Kürzung gehört nicht in logo-pruef.js,
+  // weil dieser Kern in jede Frage eingebettet wird und Lernende sie nie brauchen.
+  function kuerzeAuswertung(auswertung, antwortText, kennung, schluessel, maxBytes) {
+    if (utf8Laenge(auswertung) <= maxBytes) return { auswertung };
+    const p1 = auswertung.indexOf(';');
+    const p2 = auswertung.indexOf(';', p1 + 1);
+    if (p1 < 0 || p2 < 0) return { fehler: 'Die Auswertung hat nicht die Form punkte;z;text.' };
+    const punkte = Number(auswertung.slice(0, p1));
+    const rest = maxBytes - utf8Laenge(auswertung.slice(0, p2 + 1)) - utf8Laenge('…');
+    if (!(rest >= 0)) return { fehler: 'Die Auswertung lässt sich nicht kürzen.' };
+    const text = auswertung.slice(p2 + 1);
+    let ende = 0;
+    for (let bytes = 0; ende < text.length; ende++) {
+      bytes += utf8Laenge(text[ende]);
+      if (bytes > rest) break;
+    }
+    const gekuerzt = text.slice(0, ende).trimEnd() + '…';
+    const zahlen = JSON.parse(antwortText).flat(Infinity);
+    return { auswertung: `${punkte};${LogoPruef.kennzeichen(schluessel, kennung, zahlen, punkte, gekuerzt)};${gekuerzt}` };
+  }
+  // fremde: wie bei bewerte, die Antwortliste einer Abgabe mit Ein- und Ausgängen, die die Aufgabe nicht hat.
+  function antwortliste(aufgabe, schaltung, fremde) {
     try {
-      return { liste: LogoSim.antwortListe(aufgabe, schaltung) };
+      return { liste: LogoSim.antwortListe(aufgabe, schaltung, fremde) };
     } catch (fehler) {
       return { fehler: fehler.message };
     }
+  }
+  function kennzeichen(schluessel, kennung, zahlen, punkte, text) {
+    return LogoPruef.kennzeichen(schluessel, kennung, zahlen, punkte, text);
   }
   function vergleiche(aufgabe, alt, neu) {
     try {
@@ -88,7 +121,7 @@ var ElektroKern = (function () {
   return {
     teilloesungen,
     bewerte, vergleiche, uebersetzungsfehler, rueckfuehrungsfehler, aufgabeFehler, steigendeAusgaenge,
-    ausdrucksbaum, antwortliste, auswertung,
+    ausdrucksbaum, antwortliste, auswertung, kuerzeAuswertung, kennzeichen,
   };
 })();
 ''';

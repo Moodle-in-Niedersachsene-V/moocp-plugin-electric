@@ -630,11 +630,18 @@ final class LogikWerkzeuge implements Lebenszyklus {
           : 'Sie ist die nächste Version der Frage ${vorgaenger.frageId}. Als '
                 'Nächstes: fragen_version_importieren (sammlung, kategorie, '
                 'datei). Danach stack_testen.';
+      final fehlende = stackFrage.ausgelasseneTests == 0
+          ? ''
+          : '\nHinweis: ${stackFrage.ausgelasseneTests} Testfall/Testfälle '
+                'fehlen, weil ihre Eingabe für die Schaltung länger als '
+                '$testEingabeHoechstlaenge Zeichen wäre; Moodle prüft diese '
+                'Fälle beim Import nicht.';
       return Antwort.text(
         'Die STACK-Frage „${stackFrage.name}“ (Sachnummer $sachnummer, '
         '${stackFrage.punkte} Punkte, ${stackFrage.tests.length} Testfälle) '
         'liegt im Arbeitsordner von moocp in:\n'
-        '${arbeitsordner.fuerAntwort(datei.path)}\n$weiter',
+        '${arbeitsordner.fuerAntwort(datei.path)}\n$weiter'
+        '$fehlende',
       );
     }),
   );

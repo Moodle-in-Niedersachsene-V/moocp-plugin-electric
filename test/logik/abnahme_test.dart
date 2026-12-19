@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/features/logik/data/js_pruefkern.dart';
 import 'package:elektro/features/logik/data/web_ordner.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -193,6 +194,48 @@ void main() {
       ]) {
         expect(e[name], (punkte: 0, text: _unbestaetigt), reason: name);
       }
+    },
+    tags: 'maxima',
+    skip: maximaFehlt,
+  );
+
+  test(
+    'Maxima nimmt die gekürzte Auswertung eines Testfalls an',
+    () async {
+      final fehler = kern.auswerten('ticket', pruefbeispielFehler).single;
+      final a3 = fehler[1] as String;
+      final pruefkern = await JsPruefkern.laden();
+      addTearDown(pruefkern.freigeben);
+      const grenze = 90;
+      final gekuerzt = pruefkern.kuerzeAuswertung(
+        a3,
+        fehler[0] as String,
+        kennung: _kennung,
+        schluessel: 98765,
+        maxBytes: grenze,
+      );
+      expect(gekuerzt, isNot(a3));
+      expect(utf8.encode(gekuerzt).length, lessThanOrEqualTo(grenze));
+      expect(gekuerzt, endsWith('…'));
+      final ungekuerzt = a3.split(';').sublist(2).join(';');
+      final r = await abnahme([
+        (
+          kennung: _kennung,
+          ans1: jsonDecode(fehler[0] as String),
+          ans3: gekuerzt,
+        ),
+        // Der Hash gehört zum gekürzten Text: mit dem alten Hash scheitert es.
+        (
+          kennung: _kennung,
+          ans1: jsonDecode(fehler[0] as String),
+          ans3:
+              '${a3.split(';').take(2).join(';')};${gekuerzt.split(';').sublist(2).join(';')}',
+        ),
+      ]);
+      expect(r[0].punkte, 23);
+      expect(r[0].text, gekuerzt.split(';').sublist(2).join(';'));
+      expect(ungekuerzt, startsWith(r[0].text.replaceAll('…', '')));
+      expect(r[1], (punkte: 0, text: _unbestaetigt));
     },
     tags: 'maxima',
     skip: maximaFehlt,

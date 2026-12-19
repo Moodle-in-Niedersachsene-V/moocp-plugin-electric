@@ -20,6 +20,8 @@ import 'package:elektro/features/logik/domain/schaltung.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/kern_zugriff.dart';
+
 const _beispiele = 'test/logik/beispiele';
 const _vergleich = 'test/logik/vergleich';
 const _version = '2026101500';
@@ -88,6 +90,9 @@ String _ohnePapierfassung(String xml) => xml
       '[[/jsxgraph]]\n<div class="d-none">',
     );
 
+List<Object?> _flach(Object? x) =>
+    x is List ? [for (final e in x) ..._flach(e)] : [x];
+
 void main() {
   late JsPruefkern kern;
   late StackQuellen quellen;
@@ -124,6 +129,124 @@ void main() {
         expect(_ohnePapierfassung(frage.alsXml(_version)), vorlage);
       });
     }
+  });
+
+  group('Eingaben der Testfälle', () {
+    // STACK speichert jede Eingabe eines Testfalls in 255 Zeichen; mehr macht
+    // den Import der ganzen Frage unmöglich.
+    String entmaskiert(String s) => s
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&');
+
+    test('keine Vergleichsdatei hat eine Eingabe über 255 Zeichen', () {
+      final dateien = Directory(_vergleich)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('aufgabe.stack.xml'));
+      expect(dateien, isNotEmpty);
+      for (final d in dateien) {
+        final eingaben = RegExp(
+          r'<testinput><name>(\w+)</name><value>([^<]*)</value>',
+        ).allMatches(_lies(d.path));
+        expect(eingaben, isNotEmpty, reason: d.path);
+        for (final e in eingaben) {
+          final wert = entmaskiert(e[2]!);
+          final grund = '${d.path} ${e[1]}';
+          expect(wert.runes.length, lessThanOrEqualTo(255), reason: grund);
+          expect(
+            utf8.encode(wert).length,
+            lessThanOrEqualTo(255),
+            reason: grund,
+          );
+        }
+      }
+    });
+
+    test(
+      'ein zu langer Rückmeldetext wird gekürzt, Punkte und Hash stimmen',
+      () async {
+        final frage = erzeuger.erzeuge(_aufgabeMitGegenproben('muehle-band'));
+        final gekuerzt = [
+          for (final t in frage.tests)
+            if (t.eingaben['ans3']!.endsWith('…"')) t,
+        ];
+        expect(
+          gekuerzt,
+          isNotEmpty,
+          reason: 'muehle-band hat einen Fall mit langem Text',
+        );
+        final zugriff = await KernZugriff.laden();
+        addTearDown(zugriff.freigeben);
+        int zahl(String name) => int.parse(
+          RegExp('lk_$name: (\\d+);').firstMatch(frage.variablen)!.group(1)!,
+        );
+        for (final t in gekuerzt) {
+          final ans3 = t.eingaben['ans3']!;
+          expect(utf8.encode(ans3).length, lessThanOrEqualTo(255));
+          final teile = ans3.substring(1, ans3.length - 1).split(';');
+          final punkte = int.parse(teile[0]);
+          final text = teile.sublist(2).join(';');
+          final zahlen = _flach(jsonDecode(t.eingaben['ans1']!));
+          final erwartet = zugriff.rufe('LogoPruef.kennzeichen', [
+            zahl('schluessel'),
+            zahl('kennung'),
+            zahlen,
+            punkte,
+            text,
+          ]);
+          expect(int.parse(teile[1]), erwartet);
+          expect(t.punkte, closeTo(punkte / frage.punkte, 0.0001));
+        }
+      },
+    );
+
+    test('eine zu große Schaltung lässt ihren Testfall weg und zählt ihn', () {
+      final basis = _aufgabeMitGegenproben('muehle-band');
+      final json = basis.musterloesung!.alsJson();
+      // Eine lange Kette von Bausteinen macht die Zahlenliste in `ans1` länger
+      // als 255 Zeichen; ihr Ausgang ändert das Verhalten nicht.
+      final bloecke = [...(json['bloecke'] as List)];
+      var vorher = 'I1';
+      for (var i = 0; i < 60; i++) {
+        final id = 'X${i.toString().padLeft(3, '0')}';
+        bloecke.add({
+          'id': id,
+          'typ': 'AND',
+          'ein': [vorher, 'I2'],
+        });
+        vorher = id;
+      }
+      json['bloecke'] = bloecke;
+      final a = basis.alsJson();
+      a['gegenproben'] = [
+        {'name': 'gross', 'schaltung': json, 'punkte': 7},
+      ];
+      final frage = erzeuger.erzeuge(
+        Logikaufgabe.ausJson(JsonObjekt.von(a, 'Aufgabe')),
+      );
+      expect(frage.ausgelasseneTests, 1);
+      for (final t in frage.tests) {
+        for (final e in t.eingaben.entries) {
+          expect(utf8.encode(e.value).length, lessThanOrEqualTo(255));
+        }
+      }
+    });
+  });
+
+  group('Fragenvariablen', () {
+    // STACK weist beim Import Funktionen ab, die Zeichenketten als Ausdruck
+    // auswerten; die Frage darf sie nirgends enthalten.
+    test('enthalten keine von STACK verbotene Funktion', () {
+      final xml = erzeuger.erzeuge(_aufgabe('hauptschalter')).alsXml(_version);
+      final variablen = RegExp(r'<questionvariables><text>([\s\S]*?)</text>')
+          .firstMatch(xml)!
+          .group(1)!;
+      expect(variablen, contains('lk_ziffern'));
+      for (final name in ['parse_string', 'eval_string']) {
+        expect(variablen.contains(name), isFalse, reason: name);
+      }
+    });
   });
 
   group('Fragetext ohne Freigabe', () {

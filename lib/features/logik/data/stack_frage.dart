@@ -16,6 +16,18 @@ export 'stack_ablage.dart';
 export 'stack_bloecke.dart';
 export 'stack_quellen.dart';
 
+/// Höchstzahl Zeichen einer Eingabe eines Testfalls. STACK legt die Eingaben
+/// der Testfälle in einer Spalte mit 255 Zeichen ab; eine längere macht den
+/// Import der ganzen Frage mit „Fehler beim Schreiben der Datenbank“
+/// unmöglich. Ungeklärt ist, ob Moodle Zeichen oder Bytes zählt; deshalb
+/// bleibt jede Eingabe auch in UTF-8-Bytes darunter (Zeichen sind nie länger
+/// als ihre Bytes).
+const testEingabeHoechstlaenge = 255;
+
+/// Länge der Eingabe [wert] in UTF-8-Bytes, so wie sie als Wert in der XML
+/// steht (ohne deren Maskierung von `&`, `<`, `>`).
+int _eingabeLaenge(String wert) => utf8.encode(wert).length;
+
 /// Ein Testfall der STACK-Frage: die erwartete Bewertung einer Abgabe.
 class StackTestfall {
   final String beschreibung;
@@ -50,6 +62,10 @@ class StackFrage {
   final String allgemeinesFeedback;
   final List<StackTestfall> tests;
 
+  /// Zahl der Testfälle, die fehlen, weil eine Eingabe (`ans1`) länger als
+  /// [testEingabeHoechstlaenge] wäre und sich nicht kürzen lässt.
+  final int ausgelasseneTests;
+
   /// Dateien des Fragetexts (Name zu SVG-Text), in der XML als Base64.
   final Map<String, String> dateien;
 
@@ -62,6 +78,7 @@ class StackFrage {
     required this.fragetext,
     required this.allgemeinesFeedback,
     required this.tests,
+    this.ausgelasseneTests = 0,
     this.dateien = const {},
   });
 
@@ -294,7 +311,7 @@ class StackFrageErzeuger {
     final berichte = _kern.bewerte(aufgabe, [
       for (final f in faelle) f.schaltung,
     ]);
-    final tests = [
+    final alle = [
       for (final (i, f) in faelle.indexed)
         _testfall(
           f,
@@ -303,14 +320,14 @@ class StackFrageErzeuger {
           hoechst,
           uebersetzung.antwortZuMaxima(aufgabe, f.schaltung),
           // Die Auswertung, die der Editor zu dieser Schaltung schreiben würde.
-          _kern
-              .auswertung(
-                aufgabe,
-                f.schaltung,
-                kennung: kennung,
-                schluessel: schluessel,
-              )
-              .auswertung,
+          _kern.auswertung(
+            aufgabe,
+            f.schaltung,
+            kennung: kennung,
+            schluessel: schluessel,
+          ),
+          kennung: kennung,
+          schluessel: schluessel,
           einzelfehler: berichte[i].korrektur != null,
         ),
       // Eine Auswertung, die nicht zur abgegebenen Schaltung gehört, zählt nicht.
@@ -322,16 +339,22 @@ class StackFrageErzeuger {
         0,
         hoechst,
         uebersetzung.antwortZuMaxima(aufgabe, Schaltung.leer),
-        _kern
-            .auswertung(
-              aufgabe,
-              muster,
-              kennung: kennung,
-              schluessel: schluessel,
-            )
-            .auswertung,
+        _kern.auswertung(
+          aufgabe,
+          muster,
+          kennung: kennung,
+          schluessel: schluessel,
+        ),
+        kennung: kennung,
+        schluessel: schluessel,
         einzelfehler: false,
       ),
+    ];
+    // `ans1` (die Zahlenliste einer großen Schaltung) lässt sich nicht
+    // kürzen: Der Fall fällt weg, statt die Frage unimportierbar zu machen.
+    final tests = [
+      for (final t in alle)
+        if (_eingabeLaenge(t.eingaben['ans1']!) <= testEingabeHoechstlaenge) t,
     ];
 
     final text = aufgabentextHtml == null || aufgabentextHtml.isEmpty
@@ -358,24 +381,35 @@ class StackFrageErzeuger {
           '<h4>Musterlösung</h4>\n[[jsxgraph width="100%" '
           'height="${hoeheMuster}px"]]\n$musterBlock\n[[/jsxgraph]]',
       tests: tests,
+      ausgelasseneTests: alle.length - tests.length,
     );
   }
 
+  /// Der Testfall zu [f]. Ist `ans3` (`"punkte;z;text"` in Anführungszeichen)
+  /// zu lang, trägt er dieselben Punkte mit gekürztem Text und neu berechnetem
+  /// Hash: Moodle prüft dann weiter Punkte und Hash, nur der volle Text
+  /// dieses Falls bleibt ungeprüft.
   StackTestfall _testfall(
     Gegenprobe f,
     int erreicht,
     int hoechst,
     String antwort,
-    String auswertung, {
+    ({String antwort, String auswertung}) auswertung, {
+    required int kennung,
+    required int schluessel,
     required bool einzelfehler,
   }) {
     final anteil = erreicht / hoechst;
     final voll = anteil == 1;
+    // Die umschließenden Anführungszeichen zählen mit. Der Text enthält kein
+    // `&`, `<`, `>` (bereinigeText im Kern), die XML maskiert also nichts.
+    final ans3 =
+        '"${_kern.kuerzeAuswertung(auswertung.auswertung, auswertung.antwort, kennung: kennung, schluessel: schluessel, maxBytes: testEingabeHoechstlaenge - 2)}"';
     return StackTestfall(
       beschreibung:
           '${f.name}: $erreicht von $hoechst Punkten'
           '${einzelfehler ? ' (Einzelfehler)' : ''}',
-      eingaben: {'ans1': antwort, 'ans2': '"{}"', 'ans3': '"$auswertung"'},
+      eingaben: {'ans1': antwort, 'ans2': '"{}"', 'ans3': ans3},
       punkte: (anteil * 10000).round() / 10000,
       abzug: voll ? 0 : 0.1,
       hinweis: voll ? 'prt1-1-T' : 'prt1-1-F',

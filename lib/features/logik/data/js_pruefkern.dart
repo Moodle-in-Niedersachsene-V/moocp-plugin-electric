@@ -106,10 +106,15 @@ class JsPruefkern implements Pruefkern {
   }
 
   @override
-  Antwortliste antwortliste(Logikaufgabe aufgabe, Schaltung schaltung) {
+  Antwortliste antwortliste(
+    Logikaufgabe aufgabe,
+    Schaltung schaltung, {
+    bool abgabe = false,
+  }) {
     final antwort = _rufe('antwortliste', [
       aufgabe.alsJson(),
       schaltung.alsJson(),
+      abgabe,
     ]);
     _wirfFehlerDesKerns(antwort);
     final liste = (antwort as Map)['liste'];
@@ -148,6 +153,43 @@ class JsPruefkern implements Pruefkern {
       antwort: antwort['antwort'] as String,
       auswertung: antwort['auswertung'] as String,
     );
+  }
+
+  @override
+  String kuerzeAuswertung(
+    String auswertung,
+    String antwort, {
+    required int kennung,
+    required int schluessel,
+    required int maxBytes,
+  }) {
+    final ergebnis = _rufe('kuerzeAuswertung', [
+      auswertung,
+      antwort,
+      kennung,
+      schluessel,
+      maxBytes,
+    ]);
+    _wirfFehlerDesKerns(ergebnis);
+    if (ergebnis is! Map || ergebnis['auswertung'] is! String) {
+      throw const PruefkernFehler('Der Prüfkern lieferte keine Auswertung.');
+    }
+    return ergebnis['auswertung'] as String;
+  }
+
+  @override
+  int kennzeichen({
+    required int schluessel,
+    required int kennung,
+    required List<int> zahlen,
+    required int punkte,
+    required String text,
+  }) {
+    final z = _rufe('kennzeichen', [schluessel, kennung, zahlen, punkte, text]);
+    if (z is! int) {
+      throw const PruefkernFehler('Der Prüfkern lieferte kein Kennzeichen.');
+    }
+    return z;
   }
 
   @override

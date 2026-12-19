@@ -7089,10 +7089,12 @@ lk_summe(schluessel, kennung, zahlen, punkte, text) := block([h],
   h: lk_mische(h, punkte),
   for c in charlist(text) do h: lk_mische(h, cint(c)),
   h);
-lk_ziffern(s) := block([zeichen: charlist(s)],
+lk_ziffern(s) := block([zeichen: charlist(s), wert: 0],
   if zeichen = [] or length(zeichen) &gt; 12 or not every(lambda([c], member(c, ["0","1","2","3","4","5","6","7","8","9"])), zeichen)
     then false
-    else parse_string(s));
+    else (
+      for c in zeichen do wert: 10 * wert + ssearch(c, "0123456789") - 1,
+      wert));
 lk_abnahme(schluessel, kennung, hoechst, ans1, ans3) := block([p1, p2, punkte, z, text, zahlen],
   if not (stringp(ans3) and listp(ans1)) then return([0, lk_meldung_unbestaetigt]),
   p1: ssearch(";", ans3),
@@ -7235,7 +7237,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>fehler_negation_fehlt: 7 von 12 Punkten (Einzelfehler)</description>
       <testinput><name>ans1</name><value>[[[1,-3,-4,0,0,0],[7,-1,1,0],[1,-2,2,0,0,0],[3,1,2,0,0,2],[7,3,4,0],[8,2,0],[8,5,0]],[6,7]]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
-      <testinput><name>ans3</name><value>"7;1852741075;Nur ein Fehler: Am Ausgang von B001 fehlt eine Negation. Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. Nicht erfüllt: „S1 schaltet die Mühle ein.“, „Die Mühle läuft nach dem Loslassen von S1 weiter (Selbsthaltung).“, „S3 schaltet Mühle und Band ab.“, „Not-Aus schaltet Mühle und Band sofort ab.“."</value></testinput>
+      <testinput><name>ans3</name><value>"7;1896867391;Nur ein Fehler: Am Ausgang von B001 fehlt eine Negation. Mit dieser einen Änderung bekommt die Schaltung die volle Punktzahl. Nicht erfüllt: „S1 schaltet die Mühle ein.“, „Die Mühle läuft nach dem Loslassen von S1 weiter (Selb…"</value></testinput>
       <expected><name>prt1</name><expectedscore>0.5833000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>

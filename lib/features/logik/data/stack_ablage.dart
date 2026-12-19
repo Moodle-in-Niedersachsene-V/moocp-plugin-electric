@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../domain/frage_daten.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 
@@ -23,7 +24,51 @@ String aufgabeAlsKommentar(Logikaufgabe aufgabe) {
 /// Gewinnt die Logikaufgabe aus dem Text der Fragenvariablen zurück (Umkehrung
 /// von [aufgabeAlsKommentar]). Wirft [LogikFormatFehler], wenn der Kommentar
 /// fehlt oder kein gültiges JSON enthält.
-Logikaufgabe aufgabeAusFragenvariablen(String text) {
+Logikaufgabe aufgabeAusFragenvariablen(String text) =>
+    Logikaufgabe.ausJsonText(_zerlege(text).json);
+
+/// Gewinnt Logikaufgabe, Kennung, Schlüssel und Höchstpunkte aus dem Text der
+/// Fragenvariablen zurück: den Kommentar von [aufgabeAlsKommentar] und die
+/// Zeilen `lk_kennung: n;`, `lk_schluessel: n;`, `lk_hoechst: n;`, die
+/// `StackFrageErzeuger` schreibt. Wirft [LogikFormatFehler], wenn der Kommentar
+/// oder eine der drei Zeilen fehlt, mehrfach vorkommt oder keine ganze Zahl ist.
+FrageDaten frageDatenAusFragenvariablen(String text) {
+  final teile = _zerlege(text);
+  int zahl(String name) {
+    final treffer = RegExp(
+      '^lk_$name:\\s*(\\S*?)\\s*;\\s*\$',
+      multiLine: true,
+    ).allMatches(teile.rest).toList();
+    if (treffer.length != 1) {
+      throw LogikFormatFehler(
+        treffer.isEmpty
+            ? 'Die Fragenvariablen enthalten keine Zeile „lk_$name: …;“: '
+                  'Die Frage stammt nicht von diesem Plugin.'
+            : 'Die Fragenvariablen enthalten „lk_$name“ mehrfach.',
+      );
+    }
+    final wert = int.tryParse(treffer.single[1]!);
+    if (wert == null) {
+      throw LogikFormatFehler(
+        'lk_$name in den Fragenvariablen ist keine ganze Zahl: '
+        '„${treffer.single[1]}“.',
+      );
+    }
+    return wert;
+  }
+
+  return FrageDaten(
+    aufgabe: Logikaufgabe.ausJsonText(teile.json),
+    kennung: zahl('kennung'),
+    schluessel: zahl('schluessel'),
+    hoechst: zahl('hoechst'),
+  );
+}
+
+/// Trennt den Kommentar mit der Logikaufgabe (`json`) vom übrigen Text der
+/// Fragenvariablen (`rest`), in dem [frageDatenAusFragenvariablen] seine Zeilen
+/// sucht.
+({String json, String rest}) _zerlege(String text) {
   final anfang = text.trimLeft();
   const kopf = '/* $_marke ';
   if (!anfang.startsWith(kopf)) {
@@ -40,7 +85,10 @@ Logikaufgabe aufgabeAusFragenvariablen(String text) {
       'Der Kommentar $_marke in den Fragenvariablen ist nicht abgeschlossen.',
     );
   }
-  return Logikaufgabe.ausJsonText(anfang.substring(kopf.length, ende));
+  return (
+    json: anfang.substring(kopf.length, ende),
+    rest: anfang.substring(ende + 2),
+  );
 }
 
 /// Gewinnt die Logikaufgabe aus der Moodle-XML einer Frage zurück. Die XML

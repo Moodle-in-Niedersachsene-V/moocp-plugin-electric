@@ -4,6 +4,9 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Neu: Bibliothek `package:elektro/logik.dart`, mit der andere Dart-Programme aus einer Frage des Plugins und einer Antwort die Tatsachen der Bewertung rechnen, die Abnahme der Auswertung nachprüfen, eine Schaltung als kurzen Text (Netzliste) lesen und zwei Schaltungen im Aufbau vergleichen ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md))
+- STACK-Frage: Ein Testfall mit langem Rückmeldetext macht den Import nicht mehr unmöglich: Sein Text wird für Moodle gekürzt, ein Testfall mit zu großer Schaltung fällt weg und wird in der Antwort von `elektro_logik_frage` genannt
+- STACK-Frage: Der Import scheitert nicht mehr an Moodle-Instanzen, die die Auswertung von Zeichenketten in Fragenvariablen verbieten
 - Merker M1–M7 und die Rückführungsregel wie bei LOGO!: Jede Schleife muss über einen Ausgang oder Merker laufen, sonst ist die Schaltung ungültig; Editor und Suche lassen keine solche Schleife mehr zu ([ADR 0010](docs/adr/0010-rueckfuehrung-nur-ueber-merker-oder-ausgang.md))
 - Editor offen: Die KI beendet nach dem Öffnen ihre Antwort, statt auf „Fertig“ zu warten, und bleibt so für Nachrichten erreichbar; nach „Fertig – an die KI geben“ sagt die Seite, dass die Lehrkraft der KI im Chat Bescheid geben muss
 

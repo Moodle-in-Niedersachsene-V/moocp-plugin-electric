@@ -47,8 +47,14 @@ abstract interface class Pruefkern {
 
   /// Die Antwort für den Maxima-Kern: Bausteinliste (je Baustein Typcode,
   /// Quellen, Negationsmaske) und je Ausgang der Aufgabe der Bausteinindex
-  /// (ab 1). Wirft [LogikFormatFehler], wenn die Schaltung ungültig ist.
-  Antwortliste antwortliste(Logikaufgabe aufgabe, Schaltung schaltung);
+  /// (ab 1). Wirft [LogikFormatFehler], wenn die Schaltung ungültig ist. Mit
+  /// [abgabe] wie bei [bewerte]: fremde Ein- und Ausgänge sind erlaubt, so
+  /// schreibt der Editor die Antwort einer Lernenden.
+  Antwortliste antwortliste(
+    Logikaufgabe aufgabe,
+    Schaltung schaltung, {
+    bool abgabe = false,
+  });
 
   /// Die Auswertung, die der Editor in der STACK-Frage mit der Antwort abgibt:
   /// die Zahlenliste (`antwort`, wie [antwortliste] sie liefert) und die
@@ -60,6 +66,30 @@ abstract interface class Pruefkern {
     Schaltung schaltung, {
     required int kennung,
     required int schluessel,
+  });
+
+  /// Die [auswertung] (wie [auswertung] sie liefert) zur [antwort] mit einem
+  /// Text, der so gekürzt ist, dass sie höchstens [maxBytes] UTF-8-Bytes
+  /// hat, und dem dazu passenden Hash; die Punkte bleiben. Passt sie schon,
+  /// kommt sie unverändert zurück. Wirft [LogikFormatFehler], wenn selbst ohne
+  /// Text zu wenig Platz bleibt.
+  String kuerzeAuswertung(
+    String auswertung,
+    String antwort, {
+    required int kennung,
+    required int schluessel,
+    required int maxBytes,
+  });
+
+  /// Das Kennzeichen (der Hash `z` der Auswertung), das der Editor zu
+  /// [kennung], [schluessel], den Zahlen der Antwortliste (flach), den
+  /// [punkte] und dem [text] der Auswertung schreibt und die Frage prüft.
+  int kennzeichen({
+    required int schluessel,
+    required int kennung,
+    required List<int> zahlen,
+    required int punkte,
+    required String text,
   });
 
   /// Vergleicht das Verhalten von [alt] und [neu], zwei Schaltungen von
