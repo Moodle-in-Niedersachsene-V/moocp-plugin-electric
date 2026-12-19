@@ -418,6 +418,11 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-fuellen .le-haupt { flex: 1 1 auto; min-height: 0; }
 .le-fuellen .le-flaeche { height: auto; min-height: 0; }
 
+/* Vollbild (Option vollbild): der Editor füllt den Bildschirm wie mit fuellen. */
+.le-wurzel:fullscreen { width: 100%; height: 100%; border: 0; }
+.le-wurzel:fullscreen .le-haupt { flex: 1 1 auto; min-height: 0; }
+.le-wurzel:fullscreen .le-flaeche { height: auto; min-height: 0; }
+
 /* --- Lesemodus: nach der Abgabe und bei der Musterlösung im Feedback. Keine Bausteinleiste, nichts zum Ändern. --- */
 .le-lesenband { background: #ECEFF1; border-bottom: 2px solid #607D8B; color: #263238; padding: 5px 10px; }
 .le-lesen .le-bausteine, .le-lesen .le-nur-bearbeiten, .le-lesen .le-knopf-pruefen { display: none; }

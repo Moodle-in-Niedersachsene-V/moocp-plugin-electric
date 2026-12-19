@@ -46,6 +46,9 @@
  *   fuellen             true: der Editor füllt die Höhe seines Behälters (sonst 62 % der Fensterhöhe)
  *   dateiErzeugen       Funktion (stand) → { name, text, mime } für „Speichern“ im Menü „Datei“ (nur mit anzeige.export); fehlt
  *                       sie, lädt der Editor den Stand als JSON herunter; null: Speichern geht hier nicht, der Menüpunkt fehlt
+ *   vollbild            true: Knopf „Vollbild“ in der Gruppe „Ansicht“ (nur Lösungsmodus). Er erscheint nur, wo der Browser Vollbild
+ *                       erlaubt (document.fullscreenEnabled; ein Rahmen braucht dafür allowfullscreen), sonst fehlt er ganz.
+ *                       Der Editor füllt dann den Bildschirm; Esc oder derselbe Knopf („Vollbild beenden“) kehrt zurück.
  *   beiDownload         Funktion ({ ok, fehler }) nach jedem Download-Versuch (Diagnose)
  *   beiFertig           nur Erstellmodus: Funktion (entwurf) → Promise. Mit ihr heißt der Menüpunkt „Fertig – an die KI geben“
  *                       (statt „Speichern“) und gibt den Entwurf (Aufbau: Entwurf.exportiere) an die Funktion statt in den Download-Ordner;
@@ -1468,6 +1471,8 @@
       this.aufgabentext = text(q.aufgabentext);
       const anz = objekt(q.anzeige) || {};
       this.anzeige = { feedback: schalter(anz.feedback), musterloesung: schalter(anz.musterloesung), export: schalter(anz.export), zwischenablage: schalter(anz.zwischenablage) };
+      // vollbild hat im Erstellmodus kein Häkchen (die KI schlägt es vor, die Lehrkraft entscheidet im Gespräch); es geht nur mit, wenn die Quelle es trägt.
+      if (typeof anz.vollbild === 'boolean') this.anzeige.vollbild = anz.vollbild;
       this.rest = {};
       for (const k of Object.keys(q)) if (k !== 'entwurf' && !ENTWURF_FELDER.includes(k)) this.rest[k] = klon(q[k]);
       this.defs = { eingaenge: {}, ausgaenge: {} };
@@ -1634,6 +1639,7 @@
       o.ausgaenge = this.ausgaengeListe();
       Object.assign(o, klon(this.rest));
       o.anzeige = { feedback: this.anzeige.feedback, musterloesung: this.anzeige.musterloesung, export: this.anzeige.export, zwischenablage: this.anzeige.zwischenablage };
+      if (typeof this.anzeige.vollbild === 'boolean') o.anzeige.vollbild = this.anzeige.vollbild;
       o.ausgangsstellung = seite('eigen');
       o.musterloesung = seite('muster');
       return o;
@@ -2384,6 +2390,9 @@
     const mitMuster = !erstellen && anzeige.musterloesung === true;
     const mitExport = !erstellen && anzeige.export === true;
     const mitZwischenablage = !erstellen && anzeige.zwischenablage === true;
+    // Ohne allowfullscreen am Rahmen (etwa in der STACK-Frage) ist fullscreenEnabled falsch: Dann fehlt der Knopf, statt
+    // eine Anfrage zu stellen, die der Browser ablehnt.
+    const mitVollbild = !erstellen && optionen.vollbild === true && typeof document !== 'undefined' && document.fullscreenEnabled === true;
     let lesen = !erstellen && optionen.nurLesen === true;   // Lesemodus; editor.sperre() schaltet später dorthin um
     if (!erstellen && mitFeedback && !(global.LogoPruef && global.LogoPruef.bericht)) {
       throw new Error('LogoEditor: Für anzeige.feedback muss LogoPruef (kern/logo-pruef.js) vorher geladen sein.');
@@ -2457,6 +2466,7 @@
       stufe: h('button', { type: 'button', class: 'le-knopf le-knopf-stufe', title: 'Auf 100 % zurücksetzen', text: '100 %' }),
       groesser: h('button', { type: 'button', class: 'le-knopf le-knopf-zoom', title: 'Vergrößern (Strg+Mausrad)', 'aria-label': 'Vergrößern', text: '+' }),
       einpassen: symbolKnopf('', 'Alles sichtbar machen', 'Einpassen', '⤢'),
+      vollbild: mitVollbild ? symbolKnopf('le-knopf-vollbild', 'Editor im Vollbild zeigen (Esc beendet es)', 'Vollbild', '⛶') : null,
       pruefen: mitFeedback ? h('button', { type: 'button', class: 'le-knopf le-knopf-pruefen', title: 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', text: 'Lösung prüfen' }) : null,
       muster: mitMuster ? h('button', { type: 'button', class: 'le-knopf le-knopf-muster', 'aria-pressed': 'false', title: 'Zwischen deiner Lösung und der Musterlösung umschalten', text: 'Musterlösung' }) : null,
       simulation: h('button', { type: 'button', class: 'le-knopf le-knopf-sim', text: 'Simulation starten' }),
@@ -2495,7 +2505,7 @@
     const werkzeugleiste = h('div', { class: 'le-werkzeugleiste', role: 'toolbar', 'aria-label': 'Werkzeuge' },
       dateiKnopf,
       gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.loeschen),
-      gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen),
+      gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       erstellen ? h('span', { class: 'le-leistengruppe le-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'le-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteAusgang, knoepfe.seiteMuster, knoepfe.seiteProbe) : null,
       (knoepfe.pruefen || knoepfe.muster) ? gruppe('Prüfen', knoepfe.pruefen, knoepfe.muster) : null,
       // Erstellmodus ohne Anforderungen: sagen, warum es (noch) kein „Lösung prüfen“ gibt.
@@ -3925,6 +3935,31 @@
     knoepfe.kleiner.addEventListener('click', () => setzeZoom(zoom / 1.25));
     knoepfe.stufe.addEventListener('click', () => setzeZoom(1));
     knoepfe.einpassen.addEventListener('click', () => einpassen(false));
+
+    // Vollbild: der ganze Editor, nicht nur die Fläche. Esc beendet es im Browser selbst; fullscreenchange hält die Beschriftung richtig.
+    if (knoepfe.vollbild) {
+      const knopf = knoepfe.vollbild;
+      const textSpan = knopf.querySelector('.le-knopf-text');
+      const symbolSpan = knopf.querySelector('.le-knopf-symbol');
+      const zeigeVollbildZustand = () => {
+        if (!wurzel.isConnected) { document.removeEventListener('fullscreenchange', zeigeVollbildZustand); return; }
+        const an = document.fullscreenElement === wurzel;
+        knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
+        knopf.title = an ? 'Vollbild beenden (Esc)' : 'Editor im Vollbild zeigen (Esc beendet es)';
+        knopf.setAttribute('aria-label', an ? 'Vollbild beenden' : 'Vollbild');
+        textSpan.textContent = an ? 'Vollbild beenden' : 'Vollbild';
+        symbolSpan.textContent = an ? '⤡' : '⛶';
+      };
+      const vollbildFehler = (fehler) => zeigeMeldung('Vollbild ist hier nicht möglich' + (fehler && fehler.message ? ': ' + fehler.message : '.'), true);
+      knopf.setAttribute('aria-pressed', 'false');
+      knopf.addEventListener('click', () => {
+        try {
+          const antwort = document.fullscreenElement === wurzel ? document.exitFullscreen() : wurzel.requestFullscreen();
+          if (antwort && typeof antwort.catch === 'function') antwort.catch(vollbildFehler);
+        } catch (fehler) { vollbildFehler(fehler); }
+      });
+      document.addEventListener('fullscreenchange', zeigeVollbildZustand);
+    }
 
     // ---------------- Bearbeiten ----------------
     function waehleKnoten(ids) {

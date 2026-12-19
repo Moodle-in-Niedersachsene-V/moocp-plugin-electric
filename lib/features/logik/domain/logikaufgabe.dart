@@ -116,6 +116,11 @@ class Anzeige {
   final bool? musterloesung;
   final bool? export;
 
+  /// Vollbild-Knopf im Editor. Er wirkt nur im Element (der Rahmen braucht
+  /// `allowfullscreen`); in der STACK-Frage legt STACK den Rahmen an, und der
+  /// Browser lehnte die Anfrage ab.
+  final bool? vollbild;
+
   /// Schalter, die diese Fassung nicht kennt (etwa neuere); sie gehen
   /// unverändert mit, damit eine Logikaufgabe beim Lesen und Schreiben nichts
   /// verliert.
@@ -125,15 +130,17 @@ class Anzeige {
     this.feedback,
     this.musterloesung,
     this.export,
+    this.vollbild,
     this.weitere = const {},
   });
 
-  static const _bekannt = {'feedback', 'musterloesung', 'export'};
+  static const _bekannt = {'feedback', 'musterloesung', 'export', 'vollbild'};
 
   factory Anzeige.ausJson(JsonObjekt j) => Anzeige(
     feedback: j.wahrheitswertOderNull('feedback'),
     musterloesung: j.wahrheitswertOderNull('musterloesung'),
     export: j.wahrheitswertOderNull('export'),
+    vollbild: j.wahrheitswertOderNull('vollbild'),
     weitere: Map.unmodifiable(j.ohne(_bekannt)),
   );
 
@@ -141,6 +148,7 @@ class Anzeige {
     'feedback': ?feedback,
     'musterloesung': ?musterloesung,
     'export': ?export,
+    'vollbild': ?vollbild,
     ...weitere,
   };
 }

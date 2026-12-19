@@ -4,6 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Neu: Logikaufgaben als Element: Lernende können ihren Stand als Datei speichern und den Editor im Vollbild öffnen, wenn Sie es freischalten.
 - Neu: Bibliothek `package:elektro/logik.dart`, mit der andere Dart-Programme aus einer Frage des Plugins und einer Antwort die Tatsachen der Bewertung rechnen, die Abnahme der Auswertung nachprüfen, eine Schaltung als kurzen Text (Netzliste) lesen und zwei Schaltungen im Aufbau vergleichen ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md))
 - STACK-Frage: Ein Testfall mit langem Rückmeldetext macht den Import nicht mehr unmöglich: Sein Text wird für Moodle gekürzt, ein Testfall mit zu großer Schaltung fällt weg und wird in der Antwort von `elektro_logik_frage` genannt
 - STACK-Frage: Der Import scheitert nicht mehr an Moodle-Instanzen, die die Auswertung von Zeichenketten in Fragenvariablen verbieten

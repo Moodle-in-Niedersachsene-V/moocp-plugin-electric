@@ -38,6 +38,13 @@ class ElementDatei {
   /// Der `<iframe>` für den Text der Seite; er fällt aus dem Druck.
   final String rahmen;
 
+  /// Das Recht „Herunterladen“ trägt der Rahmen (`allow-downloads`); der
+  /// Editor bietet dann „Speichern“ an.
+  final bool herunterladen;
+
+  /// Das Recht „Vollbild“ trägt der Rahmen (`allowfullscreen`).
+  final bool vollbild;
+
   /// Die Papierfassung (HTML-Block, nur im Druck sichtbar).
   final String papierfassung;
 
@@ -49,32 +56,53 @@ class ElementDatei {
     required this.dateiname,
     required this.html,
     required this.rahmen,
+    required this.herunterladen,
+    required this.vollbild,
     required this.papierfassung,
     required this.dateien,
   });
+
+  /// Trägt der Rahmen mehr als `sandbox="allow-scripts"`? Dann schreibt moocp
+  /// den Ausschnitt nur mit einer Codeausnahme (moocp E43).
+  bool get brauchtCodeausnahme => herunterladen || vollbild;
 
   /// Der Ausschnitt für den Text der Seite: Rahmen und Papierfassung.
   String get ausschnitt => '$rahmen\n$papierfassung';
 }
 
 /// Start des Editors in der Element-Datei: Die Aufgabe kommt aus dem JSON-Block
-/// der Datei, damit sie nur einmal darin steht. Herunterladen geht im
-/// abgeschotteten Rahmen nicht (`sandbox` ohne `allow-downloads`), deshalb
+/// der Datei, damit sie nur einmal darin steht. Im Standardrahmen
+/// (`sandbox="allow-scripts"`) geht Herunterladen nicht, deshalb
 /// `dateiErzeugen: null`: „Speichern“ fehlt dann im Menü, „Öffnen …“ und die
-/// Zwischenablage bleiben.
-const _start =
+/// Zwischenablage bleiben. Mit `anzeige.export` trägt der Rahmen
+/// `allow-downloads` (nur mit Codeausnahme); der Editor bietet „Speichern“ an
+/// und speichert den Stand als JSON (Vorgabe des Editors ohne `dateiErzeugen`;
+/// „Öffnen …“ liest ihn wieder). Die Option
+/// `vollbild` setzt nur, wer `allowfullscreen` am Rahmen hat; der Editor zeigt
+/// den Knopf ohnehin nur, wo der Browser Vollbild erlaubt.
+String _start({required bool herunterladen, required bool vollbild}) =>
     '''
 
   var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
-  window.LogoEditor.starte(document.getElementById('logo-editor'), AUFGABE, { fuellen: true, dateiErzeugen: null });''';
+  window.LogoEditor.starte(document.getElementById('logo-editor'), AUFGABE, { fuellen: true${herunterladen ? '' : ', dateiErzeugen: null'}${vollbild ? ', vollbild: true' : ''} });''';
 
 String _html(String s) => const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
 
-/// Der Rahmen für eine Element-Datei nach den Regeln von moocp: nur
-/// `allow-scripts`, ein `title` für Screenreader, feste Höhe. `ab-nicht-drucken`
-/// nimmt ihn aus dem Druck; dort steht die Papierfassung.
-String rahmenFuer(String dateiname, String titel) =>
-    '<iframe sandbox="allow-scripts" src="@@PLUGINFILE@@/${_html(dateiname)}" '
+/// Der Rahmen für eine Element-Datei nach den Regeln von moocp: standardmäßig
+/// nur `allow-scripts`, ein `title` für Screenreader, feste Höhe.
+/// `ab-nicht-drucken` nimmt ihn aus dem Druck; dort steht die Papierfassung.
+/// [herunterladen] fügt `allow-downloads` hinzu, [vollbild] das Attribut
+/// `allowfullscreen`; beides weist moocp ohne Codeausnahme ab (E22, E43).
+/// Nie `allow-same-origin`.
+String rahmenFuer(
+  String dateiname,
+  String titel, {
+  bool herunterladen = false,
+  bool vollbild = false,
+}) =>
+    '<iframe sandbox="allow-scripts${herunterladen ? ' allow-downloads' : ''}" '
+    '${vollbild ? 'allowfullscreen ' : ''}'
+    'src="@@PLUGINFILE@@/${_html(dateiname)}" '
     'title="${_html(titel)}" class="w-100 border-0 ab-nicht-drucken" height="$hoeheElement">'
     '</iframe>';
 
@@ -108,8 +136,11 @@ class ElementErzeuger {
       _quellen.hilfe,
       _quellen.editor,
     ].map(ohneKommentare);
+    final herunterladen = aufgabe.anzeige.export == true;
+    final vollbild = aufgabe.anzeige.vollbild == true;
+    final start = _start(herunterladen: herunterladen, vollbild: vollbild);
     final code =
-        "(function () {\n  'use strict';\n${[...teile, _start].join('\n;\n')}\n})();";
+        "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();";
     final css = _quellen.editorCss;
     // Ein „</script“ im Code oder „</style“ im Stil beendete das Element
     // vorzeitig; die Quellen enthalten das nicht, ein Austausch könnte es.
@@ -159,7 +190,14 @@ $code
     return ElementDatei(
       dateiname: dateiname,
       html: html,
-      rahmen: rahmenFuer(dateiname, titel),
+      rahmen: rahmenFuer(
+        dateiname,
+        titel,
+        herunterladen: herunterladen,
+        vollbild: vollbild,
+      ),
+      herunterladen: herunterladen,
+      vollbild: vollbild,
       papierfassung: papier.html,
       dateien: papier.dateien,
     );

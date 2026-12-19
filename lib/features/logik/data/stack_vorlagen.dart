@@ -31,6 +31,11 @@ const startFehler = r'''
 /// eigenständige Seite starten. Eigenständig heißt: kein `divid`. Platzhalter:
 /// CSS, AUFGABE, DIAGNOSE, DATEINAME, KENNUNG, SCHLUESSEL, STARTFEHLER.
 ///
+/// Die Option `vollbild` des Editors gibt dieser Start nie mit, auch bei
+/// `anzeige.vollbild`: STACK legt den Rahmen der Frage selbst an (ohne
+/// `allowfullscreen`), der Browser lehnte die Anfrage ab und das Plugin kann den
+/// Rahmen nicht ändern.
+///
 /// In der Frage bewertet der Editor selbst: Bei jeder Änderung schreibt
 /// `schreibe` Zahlenliste (ans1), Schaltung (ans2) und die zugehörige
 /// Auswertung (ans3) im selben Zug, nie die Schaltung ohne neue Auswertung.

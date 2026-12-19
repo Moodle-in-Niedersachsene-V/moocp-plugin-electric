@@ -31,5 +31,5 @@
 - **Auswertung:** was der Editor in der STACK-Frage ins Antwortfeld schreibt (Punkte, Rückmeldung, Hash; die Punkte stehen von Anfang an fest, nur die Zeile „Nur ein Fehler“ kann später dazukommen); Maxima prüft nur den Hash und übernimmt Punkte und Rückmeldung.
 - **Nachbewerten:** Die Lehrkraft öffnet einen Versuch, der Editor rechnet die Auswertung im Browser der Lehrkraft aus, sie trägt die Punkte mit „Bewertung überschreiben“ ein; nötig bei einer nicht bestätigten Auswertung, möglich immer, etwa für Teilpunkte bei einem Einzelfehler.
 - **Feedback:** „Lösung prüfen“ im Editor durch den JS-Kern; keine Note.
-- **Anzeige-Schalter:** Freigaben der Lehrkraft für Lernende: Feedback, Musterlösung, Export, Zwischenablage.
+- **Anzeige-Schalter:** Freigaben der Lehrkraft für Lernende: Feedback, Musterlösung, Export (Herunterladen), Zwischenablage und, freiwillig, Vollbild (nur im Element).
 - **Entwurf:** Logikaufgabe ohne Anforderungen, wie sie aus dem Erstellmodus kommt.

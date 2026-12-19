@@ -76,7 +76,7 @@ Grenzen, die man kennen sollte:
 
 #### Was Lernende sehen dürfen: die Anzeige-Schalter
 
-Je Logikaufgabe entscheidet die Lehrkraft einzeln über vier Schalter. Sie haben keinen Vorgabewert; die KI schlägt vor (Übungen: an, Bewertungen: aus) und fragt nach.
+Je Logikaufgabe entscheidet die Lehrkraft einzeln über diese Schalter. Sie haben keinen Vorgabewert; die KI schlägt vor (Übungen: an, Bewertungen: aus) und fragt nach. `vollbild` ist freiwillig und sonst aus.
 
 | Schalter | Wirkung |
 |---|---|
@@ -84,8 +84,9 @@ Je Logikaufgabe entscheidet die Lehrkraft einzeln über vier Schalter. Sie haben
 | `musterloesung` | Lernende können während der Bearbeitung zur Musterlösung umschalten |
 | `export` | Menü „Datei“: Stand als HTML-Datei speichern und wieder öffnen |
 | `zwischenablage` | Menü „Datei“: Stand als Text kopieren und wieder laden; unabhängig von `export` |
+| `vollbild` | Knopf „Vollbild“ in der Gruppe „Ansicht“ (nur im Moodle-Element, nicht im Test) |
 
-Im Test erreicht die Musterlösung den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, ohne ihre Texte) stehen dort immer, weil der Editor selbst bewertet; ihre Texte nur mit `feedback`. Das ist für Klausuren im Safe Exam Browser und für Übungstests gedacht ([ADR 0008](docs/adr/0008-bewertung-im-browser.md)). Im Moodle-Element gibt es kein Speichern als Datei, weil der Rahmen Herunterladen sperrt; dort sind Zwischenablage und „Öffnen …“ der Weg.
+Im Test erreicht die Musterlösung den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, ohne ihre Texte) stehen dort immer, weil der Editor selbst bewertet; ihre Texte nur mit `feedback`. Das ist für Klausuren im Safe Exam Browser und für Übungstests gedacht ([ADR 0008](docs/adr/0008-bewertung-im-browser.md)). Im Moodle-Element sperrt der Rahmen Herunterladen und Vollbild, solange Sie sie nicht freischalten. Mit `export` bzw. `vollbild` trägt der Rahmen die Rechte `allow-downloads` bzw. `allowfullscreen`; dann schreibt moocp die Seite nur, wenn Sie in der roten Codewarnung zustimmen (bei jedem Schreiben und jeder späteren Änderung der Datei von Neuem). Das Herunterladen legt eine Datei auf den Rechner der Lernenden: sinnvoll, wenn sie ihren Stand sichern oder als Datei abgeben sollen. Vollbild lohnt bei großen Schaltungen und kleinen Bildschirmen. Ohne Freischaltung sind Zwischenablage und „Öffnen …“ der Weg. Im Test gibt es kein Vollbild: Der Rahmen stammt von STACK, und der Browser lehnt Vollbild darin ab; Herunterladen geht dort mit `export`.
 
 #### Mit der KI anlegen und ändern
 
@@ -119,7 +120,7 @@ Lernende sehen nur Moodle, nie das Plugin. Der Editor hat links die Bausteinleis
 - **Simulation:** „Simulation starten“ rechts oben. Taster hält man mit gedrückter Maustaste, Schalter klickt man an. Rote Rahmen und Leitungen haben Signal 1.
 - **Lösung prüfen** (mit `feedback`): Die Rückmeldung rechts nennt die Punkte je Anforderung. Ein Klick auf eine verletzte Anforderung zeigt den Fehler und den Ablauf, der ihn zeigt, Schritt für Schritt. Punkte gibt es nur für das, was die Schaltung tut. Hat die Lösung genau einen Fehler, den eine einzige Änderung behebt (etwa fehlt an einem Eingang eine Negation), steht oben in einem blauen Kasten „Nur ein Fehler“, wo er liegt („Am Eingang R von B002 fehlt eine Negation.“, „Am Eingang S von B002 ist eine Negation zu viel.“, „B003 ist kein UND, sondern ein ODER.“, „Eingang 2 von B003 ist falsch angeschlossen; dorthin gehört S4.“), und dass die Schaltung mit dieser einen Änderung die volle Punktzahl bekommt. Die Punkte zeigen, was sie ohne die Änderung leistet; Teilpunkte dafür vergibt die Lehrkraft beim Nachbewerten.
 - **Musterlösung** (mit `musterloesung`): schaltet zwischen der eigenen Lösung und der Musterlösung um.
-- **Menü „Datei“:** „Öffnen …“ und „Speichern“ (mit `export`; im Moodle-Element fehlt „Speichern“), „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (mit `zwischenablage`). Der kopierte Text ist derselbe Stand wie in der Datei. Beim Laden öffnet sich ein Feld, in das man mit Strg+V einfügt; Strg+Z nimmt das Laden zurück. Ohne freigegebene Einträge gibt es kein Menü.
+- **Menü „Datei“:** „Öffnen …“ und „Speichern“ (mit `export`; im Moodle-Element nur, wenn die Lehrkraft das Herunterladen freischaltet), „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (mit `zwischenablage`). Der kopierte Text ist derselbe Stand wie in der Datei. Beim Laden öffnet sich ein Feld, in das man mit Strg+V einfügt; Strg+Z nimmt das Laden zurück. Ohne freigegebene Einträge gibt es kein Menü.
 - **Test:** Während der Arbeit rechnet der Editor im Hintergrund mit; die Punkte stehen jederzeit fest. Nach der Abgabe ist die Schaltung schreibgeschützt; Ansehen und Simulieren gehen weiter.
 
 #### Drucken, wenn die Technik ausfällt

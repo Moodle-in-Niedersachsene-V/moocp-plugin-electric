@@ -188,7 +188,77 @@ void main() {
           "JSON.parse(document.getElementById('elektro-logikaufgabe').textContent)",
         ),
       );
-      expect(code, contains('fuellen: true, dateiErzeugen: null'));
+      // muehle-band schaltet export ein: „Speichern“ bleibt im Menü.
+      expect(code, contains('{ fuellen: true }'));
+      expect(code, isNot(contains('vollbild: true')));
+    });
+
+    test('Start und Rahmen je Schalterkombination', () {
+      Map<String, String> je(bool export, bool vollbild) {
+        final a = _mit(
+          _aufgabe('hauptschalter'),
+          export: export,
+          weitere: {if (vollbild) 'vollbild': true},
+        );
+        final d = erzeuger.erzeuge(a);
+        expect(d.herunterladen, export);
+        expect(d.vollbild, vollbild);
+        expect(d.brauchtCodeausnahme, export || vollbild);
+        expect(elementFehler(d.html), isEmpty);
+        return {'rahmen': d.rahmen, 'code': _skript(d.html)};
+      }
+
+      final keiner = je(false, false);
+      expect(
+        keiner['rahmen'],
+        contains('<iframe sandbox="allow-scripts" src='),
+      );
+      expect(keiner['rahmen'], isNot(contains('allowfullscreen')));
+      expect(
+        keiner['code'],
+        contains('{ fuellen: true, dateiErzeugen: null }'),
+      );
+
+      final export = je(true, false);
+      expect(
+        export['rahmen'],
+        contains('<iframe sandbox="allow-scripts allow-downloads" src='),
+      );
+      expect(export['rahmen'], isNot(contains('allowfullscreen')));
+      expect(export['code'], contains('{ fuellen: true }'));
+
+      final vollbild = je(false, true);
+      expect(
+        vollbild['rahmen'],
+        contains('<iframe sandbox="allow-scripts" allowfullscreen src='),
+      );
+      expect(
+        vollbild['code'],
+        contains('{ fuellen: true, dateiErzeugen: null, vollbild: true }'),
+      );
+
+      final beide = je(true, true);
+      expect(
+        beide['rahmen'],
+        contains(
+          '<iframe sandbox="allow-scripts allow-downloads" allowfullscreen src=',
+        ),
+      );
+      expect(beide['code'], contains('{ fuellen: true, vollbild: true }'));
+      expect(beide['rahmen'], isNot(contains('allow-same-origin')));
+    });
+
+    test('anzeige.vollbild wird gelesen und geschrieben', () {
+      final a = _mit(_aufgabe('hauptschalter'), weitere: {'vollbild': true});
+      expect(a.anzeige.vollbild, isTrue);
+      expect(a.anzeige.weitere, isEmpty);
+      expect(a.alsJson()['anzeige'], containsPair('vollbild', true));
+      final zurueck = aufgabeAusElement(erzeuger.erzeuge(a).html);
+      expect(zurueck.anzeige.vollbild, isTrue);
+      expect(zurueck.alsJson(), a.alsJson());
+      final ohne = _aufgabe('hauptschalter');
+      expect(ohne.anzeige.vollbild, isNull);
+      expect(ohne.alsJson()['anzeige'], isNot(contains('vollbild')));
     });
 
     test('das Skript ist ein übersetzbares JavaScript-Programm', () {
@@ -210,7 +280,7 @@ void main() {
       expect(d.dateiname, 'muehle-mit-zufuehrband.html');
       expect(
         d.rahmen,
-        '<iframe sandbox="allow-scripts" '
+        '<iframe sandbox="allow-scripts allow-downloads" '
         'src="@@PLUGINFILE@@/muehle-mit-zufuehrband.html" '
         'title="Mühle mit Zuführband" class="w-100 border-0 ab-nicht-drucken" '
         'height="900">'
@@ -219,6 +289,13 @@ void main() {
       expect(
         rahmenFuer('a.html', 'Ein "Titel" <b> & mehr'),
         contains('title="Ein &quot;Titel&quot; &lt;b&gt; &amp; mehr"'),
+      );
+      expect(
+        rahmenFuer('a.html', 't', herunterladen: true, vollbild: true),
+        startsWith(
+          '<iframe sandbox="allow-scripts allow-downloads" allowfullscreen '
+          'src="@@PLUGINFILE@@/a.html"',
+        ),
       );
     });
 

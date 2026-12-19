@@ -247,7 +247,8 @@ void main() {
       );
       final d = ElementErzeuger(quellen).erzeuge(a);
       expect(d.rahmen, contains('class="w-100 border-0 ab-nicht-drucken"'));
-      expect(d.rahmen, contains('sandbox="allow-scripts"'));
+      // muehle-band schaltet export ein.
+      expect(d.rahmen, contains('sandbox="allow-scripts allow-downloads"'));
       expect(d.ausschnitt, '${d.rahmen}\n${d.papierfassung}');
       expect(d.papierfassung, contains('ab-nur-drucken d-none d-print-block'));
       expect(

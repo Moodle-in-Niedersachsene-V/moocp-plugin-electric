@@ -116,6 +116,18 @@ void main() {
         },
       ]);
     });
+
+    test(
+      'der Schalter vollbild bleibt im Entwurf erhalten, sonst fehlt er',
+      () {
+        final r = js('leer', '''(function(){
+        var an = new E.Entwurf({ anzeige: { vollbild: true } }).exportiere().anzeige;
+        var aus = new E.Entwurf({ anzeige: { feedback: true } }).exportiere().anzeige;
+        return JSON.stringify([an.vollbild, 'vollbild' in aus]);
+      })()''');
+        expect(jsonDecode(r), [true, false]);
+      },
+    );
   });
 
   group('Änderung der KI am offenen Entwurf', () {

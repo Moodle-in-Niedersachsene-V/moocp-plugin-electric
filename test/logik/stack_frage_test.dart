@@ -340,6 +340,25 @@ void main() {
     });
   });
 
+  group('Vollbild', () {
+    test('die Vorlage gibt die Option vollbild nie an den Editor', () {
+      final a = _mit(
+        _aufgabe('hauptschalter'),
+        export: true,
+        weitere: {'vollbild': true},
+      );
+      final frage = erzeuger.erzeuge(a);
+      // Der Schalter steht nur in den Daten der Aufgabe.
+      expect(frage.fragetext, contains('"vollbild":true'));
+      // Der Code des Editors kennt die Option; der Start der Frage setzt sie nie.
+      expect(
+        frage.fragetext,
+        isNot(matches(RegExp(r'\bo\d?\.vollbild|vollbild:\s*true'))),
+      );
+      expect(aufgabeAusStackXml(frage.alsXml(_version)).anzeige.vollbild, true);
+    });
+  });
+
   group('Ablage der Logikaufgabe', () {
     const sonder = 'Mühle „Ü“ "q" \\ < & > */ /* // \' ]]> {@x@}';
 

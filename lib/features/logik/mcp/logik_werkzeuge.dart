@@ -31,7 +31,7 @@ const _aufgabeBeschreibung =
     'der Bausteine nicht). Aufbau: titel, aufgabentext, eingaenge[{id, name, '
     'art, text}], ausgaenge[{id, name, text, anlaufschutz?}], '
     'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, text?}], '
-    'anzeige{feedback, musterloesung, export, zwischenablage}, '
+    'anzeige{feedback, musterloesung, export, zwischenablage, vollbild?}, '
     'ausgangsstellung{bloecke}, musterloesung{bloecke}, gegenproben[{name, '
     'schaltung}].';
 
@@ -630,6 +630,12 @@ final class LogikWerkzeuge implements Lebenszyklus {
           : 'Sie ist die nächste Version der Frage ${vorgaenger.frageId}. Als '
                 'Nächstes: fragen_version_importieren (sammlung, kategorie, '
                 'datei). Danach stack_testen.';
+      final vollbildHinweis = aufgabe.anzeige.vollbild == true
+          ? '\nHinweis: anzeige.vollbild wirkt nur im Element, nicht in der '
+                'STACK-Frage: STACK legt den Rahmen selbst an, und der '
+                'Browser lehnt Vollbild darin ab. Die Frage hat keinen '
+                'Vollbild-Knopf; Herunterladen (anzeige.export) geht.'
+          : '';
       final fehlende = stackFrage.ausgelasseneTests == 0
           ? ''
           : '\nHinweis: ${stackFrage.ausgelasseneTests} Testfall/Testfälle '
@@ -641,7 +647,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
         '${stackFrage.punkte} Punkte, ${stackFrage.tests.length} Testfälle) '
         'liegt im Arbeitsordner von moocp in:\n'
         '${arbeitsordner.fuerAntwort(datei.path)}\n$weiter'
-        '$fehlende',
+        '$fehlende$vollbildHinweis',
       );
     }),
   );
@@ -667,7 +673,9 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'der Dateien (HTML und die SVG-Bilder der Papierfassung) und der '
         'Ausschnitt (Rahmen und Papierfassung für den Druck); danach moocp (aktivitaet_anlegen oder '
         'aendern) mit dem Ausschnitt im Text. Eine Datei gleichen Namens wird '
-        'ersetzt.',
+        'ersetzt. Schaltet die Logikaufgabe anzeige.export (Herunterladen) '
+        'oder anzeige.vollbild frei, trägt der Rahmen mehr Rechte; moocp '
+        'schreibt ihn dann nur mit code_ausnahme (siehe Antwort).',
     wirkung: Wirkung.schreibend,
     eingabe: JsonSchema.object(
       properties: {
@@ -730,6 +738,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
           else
             'Die Datei liegt im eigenen Ordner des Plugins; gib moocp den Ordner '
                 '„${arbeitsordner.fuerAntwort(ziel)}“ als Ordner mit dateien/ an.',
+          if (erzeugt.brauchtCodeausnahme) _codeausnahmeHinweis(erzeugt),
           if (aufgabe.musterloesung != null || aufgabe.anforderungen.isNotEmpty)
             'Für die Lehrkraft: Lernende können die Datei lesen, auch '
                 'Musterlösung und Anforderungen.',
@@ -773,6 +782,29 @@ final class LogikWerkzeuge implements Lebenszyklus {
       );
     }),
   );
+
+  /// Was die Antwort über den Rahmen mit mehr Rechten sagt: welche Rechte, und
+  /// dass moocp den Ausschnitt nur mit `code_ausnahme` schreibt.
+  String _codeausnahmeHinweis(ElementDatei element) {
+    final rechte = [
+      if (element.herunterladen)
+        'Herunterladen (sandbox „allow-scripts allow-downloads“: der Editor '
+            'bietet „Speichern“ an, Lernende laden ihren Stand als Datei auf '
+            'ihren Rechner)',
+      if (element.vollbild)
+        'Vollbild (Attribut „allowfullscreen“: der Editor bietet den Knopf '
+            '„Vollbild“ an)',
+    ];
+    return 'Achtung, der Rahmen trägt mehr Rechte als '
+        'sandbox="allow-scripts": ${rechte.join(' und ')}. moocp schreibt '
+        'diesen Ausschnitt nur mit dem Parameter code_ausnahme (eine '
+        'Begründung als Text) des schreibenden moocp-Werkzeugs '
+        '(aktivitaet_anlegen, aendern …). Die Lehrkraft sieht dann die '
+        'rote Codewarnung von moocp und entscheidet; ihre Zustimmung gilt für '
+        'diesen einen Schreibvorgang, jede spätere Änderung der Elementdatei '
+        'fragt wieder. Fordere code_ausnahme nur an, wenn die Lehrkraft diese '
+        'Rechte ausdrücklich will, und nenne sie vorher im Plan.';
+  }
 
   /// Die Logikaufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige
   /// Logikaufgabe des Editors, wenn das Plugin sie nach „Fertig“ geprüft hat

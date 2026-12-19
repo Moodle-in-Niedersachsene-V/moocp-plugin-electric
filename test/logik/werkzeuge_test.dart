@@ -704,6 +704,74 @@ void main() {
       expect(_ausAntwort(gelesen), _norm(aufgabe));
     });
 
+    test('element: Rechte des Rahmens und Hinweis auf code_ausnahme', () async {
+      Future<String> element(bool export, bool vollbild) async {
+        final j = mitGegenprobe();
+        j['anzeige'] = {
+          'feedback': true,
+          'musterloesung': false,
+          'export': export,
+          'vollbild': vollbild,
+        };
+        final ordner = Directory(p.join(arbeit, 'a-$export-$vollbild'))
+          ..createSync();
+        final a = await rufe(werkzeuge.element, {
+          'aufgabe': j,
+          'ordner': ordner.path,
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        return a.text;
+      }
+
+      final keine = await element(false, false);
+      expect(keine, contains('<iframe sandbox="allow-scripts" '));
+      expect(keine, isNot(contains('code_ausnahme')));
+
+      final nurVollbild = await element(false, true);
+      expect(
+        nurVollbild,
+        contains('<iframe sandbox="allow-scripts" allowfullscreen '),
+      );
+      expect(nurVollbild, contains('code_ausnahme'));
+      expect(nurVollbild, contains('Vollbild'));
+      expect(nurVollbild, isNot(contains('Herunterladen')));
+      expect(nurVollbild, contains('jede spätere Änderung'));
+
+      final beide = await element(true, true);
+      expect(
+        beide,
+        contains(
+          '<iframe sandbox="allow-scripts allow-downloads" allowfullscreen ',
+        ),
+      );
+      expect(beide, contains('Herunterladen'));
+      expect(beide, contains('Vollbild'));
+    });
+
+    test('frage: Hinweis, dass Vollbild nur im Element wirkt', () async {
+      final vorlage = File(p.join(arbeit, 'vorlage.xml'))
+        ..writeAsStringSync(
+          '<quiz><question type="stack"><stackversion><text>2026101500'
+          '</text></stackversion></question></quiz>',
+        );
+      Future<Antwort> frage(bool vollbild) {
+        final j = _aufgabe('muehle-band');
+        j['anzeige'] = {
+          'feedback': true,
+          'musterloesung': false,
+          'export': true,
+          'vollbild': vollbild,
+        };
+        return rufe(werkzeuge.frage, {'aufgabe': j, 'vorlage': vorlage.path});
+      }
+
+      final mit = await frage(true);
+      expect(mit.fehler, isFalse, reason: mit.text);
+      expect(mit.text, contains('anzeige.vollbild wirkt nur im Element'));
+      final ohne = await frage(false);
+      expect(ohne.text, isNot(contains('Vollbild')));
+    });
+
     test('frage ohne STACK-Version in der Vorlage meldet es', () async {
       final vorlage = File(p.join(arbeit, 'vorlage.xml'))
         ..writeAsStringSync('<quiz/>');
@@ -730,10 +798,14 @@ void main() {
       expect(
         a.text,
         contains(
-          '<iframe sandbox="allow-scripts" '
+          '<iframe sandbox="allow-scripts allow-downloads" '
           'src="@@PLUGINFILE@@/muehle-mit-zufuehrband.html"',
         ),
       );
+      // muehle-band schaltet export ein: Rahmen mit mehr Rechten.
+      expect(a.text, contains('code_ausnahme'));
+      expect(a.text, contains('Herunterladen'));
+      expect(a.text, isNot(contains('Vollbild')));
       expect(a.text, contains('Lernende können die Datei lesen'));
 
       final gelesen = await rufe(werkzeuge.lesen, {'datei': datei.path});

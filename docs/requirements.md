@@ -41,7 +41,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 | Frage in der Aktivität Test (STACK) | im Browser der Lernenden (JS-Prüfkern); Maxima prüft nur, dass die Auswertung zur Abgabe gehört | ja, im Versuch |
 | Textseite | keine, auf Wunsch Feedback im Browser | nein |
 | Textfeld | keine, auf Wunsch Feedback im Browser | nein |
-| Beschreibung der Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | nein; Lernende geben ihren Stand von Hand ab, wenn die Lehrkraft Export oder Zwischenablage freigibt |
+| Beschreibung der Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | nein; Lernende speichern ihren Stand mit Export als Datei und geben ihn von Hand ab, oder sie kopieren ihn (Zwischenablage), wenn die Lehrkraft das freigibt |
 
 - Ein Test kann bewertet sein oder nur der Übung dienen, etwa mit unbegrenzten Versuchen, „Jeder Versuch baut auf dem letzten auf“ und „Bester Versuch“.
 - Weitere Textfelder (Abschnitt, Buchkapitel, Beschreibungen) sind nicht Teil der ersten Version.
@@ -59,12 +59,12 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 ### L6 Anzeige-Schalter
 
-Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern als HTML-Datei und Öffnen), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export).
+Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern als Datei und Öffnen; im Element trägt der Rahmen dann `allow-downloads`), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export) und freiwillig **Vollbild** (nur im Element, Rahmen mit `allowfullscreen`; im Test nicht möglich). Ein Rahmen mit mehr Rechten schreibt moocp nur mit Codeausnahme und der Zustimmung der Lehrkraft.
 
 ### L7 Beratung
 
 - Kommt im Gespräch Steuerungstechnik vor (SPS, LOGO!, Verknüpfungssteuerung, Selbsthaltung, Schütz, Not-Aus, Lernfeld …), bietet die KI Logikaufgaben von sich aus an, mit einem kurzen didaktischen Vorschlag. Die Lehrkraft muss die Funktion nicht kennen.
-- Die KI berät zum Einsatzort: Ein Test speichert und kann bewerten; Textseite, Textfeld und Aufgabe speichern nichts, und in einer Aufgabe kann das Plugin den Stand nicht selbst abgeben. Für eine Bewertung nur der Test, weil ein Element die Musterlösung für geschickte Lernende lesbar enthält.
+- Die KI berät zum Einsatzort: Ein Test speichert und kann bewerten; Textseite, Textfeld und Aufgabe speichern nichts, und in einer Aufgabe kann das Plugin den Stand nicht selbst abgeben. Für eine Bewertung nur der Test, weil ein Element die Musterlösung für geschickte Lernende lesbar enthält. Herunterladen und Vollbild im Element rät sie nur, wenn die Lehrkraft es will, und nennt den Preis: die rote Codewarnung von moocp bei jedem Schreiben der Seite.
 
 ### L8 Weitere Funktionen
 
