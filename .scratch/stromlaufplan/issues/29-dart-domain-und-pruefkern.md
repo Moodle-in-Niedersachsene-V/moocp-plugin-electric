@@ -1,6 +1,6 @@
 # 29 Dart-Domäne und JsStromlaufplanPruefkern
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 28
 Merkmale: berührt die Logikaufgabe
@@ -26,3 +26,5 @@ Aufgabe, Plan und Bericht sind als unveränderliche Dart-Modelle vorhanden, und 
 - Der öffentliche Rückgabetyp der Logikbibliothek darf sich durch die Verschiebung nicht ändern.
 
 ## Comments
+
+- Stand: `vergleiche`, `teilloesungen` und `strukturSchluessel` sind nicht angelegt, weil der JS-Kern sie nicht hat (Tickets 30 und 39). `formverstoesse` nimmt zusätzlich die Aufgabe; `aufgabeFehler` gibt eine Liste von Sätzen zurück. `bewerte` rechnet in einem Zug; die Suche in Scheiben mit Abbruch gehört zu Ticket 30. Offen für Ticket 35: `findeWebOrdner` liegt noch in der Datenschicht der Logikaufgabe und wird von der Plan-Datenschicht benutzt; die Kürzung der Auswertung steht in beiden Klebstoffen fast gleich und gehört nach `auswertung.js`.

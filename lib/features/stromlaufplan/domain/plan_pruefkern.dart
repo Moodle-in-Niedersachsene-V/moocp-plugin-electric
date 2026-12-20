@@ -1,0 +1,131 @@
+import 'plan_bericht.dart';
+import 'stromlaufplan.dart';
+import 'stromlaufplanaufgabe.dart';
+
+/// Der Prüfkern, wie ihn die Bewertung des Stromlaufplans braucht. Die Fassung
+/// des Plugins ist JavaScript (`web/stromlaufplan/kern/`), ausgeführt in
+/// QuickJS; die Domäne kennt davon nur diese Schnittstelle.
+///
+/// Alle Methoden werfen [PlanPruefkernFehler], wenn der Kern selbst scheitert,
+/// und [FormatFehler] (`core/json/json_lesen.dart`), wenn er die Aufgabe nicht
+/// lesen kann.
+abstract interface class StromlaufplanPruefkern {
+  /// Bewertet [plaene] gegen [aufgabe]; ein Bericht je Plan in derselben
+  /// Reihenfolge. Ein ungültiger Plan ergibt einen Bericht mit
+  /// `gueltig == false`, keine Ausnahme; eine Aufgabe, die sich nicht bewerten
+  /// lässt, wirft [FormatFehler] mit den Sätzen von [aufgabeFehler].
+  List<PlanBericht> bewerte(
+    Stromlaufplanaufgabe aufgabe,
+    List<Stromlaufplan> plaene,
+  );
+
+  /// Fehler von [schaltung] als Plan zur [aufgabe] (leer = in Ordnung): was der
+  /// Kern beim Lesen und Übersetzen meldet, auch Kennzeichen, die zwei
+  /// Betriebsmittel verwechseln.
+  List<String> schaltungsfehler(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan schaltung,
+  );
+
+  /// Was der Kern an [aufgabe] nicht lesen kann, als Sätze (leer = in
+  /// Ordnung): ungültige Betriebsmittel oder Anforderungen, unbekannte
+  /// Voraussetzungen und Formregeln, und eine Musterlösung, die gegen eine der
+  /// Formregeln verstößt.
+  List<String> aufgabeFehler(Stromlaufplanaufgabe aufgabe);
+
+  /// Die Kennzeichen der Betriebsmittel, die in [ausdruck] unter `steigt(...)`
+  /// vorkommen (für die Anlaufregel bei Leuchten und Motoren). Ein Ausdruck, der
+  /// sich nicht lesen lässt, ergibt eine leere Menge; den Fehler meldet
+  /// [aufgabeFehler].
+  Set<String> steigende(Stromlaufplanaufgabe aufgabe, String ausdruck);
+
+  /// Die Formregeln für [schaltung]; [aufgabe] liefert nur die Stufe der
+  /// Strompfadnummern und die Sollzeiten.
+  PlanFormregeln formverstoesse(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan schaltung,
+  );
+
+  /// Das Antwortfeld `ans1` der STACK-Frage: Formatversion, Zahl der Bauteile,
+  /// Zahl der Leitungen und zwei Prüfsummen über das, was die Bewertung liest.
+  /// Wirft [FormatFehler], wenn sich [schaltung] nicht als Plan lesen lässt.
+  List<int> fingerabdruck(Stromlaufplan schaltung);
+
+  /// Die Auswertung, die der Editor in der STACK-Frage mit dem Plan abgibt: der
+  /// Fingerabdruck als JSON-Text (`antwort`) und die Zeichenkette für das
+  /// Antwortfeld mit Punkten, Kennzeichen und Rückmeldung (`auswertung`).
+  /// [kennung] und [schluessel] gehören der Frage. Wirft [FormatFehler], wenn
+  /// die Aufgabe oder der Plan sich nicht lesen lassen.
+  ({String antwort, String auswertung}) auswertung(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan schaltung, {
+    required int kennung,
+    required int schluessel,
+  });
+
+  /// Die [auswertung] zur [antwort] mit einem Text, der so gekürzt ist, dass sie
+  /// höchstens [maxBytes] UTF-8-Bytes hat, und dem dazu passenden Kennzeichen;
+  /// die Punkte bleiben. Passt sie schon, kommt sie unverändert zurück. Wirft
+  /// [FormatFehler], wenn selbst ohne Text zu wenig Platz bleibt.
+  String kuerzeAuswertung(
+    String auswertung,
+    String antwort, {
+    required int kennung,
+    required int schluessel,
+    required int maxBytes,
+  });
+
+  /// Das Kennzeichen (der Hash `z` der Auswertung), das der Editor zu
+  /// [kennung], [schluessel], den Zahlen der Antwort (flach), den [punkte] und
+  /// dem [text] der Auswertung schreibt und die Frage prüft.
+  int kennzeichen({
+    required int schluessel,
+    required int kennung,
+    required List<int> zahlen,
+    required int punkte,
+    required String text,
+  });
+
+  /// Die elektrischen Netze von [schaltung] nach der einen Verbindungsregel.
+  PlanNetze netzliste(Stromlaufplan schaltung);
+
+  /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
+  void freigeben();
+}
+
+/// Die Netze eines Plans (`PlanSim.netze`): Netznummern von 0 bis [anzahl] - 1,
+/// unabhängig von der Reihenfolge der Eingabe vergeben.
+class PlanNetze {
+  final int anzahl;
+
+  /// Netz je Anschluss, Schlüssel `<bauteilId>.<anschluss>`.
+  final Map<String, int> anschluss;
+
+  /// Netz je Leitung, Schlüssel die Kennung der Leitung.
+  final Map<String, int> leitung;
+
+  /// Netz je Schiene, Schlüssel die Kennung der Schiene.
+  final Map<String, int> schiene;
+
+  /// Je Netz die Leiter der Schienen darin, sortiert (`['L1']`, im Kurzschluss
+  /// `['L1', 'N']`).
+  final List<List<String>> leiter;
+
+  const PlanNetze({
+    required this.anzahl,
+    required this.anschluss,
+    required this.leitung,
+    required this.schiene,
+    required this.leiter,
+  });
+}
+
+/// Der Prüfkern konnte nicht geladen werden oder ist bei der Arbeit gescheitert.
+class PlanPruefkernFehler implements Exception {
+  final String meldung;
+
+  const PlanPruefkernFehler(this.meldung);
+
+  @override
+  String toString() => 'PlanPruefkernFehler: $meldung';
+}

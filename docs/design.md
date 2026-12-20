@@ -17,12 +17,16 @@ lib/plugin_start.dart         Start wie moocp ihn verlangt (Port, Schlüssel) un
 lib/werkzeuge.dart            führt die Werkzeuge und den Lebenszyklus der Funktionen zusammen, dazu elektro_info
 lib/core/                     gemeinsam für alle Funktionen
   js/                         JsEngine: QuickJS über FFI
+  json/                       json_lesen.dart: `JsonObjekt` (Lesehilfen mit Stellenangabe), `jsonDecodeOderFehler` und `FormatFehler`, gemeinsam für die Domänen der Aufgabenarten (`logik/domain/json_lesen.dart` führt sie unter den alten Namen weiter, `LogikFormatFehler` ist ein Alias)
   mcp/                        MCP-Server, Verbindung zu moocp (`Lebenszyklus`: was eine Funktion beim Ende von moocp oder eines Instanzprofils schließt; `AppZugang`: Arbeitsordner über die Adresse der App; `Arbeitsordner`: prüft, dass Pfade darin liegen)
   web/                        EditorDienst: lokaler Webserver (dart:io HttpServer), Sitzungen der Editoren, Browser öffnen
 lib/features/logik/           Funktion „Logikaufgaben“
   domain/                     Logikaufgabe, Schaltung, Bericht, Bewertung, Teillösung, FrageDaten, Abnahme (`rechneAbnahmeNach`), Netzliste und Aufbauvergleich; Schnittstelle Pruefkern (rein Dart, ohne Dateien)
   data/                       JsPruefkern (lädt web/logik/kern/ in eine JsEngine, findet web/); LogikEditor (öffnet den Erstellmodus über den EditorDienst); MaximaUebersetzung (Aufgabe und Antwort nach Maxima); STACK-Frage erzeugen (`stack_frage.dart`: `StackFrageErzeuger`, Blöcke in `stack_bloecke.dart`, Quellen aus `web/` in `stack_quellen.dart`) und die Logikaufgabe samt Kennung, Schlüssel und Höchstpunkten aus ihr zurücklesen (`stack_ablage.dart`); Papierfassung erzeugen (`druck_fassung.dart`: `DruckFassungErzeuger`); Element erzeugen (`element_datei.dart`: `ElementErzeuger`, `aufgabeAusElement`; die Prüfregeln von moocp für Elemente in `element_regeln.dart`)
   mcp/                        Werkzeuge elektro_logik_… (`logik_werkzeuge.dart`)
+lib/features/stromlaufplan/   Funktion „Stromlaufplanaufgaben“
+  domain/                     Stromlaufplanaufgabe (mit Betriebsmittel, PlanAnforderung, Beschriftung, PlanAnzeige, PlanGegenprobe), Stromlaufplan (der Plan als JSON, unbekannte Felder bleiben), PlanBericht und PlanFormregeln; Schnittstelle StromlaufplanPruefkern (rein Dart, ohne Dateien)
+  data/                       JsStromlaufplanPruefkern (lädt `web/gemeinsam/kern/` und `web/stromlaufplan/kern/` in eine JsEngine; Quellen in `plan_quellen.dart`, JS-Klebstoff `ElektroPlanKern` in `plan_klebstoff.dart`)
 web/logik/                    JS und CSS für Browser und Prüfkern (neben dem Programm ausgeliefert)
   kern/                       logo-sim.js, logo-pruef.js (Bewertung, Suche nach dem Einzelfehler, Auswertung), logo-teil.js (Teillösungen der Schema-Prüfung; nur für das Plugin), logo-kern.mac (Maxima-Kern, nicht im Bewertungsweg der STACK-Frage), logo-abnahme.mac (Abnahme in der STACK-Frage)
   editor/                     editor.js, editor.css, hilfe.js, erstellen.html (Erstellmodus)

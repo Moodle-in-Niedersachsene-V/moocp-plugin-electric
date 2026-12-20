@@ -1,0 +1,203 @@
+import '../../../core/json/json_lesen.dart';
+
+/// Ein Schritt eines Gegenbeispiels: Die Quelle [quelle] (ab 1, in der
+/// Reihenfolge der Betätigungen und Schutzorgane der Aufgabe) wechselt auf
+/// [wert] (1 betätigt, ausgelöst oder abgelaufen, 0 losgelassen oder
+/// zurückgesetzt).
+class PlanSchritt {
+  final int quelle;
+  final int wert;
+
+  const PlanSchritt(this.quelle, this.wert);
+}
+
+/// Ein Verstoß gegen eine Formregel: die Kennungen der Bauteile, an denen er
+/// sich zeigt (der Editor wählt sie aus), und der Satz für die Lernenden.
+class PlanVerstoss {
+  final List<String> bauteile;
+  final String text;
+
+  const PlanVerstoss({required this.bauteile, required this.text});
+
+  factory PlanVerstoss.ausJson(JsonObjekt j) =>
+      PlanVerstoss(bauteile: j.texte('bauteile'), text: j.text('text'));
+}
+
+/// Ergebnis einer Zeile des Berichts. Die erste Zeile eines Berichts ist die
+/// eingebaute Anforderung „stabil“ (schwingt nicht, 0 Punkte).
+class PlanErgebnis {
+  final String id;
+  final String? text;
+  final int punkte;
+
+  /// `immer`, `erreichbar` oder `form`; die Zeile „stabil“ hat keine Art.
+  final String? art;
+  final String? kategorie;
+
+  /// Nur bei Formzeilen: die Regel.
+  final String? regel;
+  final bool erfuellt;
+  final int erreicht;
+
+  /// Nur bei verletzter „immer“-Anforderung (und bei „stabil“, wenn der Plan
+  /// schwingt): die Quellen, die beim Einschalten auf Ein stehen, der Ablauf
+  /// und der nachgespielte Ablauf in Worten.
+  final List<int>? start;
+  final List<PlanSchritt>? ablauf;
+  final List<String>? gegenbeispiel;
+
+  /// Nur bei „stabil“, wenn der Plan schwingt: die schwingenden Betriebsmittel.
+  final List<String>? schwingend;
+
+  /// Nur bei Verhaltenszeilen, die ein Betriebsmittel nennen, das der Plan nicht
+  /// (oder mit anderer Art) hat: dessen Kennzeichen.
+  final List<String>? fehlt;
+
+  /// Nur bei Formzeilen: die Verstöße.
+  final List<PlanVerstoss>? verstoesse;
+
+  /// Erfüllt, aber ohne Punkte, weil eine Voraussetzung fehlt.
+  final bool nichtAngerechnet;
+  final String? grund;
+  final String? grundId;
+
+  /// Wie Berichte und Antworten die Zeile nennen: mit ihrem Text, ohne Text
+  /// (oder bei leerem Text) mit ihrer Id.
+  String get name => (text == null || text!.isEmpty) ? id : text!;
+
+  const PlanErgebnis({
+    required this.id,
+    this.text,
+    required this.punkte,
+    this.art,
+    this.kategorie,
+    this.regel,
+    required this.erfuellt,
+    required this.erreicht,
+    this.start,
+    this.ablauf,
+    this.gegenbeispiel,
+    this.schwingend,
+    this.fehlt,
+    this.verstoesse,
+    this.nichtAngerechnet = false,
+    this.grund,
+    this.grundId,
+  });
+
+  factory PlanErgebnis.ausJson(JsonObjekt j) => PlanErgebnis(
+    id: j.text('id'),
+    text: j.textOderNull('text'),
+    punkte: j.ganzzahl('punkte'),
+    art: j.textOderNull('art'),
+    kategorie: j.textOderNull('kategorie'),
+    regel: j.textOderNull('regel'),
+    erfuellt: j.wahrheitswertOderNull('erfuellt') ?? false,
+    erreicht: j.ganzzahl('erreicht'),
+    start: j.hat('start') ? j.ganzzahlen('start') : null,
+    ablauf: j.hat('ablauf')
+        ? List.unmodifiable([
+            for (final paar in j.ganzzahlPaare('ablauf'))
+              PlanSchritt(paar.$1, paar.$2),
+          ])
+        : null,
+    gegenbeispiel: j.hat('gegenbeispiel') ? j.texte('gegenbeispiel') : null,
+    schwingend: j.hat('schwingend') ? j.texte('schwingend') : null,
+    fehlt: j.hat('fehlt') ? j.texte('fehlt') : null,
+    verstoesse: j.hat('verstoesse')
+        ? j.objekte('verstoesse', PlanVerstoss.ausJson)
+        : null,
+    nichtAngerechnet: j.wahrheitswertOderNull('nicht_angerechnet') ?? false,
+    grund: j.textOderNull('grund'),
+    grundId: j.textOderNull('grund_id'),
+  );
+}
+
+/// Bericht zu einem bewerteten Plan.
+class PlanBericht {
+  /// Ob der Plan zur Aufgabe passt und bewertet werden konnte.
+  final bool gueltig;
+  final List<String> fehler;
+  final int punkte;
+  final int hoechstpunkte;
+  final bool schwingt;
+  final int zustaende;
+
+  /// Rechenzeit in Millisekunden; der Kern liest keine Uhr, sie ist immer 0.
+  final int ms;
+
+  /// Was an der Aufgabe oder am Plan auffällt, ohne die Punkte zu ändern: ein
+  /// Betriebsmittel der Aufgabe, das der Plan nicht hat, und Diagnosen zu
+  /// Verbrauchern, die nie erregt werden.
+  final List<String> hinweise;
+  final List<PlanErgebnis> ergebnisse;
+
+  const PlanBericht({
+    required this.gueltig,
+    required this.fehler,
+    required this.punkte,
+    required this.hoechstpunkte,
+    required this.schwingt,
+    required this.zustaende,
+    required this.ms,
+    required this.hinweise,
+    required this.ergebnisse,
+  });
+
+  factory PlanBericht.ausJson(JsonObjekt j) => PlanBericht(
+    gueltig: j.wahrheitswertOderNull('gueltig') ?? false,
+    fehler: j.texte('fehler'),
+    punkte: j.ganzzahl('punkte'),
+    hoechstpunkte: j.ganzzahl('hoechstpunkte'),
+    schwingt: j.wahrheitswertOderNull('schwingt') ?? false,
+    zustaende: j.ganzzahl('zustaende'),
+    ms: j.ganzzahl('ms'),
+    hinweise: j.texte('hinweise'),
+    ergebnisse: j.objekte('ergebnisse', PlanErgebnis.ausJson),
+  );
+}
+
+/// Das Ergebnis einer Formregel für einen Plan.
+class FormregelErgebnis {
+  final List<PlanVerstoss> verstoesse;
+
+  /// Wie viele Einheiten die Regel gesehen hat; ohne sie gibt die Formzeile
+  /// einer Aufgabe keine Punkte.
+  final int beurteilt;
+
+  const FormregelErgebnis({required this.verstoesse, required this.beurteilt});
+
+  factory FormregelErgebnis.ausJson(JsonObjekt j) => FormregelErgebnis(
+    verstoesse: j.objekte('verstoesse', PlanVerstoss.ausJson),
+    beurteilt: j.ganzzahl('beurteilt'),
+  );
+}
+
+/// Die fünf Formregeln (`kennzeichen`, `anschluesse`, `strompfade`,
+/// `absicherung`, `zeitrelais`) für einen Plan.
+class PlanFormregeln {
+  /// Ob der Plan lesbar ist; sonst nennt [fehler] die Gründe und [regeln] ist leer.
+  final bool gueltig;
+  final List<String> fehler;
+  final Map<String, FormregelErgebnis> regeln;
+
+  const PlanFormregeln({
+    required this.gueltig,
+    required this.fehler,
+    required this.regeln,
+  });
+
+  factory PlanFormregeln.ausJson(JsonObjekt j) {
+    final roh = j.objektOderNull('regeln', (r) => r.ohne(const {})) ?? const {};
+    return PlanFormregeln(
+      gueltig: j.wahrheitswertOderNull('gueltig') ?? false,
+      fehler: j.texte('fehler'),
+      regeln: Map.unmodifiable({
+        for (final e in roh.entries)
+          e.key: FormregelErgebnis.ausJson(
+            JsonObjekt.von(e.value, 'regeln.${e.key}'),
+          ),
+      }),
+    );
+  }
+}
