@@ -1,3 +1,17 @@
+/// Der gemeinsame Kern mit der Sprache der Anforderungen unter `web/`.
+const ausdruckDatei = 'gemeinsam/kern/ausdruck.js';
+
+/// Der gemeinsame Kern mit der Auswertung samt Hash unter `web/`.
+const auswertungDatei = 'gemeinsam/kern/auswertung.js';
+
+/// Die gemeinsamen Kerne unter `web/` in der Reihenfolge, in der sie vor dem
+/// Kern einer Aufgabenart geladen werden. Die einzige Liste in Dart: Wer Kerne
+/// lädt, liest sie hier; die STACK-Frage der Logikaufgabe hängt je eine Datei
+/// vor `logo-sim.js` und `logo-pruef.js` und nimmt deshalb die Namen. Ein
+/// gemeinsamer Kern, den nur eine Aufgabenart braucht (`erkundung.js`), steht
+/// nicht hier, sondern bei ihr.
+const gemeinsameKernDateien = <String>[ausdruckDatei, auswertungDatei];
+
 /// Die gemeinsamen Editor-Dateien unter `web/`, in der Reihenfolge, in der sie
 /// vor dem Editor einer Aufgabenart geladen werden. Die einzige Liste in Dart:
 /// Wer Editor-Quellen zusammensetzt ([StackQuellen.editor]), liest sie hier.

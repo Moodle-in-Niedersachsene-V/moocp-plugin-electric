@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../core/stack/auswertung_text.dart';
 import 'bericht.dart';
 import 'frage_daten.dart';
 import 'json_lesen.dart';
@@ -67,12 +68,12 @@ Abnahme rechneAbnahmeNach(
   }
   final Schaltung schaltung;
   try {
-    schaltung = Schaltung.ausJsonText(_ohneAnfuehrungszeichen(ans2));
+    schaltung = Schaltung.ausJsonText(ohneAnfuehrungszeichen(ans2));
   } on LogikFormatFehler catch (e) {
     return AbnahmeUnlesbar('ans2: ${e.meldung}');
   }
   final bericht = kern.bewerte(frage.aufgabe, [schaltung], abgabe: true).single;
-  final auswertung = _auswertung(ans3);
+  final auswertung = auswertungAusText(ans3);
   final zahlen = [for (final b in gegeben.bloecke) ...b, ...gegeben.ausgaenge];
   return AbnahmeGerechnet(
     antwortPasst: _passt(kern, frage, schaltung, gegeben),
@@ -92,16 +93,6 @@ Abnahme rechneAbnahmeNach(
         : (punkte: auswertung.punkte, text: auswertung.text),
     bericht: bericht,
   );
-}
-
-/// Zerlegt `punkte;z;text` wie `lk_abnahme`: Punkte und z bestehen aus 1 bis 12
-/// Ziffern, der Text ist der Rest hinter dem zweiten Semikolon. `null`, wenn die
-/// Form nicht stimmt.
-({int punkte, int kennzeichen, String text})? _auswertung(String ans3) {
-  final m = RegExp(r'^(\d{1,12});(\d{1,12});([\s\S]*)$')
-      .firstMatch(_ohneAnfuehrungszeichen(ans3));
-  if (m == null) return null;
-  return (punkte: int.parse(m[1]!), kennzeichen: int.parse(m[2]!), text: m[3]!);
 }
 
 Antwortliste _antwortliste(String text) {
@@ -140,8 +131,3 @@ bool _passt(
     return false;
   }
 }
-
-String _ohneAnfuehrungszeichen(String s) =>
-    s.length >= 2 && s.startsWith('"') && s.endsWith('"')
-    ? s.substring(1, s.length - 1)
-    : s;

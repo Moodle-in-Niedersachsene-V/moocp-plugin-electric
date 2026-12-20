@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../../../core/js/js_engine.dart';
+import '../../../core/web/gemeinsame_quellen.dart';
 import '../domain/ausdruck.dart';
 import '../domain/bericht.dart';
 import '../domain/json_lesen.dart';
@@ -41,8 +42,8 @@ class JsPruefkern implements Pruefkern {
           _dateiLesen(p.join(web.path, 'logik', 'kern', datei)),
       ];
       final gemeinsam = [
-        for (final datei in ['ausdruck.js', 'auswertung.js'])
-          _dateiLesen(p.join(web.path, 'gemeinsam', 'kern', datei)),
+        for (final datei in gemeinsameKernDateien)
+          _dateiLesen(p.normalize(p.join(web.path, datei))),
       ];
       for (final code in [...gemeinsam, ...kern]) {
         _auswerten(engine, code);

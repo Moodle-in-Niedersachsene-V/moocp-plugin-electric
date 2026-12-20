@@ -2,9 +2,19 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../../logik/data/web_ordner.dart';
-import '../../logik/domain/pruefkern.dart';
+import '../../../core/web/gemeinsame_quellen.dart';
+import '../../../core/web/web_ordner.dart';
 import '../domain/plan_pruefkern.dart';
+
+/// Findet den Ordner `web/` neben dem Programm und erkennt ihn am Prüfkern des
+/// Stromlaufplans. Wirft [PlanPruefkernFehler], wenn es keinen gibt.
+Future<Directory> findePlanWebOrdner() async {
+  try {
+    return await findeWebOrdner(kennDatei: 'stromlaufplan/kern/plan-sim.js');
+  } on WebOrdnerFehler catch (e) {
+    throw PlanPruefkernFehler(e.meldung);
+  }
+}
 
 /// Die JavaScript-Quellen des Prüfkerns des Stromlaufplans in der Reihenfolge,
 /// in der sie geladen werden: erst die gemeinsamen Kerne (`web/gemeinsam/kern/`),
@@ -12,8 +22,7 @@ import '../domain/plan_pruefkern.dart';
 class PlanQuellen {
   /// Pfade unter `web/`, in Ladereihenfolge.
   static final dateien = [
-    p.join('gemeinsam', 'kern', 'ausdruck.js'),
-    p.join('gemeinsam', 'kern', 'auswertung.js'),
+    for (final datei in gemeinsameKernDateien) p.normalize(datei),
     p.join('gemeinsam', 'kern', 'erkundung.js'),
     p.join('stromlaufplan', 'kern', 'plan-bibliothek.js'),
     p.join('stromlaufplan', 'kern', 'plan-sim.js'),
@@ -29,12 +38,7 @@ class PlanQuellen {
   /// neben dem Programm gesucht. Wirft [PlanPruefkernFehler], wenn der Ordner
   /// oder eine Datei fehlt.
   static Future<PlanQuellen> ausWebOrdner([Directory? webOrdner]) async {
-    final Directory web;
-    try {
-      web = webOrdner ?? await findeWebOrdner();
-    } on PruefkernFehler catch (e) {
-      throw PlanPruefkernFehler(e.meldung);
-    }
+    final web = webOrdner ?? await findePlanWebOrdner();
     return PlanQuellen([
       for (final datei in dateien) _lesen(p.join(web.path, datei)),
     ]);

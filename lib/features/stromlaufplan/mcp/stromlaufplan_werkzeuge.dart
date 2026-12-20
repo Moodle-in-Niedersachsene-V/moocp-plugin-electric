@@ -9,9 +9,9 @@ import '../../../core/mcp/werkzeug.dart';
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
-import '../../logik/data/web_ordner.dart';
 import '../data/js_plan_pruefkern.dart';
 import '../data/plan_editor.dart';
+import '../data/plan_quellen.dart';
 import '../domain/plan_bewertung.dart';
 import '../domain/plan_pruefkern.dart';
 import '../domain/stromlaufplan.dart';
@@ -43,7 +43,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
   final Directory? _webOrdner;
   final BrowserOeffner? _browser;
 
-  Future<Directory> _web() async => _webOrdner ?? await findeWebOrdner();
+  Future<Directory> _web() async => _webOrdner ?? await findePlanWebOrdner();
 
   // Ein Dienst für alle Aufrufe: Es ist höchstens ein Editor offen. Erst der
   // erste Aufruf legt ihn an; [profilEndet] und [appEndet] sollen nicht allein

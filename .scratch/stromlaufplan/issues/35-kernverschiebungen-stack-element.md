@@ -1,6 +1,6 @@
 # 35 Kernverschiebungen für STACK- und Elementcode
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 29
 Merkmale: berührt die Logikaufgabe, riskant
@@ -29,3 +29,5 @@ Der gemeinsame STACK- und Elementcode liegt in `lib/core/`, und die erzeugten Au
 - Es bleibt je Feature getrennt, auch wenn ähnlich: `Bericht`, `Abnahme`, `Verhaltensvergleich`, `Anzeige` (Architektur, Abschnitt 8.6, Ende).
 
 ## Comments
+
+- Stand: Alle Verschiebungen sind gemacht. `stack_vorlagen.dart` und `web_ordner.dart` der Logikaufgabe sind dünne Hüllen statt Wiederausfuhren (Namen des Editors als Parameter; eigener Fehlertyp `WebOrdnerFehler` im Kern). Der Funktionsname `logoHaupt` steht fest in der gemeinsamen Startvorlage; die Frage des Stromlaufplans benutzt denselben Namen oder Ticket 36 macht ihn zum Parameter. Das Gerüst der Werkzeuge bleibt doppelt (Ticket 48, Punkt 17). Befund an der Logikaufgabe, nicht behoben: `kuerzeAuswertung` im Klebstoff der Logikaufgabe kann ein Byte zu lang liefern, wenn das neue Kennzeichen eine Stelle mehr hat (Eingabe: `kennung` 1234, `schluessel` 5678, `maxBytes` 253, Antwort `[[1,2],[3]]`, Auswertung `5;610358884;Fall 11: ` gefolgt von 30-mal `abcdefghij `; Ergebnis 254 Bytes). Entscheidung des Entwicklers.

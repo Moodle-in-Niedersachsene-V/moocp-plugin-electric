@@ -71,11 +71,11 @@ class StackQuellen {
 
     return StackQuellen(
       logoSim: [
-        liesAus(web, 'gemeinsam/kern/ausdruck.js'),
+        liesAus(web, ausdruckDatei),
         lies('kern/logo-sim.js'),
       ].join('\n'),
       logoPruef: [
-        liesAus(web, 'gemeinsam/kern/auswertung.js'),
+        liesAus(web, auswertungDatei),
         lies('kern/logo-pruef.js'),
       ].join('\n'),
       hilfe: lies('editor/hilfe.js'),

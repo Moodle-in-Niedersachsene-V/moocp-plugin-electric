@@ -1,5 +1,4 @@
-import 'dart:convert';
-
+import '../../../core/moodle/element_rahmen.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import 'druck_fassung.dart';
@@ -7,6 +6,7 @@ import 'element_regeln.dart';
 import 'stack_bloecke.dart';
 import 'stack_quellen.dart';
 
+export '../../../core/moodle/element_rahmen.dart' show hoeheElement, rahmenFuer;
 export 'element_regeln.dart' show elementFehler;
 
 /// Die Datei lässt sich nicht erzeugen, etwa weil moocp sie als Element
@@ -19,10 +19,6 @@ class ElementFehler implements Exception {
   @override
   String toString() => 'ElementFehler: $meldung';
 }
-
-/// Höhe des Rahmens in Pixel; der Rahmen passt sich nicht an, und der Editor
-/// füllt ihn ganz aus (gemessen, Ticket 11: 900 reichen).
-const hoeheElement = 900;
 
 /// Kennung des Blocks mit der Logikaufgabe in der Element-Datei.
 const _blockId = 'elektro-logikaufgabe';
@@ -85,26 +81,6 @@ String _start({required bool vollbild}) =>
   var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
   window.LogoEditor.starte(document.getElementById('logo-editor'), AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });''';
 
-String _html(String s) => const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
-
-/// Der Rahmen für eine Element-Datei nach den Regeln von moocp: standardmäßig
-/// nur `allow-scripts`, ein `title` für Screenreader, feste Höhe.
-/// `ab-nicht-drucken` nimmt ihn aus dem Druck; dort steht die Papierfassung.
-/// [herunterladen] fügt `allow-downloads` hinzu, [vollbild] das Attribut
-/// `allowfullscreen`; beides weist moocp ohne Codeausnahme ab (E22, E43).
-/// Nie `allow-same-origin`.
-String rahmenFuer(
-  String dateiname,
-  String titel, {
-  bool herunterladen = false,
-  bool vollbild = false,
-}) =>
-    '<iframe sandbox="allow-scripts${herunterladen ? ' allow-downloads' : ''}" '
-    '${vollbild ? 'allowfullscreen ' : ''}'
-    'src="@@PLUGINFILE@@/${_html(dateiname)}" '
-    'title="${_html(titel)}" class="w-100 border-0 ab-nicht-drucken" height="$hoeheElement">'
-    '</iframe>';
-
 /// Erzeugt aus einer Logikaufgabe die Element-Datei (ADR 0004): ein
 /// vollständiges HTML-Dokument ohne eigenen CSP-Kopf (den setzt moocp) mit
 /// Editor im Schülermodus, dem Prüfkern nur bei `anzeige.feedback` und der
@@ -154,7 +130,7 @@ class ElementErzeuger {
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>${_html(titel)}</title>
+<title>${htmlMaskiert(titel)}</title>
 <style>
 $css
 body { margin: 0; padding: .5rem; background: transparent; }
@@ -163,9 +139,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
 </head>
 <body>
 <div id="logo-editor"></div>
-<script type="application/json" id="$_blockId">
-${aufgabeAlsJsonBlock(aufgabe)}
-</script>
+${jsonBlockElement(_blockId, aufgabe.alsJson())}
 <script>
 $code
 </script>
@@ -184,7 +158,7 @@ $code
       dateinamenStammZu(titel),
       aufgabentextHtml: aufgabentext == null || aufgabentext.isEmpty
           ? null
-          : '<p>${_html(aufgabentext)}</p>',
+          : '<p>${htmlMaskiert(aufgabentext)}</p>',
     );
     return ElementDatei(
       dateiname: dateiname,
@@ -207,23 +181,18 @@ $code
 /// (gültiges JSON), damit weder `</script` noch `<!--` im Text das Element
 /// stört.
 String aufgabeAlsJsonBlock(Logikaufgabe aufgabe) =>
-    jsonEncode(aufgabe.alsJson()).replaceAll('<', '\\u003c');
-
-final _block = RegExp(
-  '<script\\b[^>]*\\bid="$_blockId"[^>]*>([\\s\\S]*?)</script\\s*>',
-  caseSensitive: false,
-);
+    jsonFuerSkriptelement(aufgabe.alsJson());
 
 /// Gewinnt die Logikaufgabe aus einer Element-Datei zurück, mit oder ohne den
 /// Kopf von moocp. Wirft [LogikFormatFehler], wenn der Block fehlt oder kein
 /// gültiges JSON enthält.
 Logikaufgabe aufgabeAusElement(String html) {
-  final m = _block.firstMatch(ohneMoocpKopf(html));
-  if (m == null) {
+  final inhalt = jsonBlockInhalt(html, _blockId);
+  if (inhalt == null) {
     throw const LogikFormatFehler(
       'Die Datei enthält keinen Block „$_blockId“: Sie stammt nicht von '
       'diesem Plugin.',
     );
   }
-  return Logikaufgabe.ausJsonText(m[1]!);
+  return Logikaufgabe.ausJsonText(inhalt);
 }
