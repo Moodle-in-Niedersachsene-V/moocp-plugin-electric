@@ -1,6 +1,6 @@
 # 21 Beschriftung, drei Stufen, Strompfade
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 20
 

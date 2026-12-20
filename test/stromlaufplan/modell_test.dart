@@ -2082,4 +2082,120 @@ T.sei = new EditorTeile.Seiten({}, true, {
       expect(fehlerVon(plan()), isEmpty);
     });
   });
+  group('Strompfadnummern', () {
+    List<Object?> nummern() => (plan()['strompfade'] as List?) ?? [];
+
+    test('legeStrompfadAn setzt die Nummer auf das Raster, ein Schritt', () {
+      gebuchtUndUmkehrbar(
+        () => expect(erg('legeStrompfadAn', [103, ' 4 ']), {
+          'ok': true,
+          'index': 0,
+        }),
+      );
+      ruf('wiederholen');
+      expect(nummern(), [
+        {'x': 100, 'nr': '4'},
+      ]);
+    });
+
+    test('legeStrompfadAn weist leere und zu lange Nummern ab', () {
+      expect(erg('legeStrompfadAn', [100, '  '])['ok'], isFalse);
+      expect(
+        erg('legeStrompfadAn', [100, '12345678901'])['fehler'],
+        isA<String>(),
+      );
+      expect(erg('legeStrompfadAn', ['links', '1'])['ok'], isFalse);
+      expect(ruf('kannRueckgaengig'), isFalse);
+      expect(nummern(), isEmpty);
+    });
+
+    test('beschrifteStrompfad ändert, entfernt und bucht nur Änderungen', () {
+      lade(
+        schaltung([], [], [
+          {'x': 100, 'nr': '1'},
+          {'x': 200, 'nr': '2'},
+        ]),
+      );
+      expect(erg('beschrifteStrompfad', [1, '2'])['ok'], isFalse);
+      expect(ruf('kannRueckgaengig'), isFalse);
+      gebuchtUndUmkehrbar(
+        () => expect(erg('beschrifteStrompfad', [1, '7'])['ok'], isTrue),
+      );
+      ruf('wiederholen');
+      expect((nummern()[1] as Map)['nr'], '7');
+      gebuchtUndUmkehrbar(
+        () => expect(erg('beschrifteStrompfad', [0, ''])['ok'], isTrue),
+      );
+      ruf('wiederholen');
+      expect(nummern(), hasLength(1));
+      expect(erg('beschrifteStrompfad', [5, 'x'])['ok'], isFalse);
+    });
+
+    test('verschiebeStrompfad bucht einen Schritt, Ziel am Anfang nichts', () {
+      lade(
+        schaltung([], [], [
+          {'x': 100, 'nr': '1'},
+        ]),
+      );
+      final vorher = ruf('merke');
+      expect(erg('verschiebeStrompfad', [0, 100, vorher])['ok'], isFalse);
+      expect(ruf('kannRueckgaengig'), isFalse);
+      ruf('verschiebeStrompfad', [0, 140, vorher]);
+      ruf('verschiebeStrompfad', [0, 203, vorher]);
+      expect(ruf('verbuche', [vorher]), isTrue);
+      expect((nummern().single as Map)['x'], 200);
+      expect(ruf('rueckgaengig'), isTrue);
+      expect((nummern().single as Map)['x'], 100);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+  });
+
+  group('Beschriftungen ziehen', () {
+    test('ein Zug, der am Anfang endet, bucht nichts', () {
+      lade(
+        schaltung([
+          b('B1', 'spule', 100, 100, {'bmk': 'Q1'}),
+        ]),
+      );
+      final vorher = ruf('merke');
+      ruf('verschiebeMarke', [
+        'B1',
+        'bmk',
+        [30, 10],
+        vorher,
+      ]);
+      ruf('verschiebeMarke', [
+        'B1',
+        'bmk',
+        [0, 0],
+        vorher,
+      ]);
+      expect(ruf('verbuche', [vorher]), isFalse);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+
+    test('ein Zug über viele Zwischenstände ist ein Schritt', () {
+      lade(
+        schaltung([
+          b('B1', 'spule', 100, 100, {'bmk': 'Q1'}),
+        ]),
+      );
+      final vorher = ruf('merke');
+      for (final dx in [5, 12, 30, 41]) {
+        ruf('verschiebeMarke', [
+          'B1',
+          'text',
+          [dx, 3],
+          vorher,
+        ]);
+      }
+      expect(ruf('verbuche', [vorher]), isTrue);
+      expect(bauteil('B1')['lage'], {
+        'text': [41, 3],
+      });
+      expect(ruf('rueckgaengig'), isTrue);
+      expect(bauteil('B1').containsKey('lage'), isFalse);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+  });
 }

@@ -1,13 +1,14 @@
 /*
  * Stromlaufplan-Editor (global PlanEditor): Lernende zeichnen einen Stromlaufplan aus Bauteilen der Bibliothek, Lehrkräfte
- * bauen im Erstellmodus die Vorgabe und die Musterlösung einer Aufgabe. Dieser Teil ist das Gerüst: Bauteile setzen,
- * verschieben, drehen, löschen, Leitungen ziehen, auswählen, zoomen, Rückgängig, Datei und die Seiten. Das Beschriften,
- * die Simulation, das Prüfen und die Formulare der Lehrkraft folgen in eigenen Paketen; der Editor zeigt aber schon,
- * was ein Plan an Beschriftung mitbringt.
+ * bauen im Erstellmodus die Vorgabe und die Musterlösung einer Aufgabe. Der Editor kann Bauteile setzen, verschieben,
+ * drehen, löschen, Leitungen ziehen, auswählen, zoomen, Rückgängig, Datei und Seiten, und er beschriftet: Kennzeichen,
+ * freier Text, Anschlussbezeichnungen und Strompfadnummern. Die Simulation, das Prüfen und die Formulare der Lehrkraft
+ * folgen in eigenen Paketen.
  *
  * Abhängigkeiten, in dieser Reihenfolge zu laden: kern/plan-bibliothek.js, gemeinsam/editor/*.js, editor/leitungen.js,
- * editor/modell.js, editor/symbole.js; kern/plan-sim.js ist freiwillig (Prüfung geladener Pläne, Netze), Stile in
- * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
+ * editor/beschriftung.js, editor/modell.js, editor/symbole.js; kern/plan-sim.js ist freiwillig (Prüfung geladener Pläne,
+ * Netze, automatische Strompfadnummern), Stile in gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen
+ * beginnen mit „sp-“.
  *
  * Schnittstelle:
  *   const editor = PlanEditor.starte(container, aufgabe, { beiAenderung(editor, seite) { … } });
@@ -49,6 +50,16 @@
  * Schiene oder Leitung, beginnt dort eine Leitung. Ein innerer Abschnitt einer gewählten Leitung lässt sich seitwärts
  * ziehen. R dreht, Entf löscht, die Pfeiltasten verschieben, Strg+A wählt alles.
  *
+ * Beschriftung: Jede Beschriftung (Kennzeichen, freier Text, Anschlussbezeichnung) ist ein eigener Text und lässt sich
+ * ziehen; der Versatz steht in `lage` des Bauteils. Ein Doppelklick auf ein Bauteil, Enter auf dem gewählten Bauteil, der
+ * Knopf „Eigenschaften“ und das Kontextmenü öffnen ein kleines Feld neben dem Bauteil mit Kennzeichen, freiem Text,
+ * Anschlussbezeichnungen und bei verzögerten Spulen der Zeit: Enter übernimmt, Esc schließt ohne Änderung, ein Klick
+ * daneben übernimmt, wenn der Eintrag gilt. Wie die Felder aussehen, bestimmt `aufgabe.beschriftung` (die Regeln stehen
+ * in editor/beschriftung.js): Kennzeichen und Anschlüsse `automatisch`, `auswahlliste` oder `freitext`, Strompfade
+ * `automatisch` (Nummern 1 bis n über jedem Zweig, nichts gespeichert) oder `von_hand` (Doppelklick in den Streifen über
+ * dem Zweig, gespeichert in `strompfade`; die Nummer lässt sich seitwärts ziehen). Im Erstellmodus gilt für Kennzeichen
+ * und Anschlüsse immer „Auswahlliste, vorbelegt“. Links vom Plan bleibt Platz (LINKS) für Texte links der ersten Spalte.
+ *
  * Aufbau der Datei: 1. Maße, 2. Stand (Datei), 3. Entwurf (Erstellmodus), 4. Beschriftung zeichnen, 5. Editor.
  */
 (function (global) {
@@ -59,9 +70,10 @@
   const Leitungen = global.PlanLeitungen;
   const Symbole = global.PlanSymbole;
   const PlanModell = global.PlanModell;
+  const PlanBeschriftung = global.PlanBeschriftung;
   if (!EditorTeile) throw new Error('PlanEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-  if (!Bib || !Leitungen || !Symbole || !PlanModell) {
-    throw new Error('PlanEditor: PlanBibliothek, PlanLeitungen, PlanSymbole und PlanModell müssen vorher geladen sein.');
+  if (!Bib || !Leitungen || !Symbole || !PlanModell || !PlanBeschriftung) {
+    throw new Error('PlanEditor: PlanBibliothek, PlanLeitungen, PlanSymbole, PlanModell und PlanBeschriftung müssen vorher geladen sein.');
   }
   const { klemme, textBreite, klon, dateiname, formatiereJson, dom, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche, ablage } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
@@ -79,6 +91,14 @@
   const STREIFEN = 40;
   /** Freier Raum rechts und unten neben dem Plan. */
   const RAND = 60;
+  /** Freier Raum links vom Plan: Hier stehen die Texte der ersten Spalte, die links vom Symbol beginnen. */
+  const LINKS = 80;
+  /** Grundlinie der Strompfadnummern im Streifen. */
+  const STROMPFAD_Y = 27;
+  /** Eine Nummer gehört zu dem Zweig, in dessen Ausdehnung (plus diesem Spielraum) ihre Stelle liegt. */
+  const ZWEIG_SPIELRAUM = 10;
+  const DOPPELKLICK_MS = 400;
+  const SCHRIFT_STROMPFAD = 14;
   /** Trefferradius für Anschlüsse in Bildschirmpixeln (in jeder Zoomstufe). */
   const TREFFER_PX = 9;
   /** So weit muss der Zeiger gezogen sein, bevor aus einem Druck ein Ziehen wird (Bildschirmpixel). */
@@ -228,53 +248,9 @@
   // ==================================================================
   // 4. Beschriftung zeichnen
   // ==================================================================
-  // Nur Zeichnen: Kennzeichen links vom Symbol, Anschlussbezeichnungen rechts neben den Anschlüssen, der freie Text
-  // rechts vom Symbol auf halber Höhe. `lage` verschiebt jede Beschriftung gegenüber diesem Platz.
-  const SCHRIFT_BMK = 12;
-  const SCHRIFT_ANSCHLUSS = 10;
-  const SCHRIFT_TEXT = 11;
-
-  function marke(klasse, x, y, inhalt, anker) {
-    return s('text', { class: klasse, x: x, y: y, 'text-anchor': anker, text: inhalt });
-  }
-
-  /** Die Beschriftungen eines Bauteils: { knoten: [Textknoten], x2, y2 } (x2, y2: die rechte untere Ecke des Beschrifteten). */
-  function beschriftung(b) {
-    const e = Bib.eintrag(b.typ);
-    const aus = { knoten: [], x2: 0, y2: 0 };
-    if (!e || e.rolle === 'quelle' || e.rolle === 'text') return aus;
-    const k = Symbole.begrenzung(b);
-    const lage = b.lage || {};
-    const versatz = (name) => (Array.isArray(lage[name]) && lage[name].length === 2 ? lage[name] : [0, 0]);
-    const mitte = (k.y1 + k.y2) / 2;
-    const nimm = (knoten, x, y) => {
-      aus.knoten.push(knoten);
-      aus.x2 = Math.max(aus.x2, x);
-      aus.y2 = Math.max(aus.y2, y);
-    };
-    if (typeof b.bmk === 'string' && b.bmk !== '') {
-      const v = versatz('bmk');
-      nimm(marke('sp-bmk', k.x1 - 6 + v[0], mitte + 4 + v[1], b.bmk, 'end'), k.x1 - 6 + v[0], mitte + 4 + v[1]);
-    }
-    if (typeof b.text === 'string' && b.text !== '') {
-      const v = versatz('text');
-      b.text.split('\n').forEach((zeile, i) => {
-        const x = k.x2 + 8 + v[0];
-        const y = mitte + 4 + 13 * i + v[1];
-        nimm(marke('sp-freitext', x, y, zeile, 'start'), x + textBreite(zeile, SCHRIFT_TEXT), y);
-      });
-    }
-    if (e.anschlussregel !== 'fest') {
-      Bib.anschlussLagen(b).forEach((a) => {
-        const text = b.anschluesse ? b.anschluesse[a.key] : '';
-        if (typeof text !== 'string' || text === '') return;
-        const v = versatz(a.key);
-        const x = a.x + 4 + v[0];
-        const y = (Math.abs(a.y - mitte) < 1 ? a.y + 4 : a.y < mitte ? a.y + 11 : a.y - 4) + v[1];
-        nimm(marke('sp-anschlusstext', x, y, text, 'start'), x + textBreite(text, SCHRIFT_ANSCHLUSS), y);
-      });
-    }
-    return aus;
+  // Die Plätze und Rechtecke kommen aus PlanBeschriftung.marken; hier entstehen nur die Textknoten, eine Zeile je Knoten.
+  function markenKnoten(m) {
+    return m.zeilen.map((zeile, i) => s('text', { class: m.klasse, x: m.x, y: m.y + i * m.abstand, 'text-anchor': m.anker, text: zeile }));
   }
 
   // ==================================================================
@@ -320,6 +296,10 @@
     let aktion = null;         // laufende Mausaktion: { art: 'ziehen' | 'leitung' | 'abschnitt' | 'rahmen' | 'schieben', zeiger, … }
     let leistenZug = null;     // laufendes Ziehen aus der Leiste
     let hover = null;          // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
+    let markenListe = [];      // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }
+    let strompfadMarken = [];  // die von Hand gesetzten Strompfadnummern der letzten Zeichnung: { index, x1, y1, x2, y2 }
+    let panel = null;          // offenes Feld „Eigenschaften“ (siehe oeffneEigenschaften)
+    let streifenFeld = null;   // offenes Eingabefeld einer Strompfadnummer
     let groesse = { x: 0, y: 0 };
     let basis = erstellen ? entwurf.schluessel() : '';
     let abgebaut = false;
@@ -330,6 +310,7 @@
       ...bearbeitenKnoepfe(),
       ...ansichtKnoepfe(mitVollbild),
       drehen: symbolKnopf('le-nur-bearbeiten', 'Auswahl um 90° drehen (R)', 'Drehen', '⟳'),
+      eigenschaften: symbolKnopf('le-nur-bearbeiten', 'Eigenschaften des gewählten Bauteils: Kennzeichen, Text, Anschlüsse (Enter oder Doppelklick)', 'Eigenschaften', '✎'),
       muster: mitMuster ? h('button', { type: 'button', class: 'le-knopf sp-knopf-muster', 'aria-pressed': 'false', title: 'Zwischen deiner Lösung und der Musterlösung umschalten', text: 'Musterlösung' }) : null,
       musterZurueck: mitMuster ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', text: 'Musterlösung zurücksetzen', hidden: true }) : null,
       seiteVorgabe: erstellen ? h('button', { type: 'button', class: 'le-knopf sp-knopf-seite sp-knopf-seite-vorgabe', 'aria-pressed': 'true', title: 'Vorgabe bearbeiten: damit beginnen die Lernenden', text: 'Vorgabe' }) : null,
@@ -345,7 +326,7 @@
     const dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
     const werkzeugleiste = baueWerkzeugleiste(
       dateiKnopf,
-      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.loeschen),
+      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       erstellen ? h('span', { class: 'le-leistengruppe sp-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'sp-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteVorgabe, knoepfe.seiteMuster, knoepfe.seiteProbe) : null,
       knoepfe.muster ? gruppe('Prüfen', knoepfe.muster) : null,
@@ -395,8 +376,9 @@
     const textEbene = s('g', { class: 'sp-ebene-beschriftung' });
     const vorschauEbene = s('g', { class: 'sp-ebene-vorschau' });
     const pinMarke = s('circle', { class: 'sp-pinmarke', r: 7, display: 'none' });
-    const planEbene = s('g', { class: 'sp-plan', transform: 'translate(0 ' + STREIFEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke);
-    const welt = s('g', { class: 'sp-welt' }, streifen, planEbene);
+    const strompfadEbene = s('g', { class: 'sp-ebene-strompfade', transform: 'translate(' + LINKS + ' 0)' });
+    const planEbene = s('g', { class: 'sp-plan', transform: 'translate(' + LINKS + ' ' + STREIFEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke);
+    const welt = s('g', { class: 'sp-welt' }, streifen, strompfadEbene, planEbene);
     const svg = s('svg', { class: 'sp-svg', width: 800, height: 500 },
       s('defs', null, rasterMuster),
       s('rect', { class: 'sp-hintergrund', width: '100%', height: '100%', fill: 'url(#' + rasterId + ')' }),
@@ -405,9 +387,10 @@
     const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => groesse, rand: 0 });
     const punkt = (e) => {
       const p = ansicht.punkt(e);
-      return { x: p.x, y: p.y - STREIFEN };
+      return { x: p.x - LINKS, y: p.y - STREIFEN };
     };
 
+    const stufen = () => PlanBeschriftung.stufen(erstellen ? entwurf.beschriftung : aufgabe.beschriftung, erstellen);
     const dateiWahl = mitExport ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     const entwurfWahl = erstellen ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     const haupt = h('div', { class: 'sp-haupt' }, leisteRahmen, flaeche);
@@ -439,14 +422,39 @@
     /** Was unter dem Zeiger liegt, in der Reihenfolge der Vorrangs: Anschluss, Körper, Schiene, Leitung. */
     function trefferBei(p) {
       const toleranz = TREFFER_PX / ansicht.zoom;
+      if (p.y < 0) {
+        const n = strompfadBei(p);
+        return n ? { art: 'strompfad', index: n.index } : null;
+      }
       const a = modell.anschlussBei(p.x, p.y, toleranz);
       if (a) return { art: 'anschluss', anschluss: a };
+      const m = markeBei(p);
+      if (m) return { art: 'marke', id: m.id, name: m.name };
       const id = modell.bauteilBei(p.x, p.y, toleranz * 0.5);
       const b = id ? bauteilMitId(id) : null;
       if (b && b.typ !== 'schiene') return { art: 'bauteil', id: id };
       if (b) return { art: 'schiene', id: id };
       const l = modell.leitungBei(p.x, p.y, toleranz * 0.6);
       if (l) return { art: 'leitung', id: l.leitung, treffer: l };
+      return null;
+    }
+
+    /** Die Beschriftung unter dem Zeiger (die zuletzt gezeichnete gewinnt) oder null. */
+    function markeBei(p) {
+      for (let i = markenListe.length - 1; i >= 0; i--) {
+        const m = markenListe[i];
+        if (p.x >= m.x1 - 2 && p.x <= m.x2 + 2 && p.y >= m.y1 - 2 && p.y <= m.y2 + 2) return m;
+      }
+      return null;
+    }
+
+    /** Die von Hand gesetzte Strompfadnummer unter dem Zeiger (nur im Streifen über dem Plan) oder null. */
+    function strompfadBei(p) {
+      if (stufen().strompfade !== 'von_hand') return null;
+      for (let i = strompfadMarken.length - 1; i >= 0; i--) {
+        const m = strompfadMarken[i];
+        if (p.x >= m.x1 - 2 && p.x <= m.x2 + 2 && p.y + STREIFEN >= m.y1 - 2 && p.y + STREIFEN <= m.y2 + 2) return m;
+      }
       return null;
     }
 
@@ -490,6 +498,7 @@
       // Bauteile und ihre Beschriftung
       const koerper = [];
       const texte = [];
+      markenListe = [];
       let breit = 0;
       let hoch = 0;
       const ausdehnung = modell.ausdehnung();
@@ -506,24 +515,58 @@
           koerper.push(s('rect', { class: 'sp-halo', x: k.x1 - 4, y: k.y1 - 4, width: k.x2 - k.x1 + 8, height: k.y2 - k.y1 + 8 }));
         }
         koerper.push(g);
-        const t = beschriftung(b);
-        t.knoten.forEach((n) => texte.push(n));
-        breit = Math.max(breit, t.x2);
-        hoch = Math.max(hoch, t.y2);
+        PlanBeschriftung.marken(b, Symbole.begrenzung(b), textBreite).forEach((m) => {
+          m.id = b.id;
+          markenListe.push(m);
+          markenKnoten(m).forEach((n) => texte.push(n));
+          breit = Math.max(breit, m.x2);
+          hoch = Math.max(hoch, m.y2);
+        });
       });
       bauteilEbene.replaceChildren(...koerper);
       textEbene.replaceChildren(...texte);
+      zeichneStrompfade();
 
-      groesse = { x: breit + RAND, y: hoch + STREIFEN + RAND };
+      groesse = { x: LINKS + breit + RAND, y: hoch + STREIFEN + RAND };
       svg.setAttribute('width', Math.ceil(groesse.x * ansicht.zoom));
       svg.setAttribute('height', Math.ceil(groesse.y * ansicht.zoom));
       welt.setAttribute('transform', 'scale(' + ansicht.zoom + ')');
       streifen.setAttribute('width', Math.max(groesse.x, flaeche.clientWidth / ansicht.zoom));
+      if (streifenFeld) streifenFeld.positioniere();
       const rasterSchritt = (ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * ansicht.zoom;
       rasterMuster.setAttribute('width', rasterSchritt);
       rasterMuster.setAttribute('height', rasterSchritt);
       zeichneVorschau();
       aktualisiereAnzeige();
+    }
+
+    /** Die Strompfadnummern im Streifen: berechnet (automatisch) oder gespeichert (von Hand), nichts anderes. */
+    function zeichneStrompfade() {
+      const teile = [];
+      strompfadMarken = [];
+      const zeige = (x, text, klasse) => {
+        teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
+        return { x1: x - textBreite(text, SCHRIFT_STROMPFAD, true) / 2, x2: x + textBreite(text, SCHRIFT_STROMPFAD, true) / 2, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
+      };
+      if (stufen().strompfade === 'automatisch') {
+        zweigeDesPlans().forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
+      } else {
+        modell.strompfade.forEach((n, i) => {
+          if (streifenFeld && streifenFeld.index === i) return;
+          const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
+          m.index = i;
+          strompfadMarken.push(m);
+        });
+        if (!modell.strompfade.length && !lesen && zweigeDesPlans().length) {
+          teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
+        }
+      }
+      strompfadEbene.replaceChildren(...teile);
+    }
+
+    /** Die Zweige des Plans von links nach rechts (leer ohne PlanSim). */
+    function zweigeDesPlans() {
+      return global.PlanSim ? global.PlanSim.zweige({ bauteile: modell.bauteile, leitungen: [] }) : [];
     }
 
     /** Vorschau beim Ziehen einer Leitung, Auswahlrahmen und Markierung unter dem Zeiger (billig, ohne alles neu zu zeichnen). */
@@ -575,7 +618,9 @@
         const bez = b && b.anschluesse ? b.anschluesse[t.anschluss.key] : '';
         return bauteilName(b) + ', Anschluss ' + (bez ? bez : t.anschluss.key) + ': Ziehen zeichnet eine Leitung von hier.';
       }
-      if (t.art === 'bauteil') return bauteilName(bauteilMitId(t.id)) + ': Ziehen verschiebt, R dreht, Entf löscht.';
+      if (t.art === 'bauteil') return bauteilName(bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
+      if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
+      if (t.art === 'strompfad') return 'Strompfadnummer: Ziehen verschiebt sie seitwärts, Doppelklick ändert sie (leer löscht sie).';
       if (t.art === 'schiene') {
         const b = bauteilMitId(t.id);
         return 'Schiene ' + (b.leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
@@ -591,11 +636,18 @@
       const hinweis = hoverText();
       if (hinweis) return hinweis;
       return 'Bauteile aus der Leiste auf die Fläche ziehen. Leitung: von einem Anschluss, einer Schiene oder Leitung zu einem Anschluss, einer Schiene oder Leitung ziehen. '
-        + 'Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, R dreht, Entf löscht, Strg+Mausrad zoomt.';
+        + 'Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, Doppelklick auf ein Bauteil beschriftet es, R dreht, Entf löscht, Strg+Mausrad zoomt.';
     }
 
     function auswahlLoeschbar() {
       return auswahl.ids().some(gibtEs);
+    }
+    /** Die Kennung des einen gewählten Bauteils, dessen Eigenschaften sich öffnen lassen, sonst null. */
+    function auswahlEigenschaften() {
+      const ids = auswahl.ids().filter(bauteilMitId);
+      if (ids.length !== 1 || auswahl.ids().length !== 1) return null;
+      const e = Bib.eintrag(bauteilMitId(ids[0]).typ);
+      return e && e.typ !== 'schiene' ? ids[0] : null;
     }
     function auswahlDrehbar() {
       return auswahl.ids().some((id) => {
@@ -611,6 +663,7 @@
       knoepfe.wiederholen.disabled = !modell.kannWiederholen() || lesen;
       knoepfe.loeschen.disabled = !auswahlLoeschbar() || lesen;
       knoepfe.drehen.disabled = !auswahlDrehbar() || lesen;
+      knoepfe.eigenschaften.disabled = auswahlEigenschaften() === null || lesen;
       knoepfe.kleiner.disabled = ansicht.zoom <= Ansicht.ZOOM_MIN + 1e-6;
       knoepfe.groesser.disabled = ansicht.zoom >= Ansicht.ZOOM_MAX - 1e-6;
       knoepfe.stufe.textContent = Math.round(ansicht.zoom * 100) + ' %';
@@ -665,6 +718,7 @@
       status.meldung = '';
       hover = null;
       pruefeAuswahl();
+      if (panel && !bauteilMitId(panel.id)) schliessePanel(false);
       zeichne();
       if (typeof optionen.beiAenderung === 'function') {
         try { optionen.beiAenderung(editor, seite.id); } catch (fehler) { console.error('PlanEditor: beiAenderung', fehler); }
@@ -696,8 +750,8 @@
       if (ergebnisAnzeigen(r)) geaendert();
     }
 
-    function zurueck() { if (!lesen && modell.rueckgaengig()) { aktion = null; geaendert(); } }
-    function wieder() { if (!lesen && modell.wiederholen()) { aktion = null; geaendert(); } }
+    function zurueck() { if (!lesen && modell.rueckgaengig()) { aktion = null; schliesseStreifenFeld(false); geaendert(); } }
+    function wieder() { if (!lesen && modell.wiederholen()) { aktion = null; schliesseStreifenFeld(false); geaendert(); } }
 
     /** Verschiebt die Auswahl um (dx, dy) Raster; ein Schritt je Tastendruck. */
     function schiebeAuswahl(dx, dy) {
@@ -733,10 +787,47 @@
       const k = Symbole.begrenzung(b);
       const x = Math.max(p.x - (k.x1 + k.x2) / 2, -k.x1);
       const y = Math.max(p.y - (k.y1 + k.y2) / 2, -k.y1);
-      const r = modell.legeAn(eintrag.typ, x, y, eintrag.felder);
+      const r = modell.legeAn(eintrag.typ, x, y, Object.assign({}, eintrag.felder, startwerte(eintrag.typ)));
       if (!ergebnisAnzeigen(r)) { aktualisiereAnzeige(); return; }
       waehle([r.id]);
       geaendert();
+      fragePassendes(r.id);
+    }
+
+    /**
+     * Was ein neues Bauteil an Beschriftung mitbekommt: Wo die Stufe „automatisch“ gilt (und im Erstellmodus immer)
+     * Kennzeichen und Bezeichnungen nach den Regeln, sonst nichts. Ein Kontakt bekommt das Kennzeichen des zuletzt
+     * gesetzten Betriebsmittels; welches er meint, fragt `fragePassendes` bei der Stufe „automatisch“.
+     */
+    function startwerte(typ) {
+      const e = Bib.eintrag(typ);
+      const felder = {};
+      if (!e || e.rolle === 'text' || e.rolle === 'quelle') return felder;
+      const st = stufen();
+      let bmk = '';
+      if (st.kennzeichen === 'automatisch') {
+        if (e.antrieb !== null) bmk = PlanBeschriftung.vorschlagKennzeichen(modell.bauteile, typ);
+        else {
+          const g = PlanBeschriftung.vorschlagGehoertZu(modell.bauteile);
+          bmk = g ? g.bmk : '';
+        }
+        if (bmk !== '') felder.bmk = bmk;
+      }
+      if (st.anschluesse === 'automatisch') {
+        const vorlaeufig = { id: '', typ: typ, x: 0, y: 0, dreh: 0, bmk: bmk, anschluesse: {}, lage: {} };
+        const an = PlanBeschriftung.anschlussVorschlag(modell.bauteile, vorlaeufig);
+        if (Object.keys(an).length > 0) felder.anschluesse = an;
+      }
+      return felder;
+    }
+
+    /** Stufe „automatisch“: Ein Kontakt fragt „gehört zu“; ohne Betriebsmittel im Plan sagt die Statuszeile, was fehlt. */
+    function fragePassendes(id) {
+      const b = bauteilMitId(id);
+      const e = b ? Bib.eintrag(b.typ) : null;
+      if (!e || e.rolle !== 'kontakt' || e.antrieb !== null || stufen().kennzeichen !== 'automatisch') return;
+      if (PlanBeschriftung.gehoertZuKandidaten(modell.bauteile).length > 0) oeffneEigenschaften(id);
+      else zeigeMeldung('Der Kontakt gehört zu einem Betriebsmittel, das es im Plan noch nicht gibt. Setze zuerst die Spule oder den Taster, dann wählst du es unter „Gehört zu“.', false);
     }
 
     // ---------------- Zeigerereignisse der Fläche ----------------
@@ -744,7 +835,7 @@
       let neu = null;
       let art = '';
       if (e && !lesen && !platzEintrag && e.pointerType !== 'touch') neu = trefferBei(punkt(e));
-      if (neu) art = neu.art === 'bauteil' ? 'move' : 'crosshair';
+      if (neu) art = neu.art === 'bauteil' || neu.art === 'marke' ? 'move' : neu.art === 'strompfad' ? 'ew-resize' : 'crosshair';
       svg.style.cursor = art;
       const aenderung = JSON.stringify(neu) !== JSON.stringify(hover);
       hover = neu;
@@ -774,8 +865,20 @@
       if (status.meldung) { status.meldung = ''; aktualisiereAnzeige(); }
       const p = punkt(e);
       if (platzEintrag) { platziere(platzEintrag, p); return; }
+      if (istDoppelklick(e)) {
+        // Das Feld, das sich öffnet, nimmt den Fokus; ohne das Abbrechen holte ihn das Drücken zurück.
+        e.preventDefault();
+        beiDoppelklick(p);
+        return;
+      }
       const t = trefferBei(p);
-      if (!t) {
+      if (t && t.art === 'strompfad') {
+        fange(svg, e);
+        const n = modell.strompfade[t.index];
+        aktion = { art: 'strompfad', zeiger: e.pointerId, index: t.index, px: p.x, start: n.x, vorher: modell.merke(), cx: e.clientX, cy: e.clientY, bewegt: false };
+      } else if (t && t.art === 'marke') {
+        beginneMarke(e, p, t);
+      } else if (!t) {
         fange(svg, e);
         aktion = { art: 'rahmen', zeiger: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, cx: e.clientX, cy: e.clientY, bewegt: false, basis: auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey };
       } else if (t.art === 'anschluss') {
@@ -812,6 +915,19 @@
       zeichne();
     }
 
+    function beginneMarke(e, p, t) {
+      const m = markenListe.find((x) => x.id === t.id && x.name === t.name);
+      const b = bauteilMitId(t.id);
+      const lage = b && b.lage && Array.isArray(b.lage[t.name]) ? b.lage[t.name] : [0, 0];
+      fange(svg, e);
+      aktion = {
+        art: 'marke', zeiger: e.pointerId, id: t.id, name: t.name, px: p.x, py: p.y, start: [lage[0], lage[1] ],
+        // Die Beschriftung bleibt auf der Fläche: links bis zum Rand von LINKS, oben bis zur Oberkante des Plans.
+        kleinster: [2 - LINKS - (m.x1 - lage[0]), -(m.y1 - lage[1])],
+        vorher: modell.merke(), cx: e.clientX, cy: e.clientY, bewegt: false,
+      };
+    }
+
     function beginneLeitung(e, p, von, vonPunkt, klickId) {
       fange(svg, e);
       aktion = {
@@ -836,6 +952,18 @@
         const dx = Math.max(p.x - aktion.px, -aktion.grenze.x);
         const dy = Math.max(p.y - aktion.py, -aktion.grenze.y);
         modell.verschiebe(aktion.ids, dx, dy, aktion.vorher);
+        zeichne();
+      } else if (aktion.art === 'marke') {
+        if (!aktion.bewegt && !weit) return;
+        aktion.bewegt = true;
+        const dx = Math.max(aktion.start[0] + p.x - aktion.px, aktion.kleinster[0]);
+        const dy = Math.max(aktion.start[1] + p.y - aktion.py, aktion.kleinster[1]);
+        modell.verschiebeMarke(aktion.id, aktion.name, [dx, dy], aktion.vorher);
+        zeichne();
+      } else if (aktion.art === 'strompfad') {
+        if (!aktion.bewegt && !weit) return;
+        aktion.bewegt = true;
+        modell.verschiebeStrompfad(aktion.index, Math.max(aktion.start + p.x - aktion.px, 0), aktion.vorher);
         zeichne();
       } else if (aktion.art === 'abschnitt') {
         if (!aktion.bewegt && !weit) return;
@@ -883,6 +1011,10 @@
           if (a.klickAuf && !abbruch && auswahl.ids().length > 1) waehle([a.klickAuf]);
           zeichne();
         }
+      } else if (a.art === 'marke' || a.art === 'strompfad') {
+        // Endet das Ziehen dort, wo es begann, entsteht kein Schritt (Verlauf.verbuche vergleicht die Zustände).
+        if (a.bewegt && !abbruch && modell.verbuche(a.vorher)) geaendert();
+        else { if (a.bewegt && abbruch) modell.stelleWieder(a.vorher); zeichne(); }
       } else if (a.art === 'abschnitt') {
         if (a.bewegt && !abbruch) { modell.verbuche(a.vorher); geaendert(); } else { if (a.bewegt) modell.stelleWieder(a.vorher); zeichne(); }
       } else if (a.art === 'rahmen') {
@@ -995,12 +1127,400 @@
       if (!auswahl.enthaelt(id)) waehle([id]);
       zeichne();
       const eintraege = [];
+      const eigenschaftenId = auswahlEigenschaften();
+      if (eigenschaftenId !== null) eintraege.push({ text: 'Eigenschaften …', kuerzel: 'Enter', titel: 'Kennzeichen, Text und Anschlüsse eintragen', tu: () => oeffneEigenschaften(eigenschaftenId) });
       if (auswahlDrehbar()) eintraege.push({ text: 'Drehen', kuerzel: 'R', tu: dreheAuswahl });
       eintraege.push({ text: 'Löschen', kuerzel: 'Entf', tu: loescheAuswahl });
       oeffneMenue(e, eintraege);
     }
     svg.addEventListener('contextmenu', kontextmenue);
+
+    // ---------------- Doppelklick: Eigenschaften und Strompfadnummern ----------------
+    // Ein Doppelklick wird beim zweiten Drücken erkannt, nicht am Ereignis dblclick: Das erste Drücken zeichnet die Fläche
+    // neu, das Element darunter verschwindet, und der Browser meldet dann keinen Doppelklick mehr.
+    let letzterDruck = { zeit: -1e9, x: 0, y: 0 };
+    function istDoppelklick(e) {
+      const doppelt = e.timeStamp - letzterDruck.zeit < DOPPELKLICK_MS && Math.abs(e.clientX - letzterDruck.x) < 5 && Math.abs(e.clientY - letzterDruck.y) < 5;
+      letzterDruck = doppelt ? { zeit: -1e9, x: 0, y: 0 } : { zeit: e.timeStamp, x: e.clientX, y: e.clientY };
+      return doppelt;
+    }
+
+    function beiDoppelklick(p) {
+      if (p.y < 0) {
+        bearbeiteStrompfadBei(p);
+        return;
+      }
+      const t = trefferBei(p);
+      const id = t ? (t.art === 'anschluss' ? t.anschluss.bauteil : t.art === 'bauteil' || t.art === 'marke' ? t.id : null) : null;
+      if (id) oeffneEigenschaften(id);
+    }
     wurzel.addEventListener('contextmenu', (e) => { if (lesen) e.preventDefault(); });
+
+    // ---------------- Eigenschaften ----------------
+    const feld = (name, ...kinder) => h('label', { class: 'sp-feld' }, h('span', { class: 'sp-feld-name', text: name }), ...kinder);
+    const optionenFuer = (liste) => liste.map((o) => h('option', { value: o.wert, text: o.text }));
+
+    /** Ein Auswahlfeld mit den Einträgen `liste` ({ wert, text }); steht `wert` nicht darin, gilt der erste Eintrag. */
+    function auswahlFeld(liste, wert, name) {
+      const sel = h('select', { class: 'le-feld sp-auswahl', 'aria-label': name }, ...optionenFuer(liste));
+      sel.value = wert;
+      if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+      return sel;
+    }
+
+    /** Der Name eines Anschlusses für Menschen: seine Lage am Symbol, bei mehreren Polen mit der Nummer des Pols. */
+    function anschlussName(b, key) {
+      const k = Symbole.begrenzung(b);
+      const a = Bib.anschlussLagen(b).find((x) => x.key === key);
+      const waagerecht = b.dreh === 90 || b.dreh === 270;
+      const wort = waagerecht ? (a.x < (k.x1 + k.x2) / 2 ? 'links' : 'rechts') : (a.y < (k.y1 + k.y2) / 2 ? 'oben' : 'unten');
+      const pole = PlanBeschriftung.polPaare(b.typ);
+      const pol = pole.find((p) => p.o === key || p.u === key);
+      return (pole.length > 1 && pol ? 'Pol ' + pol.pol + ', ' : '') + wort;
+    }
+
+    /**
+     * Das Kennzeichen-Feld des Bauteils `b` je nach Stufe: { elemente, lies(), formFehler() }. `lies` gibt das Kennzeichen
+     * zurück, das die Felder gerade ergeben, `formFehler` einen Satz, wenn sie keines ergeben (zum Beispiel der Buchstabe
+     * ohne Zahl).
+     */
+    function kennzeichenFelder(b, e) {
+      const stufe = stufen().kennzeichen;
+      const andere = modell.bauteile.filter((o) => o.id !== b.id);
+      const aktuell = typeof b.bmk === 'string' ? b.bmk : '';
+      const aktuellSchluessel = PlanBeschriftung.kennzeichenSchluessel(aktuell);
+      const hand = e.antrieb !== null && Bib.HAND_UND_SENSOR.indexOf(e.antrieb) >= 0;
+      if (stufe === 'automatisch' && (e.antrieb === null || hand)) {
+        // Ein Kontakt wählt das Betriebsmittel, zu dem er gehört; eine Hand- oder Sensorbetätigung darf sich das
+        // Kennzeichen einer gleichartigen teilen (mehrere Kontakte eines Tasters).
+        const liste = e.antrieb === null ? PlanBeschriftung.gehoertZuKandidaten(andere) : PlanBeschriftung.artGleich(andere, b.typ);
+        const eintraege = liste.map((k) => ({ wert: k.bmk, text: k.bmk + ' (' + k.name + ')' }));
+        if (e.antrieb === null) eintraege.unshift({ wert: '', text: '– keines –' });
+        if (aktuellSchluessel !== '' && !eintraege.some((x) => x.wert === aktuellSchluessel)) {
+          eintraege.unshift({ wert: aktuellSchluessel, text: aktuellSchluessel + ' (bisher)' });
+        }
+        const sel = auswahlFeld(eintraege, aktuellSchluessel, e.antrieb === null ? 'Gehört zu' : 'Kennzeichen');
+        return { name: e.antrieb === null ? 'Gehört zu' : 'Kennzeichen', elemente: [sel], lies: () => sel.value, formFehler: () => '', fokus: sel };
+      }
+      if (stufe === 'automatisch') {
+        return { name: 'Kennzeichen', elemente: [h('span', { class: 'sp-festtext', text: aktuellSchluessel === '' ? '–' : aktuellSchluessel + ' (vom Editor vergeben)' })], lies: () => aktuell, formFehler: () => '', fokus: null };
+      }
+      const teile = PlanBeschriftung.zerlegeKennzeichen(aktuell);
+      const alsListe = aktuellSchluessel === '' || (teile && aktuellSchluessel === teile.buchstabe + teile.nummer);
+      if (stufe === 'auswahlliste' && alsListe) {
+        const buchstabe = auswahlFeld([{ wert: '', text: 'Buchstabe' }].concat(PlanBeschriftung.KENNZEICHEN_BUCHSTABEN.map((x) => ({ wert: x, text: x }))), teile ? teile.buchstabe : '', 'Kennbuchstabe');
+        const zahl = h('input', { type: 'text', class: 'le-feld sp-zahl', inputmode: 'numeric', maxlength: 3, 'aria-label': 'Zählnummer', placeholder: 'Nr.' });
+        zahl.value = teile ? teile.nummer : '';
+        const nummer = () => zahl.value.trim();
+        return {
+          name: 'Kennzeichen',
+          elemente: [buchstabe, zahl],
+          lies: () => (buchstabe.value !== '' && nummer() !== '' ? buchstabe.value + nummer() : ''),
+          formFehler: () => {
+            if (buchstabe.value === '' && nummer() === '') return '';
+            if (buchstabe.value === '') return 'Es fehlt der Kennbuchstabe.';
+            if (nummer() === '') return 'Es fehlt die Zählnummer.';
+            return /^[0-9]+$/.test(nummer()) ? '' : 'Die Zählnummer besteht nur aus Ziffern.';
+          },
+          fokus: buchstabe,
+        };
+      }
+      const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 20, 'aria-label': 'Kennzeichen', placeholder: 'zum Beispiel Q1' });
+      eingabe.value = aktuell;
+      return { name: 'Kennzeichen', elemente: [eingabe], lies: () => eingabe.value.trim(), formFehler: () => '', fokus: eingabe };
+    }
+
+    /** Die Felder für die Anschlussbezeichnungen: { zeilen, werte(bmk), vorschau(bmk) } oder null, wenn das Bauteil keine hat. */
+    function anschlussFelder(b, e) {
+      if (e.rolle === 'text' || e.anschluesse.length === 0 || e.anschlussregel === 'fest') return null;
+      const stufe = stufen().anschluesse;
+      const bezeichnungen = b.anschluesse || {};
+      const vorschlag = (bmk) => PlanBeschriftung.anschlussVorschlag(modell.bauteile, Object.assign({}, b, { bmk: bmk }));
+      if (stufe === 'automatisch') {
+        if (!e.anschlussregel) return null;
+        const text = h('span', { class: 'sp-festtext' });
+        const gesetzt = Object.keys(bezeichnungen).some((k) => bezeichnungen[k] !== '');
+        const aktuellerBmk = typeof b.bmk === 'string' ? b.bmk : '';
+        const lies = (bmk) => (bmk !== aktuellerBmk || !gesetzt ? vorschlag(bmk) : bezeichnungen);
+        return {
+          zeilen: [feld('Anschlüsse', text)],
+          werte: (bmk) => (bmk !== aktuellerBmk || !gesetzt ? vorschlag(bmk) : null),
+          vorschau: (bmk) => {
+            const m = lies(bmk);
+            const teile = e.anschluesse.filter((a) => m[a.key]).map((a) => anschlussName(b, a.key) + ' ' + m[a.key]);
+            text.textContent = teile.length ? teile.join(', ') + ' (vom Editor vergeben)' : '–';
+          },
+          fokus: null,
+        };
+      }
+      const pole = PlanBeschriftung.polPaare(b.typ);
+      const liste = stufe === 'auswahlliste' && e.auswahl && pole.length > 0;
+      if (liste) {
+        const sel = pole.map((p) => {
+          const eintraege = (PlanBeschriftung.paarAuswahl(b.typ, bezeichnungen, p) || []).map((x) => ({ wert: x, text: x }));
+          return auswahlFeld([{ wert: '', text: '– wählen –' }].concat(eintraege), PlanBeschriftung.paarText(bezeichnungen, p), 'Anschlüsse ' + (pole.length > 1 ? 'Pol ' + p.pol : ''));
+        });
+        return {
+          zeilen: pole.map((p, i) => feld(pole.length > 1 ? 'Anschlüsse Pol ' + p.pol : 'Anschlüsse', sel[i])),
+          werte: () => {
+            const aus = {};
+            pole.forEach((p, i) => {
+              const paar = sel[i].value === '' ? ['', ''] : sel[i].value.split('-');
+              aus[p.o] = paar[0];
+              aus[p.u] = paar[1] === undefined ? '' : paar[1];
+            });
+            return aus;
+          },
+          vorschau: () => {},
+          fokus: sel[0],
+        };
+      }
+      const eingaben = e.anschluesse.map((a) => {
+        const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 8, 'aria-label': 'Anschluss ' + anschlussName(b, a.key) });
+        eingabe.value = typeof bezeichnungen[a.key] === 'string' ? bezeichnungen[a.key] : '';
+        return eingabe;
+      });
+      return {
+        zeilen: e.anschluesse.map((a, i) => feld('Anschluss ' + anschlussName(b, a.key), eingaben[i])),
+        werte: () => {
+          const aus = {};
+          e.anschluesse.forEach((a, i) => {
+            aus[a.key] = eingaben[i].value.trim();
+          });
+          return aus;
+        },
+        vorschau: () => {},
+        fokus: eingaben[0],
+      };
+    }
+
+    /** Der Inhalt des Feldes „Eigenschaften“ für das Bauteil `b`: { element, anwenden(), fehlerText(), fokus() }. */
+    function baueEigenschaften(b, uebernehmenKnopf) {
+      const e = Bib.eintrag(b.typ);
+      const nurText = e.rolle === 'text';
+      const kennzeichen = nurText ? null : kennzeichenFelder(b, e);
+      const kennzeichenFehlerZeile = h('div', { class: 'sp-feld-fehler' });
+      const textFeld = h('textarea', { class: 'le-feld sp-textfeld', rows: nurText ? 3 : 2, 'aria-label': nurText ? 'Text' : 'Freier Text' });
+      textFeld.value = typeof b.text === 'string' ? b.text : '';
+      const zeitMoeglich = e.rolle === 'spule' && e.verzoegerung !== null;
+      const zeitFeld = zeitMoeglich ? h('input', { type: 'text', class: 'le-feld sp-zahl', inputmode: 'decimal', maxlength: 8, 'aria-label': 'Zeit in Sekunden', placeholder: 'Sekunden' }) : null;
+      if (zeitFeld) zeitFeld.value = b.zeit === undefined ? '' : String(b.zeit).replace('.', ',');
+      const zeitFehlerZeile = h('div', { class: 'sp-feld-fehler' });
+      const anschluesse = nurText ? null : anschlussFelder(b, e);
+
+      const liesBmk = () => (kennzeichen ? kennzeichen.lies() : '');
+      const liesZeit = () => {
+        if (!zeitFeld) return { wert: undefined, fehler: '' };
+        const t = zeitFeld.value.trim().replace(',', '.');
+        if (t === '') return { wert: null, fehler: '' };
+        const z = Number(t);
+        if (!isFinite(z) || z <= 0) return { wert: undefined, fehler: 'Die Zeit ist eine Zahl größer als 0 (Sekunden).' };
+        return { wert: z, fehler: '' };
+      };
+      const fehlerText = () => {
+        const k = kennzeichen ? kennzeichen.formFehler() || modell.kennzeichenFehler(liesBmk(), b.typ, b.id) || '' : '';
+        return k || liesZeit().fehler;
+      };
+      const aktualisiere = () => {
+        const k = kennzeichen ? kennzeichen.formFehler() || modell.kennzeichenFehler(liesBmk(), b.typ, b.id) || '' : '';
+        kennzeichenFehlerZeile.textContent = k;
+        zeitFehlerZeile.textContent = liesZeit().fehler;
+        if (anschluesse) anschluesse.vorschau(liesBmk());
+        uebernehmenKnopf.disabled = fehlerText() !== '';
+      };
+
+      const zeilen = [];
+      if (kennzeichen) {
+        zeilen.push(feld(kennzeichen.name, h('span', { class: 'sp-feld-eingabe' }, ...kennzeichen.elemente)), kennzeichenFehlerZeile);
+      }
+      zeilen.push(feld(nurText ? 'Text' : 'Freier Text', textFeld));
+      if (anschluesse) zeilen.push(...anschluesse.zeilen);
+      if (zeitFeld) zeilen.push(feld('Zeit (Sekunden)', zeitFeld), zeitFehlerZeile);
+      const element = h('div', { class: 'sp-panel-inhalt' }, ...zeilen);
+      element.addEventListener('input', aktualisiere);
+      element.addEventListener('change', aktualisiere);
+      aktualisiere();
+
+      const erstes = kennzeichen && kennzeichen.fokus ? kennzeichen.fokus : anschluesse && anschluesse.fokus && !kennzeichen ? anschluesse.fokus : textFeld;
+      return {
+        element: element,
+        fehlerText: fehlerText,
+        fokus: () => erstes.focus({ preventScroll: true }),
+        anwenden() {
+          const fehler = fehlerText();
+          if (fehler) return { ok: false, fehler: fehler };
+          const felder = { text: textFeld.value.replace(/\s+$/, '') };
+          const bmk = liesBmk();
+          if (kennzeichen) {
+            if (kennzeichen.lies() !== (typeof b.bmk === 'string' ? b.bmk : '')) felder.bmk = bmk;
+          }
+          if (anschluesse) {
+            const werte = anschluesse.werte(bmk);
+            if (werte) felder.anschluesse = werte;
+          }
+          const z = liesZeit();
+          if (z.wert !== undefined) felder.zeit = z.wert;
+          const r = modell.beschrifte(b.id, felder);
+          return { ok: !!r.ok, fehler: r.fehler || '' };
+        },
+      };
+    }
+
+    /**
+     * Öffnet das Feld „Eigenschaften“ neben dem Bauteil: kein Fenster, das die Fläche sperrt. Enter übernimmt, Esc schließt
+     * ohne Änderung, ein Klick daneben übernimmt, wenn der Eintrag gilt. Die Änderung ist ein Rückgängig-Schritt.
+     */
+    function oeffneEigenschaften(id) {
+      const b = bauteilMitId(id);
+      const e = b ? Bib.eintrag(b.typ) : null;
+      if (lesen || !e || e.typ === 'schiene') return;
+      schliessePanel(true);
+      schliesseStreifenFeld(true);
+      schliesseMenue();
+      waehle([id]);
+      status.meldung = '';
+      zeichne();
+      const uebernehmen = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Eintragen (Enter)', text: 'Übernehmen' });
+      const schliessen = h('button', { type: 'button', class: 'le-knopf', title: 'Schließen, ohne etwas zu ändern (Esc)', text: 'Schließen' });
+      const inhalt = baueEigenschaften(b, uebernehmen);
+      const zu = h('button', { type: 'button', class: 'le-dialog-zu', 'aria-label': 'Schließen', title: 'Schließen (Esc)', text: '×' });
+      const element = h('div', { class: 'sp-panel', role: 'group', 'aria-label': 'Eigenschaften' },
+        h('div', { class: 'sp-panel-kopf' }, h('strong', { text: 'Eigenschaften: ' + bauteilName(b) }), zu),
+        inhalt.element,
+        h('div', { class: 'le-form-knoepfe sp-panel-knoepfe' }, uebernehmen, schliessen));
+      const versuche = () => {
+        if (!inhalt.fehlerText()) schliessePanel(true);
+      };
+      const ausserhalb = (ev) => {
+        if (panel && !element.contains(ev.target)) schliessePanel(true);
+      };
+      element.addEventListener('keydown', (ev) => {
+        ev.stopPropagation();
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          schliessePanel(false);
+        } else if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON' && !(ev.shiftKey && ev.target.tagName === 'TEXTAREA')) {
+          ev.preventDefault();
+          versuche();
+        }
+      });
+      zu.addEventListener('click', () => schliessePanel(false));
+      schliessen.addEventListener('click', () => schliessePanel(false));
+      uebernehmen.addEventListener('click', versuche);
+      haupt.append(element);
+      positioniereNeben(element, b);
+      panel = { id: id, element: element, anwenden: inhalt.anwenden, ausserhalb: ausserhalb, bauteil: bauteilName(b) };
+      document.addEventListener('pointerdown', ausserhalb, true);
+      inhalt.fokus();
+    }
+
+    /** Stellt das Feld rechts neben das Bauteil, wenn dort Platz ist, sonst links, und hält es im Editor. */
+    function positioniereNeben(element, b) {
+      const k = Symbole.begrenzung(b);
+      const r = svg.getBoundingClientRect();
+      const hr = haupt.getBoundingClientRect();
+      const z = ansicht.zoom;
+      const rechts = r.left + (k.x2 + LINKS) * z - hr.left + 16;
+      const links = r.left + (k.x1 + LINKS) * z - hr.left - 16;
+      const oben = r.top + (k.y1 + STREIFEN) * z - hr.top;
+      const breite = element.offsetWidth;
+      const hoehe = element.offsetHeight;
+      let x = rechts;
+      if (x + breite > hr.width - 8) x = Math.max(8, links - breite);
+      element.style.left = Math.max(8, Math.min(x, hr.width - breite - 8)) + 'px';
+      element.style.top = Math.max(8, Math.min(oben, hr.height - hoehe - 8)) + 'px';
+    }
+
+    /** Schließt das Feld „Eigenschaften“; mit `speichern` wird übernommen, was gilt (ein ungültiger Eintrag verfällt mit einer Meldung). */
+    function schliessePanel(speichern) {
+      if (!panel) return;
+      const p = panel;
+      panel = null;
+      document.removeEventListener('pointerdown', p.ausserhalb, true);
+      const ergebnis = speichern ? p.anwenden() : { ok: false, fehler: '' };
+      const hatteFokus = p.element.contains(document.activeElement);
+      p.element.remove();
+      if (hatteFokus) wurzel.focus({ preventScroll: true });
+      if (ergebnis.fehler) zeigeMeldung('Die Eigenschaften von ' + p.bauteil + ' wurden nicht übernommen: ' + ergebnis.fehler, true);
+      else if (ergebnis.ok) geaendert();
+    }
+    aufraeumer.push(() => schliessePanel(false));
+
+    // ---------------- Strompfadnummern von Hand ----------------
+    /** Doppelklick im Streifen (Stufe „von Hand“): ändert die Nummer unter dem Zeiger oder legt eine über dem Zweig an. */
+    function bearbeiteStrompfadBei(p) {
+      if (stufen().strompfade !== 'von_hand') return;
+      const n = strompfadBei(p);
+      if (n) {
+        oeffneStreifenFeld({ index: n.index, x: modell.strompfade[n.index].x, vorgabe: String(modell.strompfade[n.index].nr) });
+        return;
+      }
+      const zweige = zweigeDesPlans();
+      const z = zweige.find((q) => p.x >= q.x1 - ZWEIG_SPIELRAUM && p.x <= q.x2 + ZWEIG_SPIELRAUM);
+      if (!z) {
+        zeigeMeldung('Hier steht kein Zweig. Die Nummer gehört in den Streifen über einen Zweig, also über ein Bauteil.', false);
+        return;
+      }
+      const vorhanden = modell.strompfade.findIndex((m) => m.x >= z.x1 - ZWEIG_SPIELRAUM && m.x <= z.x2 + ZWEIG_SPIELRAUM);
+      if (vorhanden >= 0) {
+        oeffneStreifenFeld({ index: vorhanden, x: modell.strompfade[vorhanden].x, vorgabe: String(modell.strompfade[vorhanden].nr) });
+        return;
+      }
+      oeffneStreifenFeld({ index: -1, x: Math.round((z.x1 + z.x2) / 2 / RASTER) * RASTER, vorgabe: z.nr });
+    }
+
+    function oeffneStreifenFeld(ziel) {
+      schliessePanel(true);
+      schliesseStreifenFeld(true);
+      const eingabe = h('input', { type: 'text', class: 'sp-strompfad-feld', maxlength: 10, 'aria-label': 'Strompfadnummer', title: 'Enter trägt ein, Esc bricht ab, leer löscht die Nummer' });
+      eingabe.value = ziel.vorgabe;
+      const f = {
+        index: ziel.index, x: ziel.x, eingabe: eingabe,
+        positioniere() {
+          eingabe.style.left = ((LINKS + ziel.x) * ansicht.zoom - 28) + 'px';
+          eingabe.style.top = Math.max(0, (STREIFEN * ansicht.zoom - 26) / 2) + 'px';
+        },
+      };
+      eingabe.addEventListener('keydown', (ev) => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          schliesseStreifenFeld(true);
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          schliesseStreifenFeld(false);
+        }
+      });
+      eingabe.addEventListener('blur', () => {
+        if (streifenFeld && streifenFeld.eingabe === eingabe) schliesseStreifenFeld(true);
+      });
+      flaeche.append(eingabe);
+      streifenFeld = f;
+      f.positioniere();
+      zeichne();
+      eingabe.focus({ preventScroll: true });
+      eingabe.select();
+    }
+
+    /** Schließt das Eingabefeld der Strompfadnummer; mit `speichern` wird eingetragen (leer entfernt eine vorhandene Nummer). */
+    function schliesseStreifenFeld(speichern) {
+      if (!streifenFeld) return;
+      const f = streifenFeld;
+      streifenFeld = null;
+      const wert = f.eingabe.value;
+      const hatteFokus = document.activeElement === f.eingabe;
+      f.eingabe.remove();
+      if (hatteFokus) wurzel.focus({ preventScroll: true });
+      let r = { ok: false };
+      if (speichern) {
+        if (f.index >= 0) r = modell.beschrifteStrompfad(f.index, wert);
+        else if (wert.trim() !== '') r = modell.legeStrompfadAn(f.x, wert);
+      }
+      if (r.fehler) zeigeMeldung(r.fehler, true);
+      if (r.ok) geaendert();
+      else zeichne();
+    }
+    aufraeumer.push(() => schliesseStreifenFeld(false));
 
     // ---------------- Zoom ----------------
     flaeche.addEventListener('wheel', (e) => ansicht.rad(e), { passive: false });
@@ -1040,6 +1560,8 @@
       if (neu === seite) return;
       schliesseMenue();
       dialoge.schliesse();
+      schliessePanel(true);
+      schliesseStreifenFeld(true);
       seite.zoom = ansicht.zoom;
       seite.scroll = { x: flaeche.scrollLeft, y: flaeche.scrollTop };
       satz.wechsle(id);
@@ -1309,6 +1831,10 @@
       else if (!strg && !e.altKey && taste === 'r') { e.preventDefault(); dreheAuswahl(); }
       else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(); }
       else if (aufFlaeche && !strg && PFEILE[e.key]) { e.preventDefault(); schiebeAuswahl(PFEILE[e.key][0], PFEILE[e.key][1]); }
+      else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
+        const id = auswahlEigenschaften();
+        if (id !== null) { e.preventDefault(); oeffneEigenschaften(id); }
+      }
       else if (taste === 'escape') {
         if (platzEintrag || aktion) {
           platzEintrag = null;
@@ -1324,6 +1850,10 @@
     knoepfe.rueckgaengig.addEventListener('click', zurueck);
     knoepfe.wiederholen.addEventListener('click', wieder);
     knoepfe.drehen.addEventListener('click', dreheAuswahl);
+    knoepfe.eigenschaften.addEventListener('click', () => {
+      const id = auswahlEigenschaften();
+      if (id !== null) oeffneEigenschaften(id);
+    });
     knoepfe.loeschen.addEventListener('click', loescheAuswahl);
 
     // ---------------- Lesemodus nachträglich einschalten ----------------
@@ -1338,12 +1868,16 @@
       status.meldung = '';
       schliesseMenue();
       dialoge.schliesse();
+      schliessePanel(false);
+      schliesseStreifenFeld(false);
       zeichne();
     }
 
     /** Baut den Editor ab: alle Hörer an Dokument und Fenster, offenes Menü und Fenster. */
     function beende() {
       abgebaut = true;
+      schliessePanel(false);
+      schliesseStreifenFeld(false);
       aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
       dialoge.schliesse();
     }

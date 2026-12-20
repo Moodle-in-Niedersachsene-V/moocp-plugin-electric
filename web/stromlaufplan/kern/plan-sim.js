@@ -26,6 +26,17 @@
  *         leitung    { '<leitungsId>': Netz }               Jede Kennung ist ein gültiger Schlüssel)
  *         schiene    { '<schienenId>': Netz }
  *         leiter     je Netz die Leiter der Schienen darin, sortiert (zum Beispiel ['L1'], oder ['L1', 'N'] im Kurzschluss)
+ *   zweige(schaltung) → [{ nr, x1, x2, bauteile }]
+ *       Die senkrechten Zweige (Strompfade) eines Plans von links nach rechts. Ein Zweig ist eine Gruppe von Bauteilen,
+ *       deren waagerechte Anschlussausdehnungen sich überlappen (auch bei einem gemeinsamen Randpunkt, die Hülle der
+ *       Überlappung): Ein dreipoliges Symbol ist eine einzige Ausdehnung und zählt einmal, ein paralleler Zweig
+ *       (Selbsthaltung) hat andere Spalten und damit eigene Nummer. Schienen und freie Texte haben keine Anschlüsse und
+ *       gehören nie zu einem Zweig. Gebildet wird nur aus den Lagen der Bauteile, nie aus Leitungen (ein um 90° gedrehtes
+ *       Bauteil kann deshalb zwei Spalten zu einem Zweig verbinden). `nr` ist die laufende Nummer ab „1“ als Text (so
+ *       nummeriert die Stufe „automatisch“), `x1` und `x2` sind die äußeren Ränder der Ausdehnung, `bauteile` die
+ *       Kennungen, sortiert. Hängt nicht von der Reihenfolge der Eingabe ab. Wie `lies` und `netze` nimmt die Funktion
+ *       jede Schaltung an: Was sich nicht lesen lässt (kein Objekt, unbekannter Typ, Lage keine Zahl, ungültige
+ *       Drehung, keine Kennung), zählt nicht mit; sie wirft nie. Ohne lesbare Bauteile ist das Ergebnis leer.
  *   uebersetze(aufgabe, schaltung) → anlage
  *       Betriebsmittel (Symbole mit gleichem Kennzeichen, docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md),
  *       Abgleich mit der Aufgabe und Netze je Anschluss; die Form der Anlage steht an der Funktion. Betriebsmittel,
@@ -658,6 +669,36 @@
 
   function netze(schaltung) {
     return bildeNetze(lies(schaltung));
+  }
+
+  // ------------------------------------------------------------------
+  // Zweige (Strompfade)
+  // ------------------------------------------------------------------
+  /** Die waagerechte Ausdehnung { id, x1, x2 } der Anschlüsse eines gelesenen Bauteils; null, wenn es sie nicht gibt. */
+  function anschlussAusdehnung(b) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    if (!e || e.anschluesse.length === 0 || keinKennungsText(b.id)) return null;
+    if (typeof b.x !== 'number' || typeof b.y !== 'number' || !isFinite(b.x) || !isFinite(b.y)) return null;
+    if (PlanBibliothek.DREHUNGEN.indexOf(b.dreh) < 0) return null;
+    const xs = PlanBibliothek.anschlussLagen(b).map((a) => a.x);
+    return { id: b.id, x1: Math.min.apply(null, xs), x2: Math.max.apply(null, xs) };
+  }
+
+  function zweige(schaltung) {
+    const liste = lies(schaltung).bauteile.map(anschlussAusdehnung).filter((a) => a !== null);
+    liste.sort((a, b) => a.x1 - b.x1 || a.x2 - b.x2 || vergleiche(a.id, b.id));
+    const aus = [];
+    liste.forEach((a) => {
+      const letzter = aus.length > 0 ? aus[aus.length - 1] : null;
+      if (letzter !== null && a.x1 <= letzter.x2) {
+        letzter.x2 = Math.max(letzter.x2, a.x2);
+        letzter.bauteile.push(a.id);
+      } else {
+        aus.push({ nr: String(aus.length + 1), x1: a.x1, x2: a.x2, bauteile: [a.id] });
+      }
+    });
+    aus.forEach((z) => z.bauteile.sort(vergleiche));
+    return aus;
   }
 
   // ------------------------------------------------------------------
@@ -2040,7 +2081,7 @@
   }
 
   return {
-    lies, netze, uebersetze, auswerten, diagnosen, einschalten, schritt, ereignisse, anzeige, zustandsSchluessel,
+    lies, netze, zweige, uebersetze, auswerten, diagnosen, einschalten, schritt, ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };
 });

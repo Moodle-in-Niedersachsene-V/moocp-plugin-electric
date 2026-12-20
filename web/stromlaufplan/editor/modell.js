@@ -4,7 +4,8 @@
  * (EditorTeile.Seiten) hält ein PlanModell wie die Logik ein Modell: Das Modell hat `ladeFehler`, `lade`, `vergissVerlauf`,
  * `strukturSchluessel`, `schaltung` und `sperre`, dazu die Verlaufsmethoden von EditorTeile.Verlauf.
  *
- * Wird nach kern/plan-bibliothek.js, gemeinsam/editor/grund.js, verlauf.js und editor/leitungen.js geladen. Kern/plan-sim.js
+ * Wird nach kern/plan-bibliothek.js, gemeinsam/editor/grund.js, verlauf.js, editor/leitungen.js und
+ * editor/beschriftung.js geladen. Kern/plan-sim.js
  * ist freiwillig, soll aber im Editor geladen sein: Mit ihm gibt es genau eine Definition einer gültigen Schaltung
  * (`PlanSim.lies`) und die Netze für den Strukturschlüssel. Ohne ihn prüft `ladeFehler` nur die Listen, und der
  * Schlüssel nimmt die Geometrie statt der Netze.
@@ -53,6 +54,11 @@
  *   verschiebeMarke(id, name, versatz, von)  setzt den Versatz [dx, dy] der Beschriftung `name` ('bmk', 'text' oder ein
  *                                      Anschlussschlüssel), absolut gegenüber dem Platz, den die Zeichnung vorsieht;
  *                                      [0, 0] oder null stellt diesen Platz wieder her.
+ *   legeStrompfadAn(x, nr)             neue Strompfadnummer an der Stelle x (auf das Raster gerundet); { ok, index }.
+ *                                      `nr` ist ein Text von höchstens 10 Zeichen ohne Leerraum am Rand, nicht leer.
+ *   beschrifteStrompfad(index, nr)     ändert die Nummer Nr. `index` (Stelle in `strompfade`); '' entfernt sie.
+ *   verschiebeStrompfad(index, x, von) setzt die Stelle x der Nummer (auf das Raster gerundet). Bei einer Nummer, die
+ *                                      zu keinem Zweig mehr gehört, meldet die Formregel für Strompfade den Fehler.
  *   zieheLeitung(von, nach)            neue Leitung zwischen zwei Enden, verlegt mit PlanLeitungen.verlege; { ok, id }.
  *                                      Ein Ende ist { bauteil, key } (Anschluss), { schiene, punkt } (auf der Schiene,
  *                                      `punkt` wird auf sie projiziert), { leitung, punkt } (auf einer Leitung) oder
@@ -109,15 +115,18 @@
 
   const PlanBibliothek = global.PlanBibliothek;
   const PlanLeitungen = global.PlanLeitungen;
+  const PlanBeschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
-  if (!PlanBibliothek || !PlanLeitungen || !EditorTeile || !EditorTeile.Verlauf) {
-    throw new Error('PlanModell: PlanBibliothek, PlanLeitungen und EditorTeile.Verlauf müssen vorher geladen sein.');
+  if (!PlanBibliothek || !PlanLeitungen || !PlanBeschriftung || !EditorTeile || !EditorTeile.Verlauf) {
+    throw new Error('PlanModell: PlanBibliothek, PlanLeitungen, PlanBeschriftung und EditorTeile.Verlauf müssen vorher geladen sein.');
   }
+  const kennzeichenSchluessel = PlanBeschriftung.kennzeichenSchluessel;
 
   const RASTER = PlanBibliothek.RASTER;
   const GRENZE = 100000;
   const STANDARD_LAENGE = 200;
   const HALBE_BREITE = 10;
+  const STROMPFAD_ZEICHEN = 10;
   const BEKANNT_BAUTEIL = ['id', 'typ', 'x', 'y', 'dreh', 'leiter', 'laenge', 'bmk', 'text', 'zeit', 'anschluesse', 'lage'];
   const BEKANNT_LEITUNG = ['id', 'punkte', 'von', 'nach'];
   const BEKANNT_STROMPFAD = ['x', 'nr'];
@@ -167,13 +176,6 @@
 
   function punktSchluessel(p) {
     return p[0] + ',' + p[1];
-  }
-
-  /** Das Kennzeichen, wie es verglichen wird: ohne Leerraum am Rand und ohne ein führendes „-“ (ADR 0017). */
-  function kennzeichenSchluessel(bmk) {
-    let text = typeof bmk === 'string' ? bmk.trim() : '';
-    if (text.charAt(0) === '-') text = text.slice(1).trim();
-    return text;
   }
 
   function normalisiereBauteil(b) {
@@ -706,6 +708,51 @@
         const fest = new Map();
         fest.set(this.leitungen.indexOf(l), Object.assign({}, l, { punkte: neu }));
         this._legeNeu({ anschluesse: [], schienen: [{ alt: l.punkte, neu: neu }] }, fest);
+        return { ok: true };
+      });
+    }
+
+    // ---------------- Strompfadnummern ----------------
+    /** Der Text der Nummer, wie er gespeichert wird; { fehler }, wenn sie so nicht geht. */
+    _strompfadText(nr) {
+      const text = typeof nr === 'string' ? nr.trim() : '';
+      if (text.length > STROMPFAD_ZEICHEN) return { fehler: 'Die Strompfadnummer darf höchstens ' + STROMPFAD_ZEICHEN + ' Zeichen lang sein.' };
+      return { text: text };
+    }
+
+    legeStrompfadAn(x, nr) {
+      if (this.nurLesen) return { ok: false };
+      if (typeof x !== 'number' || !isFinite(x)) return { ok: false };
+      const n = this._strompfadText(nr);
+      if (n.fehler) return { ok: false, fehler: n.fehler };
+      if (n.text === '') return { ok: false, fehler: 'Die Strompfadnummer darf nicht leer sein.' };
+      return this.verlauf.buche(() => {
+        this.strompfade.push({ x: aufRaster(x), nr: n.text });
+        return { ok: true, index: this.strompfade.length - 1 };
+      });
+    }
+
+    beschrifteStrompfad(index, nr) {
+      if (this.nurLesen) return { ok: false };
+      if (!Number.isInteger(index) || index < 0 || index >= this.strompfade.length) return { ok: false };
+      const n = this._strompfadText(nr);
+      if (n.fehler) return { ok: false, fehler: n.fehler };
+      if (n.text === String(this.strompfade[index].nr)) return { ok: false };
+      return this._bearbeite(null, () => {
+        if (n.text === '') this.strompfade.splice(index, 1);
+        else this.strompfade[index].nr = n.text;
+        return { ok: true };
+      });
+    }
+
+    verschiebeStrompfad(index, x, von) {
+      if (this.nurLesen) return { ok: false };
+      if (typeof x !== 'number' || !isFinite(x)) return { ok: false };
+      return this._bearbeite(von, () => {
+        if (!Number.isInteger(index) || index < 0 || index >= this.strompfade.length) return { ok: false };
+        const neu = aufRaster(x);
+        if (this.strompfade[index].x === neu) return { ok: false };
+        this.strompfade[index].x = neu;
         return { ok: true };
       });
     }

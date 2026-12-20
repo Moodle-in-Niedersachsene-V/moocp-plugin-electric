@@ -22,6 +22,7 @@ class PlanEditorZugriff {
     'gemeinsam/editor/verlauf.js',
     'gemeinsam/editor/seiten.js',
     'stromlaufplan/editor/leitungen.js',
+    'stromlaufplan/editor/beschriftung.js',
     'stromlaufplan/editor/modell.js',
   ];
 

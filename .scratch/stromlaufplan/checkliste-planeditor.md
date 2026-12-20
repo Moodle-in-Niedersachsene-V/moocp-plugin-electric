@@ -32,9 +32,17 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 19. Musterlösung (Lösungsmodus mit `anzeige.musterloesung`). Knopf „Musterlösung“. Erwartet: grünes Band, grüner Rahmen, Rücksetzknopf bei Änderung.
 20. Erstellmodus. Seiten Vorgabe, Musterlösung, Ausprobieren: eigene Pläne, Verlauf und Zoom, farbiges Band je Seite; „Vorgabe in Musterlösung übernehmen“; Datei: Neu, Öffnen, Speichern.
 21. Lesemodus (`&lesen=1`). Erwartet: Band „Abgegeben“, nichts lässt sich ändern, Ziehen verschiebt die Ansicht.
-22. Beschriftung zeichnen. Kennzeichen links vom Symbol, Anschlussbezeichnungen rechts neben den Anschlüssen, freier Text rechts vom Symbol.
+22. Beschriftung zeichnen. Kennzeichen links vom Symbol (fett), freier Text kleiner und grau darüber links neben dem oberen Anschluss, Anschlussbezeichnungen innen neben den Anschlüssen. Die drei Beispiele mit `muster` bei 100 % lesbar, nichts überdeckt sich.
 23. Zwei Editoren. Auf `plan-und-logik.html` beide bedienen und mit `beende()` abbauen. Erwartet: unabhängig, kein Hörer bleibt übrig (Zähler unten).
 24. Konsole. Erwartet: keine Meldung in allen Schritten.
+25. Beschriftung ziehen. Kennzeichen, freien Text, Anschlussbezeichnung am Beschriftungstext ziehen. Erwartet: Zeiger „Verschieben“, der Text folgt, ein Rückgängig-Schritt je Zug, ein Zug zurück zum Anfang bucht nichts; die Texte folgen dem Bauteil beim Verschieben und Drehen und bleiben aufrecht.
+26. Eigenschaften öffnen. Doppelklick auf Bauteil oder Beschriftung, Enter bei gewähltem Bauteil, Kontextmenü „Eigenschaften …“, Knopf. Erwartet: kleines Feld neben dem Bauteil, erstes Feld hat den Fokus; nur Tastatur: Tab wandert in Folge, Enter übernimmt, Esc schließt ohne Änderung, Klick daneben übernimmt.
+27. Zweites Hauptsymbol unter einem Kennzeichen. Im Feld das Kennzeichen eines anderen Schützes eintragen. Erwartet: Satz neben dem Feld während des Tippens, „Übernehmen“ gesperrt.
+28. Stufe Kennzeichen. `kennzeichen=freitext|auswahlliste|automatisch`. Erwartet: Freitext ein Eingabefeld; Auswahlliste Buchstabe plus Zahl; automatisch nur „Gehört zu“ bei Kontakten (vorbelegt mit dem zuletzt gesetzten Hauptsymbol), beim Setzen eines Hauptsymbols gleich das nächste freie Kennzeichen.
+29. Stufe Anschlüsse. `anschluesse=freitext|auswahlliste|automatisch`. Erwartet: je Anschluss ein Feld; Auswahl je Pol mit richtigen und falschen Paaren; automatisch zeigt die vergebenen Nummern (Spule A1/A2, Hauptkontakt 1-2/3-4/5-6, Ordnungsziffer je Betriebsmittel frei).
+30. Strompfade. `strompfade=automatisch|von_hand`. Erwartet: automatisch Nummern 1 bis n über jedem Zweig; von Hand Hinweis im Streifen, Doppelklick über einem Zweig legt ein Zahlenfeld an (Enter trägt ein, Esc bricht ab, leer löscht), Doppelklick auf eine Nummer ändert sie, Ziehen verschiebt sie seitwärts; je ein Rückgängig-Schritt.
+31. Erstellmodus. Erwartet: Kennzeichen und Anschlüsse immer als Auswahlliste, vorbelegt; Strompfade nach der Aufgabe.
+32. Palette. Erwartet: Symbole ohne Anschlussbezeichnungen.
 
 ## Lauf
 
@@ -64,3 +72,11 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 | 22 | gesehen; dichte Pläne überlappen Texte (siehe Bericht) |
 | 23 | gesehen, ok; Zähler: nach `beende()` beider Editoren keine Hörer des Planeditors übrig |
 | 24 | gesehen, keine Meldung |
+| 25 | |
+| 26 | |
+| 27 | |
+| 28 | |
+| 29 | |
+| 30 | |
+| 31 | |
+| 32 | |

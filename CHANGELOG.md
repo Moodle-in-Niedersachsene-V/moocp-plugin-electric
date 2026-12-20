@@ -4,7 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
-- Neu: Gerüst des Stromlaufplan-Editors (Bauteile setzen, verschieben, drehen, löschen, Leitungen ziehen, Zoom, Rückgängig, Datei) als Grundlage der Stromlaufplanaufgaben
+- Neu: Stromlaufplan-Editor als Grundlage der Stromlaufplanaufgaben (Bauteile setzen und verdrahten, beschriften in drei Stufen, Strompfadnummern); noch ohne Prüfung und ohne Weg nach Moodle
 
 - Neu: Logikaufgaben als Element: Lernende können ihren Stand als Datei speichern und den Editor im Vollbild öffnen, wenn Sie es freischalten.
 - Neu: Bibliothek `package:elektro/logik.dart`, mit der andere Dart-Programme aus einer Frage des Plugins und einer Antwort die Tatsachen der Bewertung rechnen, die Abnahme der Auswertung nachprüfen, eine Schaltung als kurzen Text (Netzliste) lesen und zwei Schaltungen im Aufbau vergleichen ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md))

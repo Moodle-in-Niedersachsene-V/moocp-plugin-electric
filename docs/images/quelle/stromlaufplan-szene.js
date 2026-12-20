@@ -1,5 +1,7 @@
 // Entwicklerseite des Stromlaufplan-Editors. Lädt ein Beispiel aus test/stromlaufplan/beispiele/ und, wenn gewählt, eine
 // Lösung daraus. Aufruf: stromlaufplan-szene.html?aufgabe=selbsthaltung&loesung=muster&modus=loesen|erstellen (im Lösungsmodus mit &lesen=1 im Lesemodus)
+// Die Stufen der Beschriftung (die Beispielaufgaben tragen teils eigene): &kennzeichen=automatisch|auswahlliste|freitext,
+// &anschluesse=automatisch|auswahlliste|freitext, &strompfade=automatisch|von_hand; sie ersetzen aufgabe.beschriftung.
 // Die Seite muss von einem Server am Wurzelordner des Projekts kommen (etwa python -m http.server 8123).
 (function () {
   'use strict';
@@ -13,6 +15,25 @@
   const aufgabeName = q.get('aufgabe') || 'selbsthaltung';
   const loesungName = q.get('loesung') || '';
   const modus = q.get('modus') === 'erstellen' ? 'erstellen' : 'loesen';
+  const STUFEN = {
+    kennzeichen: ['automatisch', 'auswahlliste', 'freitext'],
+    anschluesse: ['automatisch', 'auswahlliste', 'freitext'],
+    strompfade: ['automatisch', 'von_hand'],
+  };
+  const stufeWahl = {};
+  Object.keys(STUFEN).forEach((name) => {
+    if (STUFEN[name].indexOf(q.get(name)) >= 0) stufeWahl[name] = q.get(name);
+  });
+
+  /** Die Adresse mit den heutigen Angaben; `aenderung` ersetzt einzelne (Wert null entfernt sie). */
+  function adresse(aenderung) {
+    const neu = new URLSearchParams(location.search);
+    Object.keys(aenderung).forEach((k) => {
+      if (aenderung[k] === null) neu.delete(k);
+      else neu.set(k, aenderung[k]);
+    });
+    return '?' + neu.toString();
+  }
 
   function laden(url) {
     return new Promise((ok, fehler) => {
@@ -27,34 +48,52 @@
   function link(text, aufgabe, loesung, aktiv) {
     const a = document.createElement('a');
     a.textContent = text;
-    a.href = '?aufgabe=' + aufgabe + (loesung ? '&loesung=' + loesung : '') + '&modus=' + modus;
+    a.href = adresse({ aufgabe: aufgabe, loesung: loesung || null });
     if (aktiv) a.className = 'aktiv';
     return a;
   }
 
-  function leiste() {
+  /** Die Leiste oben; `stufen` sind die Stufen, die für die geladene Aufgabe gelten (Aufgabe und Angabe in der Adresse). */
+  function leiste(stufen) {
     const l = document.getElementById('leiste');
     const z1 = document.createElement('div');
     z1.append('Aufgabe: ');
     Object.keys(BEISPIELE).forEach((n) => z1.append(link(n, n, '', n === aufgabeName)));
     const m = document.createElement('a');
     m.textContent = modus === 'erstellen' ? 'zum Lösungsmodus' : 'zum Erstellmodus';
-    m.href = '?aufgabe=' + aufgabeName + (loesungName ? '&loesung=' + loesungName : '') + '&modus=' + (modus === 'erstellen' ? 'loesen' : 'erstellen');
+    m.href = adresse({ modus: modus === 'erstellen' ? 'loesen' : 'erstellen' });
     z1.append(' | ', m);
     const z2 = document.createElement('div');
     z2.append('Lösung: ');
     z2.append(link('(keine)', aufgabeName, '', !loesungName));
     (BEISPIELE[aufgabeName] || []).forEach((n) => z2.append(link(n, aufgabeName, n, n === loesungName)));
-    l.append(z1, z2);
+    const z3 = document.createElement('div');
+    z3.append('Beschriftung (im Erstellmodus gilt für Kennzeichen und Anschlüsse immer die Auswahlliste): ');
+    const NAMEN = { kennzeichen: 'Kennzeichen', anschluesse: 'Anschlüsse', strompfade: 'Strompfade' };
+    Object.keys(STUFEN).forEach((name) => {
+      z3.append(NAMEN[name] + ': ');
+      STUFEN[name].forEach((wert) => {
+        const a = document.createElement('a');
+        a.textContent = wert;
+        const aktiv = stufen[name] === wert;
+        a.href = adresse(Object.fromEntries([[name, wert]]));
+        if (aktiv) a.className = 'aktiv';
+        z3.append(a);
+      });
+      z3.append(' | ');
+    });
+    l.append(z1, z2, z3);
   }
 
-  leiste();
   const behaelter = document.getElementById('editor');
   Promise.all([
     laden(BASIS + aufgabeName + '/aufgabe.json'),
     loesungName ? laden(BASIS + aufgabeName + '/loesungen/' + loesungName + '.json') : Promise.resolve(null),
   ]).then((teile) => {
     const aufgabe = teile[0];
+    // Die Beispielaufgaben tragen keine Stufen; die Entwicklerseite setzt, was gewählt ist (und nur das).
+    if (Object.keys(stufeWahl).length) aufgabe.beschriftung = Object.assign({}, aufgabe.beschriftung, stufeWahl);
+    leiste(window.PlanBeschriftung.stufen(aufgabe.beschriftung, false));
     const optionen = { fuellen: true, vollbild: true, modus: modus };
     if (modus === 'loesen') {
       if (!aufgabe.anzeige) aufgabe.anzeige = {};
@@ -69,5 +108,5 @@
       if (teile[1]) aufgabe.ausgangsstellung = teile[1];
     }
     window.editor = window.PlanEditor.starte(behaelter, aufgabe, optionen);
-  }).catch((f) => { behaelter.textContent = 'Fehler: ' + f.message; console.error(f); });
+  }).catch((f) => { leiste(window.PlanBeschriftung.stufen(null, false)); behaelter.textContent = 'Fehler: ' + f.message; console.error(f); });
 }());

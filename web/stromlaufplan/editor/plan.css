@@ -92,7 +92,7 @@
 .sp-lesen .sp-bausteine { opacity: .45; pointer-events: none; }
 .sp-platzieren .sp-svg { cursor: crosshair; }
 
-.sp-flaeche { flex: 1; min-width: 0; height: 62vh; min-height: 440px; overflow: auto; background: #fff; }
+.sp-flaeche { position: relative; flex: 1; min-width: 0; height: 62vh; min-height: 440px; overflow: auto; background: #fff; }
 .sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
 .sp-streifen { fill: #F4F6F8; stroke: #E0E4E8; stroke-width: 1; }
@@ -106,7 +106,28 @@
 .sp-bmk, .sp-anschlusstext, .sp-freitext { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); pointer-events: none; user-select: none; }
 .sp-bmk { font-size: 12px; font-weight: 700; }
 .sp-anschlusstext { font-size: 10px; }
-.sp-freitext { font-size: 11px; }
+.sp-freitext { font-size: 10px; fill: #5F5F5F; }
+.sp-strompfad { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #37474F; pointer-events: none; user-select: none; }
+.sp-strompfad-hand { fill: #1B1B1B; }
+.sp-streifenhinweis { font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; fill: #8A8A8A; font-style: italic; pointer-events: none; user-select: none; }
+.sp-strompfad-feld { position: absolute; z-index: 5; width: 56px; height: 26px; padding: 0 4px; border: 1px solid var(--sp-ausgewaehlt); border-radius: 3px; font: 700 14px "Segoe UI", Arial, sans-serif; text-align: center; }
+
+/* --- Editor: Feld „Eigenschaften“ neben dem Bauteil --- */
+.sp-panel { position: absolute; z-index: 30; width: 310px; max-height: calc(100% - 16px); overflow: auto; border: 1px solid #6E6E6E; border-radius: 6px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+.sp-panel-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #D0D0D0; background: #F1F1F1; border-radius: 6px 6px 0 0; }
+.sp-panel-inhalt { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.sp-feld { display: flex; align-items: flex-start; gap: 8px; }
+.sp-feld-name { flex: 0 0 96px; padding-top: 5px; font-size: 12px; color: #444; }
+.sp-feld-eingabe { display: flex; flex: 1; gap: 6px; min-width: 0; }
+.sp-feld > .le-feld, .sp-feld > .sp-festtext { flex: 1; }
+.sp-feld .sp-auswahl { min-width: 0; }
+.sp-feld-eingabe .sp-auswahl { flex: 1; }
+.sp-zahl { flex: 0 0 64px; width: 64px; }
+.sp-textfeld { resize: vertical; font-family: inherit; }
+.sp-festtext { padding-top: 5px; font-size: 13px; }
+.sp-feld-fehler { margin: -2px 0 0 104px; font-size: 12px; color: #B00020; }
+.sp-feld-fehler:empty { display: none; }
+.sp-panel-knoepfe { padding: 0 10px 10px; }
 .sp-pinmarke { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
 .sp-ziel-kandidat { fill: none; stroke: #7FB2E5; stroke-width: 1.2; pointer-events: none; }
 .sp-ziel { fill: rgba(25, 118, 210, .15); stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
