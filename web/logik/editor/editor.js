@@ -80,6 +80,10 @@
 (function (global) {
   'use strict';
 
+  const EditorTeile = global.EditorTeile;
+  if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
+  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson } = EditorTeile;
+
   const LogoSim = global.LogoSim;
   if (!LogoSim) throw new Error('LogoEditor: LogoSim (kern/logo-sim.js) muss vorher geladen sein.');
 
@@ -154,10 +158,6 @@
 
   const raster = (v) => Math.round(v / RASTER) * RASTER;
   const begrenze = (v) => Math.max(RAND, raster(v));
-  const klemme = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-  /** Grobe Textbreite (Pixel) für die Sperrflächen der Beschriftung; lieber zu groß als zu klein. */
-  const textBreite = (text, pixel, fett) => Math.ceil(String(text).length * pixel * (fett ? 0.58 : 0.52)) + 2;
 
   // ==================================================================
   // 2. Modell (reine Logik, kein DOM)
@@ -1395,7 +1395,6 @@
   const AUFGABEN_SEITEN = ['eigen', 'muster'];
   /** Felder, die der Erstellmodus selbst bearbeitet; alle anderen Felder einer geladenen Aufgabe gehen unverändert durch. */
   const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'ausgangsstellung', 'musterloesung'];
-  const klon = (wert) => (wert === undefined ? undefined : JSON.parse(JSON.stringify(wert)));
   const istArt = (art) => typeof art === 'string' && Object.prototype.hasOwnProperty.call(LogoSim.ARTEN, art);
   let nummernDaten = null;
 
@@ -1715,48 +1714,6 @@
       return super.pruefSchluessel() + '|' + JSON.stringify([e.eingaengeListe(), e.ausgaengeListe(), e.rest.anforderungen,
         e.seiten.finde('muster').modell.strukturSchluessel()]);
     }
-  }
-
-  /**
-   * Dateiname zum Titel: Kleinbuchstaben, Umlaute aufgelöst, sonst Bindestriche („Mühle mit Band“ → muehle-mit-band.entwurf.json).
-   * `endung` ersetzt „.entwurf.json“ (z. B. „-loesung.html“).
-   */
-  function dateiname(titel, endung) {
-    const ersatz = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };
-    const name = String(titel || '').trim().toLowerCase()
-      .replace(/[äöüß]/g, (c) => ersatz[c])
-      .normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-      .slice(0, 60).replace(/-+$/, '');
-    return (name || 'aufgabe') + (endung || '.entwurf.json');
-  }
-
-  /**
-   * JSON-Text im Stil der Dateien unter test/logik/beispiele/: Schlüssel je Zeile, aber Bausteine, Eingänge, Anforderungen
-   * je Element eine Zeile und kleine Objekte in einer Zeile.
-   */
-  function einzeilig(v) {
-    if (Array.isArray(v)) return v.length ? '[' + v.map(einzeilig).join(', ') + ']' : '[]';
-    if (v && typeof v === 'object') {
-      const k = Object.keys(v).filter((n) => v[n] !== undefined);
-      return k.length ? '{ ' + k.map((n) => JSON.stringify(n) + ': ' + einzeilig(v[n])).join(', ') + ' }' : '{}';
-    }
-    return JSON.stringify(v);
-  }
-  const ohneUnterstruktur = (v) => v === null || typeof v !== 'object' || !Object.keys(v).length;
-  function formatiereJson(wert, einzug) {
-    einzug = einzug || '';
-    const innen = einzug + '  ';
-    if (Array.isArray(wert)) {
-      if (wert.every(ohneUnterstruktur)) return einzeilig(wert);
-      return '[\n' + wert.map((x) => innen + einzeilig(x)).join(',\n') + '\n' + einzug + ']';
-    }
-    if (wert && typeof wert === 'object') {
-      const keys = Object.keys(wert).filter((k) => wert[k] !== undefined);
-      if (keys.every((k) => ohneUnterstruktur(wert[k]))) return einzeilig(wert);
-      return '{\n' + keys.map((k) => innen + JSON.stringify(k) + ': ' + formatiereJson(wert[k], innen)).join(',\n') + '\n' + einzug + '}';
-    }
-    return JSON.stringify(wert);
   }
 
   /**
@@ -2366,11 +2323,9 @@
   // ==================================================================
   // 4. Editor
   // ==================================================================
-  let instanzZaehler = 0;
-
   function starte(container, aufgabe, optionen) {
     optionen = optionen || {};
-    const kennung = ++instanzZaehler;
+    const kennung = EditorTeile.naechsteKennung();
     // Erstellmodus: `aufgabe` ist dann eine Entwurfsdatei, eine aufgabe.json oder leer; der Editor arbeitet mit dem
     // Entwurf (zwei Seiten, Ein- und Ausgänge von der Lehrkraft) und sieht als Aufgabe immer dessen aktuellen Stand.
     const erstellen = optionen.modus === 'erstellen';

@@ -1,6 +1,6 @@
 # 10 Editor-Herauslösung E0: Verdrahtung, grund.js, Browser-Checkliste
 
-Status: ready-for-agent
+Status: ready-for-human (umgesetzt; offen: Checkliste im Browser durchspielen)
 Meilenstein: 2
 Merkmale: berührt die Logikaufgabe, riskant
 

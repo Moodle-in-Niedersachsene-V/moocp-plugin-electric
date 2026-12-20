@@ -26,6 +26,7 @@ lib/features/logik/           Funktion „Logikaufgaben“
 web/logik/                    JS und CSS für Browser und Prüfkern (neben dem Programm ausgeliefert)
   kern/                       logo-sim.js, logo-pruef.js (Bewertung, Suche nach dem Einzelfehler, Auswertung), logo-teil.js (Teillösungen der Schema-Prüfung; nur für das Plugin), logo-kern.mac (Maxima-Kern, nicht im Bewertungsweg der STACK-Frage), logo-abnahme.mac (Abnahme in der STACK-Frage)
   editor/                     editor.js, editor.css, hilfe.js, erstellen.html (Erstellmodus)
+web/gemeinsam/editor/        grund.js (global `EditorTeile`: Grundhilfen und Kennungszähler der Editoren; wird vor `editor.js` geladen, die Liste der Dateien steht einmal in `lib/core/web/gemeinsame_quellen.dart`)
 skills/elektro-logikaufgabe/  Skill: Beratung, Entscheidungen der Lehrkraft und Ablauf (SKILL.md); references/ mit Format, Anforderungen, Einsatzorten
 native/                       C-Wrapper für QuickJS
 third_party/quickjs/          QuickJS-ng als Quelltext

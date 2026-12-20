@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../../core/web/gemeinsame_quellen.dart';
 import '../domain/pruefkern.dart';
 import 'web_ordner.dart';
 
@@ -12,6 +13,9 @@ class StackQuellen {
   final String logoSim;
   final String logoPruef;
   final String hilfe;
+
+  /// Die gemeinsamen Editor-Dateien ([gemeinsameEditorDateien]) und danach
+  /// `editor.js`, so wie sie hintereinander geladen werden.
   final String editor;
   final String editorCss;
 
@@ -37,9 +41,10 @@ class StackQuellen {
   /// wird der Ordner neben dem Programm gesucht ([findeWebOrdner]). Wirft
   /// [PruefkernFehler], wenn eine Datei fehlt.
   static Future<StackQuellen> ausWebOrdner([Directory? webOrdner]) async {
-    final logik = p.join((webOrdner ?? await findeWebOrdner()).path, 'logik');
-    String lies(String unter) {
-      final datei = File(p.join(logik, unter));
+    final web = (webOrdner ?? await findeWebOrdner()).path;
+    final logik = p.join(web, 'logik');
+    String liesAus(String ordner, String unter) {
+      final datei = File(p.join(ordner, unter));
       try {
         // Zeilenenden vereinheitlichen: Die Frage soll nicht davon abhängen,
         // wie Git die Dateien ausgecheckt hat.
@@ -49,11 +54,17 @@ class StackQuellen {
       }
     }
 
+    String lies(String unter) => liesAus(logik, unter);
+
+    final gemeinsam = [
+      for (final datei in gemeinsameEditorDateien) liesAus(web, datei),
+    ];
+
     return StackQuellen(
       logoSim: lies('kern/logo-sim.js'),
       logoPruef: lies('kern/logo-pruef.js'),
       hilfe: lies('editor/hilfe.js'),
-      editor: lies('editor/editor.js'),
+      editor: [...gemeinsam, lies('editor/editor.js')].join('\n'),
       editorCss: lies('editor/editor.css'),
       kernMac: lies('kern/logo-kern.mac'),
       abnahmeMac: lies('kern/logo-abnahme.mac'),
