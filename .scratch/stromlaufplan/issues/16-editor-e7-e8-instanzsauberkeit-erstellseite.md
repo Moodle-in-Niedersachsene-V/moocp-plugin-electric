@@ -1,6 +1,6 @@
 # 16 Editor-Herauslösung E7 und E8: Instanzsauberkeit, erstellseite.js
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 15
 Merkmale: berührt die Logikaufgabe, riskant

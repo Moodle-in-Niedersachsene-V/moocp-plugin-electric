@@ -55,6 +55,8 @@
  *                       lehnt das Promise ab, bleibt der Entwurf stehen und der Fehler erscheint in der Meldung
  *   beiAbbruch          nur Erstellmodus: Funktion () → Promise. Mit ihr gibt es einen Knopf „Abbrechen“ (fragt bei
  *                       Änderungen vorher nach)
+ *   warnungBeimVerlassen nur Erstellmodus: true lässt den Browser warnen, wenn die Seite mit ungespeicherten Änderungen
+ *                       verlassen wird. Die Hostseite setzt es; `editor.beende()` nimmt den Hörer wieder ab.
  *
  * Knopf „Debug-Informationen kopieren“ (rechts in der Statuszeile): im Erstellmodus sichtbar, auf Seiten
  *                       für Lernende erst nach fünfmaligem Betätigen der Statuszeile (debugKnopfSichtbar). Option
@@ -1323,7 +1325,6 @@
   /** Felder, die der Erstellmodus selbst bearbeitet; alle anderen Felder einer geladenen Aufgabe gehen unverändert durch. */
   const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'ausgangsstellung', 'musterloesung'];
   const istArt = (art) => typeof art === 'string' && Object.prototype.hasOwnProperty.call(LogoSim.ARTEN, art);
-  let nummernDaten = null;
 
   /**
    * Modell einer Seite im Erstellmodus. Alle Nummern I1–I8 und Q1–Q4 sind erlaubt; Name, Beschreibung und
@@ -1338,8 +1339,8 @@
     }
     _initNamen() { /* Namen und Schaltverhalten stehen im Entwurf: siehe `daten` unten */ }
     get daten() {
-      if (!nummernDaten) nummernDaten = new Map(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN).map((n) => [n, { id: n }]));
-      return nummernDaten;
+      if (!this._nummernDaten) this._nummernDaten = new Map(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN).map((n) => [n, { id: n }]));
+      return this._nummernDaten;
     }
     vorgabeName() { return ''; }
     bedeutung(nummer) { return this.entwurf.definition(nummer).text; }
@@ -2106,6 +2107,8 @@
   function starte(container, aufgabe, optionen) {
     optionen = optionen || {};
     const kennung = EditorTeile.naechsteKennung();
+    // Jeder Hörer an `document` oder `window` läuft über diese Liste; `beende` führt sie aus (mehrere Editoren auf einer Seite).
+    const aufraeumer = [];
     // Erstellmodus: `aufgabe` ist dann eine Entwurfsdatei, eine aufgabe.json oder leer; der Editor arbeitet mit dem
     // Entwurf (zwei Seiten, Ein- und Ausgänge von der Lehrkraft) und sieht als Aufgabe immer dessen aktuellen Stand.
     const erstellen = optionen.modus === 'erstellen';
@@ -2360,7 +2363,7 @@
     container.appendChild(wurzel);
 
     // Menü und Fenster sind gemeinsame Bausteine (gemeinsam/editor/menue.js, dialog.js); die Namen unten bleiben die der Aufrufer.
-    const menues = new Menue(wurzel, kennung, null);
+    const menues = new Menue(wurzel, kennung, aufraeumer);
     const dialoge = new Dialog(wurzel, () => menues.schliesse());
     const ablageUi = new AblageOberflaeche(wurzel, dialoge);
     const schliesseMenue = (fokus) => menues.schliesse(fokus);
@@ -3220,12 +3223,11 @@
 
     // Eine Prüfung, die erst nach dem Abbau fertig wird, zeichnet nichts mehr.
     let abgebaut = false;
-    /** Baut den Editor ab (Warnung beim Verlassen, offene Fenster); nötig, bevor ein neuer startet. */
+    /** Baut den Editor ab (alle Hörer an Dokument und Fenster, offenes Menü und Fenster); nötig, bevor ein neuer startet. */
     function beende() {
       global.clearTimeout(kiMarkenTimer);
-      if (erstellen) global.removeEventListener('beforeunload', vorVerlassen);
       abgebaut = true;
-      schliesseMenue();
+      aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
       schliesseDialog();
     }
 
@@ -3239,7 +3241,7 @@
         if (typeof optionen.beiDownload === 'function') {
           try { optionen.beiDownload({ ok: false, fehler: 'Verstoß gegen die Inhaltsrichtlinie: ' + ereignis.blockedURI }); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
         }
-      });
+      }, aufraeumer);
     }
 
     /** Speichert den Stand als Datei: HTML-Seite mit dem Editor (optionen.dateiErzeugen) oder JSON. Meldet das Ergebnis an beiDownload. */
@@ -3382,7 +3384,11 @@
       });
       if (ek.abbrechen) ek.abbrechen.addEventListener('click', brecheAb);
       if (ek.fertig) ek.fertig.addEventListener('click', speichern);
-      global.addEventListener('beforeunload', vorVerlassen);
+      // Die Hostseite entscheidet, ob der Browser beim Verlassen warnt (die Erstellseite will es, eine eingebettete Seite nicht).
+      if (optionen.warnungBeimVerlassen === true) {
+        global.addEventListener('beforeunload', vorVerlassen);
+        aufraeumer.push(() => global.removeEventListener('beforeunload', vorVerlassen));
+      }
     }
 
     // ---------------- Zoom ----------------
@@ -3415,6 +3421,7 @@
         } catch (fehler) { vollbildFehler(fehler); }
       });
       document.addEventListener('fullscreenchange', zeigeVollbildZustand);
+      aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeVollbildZustand));
     }
 
     // ---------------- Bearbeiten ----------------

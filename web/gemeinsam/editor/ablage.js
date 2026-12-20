@@ -112,8 +112,10 @@
     // Unter der Inhaltsrichtlinie von moocp (default-src 'none', kein frame-src) blockiert Firefox vermutlich die blob:-Adresse
     // des Verweises mit download (Mozilla-Fehler 1862553: im Rahmen wird sie gegen frame-src geprüft); gemessen ist das nicht.
     // Meldet der Browser kurz nach dem Herunterladen einen solchen Verstoß, ruft `beiVerstoss(ereignis)` der Editor auf, der
-    // dann einen Fehler statt „wird heruntergeladen“ zeigt. Ohne gemeldeten Verstoß ändert sich nichts.
-    beobachteVerstoss(beiVerstoss) {
+    // dann einen Fehler statt „wird heruntergeladen“ zeigt. Ohne gemeldeten Verstoß ändert sich nichts. Der Browser meldet den
+    // Verstoß an jeden Hörer der Seite; nur die Instanz, die gerade ein Herunterladen begonnen hat (`speichernSeit`), reagiert.
+    // `aufraeumer` (Liste von Funktionen, darf fehlen) bekommt die Funktion, die den Hörer abnimmt.
+    beobachteVerstoss(beiVerstoss, aufraeumer) {
       const nachVerstoss = (ereignis) => {
         if (!this.wurzel.isConnected) { document.removeEventListener('securitypolicyviolation', nachVerstoss); return; }
         if (!this.speichernSeit || Date.now() - this.speichernSeit > 5000) return;
@@ -122,6 +124,7 @@
         beiVerstoss(ereignis);
       };
       document.addEventListener('securitypolicyviolation', nachVerstoss);
+      if (aufraeumer) aufraeumer.push(() => document.removeEventListener('securitypolicyviolation', nachVerstoss));
     }
 
     /** Öffnet die Dateiauswahl `dateiWahl` (ein verstecktes Eingabefeld); geht das nicht, ruft sie `beiFehler()`. */

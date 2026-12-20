@@ -26,11 +26,11 @@
       });
     });
   } else if (szene === 'erstellen') {
-    LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
+    LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, warnungBeimVerlassen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
   } else if (szene === 'ausprobieren') {
     // Erstellmodus, Seite „Ausprobieren“: eine Lösung mit Einzelfehler, „Lösung prüfen“ zeigt den Kasten „Nur ein
     // Fehler“ und darunter die Erklärung für die Lehrkraft.
-    const editor = LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
+    const editor = LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, warnungBeimVerlassen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
     editor.lade(D.loesungen.fehler_negation_fehlt, 'probe');
     editor.einpassen();
     editor.pruefe();
