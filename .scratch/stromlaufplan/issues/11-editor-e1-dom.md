@@ -1,6 +1,6 @@
 # 11 Editor-Herauslösung E1: dom.js
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 10
 Merkmale: berührt die Logikaufgabe

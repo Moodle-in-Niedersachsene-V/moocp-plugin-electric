@@ -1,6 +1,6 @@
 # 12 Editor-Herauslösung E2: verlauf.js und seiten.js
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 11
 Merkmale: berührt die Logikaufgabe

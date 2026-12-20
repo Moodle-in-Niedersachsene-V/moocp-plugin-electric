@@ -1,6 +1,6 @@
 # 13 Editor-Herauslösung E3 und E4: debug.js und reiner Teil von ablage.js
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 12
 Merkmale: berührt die Logikaufgabe

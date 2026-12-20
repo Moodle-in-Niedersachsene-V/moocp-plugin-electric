@@ -82,7 +82,14 @@
 
   const EditorTeile = global.EditorTeile;
   if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson } = EditorTeile;
+  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug } = EditorTeile;
+  const EditorSeiten = EditorTeile.Seiten;
+  // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
+  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug) {
+    throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
+  }
+  const { h, s, fange, pfad, ohneBrowser } = dom;
+  const { letzteFehler, schwaerzeSchluessel, debugJson, versuche, debugKnopfSichtbar, DEBUG_KLICKS, DEBUG_FENSTER_MS } = debug;
 
   const LogoSim = global.LogoSim;
   if (!LogoSim) throw new Error('LogoEditor: LogoSim (kern/logo-sim.js) muss vorher geladen sein.');
@@ -97,7 +104,6 @@
   const RAND = 20;          // kleinster Abstand eines Bausteins zum Rand der Fläche
   const PIN = 10;           // Länge der Pin-Linien links und rechts am Baustein
   const NEG_R = 4;          // Radius des Negationskreises
-  const MAX_VERLAUF = 200;  // so viele Schritte merkt sich „Rückgängig“
   const PIN_TREFFER = 12;   // Trefferradius um einen Pin in Bildschirmpixeln (in jeder Zoomstufe)
   const ZOOM_MIN = 0.4;
   const ZOOM_MAX = 3;
@@ -421,8 +427,7 @@
       this.einstellungen = {};
       this.zaehler = 0;      // zuletzt vergebene Bausteinnummer B### (wird nie neu vergeben)
       this.zaehlerE = 0;     // zuletzt vergebene Nummer eines Eingangsbausteins E#
-      this.vergangenheit = [];
-      this.zukunft = [];
+      this.verlauf = new Verlauf(() => this.momentaufnahme(), (text) => this.stelleWieder(text));
       this._wege = null;     // letzte vollständige Wegfindung (Schlüssel, Wege je Leitung)
       this.routenMs = 0;     // Dauer der letzten vollständigen Wegfindung
       this._merker = new Map();
@@ -450,9 +455,7 @@
     get ausgangIds() { return AUSGANG_NUMMERN; }
 
     // ---------------- Verlauf (Rückgängig / Wiederholen) ----------------
-    // Eine Momentaufnahme ist der JSON-Text des ganzen Zustands. Für Aktionen mit
-    // vielen Zwischenschritten (Verschieben) merkt sich die Oberfläche am Anfang
-    // `merke()` und ruft am Ende `verbuche(vorher)`.
+    // Die Klasse Verlauf (gemeinsam/editor/verlauf.js) führt die Schritte; das Modell liefert und setzt die Momentaufnahme.
     momentaufnahme() {
       return JSON.stringify({ b: this.bloecke, s: this.einstellungen, z: this.zaehler, e: this.zaehlerE });
     }
@@ -460,37 +463,14 @@
       const d = JSON.parse(text);
       this.bloecke = d.b; this.einstellungen = d.s; this.zaehler = d.z; this.zaehlerE = d.e;
     }
-    merke() { return this.momentaufnahme(); }
-    /** Trägt `vorher` als Rückgängig-Schritt ein, falls sich etwas geändert hat. */
-    verbuche(vorher) {
-      if (vorher === this.momentaufnahme()) return false;
-      this.vergangenheit.push(vorher);
-      if (this.vergangenheit.length > MAX_VERLAUF) this.vergangenheit.shift();
-      this.zukunft = [];
-      return true;
-    }
-    buche(aenderung) {
-      const vorher = this.merke();
-      const ergebnis = aenderung();
-      this.verbuche(vorher);
-      return ergebnis;
-    }
-    /** Vergisst den Verlauf (nach dem Start mit der Ausgangsstellung). */
-    vergissVerlauf() { this.vergangenheit = []; this.zukunft = []; }
-    kannRueckgaengig() { return this.vergangenheit.length > 0; }
-    kannWiederholen() { return this.zukunft.length > 0; }
-    rueckgaengig() {
-      if (this.nurLesen || !this.vergangenheit.length) return false;
-      this.zukunft.push(this.momentaufnahme());
-      this.stelleWieder(this.vergangenheit.pop());
-      return true;
-    }
-    wiederholen() {
-      if (this.nurLesen || !this.zukunft.length) return false;
-      this.vergangenheit.push(this.momentaufnahme());
-      this.stelleWieder(this.zukunft.pop());
-      return true;
-    }
+    merke() { return this.verlauf.merke(); }
+    verbuche(vorher) { return this.verlauf.verbuche(vorher); }
+    buche(aenderung) { return this.verlauf.buche(aenderung); }
+    vergissVerlauf() { this.verlauf.vergiss(); }
+    kannRueckgaengig() { return this.verlauf.kannRueckgaengig(); }
+    kannWiederholen() { return this.verlauf.kannWiederholen(); }
+    rueckgaengig() { return !this.nurLesen && this.verlauf.rueckgaengig(); }
+    wiederholen() { return !this.nurLesen && this.verlauf.wiederholen(); }
 
     // ---------------- Bearbeiten ----------------
     /** Nächste freie Id: B001, B002 … für Bausteine, E1, E2 … für Eingangsbausteine. */
@@ -1281,61 +1261,16 @@
   }
 
   /**
-   * Die Seiten des Editors (reine Logik, ohne DOM): die eigene Lösung und, wenn die Aufgabe es erlaubt,
-   * die Musterlösung. Jede Seite hat ein eigenes Modell mit eigenem Rückgängig-Verlauf; die eigene
-   * Lösung beginnt mit aufgabe.ausgangsstellung. `original` ist der Aufbau, mit dem die Seite begann
-   * (ohne Positionen): Daran erkennt `veraendert`, ob jemand die Seite angefasst hat. `zuruecksetzen`
-   * stellt diesen Anfang wieder her (rückgängig-fähig). Der Editor hängt jeder Seite weitere Felder an
-   * (Zoom, Ausschnitt, Rückmeldung). Der Erstellmodus (Entwurf) benutzt dieselbe Klasse: 'eigen' ist dort
-   * die Ausgangsstellung, 'muster' die Musterlösung; über `optionen` gibt er eigene Modelle (neuesModell),
-   * Titel und Anfänge (anfaenge: {eigen, muster}) mit. Die Seite „Ausprobieren“ des Erstellmodus kommt mit
-   * `fuegeHinzu` dazu.
+   * Die Seiten des Logikeditors: die gemeinsame Klasse (gemeinsam/editor/seiten.js) mit Logikmodellen als
+   * Vorgabe und dem Schaltergedächtnis je Seite.
    */
-  class Seiten {
+  class Seiten extends EditorSeiten {
     constructor(aufgabe, mitMuster, optionen) {
       const o = optionen || {};
-      const titel = o.titel || {};
-      const anfang = o.anfaenge || { eigen: aufgabe.ausgangsstellung, muster: aufgabe.musterloesung };
-      this.aufgabe = aufgabe;
-      this._neuesModell = o.neuesModell || ((a) => new Modell(a));
-      this.liste = [this._neu('eigen', titel.eigen || 'Eigene Lösung', anfang.eigen)];
-      if (mitMuster) this.liste.push(this._neu('muster', titel.muster || 'Musterlösung', anfang.muster));
-      this.aktuell = this.liste[0];
-      if (o.nurLesen) this.sperre();
+      super(aufgabe, mitMuster, { ...o, name: 'LogoEditor', neuesModell: o.neuesModell || ((a) => new Modell(a)) });
     }
-    /** Sperrt alle Seiten gegen Änderungen (Lesemodus); Simulation und Ansicht bleiben möglich. */
-    sperre() { for (const s of this.liste) s.modell.sperre(); }
     _neu(id, titel, anfang, eigenesModell) {
-      const modell = eigenesModell || this._neuesModell(this.aufgabe);
-      // Die Aufgabe selbst bringt eine Schaltung mit, die der Editor nie halten darf: Der Fehler liegt bei ihr, nicht bei
-      // den Lernenden, und der Editor startet nicht.
-      const fehler = modell.ladeFehler(anfang || { bloecke: [] });
-      if (fehler) throw new Error(`LogoEditor: „${titel}“ wird nicht geladen: ${fehler}`);
-      modell.lade(anfang || { bloecke: [] });
-      modell.vergissVerlauf();
-      return { id, titel, modell, anfang: anfang || { bloecke: [] }, original: modell.strukturSchluessel(), schalter: [] };
-    }
-    finde(id) { return this.liste.find((s) => s.id === id) || null; }
-    /** Legt eine Seite mit der Schaltung `anfang` an (hinten); `modell` ersetzt das Modell, das neuesModell gäbe. */
-    fuegeHinzu(id, titel, anfang, modell) {
-      const s = this._neu(id, titel, anfang, modell);
-      this.liste.push(s);
-      return s;
-    }
-    wechsle(id) {
-      const s = this.finde(id);
-      if (!s) return false;
-      this.aktuell = s;
-      return true;
-    }
-    veraendert(seite) {
-      const s = seite || this.aktuell;
-      return s.modell.strukturSchluessel() !== s.original;
-    }
-    zuruecksetzen(id) {
-      const s = this.finde(id);
-      if (!s) return false;
-      return s.modell.lade(s.anfang);
+      return { ...super._neu(id, titel, anfang, eigenesModell), schalter: [] };
     }
     /**
      * Schaltergedächtnis je Seite: die Nummern (I1 …) der Schalter, die beim Beenden der Simulation auf Ein standen.
@@ -1365,13 +1300,6 @@
       const s = this.finde(id);
       if (!s) return false;
       s.schalter = [];
-      return true;
-    }
-    /** Kopiert die Schaltung der Seite `von` samt Positionen in die Seite `nach` (ein Rückgängig-Schritt auf `nach`). */
-    uebernimm(von, nach) {
-      const a = this.finde(von), b = this.finde(nach);
-      if (!a || !b || a === b) return false;
-      b.modell.lade(JSON.parse(JSON.stringify(a.modell.schaltung())));
       return true;
     }
   }
@@ -1746,37 +1674,11 @@
     };
   }
 
-  /** Der Stand als Text für die Zwischenablage; `standLesen` liest ihn wieder. */
-  function standAlsText(stand) {
-    return JSON.stringify(stand);
-  }
-
-  /**
-   * Der Stand als Skriptzeile für eine HTML-Seite: window.LOGO_STAND = Anfangsmarke JSON Endemarke;
-   * Im JSON steht „<“ als Unicode-Escape und das Kommentarende als Sternchen, Backslash, Schrägstrich (beides gültiges
-   * JSON), damit weder ein Skriptende noch ein Kommentarende im Stand die Markierungen oder die Seite stört.
-   */
-  function standAlsSkript(stand) {
-    const json = JSON.stringify(stand).replace(/</g, '\\u003c').replace(/\*\//g, '*\\/');
-    return 'window.LOGO_STAND=' + STAND_ANFANG + json + STAND_ENDE + ';';
-  }
-
-  /**
-   * Eine eigenständige HTML-Seite zum Herunterladen: der Stand (zwischen den Markierungen) und das Skript `quelle`,
-   * das den Editor startet. Sie enthält keine Web-Adresse (außer was in Titel und Stand steht) und lädt nichts nach.
-   */
-  function seiteAlsHtml(titel, quelle, stand) {
-    const text = String(titel || 'Aufgabe').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    // „<script“ wird zusammengesetzt: Der Quelltext des Editors selbst darf diese Zeichenfolge nicht enthalten (siehe stack-frage.js).
-    const skriptAuf = '<' + 'script>', skriptZu = '</' + 'script>';
-    const skript = String(quelle).split(/<\/script/i).join('<\\/script');
-    return '<!DOCTYPE html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-      + '<title>' + text + ' – Lösung</title>\n'
-      + '<style>html,body{margin:0;height:100%;background:#E9EBEE}body{padding:6px;box-sizing:border-box}#logo-editor{height:calc(100vh - 12px)}</style>\n'
-      + '</head>\n<body>\n<div id="logo-editor"></div>\n'
-      + skriptAuf + standAlsSkript(stand) + skriptZu + '\n'
-      + skriptAuf + '\n' + skript + '\n' + skriptZu + '\n</body>\n</html>\n';
-  }
+  // Die reinen Umwandlungen (Text, Skriptzeile, HTML-Seite) liegen in gemeinsam/editor/ablage.js; `standLesen` liest den Text wieder.
+  const STAND_FORM = { variable: 'LOGO_STAND', anfang: STAND_ANFANG, ende: STAND_ENDE, behaelterId: 'logo-editor' };
+  const standAlsText = ablage.standAlsText;
+  const standAlsSkript = (stand) => ablage.standAlsSkript(stand, STAND_FORM);
+  const seiteAlsHtml = (titel, quelle, stand) => ablage.seiteAlsHtml(titel, quelle, stand, STAND_FORM);
 
   /**
    * Liest einen Stand aus Text: eine heruntergeladene HTML-Seite (Stand zwischen den Markierungen), den Stand als
@@ -1876,63 +1778,8 @@
   // ==================================================================
   // 3. Figuren (SVG)
   // ==================================================================
-  // SVG-Namensraum vom Browser holen statt als Adresse hinzuschreiben: In
-  // STACK-Fragen weist moocp jede Zeichenkette mit einer Web-Adresse ab (sie könnte
-  // etwas nachladen); geladen wird hier nichts. Erst beim ersten Zeichnen
-  // bestimmt, damit das Modell ohne DOM (Tests in Node) ladbar bleibt.
-  let svgNs = null;
-  function SVG_NS() {
-    if (ohneDom) return 'svg';
-    if (!svgNs) {
-      const d = document.createElement('div');
-      d.innerHTML = '<svg></svg>';
-      svgNs = d.firstChild.namespaceURI;
-    }
-    return svgNs;
-  }
-
-  // Papierfassung (Abschnitt „Papierfassung“ unten): Die Figurfunktionen laufen auch ohne Browser (in QuickJS
-  // im Plugin). Dann bauen sie statt DOM-Elementen einen kleinen Knotenbaum, der sich als Text ausgibt.
-  let ohneDom = false;
-  const xmlText = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  class DruckKnoten {
-    constructor(name) { this.name = name; this.attribute = []; this.kinder = []; }
-    setAttribute(name, wert) {
-      const a = this.attribute.find((x) => x[0] === name);
-      if (a) a[1] = String(wert); else this.attribute.push([name, String(wert)]);
-    }
-    getAttribute(name) { const a = this.attribute.find((x) => x[0] === name); return a ? a[1] : null; }
-    append(...kinder) { for (const k of kinder) this.kinder.push(k); }
-    set textContent(text) { this.kinder = [String(text)]; }
-    alsText() {
-      const attr = this.attribute.map(([k, v]) => ` ${k}="${xmlText(v)}"`).join('');
-      if (!this.kinder.length) return `<${this.name}${attr}/>`;
-      return `<${this.name}${attr}>${this.kinder.map((k) => (typeof k === 'string' ? xmlText(k) : k.alsText())).join('')}</${this.name}>`;
-    }
-  }
-
-  function bauen(ns, name, attribute, kinder) {
-    const e = ohneDom ? new DruckKnoten(name) : ns ? document.createElementNS(ns, name) : document.createElement(name);
-    for (const k in attribute || {}) {
-      const v = attribute[k];
-      if (v === null || v === undefined || v === false) continue;
-      if (k === 'text') e.textContent = v;
-      else e.setAttribute(k, v === true ? '' : v);
-    }
-    for (const kind of kinder || []) if (kind) e.append(kind);
-    return e;
-  }
-  const h = (name, attribute, ...kinder) => bauen(null, name, attribute, kinder);
-  const s = (name, attribute, ...kinder) => bauen(SVG_NS(), name, attribute, kinder);
-
-  /** Zeiger an ein Element binden, damit Bewegung und Loslassen auch außerhalb ankommen. */
-  function fange(element, e) {
-    try { element.setPointerCapture(e.pointerId); } catch (_) { /* Zeiger nicht mehr aktiv: dann gibt es nichts zu fangen */ }
-  }
-
   /** CSS-Klasse für ein Signal: 1 rot, 0 dunkelblau, unbekannt (Bearbeitungsmodus) schwarz. */
   const sigKlasse = (w) => (w === 1 ? 'le-sig1' : w === 0 ? 'le-sig0' : '');
-  const pfad = (punkte) => punkte.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ');
 
   /**
    * Baustein ohne Position (Ursprung = linke obere Ecke). o.ein = Signalklassen je Eingangspin,
@@ -2091,7 +1938,7 @@
   // Papierfassung: SVG zum Ausdrucken (Schwarz auf Weiß, ohne Browser)
   // ------------------------------------------------------------------
   // Der Rahmen steht auf einer Seite ohne editor.css und wird als Bild eingebunden: Die Datei bringt ihre
-  // Stile mit. Den SVG-Namensraum setzt der Aufrufer (siehe SVG_NS: keine Adresse im Code des Editors).
+  // Stile mit. Den SVG-Namensraum setzt der Aufrufer (siehe SVG_NS in gemeinsam/editor/dom.js: keine Adresse im Code des Editors).
   const DRUCK_STIL = [
     'text { font-family: Arial, Helvetica, sans-serif; fill: #000; }',
     '.le-koerper { fill: #fff; stroke: #000; stroke-width: 1.5; }',
@@ -2111,18 +1958,8 @@
     '.le-pol, .le-knauf { fill: #000; }',
   ].join('\n');
 
-  /** Führt `f` mit dem Knotenbaum statt des DOM aus (die Figurfunktionen bauen dann Text). */
-  function ohneBrowser(f) {
-    ohneDom = true;
-    try { return f(); } finally { ohneDom = false; }
-  }
-
   /** Eigenständiges SVG (ohne Namensraum) auf weißer Fläche: Titel, Stil, Grundfläche, Inhalt. */
-  function druckSvg(titel, breite, hoehe, inhalt) {
-    return s('svg', { viewBox: `0 0 ${breite} ${hoehe}`, width: breite, height: hoehe, role: 'img' },
-      s('title', { text: titel }), s('style', { text: DRUCK_STIL }),
-      s('rect', { x: 0, y: 0, width: breite, height: hoehe, fill: '#fff' }), ...inhalt).alsText();
-  }
+  const druckSvg = (titel, breite, hoehe, inhalt) => dom.druckSvg(DRUCK_STIL, titel, breite, hoehe, inhalt);
 
   /** Die Bausteine der Leiste des Schülermodus in einer Zeile, darunter ihre Namen (SVG als Text, ohne Namensraum). */
   function druckBausteine() {
@@ -2232,48 +2069,6 @@
   // aus Abschnitten zusammengesetzt; die Oberfläche (starte) liefert nur die Abschnitte. Jeder Abschnitt wird einzeln
   // gesammelt, damit der Knopf gerade dann funktioniert, wenn etwas kaputt ist.
 
-  /** Zuletzt aufgetretene Fehler der Seite (window.onerror, unhandledrejection), die ältesten fallen heraus. */
-  const FEHLER_MAX = 20;
-  const letzteFehler = [];
-  function merkeFehler(art, text) {
-    letzteFehler.push({ art, text: String(text) });
-    if (letzteFehler.length > FEHLER_MAX) letzteFehler.shift();
-  }
-  if (typeof global.addEventListener === 'function') {
-    global.addEventListener('error', (ev) => {
-      merkeFehler('Fehler', `${ev.message || ev.error || 'unbekannt'}${ev.filename ? ` (${ev.filename}:${ev.lineno || '?'})` : ''}`);
-    });
-    global.addEventListener('unhandledrejection', (ev) => {
-      const grund = ev.reason;
-      merkeFehler('Abgelehntes Versprechen', grund && grund.message ? grund.message : grund);
-    });
-  }
-
-  /**
-   * Nimmt Schlüssel aus dem Text: Das Plugin trägt seinen Schlüssel im Pfad (/<Schlüssel>/logik/… und /<Schlüssel>/api/…),
-   * und Adressen können Schlüssel als Parameter tragen.
-   */
-  function schwaerzeSchluessel(text) {
-    return text
-      .replace(/\/[^\/\s"'<>?#\\]+(\/(?:logik|api)\/)/g, '/<Schlüssel>$1')
-      .replace(/([?&;](?:token|key|sesskey|schluessel|sitzung|session)=)[^&\s"'<>]+/gi, '$1<ausgelassen>');
-  }
-
-  /** JSON mit Einzug; Mengen und Tabellen werden Listen und Objekte, ein Fehler beim Umwandeln steht als Text da. */
-  function debugJson(wert) {
-    if (wert === undefined) return '(nicht vorhanden)';
-    try {
-      return JSON.stringify(wert, (k, v) => (v instanceof Set ? [...v] : v instanceof Map ? Object.fromEntries(v) : v), 2);
-    } catch (fehler) {
-      return JSON.stringify({ fehler: `Der Abschnitt ließ sich nicht in Text umwandeln: ${fehler && fehler.message ? fehler.message : fehler}` });
-    }
-  }
-
-  /** Führt `holen` aus; scheitert es, steht die Fehlermeldung an der Stelle des Werts. */
-  function versuche(holen) {
-    try { return holen(); } catch (fehler) { return { fehler: fehler && fehler.message ? fehler.message : String(fehler) }; }
-  }
-
   /**
    * Der Text der Debug-Informationen: eine Kopfzeile, dann je Abschnitt eine Überschrift und JSON. `abschnitte` ist eine
    * Liste [Name, Funktion]; scheitert eine Funktion, steht ihre Fehlermeldung im Abschnitt, und die übrigen bleiben.
@@ -2285,20 +2080,6 @@
     }
     return schwaerzeSchluessel(teile.join('\n')) + '\n';
   }
-
-  /**
-   * Ist der Knopf in dieser Ansicht zu sehen? Im Erstellmodus immer. Seiten, die auch Lernende sehen (Schülermodus,
-   * Rückblick auf einen Versuch), kann der Editor nicht von der Lehrkraft unterscheiden: Dort erscheint er erst, wenn
-   * die Statuszeile fünfmal kurz nacheinander betätigt wurde (`freigeschaltet`). Das ist kein Schutz; der Text enthält
-   * dort nur, was die Seite ohnehin zeigen darf (debugAufgabe).
-   */
-  function debugKnopfSichtbar({ erstellen, freigeschaltet }) {
-    return !!erstellen || !!freigeschaltet;
-  }
-
-  /** Wie oft und in wie vielen Millisekunden die Statuszeile betätigt werden muss, damit der Debug-Knopf erscheint. */
-  const DEBUG_KLICKS = 5;
-  const DEBUG_FENSTER_MS = 3000;
 
   /** Felder der Aufgabe, die eine Seite für Lernende ohnehin zeigt (Anforderungen: ADR 0008). */
   const DEBUG_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anforderungen', 'anzeige', 'ausgangsstellung'];
