@@ -726,6 +726,9 @@ void main() {
       final keine = await element(false, false);
       expect(keine, contains('<iframe sandbox="allow-scripts" '));
       expect(keine, isNot(contains('code_ausnahme')));
+      const ersetzen = 'Ersetze ihn immer durch genau diesen Ausschnitt';
+      expect(keine, contains(ersetzen));
+      expect(keine, contains('nie von Hand'));
 
       final nurVollbild = await element(false, true);
       expect(
@@ -736,6 +739,8 @@ void main() {
       expect(nurVollbild, contains('Vollbild'));
       expect(nurVollbild, isNot(contains('Herunterladen')));
       expect(nurVollbild, contains('jede spätere Änderung'));
+      expect(nurVollbild, contains(ersetzen));
+      expect(nurVollbild, contains('export und vollbild auf false'));
 
       final beide = await element(true, true);
       expect(

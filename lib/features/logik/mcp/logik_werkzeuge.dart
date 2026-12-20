@@ -732,6 +732,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
               'übernehmen, nichts ändern; die Papierfassung erscheint nur im '
               'Druck der Seite, den Lernende im Notfall brauchen):',
           erzeugt.ausschnitt,
+          'Der Rahmen im Text der Seite gehört zur Datei: Ersetze ihn immer '
+              'durch genau diesen Ausschnitt, auch wenn die Datei gleich heißt '
+              'und im Text schon ein Rahmen steht. Den Rahmen änderst du nie '
+              'von Hand.',
           if (ordner != null)
             'Der Ordner ist „$ordner“; mit aktivitaet_anlegen oder aendern '
                 'wandert die Datei mit.'
@@ -803,7 +807,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'rote Codewarnung von moocp und entscheidet; ihre Zustimmung gilt für '
         'diesen einen Schreibvorgang, jede spätere Änderung der Elementdatei '
         'fragt wieder. Fordere code_ausnahme nur an, wenn die Lehrkraft diese '
-        'Rechte ausdrücklich will, und nenne sie vorher im Plan.';
+        'Rechte ausdrücklich will, und nenne sie vorher im Plan. Lehnt sie ab, '
+        'erzeuge das Element neu, mit export und vollbild auf false, und ersetze '
+        'den Rahmen im Text durch den neuen Ausschnitt; stutze den Rahmen '
+        'nicht zurück.';
   }
 
   /// Die Logikaufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige

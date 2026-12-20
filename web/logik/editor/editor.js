@@ -3651,6 +3651,25 @@
       aktualisiereAnzeige();
     }
 
+    // Unter der Inhaltsrichtlinie von moocp (default-src 'none', kein frame-src) blockiert Firefox vermutlich die blob:-Adresse
+    // des Verweises mit download (Mozilla-Fehler 1862553: im Rahmen wird sie gegen frame-src geprüft); gemessen ist das nicht.
+    // Meldet der Browser kurz nach „Speichern“ einen solchen Verstoß, steht in der Statuszeile ein Fehler statt „wird
+    // heruntergeladen“. Ohne gemeldeten Verstoß ändert sich nichts.
+    let speichernSeit = 0;
+    if (mitExport) {
+      const nachVerstoss = (ereignis) => {
+        if (!wurzel.isConnected) { document.removeEventListener('securitypolicyviolation', nachVerstoss); return; }
+        if (!speichernSeit || Date.now() - speichernSeit > 5000) return;
+        if (String((ereignis && ereignis.blockedURI) || '').indexOf('blob') !== 0) return;
+        speichernSeit = 0;
+        zeigeMeldung('Speichern ist in diesem Browser hier nicht möglich.' + (mitZwischenablage ? ' Kopiere deine Lösung über die Zwischenablage.' : ''), true);
+        if (typeof optionen.beiDownload === 'function') {
+          try { optionen.beiDownload({ ok: false, fehler: 'Verstoß gegen die Inhaltsrichtlinie: ' + ereignis.blockedURI }); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
+        }
+      };
+      document.addEventListener('securitypolicyviolation', nachVerstoss);
+    }
+
     /** Speichert den Stand als Datei: HTML-Seite mit dem Editor (optionen.dateiErzeugen) oder JSON. Meldet das Ergebnis an beiDownload. */
     function ladeStandHerunter() {
       const ergebnis = { ok: false, fehler: '' };
@@ -3659,6 +3678,7 @@
         const d = typeof optionen.dateiErzeugen === 'function'
           ? optionen.dateiErzeugen(stand)
           : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(stand, null, 1) + '\n', mime: 'application/json' };
+        speichernSeit = Date.now();
         herunterladen(d.name, d.text, d.mime);
         ergebnis.ok = true;
         zeigeMeldung('„' + d.name + '“ wird heruntergeladen.', false);

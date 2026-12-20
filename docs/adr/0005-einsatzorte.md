@@ -10,7 +10,7 @@ Im Test (STACK-Frage) gibt es kein Vollbild: STACK legt den Rahmen selbst an (`s
 
 Gespeichert wird nur im Test: STACK hält den Stand im Versuch. Für dauerhaftes Üben empfiehlt der Skill einen Test mit unbegrenzten Versuchen, „Jeder Versuch baut auf dem letzten auf“ und, wenn er zählen soll, „Bester Versuch“.
 
-In einer Aufgabe gibt das Plugin den Stand nicht selbst ab: Der abgeschottete Rahmen kommt nicht an die Moodle-Sitzung, und moocp lässt keinen anderen Rahmen zu. Die Lehrkraft kann Export und Zwischenablage freigeben; die Lernenden speichern ihren Stand mit `export` als Datei auf ihrem Rechner (der Rahmen trägt dann `allow-downloads`) oder kopieren ihn und geben ihn von Hand als Datei oder Online-Text ab. Ein eigener Weg dafür wird nicht gebaut. Der Skill erklärt das bei der Beratung.
+In einer Aufgabe gibt das Plugin den Stand nicht selbst ab: Der abgeschottete Rahmen kommt nicht an die Moodle-Sitzung, und der Rahmen kommt nie an die Moodle-Sitzung (nie `allow-same-origin`; das fordert das Plugin auch mit Codeausnahme nie an). Die Lehrkraft kann Export und Zwischenablage freigeben; die Lernenden speichern ihren Stand mit `export` als Datei auf ihrem Rechner (der Rahmen trägt dann `allow-downloads`) oder kopieren ihn und geben ihn von Hand als Datei oder Online-Text ab. Ein eigener Weg dafür wird nicht gebaut. Der Skill erklärt das bei der Beratung.
 
 ## Verworfen
 

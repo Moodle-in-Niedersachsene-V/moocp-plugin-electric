@@ -188,7 +188,8 @@ void main() {
           "JSON.parse(document.getElementById('elektro-logikaufgabe').textContent)",
         ),
       );
-      // muehle-band schaltet export ein: „Speichern“ bleibt im Menü.
+      // muehle-band schaltet export ein; das Menü selbst prüft kein Test
+      // (kein DOM), geprüft ist nur der Start ohne Vollbild.
       expect(code, contains('{ fuellen: true }'));
       expect(code, isNot(contains('vollbild: true')));
     });

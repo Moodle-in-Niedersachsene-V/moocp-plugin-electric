@@ -76,7 +76,7 @@ Grenzen, die man kennen sollte:
 
 #### Was Lernende sehen dürfen: die Anzeige-Schalter
 
-Je Logikaufgabe entscheidet die Lehrkraft einzeln über diese Schalter. Sie haben keinen Vorgabewert; die KI schlägt vor (Übungen: an, Bewertungen: aus) und fragt nach. `vollbild` ist freiwillig und sonst aus.
+Je Logikaufgabe entscheidet die Lehrkraft einzeln über diese Schalter. Sie haben keinen Vorgabewert; die KI fragt nicht danach: Im Test steht alles aus, auf einer Textseite, in einem Textfeld und in einer Aufgabe nur `feedback` an; Sie ändern die Häkchen im Editor. `vollbild` ist freiwillig und sonst aus.
 
 | Schalter | Wirkung |
 |---|---|
@@ -86,7 +86,7 @@ Je Logikaufgabe entscheidet die Lehrkraft einzeln über diese Schalter. Sie habe
 | `zwischenablage` | Menü „Datei“: Stand als Text kopieren und wieder laden; unabhängig von `export` |
 | `vollbild` | Knopf „Vollbild“ in der Gruppe „Ansicht“ (nur im Moodle-Element, nicht im Test) |
 
-Im Test erreicht die Musterlösung den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, ohne ihre Texte) stehen dort immer, weil der Editor selbst bewertet; ihre Texte nur mit `feedback`. Das ist für Klausuren im Safe Exam Browser und für Übungstests gedacht ([ADR 0008](docs/adr/0008-bewertung-im-browser.md)). Im Moodle-Element sperrt der Rahmen Herunterladen und Vollbild, solange Sie sie nicht freischalten. Mit `export` bzw. `vollbild` trägt der Rahmen die Rechte `allow-downloads` bzw. `allowfullscreen`; dann schreibt moocp die Seite nur, wenn Sie in der roten Codewarnung zustimmen (beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei von Neuem). Das Herunterladen legt eine Datei auf den Rechner der Lernenden: sinnvoll, wenn sie ihren Stand sichern oder als Datei abgeben sollen. Vollbild lohnt bei großen Schaltungen und kleinen Bildschirmen. Ohne `export` bleibt im Element nur die Zwischenablage; „Öffnen …“ und „Speichern“ gehören beide zu `export` und kosten die Codewarnung. Im Test gibt es kein Vollbild: Der Rahmen stammt von STACK, und der Browser lehnt Vollbild darin ab; Herunterladen geht dort mit `export`.
+Im Test erreicht die Musterlösung den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, ohne ihre Texte) stehen dort immer, weil der Editor selbst bewertet; ihre Texte nur mit `feedback`. Das ist für Klausuren im Safe Exam Browser und für Übungstests gedacht ([ADR 0008](docs/adr/0008-bewertung-im-browser.md)). Im Moodle-Element sperrt der Rahmen Herunterladen und Vollbild, solange Sie sie nicht freischalten. Mit `export` bzw. `vollbild` trägt der Rahmen die Rechte `allow-downloads` bzw. `allowfullscreen`; dann schreibt moocp die Seite nur, wenn Sie in der roten Codewarnung zustimmen (beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei von Neuem). Das Herunterladen legt eine Datei auf den Rechner der Lernenden (ob „Speichern“ im Element klappt, hängt vom Browser ab; die Zwischenablage ist der sichere Weg): sinnvoll, wenn sie ihren Stand sichern oder als Datei abgeben sollen. Vollbild lohnt bei großen Schaltungen und kleinen Bildschirmen. Ohne `export` bleibt im Element nur die Zwischenablage; „Öffnen …“ und „Speichern“ gehören beide zu `export` und kosten die Codewarnung. Im Test gibt es kein Vollbild: Der Rahmen stammt von STACK, und der Browser lehnt Vollbild darin ab; Herunterladen geht dort mit `export`.
 
 #### Mit der KI anlegen und ändern
 
