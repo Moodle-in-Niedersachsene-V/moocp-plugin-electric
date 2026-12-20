@@ -1,6 +1,6 @@
 # 03 Beispielaufgaben als Testdaten
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Blocked by: 02
 Merkmale: parallel möglich
