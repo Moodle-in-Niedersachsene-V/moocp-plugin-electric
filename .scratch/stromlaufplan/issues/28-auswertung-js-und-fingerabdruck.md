@@ -25,3 +25,5 @@ Die Auswertungshilfen (Hash, Text, Punkte-Zeichenkette) sind gemeinsam, und der 
 - Alle neuen JS-Dateien halten Architektur, Abschnitt 7.3 ein.
 
 ## Comments
+
+- Aus der Prüfung der Beispielaufgaben am Simulationskern: (1) Die Musterlösungen enthalten Schutzorgane, die die Aufgabe nicht nennt (F1, F3, Q2 der Selbsthaltung). Sie werden mit `fremde: true` übersetzt; beim Bau des Prüfkerns festlegen, wofür `fremde: false` noch gebraucht wird, und den Schalter sonst entfernen (Architektur, Abschnitt 2.3). (2) Ein falsches Kennzeichen am Hauptsymbol kostet doppelt: Heißt die Leuchte H1 statt P1, fehlt P1 im Plan, alle Verhaltensanforderungen an P1 sind verletzt, und die Formregel Kennzeichen zieht zusätzlich ab. Das ist strenger als ein Mensch, aber folgt aus „ein Kennzeichen, ein Betriebsmittel“; der Lehrkraft bei der zweiten gemeinsamen Durchsicht zeigen, nicht im Kern abmildern.

@@ -317,6 +317,12 @@ class Lauf {
   Map<String, Object?> zeit(String name) =>
       ereignis({'art': 'zeit', 'k': _platz(name, 'an')});
 
+  /// Drücken und Loslassen eines Tasters.
+  void tippe(String name) {
+    kippe(name);
+    kippe(name);
+  }
+
   /// Ein Ereignis in der Form der Kerns.
   Map<String, Object?> ereignis(Map<String, Object?> e) {
     _uebernimm(_kern.rufe('PlanSim.schritt', [anlage, zustand, e]));
@@ -342,3 +348,16 @@ class Lauf {
     return '${teile.join(' ')} ks=${a['ks']} stabil=$stabil';
   }
 }
+
+/// Die Aufgabe eines Beispiels unter `test/stromlaufplan/beispiele/`.
+Map<String, Object?> beispielAufgabe(String beispiel) => (jsonDecode(
+  File('test/stromlaufplan/beispiele/$beispiel/aufgabe.json')
+      .readAsStringSync(),
+) as Map).cast();
+
+/// Eine Lösungsdatei (`muster`, `flattert`, …) eines Beispiels.
+Map<String, Object?> beispielLoesung(String beispiel, String name) =>
+    (jsonDecode(
+      File('test/stromlaufplan/beispiele/$beispiel/loesungen/$name.json')
+          .readAsStringSync(),
+    ) as Map).cast();
