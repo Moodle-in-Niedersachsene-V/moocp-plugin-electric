@@ -1,0 +1,106 @@
+import '../../../core/json/json_lesen.dart';
+import '../../../core/moodle/element_datei.dart';
+import '../../../core/moodle/element_rahmen.dart';
+import '../../../core/stack/stack_text.dart';
+import '../domain/stromlaufplanaufgabe.dart';
+import 'plan_druck_fassung.dart';
+import 'plan_stack_quellen.dart';
+
+export '../../../core/moodle/element_datei.dart'
+    show ElementDatei, ElementFehler;
+export '../../../core/moodle/element_regeln.dart' show elementFehler;
+
+/// Kennung des Blocks mit der Stromlaufplanaufgabe in der Element-Datei.
+const _blockId = 'elektro-stromlaufplanaufgabe';
+
+/// Kennung des Behälters, in dem der Editor steht.
+const _behaelterId = 'plan-editor';
+
+/// Start des Editors in der Element-Datei: Die Aufgabe kommt aus dem JSON-Block
+/// der Datei, damit sie nur einmal darin steht. „Öffnen …“ und „Speichern“
+/// hängen im Editor beide an `anzeige.export`: Ohne den Schalter gibt es im
+/// Element keinen Dateieintrag, nur die Zwischenablage. Mit `anzeige.export`
+/// trägt der Rahmen `allow-downloads` (nur mit Codeausnahme), und „Speichern“
+/// speichert den Stand als JSON. Die Option `vollbild` setzt nur, wer
+/// `allowfullscreen` am Rahmen hat; der Editor zeigt den Knopf ohnehin nur, wo
+/// der Browser Vollbild erlaubt.
+String _start({required bool vollbild}) =>
+    '''
+
+  var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
+  window.PlanEditor.starte(document.getElementById('$_behaelterId'), AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });''';
+
+/// Erzeugt aus einer Stromlaufplanaufgabe die Element-Datei: ein vollständiges
+/// HTML-Dokument ohne eigenen CSP-Kopf (den setzt moocp) mit dem Editor im
+/// Lösungsmodus, dem Prüfkern nur bei `anzeige.feedback` und der Aufgabe als
+/// JSON-Block (ADR 0004): vollständig mit Musterlösung, Gegenproben und allem,
+/// was die Lehrkraft entschieden hat, damit die Aufgabe am Einsatzort ohne
+/// Verlust gelesen und geändert werden kann. Lernende können den Block lesen;
+/// für Übungen ist das hingenommen. Dazu kommt die Papierfassung ([PlanDruckFassungErzeuger])
+/// für den Druck der Seite.
+class PlanElementErzeuger {
+  final PlanStackQuellen _quellen;
+
+  const PlanElementErzeuger(this._quellen);
+
+  /// Wirft [FormatFehler], wenn die Aufgabe unvollständig ist, und
+  /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse im
+  /// Aufgabentext).
+  ElementDatei erzeuge(Stromlaufplanaufgabe aufgabe) {
+    final titel = aufgabe.titel;
+    if (titel == null || titel.trim().isEmpty) {
+      throw const FormatFehler('titel fehlt.');
+    }
+    if (aufgabe.anzeige.musterloesung == true &&
+        aufgabe.musterloesung == null) {
+      throw const FormatFehler(
+        'anzeige.musterloesung ist true, aber musterloesung fehlt.',
+      );
+    }
+    final mitPruefung = aufgabe.anzeige.feedback == true;
+    // Die Prüfung braucht die gemeinsamen Kerne; die Simulation läuft auch
+    // ohne sie. Die Hilfe gibt es nur im Erstellmodus.
+    final teile = [
+      if (mitPruefung) _quellen.kernGemeinsam,
+      _quellen.sim,
+      if (mitPruefung) _quellen.pruef,
+      _quellen.editor,
+    ].map(ohneKommentare);
+    final herunterladen = aufgabe.anzeige.export == true;
+    final vollbild = aufgabe.anzeige.vollbild == true;
+    final aufgabentext = aufgabe.aufgabentext;
+    return baueElement(
+      titel: titel,
+      behaelterId: _behaelterId,
+      blockId: _blockId,
+      blockJson: aufgabe.alsJson(),
+      code:
+          "(function () {\n  'use strict';\n${[...teile, _start(vollbild: vollbild)].join('\n;\n')}\n})();",
+      css: _quellen.editorCss,
+      papier: (stamm) => PlanDruckFassungErzeuger(_quellen).erzeuge(
+        aufgabe,
+        stamm,
+        aufgabentextHtml: aufgabentext == null || aufgabentext.isEmpty
+            ? null
+            : '<p>${htmlMaskiert(aufgabentext)}</p>',
+      ),
+      herunterladen: herunterladen,
+      vollbild: vollbild,
+    );
+  }
+}
+
+/// Gewinnt die Aufgabe aus einer Element-Datei zurück, mit oder ohne den Kopf
+/// von moocp, ohne Verlust (auch Gegenproben, `anlaufschutz` und unbekannte
+/// Felder). Wirft [FormatFehler], wenn der Block fehlt oder kein gültiges JSON
+/// enthält.
+Stromlaufplanaufgabe aufgabeAusElement(String html) {
+  final inhalt = jsonBlockInhalt(html, _blockId);
+  if (inhalt == null) {
+    throw const FormatFehler(
+      'Die Datei enthält keinen Block „$_blockId“: Sie stammt nicht von '
+      'diesem Plugin.',
+    );
+  }
+  return Stromlaufplanaufgabe.ausJsonText(inhalt);
+}

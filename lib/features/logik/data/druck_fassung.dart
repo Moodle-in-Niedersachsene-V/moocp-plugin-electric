@@ -1,32 +1,12 @@
 import 'dart:convert';
 
 import '../../../core/js/js_engine.dart';
+import '../../../core/moodle/druck_fassung.dart';
 import '../domain/logikaufgabe.dart';
 import 'stack_quellen.dart';
 
-/// Die Papierfassung lässt sich nicht erzeugen, weil der Editor die Zeichnung
-/// nicht liefert.
-class DruckFassungFehler implements Exception {
-  final String meldung;
-
-  const DruckFassungFehler(this.meldung);
-
-  @override
-  String toString() => 'DruckFassungFehler: $meldung';
-}
-
-/// Die Papierfassung einer Logikaufgabe: ein HTML-Block, der nur im Druck
-/// erscheint, und die SVG-Dateien, auf die er verweist.
-class DruckFassung {
-  /// Der Block mit `ab-nur-drucken d-none d-print-block` (Druckaufbereitung
-  /// „Aufgabenblatt-Druck“, siehe docs/design.md).
-  final String html;
-
-  /// Dateiname (für `@@PLUGINFILE@@/…`) zu SVG-Text.
-  final Map<String, String> dateien;
-
-  const DruckFassung({required this.html, required this.dateien});
-}
+export '../../../core/moodle/druck_fassung.dart'
+    show DruckFassung, DruckFassungFehler;
 
 const _schaltverhalten = {
   'taster_schliesser': 'Taster Schließer',
@@ -89,8 +69,8 @@ class DruckFassungErzeuger {
     return DruckFassung(
       html: html,
       dateien: {
-        bausteinDatei: _mitNamensraum(svg.bausteine),
-        if (vorlage != null) vorlageDatei: _mitNamensraum(vorlage),
+        bausteinDatei: svgMitNamensraum(svg.bausteine),
+        if (vorlage != null) vorlageDatei: svgMitNamensraum(vorlage),
       },
     );
   }
@@ -135,8 +115,3 @@ class DruckFassungErzeuger {
     }
   }
 }
-
-/// Der Editor schreibt keine Adresse in seinen Code (moocp weist sie in
-/// Fragen ab); den SVG-Namensraum, den `<img>` braucht, setzt dieser Schritt.
-String _mitNamensraum(String svg) =>
-    svg.replaceFirst('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');

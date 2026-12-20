@@ -28,3 +28,5 @@ Die Funktion wird einmal mit erfundenen Daten im Testkurs ausprobiert, und danac
 ## Comments
 
 - Aus Ticket 36 zu prüfen: Nimmt Moodle eine Frage von etwa 930 KB an (Spaltengrenzen von Fragetext und Fragenvariablen), und wie lange lädt sie? Wenn nicht: zweite Editorfassung der allgemeinen Rückmeldung weglassen, `hilfe.js` und `aufgabenkopf.js` aus dem Block der Lernenden nehmen, oder den Code verkleinern. Startet der Editor im STACK-Block, füllt er `ans1` bis `ans3`, lädt er beim Wiederöffnen aus `ans2` und ist in der Überprüfung gesperrt?
+
+- Aus 37 und 38 zu prüfen: Element in Textseite, Textfeld und Aufgabe (Rahmen, Start, Speichern/Öffnen), Papierfassung im Druck der Seite und der Frage (Größe der Bilder, Schwarz-Weiß).

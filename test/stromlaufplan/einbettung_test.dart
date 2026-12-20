@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elektro/core/json/json_lesen.dart';
-import 'package:elektro/features/logik/data/element_regeln.dart';
 import 'package:elektro/features/logik/data/stack_bloecke.dart';
 import 'package:elektro/features/logik/data/web_ordner.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_bloecke.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_quellen.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
@@ -103,6 +103,41 @@ void main() {
         // Alles steckt in einer Funktion.
         expect(code, startsWith("(function () {\n  'use strict';"));
         expect(code, endsWith('})();'));
+      }
+    }
+  });
+
+  test('der Code der Element-Datei besteht dieselben Prüfungen', () async {
+    final quellen = await PlanStackQuellen.ausWebOrdner();
+    for (final name in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+      final j = (jsonDecode(
+        File('test/stromlaufplan/beispiele/$name/aufgabe.json')
+            .readAsStringSync(),
+      ) as Map).cast<String, Object?>();
+      for (final (feedback, vollbild) in [(true, true), (false, false)]) {
+        final aufgabe = Stromlaufplanaufgabe.ausJson(
+          JsonObjekt.von({
+            ...j,
+            'anzeige': {
+              'feedback': feedback,
+              'musterloesung': feedback,
+              'export': false,
+              'vollbild': vollbild,
+            },
+          }, 'Aufgabe'),
+        );
+        final datei = PlanElementErzeuger(quellen).erzeuge(aufgabe);
+        final code = RegExp(r'<script>\n([\s\S]*?)\n</script>')
+            .allMatches(datei.html)
+            .last[1]!;
+        final grund = '$name, feedback=$feedback';
+        expect(() => pruefeCode(code, grund), returnsNormally, reason: grund);
+        expect(elementFehler(datei.html), isEmpty, reason: grund);
+        expect(
+          RegExp(r'\b(import|fetch)\b').hasMatch(code),
+          isFalse,
+          reason: grund,
+        );
       }
     }
   });

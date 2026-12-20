@@ -4,6 +4,8 @@
  * beschriftung.js): berechnet (`automatisch`, nichts gespeichert) oder gespeichert (`von_hand`, im Modell). Wird von
  * editor/editor.js geladen und mit dem Kontext des Editors gebaut (siehe dort); läuft nur im Browser.
  *
+ *   PlanStrompfadstreifen.nummern(masse, stufe, bauteile, strompfade, ohneIndex)   die Nummern als Knoten { teile, marken }, auch
+ *                                  ohne Browser (Papierfassung)
  *   PlanStrompfadstreifen.baue(k)   gibt zurück:
  *     zeichne()          zeichnet die Nummern in k.strompfadEbene
  *     positioniere()     rückt ein offenes Eingabefeld an seine Stelle (nach Zoom und Neuzeichnen)
@@ -23,8 +25,35 @@
   const { h, s } = EditorTeile.dom;
   const { textBreite } = EditorTeile;
 
+  /**
+   * Die Nummern im Streifen als Knoten: berechnet je Zweig des Plans (Stufe `automatisch`) oder die gespeicherten (`von_hand`);
+   * die Nummer mit dem Index `ohneIndex` bleibt weg (sie steht gerade im Eingabefeld). `marken` sind die Plätze der
+   * gespeicherten Nummern { index, x1, y1, x2, y2 } für die Treffer unter dem Zeiger.
+   */
+  function nummern(masse, stufe, bauteile, strompfade, ohneIndex) {
+    const { STROMPFAD_Y, SCHRIFT_STROMPFAD } = masse;
+    const teile = [];
+    const marken = [];
+    const zeige = (x, text, klasse) => {
+      teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
+      const halbe = textBreite(text, SCHRIFT_STROMPFAD, true) / 2;
+      return { x1: x - halbe, x2: x + halbe, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
+    };
+    if (stufe === 'automatisch') {
+      PlanSim.zweige({ bauteile: bauteile, leitungen: [] }).forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
+    } else {
+      strompfade.forEach((n, i) => {
+        if (i === ohneIndex) return;
+        const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
+        m.index = i;
+        marken.push(m);
+      });
+    }
+    return { teile, marken };
+  }
+
   function baue(k) {
-    const { RASTER, STREIFEN, LINKS, STROMPFAD_Y, ZWEIG_SPIELRAUM, SCHRIFT_STROMPFAD } = k.masse;
+    const { RASTER, STREIFEN, LINKS, STROMPFAD_Y, ZWEIG_SPIELRAUM } = k.masse;
     // Die von Hand gesetzten Nummern der letzten Zeichnung: { index, x1, y1, x2, y2 }.
     let marken = [];
     // Das offene Eingabefeld { index, x, eingabe, positioniere } oder null.
@@ -44,25 +73,11 @@
 
     /** Die Nummern im Streifen: berechnet (automatisch) oder gespeichert (von Hand), nichts anderes. */
     function zeichne() {
-      const teile = [];
-      marken = [];
-      const zeige = (x, text, klasse) => {
-        teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
-        const halbe = textBreite(text, SCHRIFT_STROMPFAD, true) / 2;
-        return { x1: x - halbe, x2: x + halbe, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
-      };
-      if (k.stufen().strompfade === 'automatisch') {
-        zweige().forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
-      } else {
-        k.modell.strompfade.forEach((n, i) => {
-          if (feld && feld.index === i) return;
-          const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
-          m.index = i;
-          marken.push(m);
-        });
-        if (!k.modell.strompfade.length && !k.lesen && zweige().length) {
-          teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
-        }
+      const r = nummern(k.masse, k.stufen().strompfade, k.modell.bauteile, k.modell.strompfade, feld ? feld.index : -2);
+      marken = r.marken;
+      const teile = r.teile;
+      if (k.stufen().strompfade !== 'automatisch' && !k.modell.strompfade.length && !k.lesen && zweige().length) {
+        teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
       }
       k.strompfadEbene.replaceChildren(...teile);
     }
@@ -141,5 +156,5 @@
     return { zeichne, positioniere, strompfadBei, bearbeiteBei, schliesse };
   }
 
-  global.PlanStrompfadstreifen = { baue };
+  global.PlanStrompfadstreifen = { baue, nummern };
 })(typeof window !== 'undefined' ? window : globalThis);

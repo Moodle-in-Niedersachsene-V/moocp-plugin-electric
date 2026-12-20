@@ -14,6 +14,7 @@ import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/stack/stack_text.dart';
 import 'package:elektro/features/stromlaufplan/data/js_plan_pruefkern.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_druck_fassung.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_quellen.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_frage.dart';
 import 'package:elektro/features/stromlaufplan/domain/plan_abnahme.dart';
@@ -216,9 +217,42 @@ void main() {
           'input-ref-ans3="ans3Ref" width="100%" height="760px"]]',
         ),
       );
-      expect(frage.fragetext, endsWith('[[/jsxgraph]]'));
+      expect(frage.fragetext, endsWith('[[/jsxgraph]]</div>'));
       expect(frage.allgemeinesFeedback, contains('<h4>Musterlösung</h4>'));
     });
+
+    test(
+      'Papierfassung zwischen Aufgabentext und Editor, Bilder als Dateien',
+      () {
+        final papier = PlanDruckFassungErzeuger(quellen).erzeuge(
+          _aufgabe('selbsthaltung'),
+          'motorsteuerung-mit-selbsthaltung',
+        );
+        final f = erzeuger.erzeuge(_aufgabe('selbsthaltung'));
+        expect(f.dateien, papier.dateien);
+        expect(
+          f.dateien.keys,
+          contains('motorsteuerung-mit-selbsthaltung-bauteile.svg'),
+        );
+        final t = f.fragetext;
+        expect(
+          t,
+          contains(
+            '\n${papier.html}\n<div class="ab-nicht-drucken">[[jsxgraph ',
+          ),
+        );
+        expect(t.indexOf('<p>'), lessThan(t.indexOf(papier.html)));
+        expect(t.indexOf(papier.html), lessThan(t.indexOf('[[jsxgraph')));
+        expect(f.allgemeinesFeedback, isNot(contains('ab-nur-drucken')));
+        final xml = f.alsXml(_version);
+        expect(
+          xml,
+          contains(
+            '<file name="motorsteuerung-mit-selbsthaltung-bauteile.svg" path="/" encoding="base64">',
+          ),
+        );
+      },
+    );
 
     test('der Start gehört dem Plan-Editor und lebt nur in STACK', () {
       final t = frage.fragetext;

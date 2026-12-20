@@ -1,6 +1,6 @@
 # 38 Papierfassung
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 33, 35, 37
 Merkmale: parallel möglich
@@ -22,3 +22,5 @@ Eine Aufgabe lässt sich als Papierfassung ausgeben: Bauteilbogen und Vorlage mi
 - Alle neuen JS-Dateien halten Architektur, Abschnitt 7.3 ein.
 
 ## Comments
+
+- Stand: Bauteilbogen und Vorlage als SVG aus dem Zeichencode des Editors (`PlanEditor.druckBauteile`, `druckVorlage`), Betriebsmitteltabelle, Lösungsplatz; nie etwas von der Musterlösung. Die Papierfassung steht im Element und wie bei der Logikfrage im Fragetext der STACK-Frage. Der Bauteilbogen zeigt alle Bauteile der Palette, nicht nur die der Aufgabe. Nicht geprüft: echter Druck.

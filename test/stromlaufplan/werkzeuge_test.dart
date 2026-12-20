@@ -11,6 +11,7 @@ import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/core/web/browser_oeffner.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_ablage.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
@@ -228,6 +229,7 @@ void main() {
       'elektro_stromlaufplan_pruefen',
       'elektro_stromlaufplan_bewerten',
       'elektro_stromlaufplan_frage',
+      'elektro_stromlaufplan_element',
     ]);
     for (final w in werkzeuge.alle) {
       expect(w.beschreibung.length, greaterThan(200), reason: w.name);
@@ -758,5 +760,180 @@ void main() {
       expect(a.text, contains('anzeige.vollbild wirkt nur im Element'));
       expect((await mit(false)).text, isNot(contains('Vollbild')));
     });
+  });
+
+  group('elektro_stromlaufplan_element', () {
+    Future<Antwort> element(Map<String, Object?> argumente) =>
+        rufe(werkzeuge.element, argumente, true);
+
+    Map<String, Object?> mitAnzeige(Map<String, Object?> j, bool export) => {
+      ...j,
+      'anzeige': {
+        'feedback': true,
+        'musterloesung': false,
+        'export': export,
+        'zwischenablage': true,
+      },
+    };
+
+    /// Die Dateien in `dateien/` eines Ordners.
+    List<String> dateien(String ordner) => [
+      for (final f in Directory(p.join(ordner, 'dateien')).listSync())
+        p.basename(f.path),
+    ]..sort();
+
+    String eigener() =>
+        Directory(p.join(arbeit, 'plugin-elektro')).resolveSymbolicLinksSync();
+
+    test('die Dateien liegen im Ordner des Plugins, der Ausschnitt ist da', () async {
+      final a = await element({'aufgabe': _aufgabe('selbsthaltung')});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(dateien(eigener()), [
+        'motorsteuerung-mit-selbsthaltung-bauteile.svg',
+        'motorsteuerung-mit-selbsthaltung-vorlage.svg',
+        'motorsteuerung-mit-selbsthaltung.html',
+      ]);
+      // Relativ zum Arbeitsordner: ein absoluter Pfad trüge den Benutzernamen.
+      expect(a.text, contains('insgesamt 3 Dateien'));
+      expect(
+        a.text,
+        contains(
+          p.join(
+            'plugin-elektro',
+            'dateien',
+            'motorsteuerung-mit-selbsthaltung.html',
+          ),
+        ),
+      );
+      expect(
+        a.text,
+        isNot(contains(Directory(arbeit).resolveSymbolicLinksSync())),
+      );
+      expect(a.text, contains('<iframe sandbox="allow-scripts" '));
+      expect(a.text, contains('ab-nur-drucken'));
+      expect(a.text, contains('Die Datei liegt im eigenen Ordner des Plugins'));
+      expect(
+        a.text,
+        contains(
+          'Lernende können die Datei lesen, auch Musterlösung, Anforderungen '
+          'und Gegenproben.',
+        ),
+      );
+      expect(a.text, isNot(contains('code_ausnahme')));
+      // Die Datei trägt die vollständige Aufgabe.
+      final html = File(
+        p.join(eigener(), 'dateien', 'motorsteuerung-mit-selbsthaltung.html'),
+      ).readAsStringSync();
+      expect(aufgabeAusElement(html).titel, 'Motorsteuerung mit Selbsthaltung');
+      expect(html, contains('"gegenproben"'));
+    });
+
+    test(
+      'mit ordner: in dateien/ dieses Ordners, eine Datei wird ersetzt',
+      () async {
+        final ziel = Directory(p.join(arbeit, 'kurs', 'seite'))
+          ..createSync(recursive: true);
+        File(
+            p.join(
+              ziel.path,
+              'dateien',
+              'motorsteuerung-mit-selbsthaltung.html',
+            ),
+          )
+          ..createSync(recursive: true)
+          ..writeAsStringSync('alt');
+        final a = await element({
+          'aufgabe': _aufgabe('selbsthaltung'),
+          'ordner': p.join('kurs', 'seite'),
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('Der Ordner ist „${p.join('kurs', 'seite')}“'));
+        expect(dateien(ziel.path), hasLength(3));
+        expect(
+          File(
+            p.join(
+              ziel.path,
+              'dateien',
+              'motorsteuerung-mit-selbsthaltung.html',
+            ),
+          ).readAsStringSync(),
+          startsWith('<!DOCTYPE html>'),
+        );
+        expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+      },
+    );
+
+    test(
+      'ein Ordner außerhalb wird abgewiesen, nichts wird geschrieben',
+      () async {
+        final fremd = Directory(p.join(temp.path, 'fremd'))..createSync();
+        final a = await element({
+          'aufgabe': _aufgabe('selbsthaltung'),
+          'ordner': fremd.path,
+        });
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('außerhalb'));
+        expect(fremd.listSync(), isEmpty);
+        expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+      },
+    );
+
+    test('export und vollbild: der Hinweis auf die Codeausnahme', () async {
+      final a = await element({
+        'aufgabe': {
+          ...mitAnzeige(_aufgabe('selbsthaltung'), true),
+          'anzeige': {
+            'feedback': true,
+            'musterloesung': false,
+            'export': true,
+            'zwischenablage': true,
+            'vollbild': true,
+          },
+        },
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('allow-downloads'));
+      expect(a.text, contains('allowfullscreen'));
+      expect(a.text, contains('code_ausnahme'));
+    });
+
+    test('ohne aufgabe: die fertige Aufgabe aus dem Editor', () async {
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite.beendet.future;
+      final a = await element({});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Motorsteuerung mit Selbsthaltung'));
+      expect(dateien(eigener()), hasLength(3));
+    });
+
+    test('ohne aufgabe und ohne Editor sagt es, was zu tun ist', () async {
+      final a = await element({});
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('Gib stattdessen „aufgabe“ an.'));
+    });
+
+    test('ohne Zugang zum Arbeitsordner wird nichts geschrieben', () async {
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': _aufgabe('selbsthaltung'),
+      });
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('Zugang'));
+    });
+
+    test(
+      'eine Aufgabe, die kein Element ergibt, wird mit Grund gemeldet',
+      () async {
+        final verboten = _aufgabe('selbsthaltung')
+          ..['aufgabentext'] = 'siehe "http://beispiel.de/x"';
+        final a = await element({'aufgabe': verboten});
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('Das Element lässt sich nicht erzeugen'));
+        final ohneTitel = _aufgabe('selbsthaltung')..remove('titel');
+        final b = await element({'aufgabe': ohneTitel});
+        expect(b.fehler, isTrue);
+        expect(b.text, contains('titel fehlt'));
+        expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+      },
+    );
   });
 }

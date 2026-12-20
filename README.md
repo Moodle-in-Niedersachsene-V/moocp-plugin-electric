@@ -172,6 +172,12 @@ Hat die KI die Anforderungen ergänzt, geben „Lösung prüfen“ auf den Seite
 
 `elektro_stromlaufplan_frage` erzeugt aus der Aufgabe eine STACK-Frage mit Bewertung, wie bei der Logikaufgabe: Die Lernenden zeichnen im Editor in der Frage, die Punkte rechnet ihr Browser aus, Moodle nimmt sie nur ab, wenn die Auswertung zur Schaltung gehört. Die KI braucht dafür eine Vorlage (eine Frage, die `stack_xml` gebaut hat, im Arbeitsordner des Plugins) und legt die Datei dort ab; den Import in Moodle macht sie mit den Werkzeugen von moocp. Im Quelltext der Seite sehen Lernende nur, was die Anzeige-Schalter freigeben; Gegenproben nie. Die Musterlösung steht im allgemeinen Feedback der Frage, das Moodle nach den Überprüfungsoptionen des Tests zeigt. Die Frage ist groß (rund 0,9 MB XML, weil der ganze Editor darin steckt).
 
+#### Als Übung auf einer Seite und auf Papier
+
+`elektro_stromlaufplan_element` erzeugt aus der Aufgabe ein Element für eine Textseite, ein Textfeld oder eine Aufgabe, ohne Bewertung durch Moodle: Lernende zeichnen, simulieren und prüfen im Editor selbst, nichts wird gespeichert. Die KI legt die Dateien in `dateien/` des Ordners ab, den die Lehrkraft nennt, und setzt den Ausschnitt mit den Werkzeugen von moocp in die Seite. Mit `export` und `vollbild` braucht moocp die Codeausnahme, die Antwort des Werkzeugs sagt es. Die Datei trägt die vollständige Aufgabe, damit sie an ihrem Einsatzort gelesen und geändert werden kann. Lernende können sie lesen, auch Musterlösung und Gegenproben; für Übungen ist das hingenommen, für eine Bewertung nimmt die Lehrkraft die Testfrage.
+
+Element und Testfrage tragen eine Papierfassung. Wer die Moodle-Seite oder die Testvorschau mit Strg+P oder dem Druck-Icon druckt, bekommt statt des Editors den Aufgabentext, einen Bogen mit allen Bauteilen, eine Tabelle der Betriebsmittel, die Vorgabe (falls die Aufgabe eine hat) und Karofelder zum Zeichnen. Die Zeichnungen sind schwarz auf weiß und passen auf eine Seite, auch bei breiten Plänen.
+
 #### Was Lernende tun
 
 - **Bauen:** Bauteile aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; R dreht, Entf löscht, Strg+Z nimmt zurück. Leitungen von Anschluss zu Anschluss ziehen. Doppelklick auf ein Bauteil öffnet Kennzeichen, Text und Anschlussbezeichnungen.

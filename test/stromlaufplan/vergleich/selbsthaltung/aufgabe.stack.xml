@@ -3,7 +3,30 @@
   <question type="stack">
     <name><text>Motorsteuerung mit Selbsthaltung</text></name>
     <questiontext format="html"><text><![CDATA[<p>Der Drehstrommotor M1 wird über das Schütz Q1 ein- und ausgeschaltet. Mit dem Taster S1 wird eingeschaltet, mit dem Taster S0 ausgeschaltet; das Schütz hält sich nach dem Loslassen von S1 selbst. Die Meldeleuchte P1 leuchtet, solange Q1 angezogen ist. Das Motorschutzrelais F2 schaltet bei Überlast die Steuerung ab, der Motorschutzschalter Q2 schützt den Hauptstromkreis. Zeichnen Sie den Stromlaufplan von Hauptstromkreis und Steuerstromkreis und beschriften Sie alle Bauteile und Anschlüsse nach Norm.</p>
-[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" width="100%" height="760px"]]
+<div class="ab-nur-drucken d-none d-print-block">
+<p><strong>Bauteile</strong></p>
+<p><img src="@@PLUGINFILE@@/motorsteuerung-mit-selbsthaltung-bauteile.svg" alt="Die Bauteile zum Zeichnen mit ihren Namen: Schienen, Schutzorgane, Kontakte, Taster und Schalter, Sensoren, Spulen, Verbraucher und freier Text." class="img-fluid" style="max-height: 23cm; width: auto;"></p>
+<table class="table table-sm">
+<thead><tr><th>Kennzeichen</th><th>Bedeutung</th></tr></thead>
+<tbody>
+<tr><td>S0</td><td>Aus</td></tr>
+<tr><td>S1</td><td>Ein</td></tr>
+<tr><td>F2</td><td>Motorschutzrelais</td></tr>
+<tr><td>Q1</td><td>Motorschütz</td></tr>
+<tr><td>P1</td><td>Betriebsmeldung</td></tr>
+<tr><td>M1</td><td>Motor</td></tr>
+</tbody>
+</table>
+<p><strong>Vorgabe</strong></p>
+<p><img src="@@PLUGINFILE@@/motorsteuerung-mit-selbsthaltung-vorlage.svg" alt="Der vorgegebene Stromlaufplan, in dem die Lösung weitergezeichnet wird." class="img-fluid" style="max-height: 23cm; width: auto;"></p>
+<div class="ab-loesungsplatz-2"></div>
+<div class="ab-loesungsplatz-2"></div>
+<div class="ab-loesungsplatz-2"></div>
+<div class="ab-loesungsplatz-2"></div>
+<div class="ab-loesungsplatz-2"></div>
+<div class="ab-loesungsplatz-2"></div>
+</div>
+<div class="ab-nicht-drucken">[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" width="100%" height="760px"]]
 (function () {
   'use strict';
 (function (wurzel, fabrik) {
@@ -5611,6 +5634,13 @@
     '.sp-text { font-family: Arial, Helvetica, sans-serif; fill: #000; stroke: none; }',
     '.sp-fett { font-weight: 700; }',
     '.sp-platzhalter { fill: #999; }',
+    '.sp-leitung { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
+    '.sp-punkt { fill: #000; }',
+    '.sp-bmk, .sp-anschlusstext, .sp-freitext, .sp-strompfad { font-family: Arial, Helvetica, sans-serif; fill: #000; }',
+    '.sp-bmk, .sp-strompfad { font-weight: 700; }',
+    '.sp-bmk { font-size: 12px; }',
+    '.sp-anschlusstext, .sp-freitext { font-size: 10px; }',
+    '.sp-strompfad { font-size: 14px; }',
   ].join('\n');
   global.PlanSymbole = { SYMBOLE, zeichne, palette, paletteMass, begrenzung, DRUCK_STIL };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -8198,8 +8228,29 @@
   }
   const { h, s } = EditorTeile.dom;
   const { textBreite } = EditorTeile;
+  function nummern(masse, stufe, bauteile, strompfade, ohneIndex) {
+    const { STROMPFAD_Y, SCHRIFT_STROMPFAD } = masse;
+    const teile = [];
+    const marken = [];
+    const zeige = (x, text, klasse) => {
+      teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
+      const halbe = textBreite(text, SCHRIFT_STROMPFAD, true) / 2;
+      return { x1: x - halbe, x2: x + halbe, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
+    };
+    if (stufe === 'automatisch') {
+      PlanSim.zweige({ bauteile: bauteile, leitungen: [] }).forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
+    } else {
+      strompfade.forEach((n, i) => {
+        if (i === ohneIndex) return;
+        const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
+        m.index = i;
+        marken.push(m);
+      });
+    }
+    return { teile, marken };
+  }
   function baue(k) {
-    const { RASTER, STREIFEN, LINKS, STROMPFAD_Y, ZWEIG_SPIELRAUM, SCHRIFT_STROMPFAD } = k.masse;
+    const { RASTER, STREIFEN, LINKS, STROMPFAD_Y, ZWEIG_SPIELRAUM } = k.masse;
     let marken = [];
     let feld = null;
     const zweige = () => PlanSim.zweige({ bauteile: k.modell.bauteile, leitungen: [] });
@@ -8212,25 +8263,11 @@
       return null;
     }
     function zeichne() {
-      const teile = [];
-      marken = [];
-      const zeige = (x, text, klasse) => {
-        teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
-        const halbe = textBreite(text, SCHRIFT_STROMPFAD, true) / 2;
-        return { x1: x - halbe, x2: x + halbe, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
-      };
-      if (k.stufen().strompfade === 'automatisch') {
-        zweige().forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
-      } else {
-        k.modell.strompfade.forEach((n, i) => {
-          if (feld && feld.index === i) return;
-          const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
-          m.index = i;
-          marken.push(m);
-        });
-        if (!k.modell.strompfade.length && !k.lesen && zweige().length) {
-          teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
-        }
+      const r = nummern(k.masse, k.stufen().strompfade, k.modell.bauteile, k.modell.strompfade, feld ? feld.index : -2);
+      marken = r.marken;
+      const teile = r.teile;
+      if (k.stufen().strompfade !== 'automatisch' && !k.modell.strompfade.length && !k.lesen && zweige().length) {
+        teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
       }
       k.strompfadEbene.replaceChildren(...teile);
     }
@@ -8301,7 +8338,7 @@
     k.aufraeumer.push(() => schliesse(false));
     return { zeichne, positioniere, strompfadBei, bearbeiteBei, schliesse };
   }
-  global.PlanStrompfadstreifen = { baue };
+  global.PlanStrompfadstreifen = { baue, nummern };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -9354,34 +9391,34 @@
   }
   const leitungsPfad = (punkte) => pfad(punkte.map((q) => ({ x: q[0], y: q[1] })));
   const markenKnoten = (m) => m.zeilen.map((zeile, i) => s('text', { class: m.klasse, x: m.x, y: m.y + i * m.abstand, 'text-anchor': m.anker, text: zeile }));
-  function zeichneLeitungen(k, sim, gewaehlt) {
+  function leitungsKnoten(modell, sim, gewaehlt) {
     const leitungen = [];
-    k.modell.leitungen.forEach((l) => {
+    modell.leitungen.forEach((l) => {
       if (!Array.isArray(l.punkte) || l.punkte.length < 2) return;
       const art = sim ? sim.leitung(l.id) : null;
       const klasse = 'sp-leitung' + (gewaehlt.has(l.id) ? ' sp-gewaehlt' : '') + (art && art.klasse ? ' ' + art.klasse : '');
       leitungen.push(s('path', { class: klasse, d: leitungsPfad(l.punkte), 'data-id': l.id }, art ? s('title', { text: 'Leitung: ' + art.text }) : null));
     });
-    k.leitungsEbene.replaceChildren(...leitungen);
+    return leitungen;
   }
-  function zeichneVerbindungspunkte(k) {
+  function verbindungspunktKnoten(modell) {
     const anschluesse = [];
     const schienen = [];
-    k.modell.bauteile.forEach((b) => {
+    modell.bauteile.forEach((b) => {
       if (b.typ === 'schiene') schienen.push(Bib.schienenLinie(b));
       else if (Bib.eintrag(b.typ) && Bib.eintrag(b.typ).anschluesse.length) Bib.anschlussLagen(b).forEach((a) => anschluesse.push([a.x, a.y]));
     });
-    const punkte = Leitungen.verzweigungspunkte(k.modell.leitungen.filter((l) => Array.isArray(l.punkte)), anschluesse, schienen);
-    k.punktEbene.replaceChildren(...punkte.map((q) => s('circle', { class: 'sp-punkt', cx: q[0], cy: q[1], r: 3 })));
+    const punkte = Leitungen.verzweigungspunkte(modell.leitungen.filter((l) => Array.isArray(l.punkte)), anschluesse, schienen);
+    return punkte.map((q) => s('circle', { class: 'sp-punkt', cx: q[0], cy: q[1], r: 3 }));
   }
-  function zeichneBauteile(k, sim, gewaehlt) {
+  function bauteilKnoten(modell, sim, gewaehlt) {
     const koerper = [];
     const texte = [];
-    k.markenListe = [];
-    const ausdehnung = k.modell.ausdehnung();
+    const marken = [];
+    const ausdehnung = modell.ausdehnung();
     let breit = ausdehnung ? ausdehnung.x2 : 0;
     let hoch = ausdehnung ? ausdehnung.y2 : 0;
-    k.modell.bauteile.forEach((b) => {
+    modell.bauteile.forEach((b) => {
       const g = Symbole.zeichne(b, sim ? sim.zustand(b) : {});
       const kb = Symbole.begrenzung(b);
       if (sim) sim.markiere(g, b);
@@ -9392,16 +9429,28 @@
       koerper.push(g);
       Beschriftung.marken(b, kb, textBreite).forEach((m) => {
         m.id = b.id;
-        k.markenListe.push(m);
+        marken.push(m);
         markenKnoten(m).forEach((n) => texte.push(n));
         breit = Math.max(breit, m.x2);
         hoch = Math.max(hoch, m.y2);
       });
     });
+    return { koerper, texte, marken, breit, hoch };
+  }
+  function zeichneLeitungen(k, sim, gewaehlt) {
+    k.leitungsEbene.replaceChildren(...leitungsKnoten(k.modell, sim, gewaehlt));
+  }
+  function zeichneVerbindungspunkte(k) {
+    k.punktEbene.replaceChildren(...verbindungspunktKnoten(k.modell));
+  }
+  function zeichneBauteile(k, sim, gewaehlt) {
+    const teile = bauteilKnoten(k.modell, sim, gewaehlt);
+    const texte = teile.texte;
+    k.markenListe = teile.marken;
     if (sim) sim.texte().forEach((n) => texte.push(n));
-    k.bauteilEbene.replaceChildren(...koerper);
+    k.bauteilEbene.replaceChildren(...teile.koerper);
     k.textEbene.replaceChildren(...texte);
-    return { breit, hoch };
+    return { breit: teile.breit, hoch: teile.hoch };
   }
   function passeGroesseAn(k, inhalt) {
     const { LINKS, STREIFEN, RAND, RASTER } = k.masse;
@@ -10033,8 +10082,91 @@
     }
     return k.editor;
   }
+  const DRUCK_RAND = 12;
+  const DRUCK_SPALTEN = 5;
+  const DRUCK_ZELLE = 150;
+  const DRUCK_SCHRIFT = 11;
+  const DRUCK_ZEILE = 13;
+  const druckSvg = (titel, breite, hoehe, inhalt) => dom.druckSvg(Symbole.DRUCK_STIL, titel, breite, hoehe, inhalt);
+  function zeilenFuer(name) {
+    const breite = Math.floor((DRUCK_ZELLE - 8) / (DRUCK_SCHRIFT * 0.58));
+    const zeilen = [];
+    let zeile = '';
+    name.split(' ').forEach((wort) => {
+      if (zeile !== '' && (zeile + ' ' + wort).length > breite) {
+        zeilen.push(zeile);
+        zeile = wort;
+      } else {
+        zeile = zeile === '' ? wort : zeile + ' ' + wort;
+      }
+    });
+    if (zeile !== '') zeilen.push(zeile);
+    return zeilen;
+  }
+  function druckBauteile() {
+    return dom.ohneBrowser(() => {
+      const inhalt = [];
+      let y = DRUCK_RAND;
+      Bib.gruppen().forEach((gruppe) => {
+        const typen = Bib.typenDerGruppe(gruppe);
+        if (!typen.length) return;
+        inhalt.push(s('text', { class: 'sp-text sp-fett', x: DRUCK_RAND, y: y + 12, 'font-size': 14, text: gruppe }));
+        y += 20;
+        for (let i = 0; i < typen.length; i += DRUCK_SPALTEN) {
+          const reihe = typen.slice(i, i + DRUCK_SPALTEN);
+          const hoehe = Math.max(...reihe.map((e) => Symbole.paletteMass(e.typ).hoehe));
+          const zeilen = Math.max(...reihe.map((e) => zeilenFuer(e.name).length));
+          reihe.forEach((e, j) => {
+            const mass = Symbole.paletteMass(e.typ);
+            const x = DRUCK_RAND + j * DRUCK_ZELLE;
+            inhalt.push(s('g', { transform: 'translate(' + (x + (DRUCK_ZELLE - mass.breite) / 2) + ' ' + (y + (hoehe - mass.hoehe)) + ')' }, Symbole.palette(e.typ)));
+            zeilenFuer(e.name).forEach((z, n) => {
+              inhalt.push(s('text', { class: 'sp-text', x: x + DRUCK_ZELLE / 2, y: y + hoehe + 12 + n * DRUCK_ZEILE, 'text-anchor': 'middle', 'font-size': DRUCK_SCHRIFT, text: z }));
+            });
+          });
+          y += hoehe + 12 + zeilen * DRUCK_ZEILE + 6;
+        }
+        y += 4;
+      });
+      return druckSvg('Bauteile zum Zeichnen von Hand', DRUCK_RAND * 2 + DRUCK_SPALTEN * DRUCK_ZELLE, y + DRUCK_RAND - 6, inhalt);
+    });
+  }
+  function druckVorlage(aufgabe) {
+    const stand = aufgabe && aufgabe.ausgangsstellung;
+    if (!stand || !(stand.bauteile || []).length) return null;
+    return dom.ohneBrowser(() => {
+      const modell = new global.PlanModell(aufgabe);
+      if (!modell.lade(stand) || !modell.bauteile.length) return null;
+      const keine = new Set();
+      const teile = bauteilKnoten(modell, null, keine);
+      const stufen = Beschriftung.stufen(aufgabe.beschriftung, false);
+      const nummernKnoten = global.PlanStrompfadstreifen.nummern(MASSE, stufen.strompfade, modell.bauteile, modell.strompfade, -1).teile;
+      const punkte = [];
+      modell.bauteile.forEach((b) => {
+        const kb = Symbole.begrenzung(b);
+        punkte.push([kb.x1, kb.y1], [kb.x2, kb.y2]);
+      });
+      modell.leitungen.forEach((l) => (l.punkte || []).forEach((q) => punkte.push(q)));
+      teile.marken.forEach((m) => punkte.push([m.x1, m.y1], [m.x2, m.y2]));
+      const links = Math.min(...punkte.map((q) => q[0]));
+      const oben = Math.min(...punkte.map((q) => q[1]));
+      const rechts = Math.max(...punkte.map((q) => q[0]));
+      const unten = Math.max(...punkte.map((q) => q[1]));
+      const streifen = nummernKnoten.length ? MASSE.STREIFEN : 0;
+      const dx = DRUCK_RAND - links;
+      const dy = DRUCK_RAND + streifen - oben;
+      const breite = Math.ceil(dx + rechts + DRUCK_RAND);
+      const hoehe = Math.ceil(dy + unten + DRUCK_RAND);
+      const inhalt = [];
+      if (nummernKnoten.length) inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + DRUCK_RAND + ')' }, ...nummernKnoten));
+      inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + dy + ')' },
+        ...leitungsKnoten(modell, null, keine), ...verbindungspunktKnoten(modell), ...teile.koerper, ...teile.texte));
+      return druckSvg('Vorgegebener Stromlaufplan', breite, hoehe, inhalt);
+    });
+  }
   global.PlanEditor = {
     starte: starte,
+    druckBauteile, druckVorlage,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
     Entwurf: Entwurf.Entwurf,
@@ -10151,10 +10283,12 @@
     zeigeDiag();
   }).catch(zeigeStartFehler);
 })();
-[[/jsxgraph]]
+[[/jsxgraph]]</div>
 <div class="d-none">[[input:ans1]] [[validation:ans1]]</div>
 <div class="d-none">[[input:ans2]] [[validation:ans2]]</div>
-<div class="d-none">[[input:ans3]] [[validation:ans3]]</div>]]></text></questiontext>
+<div class="d-none">[[input:ans3]] [[validation:ans3]]</div>]]></text>
+      <file name="motorsteuerung-mit-selbsthaltung-bauteile.svg" path="/" encoding="base64">PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NzQgMTA3NiIgd2lkdGg9Ijc3NCIgaGVpZ2h0PSIxMDc2IiByb2xlPSJpbWciPjx0aXRsZT5CYXV0ZWlsZSB6dW0gWmVpY2huZW4gdm9uIEhhbmQ8L3RpdGxlPjxzdHlsZT4uc3AtbCwgLnNwLXdpcmsgeyBmaWxsOiBub25lOyBzdHJva2U6ICMwMDA7IHN0cm9rZS13aWR0aDogMS41OyBzdHJva2UtbGluZWNhcDogcm91bmQ7IHN0cm9rZS1saW5lam9pbjogcm91bmQ7IH0KLnNwLXdpcmsgeyBzdHJva2UtZGFzaGFycmF5OiA0IDIuNTsgc3Ryb2tlLWxpbmVjYXA6IGJ1dHQ7IH0KLnNwLWwuc3Atc2NoaWVuZSB7IHN0cm9rZS13aWR0aDogMi41OyBzdHJva2UtbGluZWNhcDogYnV0dDsgfQouc3AtayB7IGZpbGw6ICNmZmY7IHN0cm9rZTogIzAwMDsgc3Ryb2tlLXdpZHRoOiAxLjU7IHN0cm9rZS1saW5lam9pbjogcm91bmQ7IH0KLnNwLWsuc3Atb2huZWZ1ZWxsIHsgZmlsbDogbm9uZTsgfQouc3Atdm9sbCB7IGZpbGw6ICMwMDA7IHN0cm9rZTogIzAwMDsgc3Ryb2tlLXdpZHRoOiAxLjU7IHN0cm9rZS1saW5lam9pbjogcm91bmQ7IH0KLnNwLXRleHQgeyBmb250LWZhbWlseTogQXJpYWwsIEhlbHZldGljYSwgc2Fucy1zZXJpZjsgZmlsbDogIzAwMDsgc3Ryb2tlOiBub25lOyB9Ci5zcC1mZXR0IHsgZm9udC13ZWlnaHQ6IDcwMDsgfQouc3AtcGxhdHpoYWx0ZXIgeyBmaWxsOiAjOTk5OyB9Ci5zcC1sZWl0dW5nIHsgZmlsbDogbm9uZTsgc3Ryb2tlOiAjMDAwOyBzdHJva2Utd2lkdGg6IDEuNTsgc3Ryb2tlLWxpbmVjYXA6IHJvdW5kOyBzdHJva2UtbGluZWpvaW46IHJvdW5kOyB9Ci5zcC1wdW5rdCB7IGZpbGw6ICMwMDA7IH0KLnNwLWJtaywgLnNwLWFuc2NobHVzc3RleHQsIC5zcC1mcmVpdGV4dCwgLnNwLXN0cm9tcGZhZCB7IGZvbnQtZmFtaWx5OiBBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmOyBmaWxsOiAjMDAwOyB9Ci5zcC1ibWssIC5zcC1zdHJvbXBmYWQgeyBmb250LXdlaWdodDogNzAwOyB9Ci5zcC1ibWsgeyBmb250LXNpemU6IDEycHg7IH0KLnNwLWFuc2NobHVzc3RleHQsIC5zcC1mcmVpdGV4dCB7IGZvbnQtc2l6ZTogMTBweDsgfQouc3Atc3Ryb21wZmFkIHsgZm9udC1zaXplOiAxNHB4OyB9PC9zdHlsZT48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iNzc0IiBoZWlnaHQ9IjEwNzYiIGZpbGw9IiNmZmYiLz48dGV4dCBjbGFzcz0ic3AtdGV4dCBzcC1mZXR0IiB4PSIxMiIgeT0iMjQiIGZvbnQtc2l6ZT0iMTQiPlZlcnNvcmd1bmc8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjUgMzIpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtc2NoaWVuZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMiAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iNDAiIHkyPSIwIiBjbGFzcz0ic3AtbCBzcC1zY2hpZW5lIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9Ijg3IiB5PSI0OCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U2NoaWVuZTwvdGV4dD48dGV4dCBjbGFzcz0ic3AtdGV4dCBzcC1mZXR0IiB4PSIxMiIgeT0iODMiIGZvbnQtc2l6ZT0iMTQiPlNjaHV0ejwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4MSA5MSkiPjxnIGNsYXNzPSJzcC1wYWxldHRlIHNwLXR5cC1zaWNoZXJ1bmcxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDIpIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48cmVjdCB4PSItNCIgeT0iMTAiIHdpZHRoPSI4IiBoZWlnaHQ9IjIwIiBjbGFzcz0ic3AtayBzcC1zaWNoZXJ1bmciLz48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iNDAiIGNsYXNzPSJzcC1sIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9Ijg3IiB5PSIxNDciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiPlNjaG1lbHpzaWNoZXJ1bmcsPC90ZXh0Pjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI4NyIgeT0iMTYwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5laW5wb2xpZzwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMTEgOTEpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtc2ljaGVydW5nMyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNiAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PHJlY3QgeD0iLTQiIHk9IjEwIiB3aWR0aD0iOCIgaGVpZ2h0PSIyMCIgY2xhc3M9InNwLWsgc3Atc2ljaGVydW5nIi8+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjQwIiBjbGFzcz0ic3AtbCIvPjxyZWN0IHg9IjE2IiB5PSIxMCIgd2lkdGg9IjgiIGhlaWdodD0iMjAiIGNsYXNzPSJzcC1rIHNwLXNpY2hlcnVuZyIvPjxsaW5lIHgxPSIyMCIgeTE9IjAiIHgyPSIyMCIgeTI9IjQwIiBjbGFzcz0ic3AtbCIvPjxyZWN0IHg9IjM2IiB5PSIxMCIgd2lkdGg9IjgiIGhlaWdodD0iMjAiIGNsYXNzPSJzcC1rIHNwLXNpY2hlcnVuZyIvPjxsaW5lIHgxPSI0MCIgeTE9IjAiIHgyPSI0MCIgeTI9IjQwIiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIyMzciIHk9IjE0NyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U2NobWVsenNpY2hlcnVuZyw8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjIzNyIgeT0iMTYwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5kcmVpcG9saWc8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzcyLjUgOTEpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtbHMxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNCAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjExIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iNDAiIHgyPSIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIyOSIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9Ii0zIiB5MT0iOCIgeDI9IjMiIHkyPSIxNCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iLTMiIHkxPSIxNCIgeDI9IjMiIHkyPSI4IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjAiIHgyPSItMTIiIHkyPSIyMCIgY2xhc3M9InNwLXdpcmsiLz48cmVjdCB4PSItMjIiIHk9IjEwIiB3aWR0aD0iMTAiIGhlaWdodD0iMTAiIGNsYXNzPSJzcC1rIHNwLWF1c2xvZXNlciIvPjxwYXRoIGQ9Ik0tMTkuNSAxNy41IEwtMTkuNSAxNSBMLTE0LjUgMTUgTC0xNC41IDEyLjUiIGNsYXNzPSJzcC1sIHNwLWJpbWV0YWxsIi8+PHJlY3QgeD0iLTE3IiB5PSIyMCIgd2lkdGg9IjUiIGhlaWdodD0iMTAiIGNsYXNzPSJzcC12b2xsIi8+PHJlY3QgeD0iLTIyIiB5PSIyMCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBjbGFzcz0ic3AtayBzcC1hdXNsb2VzZXIgc3Atb2huZWZ1ZWxsIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjM4NyIgeT0iMTQ3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5MZWl0dW5nc3NjaHV0enNjaGFsdGVyLDwvdGV4dD48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iMzg3IiB5PSIxNjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiPmVpbnBvbGlnPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUwMi41IDkxKSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLWxzMyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjQgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSIwIiB5Mj0iMTEiIGNsYXNzPSJzcC1sIHNwLWtsaW5nZSIvPjxsaW5lIHgxPSItMyIgeTE9IjgiIHgyPSIzIiB5Mj0iMTQiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0zIiB5MT0iMTQiIHgyPSIzIiB5Mj0iOCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMjAiIHkxPSIwIiB4Mj0iMjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMjAiIHkxPSI0MCIgeDI9IjIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjIwIiB5MT0iMjkiIHgyPSIyMCIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iMTciIHkxPSI4IiB4Mj0iMjMiIHkyPSIxNCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMTciIHkxPSIxNCIgeDI9IjIzIiB5Mj0iOCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNDAiIHkxPSIwIiB4Mj0iNDAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNDAiIHkxPSI0MCIgeDI9IjQwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjQwIiB5MT0iMjkiIHgyPSI0MCIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iMzciIHkxPSI4IiB4Mj0iNDMiIHkyPSIxNCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMzciIHkxPSIxNCIgeDI9IjQzIiB5Mj0iOCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjIwIiB4Mj0iNDAiIHkyPSIyMCIgY2xhc3M9InNwLXdpcmsiLz48bGluZSB4MT0iMCIgeTE9IjIwIiB4Mj0iLTEyIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PHJlY3QgeD0iLTIyIiB5PSIxMCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBjbGFzcz0ic3AtayBzcC1hdXNsb2VzZXIiLz48cGF0aCBkPSJNLTE5LjUgMTcuNSBMLTE5LjUgMTUgTC0xNC41IDE1IEwtMTQuNSAxMi41IiBjbGFzcz0ic3AtbCBzcC1iaW1ldGFsbCIvPjxyZWN0IHg9Ii0xNyIgeT0iMjAiIHdpZHRoPSI1IiBoZWlnaHQ9IjEwIiBjbGFzcz0ic3Atdm9sbCIvPjxyZWN0IHg9Ii0yMiIgeT0iMjAiIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCIgY2xhc3M9InNwLWsgc3AtYXVzbG9lc2VyIHNwLW9obmVmdWVsbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI1MzciIHk9IjE0NyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+TGVpdHVuZ3NzY2h1dHpzY2hhbHRlciw8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjUzNyIgeT0iMTYwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5kcmVpcG9saWc8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjQ3IDkxKSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLW1vdG9yc2NodXR6c2NoYWx0ZXIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI0IDIpIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMTEiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSI0MCIgeDI9IjAiIHkyPSIyOSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjI5IiB4Mj0iMCIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iLTMiIHkxPSI4IiB4Mj0iMyIgeTI9IjE0IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSItMyIgeTE9IjE0IiB4Mj0iMyIgeTI9IjgiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjIwIiB5MT0iMCIgeDI9IjIwIiB5Mj0iMTEiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjIwIiB5MT0iNDAiIHgyPSIyMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIyMCIgeTE9IjI5IiB4Mj0iMjAiIHkyPSIxMSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9IjE3IiB5MT0iOCIgeDI9IjIzIiB5Mj0iMTQiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjE3IiB5MT0iMTQiIHgyPSIyMyIgeTI9IjgiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjQwIiB5MT0iMCIgeDI9IjQwIiB5Mj0iMTEiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjQwIiB5MT0iNDAiIHgyPSI0MCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSI0MCIgeTE9IjI5IiB4Mj0iNDAiIHkyPSIxMSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9IjM3IiB5MT0iOCIgeDI9IjQzIiB5Mj0iMTQiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjM3IiB5MT0iMTQiIHgyPSI0MyIgeTI9IjgiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIyMCIgeDI9IjQwIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PGxpbmUgeDE9IjAiIHkxPSIyMCIgeDI9Ii0xMiIgeTI9IjIwIiBjbGFzcz0ic3Atd2lyayIvPjxyZWN0IHg9Ii0yMiIgeT0iMTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCIgY2xhc3M9InNwLWsgc3AtYXVzbG9lc2VyIi8+PHBhdGggZD0iTS0xOS41IDE3LjUgTC0xOS41IDE1IEwtMTQuNSAxNSBMLTE0LjUgMTIuNSIgY2xhc3M9InNwLWwgc3AtYmltZXRhbGwiLz48cmVjdCB4PSItMTciIHk9IjIwIiB3aWR0aD0iNSIgaGVpZ2h0PSIxMCIgY2xhc3M9InNwLXZvbGwiLz48cmVjdCB4PSItMjIiIHk9IjIwIiB3aWR0aD0iMTAiIGhlaWdodD0iMTAiIGNsYXNzPSJzcC1rIHNwLWF1c2xvZXNlciBzcC1vaG5lZnVlbGwiLz48bGluZSB4MT0iNDAiIHkxPSIyMCIgeDI9IjU0IiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PGxpbmUgeDE9IjU0IiB5MT0iMTUiIHgyPSI1NCIgeTI9IjI1IiBjbGFzcz0ic3AtbCIvPjxwYXRoIGQ9Ik00NS41IDIwIEw0OCAyNCBMNTAuNSAyMCIgY2xhc3M9InNwLWwiLz48L2c+PC9nPjwvZz48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iNjg3IiB5PSIxNDciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiPk1vdG9yc2NodXR6c2NoYWx0ZXI8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTUuNSAxNzkpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtbW90b3JzY2h1dHpyZWxhaXMiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE2IDIpIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMTAiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIzMCIgeDI9IjAiIHkyPSI0MCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNSIgeTE9IjIwIiB4Mj0iMTUiIHkyPSIyMCIgY2xhc3M9InNwLXdpcmsiLz48bGluZSB4MT0iMjAiIHkxPSIwIiB4Mj0iMjAiIHkyPSIxMCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMjAiIHkxPSIzMCIgeDI9IjIwIiB5Mj0iNDAiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjI1IiB5MT0iMjAiIHgyPSIzNSIgeTI9IjIwIiBjbGFzcz0ic3Atd2lyayIvPjxsaW5lIHgxPSI0MCIgeTE9IjAiIHgyPSI0MCIgeTI9IjEwIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSI0MCIgeTE9IjMwIiB4Mj0iNDAiIHkyPSI0MCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iLTUiIHkxPSIyMCIgeDI9Ii0xNCIgeTI9IjIwIiBjbGFzcz0ic3Atd2lyayIvPjxyZWN0IHg9Ii01IiB5PSIxMCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjIwIiBjbGFzcz0ic3AtayBzcC1hdXNsb2VzZXIiLz48cGF0aCBkPSJNLTIuNSAyNy41IEwtMi41IDIwIEwyLjUgMjAgTDIuNSAxMi41IiBjbGFzcz0ic3AtbCBzcC1iaW1ldGFsbCIvPjxyZWN0IHg9IjE1IiB5PSIxMCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjIwIiBjbGFzcz0ic3AtayBzcC1hdXNsb2VzZXIiLz48cGF0aCBkPSJNMTcuNSAyNy41IEwxNy41IDIwIEwyMi41IDIwIEwyMi41IDEyLjUiIGNsYXNzPSJzcC1sIHNwLWJpbWV0YWxsIi8+PHJlY3QgeD0iMzUiIHk9IjEwIiB3aWR0aD0iMTAiIGhlaWdodD0iMjAiIGNsYXNzPSJzcC1rIHNwLWF1c2xvZXNlciIvPjxwYXRoIGQ9Ik0zNy41IDI3LjUgTDM3LjUgMjAgTDQyLjUgMjAgTDQyLjUgMTIuNSIgY2xhc3M9InNwLWwgc3AtYmltZXRhbGwiLz48L2c+PC9nPjwvZz48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iODciIHk9IjIzNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+TW90b3JzY2h1dHpyZWxhaXM8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQgc3AtZmV0dCIgeD0iMTIiIHk9IjI3MCIgZm9udC1zaXplPSIxNCI+S29udGFrdGU8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoODAuNSAyNzgpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtc2NobGllc3NlciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTEgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSItOSIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48L2c+PC9nPjwvZz48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iODciIHk9IjMzNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U2NobGllw59lcjwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMzAuNSAyNzgpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtb2VmZm5lciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMiAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjExIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iNDAiIHgyPSIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIyOSIgeDI9IjkiIHkyPSI5IiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iMCIgeTE9IjExIiB4Mj0iOCIgeTI9IjExIiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIyMzciIHk9IjMzNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+w5ZmZm5lcjwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNjAuNSAyNzgpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtaGF1cHRrb250YWt0MyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTEgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSItOSIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iMjAiIHkxPSIwIiB4Mj0iMjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMjAiIHkxPSI0MCIgeDI9IjIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjIwIiB5MT0iMjkiIHgyPSIxMSIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iNDAiIHkxPSIwIiB4Mj0iNDAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNDAiIHkxPSI0MCIgeDI9IjQwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjQwIiB5MT0iMjkiIHgyPSIzMSIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iLTQuNSIgeTE9IjIwIiB4Mj0iMzUuNSIgeTI9IjIwIiBjbGFzcz0ic3Atd2lyayIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIzODciIHk9IjMzNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+SGF1cHRrb250YWt0LDwvdGV4dD48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iMzg3IiB5PSIzNDciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiPmRyZWlwb2xpZzwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1MjguNSAyNzgpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtc2NobGllc3Nlcl9hbnp1ZyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTQuNSAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjExIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iNDAiIHgyPSIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIyOSIgeDI9Ii05IiB5Mj0iMTEiIGNsYXNzPSJzcC1sIHNwLWtsaW5nZSIvPjxsaW5lIHgxPSItMTIuNSIgeTE9IjE4LjUiIHgyPSItNS4yNSIgeTI9IjE4LjUiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0xMi41IiB5MT0iMjEuNSIgeDI9Ii0zLjc1IiB5Mj0iMjEuNSIgY2xhc3M9InNwLWwiLz48cGF0aCBkPSJNLTkgMTYuNSBBMy41IDMuNSAwIDAgMCAtOSAyMy41IiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI1MzciIHk9IjMzNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U2NobGllw59lciw8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjUzNyIgeT0iMzQ3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5hbnp1Z3ZlcnrDtmdlcnQ8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjc4LjUgMjc4KSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLW9lZmZuZXJfYW56dWciIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUuOTUgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSI5IiB5Mj0iOSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9IjAiIHkxPSIxMSIgeDI9IjgiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iLTMuOTUiIHkxPSIxOC41IiB4Mj0iNC43MiIgeTI9IjE4LjUiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0zLjk1IiB5MT0iMjEuNSIgeDI9IjMuMzgiIHkyPSIyMS41IiBjbGFzcz0ic3AtbCIvPjxwYXRoIGQ9Ik0tMC40NSAxNi41IEEzLjUgMy41IDAgMCAwIC0wLjQ1IDIzLjUiIGNsYXNzPSJzcC1sIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjY4NyIgeT0iMzM0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj7DlmZmbmVyLCBhbnp1Z3ZlcnrDtmdlcnQ8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzkgMzY2KSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLXNjaGxpZXNzZXJfYWJmYWxsIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNCAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjExIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iNDAiIHgyPSIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIyOSIgeDI9Ii05IiB5Mj0iMTEiIGNsYXNzPSJzcC1sIHNwLWtsaW5nZSIvPjxsaW5lIHgxPSItOC41IiB5MT0iMTguNSIgeDI9Ii01LjI1IiB5Mj0iMTguNSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iLTguNSIgeTE9IjIxLjUiIHgyPSItMy43NSIgeTI9IjIxLjUiIGNsYXNzPSJzcC1sIi8+PHBhdGggZD0iTS0xMiAxNi41IEEzLjUgMy41IDAgMCAxIC0xMiAyMy41IiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI4NyIgeT0iNDIyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5TY2hsaWXDn2VyLDwvdGV4dD48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iODciIHk9IjQzNSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+YWJmYWxsdmVyesO2Z2VydDwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMjguNSAzNjYpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtb2VmZm5lcl9hYmZhbGwiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUuNDUgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSI5IiB5Mj0iOSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9IjAiIHkxPSIxMSIgeDI9IjgiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMC4wNSIgeTE9IjE4LjUiIHgyPSI0LjcyIiB5Mj0iMTguNSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMC4wNSIgeTE9IjIxLjUiIHgyPSIzLjM4IiB5Mj0iMjEuNSIgY2xhc3M9InNwLWwiLz48cGF0aCBkPSJNLTMuNDUgMTYuNSBBMy41IDMuNSAwIDAgMSAtMy40NSAyMy41IiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIyMzciIHk9IjQyMiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+w5ZmZm5lciw8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjIzNyIgeT0iNDM1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5hYmZhbGx2ZXJ6w7ZnZXJ0PC90ZXh0Pjx0ZXh0IGNsYXNzPSJzcC10ZXh0IHNwLWZldHQiIHg9IjEyIiB5PSI0NzAiIGZvbnQtc2l6ZT0iMTQiPkJldMOkdGlndW5nPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDc1IDQ3OCkiPjxnIGNsYXNzPSJzcC1wYWxldHRlIHNwLXR5cC10YXN0ZXJfcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSItOSIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iLTQuNSIgeTE9IjIwIiB4Mj0iLTIwIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PGxpbmUgeDE9Ii0yMCIgeTE9IjE1IiB4Mj0iLTIwIiB5Mj0iMjUiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0yMCIgeTE9IjE1IiB4Mj0iLTE2IiB5Mj0iMTUiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0yMCIgeTE9IjI1IiB4Mj0iLTE2IiB5Mj0iMjUiIGNsYXNzPSJzcC1sIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9Ijg3IiB5PSI1MzQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiPlRhc3RlciAoU2NobGllw59lcik8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIwLjUgNDc4KSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLXRhc3Rlcl9vZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSI5IiB5Mj0iOSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9IjAiIHkxPSIxMSIgeDI9IjgiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNC4wNSIgeTE9IjIwIiB4Mj0iLTIwIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PGxpbmUgeDE9Ii0yMCIgeTE9IjE1IiB4Mj0iLTIwIiB5Mj0iMjUiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0yMCIgeTE9IjE1IiB4Mj0iLTE2IiB5Mj0iMTUiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0yMCIgeTE9IjI1IiB4Mj0iLTE2IiB5Mj0iMjUiIGNsYXNzPSJzcC1sIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjIzNyIgeT0iNTM0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5UYXN0ZXIgKMOWZmZuZXIpPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM3NCA0NzgpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtc2NoYWx0ZXJfcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjQgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSItOSIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iLTQuNSIgeTE9IjIwIiB4Mj0iLTIyIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PGxpbmUgeDE9Ii0yMiIgeTE9IjE1IiB4Mj0iLTIyIiB5Mj0iMjUiIGNsYXNzPSJzcC1sIi8+PHBhdGggZD0iTS0xNy41IDIwIEwtMTUgMjQgTC0xMi41IDIwIiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIzODciIHk9IjUzNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U2NoYWx0ZXIgKFNjaGxpZcOfZXIpPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUxOS41IDQ3OCkiPjxnIGNsYXNzPSJzcC1wYWxldHRlIHNwLXR5cC1zY2hhbHRlcl9vZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjQgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSI5IiB5Mj0iOSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9IjAiIHkxPSIxMSIgeDI9IjgiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNC4wNSIgeTE9IjIwIiB4Mj0iLTIyIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PGxpbmUgeDE9Ii0yMiIgeTE9IjE1IiB4Mj0iLTIyIiB5Mj0iMjUiIGNsYXNzPSJzcC1sIi8+PHBhdGggZD0iTS0xNy41IDIwIEwtMTUgMjQgTC0xMi41IDIwIiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI1MzciIHk9IjUzNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U2NoYWx0ZXIgKMOWZmZuZXIpPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY3MSA0NzgpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtbm90aGFsdF9zIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMCAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjExIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iNDAiIHgyPSIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIyOSIgeDI9Ii05IiB5Mj0iMTEiIGNsYXNzPSJzcC1sIHNwLWtsaW5nZSIvPjxsaW5lIHgxPSItNC41IiB5MT0iMjAiIHgyPSItMjIiIHkyPSIyMCIgY2xhc3M9InNwLXdpcmsiLz48cGF0aCBkPSJNLTE3LjUgMjAgTC0xNSAyNCBMLTEyLjUgMjAiIGNsYXNzPSJzcC1sIi8+PHBhdGggZD0iTS0yMiAxNCBBNiA2IDAgMCAwIC0yMiAyNiBaIiBjbGFzcz0ic3AtbCBzcC1waWx6Ii8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjY4NyIgeT0iNTM0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5Ob3QtSGFsdCAoU2NobGllw59lcik8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNjYuNSA1NTMpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtbm90aGFsdF9vZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSI5IiB5Mj0iOSIgY2xhc3M9InNwLWwgc3Ata2xpbmdlIi8+PGxpbmUgeDE9IjAiIHkxPSIxMSIgeDI9IjgiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNC4wNSIgeTE9IjIwIiB4Mj0iLTIyIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PHBhdGggZD0iTS0xNy41IDIwIEwtMTUgMjQgTC0xMi41IDIwIiBjbGFzcz0ic3AtbCIvPjxwYXRoIGQ9Ik0tMjIgMTQgQTYgNiAwIDAgMCAtMjIgMjYgWiIgY2xhc3M9InNwLWwgc3AtcGlseiIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI4NyIgeT0iNjA5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5Ob3QtSGFsdCAow5ZmZm5lcik8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQgc3AtZmV0dCIgeD0iMTIiIHk9IjY0NCIgZm9udC1zaXplPSIxNCI+U2Vuc29yZW48L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzEuNSA2NTIpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtZ3Jlbnp0YXN0ZXJfcyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjkgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjQwIiB4Mj0iMCIgeTI9IjI5IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjkiIHgyPSItOSIgeTI9IjExIiBjbGFzcz0ic3AtbCBzcC1rbGluZ2UiLz48bGluZSB4MT0iLTQuNSIgeTE9IjIwIiB4Mj0iLTIwIiB5Mj0iMjAiIGNsYXNzPSJzcC13aXJrIi8+PGNpcmNsZSBjeD0iLTIzLjUiIGN5PSIyMCIgcj0iMy41IiBjbGFzcz0ic3AtayIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI4NyIgeT0iNzA4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5HcmVuenRhc3RlcjwvdGV4dD48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iODciIHk9IjcyMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+KFNjaGxpZcOfZXIpPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIxNyA2NTIpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtZ3Jlbnp0YXN0ZXJfb2UiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI5IDIpIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMTEiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSI0MCIgeDI9IjAiIHkyPSIyOSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjI5IiB4Mj0iOSIgeTI9IjkiIGNsYXNzPSJzcC1sIHNwLWtsaW5nZSIvPjxsaW5lIHgxPSIwIiB5MT0iMTEiIHgyPSI4IiB5Mj0iMTEiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjQuMDUiIHkxPSIyMCIgeDI9Ii0yMCIgeTI9IjIwIiBjbGFzcz0ic3Atd2lyayIvPjxjaXJjbGUgY3g9Ii0yMy41IiBjeT0iMjAiIHI9IjMuNSIgY2xhc3M9InNwLWsiLz48L2c+PC9nPjwvZz48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iMjM3IiB5PSI3MDgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiPkdyZW56dGFzdGVyICjDlmZmbmVyKTwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNzEgNjUyKSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLW5hZWhlcnVuZ19zIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMCAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjExIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iNDAiIHgyPSIwIiB5Mj0iMjkiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIyOSIgeDI9Ii05IiB5Mj0iMTEiIGNsYXNzPSJzcC1sIHNwLWtsaW5nZSIvPjxsaW5lIHgxPSItNC41IiB5MT0iMjAiIHgyPSItMTYiIHkyPSIyMCIgY2xhc3M9InNwLXdpcmsiLz48cGF0aCBkPSJNLTE2IDIwIEwtMjIgMTQgTC0yOCAyMCBMLTIyIDI2IEwtMTYgMjAiIGNsYXNzPSJzcC1sIHNwLW5hZWhlcnVuZyIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIzODciIHk9IjcwOCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+TsOkaGVydW5nc3NjaGFsdGVyPC90ZXh0Pjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIzODciIHk9IjcyMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+KFNjaGxpZcOfZXIpPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUxNi41IDY1MikiPjxnIGNsYXNzPSJzcC1wYWxldHRlIHNwLXR5cC1uYWVoZXJ1bmdfb2UiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMwIDIpIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMTEiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSI0MCIgeDI9IjAiIHkyPSIyOSIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjI5IiB4Mj0iOSIgeTI9IjkiIGNsYXNzPSJzcC1sIHNwLWtsaW5nZSIvPjxsaW5lIHgxPSIwIiB5MT0iMTEiIHgyPSI4IiB5Mj0iMTEiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjQuMDUiIHkxPSIyMCIgeDI9Ii0xNiIgeTI9IjIwIiBjbGFzcz0ic3Atd2lyayIvPjxwYXRoIGQ9Ik0tMTYgMjAgTC0yMiAxNCBMLTI4IDIwIEwtMjIgMjYgTC0xNiAyMCIgY2xhc3M9InNwLWwgc3AtbmFlaGVydW5nIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjUzNyIgeT0iNzA4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5Ow6RoZXJ1bmdzc2NoYWx0ZXI8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjUzNyIgeT0iNzIxIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj4ow5ZmZm5lcik8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQgc3AtZmV0dCIgeD0iMTIiIHk9Ijc1NiIgZm9udC1zaXplPSIxNCI+U3B1bGVuPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDczIDc2NCkiPjxnIGNsYXNzPSJzcC1wYWxldHRlIHNwLXR5cC1zcHVsZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTQgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMyIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjI3IiB4Mj0iMCIgeTI9IjQwIiBjbGFzcz0ic3AtbCIvPjxyZWN0IHg9Ii0xMiIgeT0iMTMiIHdpZHRoPSIyNCIgaGVpZ2h0PSIxNCIgY2xhc3M9InNwLWsgc3Atc3B1bGUiLz48L2c+PC9nPjwvZz48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iODciIHk9IjgyMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U3B1bGU8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjE5IDc2NCkiPjxnIGNsYXNzPSJzcC1wYWxldHRlIHNwLXR5cC1zcHVsZV9hbnp1ZyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjIgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxMyIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjI3IiB4Mj0iMCIgeTI9IjQwIiBjbGFzcz0ic3AtbCIvPjxyZWN0IHg9Ii0xMiIgeT0iMTMiIHdpZHRoPSIyNCIgaGVpZ2h0PSIxNCIgY2xhc3M9InNwLWsgc3Atc3B1bGUiLz48cmVjdCB4PSItMjAiIHk9IjEzIiB3aWR0aD0iOCIgaGVpZ2h0PSIxNCIgY2xhc3M9InNwLWsgc3AtenVzYXR6Ii8+PGxpbmUgeDE9Ii0yMCIgeTE9IjEzIiB4Mj0iLTEyIiB5Mj0iMjciIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9Ii0yMCIgeTE9IjI3IiB4Mj0iLTEyIiB5Mj0iMTMiIGNsYXNzPSJzcC1sIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjIzNyIgeT0iODIwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5TcHVsZSwgYW56dWd2ZXJ6w7ZnZXJ0PC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM2OSA3NjQpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtc3B1bGVfYWJmYWxsIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMiAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEzIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIwIiB5MT0iMjciIHgyPSIwIiB5Mj0iNDAiIGNsYXNzPSJzcC1sIi8+PHJlY3QgeD0iLTEyIiB5PSIxMyIgd2lkdGg9IjI0IiBoZWlnaHQ9IjE0IiBjbGFzcz0ic3AtayBzcC1zcHVsZSIvPjxyZWN0IHg9Ii0yMCIgeT0iMTMiIHdpZHRoPSI4IiBoZWlnaHQ9IjE0IiBjbGFzcz0ic3Atdm9sbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIzODciIHk9IjgyMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+U3B1bGUsIGFiZmFsbHZlcnrDtmdlcnQ8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQgc3AtZmV0dCIgeD0iMTIiIHk9Ijg1NSIgZm9udC1zaXplPSIxNCI+VmVyYnJhdWNoZXI8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzUgOTAzKSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLWxldWNodGUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEyIDIpIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMTAiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjAiIHkxPSIzMCIgeDI9IjAiIHkyPSI0MCIgY2xhc3M9InNwLWwiLz48Y2lyY2xlIGN4PSIwIiBjeT0iMjAiIHI9IjEwIiBjbGFzcz0ic3AtayBzcC1sYW1wZSIvPjxsaW5lIHgxPSItNy4wNyIgeTE9IjEyLjkzIiB4Mj0iNy4wNyIgeTI9IjI3LjA3IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSItNy4wNyIgeTE9IjI3LjA3IiB4Mj0iNy4wNyIgeTI9IjEyLjkzIiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI4NyIgeT0iOTU5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5MZXVjaHRlPC90ZXh0PjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwNyA4NzcpIj48ZyBjbGFzcz0ic3AtcGFsZXR0ZSBzcC10eXAtbW90b3IzIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMCAyKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjE4LjQiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjIwIiB5MT0iMCIgeDI9IjIwIiB5Mj0iMTAiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjQwIiB5MT0iMCIgeDI9IjQwIiB5Mj0iMTguNCIgY2xhc3M9InNwLWwiLz48Y2lyY2xlIGN4PSIyMCIgY3k9IjM4IiByPSIyOCIgY2xhc3M9InNwLWsgc3AtbW90b3IiLz48cGF0aCBkPSJNMTQgNDEgTDE0IDMxIEwyMCAzNyBMMjYgMzEgTDI2IDQxIiBjbGFzcz0ic3AtbCIvPjxwYXRoIGQ9Ik0xNSA0OCBBMi41IDIuNSAwIDAgMSAyMCA0OCBBMi41IDIuNSAwIDAgMCAyNSA0OCIgY2xhc3M9InNwLWwiLz48L2c+PC9nPjwvZz48dGV4dCBjbGFzcz0ic3AtdGV4dCIgeD0iMjM3IiB5PSI5NTkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiPkRyZWhzdHJvbW1vdG9yLCBkcmVpPC90ZXh0Pjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSIyMzciIHk9Ijk3MiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+S2xlbW1lbjwvdGV4dD48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNTUgODYzKSI+PGcgY2xhc3M9InNwLXBhbGV0dGUgc3AtdHlwLW1vdG9yNiIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTIgMikiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxNy42NCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iMCIgeTE9IjgwIiB4Mj0iMCIgeTI9IjYyLjM2IiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIyMCIgeTE9IjAiIHgyPSIyMCIgeTI9IjEwIiBjbGFzcz0ic3AtbCIvPjxsaW5lIHgxPSIyMCIgeTE9IjgwIiB4Mj0iMjAiIHkyPSI3MCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNDAiIHkxPSIwIiB4Mj0iNDAiIHkyPSIxNy42NCIgY2xhc3M9InNwLWwiLz48bGluZSB4MT0iNDAiIHkxPSI4MCIgeDI9IjQwIiB5Mj0iNjIuMzYiIGNsYXNzPSJzcC1sIi8+PGNpcmNsZSBjeD0iMjAiIGN5PSI0MCIgcj0iMzAiIGNsYXNzPSJzcC1rIHNwLW1vdG9yIi8+PHBhdGggZD0iTTE0IDQzIEwxNCAzMyBMMjAgMzkgTDI2IDMzIEwyNiA0MyIgY2xhc3M9InNwLWwiLz48cGF0aCBkPSJNMTUgNTAgQTIuNSAyLjUgMCAwIDEgMjAgNTAgQTIuNSAyLjUgMCAwIDAgMjUgNTAiIGNsYXNzPSJzcC1sIi8+PC9nPjwvZz48L2c+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjM4NyIgeT0iOTU5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5EcmVoc3Ryb21tb3Rvciwgc2VjaHM8L3RleHQ+PHRleHQgY2xhc3M9InNwLXRleHQiIHg9IjM4NyIgeT0iOTcyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIj5LbGVtbWVuPC90ZXh0Pjx0ZXh0IGNsYXNzPSJzcC10ZXh0IHNwLWZldHQiIHg9IjEyIiB5PSIxMDA3IiBmb250LXNpemU9IjE0Ij5Tb25zdGlnZXM8L3RleHQ+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggMTAxNSkiPjxnIGNsYXNzPSJzcC1wYWxldHRlIHNwLXR5cC10ZXh0IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyIDIpIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIxNCIgeTI9IjAiIGNsYXNzPSJzcC1sIi8+PGxpbmUgeDE9IjciIHkxPSIwIiB4Mj0iNyIgeTI9IjE2IiBjbGFzcz0ic3AtbCIvPjwvZz48L2c+PC9nPjx0ZXh0IGNsYXNzPSJzcC10ZXh0IiB4PSI4NyIgeT0iMTA0NyIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSI+RnJlaWVyIFRleHQ8L3RleHQ+PC9zdmc+</file>
+      <file name="motorsteuerung-mit-selbsthaltung-vorlage.svg" path="/" encoding="base64">PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MDcgNTU4IiB3aWR0aD0iNjA3IiBoZWlnaHQ9IjU1OCIgcm9sZT0iaW1nIj48dGl0bGU+Vm9yZ2VnZWJlbmVyIFN0cm9tbGF1ZnBsYW48L3RpdGxlPjxzdHlsZT4uc3AtbCwgLnNwLXdpcmsgeyBmaWxsOiBub25lOyBzdHJva2U6ICMwMDA7IHN0cm9rZS13aWR0aDogMS41OyBzdHJva2UtbGluZWNhcDogcm91bmQ7IHN0cm9rZS1saW5lam9pbjogcm91bmQ7IH0KLnNwLXdpcmsgeyBzdHJva2UtZGFzaGFycmF5OiA0IDIuNTsgc3Ryb2tlLWxpbmVjYXA6IGJ1dHQ7IH0KLnNwLWwuc3Atc2NoaWVuZSB7IHN0cm9rZS13aWR0aDogMi41OyBzdHJva2UtbGluZWNhcDogYnV0dDsgfQouc3AtayB7IGZpbGw6ICNmZmY7IHN0cm9rZTogIzAwMDsgc3Ryb2tlLXdpZHRoOiAxLjU7IHN0cm9rZS1saW5lam9pbjogcm91bmQ7IH0KLnNwLWsuc3Atb2huZWZ1ZWxsIHsgZmlsbDogbm9uZTsgfQouc3Atdm9sbCB7IGZpbGw6ICMwMDA7IHN0cm9rZTogIzAwMDsgc3Ryb2tlLXdpZHRoOiAxLjU7IHN0cm9rZS1saW5lam9pbjogcm91bmQ7IH0KLnNwLXRleHQgeyBmb250LWZhbWlseTogQXJpYWwsIEhlbHZldGljYSwgc2Fucy1zZXJpZjsgZmlsbDogIzAwMDsgc3Ryb2tlOiBub25lOyB9Ci5zcC1mZXR0IHsgZm9udC13ZWlnaHQ6IDcwMDsgfQouc3AtcGxhdHpoYWx0ZXIgeyBmaWxsOiAjOTk5OyB9Ci5zcC1sZWl0dW5nIHsgZmlsbDogbm9uZTsgc3Ryb2tlOiAjMDAwOyBzdHJva2Utd2lkdGg6IDEuNTsgc3Ryb2tlLWxpbmVjYXA6IHJvdW5kOyBzdHJva2UtbGluZWpvaW46IHJvdW5kOyB9Ci5zcC1wdW5rdCB7IGZpbGw6ICMwMDA7IH0KLnNwLWJtaywgLnNwLWFuc2NobHVzc3RleHQsIC5zcC1mcmVpdGV4dCwgLnNwLXN0cm9tcGZhZCB7IGZvbnQtZmFtaWx5OiBBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmOyBmaWxsOiAjMDAwOyB9Ci5zcC1ibWssIC5zcC1zdHJvbXBmYWQgeyBmb250LXdlaWdodDogNzAwOyB9Ci5zcC1ibWsgeyBmb250LXNpemU6IDEycHg7IH0KLnNwLWFuc2NobHVzc3RleHQsIC5zcC1mcmVpdGV4dCB7IGZvbnQtc2l6ZTogMTBweDsgfQouc3Atc3Ryb21wZmFkIHsgZm9udC1zaXplOiAxNHB4OyB9PC9zdHlsZT48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iNjA3IiBoZWlnaHQ9IjU1OCIgZmlsbD0iI2ZmZiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC01LjE5OTk5OTk5OTk5OTk5OSAtMjEuNzk5OTk5OTk5OTk5OTk3KSI+PGcgY2xhc3M9InNwLWJhdXRlaWwgc3AtdHlwLXNjaGllbmUiIGRhdGEtaWQ9IkIxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MCA0MCkiPjxnIGNsYXNzPSJzcC1zeW1ib2wiPjxsaW5lIHgxPSIwIiB5MT0iMCIgeDI9IjMwMCIgeTI9IjAiIGNsYXNzPSJzcC1sIHNwLXNjaGllbmUiLz48dGV4dCB4PSItNiIgeT0iNSIgZm9udC1zaXplPSIxNCIgdGV4dC1hbmNob3I9ImVuZCIgY2xhc3M9InNwLXRleHQgc3AtZmV0dCI+TDE8L3RleHQ+PC9nPjwvZz48ZyBjbGFzcz0ic3AtYmF1dGVpbCBzcC10eXAtc2NoaWVuZSIgZGF0YS1pZD0iQjIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDgwIDYwKSI+PGcgY2xhc3M9InNwLXN5bWJvbCI+PGxpbmUgeDE9IjAiIHkxPSIwIiB4Mj0iODAiIHkyPSIwIiBjbGFzcz0ic3AtbCBzcC1zY2hpZW5lIi8+PHRleHQgeD0iLTYiIHk9IjUiIGZvbnQtc2l6ZT0iMTQiIHRleHQtYW5jaG9yPSJlbmQiIGNsYXNzPSJzcC10ZXh0IHNwLWZldHQiPkwyPC90ZXh0PjwvZz48L2c+PGcgY2xhc3M9InNwLWJhdXRlaWwgc3AtdHlwLXNjaGllbmUiIGRhdGEtaWQ9IkIzIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDAgODApIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSI4MCIgeTI9IjAiIGNsYXNzPSJzcC1sIHNwLXNjaGllbmUiLz48dGV4dCB4PSItNiIgeT0iNSIgZm9udC1zaXplPSIxNCIgdGV4dC1hbmNob3I9ImVuZCIgY2xhc3M9InNwLXRleHQgc3AtZmV0dCI+TDM8L3RleHQ+PC9nPjwvZz48ZyBjbGFzcz0ic3AtYmF1dGVpbCBzcC10eXAtc2NoaWVuZSIgZGF0YS1pZD0iQjQiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwMCA1NjApIj48ZyBjbGFzcz0ic3Atc3ltYm9sIj48bGluZSB4MT0iMCIgeTE9IjAiIHgyPSI0MDAiIHkyPSIwIiBjbGFzcz0ic3AtbCBzcC1zY2hpZW5lIi8+PHRleHQgeD0iLTYiIHk9IjUiIGZvbnQtc2l6ZT0iMTQiIHRleHQtYW5jaG9yPSJlbmQiIGNsYXNzPSJzcC10ZXh0IHNwLWZldHQiPk48L3RleHQ+PC9nPjwvZz48L2c+PC9zdmc+</file></questiontext>
     <generalfeedback format="html"><text><![CDATA[<h4>Musterlösung</h4>
 [[jsxgraph width="100%" height="520px"]]
 (function () {
@@ -13844,6 +13978,13 @@
     '.sp-text { font-family: Arial, Helvetica, sans-serif; fill: #000; stroke: none; }',
     '.sp-fett { font-weight: 700; }',
     '.sp-platzhalter { fill: #999; }',
+    '.sp-leitung { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
+    '.sp-punkt { fill: #000; }',
+    '.sp-bmk, .sp-anschlusstext, .sp-freitext, .sp-strompfad { font-family: Arial, Helvetica, sans-serif; fill: #000; }',
+    '.sp-bmk, .sp-strompfad { font-weight: 700; }',
+    '.sp-bmk { font-size: 12px; }',
+    '.sp-anschlusstext, .sp-freitext { font-size: 10px; }',
+    '.sp-strompfad { font-size: 14px; }',
   ].join('\n');
   global.PlanSymbole = { SYMBOLE, zeichne, palette, paletteMass, begrenzung, DRUCK_STIL };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -16431,8 +16572,29 @@
   }
   const { h, s } = EditorTeile.dom;
   const { textBreite } = EditorTeile;
+  function nummern(masse, stufe, bauteile, strompfade, ohneIndex) {
+    const { STROMPFAD_Y, SCHRIFT_STROMPFAD } = masse;
+    const teile = [];
+    const marken = [];
+    const zeige = (x, text, klasse) => {
+      teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
+      const halbe = textBreite(text, SCHRIFT_STROMPFAD, true) / 2;
+      return { x1: x - halbe, x2: x + halbe, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
+    };
+    if (stufe === 'automatisch') {
+      PlanSim.zweige({ bauteile: bauteile, leitungen: [] }).forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
+    } else {
+      strompfade.forEach((n, i) => {
+        if (i === ohneIndex) return;
+        const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
+        m.index = i;
+        marken.push(m);
+      });
+    }
+    return { teile, marken };
+  }
   function baue(k) {
-    const { RASTER, STREIFEN, LINKS, STROMPFAD_Y, ZWEIG_SPIELRAUM, SCHRIFT_STROMPFAD } = k.masse;
+    const { RASTER, STREIFEN, LINKS, STROMPFAD_Y, ZWEIG_SPIELRAUM } = k.masse;
     let marken = [];
     let feld = null;
     const zweige = () => PlanSim.zweige({ bauteile: k.modell.bauteile, leitungen: [] });
@@ -16445,25 +16607,11 @@
       return null;
     }
     function zeichne() {
-      const teile = [];
-      marken = [];
-      const zeige = (x, text, klasse) => {
-        teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
-        const halbe = textBreite(text, SCHRIFT_STROMPFAD, true) / 2;
-        return { x1: x - halbe, x2: x + halbe, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
-      };
-      if (k.stufen().strompfade === 'automatisch') {
-        zweige().forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
-      } else {
-        k.modell.strompfade.forEach((n, i) => {
-          if (feld && feld.index === i) return;
-          const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
-          m.index = i;
-          marken.push(m);
-        });
-        if (!k.modell.strompfade.length && !k.lesen && zweige().length) {
-          teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
-        }
+      const r = nummern(k.masse, k.stufen().strompfade, k.modell.bauteile, k.modell.strompfade, feld ? feld.index : -2);
+      marken = r.marken;
+      const teile = r.teile;
+      if (k.stufen().strompfade !== 'automatisch' && !k.modell.strompfade.length && !k.lesen && zweige().length) {
+        teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
       }
       k.strompfadEbene.replaceChildren(...teile);
     }
@@ -16534,7 +16682,7 @@
     k.aufraeumer.push(() => schliesse(false));
     return { zeichne, positioniere, strompfadBei, bearbeiteBei, schliesse };
   }
-  global.PlanStrompfadstreifen = { baue };
+  global.PlanStrompfadstreifen = { baue, nummern };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -17587,34 +17735,34 @@
   }
   const leitungsPfad = (punkte) => pfad(punkte.map((q) => ({ x: q[0], y: q[1] })));
   const markenKnoten = (m) => m.zeilen.map((zeile, i) => s('text', { class: m.klasse, x: m.x, y: m.y + i * m.abstand, 'text-anchor': m.anker, text: zeile }));
-  function zeichneLeitungen(k, sim, gewaehlt) {
+  function leitungsKnoten(modell, sim, gewaehlt) {
     const leitungen = [];
-    k.modell.leitungen.forEach((l) => {
+    modell.leitungen.forEach((l) => {
       if (!Array.isArray(l.punkte) || l.punkte.length < 2) return;
       const art = sim ? sim.leitung(l.id) : null;
       const klasse = 'sp-leitung' + (gewaehlt.has(l.id) ? ' sp-gewaehlt' : '') + (art && art.klasse ? ' ' + art.klasse : '');
       leitungen.push(s('path', { class: klasse, d: leitungsPfad(l.punkte), 'data-id': l.id }, art ? s('title', { text: 'Leitung: ' + art.text }) : null));
     });
-    k.leitungsEbene.replaceChildren(...leitungen);
+    return leitungen;
   }
-  function zeichneVerbindungspunkte(k) {
+  function verbindungspunktKnoten(modell) {
     const anschluesse = [];
     const schienen = [];
-    k.modell.bauteile.forEach((b) => {
+    modell.bauteile.forEach((b) => {
       if (b.typ === 'schiene') schienen.push(Bib.schienenLinie(b));
       else if (Bib.eintrag(b.typ) && Bib.eintrag(b.typ).anschluesse.length) Bib.anschlussLagen(b).forEach((a) => anschluesse.push([a.x, a.y]));
     });
-    const punkte = Leitungen.verzweigungspunkte(k.modell.leitungen.filter((l) => Array.isArray(l.punkte)), anschluesse, schienen);
-    k.punktEbene.replaceChildren(...punkte.map((q) => s('circle', { class: 'sp-punkt', cx: q[0], cy: q[1], r: 3 })));
+    const punkte = Leitungen.verzweigungspunkte(modell.leitungen.filter((l) => Array.isArray(l.punkte)), anschluesse, schienen);
+    return punkte.map((q) => s('circle', { class: 'sp-punkt', cx: q[0], cy: q[1], r: 3 }));
   }
-  function zeichneBauteile(k, sim, gewaehlt) {
+  function bauteilKnoten(modell, sim, gewaehlt) {
     const koerper = [];
     const texte = [];
-    k.markenListe = [];
-    const ausdehnung = k.modell.ausdehnung();
+    const marken = [];
+    const ausdehnung = modell.ausdehnung();
     let breit = ausdehnung ? ausdehnung.x2 : 0;
     let hoch = ausdehnung ? ausdehnung.y2 : 0;
-    k.modell.bauteile.forEach((b) => {
+    modell.bauteile.forEach((b) => {
       const g = Symbole.zeichne(b, sim ? sim.zustand(b) : {});
       const kb = Symbole.begrenzung(b);
       if (sim) sim.markiere(g, b);
@@ -17625,16 +17773,28 @@
       koerper.push(g);
       Beschriftung.marken(b, kb, textBreite).forEach((m) => {
         m.id = b.id;
-        k.markenListe.push(m);
+        marken.push(m);
         markenKnoten(m).forEach((n) => texte.push(n));
         breit = Math.max(breit, m.x2);
         hoch = Math.max(hoch, m.y2);
       });
     });
+    return { koerper, texte, marken, breit, hoch };
+  }
+  function zeichneLeitungen(k, sim, gewaehlt) {
+    k.leitungsEbene.replaceChildren(...leitungsKnoten(k.modell, sim, gewaehlt));
+  }
+  function zeichneVerbindungspunkte(k) {
+    k.punktEbene.replaceChildren(...verbindungspunktKnoten(k.modell));
+  }
+  function zeichneBauteile(k, sim, gewaehlt) {
+    const teile = bauteilKnoten(k.modell, sim, gewaehlt);
+    const texte = teile.texte;
+    k.markenListe = teile.marken;
     if (sim) sim.texte().forEach((n) => texte.push(n));
-    k.bauteilEbene.replaceChildren(...koerper);
+    k.bauteilEbene.replaceChildren(...teile.koerper);
     k.textEbene.replaceChildren(...texte);
-    return { breit, hoch };
+    return { breit: teile.breit, hoch: teile.hoch };
   }
   function passeGroesseAn(k, inhalt) {
     const { LINKS, STREIFEN, RAND, RASTER } = k.masse;
@@ -18266,8 +18426,91 @@
     }
     return k.editor;
   }
+  const DRUCK_RAND = 12;
+  const DRUCK_SPALTEN = 5;
+  const DRUCK_ZELLE = 150;
+  const DRUCK_SCHRIFT = 11;
+  const DRUCK_ZEILE = 13;
+  const druckSvg = (titel, breite, hoehe, inhalt) => dom.druckSvg(Symbole.DRUCK_STIL, titel, breite, hoehe, inhalt);
+  function zeilenFuer(name) {
+    const breite = Math.floor((DRUCK_ZELLE - 8) / (DRUCK_SCHRIFT * 0.58));
+    const zeilen = [];
+    let zeile = '';
+    name.split(' ').forEach((wort) => {
+      if (zeile !== '' && (zeile + ' ' + wort).length > breite) {
+        zeilen.push(zeile);
+        zeile = wort;
+      } else {
+        zeile = zeile === '' ? wort : zeile + ' ' + wort;
+      }
+    });
+    if (zeile !== '') zeilen.push(zeile);
+    return zeilen;
+  }
+  function druckBauteile() {
+    return dom.ohneBrowser(() => {
+      const inhalt = [];
+      let y = DRUCK_RAND;
+      Bib.gruppen().forEach((gruppe) => {
+        const typen = Bib.typenDerGruppe(gruppe);
+        if (!typen.length) return;
+        inhalt.push(s('text', { class: 'sp-text sp-fett', x: DRUCK_RAND, y: y + 12, 'font-size': 14, text: gruppe }));
+        y += 20;
+        for (let i = 0; i < typen.length; i += DRUCK_SPALTEN) {
+          const reihe = typen.slice(i, i + DRUCK_SPALTEN);
+          const hoehe = Math.max(...reihe.map((e) => Symbole.paletteMass(e.typ).hoehe));
+          const zeilen = Math.max(...reihe.map((e) => zeilenFuer(e.name).length));
+          reihe.forEach((e, j) => {
+            const mass = Symbole.paletteMass(e.typ);
+            const x = DRUCK_RAND + j * DRUCK_ZELLE;
+            inhalt.push(s('g', { transform: 'translate(' + (x + (DRUCK_ZELLE - mass.breite) / 2) + ' ' + (y + (hoehe - mass.hoehe)) + ')' }, Symbole.palette(e.typ)));
+            zeilenFuer(e.name).forEach((z, n) => {
+              inhalt.push(s('text', { class: 'sp-text', x: x + DRUCK_ZELLE / 2, y: y + hoehe + 12 + n * DRUCK_ZEILE, 'text-anchor': 'middle', 'font-size': DRUCK_SCHRIFT, text: z }));
+            });
+          });
+          y += hoehe + 12 + zeilen * DRUCK_ZEILE + 6;
+        }
+        y += 4;
+      });
+      return druckSvg('Bauteile zum Zeichnen von Hand', DRUCK_RAND * 2 + DRUCK_SPALTEN * DRUCK_ZELLE, y + DRUCK_RAND - 6, inhalt);
+    });
+  }
+  function druckVorlage(aufgabe) {
+    const stand = aufgabe && aufgabe.ausgangsstellung;
+    if (!stand || !(stand.bauteile || []).length) return null;
+    return dom.ohneBrowser(() => {
+      const modell = new global.PlanModell(aufgabe);
+      if (!modell.lade(stand) || !modell.bauteile.length) return null;
+      const keine = new Set();
+      const teile = bauteilKnoten(modell, null, keine);
+      const stufen = Beschriftung.stufen(aufgabe.beschriftung, false);
+      const nummernKnoten = global.PlanStrompfadstreifen.nummern(MASSE, stufen.strompfade, modell.bauteile, modell.strompfade, -1).teile;
+      const punkte = [];
+      modell.bauteile.forEach((b) => {
+        const kb = Symbole.begrenzung(b);
+        punkte.push([kb.x1, kb.y1], [kb.x2, kb.y2]);
+      });
+      modell.leitungen.forEach((l) => (l.punkte || []).forEach((q) => punkte.push(q)));
+      teile.marken.forEach((m) => punkte.push([m.x1, m.y1], [m.x2, m.y2]));
+      const links = Math.min(...punkte.map((q) => q[0]));
+      const oben = Math.min(...punkte.map((q) => q[1]));
+      const rechts = Math.max(...punkte.map((q) => q[0]));
+      const unten = Math.max(...punkte.map((q) => q[1]));
+      const streifen = nummernKnoten.length ? MASSE.STREIFEN : 0;
+      const dx = DRUCK_RAND - links;
+      const dy = DRUCK_RAND + streifen - oben;
+      const breite = Math.ceil(dx + rechts + DRUCK_RAND);
+      const hoehe = Math.ceil(dy + unten + DRUCK_RAND);
+      const inhalt = [];
+      if (nummernKnoten.length) inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + DRUCK_RAND + ')' }, ...nummernKnoten));
+      inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + dy + ')' },
+        ...leitungsKnoten(modell, null, keine), ...verbindungspunktKnoten(modell), ...teile.koerper, ...teile.texte));
+      return druckSvg('Vorgegebener Stromlaufplan', breite, hoehe, inhalt);
+    });
+  }
   global.PlanEditor = {
     starte: starte,
+    druckBauteile, druckVorlage,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
     Entwurf: Entwurf.Entwurf,

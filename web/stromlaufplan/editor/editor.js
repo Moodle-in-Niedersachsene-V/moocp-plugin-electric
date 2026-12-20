@@ -229,37 +229,42 @@
   const leitungsPfad = (punkte) => pfad(punkte.map((q) => ({ x: q[0], y: q[1] })));
   const markenKnoten = (m) => m.zeilen.map((zeile, i) => s('text', { class: m.klasse, x: m.x, y: m.y + i * m.abstand, 'text-anchor': m.anker, text: zeile }));
 
-  function zeichneLeitungen(k, sim, gewaehlt) {
+  /** Die Knoten der Leitungen; ein Plan ohne Simulation und Auswahl zeichnet sie in Ruhe. */
+  function leitungsKnoten(modell, sim, gewaehlt) {
     const leitungen = [];
-    k.modell.leitungen.forEach((l) => {
+    modell.leitungen.forEach((l) => {
       if (!Array.isArray(l.punkte) || l.punkte.length < 2) return;
       const art = sim ? sim.leitung(l.id) : null;
       const klasse = 'sp-leitung' + (gewaehlt.has(l.id) ? ' sp-gewaehlt' : '') + (art && art.klasse ? ' ' + art.klasse : '');
       leitungen.push(s('path', { class: klasse, d: leitungsPfad(l.punkte), 'data-id': l.id }, art ? s('title', { text: 'Leitung: ' + art.text }) : null));
     });
-    k.leitungsEbene.replaceChildren(...leitungen);
+    return leitungen;
   }
 
-  function zeichneVerbindungspunkte(k) {
+  /** Die Knoten der Verbindungspunkte: dort, wo eine Leitung auf einem Anschluss, einer Schiene oder einer Leitung abzweigt. */
+  function verbindungspunktKnoten(modell) {
     const anschluesse = [];
     const schienen = [];
-    k.modell.bauteile.forEach((b) => {
+    modell.bauteile.forEach((b) => {
       if (b.typ === 'schiene') schienen.push(Bib.schienenLinie(b));
       else if (Bib.eintrag(b.typ) && Bib.eintrag(b.typ).anschluesse.length) Bib.anschlussLagen(b).forEach((a) => anschluesse.push([a.x, a.y]));
     });
-    const punkte = Leitungen.verzweigungspunkte(k.modell.leitungen.filter((l) => Array.isArray(l.punkte)), anschluesse, schienen);
-    k.punktEbene.replaceChildren(...punkte.map((q) => s('circle', { class: 'sp-punkt', cx: q[0], cy: q[1], r: 3 })));
+    const punkte = Leitungen.verzweigungspunkte(modell.leitungen.filter((l) => Array.isArray(l.punkte)), anschluesse, schienen);
+    return punkte.map((q) => s('circle', { class: 'sp-punkt', cx: q[0], cy: q[1], r: 3 }));
   }
 
-  /** Zeichnet Bauteile und ihre Beschriftung; gibt die Ausdehnung { breit, hoch } des Inhalts zurück. */
-  function zeichneBauteile(k, sim, gewaehlt) {
+  /**
+   * Die Knoten der Bauteile und ihrer Beschriftung, dazu die Plätze der Beschriftungen (`marken`) und die Ausdehnung
+   * { breit, hoch } des Inhalts einschließlich der Beschriftung.
+   */
+  function bauteilKnoten(modell, sim, gewaehlt) {
     const koerper = [];
     const texte = [];
-    k.markenListe = [];
-    const ausdehnung = k.modell.ausdehnung();
+    const marken = [];
+    const ausdehnung = modell.ausdehnung();
     let breit = ausdehnung ? ausdehnung.x2 : 0;
     let hoch = ausdehnung ? ausdehnung.y2 : 0;
-    k.modell.bauteile.forEach((b) => {
+    modell.bauteile.forEach((b) => {
       const g = Symbole.zeichne(b, sim ? sim.zustand(b) : {});
       const kb = Symbole.begrenzung(b);
       if (sim) sim.markiere(g, b);
@@ -270,16 +275,32 @@
       koerper.push(g);
       Beschriftung.marken(b, kb, textBreite).forEach((m) => {
         m.id = b.id;
-        k.markenListe.push(m);
+        marken.push(m);
         markenKnoten(m).forEach((n) => texte.push(n));
         breit = Math.max(breit, m.x2);
         hoch = Math.max(hoch, m.y2);
       });
     });
+    return { koerper, texte, marken, breit, hoch };
+  }
+
+  function zeichneLeitungen(k, sim, gewaehlt) {
+    k.leitungsEbene.replaceChildren(...leitungsKnoten(k.modell, sim, gewaehlt));
+  }
+
+  function zeichneVerbindungspunkte(k) {
+    k.punktEbene.replaceChildren(...verbindungspunktKnoten(k.modell));
+  }
+
+  /** Zeichnet Bauteile und ihre Beschriftung; gibt die Ausdehnung { breit, hoch } des Inhalts zurück. */
+  function zeichneBauteile(k, sim, gewaehlt) {
+    const teile = bauteilKnoten(k.modell, sim, gewaehlt);
+    const texte = teile.texte;
+    k.markenListe = teile.marken;
     if (sim) sim.texte().forEach((n) => texte.push(n));
-    k.bauteilEbene.replaceChildren(...koerper);
+    k.bauteilEbene.replaceChildren(...teile.koerper);
     k.textEbene.replaceChildren(...texte);
-    return { breit, hoch };
+    return { breit: teile.breit, hoch: teile.hoch };
   }
 
   /** Passt Größe der Fläche, Zoom und Raster dem Inhalt an. */
@@ -1021,8 +1042,116 @@
     return k.editor;
   }
 
+  // ==================================================================
+  // Papierfassung: SVG zum Ausdrucken (Schwarz auf Weiß, ohne Browser)
+  // ==================================================================
+  // Dieselben Figuren wie auf dem Bildschirm (Symbole, Leitungen, Beschriftung, Strompfadnummern); nur der Stil ist ein
+  // anderer (Symbole.DRUCK_STIL) und es gibt weder Auswahl noch Simulation. Die Datei steht als Bild auf einer Seite
+  // ohne plan.css und bringt ihre Stile mit. Den SVG-Namensraum setzt der Aufrufer (siehe SVG_NS in gemeinsam/editor/dom.js).
+  const DRUCK_RAND = 12;
+  const DRUCK_SPALTEN = 5;
+  const DRUCK_ZELLE = 150;
+  const DRUCK_SCHRIFT = 11;
+  const DRUCK_ZEILE = 13;
+
+  const druckSvg = (titel, breite, hoehe, inhalt) => dom.druckSvg(Symbole.DRUCK_STIL, titel, breite, hoehe, inhalt);
+
+  /** Der Name teilt sich an Leerzeichen und Bindestrichen in Zeilen, die in eine Zelle des Bogens passen. */
+  function zeilenFuer(name) {
+    const breite = Math.floor((DRUCK_ZELLE - 8) / (DRUCK_SCHRIFT * 0.58));
+    const zeilen = [];
+    let zeile = '';
+    name.split(' ').forEach((wort) => {
+      if (zeile !== '' && (zeile + ' ' + wort).length > breite) {
+        zeilen.push(zeile);
+        zeile = wort;
+      } else {
+        zeile = zeile === '' ? wort : zeile + ' ' + wort;
+      }
+    });
+    if (zeile !== '') zeilen.push(zeile);
+    return zeilen;
+  }
+
+  /**
+   * Der Bauteilbogen: alle Bauteile der Leiste nach Gruppen, je das Symbol, wie die Leiste es zeigt (nie mit Anschluss-
+   * bezeichnungen), und darunter sein Name (SVG als Text, ohne Namensraum). Die Schiene steht einmal; Lernende schreiben
+   * ihren Namen selbst daneben.
+   */
+  function druckBauteile() {
+    return dom.ohneBrowser(() => {
+      const inhalt = [];
+      let y = DRUCK_RAND;
+      Bib.gruppen().forEach((gruppe) => {
+        const typen = Bib.typenDerGruppe(gruppe);
+        if (!typen.length) return;
+        inhalt.push(s('text', { class: 'sp-text sp-fett', x: DRUCK_RAND, y: y + 12, 'font-size': 14, text: gruppe }));
+        y += 20;
+        for (let i = 0; i < typen.length; i += DRUCK_SPALTEN) {
+          const reihe = typen.slice(i, i + DRUCK_SPALTEN);
+          const hoehe = Math.max(...reihe.map((e) => Symbole.paletteMass(e.typ).hoehe));
+          const zeilen = Math.max(...reihe.map((e) => zeilenFuer(e.name).length));
+          reihe.forEach((e, j) => {
+            const mass = Symbole.paletteMass(e.typ);
+            const x = DRUCK_RAND + j * DRUCK_ZELLE;
+            inhalt.push(s('g', { transform: 'translate(' + (x + (DRUCK_ZELLE - mass.breite) / 2) + ' ' + (y + (hoehe - mass.hoehe)) + ')' }, Symbole.palette(e.typ)));
+            zeilenFuer(e.name).forEach((z, n) => {
+              inhalt.push(s('text', { class: 'sp-text', x: x + DRUCK_ZELLE / 2, y: y + hoehe + 12 + n * DRUCK_ZEILE, 'text-anchor': 'middle', 'font-size': DRUCK_SCHRIFT, text: z }));
+            });
+          });
+          y += hoehe + 12 + zeilen * DRUCK_ZEILE + 6;
+        }
+        y += 4;
+      });
+      return druckSvg('Bauteile zum Zeichnen von Hand', DRUCK_RAND * 2 + DRUCK_SPALTEN * DRUCK_ZELLE, y + DRUCK_RAND - 6, inhalt);
+    });
+  }
+
+  /**
+   * Die Vorgabe der Aufgabe, wie der Editor sie beim Start zeigt, ohne Simulation und Bedienelemente (SVG als Text,
+   * ohne Namensraum); null, wenn sie keine Bauteile hat. Die Strompfadnummern stehen so darüber wie im Editor. Die Zeichnung
+   * ist so groß wie der Plan; ein breiter Plan wird beim Einbinden verkleinert, nie beschnitten.
+   */
+  function druckVorlage(aufgabe) {
+    const stand = aufgabe && aufgabe.ausgangsstellung;
+    if (!stand || !(stand.bauteile || []).length) return null;
+    return dom.ohneBrowser(() => {
+      const modell = new global.PlanModell(aufgabe);
+      if (!modell.lade(stand) || !modell.bauteile.length) return null;
+      const keine = new Set();
+      const teile = bauteilKnoten(modell, null, keine);
+      const stufen = Beschriftung.stufen(aufgabe.beschriftung, false);
+      const nummernKnoten = global.PlanStrompfadstreifen.nummern(MASSE, stufen.strompfade, modell.bauteile, modell.strompfade, -1).teile;
+      // Der Ausschnitt reicht über alles, was gezeichnet wird: Symbole samt Schrift (der Leiter links einer Schiene), Leitungen
+      // und Beschriftungen. Über dem Plan steht der Streifen der Nummern nur, wenn es welche gibt.
+      const punkte = [];
+      modell.bauteile.forEach((b) => {
+        const kb = Symbole.begrenzung(b);
+        punkte.push([kb.x1, kb.y1], [kb.x2, kb.y2]);
+      });
+      modell.leitungen.forEach((l) => (l.punkte || []).forEach((q) => punkte.push(q)));
+      teile.marken.forEach((m) => punkte.push([m.x1, m.y1], [m.x2, m.y2]));
+      const links = Math.min(...punkte.map((q) => q[0]));
+      const oben = Math.min(...punkte.map((q) => q[1]));
+      const rechts = Math.max(...punkte.map((q) => q[0]));
+      const unten = Math.max(...punkte.map((q) => q[1]));
+      const streifen = nummernKnoten.length ? MASSE.STREIFEN : 0;
+      const dx = DRUCK_RAND - links;
+      const dy = DRUCK_RAND + streifen - oben;
+      const breite = Math.ceil(dx + rechts + DRUCK_RAND);
+      const hoehe = Math.ceil(dy + unten + DRUCK_RAND);
+      const inhalt = [];
+      if (nummernKnoten.length) inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + DRUCK_RAND + ')' }, ...nummernKnoten));
+      inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + dy + ')' },
+        ...leitungsKnoten(modell, null, keine), ...verbindungspunktKnoten(modell), ...teile.koerper, ...teile.texte));
+      return druckSvg('Vorgegebener Stromlaufplan', breite, hoehe, inhalt);
+    });
+  }
+
   global.PlanEditor = {
     starte: starte,
+    // Für die Papierfassung (plan_druck_fassung.dart)
+    druckBauteile, druckVorlage,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
     Entwurf: Entwurf.Entwurf,

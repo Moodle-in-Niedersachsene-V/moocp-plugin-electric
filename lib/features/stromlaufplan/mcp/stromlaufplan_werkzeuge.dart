@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:mcp_dart/mcp_dart.dart' show JsonSchema;
 
 import '../../../core/json/json_lesen.dart';
+import '../../../core/moodle/druck_fassung.dart' show DruckFassungFehler;
 import '../../../core/mcp/arbeitsordner.dart';
+import '../../../core/mcp/element_ablegen.dart';
 import '../../../core/mcp/lebenszyklus.dart';
 import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
@@ -16,6 +18,7 @@ import '../../../core/stack/stack_text.dart'
 import '../../../core/web/editor_ergebnis.dart';
 import '../data/js_plan_pruefkern.dart';
 import '../data/plan_editor.dart';
+import '../data/plan_element_datei.dart';
 import '../data/plan_quellen.dart';
 import '../data/plan_stack_frage.dart';
 import '../domain/plan_bewertung.dart';
@@ -91,6 +94,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     pruefen,
     bewerten,
     frage,
+    element,
   ];
 
   Werkzeug get editor => Werkzeug(
@@ -554,6 +558,64 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     }),
   );
 
+  Werkzeug get element => Werkzeug(
+    name: 'elektro_stromlaufplan_element',
+    titel: 'Element für eine Seite erzeugen',
+    beschreibung:
+        'Erzeugt aus einer Stromlaufplanaufgabe ein Element (eine HTML-Datei '
+        'mit dem Editor für Lernende) und gibt den <iframe>-Ausschnitt '
+        'zurück, der es in den Text einer Textseite, eines Textfelds oder '
+        'einer Aufgabe bindet. Die Datei kommt nach dateien/ des Ordners '
+        '„ordner“, den moocp beim Lesen angelegt hat oder den du für '
+        'aktivitaet_anlegen oder aendern vorbereitet hast (er muss im '
+        'Arbeitsordner liegen); ohne „ordner“ in den eigenen Ordner des '
+        'Plugins. Vorher elektro_stromlaufplan_pruefen. Ohne aufgabe nimmt es '
+        'die fertige Aufgabe aus dem Editor (nach „Fertig“). Ein Element ist '
+        'unbewertet: Lernende zeichnen, simulieren und sehen mit '
+        'anzeige.feedback, was ihr Plan erfüllt. Ein Element ist für Lernende '
+        'lesbar, auch Musterlösung, Anforderungen und Gegenproben: Sag das '
+        'der Lehrkraft; für eine Bewertung nimm eine STACK-Frage '
+        '(elektro_stromlaufplan_frage). Antwort: Pfade der Dateien (HTML und '
+        'die SVG-Bilder der Papierfassung: Bauteilbogen und Vorgabe, nie die '
+        'Lösung) und der Ausschnitt (Rahmen und Papierfassung für den Druck); '
+        'danach moocp (aktivitaet_anlegen oder aendern) mit dem Ausschnitt im '
+        'Text. Eine Datei gleichen Namens wird ersetzt. Schaltet die Aufgabe '
+        'anzeige.export (Herunterladen) oder anzeige.vollbild frei, trägt der '
+        'Rahmen mehr Rechte; moocp schreibt ihn dann nur mit code_ausnahme '
+        '(siehe Antwort).',
+    wirkung: Wirkung.schreibend,
+    eingabe: JsonSchema.object(
+      properties: {
+        'aufgabe': JsonSchema.object(
+          description:
+              'Optional: die Stromlaufplanaufgabe. Ohne Angabe die fertige '
+              'Aufgabe aus dem Editor (nach „Fertig“). $_aufgabeBeschreibung',
+          additionalProperties: true,
+        ),
+        'ordner': JsonSchema.string(
+          description:
+              'Optional: Ordner im Arbeitsordner, in dessen dateien/ die '
+              'Datei kommt.',
+        ),
+      },
+    ),
+    aufruf: (aufruf) => _melde(() async {
+      final aufgabe = await _aufgabeOderFertige(aufruf);
+      final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
+      final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
+      return legeElementAb(
+        arbeitsordner: arbeitsordner,
+        ordnerArgument: aufruf.argumente['ordner'],
+        sitzungsOrdner: null,
+        titel: aufgabe.titel ?? '',
+        erzeuge: () => PlanElementErzeuger(quellen).erzeuge(aufgabe),
+        lesbarHinweis:
+            'Für die Lehrkraft: Lernende können die Datei lesen, auch '
+            'Musterlösung, Anforderungen und Gegenproben.',
+      );
+    }),
+  );
+
   /// Die Aufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige Aufgabe des
   /// Editors. Wirft [FormatFehler] oder [Anleitung].
   Future<Stromlaufplanaufgabe> _aufgabeOderFertige(
@@ -609,6 +671,12 @@ Future<Antwort> _melde(Future<Antwort> Function() arbeit) => melde(
     PfadFehler(:final meldung) => Antwort.fehler(meldung),
     StackFrageFehler(:final meldung) => Antwort.fehler(
       'Die STACK-Frage lässt sich nicht erzeugen: $meldung',
+    ),
+    ElementFehler(:final meldung) => Antwort.fehler(
+      'Das Element lässt sich nicht erzeugen: $meldung',
+    ),
+    DruckFassungFehler(:final meldung) => Antwort.fehler(
+      'Die Papierfassung lässt sich nicht erzeugen: $meldung',
     ),
     FileSystemException(:final message) => Antwort.fehler(
       'Eine Datei ließ sich nicht lesen oder schreiben: $message',

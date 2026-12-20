@@ -31,7 +31,8 @@
  *   begrenzung(bauteil)                 { x1, y1, x2, y2 }: Rechteck um das gezeichnete Symbol in Planlagen, mit
  *                                       Drehung, über alle Stellungen des Symbols (zum Treffen und für die Plätze der
  *                                       Beschriftung)
- *   DRUCK_STIL                          die Stile für `druckSvg` (Schwarz auf Weiß, ohne Zustandsfarben)
+ *   DRUCK_STIL                          die Stile für `druckSvg` (Schwarz auf Weiß, ohne Zustandsfarben): Symbole, Leitungen,
+ *                                       Beschriftung und Strompfadnummern
  */
 (function (global) {
   'use strict';
@@ -648,6 +649,13 @@
     '.sp-text { font-family: Arial, Helvetica, sans-serif; fill: #000; stroke: none; }',
     '.sp-fett { font-weight: 700; }',
     '.sp-platzhalter { fill: #999; }',
+    '.sp-leitung { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
+    '.sp-punkt { fill: #000; }',
+    '.sp-bmk, .sp-anschlusstext, .sp-freitext, .sp-strompfad { font-family: Arial, Helvetica, sans-serif; fill: #000; }',
+    '.sp-bmk, .sp-strompfad { font-weight: 700; }',
+    '.sp-bmk { font-size: 12px; }',
+    '.sp-anschlusstext, .sp-freitext { font-size: 10px; }',
+    '.sp-strompfad { font-size: 14px; }',
   ].join('\n');
 
   global.PlanSymbole = { SYMBOLE, zeichne, palette, paletteMass, begrenzung, DRUCK_STIL };

@@ -5,6 +5,7 @@ import 'package:mcp_dart/mcp_dart.dart' show JsonSchema;
 import 'package:path/path.dart' as p;
 
 import '../../../core/mcp/arbeitsordner.dart';
+import '../../../core/mcp/element_ablegen.dart';
 import '../../../core/mcp/lebenszyklus.dart';
 import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
@@ -671,55 +672,18 @@ final class LogikWerkzeuge implements Lebenszyklus {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
-      final ordnerArgument = aufruf.argumente['ordner'];
-      final String? ordner;
-      final String ziel;
-      if (ordnerArgument is String && ordnerArgument.isNotEmpty) {
-        ziel = arbeitsordner.vorhandenerOrdner(ordnerArgument);
-        ordner = arbeitsordner.fuerAntwort(ziel);
-      } else if (ausEditor && _sitzung.elementOrdner != null) {
-        ziel = _sitzung.elementOrdner!;
-        ordner = arbeitsordner.fuerAntwort(ziel);
-      } else {
-        ordner = null;
-        ziel = arbeitsordner.eigener;
-      }
       final quellen = await StackQuellen.ausWebOrdner(await _web());
-      final erzeugt = ElementErzeuger(quellen).erzeuge(aufgabe);
-      final dateien = Directory(p.join(ziel, 'dateien'))
-        ..createSync(recursive: true);
-      final geschrieben = [
-        for (final MapEntry(key: name, value: inhalt) in {
-          erzeugt.dateiname: erzeugt.html,
-          ...erzeugt.dateien,
-        }.entries)
-          File(p.join(dateien.path, name))..writeAsStringSync(inhalt),
-      ];
-      return Antwort.text(
-        [
-          'Das Element „${aufgabe.titel}“ liegt im Arbeitsordner von moocp, '
-              'dazu die Bilder der Papierfassung (insgesamt '
-              '${geschrieben.length} Dateien):\n'
-              '${geschrieben.map((d) => arbeitsordner.fuerAntwort(d.path)).join('\n')}',
-          'Ausschnitt für den Text der Seite, Rahmen und Papierfassung (so '
-              'übernehmen, nichts ändern; die Papierfassung erscheint nur im '
-              'Druck der Seite, den Lernende im Notfall brauchen):',
-          erzeugt.ausschnitt,
-          'Der Rahmen im Text der Seite gehört zur Datei: Ersetze ihn immer '
-              'durch genau diesen Ausschnitt, auch wenn die Datei gleich heißt '
-              'und im Text schon ein Rahmen steht. Den Rahmen änderst du nie '
-              'von Hand.',
-          if (ordner != null)
-            'Der Ordner ist „$ordner“; mit aktivitaet_anlegen oder aendern '
-                'wandert die Datei mit.'
-          else
-            'Die Datei liegt im eigenen Ordner des Plugins; gib moocp den Ordner '
-                '„${arbeitsordner.fuerAntwort(ziel)}“ als Ordner mit dateien/ an.',
-          if (erzeugt.brauchtCodeausnahme) _codeausnahmeHinweis(erzeugt),
-          if (aufgabe.musterloesung != null || aufgabe.anforderungen.isNotEmpty)
-            'Für die Lehrkraft: Lernende können die Datei lesen, auch '
-                'Musterlösung und Anforderungen.',
-        ].join('\n'),
+      return legeElementAb(
+        arbeitsordner: arbeitsordner,
+        ordnerArgument: aufruf.argumente['ordner'],
+        sitzungsOrdner: ausEditor ? _sitzung.elementOrdner : null,
+        titel: aufgabe.titel ?? '',
+        erzeuge: () => ElementErzeuger(quellen).erzeuge(aufgabe),
+        lesbarHinweis:
+            aufgabe.musterloesung != null || aufgabe.anforderungen.isNotEmpty
+            ? 'Für die Lehrkraft: Lernende können die Datei lesen, auch '
+                  'Musterlösung und Anforderungen.'
+            : null,
       );
     }),
   );
@@ -759,32 +723,6 @@ final class LogikWerkzeuge implements Lebenszyklus {
       );
     }),
   );
-
-  /// Was die Antwort über den Rahmen mit mehr Rechten sagt: welche Rechte, und
-  /// dass moocp den Ausschnitt nur mit `code_ausnahme` schreibt.
-  String _codeausnahmeHinweis(ElementDatei element) {
-    final rechte = [
-      if (element.herunterladen)
-        'Herunterladen (sandbox „allow-scripts allow-downloads“: der Editor '
-            'bietet „Speichern“ an, Lernende laden ihren Stand als Datei auf '
-            'ihren Rechner)',
-      if (element.vollbild)
-        'Vollbild (Attribut „allowfullscreen“: der Editor bietet den Knopf '
-            '„Vollbild“ an)',
-    ];
-    return 'Achtung, der Rahmen trägt mehr Rechte als '
-        'sandbox="allow-scripts": ${rechte.join(' und ')}. moocp schreibt '
-        'diesen Ausschnitt nur mit dem Parameter code_ausnahme (eine '
-        'Begründung als Text) des schreibenden moocp-Werkzeugs '
-        '(aktivitaet_anlegen, aendern …). Die Lehrkraft sieht dann die '
-        'rote Codewarnung von moocp und entscheidet; ihre Zustimmung gilt für '
-        'diesen einen Schreibvorgang, jede spätere Änderung der Elementdatei '
-        'fragt wieder. Fordere code_ausnahme nur an, wenn die Lehrkraft diese '
-        'Rechte ausdrücklich will, und nenne sie vorher im Plan. Lehnt sie ab, '
-        'erzeuge das Element neu, mit export und vollbild auf false, und ersetze '
-        'den Rahmen im Text durch den neuen Ausschnitt; stutze den Rahmen '
-        'nicht zurück.';
-  }
 
   /// Die Logikaufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige
   /// Logikaufgabe des Editors, wenn das Plugin sie nach „Fertig“ geprüft hat

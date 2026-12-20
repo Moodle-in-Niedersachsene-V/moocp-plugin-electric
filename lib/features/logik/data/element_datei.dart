@@ -1,70 +1,18 @@
+import '../../../core/moodle/element_datei.dart';
 import '../../../core/moodle/element_rahmen.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import 'druck_fassung.dart';
-import 'element_regeln.dart';
 import 'stack_bloecke.dart';
 import 'stack_quellen.dart';
 
+export '../../../core/moodle/element_datei.dart'
+    show ElementDatei, ElementFehler;
 export '../../../core/moodle/element_rahmen.dart' show hoeheElement, rahmenFuer;
 export 'element_regeln.dart' show elementFehler;
 
-/// Die Datei lässt sich nicht erzeugen, etwa weil moocp sie als Element
-/// abwiese.
-class ElementFehler implements Exception {
-  final String meldung;
-
-  const ElementFehler(this.meldung);
-
-  @override
-  String toString() => 'ElementFehler: $meldung';
-}
-
 /// Kennung des Blocks mit der Logikaufgabe in der Element-Datei.
 const _blockId = 'elektro-logikaufgabe';
-
-/// Ein Element: die HTML-Datei und der Rahmen, der sie in eine Seite bindet.
-class ElementDatei {
-  /// Name der Datei in `dateien/` des Arbeitsordners von moocp.
-  final String dateiname;
-
-  /// Die Datei ohne den Kopf, den moocp beim Schreiben setzt.
-  final String html;
-
-  /// Der `<iframe>` für den Text der Seite; er fällt aus dem Druck.
-  final String rahmen;
-
-  /// Das Recht „Herunterladen“ trägt der Rahmen (`allow-downloads`); der
-  /// Editor bietet dann „Speichern“ an.
-  final bool herunterladen;
-
-  /// Das Recht „Vollbild“ trägt der Rahmen (`allowfullscreen`).
-  final bool vollbild;
-
-  /// Die Papierfassung (HTML-Block, nur im Druck sichtbar).
-  final String papierfassung;
-
-  /// Die SVG-Dateien der Papierfassung (Name zu Inhalt), neben [dateiname] in
-  /// `dateien/` abzulegen.
-  final Map<String, String> dateien;
-
-  const ElementDatei({
-    required this.dateiname,
-    required this.html,
-    required this.rahmen,
-    required this.herunterladen,
-    required this.vollbild,
-    required this.papierfassung,
-    required this.dateien,
-  });
-
-  /// Trägt der Rahmen mehr als `sandbox="allow-scripts"`? Dann schreibt moocp
-  /// den Ausschnitt nur mit einer Codeausnahme (moocp E43).
-  bool get brauchtCodeausnahme => herunterladen || vollbild;
-
-  /// Der Ausschnitt für den Text der Seite: Rahmen und Papierfassung.
-  String get ausschnitt => '$rahmen\n$papierfassung';
-}
 
 /// Start des Editors in der Element-Datei: Die Aufgabe kommt aus dem JSON-Block
 /// der Datei, damit sie nur einmal darin steht. „Öffnen …“ und „Speichern“
@@ -114,65 +62,24 @@ class ElementErzeuger {
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
     final start = _start(vollbild: vollbild);
-    final code =
-        "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();";
-    final css = _quellen.editorCss;
-    // Ein „</script“ im Code oder „</style“ im Stil beendete das Element
-    // vorzeitig; die Quellen enthalten das nicht, ein Austausch könnte es.
-    for (final (text, was) in [(code, 'script'), (css, 'style')]) {
-      if (RegExp('</$was|<!--', caseSensitive: false).hasMatch(text)) {
-        throw ElementFehler('Im $was steht „</$was“ oder „<!--“.');
-      }
-    }
-    final dateiname = '${dateinamenStammZu(titel)}.html';
-    final html =
-        '''<!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<title>${htmlMaskiert(titel)}</title>
-<style>
-$css
-body { margin: 0; padding: .5rem; background: transparent; }
-#logo-editor { height: calc(100vh - 1rem); }
-</style>
-</head>
-<body>
-<div id="logo-editor"></div>
-${jsonBlockElement(_blockId, aufgabe.alsJson())}
-<script>
-$code
-</script>
-</body>
-</html>
-''';
-    final fehler = elementFehler(html);
-    if (fehler.isNotEmpty) {
-      throw ElementFehler(
-        'moocp würde das Element abweisen:\n${fehler.map((f) => '  - $f').join('\n')}',
-      );
-    }
     final aufgabentext = aufgabe.aufgabentext;
-    final papier = DruckFassungErzeuger(_quellen).erzeuge(
-      aufgabe,
-      dateinamenStammZu(titel),
-      aufgabentextHtml: aufgabentext == null || aufgabentext.isEmpty
-          ? null
-          : '<p>${htmlMaskiert(aufgabentext)}</p>',
-    );
-    return ElementDatei(
-      dateiname: dateiname,
-      html: html,
-      rahmen: rahmenFuer(
-        dateiname,
-        titel,
-        herunterladen: herunterladen,
-        vollbild: vollbild,
+    return baueElement(
+      titel: titel,
+      behaelterId: 'logo-editor',
+      blockId: _blockId,
+      blockJson: aufgabe.alsJson(),
+      code:
+          "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
+      css: _quellen.editorCss,
+      papier: (stamm) => DruckFassungErzeuger(_quellen).erzeuge(
+        aufgabe,
+        stamm,
+        aufgabentextHtml: aufgabentext == null || aufgabentext.isEmpty
+            ? null
+            : '<p>${htmlMaskiert(aufgabentext)}</p>',
       ),
       herunterladen: herunterladen,
       vollbild: vollbild,
-      papierfassung: papier.html,
-      dateien: papier.dateien,
     );
   }
 }

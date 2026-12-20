@@ -6,6 +6,7 @@ import '../../../core/stack/stack_xml.dart';
 import '../domain/plan_pruefkern.dart';
 import '../domain/stromlaufplan.dart';
 import '../domain/stromlaufplanaufgabe.dart';
+import 'plan_druck_fassung.dart';
 import 'plan_stack_ablage.dart';
 import 'plan_stack_bloecke.dart';
 import 'plan_stack_quellen.dart';
@@ -29,12 +30,19 @@ class PlanStackFrageErzeuger {
   final StromlaufplanPruefkern _kern;
   final PlanStackQuellen _quellen;
   final Random _zufall;
+  final PlanDruckFassungErzeuger _druck;
 
   /// [zufall] liefert Kennung und Schlüssel der Frage (ganze Zahlen unter
   /// 2^31); ohne Angabe sind es sichere Zufallszahlen, Tests geben einen
-  /// festen Startwert vor.
-  PlanStackFrageErzeuger(this._kern, this._quellen, {Random? zufall})
-    : _zufall = zufall ?? Random.secure();
+  /// festen Startwert vor. [druck] zeichnet die Papierfassung; ohne Angabe aus
+  /// den [_quellen].
+  PlanStackFrageErzeuger(
+    this._kern,
+    this._quellen, {
+    Random? zufall,
+    PlanDruckFassungErzeuger? druck,
+  }) : _zufall = zufall ?? Random.secure(),
+       _druck = druck ?? PlanDruckFassungErzeuger(_quellen);
 
   /// Erzeugt die Frage. [aufgabentextHtml] steht über dem Editor; ohne ihn
   /// gilt `<p>aufgabentext</p>`. Die Punkte der Testfälle (Musterlösung, leerer
@@ -129,16 +137,20 @@ class PlanStackFrageErzeuger {
     final text = aufgabentextHtml == null || aufgabentextHtml.isEmpty
         ? '<p>${aufgabe.aufgabentext ?? ''}</p>'
         : aufgabentextHtml;
+    final papier = _druck.erzeuge(aufgabe, dateinamenStammZu(titel));
     return StackFrage(
       name: titel,
       idnummer: planIdnummerZu(titel),
       punkte: hoechst,
       beschreibung: 'Stromlaufplanaufgabe, erzeugt mit dem Plugin elektro.',
       variablen: variablen,
+      // Die Papierfassung steht zwischen Aufgabentext und Editor; der Editor
+      // fällt aus dem Druck.
       fragetext:
-          '$text\n'
+          '$text\n${papier.html}\n<div class="ab-nicht-drucken">'
           '[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" '
-          'width="100%" height="${planHoeheEditor}px"]]\n$code\n[[/jsxgraph]]',
+          'width="100%" height="${planHoeheEditor}px"]]\n$code\n[[/jsxgraph]]</div>',
+      dateien: papier.dateien,
       // Moodle zeigt das allgemeine Feedback je nach Überprüfungsoptionen des
       // Tests (z. B. erst nach Testende); deshalb steht die Musterlösung
       // immer darin.

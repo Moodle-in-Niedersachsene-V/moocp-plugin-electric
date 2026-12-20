@@ -1,6 +1,6 @@
 # 37 Element für Textseite, Textfeld und Aufgabe
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 36
 Merkmale: parallel möglich
@@ -22,3 +22,5 @@ Eine Stromlaufplanaufgabe lässt sich als unbewertetes Element in Moodle einbett
 - Alle JS-Dateien im Element halten Architektur, Abschnitt 7.3 ein.
 
 ## Comments
+
+- Stand: Das Element trägt nach ADR 0004 die vollständige Aufgabe; das Zurücklesen ist verlustfrei (Rundlauftest je Beispiel). Element, Papierfassung und das Ablegen teilen sich `lib/core/moodle/element_datei.dart`, `druck_fassung.dart` und `lib/core/mcp/element_ablegen.dart` mit der Logikaufgabe. Größe: etwa 500 KB mit Rückmeldung. Gesehen im Browser: Editor im Element startet, Simulation, „Lösung prüfen“, zwei Plan-Elemente und ein Logik-Element auf einer Seite (vor der Umstellung auf die vollständige Aufgabe; danach nur Tests). Nicht geprüft: echtes Moodle; der Rahmen mit `sandbox="allow-scripts"` blieb im Vorschaufenster leer (auch beim Logik-Element), geprüft wurde mit `allow-same-origin`.
