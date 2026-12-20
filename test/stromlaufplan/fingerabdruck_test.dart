@@ -1,0 +1,346 @@
+// Der Fingerabdruck eines Plans (`ans1` der STACK-Frage) und die Auswertung `punkte;z;text`: Er hängt nur von dem ab,
+// was die Bewertung liest, nicht von Feldreihenfolge, Listenreihenfolge, Lage der Beschriftungen und freien Texten.
+import 'dart:convert';
+
+import 'package:test/test.dart';
+
+import '../support/kern_zugriff.dart';
+import '../support/plan_kern_zugriff.dart';
+
+typedef _Plan = Map<String, Object?>;
+
+void main() {
+  late PlanKernZugriff kern;
+
+  setUpAll(() async => kern = await PlanKernZugriff.laden());
+  tearDownAll(() => kern.freigeben());
+
+  List<int> abdruck(Object? plan) {
+    final r = kern.rufe('PlanPruef.fingerabdruck', [plan]);
+    expect(r, isA<List>(), reason: '$r');
+    return [for (final z in r as List) z as int];
+  }
+
+  _Plan plan(String beispiel) => beispielLoesung(beispiel, 'muster');
+  _Plan kopie(_Plan p) => jsonDecode(jsonEncode(p)) as _Plan;
+  List<_Plan> liste(_Plan p, String name) => [
+    for (final e in p[name] as List) (e as Map).cast<String, Object?>(),
+  ];
+
+  /// Jedes Objekt mit umgekehrter Feldreihenfolge, die Listen der Schaltung umgekehrt (Punktlisten einer Leitung
+  /// behalten ihre Reihenfolge: Sie sind Koordinaten).
+  Object? umgekehrt(Object? w, {bool ebene = true}) {
+    if (w is List) {
+      final e = [for (final x in w) umgekehrt(x, ebene: false)];
+      return ebene ? e.reversed.toList() : e;
+    }
+    if (w is Map) {
+      return {
+        for (final k in w.keys.toList().reversed)
+          k: umgekehrt(
+            w[k],
+            ebene: ['bauteile', 'leitungen', 'strompfade'].contains(k),
+          ),
+      };
+    }
+    return w;
+  }
+
+  final beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+
+  group('Gestalt', () {
+    test('Formatversion, zwei Zahlen und zwei Prüfsummen unter 2^31', () {
+      for (final b in beispiele) {
+        final p = plan(b);
+        final a = abdruck(p);
+        expect(a, hasLength(5));
+        expect(a[0], 1);
+        final textbauteile = liste(
+          p,
+          'bauteile',
+        ).where((e) => e['typ'] == 'text');
+        expect(a[1], (p['bauteile'] as List).length - textbauteile.length);
+        expect(a[2], (p['leitungen'] as List).length);
+        for (final h in a.skip(3)) {
+          expect(h, inInclusiveRange(0, 2147483646), reason: b);
+        }
+        expect(a[3], isNot(a[4]), reason: b);
+      }
+    });
+
+    test('der leere Plan hat einen Fingerabdruck', () {
+      final a = abdruck({'bauteile': [], 'leitungen': []});
+      expect(a.sublist(0, 3), [1, 0, 0]);
+    });
+
+    test(
+      'zwei verschiedene Pläne der Beispiele haben verschiedene Abdrücke',
+      () {
+        final alle = {
+          for (final b in beispiele)
+            for (final f in ['muster', 'ohne-selbsthaltung', 'ohne-sicherung'])
+              '$b/$f': abdruck(beispielLoesung(b, f)).join(','),
+        };
+        expect(alle.values.toSet(), hasLength(alle.length));
+      },
+    );
+  });
+
+  group('stabil', () {
+    test('gegen Feldreihenfolge und Listenreihenfolge', () {
+      for (final b in beispiele) {
+        final p = plan(b);
+        expect(abdruck(umgekehrt(p)), abdruck(p), reason: b);
+      }
+    });
+
+    test(
+      'gegen Versatz von Beschriftungen, freie Texte, fest und Textbauteile',
+      () {
+        final p = plan('selbsthaltung');
+        final a = abdruck(p);
+        final q = kopie(p);
+        for (final bt in liste(q, 'bauteile')) {
+          bt['lage'] = {
+            'bmk': [7, -3],
+            'text': [1, 1],
+          };
+          bt['text'] = 'anderer Text';
+          bt['fest'] = true;
+          bt['unbekannt'] = 'wird nicht gelesen';
+        }
+        for (final l in liste(q, 'leitungen')) {
+          l['fest'] = true;
+          l['lage'] = {'x': 1};
+        }
+        expect(abdruck(q), a);
+        (q['bauteile'] as List).addAll([
+          {'id': 'T1', 'typ': 'text', 'x': 500, 'y': 60, 'text': 'Rechtslauf'},
+          {'id': 'T2', 'typ': 'text', 'x': 10, 'y': 10, 'text': 'noch einer'},
+        ]);
+        expect(abdruck(q), a);
+      },
+    );
+
+    test('gegen Leerraum um das Kennzeichen', () {
+      final p = plan('selbsthaltung');
+      final q = kopie(p);
+      final b = liste(q, 'bauteile').firstWhere((e) => e['bmk'] == 'Q1');
+      b['bmk'] = '  Q1 ';
+      expect(abdruck(q), abdruck(p));
+    });
+
+    test('ohne dreh und mit dreh 0 gleich', () {
+      final p = plan('selbsthaltung');
+      final q = kopie(p);
+      for (final bt in liste(q, 'bauteile')) {
+        if (bt['dreh'] == 0) bt.remove('dreh');
+      }
+      expect(abdruck(q), abdruck(p));
+    });
+  });
+
+  group('ändert sich', () {
+    void aenderung(String name, void Function(_Plan) tu) {
+      test(name, () {
+        final q = kopie(plan('selbsthaltung'));
+        tu(q);
+        expect(abdruck(q), isNot(abdruck(plan('selbsthaltung'))));
+      });
+    }
+
+    _Plan bauteil(_Plan q, String bmk) =>
+        liste(q, 'bauteile').firstWhere((e) => e['bmk'] == bmk);
+
+    aenderung('bei geänderter Verdrahtung', (q) {
+      final l = liste(q, 'leitungen').first;
+      if (l['punkte'] != null) {
+        ((l['punkte'] as List).last as List)[0] =
+            ((l['punkte'] as List).last as List)[0] + 10;
+      } else {
+        l['nach'] = '${l['nach']}x';
+      }
+    });
+    aenderung(
+      'bei einer Leitung weniger',
+      (q) => (q['leitungen'] as List).removeLast(),
+    );
+    aenderung(
+      'bei einem Bauteil mehr',
+      (q) => (q['bauteile'] as List).add({
+        'id': 'NEU',
+        'typ': 'taster_s',
+        'x': 0,
+        'y': 0,
+      }),
+    );
+    aenderung(
+      'bei geänderter Lage x',
+      (q) => bauteil(q, 'Q1')['x'] = (bauteil(q, 'Q1')['x'] as int) + 10,
+    );
+    aenderung(
+      'bei geänderter Lage y',
+      (q) => bauteil(q, 'Q1')['y'] = (bauteil(q, 'Q1')['y'] as int) + 10,
+    );
+    aenderung('bei geänderter Drehung', (q) => bauteil(q, 'Q1')['dreh'] = 90);
+    aenderung(
+      'bei geändertem Kennzeichen',
+      (q) => bauteil(q, 'Q1')['bmk'] = 'Q2',
+    );
+    aenderung('bei geänderter Anschlussbezeichnung', (q) {
+      final an = (bauteil(q, 'Q1')['anschluesse'] as Map)
+          .cast<String, Object?>();
+      an[an.keys.first] = 'X9';
+    });
+    aenderung('bei geänderter Zeit', (q) => bauteil(q, 'Q1')['zeit'] = 5);
+    aenderung('bei geänderter Schienenlänge', (q) {
+      final s = liste(q, 'bauteile').firstWhere((e) => e['typ'] == 'schiene');
+      s['laenge'] = (s['laenge'] as int) + 10;
+    });
+    aenderung('bei anderem Leiter einer Schiene', (q) {
+      final s = liste(q, 'bauteile').firstWhere((e) => e['typ'] == 'schiene');
+      s['leiter'] = s['leiter'] == 'L1' ? 'L2' : 'L1';
+    });
+    aenderung(
+      'bei geändertem Inneren',
+      (q) => bauteil(q, 'Q1')['inneres'] = {'a': 1},
+    );
+    aenderung(
+      'bei einer Strompfadnummer',
+      (q) => q['strompfade'] = [
+        {'x': 100, 'nr': '1'},
+      ],
+    );
+
+    test('bei geänderter Strompfadnummer und -lage', () {
+      final q = kopie(plan('selbsthaltung'))
+        ..['strompfade'] = [
+          {'x': 100, 'nr': '1'},
+        ];
+      final r = kopie(q)
+        ..['strompfade'] = [
+          {'x': 100, 'nr': '2'},
+        ];
+      final s = kopie(q)
+        ..['strompfade'] = [
+          {'x': 110, 'nr': '1'},
+        ];
+      expect({
+        abdruck(q).join(','),
+        abdruck(r).join(','),
+        abdruck(s).join(','),
+      }, hasLength(3));
+    });
+  });
+
+  group('Eingabefehler', () {
+    for (final (name, eingabe) in <(String, Object?)>[
+      ('null', null),
+      ('eine Zahl', 5),
+      ('eine Liste', []),
+      ('ohne Listen', {}),
+      ('ohne leitungen', {'bauteile': []}),
+      ('leitungen keine Liste', {'bauteile': [], 'leitungen': 'x'}),
+      (
+        'strompfade keine Liste',
+        {'bauteile': [], 'leitungen': [], 'strompfade': 3},
+      ),
+      (
+        'Bauteil kein Objekt',
+        {
+          'bauteile': [1],
+          'leitungen': [],
+        },
+      ),
+      (
+        'Leitung kein Objekt',
+        {
+          'bauteile': [],
+          'leitungen': [null],
+        },
+      ),
+      (
+        'Strompfad kein Objekt',
+        {
+          'bauteile': [],
+          'leitungen': [],
+          'strompfade': ['x'],
+        },
+      ),
+    ]) {
+      test(name, () {
+        final r = kern.rufe('PlanPruef.fingerabdruck', [eingabe]);
+        expect(r, isA<Map>());
+        expect((r as Map)['fehler'], isA<String>());
+        expect(r['fehler'], isNotEmpty);
+      });
+    }
+
+    test(
+      'ein Plan mit Fehlern in seinen Werten bekommt einen Fingerabdruck',
+      () {
+        final r = kern.rufe('PlanPruef.fingerabdruck', [
+          {
+            'bauteile': [
+              {'id': 'B1', 'typ': 'gibt-es-nicht', 'x': 3, 'y': 4},
+            ],
+            'leitungen': [],
+          },
+        ]);
+        expect(r, isA<List>());
+      },
+    );
+  });
+
+  group('Auswertung punkte;z;text', () {
+    final aufgabe = beispielAufgabe('selbsthaltung');
+
+    String auswertung(Object? p, {bool feedback = true}) {
+      final a = kopie(aufgabe)..['anzeige'] = {'feedback': feedback};
+      final b = kern.bericht(a, p);
+      final fp = abdruck(p);
+      return kern.rufe('PlanPruef.auswertungText', [a, b, fp, 4711, 98765])
+          as String;
+    }
+
+    test('die Punkte des Berichts, z über die Zahlen des Fingerabdrucks', () {
+      final p = plan('selbsthaltung');
+      final text = auswertung(p);
+      final teile = text.split(';');
+      expect(teile, hasLength(3));
+      final bericht = kern.bericht(aufgabe, p);
+      expect(int.parse(teile[0]), bericht['punkte']);
+      final z = kern.rufe('ElektroAuswertung.kennzeichen', [
+        98765,
+        4711,
+        abdruck(p),
+        bericht['punkte'],
+        teile[2],
+      ]);
+      expect(int.parse(teile[1]), z);
+    });
+
+    test(
+      'ohne Feedback bleibt der Text leer, mit Feedback nennt er Verletztes',
+      () {
+        final leer = beispielLoesung('selbsthaltung', 'leer');
+        expect(auswertung(leer, feedback: false), endsWith(';'));
+        expect(auswertung(leer), contains('Nicht erfüllt'));
+      },
+    );
+  });
+
+  test('LogoPruef.kennzeichen und die Hilfen sind die der gemeinsamen Datei', () async {
+    final logik = await KernZugriff.laden();
+    addTearDown(logik.freigeben);
+    for (final name in ['kennzeichen', 'bereinigeText']) {
+      expect(
+        logik.rufe(
+          '(function () { return LogoPruef.$name === ElektroAuswertung.$name; })',
+        ),
+        isTrue,
+        reason: name,
+      );
+    }
+  });
+}

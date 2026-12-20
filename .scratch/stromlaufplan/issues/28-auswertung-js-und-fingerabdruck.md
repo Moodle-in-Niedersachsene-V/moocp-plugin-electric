@@ -1,6 +1,6 @@
 # 28 Gemeinsames auswertung.js, Plan-Auswerter, Fingerabdruck
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 24, 27
 Merkmale: berührt die Logikaufgabe, riskant

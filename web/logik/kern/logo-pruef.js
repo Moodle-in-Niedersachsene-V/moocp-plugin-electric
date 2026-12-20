@@ -10,7 +10,7 @@
  * Wer eine Regel im Maxima-Kern ändert, ändert sie hier genauso.
  *
  * Läuft unverändert in Node (require) und im Browser (window.LogoPruef; dort
- * muss kern/logo-sim.js vorher geladen sein).
+ * müssen gemeinsam/kern/auswertung.js und kern/logo-sim.js vorher geladen sein).
  *
  *   aufgabeDaten(aufgabe) → daten       Gegenstück zum ersten Argument von lk_bewerte
  *   bewerteListe(daten, antwort)        Port von lk_bewerte; antwort = [bl, aus] (Zahlenliste wie
@@ -40,12 +40,15 @@
  *   grenze   größte erlaubte Zustandszahl (wie lk_grenze; nur Tests ändern sie)
  */
 (function (wurzel, fabrik) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrik(require('./logo-sim.js'));
-  else wurzel.LogoPruef = fabrik(wurzel.LogoSim);
-})(typeof self !== 'undefined' ? self : this, function (LogoSim) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = fabrik(require('./logo-sim.js'), require('../../gemeinsam/kern/auswertung.js'));
+  } else wurzel.LogoPruef = fabrik(wurzel.LogoSim, wurzel.ElektroAuswertung);
+})(typeof self !== 'undefined' ? self : this, function (LogoSim, ElektroAuswertung) {
   'use strict';
 
   if (!LogoSim) throw new Error('LogoPruef: LogoSim (kern/logo-sim.js) muss vorher geladen sein.');
+  if (!ElektroAuswertung) throw new Error('LogoPruef: ElektroAuswertung (gemeinsam/kern/auswertung.js) muss vorher geladen sein.');
+  const { kennzeichen, bereinigeText, huelle, angerechnet } = ElektroAuswertung;
 
   /** Eingänge je Bausteintyp 1..9 (AND, NAND, OR, NOR, XOR, NOT, RS, Q, M), wie lk_ne. */
   const NE = [4, 4, 4, 4, 2, 1, 2, 1, 1];
@@ -172,25 +175,6 @@
   function ohneKreis(bl) {
     const quellen = bl.map((b) => b.slice(1, 1 + NE[b[0] - 1]).filter((q) => q > 0).map((q) => q - 1));
     return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] >= 8)).length === 0;
-  }
-
-  /**
-   * Hülle der Voraussetzungen von k (lk_huelle): alle direkt oder über andere
-   * vorausgesetzten Anforderungen; Kreise sind erlaubt.
-   */
-  function huelle(k, voraus) {
-    const h = new Set();
-    const offen = voraus[k].slice();
-    while (offen.length) {
-      const v = offen.shift();
-      if (!h.has(v)) { h.add(v); offen.push(...voraus[v]); }
-    }
-    return [...h];
-  }
-
-  /** Angerechnet (lk_ang): erfüllt, und jede Anforderung in der Hülle der Voraussetzungen ist erfüllt. */
-  function angerechnet(k, erfl, anf) {
-    return erfl[k] === 1 && huelle(k, anf.map((a) => a.voraus)).every((v) => erfl[v] === 1);
   }
 
   /** Eingänge (ab 1), die in der Stellung p auf 1 stehen (lk_ein). */
@@ -967,34 +951,7 @@
   // (kern/logo-abnahme.mac) rechnet nicht nach, sondern prüft nur, dass z zu Zahlenliste, Punkten, Text, der
   // Kennung der Frage und dem Schlüssel passt, den nur die Frage kennt. Die Punkte stehen sofort fest; nur die
   // Zeile „Nur ein Fehler“ im Text kann später dazukommen. Beide Seiten
-  // müssen das Gleiche rechnen: ein einfacher Hash über ganze Zahlen (Modul 2^31-1, die Produkte bleiben unter 2^53).
-  const MODUL = 2147483647;
-  const mische = (h, x) => (h * 1000003 + x + 7) % MODUL;
-
-  /** z aus Schlüssel, Kennung, den Zahlen der Antwort (bl und aus, flach), Punkten und Text (UTF-16-Einheiten). */
-  function kennzeichen(schluessel, kennung, zahlen, punkte, text) {
-    let h = schluessel % MODUL;
-    h = mische(h, kennung);
-    for (const x of zahlen) h = mische(h, x);
-    h = mische(h, punkte);
-    for (let i = 0; i < text.length; i++) h = mische(h, text.charCodeAt(i));
-    return h;
-  }
-
-  /**
-   * Text der Rückmeldung für Maxima: eine Zeile ohne Zeichen, die dort stören (Anführungszeichen,
-   * Rückstrich, Umbrüche, spitze Klammern, &) und ohne Zeichen außerhalb der Grundebene.
-   */
-  function bereinigeText(text) {
-    return text
-      .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, '?')
-      .replace(/[\u0000-\u001f<>&]/g, ' ')
-      .replace(/"/g, "'")
-      .replace(/\\/g, '/')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 900);
-  }
+  // müssen das Gleiche rechnen: der Hash steht in gemeinsam/kern/auswertung.js.
 
   /** Die Rückmeldung als Text: der Einzelfehler und was nicht erfüllt ist (die Punkte zeigt Maxima selbst). */
   function rueckmeldungsText(b) {
@@ -1017,7 +974,7 @@
   function auswertungText(aufgabe, b, antwort, kennung, schluessel) {
     const punkte = b.gueltig ? b.punkte : 0;
     const text = aufgabe.anzeige && aufgabe.anzeige.feedback === true ? bereinigeText(rueckmeldungsText(b)) : '';
-    return `${punkte};${kennzeichen(schluessel, kennung, antwort.flat(Infinity), punkte, text)};${text}`;
+    return ElektroAuswertung.formatiere(punkte, kennzeichen(schluessel, kennung, antwort.flat(Infinity), punkte, text), text);
   }
 
   /**

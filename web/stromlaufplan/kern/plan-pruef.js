@@ -6,8 +6,8 @@
  * keine Regel kennt eine Lösung oder eine Aufgabe, keine liest die Musterlösung.
  *
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanPruef; dort müssen
- * kern/plan-bibliothek.js, kern/plan-sim.js, gemeinsam/kern/erkundung.js und gemeinsam/kern/ausdruck.js vorher
- * geladen sein). Rein und deterministisch: keine Uhr, kein Zufall, kein DOM.
+ * kern/plan-bibliothek.js, kern/plan-sim.js, gemeinsam/kern/erkundung.js, gemeinsam/kern/ausdruck.js und
+ * gemeinsam/kern/auswertung.js vorher geladen sein). Rein und deterministisch: keine Uhr, kein Zufall, kein DOM.
  *
  * Fehlerarten wie in plan-sim.js: Eine Aufgabe, die sich nicht bewerten lässt, ist ein Eingabefehler und liefert
  * { fehler: 'Satz' } statt eines Ergebnisses; ein Plan mit Fehlern ist keiner, er bekommt einen Bericht mit
@@ -40,6 +40,17 @@
  *       suche.fertig und suche.bericht (null, bis die Suche fertig ist).
  *       optionen: { daten (aus aufgabeDaten), grenze (größte Zahl verschiedener Zustände, Standard GRENZE) }.
  *   maschine(daten, anlage) → Maschine für ElektroErkundung über PlanSim (zum Beispiel für den Vergleich zweier Pläne)
+ *   fingerabdruck(schaltung) → [1, Zahl der Bauteile, Zahl der Leitungen, h1, h2] oder { fehler: 'Satz' }
+ *       Das Antwortfeld ans1 der STACK-Frage: die Formatversion, zwei Zahlen und zwei 31-Bit-Prüfsummen über die
+ *       Prüfform des Plans (alles, was die Bewertung liest; ohne freie Texte, Lage der Beschriftungen, `fest` und
+ *       Textbauteile). Eine Schaltung, die sich nicht lesen lässt (kein Objekt, Listen fehlen, Einträge keine Objekte),
+ *       ist ein Eingabefehler. Ein Plan mit Fehlern in seinen Werten bekommt trotzdem einen Fingerabdruck.
+ *   auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) → "punkte;z;text"
+ *       Das Antwortfeld ans3, mit z über die Zahlen des Fingerabdrucks. Ohne anzeige.feedback der Aufgabe bleibt der
+ *       Text leer.
+ *   auswerter(aufgabe, kennung, schluessel) → { fehler } oder { aendere(schaltung, schreibe) }
+ *       Bewertet zu jeder Änderung des Plans in einem Zug und ruft schreibe(fingerabdruck, auswertung); bei einem
+ *       Eingabefehler liefert aendere { fehler } und schreibt nichts, sonst null.
  *
  * Beobachtungsgrößen: der Name einer Größe ist das Kennzeichen des Betriebsmittels der Aufgabe.
  *   taster, schalter, not_halt, grenztaster, naeherungsschalter   betätigt; oeffner(X), schliesser(X)
@@ -75,16 +86,24 @@
       require('./plan-bibliothek.js'),
       require('./plan-sim.js'),
       require('../../gemeinsam/kern/erkundung.js'),
-      require('../../gemeinsam/kern/ausdruck.js')
+      require('../../gemeinsam/kern/ausdruck.js'),
+      require('../../gemeinsam/kern/auswertung.js')
     );
-  } else wurzel.PlanPruef = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.ElektroErkundung, wurzel.ElektroAusdruck);
-})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, ElektroErkundung, ElektroAusdruck) {
+  } else {
+    wurzel.PlanPruef = fabrik(
+      wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.ElektroErkundung, wurzel.ElektroAusdruck, wurzel.ElektroAuswertung
+    );
+  }
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, ElektroErkundung, ElektroAusdruck, ElektroAuswertung) {
   'use strict';
 
   if (!PlanBibliothek) throw new Error('PlanPruef: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
   if (!PlanSim) throw new Error('PlanPruef: PlanSim (kern/plan-sim.js) muss vorher geladen sein.');
   if (!ElektroErkundung) throw new Error('PlanPruef: ElektroErkundung (gemeinsam/kern/erkundung.js) muss vorher geladen sein.');
   if (!ElektroAusdruck) throw new Error('PlanPruef: ElektroAusdruck (gemeinsam/kern/ausdruck.js) muss vorher geladen sein.');
+  if (!ElektroAuswertung) throw new Error('PlanPruef: ElektroAuswertung (gemeinsam/kern/auswertung.js) muss vorher geladen sein.');
+  const huelle = ElektroAuswertung.huelle;
+  const angerechnet = ElektroAuswertung.angerechnet;
 
   /** Höchstzahl untersuchter Zustände, wie bei der Logikaufgabe. */
   const GRENZE = 100000;
@@ -1209,28 +1228,6 @@
   // ------------------------------------------------------------------
   // Punkte und Bericht
   // ------------------------------------------------------------------
-  /**
-   * Hülle der Voraussetzungen von k: alle direkt oder über andere vorausgesetzten Zeilen; Kreise sind erlaubt.
-   * `voraus[k]` sind die Indizes der Voraussetzungen von Zeile k.
-   */
-  function huelle(k, voraus) {
-    const h = new Set();
-    const offen = voraus[k].slice();
-    while (offen.length > 0) {
-      const v = offen.shift();
-      if (!h.has(v)) {
-        h.add(v);
-        voraus[v].forEach((x) => offen.push(x));
-      }
-    }
-    return Array.from(h);
-  }
-
-  /** Angerechnet: erfüllt (1), und jede Zeile in der Hülle der Voraussetzungen ist erfüllt. */
-  function angerechnet(k, erfuellt, voraus) {
-    return erfuellt[k] === 1 && huelle(k, voraus).every((v) => erfuellt[v] === 1);
-  }
-
   /** Die Betriebsmittel, die die Zeile nennt und die der Plan nicht (oder mit anderer Art) hat. */
   function fehlendeBetriebsmittel(zeile, anlage) {
     return zeile.genannt.filter((name) => anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)].abwesend);
@@ -1306,7 +1303,7 @@
     const erfl = urteil.erfl;
     const r = basisZeile(zeile);
     r.erfuellt = erfl[k] !== 0;
-    r.erreicht = urteil.schwingt === null && angerechnet(k, erfl, daten.zeilen.map((z) => z.voraus)) ? zeile.punkte : 0;
+    r.erreicht = urteil.schwingt === null && angerechnet(k, erfl, daten.zeilen) ? zeile.punkte : 0;
     const spur = daten.stelle[k] === null ? null : ergebnis.pruefungen[daten.stelle[k].haupt].spur;
     if (zeile.art === 'immer' && erfl[k] === 0 && spur !== null) mitGegenbeispiel(r, anlage, m, spur);
     const fehlt = fehlendeBetriebsmittel(zeile, anlage);
@@ -1469,8 +1466,106 @@
     return suche.bericht;
   }
 
+  // ------------------------------------------------------------------
+  // Fingerabdruck und Auswertung für die STACK-Frage
+  // ------------------------------------------------------------------
+  /** Version der Prüfform; ändert sich, wenn sich ändert, was in den Fingerabdruck eingeht. */
+  const FINGERABDRUCK_VERSION = 1;
+  /** Die Multiplikatoren der beiden Prüfsummen; verschieden, damit die Prüfsummen voneinander unabhängig sind. */
+  const MULTIPLIKATOR_1 = 1000003;
+  const MULTIPLIKATOR_2 = 1299709;
+
+  /** Ein Wert als Text, unabhängig von der Reihenfolge der Felder; fehlende Werte sind null. */
+  function kanonisch(w) {
+    if (Array.isArray(w)) return '[' + w.map(kanonisch).join(',') + ']';
+    if (w !== null && typeof w === 'object') {
+      return '{' + Object.keys(w).filter((k) => w[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + kanonisch(w[k])).join(',') + '}';
+    }
+    return JSON.stringify(w === undefined ? null : w);
+  }
+
+  /** Eingabefehler beim Fingerabdruck: ein Satz, wenn die Schaltung sich nicht als Plan lesen lässt, sonst null. */
+  function fingerabdruckFehler(schaltung) {
+    if (!istObjekt(schaltung)) return 'Die Schaltung muss ein Objekt mit den Listen „bauteile“ und „leitungen“ sein.';
+    if (!Array.isArray(schaltung.bauteile)) return 'Der Schaltung fehlt die Liste „bauteile“.';
+    if (!Array.isArray(schaltung.leitungen)) return 'Der Schaltung fehlt die Liste „leitungen“.';
+    if (schaltung.strompfade !== undefined && !Array.isArray(schaltung.strompfade)) {
+      return 'Die Liste „strompfade“ der Schaltung ist keine Liste.';
+    }
+    const strompfade = schaltung.strompfade || [];
+    const listen = [schaltung.bauteile, schaltung.leitungen, strompfade];
+    if (!listen.every((l) => l.every(istObjekt))) return 'Jeder Eintrag der Schaltung muss ein Objekt sein.';
+    return null;
+  }
+
+  function istTextbauteil(b) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    return !!e && e.rolle === 'text';
+  }
+
+  /** Die Zeilen der Prüfform einer Liste, nach Kennung (dann nach Inhalt) sortiert, damit die Listenreihenfolge nichts ändert. */
+  function sortiert(liste, kennung, zeile) {
+    return liste.map((e) => ({ id: String(kennung(e)), text: kanonisch(zeile(e)) }))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
+      .map((e) => e.text);
+  }
+
+  function bauteilZeile(b) {
+    const bmk = typeof b.bmk === 'string' ? b.bmk.trim() : b.bmk;
+    return [b.typ, b.x, b.y, b.dreh === undefined ? 0 : b.dreh, bmk === undefined ? '' : bmk,
+      b.anschluesse === undefined ? {} : b.anschluesse, b.zeit, b.laenge, b.leiter, b.inneres];
+  }
+
+  function fingerabdruck(schaltung) {
+    const fehler = fingerabdruckFehler(schaltung);
+    if (fehler !== null) return { fehler: fehler };
+    const bauteile = sortiert(schaltung.bauteile.filter((b) => !istTextbauteil(b)), (b) => b.id, bauteilZeile);
+    const leitungen = sortiert(schaltung.leitungen, (l) => l.id, (l) => [l.id, l.punkte, l.von, l.nach]);
+    const strompfade = (schaltung.strompfade || []).map((s) => kanonisch([s.x, s.nr])).sort();
+    const form = 'b' + bauteile.join(';') + '|l' + leitungen.join(';') + '|s' + strompfade.join(';');
+    return [
+      FINGERABDRUCK_VERSION,
+      bauteile.length,
+      leitungen.length,
+      ElektroAuswertung.textHash(form, MULTIPLIKATOR_1),
+      ElektroAuswertung.textHash(form, MULTIPLIKATOR_2),
+    ];
+  }
+
+  /** Die Rückmeldung als Text: was nicht erfüllt ist, soweit es Punkte kostet (die Punkte zeigt Maxima selbst). */
+  function rueckmeldungsText(b) {
+    if (!b.gueltig) return 'Die Lösung kann nicht geprüft werden.';
+    if (b.schwingt) return 'Die Schaltung schwingt, deshalb gibt es keine Punkte.';
+    const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && r.punkte > 0);
+    if (verletzt.length === 0) return '';
+    return 'Nicht erfüllt: ' + verletzt.map((r) => '„' + anfName(r) + '“').join(', ') + '.';
+  }
+
+  function auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) {
+    const punkte = bericht.gueltig ? bericht.punkte : 0;
+    const mitText = istObjekt(aufgabe.anzeige) && aufgabe.anzeige.feedback === true;
+    const text = mitText ? ElektroAuswertung.bereinigeText(rueckmeldungsText(bericht)) : '';
+    return ElektroAuswertung.formatiere(
+      punkte, ElektroAuswertung.kennzeichen(schluessel, kennung, fingerabdruck, punkte, text), text
+    );
+  }
+
+  function auswerter(aufgabe, kennung, schluessel) {
+    const daten = aufgabeDaten(aufgabe);
+    if (daten.fehler !== undefined) return { fehler: daten.fehler };
+    return {
+      aendere(schaltung, schreibe) {
+        const abdruck = fingerabdruck(schaltung);
+        if (!Array.isArray(abdruck)) return abdruck;
+        const b = bericht(aufgabe, schaltung, { daten: daten });
+        schreibe(abdruck, auswertungText(aufgabe, b, abdruck, kennung, schluessel));
+        return null;
+      },
+    };
+  }
+
   return {
     GRENZE, MAX_QUELLEN, KURZSCHLUSS, STABIL, FORMREGELN, pruefeAufgabe, quellen, aufgabeDaten, maschine, starteBewertung, bericht,
-    formregeln,
+    formregeln, fingerabdruck, auswertungText, auswerter,
   };
 });

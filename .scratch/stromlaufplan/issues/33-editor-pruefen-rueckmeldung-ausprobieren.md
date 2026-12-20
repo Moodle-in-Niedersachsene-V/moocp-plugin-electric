@@ -22,3 +22,5 @@ Lernende können ihre Lösung prüfen lassen und sehen die Rückmeldung nach Kat
 - Die Bewertung ist ein Hinweis, ob Lernende auf dem richtigen Weg sind (Spezifikation, Entscheidung 21).
 
 ## Comments
+
+- Aus Ticket 28: `PlanPruef.auswertungText` schreibt als Rückmeldungstext bisher nur „Nicht erfüllt: …“ und die Sätze zu „kann nicht geprüft werden“ und „schwingt“. Hier entscheiden, was Lernende im Test lesen sollen (Formverstöße mit Bauteil, Gegenbeispiel), in den 900 Zeichen, die `bereinigeText` lässt.

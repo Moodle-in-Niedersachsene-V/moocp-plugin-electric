@@ -16,6 +16,7 @@ class PlanKernZugriff {
   /// Die Kerndateien unter `web/` in Ladereihenfolge, die gemeinsamen zuerst.
   static final _dateien = [
     p.join('gemeinsam', 'kern', 'ausdruck.js'),
+    p.join('gemeinsam', 'kern', 'auswertung.js'),
     p.join('gemeinsam', 'kern', 'erkundung.js'),
     p.join('stromlaufplan', 'kern', 'plan-bibliothek.js'),
     p.join('stromlaufplan', 'kern', 'plan-sim.js'),

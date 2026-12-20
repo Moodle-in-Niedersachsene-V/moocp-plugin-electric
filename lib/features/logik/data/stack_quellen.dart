@@ -13,6 +13,8 @@ class StackQuellen {
   /// `ausdruck.js` aus `web/gemeinsam/kern/` und danach `logo-sim.js`, so wie
   /// beide hintereinander geladen werden.
   final String logoSim;
+
+  /// `auswertung.js` aus `web/gemeinsam/kern/` und danach `logo-pruef.js`.
   final String logoPruef;
   final String hilfe;
 
@@ -72,7 +74,10 @@ class StackQuellen {
         liesAus(web, 'gemeinsam/kern/ausdruck.js'),
         lies('kern/logo-sim.js'),
       ].join('\n'),
-      logoPruef: lies('kern/logo-pruef.js'),
+      logoPruef: [
+        liesAus(web, 'gemeinsam/kern/auswertung.js'),
+        lies('kern/logo-pruef.js'),
+      ].join('\n'),
       hilfe: lies('editor/hilfe.js'),
       editor: [...gemeinsam, lies('editor/editor.js')].join('\n'),
       editorCss: [...gemeinsamCss, lies('editor/editor.css')].join('\n'),

@@ -21,6 +21,7 @@ class KernZugriff {
     try {
       for (final datei in [
         p.join('gemeinsam', 'kern', 'ausdruck.js'),
+        p.join('gemeinsam', 'kern', 'auswertung.js'),
         p.join('logik', 'kern', 'logo-sim.js'),
         p.join('logik', 'kern', 'logo-pruef.js'),
         p.join('logik', 'kern', 'logo-teil.js'),

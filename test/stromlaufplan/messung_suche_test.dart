@@ -109,6 +109,7 @@ void main() {
     final laden = [
       for (final d in [
         'gemeinsam/kern/ausdruck.js',
+        'gemeinsam/kern/auswertung.js',
         'gemeinsam/kern/erkundung.js',
         'stromlaufplan/kern/plan-bibliothek.js',
         'stromlaufplan/kern/plan-sim.js',
