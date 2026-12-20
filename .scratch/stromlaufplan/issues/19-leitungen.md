@@ -1,6 +1,6 @@
 # 19 Leitungen verlegen
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 02
 Merkmale: parallel möglich
