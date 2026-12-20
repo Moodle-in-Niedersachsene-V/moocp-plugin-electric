@@ -1,6 +1,6 @@
 # 01 ADR-Entwürfe und Glossar
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Merkmale: parallel möglich
 
