@@ -420,4 +420,101 @@ zweite.setze(b.liste, b.platz, 1);
       );
     });
   });
+  group('Anzeige beim Schwingen (9)', () {
+    test('zu jedem ausstehenden Zeitrelais gibt es eine Restzeit', () {
+      // K1 speist sich über seinen Öffner und schwingt; K2 läuft nebenher.
+      final s = selbstOeffner()
+        ..bauteil('A', 'spule_anzug', 'K2')
+        ..kette(['L1', 'A.o'])
+        ..kette(['A.u', 'N']);
+      starte(s.plan, zeiten: {'A': 3});
+      expect(js.rufe('(function () { return st.schwingt(); })'), true);
+      final a = js.rufe('(function () { return st.anzeige(); })') as Map;
+      final rest = (a['restzeiten'] as Map);
+      for (final e in (a['ereignisse'] as List).cast<Map>()) {
+        expect(
+          rest[e['k'].toString()],
+          isA<num>(),
+          reason: 'Ohne Restzeit liefe der Zähler als „NaN“ im Bild.',
+        );
+      }
+    });
+  });
+
+  group('Ursache des Kurzschlusses (10)', () {
+    PlanSkizze zweiSicherungen() => kurzschlussHinterSicherung()
+      ..bauteil('G', 'sicherung1', 'F2')
+      ..bauteil('P', 'leuchte', 'P1')
+      ..kette(['L1', 'G.o1'])
+      ..kette(['G.u1', 'P.o'])
+      ..kette(['P.u', 'N']);
+
+    List<Object?> ausloeser() =>
+        (js.rufe('(function () { return st.anzeige().kurzschlussAusloeser; })')
+            as List);
+
+    test('der Kurzschluss nennt das Schutzorgan, das er ausgelöst hat', () {
+      starte(zweiSicherungen().plan);
+      expect(ausloeser(), isEmpty);
+      js.rufe('kippe', ['S1']);
+      expect(ausloeser(), ['F1']);
+    });
+
+    test('ein von Hand ausgelöstes Schutzorgan kommt nicht dazu', () {
+      starte(zweiSicherungen().plan);
+      js.rufe('kippe', ['S1']);
+      js.rufe('kippe', ['S1']);
+      js.rufe('kippe', ['F2']);
+      expect(ausloeser(), ['F1']);
+    });
+
+    test('eines, das schon vorher ausgelöst war, gehört nicht zur Ursache', () {
+      starte(zweiSicherungen().plan);
+      js.rufe('kippe', ['F2']);
+      js.rufe('kippe', ['S1']);
+      expect(ausloeser(), ['F1']);
+    });
+
+    test('die Ursache endet mit dem Zurücksetzen des Schutzorgans', () {
+      starte(zweiSicherungen().plan);
+      js.rufe('kippe', ['S1']);
+      js.rufe('kippe', ['S1']);
+      js.rufe('kippe', ['F2']);
+      js.rufe('kippe', ['F1']);
+      expect(ausloeser(), isEmpty);
+    });
+
+    test('die Knoten des Kurzschlusses bleiben erhalten, solange die Ursache '
+        'genannt wird', () {
+      starte(zweiSicherungen().plan);
+      expect(
+        js.rufe('(function () { return st.anzeige().kurzschlussNetze; })'),
+        isEmpty,
+      );
+      js.rufe('kippe', ['S1']);
+      final netze = js.rufe(
+        '(function () { return st.anzeige().kurzschlussNetze; })',
+      ) as List;
+      expect(
+        netze.where((n) => (n as List).length >= 2),
+        isNotEmpty,
+        reason:
+            'Der Weg des Kurzschlusses lässt sich nach dem Auslösen noch '
+            'zeigen.',
+      );
+      js.rufe('kippe', ['S1']);
+      js.rufe('kippe', ['F1']);
+      expect(
+        js.rufe('(function () { return st.anzeige().kurzschlussNetze; })'),
+        isEmpty,
+      );
+    });
+
+    test('Zurücksetzen der Anlage löscht sie', () {
+      starte(zweiSicherungen().plan);
+      js.rufe('kippe', ['S1']);
+      js.rufe('(function () { return st.zuruecksetze(); })');
+      expect(ausloeser(), isEmpty);
+    });
+  });
 }

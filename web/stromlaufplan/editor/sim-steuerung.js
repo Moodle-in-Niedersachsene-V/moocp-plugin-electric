@@ -18,8 +18,11 @@
  *     beiAenderung   Funktion (art) nach jeder Änderung: 'schritt' (der Zustand hat sich geändert) oder 'takt' (nur die
  *                    Restzeiten haben sich geändert)
  *   steuerung.zustand()              der Zustand (nach PlanSim.einschalten), nie verändern
- *   steuerung.anzeige()              PlanSim.anzeige des Zustands, dazu `restzeiten` { k: Sekunden } und `standardZeit`
- *                                    ([k] der Relais, deren Zeit der Plan nicht nennt)
+ *   steuerung.anzeige()              PlanSim.anzeige des Zustands, dazu `restzeiten` { k: Sekunden }, `standardZeit`
+ *                                    ([k] der Relais, deren Zeit der Plan nicht nennt) `kurzschlussNetze` (die Potentiale aller Knoten, bevor ein Kurzschluss Schutzorgane ausgelöst hat; leer, wenn keines) und `kurzschlussAusloeser` (die Namen
+ *                                    der Schutzorgane, die ein Kurzschluss ausgelöst hat und die noch ausgelöst sind; ein von
+ *                                    Hand ausgelöstes gehört nicht dazu). `ereignisse` enthält nur Abläufe mit Restzeit: Steht
+ *                                    die Anlage, weil sie schwingt, läuft keine Zeit mehr.
  *   steuerung.restzeiten()           { rest: { k: Sekunden }, ohneZeit: [k] } ohne die Anzeige zu rechnen (für den Takt)
  *   steuerung.schwingt()             Die Anlage kommt nicht zur Ruhe: Sie steht, bis `zuruecksetze` sie neu einschaltet
  *   steuerung.schwingendeNamen()     die Namen der Betriebsmittel, die dabei umschalten
@@ -63,6 +66,9 @@
       this._zustand = null;
       this._schwingend = false;
       this._schwingendNamen = [];
+      this._ausgeloest = [];
+      this._kurzschlussAusloeser = [];
+      this._kurzschlussNetze = [];
       this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
       this._takt = o.takt === undefined ? standardTakt() : o.takt;
       this._taktKennung = null;
@@ -75,7 +81,37 @@
       this._zustand = ergebnis.zustand;
       this._schwingend = ergebnis.stabil === false;
       this._schwingendNamen = Array.isArray(ergebnis.schwingend) ? ergebnis.schwingend.slice() : [];
+      this._merkeKurzschluss();
       this._gleicheFristenAb(zeitpunkt);
+    }
+
+    /**
+     * Merkt, welche Schutzorgane ein Kurzschluss ausgelöst hat: die in einem Schritt mit Kurzschluss neu ausgelösten, bis sie
+     * wieder eingeschaltet werden. Was von Hand ausgelöst wurde, war nicht die Folge.
+     */
+    _merkeKurzschluss() {
+      const a = this._sim.anzeige(this._anlage, this._zustand);
+      if (a.fehler) throw new Error('SimSteuerung: ' + a.fehler);
+      const noch = this._kurzschlussAusloeser.filter((name) => a.ausgeloest.indexOf(name) >= 0);
+      const neu = a.ks ? a.ausgeloest.filter((name) => this._ausgeloest.indexOf(name) < 0 && noch.indexOf(name) < 0) : [];
+      this._kurzschlussAusloeser = noch.concat(neu);
+      this._ausgeloest = a.ausgeloest;
+      if (neu.length) this._kurzschlussNetze = this._netzeVorDemAusloesen(a, neu);
+      else if (!this._kurzschlussAusloeser.length) this._kurzschlussNetze = [];
+    }
+
+    /**
+     * Die Potentiale der Knoten, wie sie waren, bevor die Schutzorgane `namen` ausgelöst haben: Danach ist der Kurzschluss
+     * vorbei, und die Anzeige könnte nicht mehr zeigen, zwischen welchen Leitern er war und über welchen Weg.
+     */
+    _netzeVorDemAusloesen(a, namen) {
+      const z = JSON.parse(JSON.stringify(this._zustand));
+      a.betriebsmittel.forEach((bm, i) => {
+        const eintrag = this._anlage.betriebsmittel[i];
+        if (eintrag.liste === 'ausg' && namen.indexOf(bm.name) >= 0) z.ausg[eintrag.platz] = 0;
+      });
+      const vorher = this._sim.anzeige(this._anlage, z);
+      return vorher.fehler ? [] : vorher.netze;
     }
 
     /**
@@ -142,7 +178,10 @@
       if (a.fehler) throw new Error('SimSteuerung: ' + a.fehler);
       const z = this.restzeiten();
       a.restzeiten = z.rest;
+      a.ereignisse = a.ereignisse.filter((e) => z.rest[e.k] !== undefined);
       a.standardZeit = z.ohneZeit;
+      a.kurzschlussAusloeser = this._kurzschlussAusloeser.slice();
+      a.kurzschlussNetze = this._kurzschlussNetze.map((potentiale) => potentiale.slice());
       return a;
     }
 
@@ -188,6 +227,9 @@
       const r = this._sim.einschalten(this._anlage, null);
       if (r.fehler) return { fehler: r.fehler };
       this._fristen = new Map();
+      this._ausgeloest = [];
+      this._kurzschlussAusloeser = [];
+      this._kurzschlussNetze = [];
       this._nimm(r, this._jetzt());
       this._melde('schritt');
       return null;

@@ -11,7 +11,7 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 
 ## Schritte
 
-1. Bauteil setzen per Ziehen. Ein Bauteil aus der Leiste auf die Fläche ziehen. Erwartet: ein Geist folgt dem Zeiger, das Bauteil liegt nach dem Loslassen mit der Mitte unter dem Zeiger auf dem Raster und ist gewählt.
+1. Bauteil setzen per Ziehen. Ein Bauteil aus der Leiste auf die Fläche ziehen. Erwartet: ein Geist folgt dem Zeiger, das Bauteil liegt nach dem Loslassen mit seiner Achse (dem ersten Anschluss) unter dem Zeiger auf dem Raster und ist gewählt.
 2. Bauteil setzen per Klick. Ein Bauteil in der Leiste anklicken, dann in die Fläche klicken. Erwartet: Eintrag in der Leiste hervorgehoben, Statuszeile nennt den nächsten Schritt, ein Klick setzt das Bauteil, Esc bricht ab.
 3. Schienen. L1, L2, L3, N, PE aus der Versorgungsgruppe setzen. Erwartet: Schiene mit Leiterbeschriftung.
 4. Verschieben. Ein Bauteil am Körper ziehen, auch mehrere gewählte. Erwartet: Leitungen gehen mit; beim Loslassen schneidet ein Bauteil auf einer Leitung diese auf; ein Rückgängig-Schritt.
@@ -43,6 +43,20 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 30. Strompfade. `strompfade=automatisch|von_hand`. Erwartet: automatisch Nummern 1 bis n über jedem Zweig; von Hand Hinweis im Streifen, Doppelklick über einem Zweig legt ein Zahlenfeld an (Enter trägt ein, Esc bricht ab, leer löscht), Doppelklick auf eine Nummer ändert sie, Ziehen verschiebt sie seitwärts; je ein Rückgängig-Schritt.
 31. Erstellmodus. Erwartet: Kennzeichen und Anschlüsse immer als Auswahlliste, vorbelegt; Strompfade nach der Aufgabe.
 32. Palette. Erwartet: Symbole ohne Anschlussbezeichnungen.
+33. Ganzer Plan beim Öffnen (Ticket 47, Punkt 13). Fenster 1024 × 768, jede der drei Beispielaufgaben mit der Vorgabe öffnen, auch nach „Öffnen …“ einer Lösung. Erwartet: der ganze Plan ist sichtbar (keine Bildlaufleiste), höchstens 100 %.
+34. Achse unter dem Zeiger (Punkt 14). Bauteil aus der Leiste ziehen oder per Klick setzen. Erwartet: der erste Anschluss (die Achse) liegt unter dem Zeiger; liegt die Achse höchstens ein Raster neben der Achse eines Bauteils direkt darüber oder darunter, rastet das Bauteil dort ein und eine gepunktete Hilfslinie zeigt es; dasselbe beim Verschieben eines einzelnen Bauteils (Alt hebt das Einrasten auf).
+35. Bauteil auf Bauteil (Punkt 6). Ein Bauteil im Ziehen über ein anderes führen. Erwartet: Bauteil färbt sich rot, Statuszeile nennt, worauf es läge; beim Loslassen springt es zurück. Ein Bauteil aus der Leiste auf ein anderes setzen: wird abgelehnt, Satz in der Statuszeile.
+36. Tasten im Ziehen (Punkt 7). Während des Ziehens R, Entf, Strg+Z, Pfeil drücken. Erwartet: ohne Wirkung; Esc bricht das Ziehen ab, das Bauteil steht wieder am Anfang, das Loslassen danach tut nichts.
+37. Schiene verlängern (Punkt 12). Schiene anklicken. Erwartet: je ein Griff an beiden Enden, Zeiger „Breite ändern“; Ziehen ändert die Länge im Raster; Leitungen auf der Schiene bleiben verbunden, die Schiene hört am letzten Leitungsende auf; ein Rückgängig-Schritt.
+38. Leitungsfelder in der Sprache der Lernenden (Punkt 16). Im Feld „Eigenschaften“ einer Leuchte das Kennzeichen einer Spule eintragen. Erwartet: ein Satz ohne Kennungen wie „B14“, der sagt, was zu tun ist („… zum Beispiel P2.“).
+39. Feld bleibt sichtbar (Punkt 15). Wie Schritt 38, bei kleinem Fenster. Erwartet: das Feld wächst nicht aus dem Editor, „Übernehmen“ und „Schließen“ bleiben sichtbar; der Knopf „Übernehmen“ hat den Hinweis „Übernehmen und schließen (Enter)“.
+40. Simulation: Band und Restzeit (Punkte 9, 17, 20). `stern-dreieck` mit `muster`, Simulation starten, S1 drücken. Erwartet: das Band ändert seine Höhe nie (die Fläche springt nicht, wenn eine zweite Zeile erscheint); „noch x,x s“ steht unter der Spule des Zeitrelais, nie „NaN“, und deckt weder A1/A2 noch die Nachbarspule; erst Stern, nach fünf Sekunden Dreieck.
+41. Simulation: Kurzschluss (Punkte 10, 20). Zwei Sicherungszweige, einer mit Taster über die Sicherung F1 zwischen L1 und N. Taster drücken. Erwartet: Band „Kurzschluss zwischen L1 und N: F1 hat ausgelöst.“; der Weg bleibt in der Farbe des Kurzschlusses und die Legende „Kurzschluss“ ist zu sehen, solange das Band die Ursache nennt; löst man F2 von Hand aus, nennt das Band weiter nur F1.
+42. Simulation: Leiste gesperrt (Punkt 18). Erwartet: die Leiste ist grau und mit Tab nicht erreichbar; außerhalb der Simulation sind die Namen der Bauteile ganz lesbar (kein „Schmelzsicherun g“).
+43. Vorgabe in Musterlösung übernehmen (Punkt 19). Im Erstellmodus den Knopf bei nicht leerer Musterlösung drücken. Erwartet: keine Rückfrage, die Statuszeile sagt, dass Strg+Z es zurücknimmt; Strg+Z stellt die alte Musterlösung wieder her.
+44. Seitenknopf. Den gewählten Knopf „Vorgabe“ mit dem Zeiger berühren. Erwartet: weiße Schrift bleibt lesbar (Farbe der Seite bleibt).
+45. Anschlüsse im Erstellmodus (Punkt 11). Eine Spule und einen Schließer setzen. Erwartet: Kennzeichen und Anschlüsse stehen als Auswahlliste schon auf dem Vorschlag; wählt man im Feld das Kennzeichen einer Spule für den Schließer, springt die Anschlussauswahl auf die nächsten freien Paare.
+46. Verschieben ohne Verbinden (Punkte 2 bis 5, Bauteile). Zwei Bauteile über Leitungen verbinden und gemeinsam verschieben; ein Bauteil drehen; ein Bauteil so verschieben, dass eine Leitung über einen fremden Anschluss laufen müsste. Erwartet: Leitungsenden bleiben dran, keine Spule wird überbrückt, ein Zug in eine Lage ohne Weg wird rot gezeigt und springt zurück, mit Satz in der Statuszeile.
 
 ## Lauf
 
@@ -80,3 +94,17 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 | 30 | |
 | 31 | |
 | 32 | |
+| 33 | gesehen, ok: `selbsthaltung`, `wendeschuetz`, `stern-dreieck` bei 1024 × 768 ohne Bildlaufleiste (in einem Rahmen dieser Größe gemessen); „Öffnen …“ einer Lösung nicht gesehen, nur `editor.lade` mit einem Plan (ok) |
+| 34 | gesehen, ok: Klick-Setzen mit Hilfslinie und Einrasten (Zeiger zehn Pixel neben der Achse, Bauteil lag auf x = 160 der Achse); Verschieben mit Hilfslinie und Alt nicht gesehen; Ziehen aus der Leiste nicht gesehen |
+| 35 | gesehen, ok: Verschieben über ein Bauteil rot, beim Loslassen zurück mit Satz (Zeigerereignisse künstlich ausgelöst); Setzen auf ein Bauteil nur im Modell geprüft |
+| 36 | gesehen, ok (Tastenereignisse und Zeigerereignisse künstlich ausgelöst): R, Entf, Strg+Z, Pfeil ohne Wirkung, Esc stellt wieder her, Loslassen danach ohne Wirkung |
+| 37 | gesehen, ok: Griffe an beiden Enden, rechtes Ende mit der Maus gezogen (300 auf 430), ein Rückgängig-Schritt; linkes Ende, Grenzen an Leitungsenden nicht in der Seite gesehen (nur im Modelltest) |
+| 38 | gesehen, ok: „Q1 ist schon vergeben (Spule). „Leuchte“ braucht ein eigenes Kennzeichen, zum Beispiel P2.“ |
+| 39 | gesehen, ok bei 1024 × 768 (Feld ganz im Editor, beide Knöpfe sichtbar); höheres Feld mit zusätzlichem Zeitfeld nicht gesehen |
+| 40 | gesehen, ok: Stern dann Dreieck, „noch 3,7 s“ unter der Spule; Bandhöhe bei zwei Zeilen und mit Kurzschlusszeile gleich (98 und 106 Pixel: die Höhe der Info-Zeilen wurde danach noch einmal geändert, nicht erneut gemessen) |
+| 41 | gesehen, ok: „Kurzschluss zwischen L1 und N: F1 hat ausgelöst“, Leitungen und Schienen in Kurzschlussfarbe nach dem Auslösen; das Auslösen von F2 von Hand mit künstlichem Klick versucht, nicht sicher getroffen (im Modelltest geprüft) |
+| 42 | gesehen: Leiste `inert` (Eigenschaft geprüft), Tab-Lauf nicht gespielt; Namen in der Leiste ganz lesbar gesehen |
+| 43 | gesehen, ok: keine Rückfrage, Satz mit Strg+Z; Rückgängig nach dem Übernehmen nicht gespielt |
+| 44 | nicht gesehen (Zeigen mit dem Zeiger wurde nicht gespielt; nur CSS geändert) |
+| 45 | gesehen: Anschlüsse „13“ und „14“ beim Setzen eines Schließers schon vorbelegt; Wechsel des Kennzeichens im Feld nicht gesehen |
+| 46 | nicht in der Seite gesehen: nur in den Modelltests (`modell_test.dart`, `leitungen_test.dart`) |

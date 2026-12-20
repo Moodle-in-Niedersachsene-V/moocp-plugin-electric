@@ -17,16 +17,25 @@
  *   Körper         { x1, y1, x2, y2 }: das Rechteck, das ein Bauteil belegt. Wo es liegt, weiß die Zeichnung des
  *                  Symbols; diese Datei bekommt es gesagt. Sein Rand ist frei, gesperrt ist nur das Innere, damit eine
  *                  Leitung vom Anschluss am Rand wegführen kann.
- *   Hindernisse    { koerper: [Körper], leitungen: [Linienzug] } (beide Felder dürfen fehlen). `leitungen` sind die
- *                  fremden Leitungen: alle außer der, die gelegt wird.
+ *   Hindernisse    { koerper: [Körper], leitungen: [Linienzug], anschluesse: [Punkt] } (alle Felder dürfen fehlen).
+ *                  `leitungen` sind die fremden Leitungen (und Schienen als Linienzug): alle außer der, die gelegt wird.
+ *                  `anschluesse` sind die Lagen aller Anschlüsse; eine gelegte Leitung berührt keinen davon außer an
+ *                  ihren zwei Enden, denn was einen Anschluss berührt, ist mit ihm verbunden.
  *
  * Funktionen
  *   verlege(von, nach, hindernisse)   Linienzug von `von` nach `nach`. Kandidaten in fester Reihenfolge: gerade; L
  *                  senkrecht zuerst; L waagerecht zuerst; Z mit dem Knick auf halber Höhe (senkrecht, waagerecht,
  *                  senkrecht); Z mit dem Knick auf halber Breite (waagerecht, senkrecht, waagerecht). Der erste, der
- *                  kein Körperinneres durchquert und mit keinem Abschnitt einer fremden Leitung ein Stück gemeinsam
- *                  hat (Kreuzen ist erlaubt), gewinnt; gibt es keinen, der L senkrecht zuerst. Bei gleichen Enden
- *                  null (es gibt nichts zu verlegen).
+ *                  keinen Anschluss berührt, kein Körperinneres durchquert und mit keinem Abschnitt einer fremden
+ *                  Leitung ein Stück gemeinsam hat (Kreuzen ist erlaubt), gewinnt. Gibt es keinen, gilt der erste, der
+ *                  keinen Anschluss berührt (der L senkrecht zuerst, wenn er das tut). Null bei gleichen Enden (es gibt
+ *                  nichts zu verlegen) und wenn jeder Kandidat einen Anschluss berührt (es gibt keinen Weg).
+ *   suche(von, ziel, hindernisse)   Linienzug von `von` zu `ziel` ({ punkt } oder { linie }), gesucht auf dem Raster als
+ *                  kürzester Weg mit wenigen Knicken. Hindernisse wie bei verlege; zusätzlich berührt der Weg keine Enden
+ *                  fremder Leitungen und läuft nicht längs einer fremden Linie. Ist das Ziel eine Linie (Leitung oder
+ *                  Schiene, nicht unter `leitungen`), endet der Weg an dem Punkt darauf, den er zuerst erreicht und der
+ *                  nichts anderes berührt. Nur zum Verlegen beim Laden, wo die festen Kandidaten von `verlege` in dichten
+ *                  Plänen keinen Weg finden; null, wenn es keinen gibt.
  *   verschiebeAbschnitt(linienzug, index, ziel)   Der innere Abschnitt `index` (zwischen Punkt index und index + 1,
  *                  1 <= index <= Punktzahl - 3) rückt quer zu sich auf die Koordinate von `ziel`; nur die zwei
  *                  Nachbarabschnitte werden länger oder kürzer, die Enden bleiben. Bei einem Endabschnitt null.
@@ -40,19 +49,22 @@
  *                  Sonst (kein, ein oder mehr als zwei Anschlüsse darauf) null: dann wird nichts geschnitten.
  *                  Ein dreipoliges Bauteil über drei Leitungen ruft das je Leitung auf. Die Kennungen der Stücke
  *                  vergibt das Modell.
- *   legeNeu(leitungen, bewegung, koerper)   Eine Bewegung der Anlage, Ergebnis: alle Leitungen in der Reihenfolge der
+ *   legeNeu(leitungen, bewegung, koerper, anschluesse)   Eine Bewegung der Anlage, Ergebnis: alle Leitungen in der Reihenfolge der
  *                  Eingabe (flache Kopien mit neuem `punkte`). `bewegung`: { anschluesse: [{ alt, neu }],
  *                  schienen: [{ alt, neu }] } mit den Punkten der Anschlüsse eines bewegten Bauteils und den Linien
  *                  einer bewegten Schiene, jeweils vorher und nachher. Eine Leitung, die an einem bewegten Anschluss
- *                  endet, wird vom neuen Anschluss zu ihrem anderen Ende neu verlegt (mit `koerper` nach der
- *                  Bewegung und den nicht angeschlossenen Leitungen als fremden). Ein Ende, das auf einer bewegten
- *                  Schiene oder auf einer so neu gelegten Leitung lag und nun nicht mehr darauf liegt, wird auf die
- *                  neue Linie projiziert; dabei bleibt die Leitung bis auf ihren letzten Abschnitt, der sich streckt
- *                  und bei Bedarf einen Knick bekommt, wie sie ist. Fällt ein neu gelegtes Ende mit dem anderen
- *                  zusammen, hat der Linienzug nur noch einen Punkt; das Modell löscht eine solche Leitung. Leitungen
- *                  ohne Punkte (nur von und nach) bleiben unverändert. Ketten (Ende auf Leitung auf Leitung) werden
- *                  Runde für Runde nachgezogen; ein Ende am anderen Ende einer neu gelegten Leitung wird nicht
- *                  nachgeführt.
+ *                  endet, wird vom neuen Anschluss zu ihrem anderen Ende neu verlegt (mit `koerper` und `anschluesse`
+ *                  nach der Bewegung; fremd sind die nicht angeschlossenen Leitungen und die in diesem Zug schon neu
+ *                  gelegten, damit sie nicht übereinander zu liegen kommen). Findet verlege keinen Weg, der keinen
+ *                  Anschluss berührt, gilt der von `suche`, und gibt es auch den nicht, der Weg ohne die Regel für
+ *                  Anschlüsse; das Modell meldet das. Ein Ende, das auf einer
+ *                  bewegten Schiene oder auf einer Leitung lag, die in diesem Zug neu gelegt wurde, und nun nicht
+ *                  mehr darauf liegt, folgt: Bei einer neu verlegten Leitung wird sie mit dem neuen Ende neu
+ *                  verlegt, bei den übrigen auf die neue Linie projiziert; dabei bleibt die Leitung bis auf ihren
+ *                  letzten Abschnitt, der sich streckt und bei Bedarf einen Knick bekommt, wie sie ist. Fällt ein neu
+ *                  gelegtes Ende mit dem anderen zusammen, hat der Linienzug nur noch einen Punkt; das Modell löscht
+ *                  eine solche Leitung. Leitungen ohne Punkte bleiben unverändert. Ketten (Ende auf Leitung auf
+ *                  Leitung) werden Runde für Runde nachgezogen.
  *   verzweigungspunkte(leitungen, anschluesse, schienen)   die Punkte, an denen ein Verbindungspunkt gezeichnet wird,
  *                  sortiert nach x, dann y. `anschluesse` ([Punkt]) und `schienen` ([Linie einer Schiene]) sind
  *                  optional. Ein Punkt kommt in Frage, wenn dort ein Anschluss oder ein Leitungsende liegt (nur dann
@@ -60,6 +72,8 @@
  *                  werden die verschiedenen Richtungen von Leitungen und Schienen, die dort zusammenkommen, plus je
  *                  ein Anschluss; ab drei ist es ein Punkt. Ein bloßes Kreuzen hat kein Ende dort, ein Anschluss mit
  *                  zwei Leitungen hat drei.
+ *   beruehrteAnschluesse(linienzug, anschluesse)   die Anschlüsse ([Punkt]), die der Linienzug berührt, ohne dass sie
+ *                  an einem seiner zwei Enden liegen
  *   normalisiere(punkte)   rundet auf das Raster, entfernt doppelte Punkte und Punkte mitten auf einer Geraden
  *                  (auch eine Spitze, die zurückläuft)
  *   liegtAuf(punkt, linie)   ob der Punkt auf der Linie liegt
@@ -198,6 +212,21 @@
     );
   }
 
+  function beruehrteAnschluesse(linienzug, anschluesse) {
+    const zug = punkteVon(linienzug);
+    if (!Array.isArray(zug) || zug.length < 2) return [];
+    const liste = strecken(zug);
+    const erster = zug[0];
+    const letzter = zug[zug.length - 1];
+    const aus = [];
+    (anschluesse || []).forEach((roh) => {
+      const p = rasterPunkt(roh);
+      if (gleich(p, erster) || gleich(p, letzter)) return;
+      if (liste.some((s) => liegtAufStrecke(p, s))) aus.push(p);
+    });
+    return aus;
+  }
+
   function verlege(von, nach, hindernisse) {
     const a = rasterPunkt(von);
     const b = rasterPunkt(nach);
@@ -217,13 +246,228 @@
       [a, [mitteX, ay], [mitteX, by], b],
     ];
     const h = hindernisse || {};
+    const sauber = (weg) => beruehrteAnschluesse(weg, h.anschluesse).length === 0;
     // Ohne gemeinsame Gerade ist der erste Kandidat keiner; er wird dann übersprungen.
     const ersterGerade = a[0] === b[0] || a[1] === b[1];
-    for (let i = ersterGerade ? 0 : 1; i < kandidaten.length; i++) {
-      const weg = normalisiere(kandidaten[i]);
-      if (!blockiert(weg, h)) return weg;
+    const wege = kandidaten.slice(ersterGerade ? 0 : 1).map(normalisiere).filter(sauber);
+    const frei = wege.find((weg) => !blockiert(weg, h));
+    if (frei) return frei;
+    const rueckfall = normalisiere(lSenkrecht);
+    if (sauber(rueckfall)) return rueckfall;
+    return wege.length > 0 ? wege[0] : null;
+  }
+
+  // ------------------------------------------------------------------
+  // Suche (nur beim Laden)
+  // ------------------------------------------------------------------
+  const SUCHE_RAND = 5;
+  const KNICK_KOSTEN = 3;
+  const SUCHE_MAX_KNOTEN = 250000;
+
+  function schluesselVon(x, y) {
+    return x + ',' + y;
+  }
+
+  /** Die Rasterpunkte längs der Strecke s (beide Enden eingeschlossen). */
+  function rasterpunkteAn(s, tu) {
+    const dx = Math.sign(s.b[0] - s.a[0]);
+    const dy = Math.sign(s.b[1] - s.a[1]);
+    let x = s.a[0];
+    let y = s.a[1];
+    for (;;) {
+      tu(x, y);
+      if (x === s.b[0] && y === s.b[1]) return;
+      x += dx * RASTER;
+      y += dy * RASTER;
     }
-    return normalisiere(lSenkrecht);
+  }
+
+  function suche(von, ziel, hindernisse) {
+    const h = hindernisse || {};
+    const start = rasterPunkt(von);
+    const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
+    const zielStrecken = zielPunkt ? [] : strecken(punkteOderLinie(ziel.linie));
+    const koerper = h.koerper || [];
+    const fremde = (h.leitungen || []).map((l) => strecken(punkteVon(l)));
+    const anschluesse = (h.anschluesse || []).map(rasterPunkt);
+
+    // Was ein Weg nicht berühren darf: Anschlüsse und Enden fremder Leitungen (ausgenommen Start und Ziel), das Innere von Körpern.
+    const gesperrt = {};
+    const aufFremdem = {};
+    const gesperrteStufen = {};
+    anschluesse.forEach((p) => {
+      gesperrt[schluesselVon(p[0], p[1])] = true;
+    });
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (!Array.isArray(zug) || zug.length < 2) return;
+      const letzter = zug[zug.length - 1];
+      gesperrt[schluesselVon(zug[0][0], zug[0][1])] = true;
+      gesperrt[schluesselVon(letzter[0], letzter[1])] = true;
+    });
+    fremde.forEach((liste) => {
+      liste.forEach((st) => {
+        rasterpunkteAn(st, (x, y) => {
+          aufFremdem[schluesselVon(x, y)] = true;
+        });
+        // Längs einer fremden Leitung zu laufen verbindet; die Stufen darauf sind gesperrt.
+        const mal = laenge(st) / RASTER;
+        const dx = Math.sign(st.b[0] - st.a[0]) * RASTER;
+        const dy = Math.sign(st.b[1] - st.a[1]) * RASTER;
+        for (let i = 0; i < mal; i++) {
+          const x = st.a[0] + dx * i;
+          const y = st.a[1] + dy * i;
+          gesperrteStufen[schluesselVon(x, y) + '>' + schluesselVon(x + dx, y + dy)] = true;
+          gesperrteStufen[schluesselVon(x + dx, y + dy) + '>' + schluesselVon(x, y)] = true;
+        }
+      });
+    });
+    delete gesperrt[schluesselVon(start[0], start[1])];
+    if (zielPunkt) delete gesperrt[schluesselVon(zielPunkt[0], zielPunkt[1])];
+
+    // Die Ziele: der Punkt oder alle Rasterpunkte der Linie, die nichts anderes berühren.
+    const ziele = {};
+    if (zielPunkt) ziele[schluesselVon(zielPunkt[0], zielPunkt[1])] = true;
+    else {
+      zielStrecken.forEach((st) => {
+        rasterpunkteAn(st, (x, y) => {
+          const k = schluesselVon(x, y);
+          if (!gesperrt[k] && !aufFremdem[k]) ziele[k] = true;
+        });
+      });
+    }
+
+    // Suchfeld: alles, was zählt, mit Rand.
+    let x1 = start[0];
+    let y1 = start[1];
+    let x2 = start[0];
+    let y2 = start[1];
+    const nimm = (x, y) => {
+      x1 = Math.min(x1, x);
+      y1 = Math.min(y1, y);
+      x2 = Math.max(x2, x);
+      y2 = Math.max(y2, y);
+    };
+    if (zielPunkt) nimm(zielPunkt[0], zielPunkt[1]);
+    zielStrecken.forEach((st) => {
+      nimm(st.a[0], st.a[1]);
+      nimm(st.b[0], st.b[1]);
+    });
+    koerper.forEach((k) => {
+      nimm(k.x1, k.y1);
+      nimm(k.x2, k.y2);
+    });
+    anschluesse.forEach((p) => nimm(p[0], p[1]));
+    x1 = aufRaster(x1) - SUCHE_RAND * RASTER;
+    y1 = aufRaster(y1) - SUCHE_RAND * RASTER;
+    x2 = aufRaster(x2) + SUCHE_RAND * RASTER;
+    y2 = aufRaster(y2) + SUCHE_RAND * RASTER;
+    const spalten = (x2 - x1) / RASTER + 1;
+    const zeilen = (y2 - y1) / RASTER + 1;
+    if (spalten * zeilen > SUCHE_MAX_KNOTEN) return null;
+
+    const imKoerper = (x, y) =>
+      koerper.some((k) => {
+        const kx1 = Math.min(k.x1, k.x2);
+        const kx2 = Math.max(k.x1, k.x2);
+        const ky1 = Math.min(k.y1, k.y2);
+        const ky2 = Math.max(k.y1, k.y2);
+        return x > kx1 && x < kx2 && y > ky1 && y < ky2;
+      });
+    const stufeFrei = (ax, ay, bx, by) => {
+      if (gesperrteStufen[schluesselVon(ax, ay) + '>' + schluesselVon(bx, by)]) return false;
+      const st = { a: [ax, ay], b: [bx, by] };
+      return !koerper.some((k) => durchquert(st, k));
+    };
+
+    // Dijkstra mit Knickstrafe; Zustand: Rasterpunkt und Richtung der letzten Stufe (4: Start).
+    const RICHTUNGEN = [
+      { x: 0, y: -1 },
+      { x: 0, y: 1 },
+      { x: -1, y: 0 },
+      { x: 1, y: 0 },
+    ];
+    const index = (x, y) => ((y - y1) / RASTER) * spalten + (x - x1) / RASTER;
+    const kosten = new Map();
+    const davor = new Map();
+    const halde = [];
+    let zaehler = 0;
+    const lege = (eintrag) => {
+      halde.push(eintrag);
+      let i = halde.length - 1;
+      while (i > 0) {
+        const eltern = (i - 1) >> 1;
+        if (vergleicheEintrag(halde[eltern], halde[i]) <= 0) break;
+        const t = halde[eltern];
+        halde[eltern] = halde[i];
+        halde[i] = t;
+        i = eltern;
+      }
+    };
+    const nimmKleinsten = () => {
+      const oben = halde[0];
+      const letzter = halde.pop();
+      if (halde.length > 0) {
+        halde[0] = letzter;
+        let i = 0;
+        for (;;) {
+          const l = 2 * i + 1;
+          const r = l + 1;
+          let m = i;
+          if (l < halde.length && vergleicheEintrag(halde[l], halde[m]) < 0) m = l;
+          if (r < halde.length && vergleicheEintrag(halde[r], halde[m]) < 0) m = r;
+          if (m === i) break;
+          const t = halde[m];
+          halde[m] = halde[i];
+          halde[i] = t;
+          i = m;
+        }
+      }
+      return oben;
+    };
+    const zustand = (x, y, d) => index(x, y) * 5 + d;
+    kosten.set(zustand(start[0], start[1], 4), 0);
+    lege({ k: 0, n: zaehler++, x: start[0], y: start[1], d: 4 });
+    let fertig = null;
+    while (halde.length > 0 && fertig === null) {
+      const e = nimmKleinsten();
+      const z = zustand(e.x, e.y, e.d);
+      if (e.k > kosten.get(z)) continue;
+      if (ziele[schluesselVon(e.x, e.y)]) {
+        fertig = e;
+        break;
+      }
+      for (let r = 0; r < 4; r++) {
+        const nx = e.x + RICHTUNGEN[r].x * RASTER;
+        const ny = e.y + RICHTUNGEN[r].y * RASTER;
+        if (nx < x1 || nx > x2 || ny < y1 || ny > y2) continue;
+        const k = schluesselVon(nx, ny);
+        if ((gesperrt[k] && !ziele[k]) || imKoerper(nx, ny) || !stufeFrei(e.x, e.y, nx, ny)) continue;
+        const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? KNICK_KOSTEN * RASTER : 0);
+        const nz = zustand(nx, ny, r);
+        if (kosten.has(nz) && kosten.get(nz) <= neu) continue;
+        kosten.set(nz, neu);
+        davor.set(nz, z);
+        lege({ k: neu, n: zaehler++, x: nx, y: ny, d: r });
+      }
+    }
+    if (fertig === null) return null;
+    const rueckwaerts = [];
+    let z = zustand(fertig.x, fertig.y, fertig.d);
+    let ort = [fertig.x, fertig.y];
+    for (;;) {
+      rueckwaerts.push(ort);
+      if (!davor.has(z)) break;
+      z = davor.get(z);
+      const d = z % 5;
+      const i = (z - d) / 5;
+      ort = [x1 + (i % spalten) * RASTER, y1 + Math.floor(i / spalten) * RASTER];
+    }
+    return normalisiere(rueckwaerts.reverse());
+  }
+
+  function vergleicheEintrag(a, b) {
+    return a.k - b.k || a.n - b.n;
   }
 
   function verschiebeAbschnitt(linienzug, index, ziel) {
@@ -348,10 +592,11 @@
     return x.id < y.id ? -1 : x.id > y.id ? 1 : x.index - y.index;
   }
 
-  function legeNeu(leitungen, bewegung, koerper) {
+  function legeNeu(leitungen, bewegung, koerper, anschluesse) {
     const b = bewegung || {};
-    const anschluesse = b.anschluesse || [];
+    const bewegteAnschluesse = b.anschluesse || [];
     const schienen = b.schienen || [];
+    const lagen = anschluesse || [];
     const eintraege = leitungen.map((l, i) => ({
       index: i,
       id: l.id,
@@ -362,21 +607,50 @@
     const geordnet = eintraege.filter((e) => e.alt !== null).sort(vergleicheKennung);
 
     const anschlussAm = (ende) => {
-      for (let i = 0; i < anschluesse.length; i++) {
-        if (gleich(anschluesse[i].alt, ende) && !gleich(anschluesse[i].alt, anschluesse[i].neu)) return anschluesse[i];
+      for (let i = 0; i < bewegteAnschluesse.length; i++) {
+        if (gleich(bewegteAnschluesse[i].alt, ende) && !gleich(bewegteAnschluesse[i].alt, bewegteAnschluesse[i].neu)) {
+          return bewegteAnschluesse[i];
+        }
       }
       return null;
     };
     const erste = geordnet.filter((e) => anschlussAm(e.alt[0]) || anschlussAm(e.alt[e.alt.length - 1]));
     const fremde = geordnet.filter((e) => erste.indexOf(e) < 0).map((e) => e.alt);
-    erste.forEach((e) => {
-      const vorn = anschlussAm(e.alt[0]);
-      const hinten = anschlussAm(e.alt[e.alt.length - 1]);
-      const von = vorn ? vorn.neu : e.alt[0];
-      const nach = hinten ? hinten.neu : e.alt[e.alt.length - 1];
-      const weg = verlege(von, nach, { koerper: koerper || [], leitungen: fremde });
-      e.neu = weg === null ? [rasterPunkt(von)] : weg;
-    });
+
+    // Das Ende einer ersten Leitung nach der Bewegung: am bewegten Anschluss dessen neue Lage, auf einer bewegten Schiene
+    // oder einer anderen ersten Leitung, die nun woanders liegt, der nächste Punkt der neuen Linie, sonst unverändert.
+    const endeNeu = (e, alt) => {
+      const a = anschlussAm(alt);
+      if (a) return a.neu;
+      const trager = schienen.concat(erste.filter((o) => o !== e && o.neu !== null));
+      const ziel = trager.find((o) => liegtAuf(alt, o.alt) && !liegtAuf(alt, o.neu));
+      const q = ziel ? projiziere(alt, ziel.neu) : null;
+      return q === null ? alt : q;
+    };
+    const legeErste = (e, schon) => {
+      const von = rasterPunkt(endeNeu(e, e.alt[0]));
+      const nach = rasterPunkt(endeNeu(e, e.alt[e.alt.length - 1]));
+      if (gleich(von, nach)) return [von];
+      const h = { koerper: koerper || [], leitungen: fremde.concat(schon), anschluesse: lagen };
+      return (
+        verlege(von, nach, h) ||
+        suche(von, { punkt: nach }, h) ||
+        verlege(von, nach, { koerper: h.koerper, leitungen: h.leitungen })
+      );
+    };
+    // Eine Leitung, deren Ende auf einer anderen neu gelegten Leitung lag, hängt von deren neuem Verlauf ab; die Runden
+    // wiederholen sich, bis sich nichts mehr ändert (höchstens einmal je Leitung, sonst wäre es eine Schleife).
+    for (let runde = 0; runde <= erste.length; runde++) {
+      let geaendert = false;
+      const gelegt = [];
+      erste.forEach((e) => {
+        const weg = legeErste(e, gelegt);
+        if (JSON.stringify(weg) !== JSON.stringify(e.neu)) geaendert = true;
+        e.neu = weg;
+        gelegt.push(weg);
+      });
+      if (!geaendert) break;
+    }
 
     let bewegt = schienen.map((s) => ({ alt: s.alt, neu: s.neu }));
     erste.forEach((e) => bewegt.push({ alt: e.alt, neu: e.neu }));
@@ -454,5 +728,8 @@
     return treffer.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   }
 
-  return { verlege, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, normalisiere, liegtAuf };
+  return {
+    verlege, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
+    liegtAuf,
+  };
 });

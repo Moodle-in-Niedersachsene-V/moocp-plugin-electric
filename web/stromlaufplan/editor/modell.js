@@ -14,20 +14,28 @@
  *   bauteile    [{ id, typ, x, y, dreh, bmk, anschluesse, lage, … }] in Anlegereihenfolge. Anders als in der Datei stehen
  *               dreh (0), bmk (''), anschluesse ({}) und lage ({}) immer da; weitere Felder je Typ (text, zeit, leiter,
  *               laenge) nur, wenn sie gesetzt sind. Unbekannte Felder bleiben, wie sie geladen wurden.
- *   leitungen   [{ id, punkte, … }]; eine geladene Leitung mit `von` und `nach` statt `punkte` bleibt unverändert und
- *               wird von keiner Bearbeitung angefasst (das Verlegen solcher Leitungen ist Sache des Editors beim Laden)
+ *   leitungen   [{ id, punkte, … }]; eine geladene Leitung mit `von` und `nach` statt `punkte` wird beim Laden verlegt
+ *               (siehe `lade`), danach hat jede Leitung Punkte
  *   strompfade  [{ x, nr }] wie in der Datei
  *   verlauf     EditorTeile.Verlauf; nurLesen siehe `sperre`
  *
  * Ergebnisse der Bearbeitungen: { ok, … }. `ok` ist true, wenn etwas geändert wurde. `fehler` (ein deutscher Satz für die
  * Stelle neben dem Feld) steht nur, wenn das Modell etwas ablehnt, was die Lehrkraft oder die Lernenden erfahren sollen;
  * ein stilles Nichts (nichts bewegt, Lesemodus, unbekannte Kennung) hat `ok: false` ohne `fehler`. Keine Bearbeitung wirft.
- * Jede Bearbeitung ist ein Rückgängig-Schritt. Wer eine Ziehbewegung mit vielen Zwischenschritten führt, ruft am Anfang
+ * Jede Bearbeitung ist ein Rückgängig-Schritt, auch wenn sie aus mehreren Bearbeitungen besteht, die einander aufrufen
+ * (`buche`). Wer eine Ziehbewegung mit vielen Zwischenschritten führt, ruft am Anfang
  * `merke()`, übergibt den Text als `von` (dann rechnet die Bearbeitung vom Anfangszustand aus und trägt nichts ein) und
  * beendet mit `verbuche(vorher)`; ist am Ende nichts anders, entsteht kein Schritt.
  *
+ * Lage, die nicht gelten darf: Ein Bauteil, das mit dem Inneren seines Körpers auf dem eines anderen liegt (die Anschlüsse
+ * fielen zusammen und verbänden verdeckt), und eine Leitung, die beim Neu-Verlegen einen Anschluss berühren müsste, den sie
+ * vorher nicht berührt hat (der Anschluss wäre verbunden). Ohne `von` lehnen legeAn, verschiebe, drehe und
+ * verschiebeAbschnitt so eine Bearbeitung mit `fehler` ab und ändern nichts. Mit `von` (Ziehen) gilt die Lage trotzdem,
+ * damit sie sich zeigen lässt; das Ergebnis trägt dann `ungueltig` (der Satz), und der Aufrufer verwirft den Zug beim
+ * Loslassen mit `stelleWieder(von)`.
+ *
  * Bearbeiten
- *   legeAn(typ, x, y, felder)          neues Bauteil am Rasterpunkt; { ok, id }. `felder` (freiwillig) sind Anfangswerte:
+ *   legeAn(typ, x, y, felder)          neues Bauteil am Rasterpunkt; { ok, id }. Es darf nicht auf einem anderen liegen. `felder` (freiwillig) sind Anfangswerte:
  *                                      bmk, text, zeit, anschluesse, dreh, leiter, laenge. Fällt es mit zwei Anschlüssen
  *                                      auf eine Leitung, wird diese aufgeschnitten (siehe legeAb). Das Kennzeichen vergibt
  *                                      der Editor je nach Stufe der Beschriftung (automatisch, Auswahlliste, Freitext);
@@ -42,8 +50,9 @@
  *                                      `buche(() => modell.legeAb(ids))`). Das vordere Stück behält die Kennung, das
  *                                      hintere bekommt eine neue; fällt eines weg, behält das andere die Kennung.
  *   drehe(ids, grad)                   dreht jedes Bauteil um 90 (Vorgabe), 180 oder 270 Grad im Uhrzeigersinn um seinen
- *                                      Ursprung; Leitungen an seinen Anschlüssen werden neu verlegt. Schienen und freie
- *                                      Texte drehen sich nicht.
+ *                                      Ursprung; Leitungen an seinen Anschlüssen werden neu verlegt, und liegen danach zwei
+ *                                      Anschlüsse auf einer Leitung, wird sie aufgeschnitten (wie beim Ablegen). Schienen
+ *                                      und freie Texte drehen sich nicht.
  *   loesche(ids)                       Bauteile und Leitungen. Mit einem Bauteil gehen die Leitungen, die an einem seiner
  *                                      Anschlüsse enden. Eine Leitung, deren Ende auf einer gelöschten Leitung oder
  *                                      Schiene lag, bleibt mit freiem Ende (docs/adr/0014-leitungen-sind-geometrie.md).
@@ -59,7 +68,16 @@
  *   beschrifteStrompfad(index, nr)     ändert die Nummer Nr. `index` (Stelle in `strompfade`); '' entfernt sie.
  *   verschiebeStrompfad(index, x, von) setzt die Stelle x der Nummer (auf das Raster gerundet). Bei einer Nummer, die
  *                                      zu keinem Zweig mehr gehört, meldet die Formregel für Strompfade den Fehler.
+ *   verlaengereSchiene(id, ende, x, von)  setzt das linke (`ende` 'anfang') oder rechte ('ende') Ende der Schiene auf die Stelle
+ *                                      x (auf das Raster gerundet). Die Schiene bleibt mindestens ein Raster lang und
+ *                                      endet höchstens dort, wo das letzte Ende einer Leitung oder ein Anschluss auf ihr
+ *                                      sitzt (sie verlöre sonst die Verbindung); sie wächst höchstens bis vor das, was sie
+ *                                      sonst neu berührte (ein Leitungsende, ein Anschluss, eine Leitung oder Schiene
+ *                                      längs ihrer Linie). `ok` ist true, wenn sich die Länge geändert hat; x darüber
+ *                                      hinaus wird auf diese Grenze gesetzt.
  *   zieheLeitung(von, nach)            neue Leitung zwischen zwei Enden, verlegt mit PlanLeitungen.verlege; { ok, id }.
+ *                                      Hat der Weg keinen Anschluss eines anderen Bauteils zu berühren, gibt es keine Leitung
+ *                                      und `fehler` nennt den Grund.
  *                                      Ein Ende ist { bauteil, key } (Anschluss), { schiene, punkt } (auf der Schiene,
  *                                      `punkt` wird auf sie projiziert), { leitung, punkt } (auf einer Leitung) oder
  *                                      { punkt } (freies Ende auf dem Raster). Die Ergebnisse von anschlussBei und
@@ -68,8 +86,8 @@
  *                                      nichts (auch im Lesemodus; für die Vorschau beim Ziehen einer Leitung)
  *   verschiebeAbschnitt(id, index, ziel, von)  verschiebt den inneren Abschnitt `index` einer Leitung quer auf die
  *                                      Koordinate von `ziel` ([x, y]); Enden anderer Leitungen auf ihm folgen (legeNeu).
- *   kennzeichenFehler(bmk, typ, ausser)  Satz, warum das Kennzeichen unter dem Typ nicht geht (schon ein anderes
- *                                      Hauptsymbol), sonst null; `ausser` ist die Kennung des Bauteils, das es bekommen
+ *   kennzeichenFehler(bmk, typ, ausser)  Satz in der Sprache der Lernenden, warum das Kennzeichen unter dem Typ nicht geht
+ *                                      (schon ein anderes Hauptsymbol), sonst null; `ausser` ist die Kennung des Bauteils, das es bekommen
  *                                      soll. Ändert nichts, auch im Lesemodus; der Editor prüft damit schon beim Tippen.
  *   Hauptsymbole, die sich ein Kennzeichen teilen dürfen: mehrere Hand- oder Sensorbetätigungen derselben Art
  *   (PlanBibliothek.HAND_UND_SENSOR; docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md). Eine geladene Schaltung mit
@@ -98,7 +116,11 @@
  *                        text '', leere anschluesse und lage, Versatz [0, 0]) fehlen; feste Reihenfolge der Felder (id,
  *                        typ, x, y, dreh, leiter, laenge, bmk, text, zeit, anschluesse in Reihenfolge der Bibliothek,
  *                        lage, dann unbekannte Felder in ihrer Reihenfolge) und Listen in Anlegereihenfolge
- *   lade(schaltung)      ersetzt den Inhalt, ein Rückgängig-Schritt; false im Lesemodus oder bei `ladeFehler`
+ *   lade(schaltung)      ersetzt den Inhalt, ein Rückgängig-Schritt; false im Lesemodus oder bei `ladeFehler`. Leitungen
+ *                        mit `von` und `nach` statt `punkte` werden verlegt: von der Lage des Anschlusses (bei einer Schiene
+ *                        oder Leitung vom nächsten Punkt darauf) zur Lage des anderen Endes, mit PlanLeitungen.verlege; danach
+ *                        sind `von` und `nach` weg und die Netze (PlanSim.netze) dieselben. Ein Weg, der dafür einen fremden
+ *                        Anschluss berühren müsste, gilt als Fehler der Schaltung.
  *   ladeFehler(schaltung)  die Sätze von PlanSim.lies als ein Text, null wenn die Schaltung gültig ist
  *   strukturSchluessel() Text, der sich genau ändert, wenn sich der Aufbau ändert, der Bewertung oder Anzeige betrifft:
  *                        die Netzliste (welche Anschlüsse und Schienen verbunden sind), je Bauteil Kennung, Typ,
@@ -127,6 +149,7 @@
   const STANDARD_LAENGE = 200;
   const HALBE_BREITE = 10;
   const STROMPFAD_ZEICHEN = 10;
+  const KEIN_WEG = 'Zwischen diesen beiden Punkten gibt es keinen Weg, der nicht über einen Anschluss eines anderen Bauteils läuft. Zeichne die Leitung in zwei Teilen.';
   const BEKANNT_BAUTEIL = ['id', 'typ', 'x', 'y', 'dreh', 'leiter', 'laenge', 'bmk', 'text', 'zeit', 'anschluesse', 'lage'];
   const BEKANNT_LEITUNG = ['id', 'punkte', 'von', 'nach'];
   const BEKANNT_STROMPFAD = ['x', 'nr'];
@@ -152,6 +175,10 @@
 
   function kopie(p) {
     return [p[0], p[1] ];
+  }
+
+  function kopieVon(x, y) {
+    return [x, y];
   }
 
   function istObjekt(v) {
@@ -185,6 +212,13 @@
     if (n.anschluesse === undefined) n.anschluesse = {};
     if (n.lage === undefined) n.lage = {};
     return n;
+  }
+
+  /** Der Name des Bauteils für Meldungen: „Schließer S1“. */
+  function bauteilTitel(b) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    const name = e ? e.name : b.typ;
+    return typeof b.bmk === 'string' && b.bmk !== '' ? name + ' ' + b.bmk : name;
   }
 
   function istSchiene(b) {
@@ -343,6 +377,7 @@
         (text) => this.stelleWieder(text),
       );
       this.nurLesen = false;
+      this._tiefe = 0;
     }
 
     /** Sperrt das Modell für immer gegen Änderungen; Abfragen und Simulation gehen weiter. */
@@ -372,8 +407,15 @@
       return this.verlauf.verbuche(vorher);
     }
 
+    /** Führt `aenderung` als einen Rückgängig-Schritt aus; ruft sie weitere Bearbeitungen auf, gehören diese zu ihrem Schritt. */
     buche(aenderung) {
-      return this.verlauf.buche(aenderung);
+      if (this._tiefe > 0) return aenderung();
+      this._tiefe++;
+      try {
+        return this.verlauf.buche(aenderung);
+      } finally {
+        this._tiefe--;
+      }
     }
 
     vergissVerlauf() {
@@ -402,7 +444,7 @@
         this.stelleWieder(von);
         return aenderung();
       }
-      return this.verlauf.buche(aenderung);
+      return this.buche(aenderung);
     }
 
     // ---------------- Kennungen und Suche ----------------
@@ -437,16 +479,58 @@
       return eigener || standardKoerper(b);
     }
 
+    /** Der Körper des Bauteils als Hindernis (für Leitungen und gegenseitiges Überdecken); null bei Text, Quelle und Schiene. */
+    _hindernis(b) {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (!e || e.rolle === 'text' || e.rolle === 'quelle') return null;
+      return this._koerper(b);
+    }
+
     /** Die Körper, die Leitungen nicht durchqueren dürfen. */
     _hindernisse() {
+      return this._hindernisseVon(this.bauteile);
+    }
+
+    _hindernisseVon(bauteile) {
+      return bauteile.map((b) => this._hindernis(b)).filter((k) => k !== null);
+    }
+
+    /** Die Lagen aller Anschlüsse als [x, y] mit dem Bauteil dazu: [{ punkt, bauteil }]. */
+    _anschlussPunkte(bauteile) {
       const aus = [];
-      this.bauteile.forEach((b) => {
+      bauteile.forEach((b) => {
         const e = PlanBibliothek.eintrag(b.typ);
-        if (!e || e.rolle === 'text' || e.rolle === 'quelle') return;
-        const k = this._koerper(b);
-        if (k) aus.push(k);
+        if (!e || e.anschluesse.length === 0) return;
+        PlanBibliothek.anschlussLagen(b).forEach((a) => aus.push({ punkt: [a.x, a.y], bauteil: b }));
       });
       return aus;
+    }
+
+    /** Die Leitungen der Bauteile `bauteile` und `leitungen` als Linienzüge, die einer neuen Leitung im Weg sind: Leitungen und Schienen. */
+    _fremdeLinien(bauteile, leitungen) {
+      const aus = leitungen.filter(hatLinienzug).map((l) => l.punkte);
+      bauteile.forEach((b) => {
+        if (!istSchiene(b)) return;
+        const li = PlanBibliothek.schienenLinie(b);
+        aus.push([kopieVon(li.x1, li.y1), kopieVon(li.x2, li.y2)]);
+      });
+      return aus;
+    }
+
+    /** Der Satz, wenn die Körper der Bauteile `ids` mit ihrem Inneren auf dem Körper eines anderen Bauteils liegen, sonst null. */
+    _ueberdeckung(ids) {
+      for (let i = 0; i < ids.length; i++) {
+        const b = this._bauteil(ids[i]);
+        const k = b ? this._hindernis(b) : null;
+        if (!k) continue;
+        const andere = this.bauteile.find((o) => {
+          if (ids.indexOf(o.id) >= 0) return false;
+          const q = this._hindernis(o);
+          return q !== null && k.x1 < q.x2 && q.x1 < k.x2 && k.y1 < q.y2 && q.y1 < k.y2;
+        });
+        if (andere) return 'Das Bauteil läge auf „' + bauteilTitel(andere) + '“. Lege es an eine freie Stelle.';
+      }
+      return null;
     }
 
     // ---------------- Kennzeichen ----------------
@@ -460,10 +544,10 @@
         const f = PlanBibliothek.eintrag(o.typ);
         if (!f || !f.antrieb) continue;
         if (f.antrieb === e.antrieb && PlanBibliothek.HAND_UND_SENSOR.indexOf(e.antrieb) >= 0) continue;
+        const vorschlag = PlanBeschriftung.vorschlagKennzeichen(this.bauteile, typ);
         return (
-          'Das Kennzeichen „' + schluessel + '“ gehört schon zu „' + f.name + '“ (' + o.id + '); unter einem Kennzeichen ' +
-          'kann es nur ein Bauteil mit eigenem Antrieb geben, nur mehrere Kontakte desselben Tasters, Schalters oder ' +
-          'Sensors sind erlaubt.'
+          schluessel + ' ist schon vergeben (' + f.name + '). „' + e.name + '“ braucht ein eigenes Kennzeichen' +
+          (vorschlag !== '' ? ', zum Beispiel ' + vorschlag : '') + '.'
         );
       }
       return null;
@@ -541,9 +625,15 @@
       if (e.typ === 'schiene') b.x = Math.min(b.x, GRENZE - b.laenge);
       const konflikt = this.kennzeichenFehler(b.bmk, typ, null);
       if (konflikt) return { ok: false, fehler: konflikt };
-      return this.verlauf.buche(() => {
+      return this.buche(() => {
+        const ausgang = this.momentaufnahme();
         b.id = this._neueId('B');
         this.bauteile.push(b);
+        const problem = this._ueberdeckung([b.id]);
+        if (problem) {
+          this.stelleWieder(ausgang);
+          return { ok: false, fehler: problem };
+        }
         this._schneide([b.id]);
         return { ok: true, id: b.id };
       });
@@ -552,12 +642,21 @@
     verschiebe(ids, dx, dy, von) {
       if (this.nurLesen) return { ok: false };
       if (typeof dx !== 'number' || typeof dy !== 'number' || !isFinite(dx) || !isFinite(dy)) return { ok: false };
+      const ziehen = typeof von === 'string';
       return this._bearbeite(von, () => {
         const kennungen = this._bauteilKennungen(ids);
         if (kennungen.length === 0) return { ok: false };
-        const geaendert = this._verschiebeUm(kennungen, rund(dx), rund(dy));
-        if (geaendert && typeof von !== 'string') this._schneide(kennungen);
-        return { ok: geaendert };
+        const ausgang = this.momentaufnahme();
+        const r = this._verschiebeUm(kennungen, rund(dx), rund(dy));
+        if (!r.geaendert) return { ok: false };
+        const problem = this._lageProblem(kennungen, r.beruehrt);
+        if (problem && ziehen) return { ok: true, ungueltig: problem };
+        if (problem) {
+          this.stelleWieder(ausgang);
+          return { ok: false, fehler: problem };
+        }
+        if (!ziehen) this._schneide(kennungen);
+        return { ok: true };
       });
     }
 
@@ -577,6 +676,7 @@
           return e && e.rolle !== 'quelle' && e.anschluesse.length > 0;
         });
         if (kennungen.length === 0) return { ok: false };
+        const ausgang = this.momentaufnahme();
         const anschluesse = [];
         const neueDrehung = {};
         let ausserhalb = false;
@@ -595,7 +695,13 @@
         kennungen.forEach((id) => {
           this._bauteil(id).dreh = neueDrehung[id];
         });
-        this._legeNeu({ anschluesse: anschluesse, schienen: [] }, new Map());
+        const beruehrt = this._legeNeu({ anschluesse: anschluesse, schienen: [] }, new Map());
+        const problem = this._lageProblem(kennungen, beruehrt);
+        if (problem) {
+          this.stelleWieder(ausgang);
+          return { ok: false, fehler: problem };
+        }
+        this._schneide(kennungen);
         return { ok: true };
       });
     }
@@ -677,7 +783,7 @@
       if (gleichePunkte(a.punkt, z.punkt)) return { ok: false };
       return this._bearbeite(null, () => {
         const weg = this._weg(a.punkt, z.punkt);
-        if (weg === null) return { ok: false };
+        if (weg === null) return { ok: false, fehler: KEIN_WEG };
         const id = this._neueId('V');
         this.leitungen.push({ id: id, punkte: weg });
         return { ok: true, id: id };
@@ -693,23 +799,101 @@
     }
 
     _weg(von, nach) {
-      const fremde = this.leitungen.filter(hatLinienzug).map((l) => l.punkte);
-      return PlanLeitungen.verlege(von, nach, { koerper: this._hindernisse(), leitungen: fremde });
+      return this._wegVon(von, nach, this.bauteile, this.leitungen);
+    }
+
+    _wegVon(von, nach, bauteile, leitungen) {
+      return PlanLeitungen.verlege(von, nach, {
+        koerper: this._hindernisseVon(bauteile),
+        leitungen: this._fremdeLinien(bauteile, leitungen),
+        anschluesse: this._anschlussPunkte(bauteile).map((a) => a.punkt),
+      });
     }
 
     verschiebeAbschnitt(id, index, ziel, von) {
       if (this.nurLesen) return { ok: false };
       if (!Array.isArray(ziel) || ziel.length !== 2 || !isFinite(ziel[0]) || !isFinite(ziel[1])) return { ok: false };
+      const ziehen = typeof von === 'string';
       return this._bearbeite(von, () => {
         const l = this._leitung(id);
         if (!l || !hatLinienzug(l)) return { ok: false };
         const neu = PlanLeitungen.verschiebeAbschnitt(l.punkte, index, [begrenze(ziel[0]), begrenze(ziel[1])]);
         if (neu === null || JSON.stringify(neu) === JSON.stringify(l.punkte)) return { ok: false };
+        const ausgang = this.momentaufnahme();
         const fest = new Map();
         fest.set(this.leitungen.indexOf(l), Object.assign({}, l, { punkte: neu }));
-        this._legeNeu({ anschluesse: [], schienen: [{ alt: l.punkte, neu: neu }] }, fest);
+        const beruehrt = this._legeNeu({ anschluesse: [], schienen: [{ alt: l.punkte, neu: neu }] }, fest);
+        const problem = this._lageProblem([], beruehrt);
+        if (problem && ziehen) return { ok: true, ungueltig: problem };
+        if (problem) {
+          this.stelleWieder(ausgang);
+          return { ok: false, fehler: problem };
+        }
         return { ok: true };
       });
+    }
+
+    verlaengereSchiene(id, ende, x, von) {
+      if (this.nurLesen) return { ok: false };
+      if (typeof x !== 'number' || !isFinite(x) || (ende !== 'anfang' && ende !== 'ende')) return { ok: false };
+      return this._bearbeite(von, () => {
+        const b = this._bauteil(id);
+        if (!b || !istSchiene(b)) return { ok: false };
+        const li = PlanBibliothek.schienenLinie(b);
+        const g = this._schienenGrenzen(b);
+        const ziel = aufRaster(x);
+        let anfang = li.x1;
+        let schluss = li.x2;
+        if (ende === 'anfang') anfang = Math.max(g.links, Math.min(ziel, g.haltLinks, li.x2 - RASTER));
+        else schluss = Math.min(g.rechts, Math.max(ziel, g.haltRechts, li.x1 + RASTER));
+        if (anfang === li.x1 && schluss === li.x2) return { ok: false };
+        b.x = anfang;
+        b.laenge = schluss - anfang;
+        return { ok: true };
+      });
+    }
+
+    /**
+     * Wie weit sich die Schiene `b` verändern darf, ohne dass sich verbindet oder trennt, was nicht gemeint ist:
+     * `haltLinks` und `haltRechts` sind die äußersten Stellen, an denen etwas an ihr hängt (Leitungsenden, Anschlüsse und
+     * Stücke von Leitungen und Schienen längs ihrer Linie); `links` und `rechts` die Stellen, bis zu denen sie wachsen darf,
+     * ohne dass sie so etwas neu berührt.
+     */
+    _schienenGrenzen(b) {
+      const li = PlanBibliothek.schienenLinie(b);
+      const g = { links: -GRENZE, rechts: GRENZE, haltLinks: li.x2, haltRechts: li.x1 };
+      const merke = (x1, x2) => {
+        // x1 <= x2 ist ein Stück oder Punkt auf der Höhe der Schiene
+        if (x2 < li.x1) g.links = Math.max(g.links, x2 + RASTER);
+        else if (x1 > li.x2) g.rechts = Math.min(g.rechts, x1 - RASTER);
+        else {
+          g.haltLinks = Math.min(g.haltLinks, Math.max(x1, li.x1));
+          g.haltRechts = Math.max(g.haltRechts, Math.min(x2, li.x2));
+        }
+      };
+      this._anschlussPunkte(this.bauteile).forEach((a) => {
+        if (a.punkt[1] === li.y1) merke(a.punkt[0], a.punkt[0]);
+      });
+      const merkeEnde = (p) => {
+        if (p[1] === li.y1) merke(p[0], p[0]);
+      };
+      const strecken = [];
+      this.leitungen.filter(hatLinienzug).forEach((l) => {
+        const z = l.punkte;
+        merkeEnde(z[0]);
+        merkeEnde(z[z.length - 1]);
+        for (let i = 1; i < z.length; i++) strecken.push([z[i - 1], z[i] ]);
+      });
+      this.bauteile.forEach((o) => {
+        if (o === b || !istSchiene(o)) return;
+        const l2 = PlanBibliothek.schienenLinie(o);
+        strecken.push([kopieVon(l2.x1, l2.y1), kopieVon(l2.x2, l2.y2)]);
+      });
+      strecken.forEach((st) => {
+        if (st[0][1] !== li.y1 || st[1][1] !== li.y1) return;
+        merke(Math.min(st[0][0], st[1][0]), Math.max(st[0][0], st[1][0]));
+      });
+      return g;
     }
 
     // ---------------- Strompfadnummern ----------------
@@ -726,7 +910,7 @@
       const n = this._strompfadText(nr);
       if (n.fehler) return { ok: false, fehler: n.fehler };
       if (n.text === '') return { ok: false, fehler: 'Die Strompfadnummer darf nicht leer sein.' };
-      return this.verlauf.buche(() => {
+      return this.buche(() => {
         this.strompfade.push({ x: aufRaster(x), nr: n.text });
         return { ok: true, index: this.strompfade.length - 1 };
       });
@@ -787,8 +971,11 @@
     /**
      * Verlegt die Leitungen nach `bewegung` (PlanLeitungen.legeNeu) neu und entfernt, die dabei zu einem Punkt werden.
      * `fest` (Map: Platz → fertige Leitung) sind Leitungen, die schon ihre neue Gestalt haben und nicht neu verlegt werden.
+     * Gibt die Anschlüsse zurück, die eine geänderte Leitung nun berührt und vorher nicht berührt hat: [{ leitung, bauteil }].
      */
     _legeNeu(bewegung, fest) {
+      const vorher = new Map();
+      this.leitungen.forEach((l) => vorher.set(l.id, hatLinienzug(l) ? l.punkte : null));
       const rest = [];
       const plaetze = [];
       this.leitungen.forEach((l, i) => {
@@ -796,15 +983,41 @@
         rest.push(l);
         plaetze.push(i);
       });
-      const neu = PlanLeitungen.legeNeu(rest, bewegung, this._hindernisse());
+      const lagen = this._anschlussPunkte(this.bauteile).map((a) => a.punkt);
+      const neu = PlanLeitungen.legeNeu(rest, bewegung, this._hindernisse(), lagen);
       const aus = this.leitungen.map((l, i) => (fest.has(i) ? fest.get(i) : null));
       plaetze.forEach((platz, k) => {
         aus[platz] = neu[k];
       });
       this.leitungen = aus.filter((l) => !Array.isArray(l.punkte) || l.punkte.length >= 2);
+      return this._neuBeruehrt(vorher);
     }
 
-    /** Verschiebt die Bauteile `kennungen` um (dx, dy); gibt zurück, ob sich etwas bewegt hat. */
+    _neuBeruehrt(vorher) {
+      const lagen = this._anschlussPunkte(this.bauteile);
+      const punkte = lagen.map((a) => a.punkt);
+      const aus = [];
+      this.leitungen.forEach((l) => {
+        const alt = vorher.get(l.id);
+        if (!hatLinienzug(l) || !alt || JSON.stringify(alt) === JSON.stringify(l.punkte)) return;
+        const frueher = PlanLeitungen.beruehrteAnschluesse(alt, punkte).map(punktSchluessel);
+        PlanLeitungen.beruehrteAnschluesse(l.punkte, punkte).forEach((p) => {
+          if (frueher.indexOf(punktSchluessel(p)) >= 0) return;
+          aus.push({ leitung: l.id, bauteil: lagen.find((a) => gleichePunkte(a.punkt, p)).bauteil });
+        });
+      });
+      return aus;
+    }
+
+    /** Der Satz, warum die Lage der Bauteile `ids` (und der neu verlegten Leitungen) nicht gelten darf, sonst null. */
+    _lageProblem(ids, beruehrt) {
+      const ueberdeckt = this._ueberdeckung(ids);
+      if (ueberdeckt) return ueberdeckt;
+      if (beruehrt.length === 0) return null;
+      return 'Eine Leitung müsste über einen Anschluss von „' + bauteilTitel(beruehrt[0].bauteil) + '“ laufen und würde ihn verbinden. Lege das Bauteil an eine andere Stelle.';
+    }
+
+    /** Verschiebt die Bauteile `kennungen` um (dx, dy); gibt { geaendert, beruehrt } zurück (beruehrt wie bei _legeNeu). */
     _verschiebeUm(kennungen, dx0, dy0) {
       const bewegt = kennungen.map((id) => this._bauteil(id));
       const anschluesse = [];
@@ -857,7 +1070,7 @@
 
       const dx = Math.max(-GRENZE - minX, Math.min(GRENZE - maxX, dx0));
       const dy = Math.max(-GRENZE - minY, Math.min(GRENZE - maxY, dy0));
-      if (dx === 0 && dy === 0) return false;
+      if (dx === 0 && dy === 0) return { geaendert: false, beruehrt: [] };
 
       bewegt.forEach((b) => {
         b.x += dx;
@@ -874,8 +1087,8 @@
         m.neu = m.alt.map((p) => [p[0] + dx, p[1] + dy]);
         fest.set(m.platz, Object.assign({}, this.leitungen[m.platz], { punkte: m.neu }));
       });
-      this._legeNeu({ anschluesse: anschluesse, schienen: schienen.concat(mitgefuehrt) }, fest);
-      return true;
+      const beruehrt = this._legeNeu({ anschluesse: anschluesse, schienen: schienen.concat(mitgefuehrt) }, fest);
+      return { geaendert: true, beruehrt: beruehrt };
     }
 
     /** Schneidet Leitungen auf, auf denen zwei Anschlüsse eines der Bauteile liegen; gibt zurück, ob etwas geschnitten wurde. */
@@ -1016,21 +1229,109 @@
       const sim = global.PlanSim;
       if (sim) {
         const fehler = sim.lies(schaltung).fehler;
-        return fehler.length > 0 ? fehler.join(' ') : null;
+        if (fehler.length > 0) return fehler.join(' ');
+      } else {
+        const liste = (x) => Array.isArray(x) && x.every((e) => istObjekt(e) && typeof e.id === 'string');
+        if (!istObjekt(schaltung) || !liste(schaltung.bauteile) || !liste(schaltung.leitungen)) {
+          return 'Die Schaltung muss ein Objekt mit den Listen „bauteile“ und „leitungen“ sein.';
+        }
       }
-      const liste = (x) => Array.isArray(x) && x.every((e) => istObjekt(e) && typeof e.id === 'string');
-      if (!istObjekt(schaltung) || !liste(schaltung.bauteile) || !liste(schaltung.leitungen)) {
-        return 'Die Schaltung muss ein Objekt mit den Listen „bauteile“ und „leitungen“ sein.';
+      return this._leseSchaltung(schaltung).fehler || null;
+    }
+
+    /** Die Bauteile und Leitungen einer gültigen Schaltung für das Modell: { bauteile, leitungen } oder { fehler }. */
+    _leseSchaltung(schaltung) {
+      const bauteile = schaltung.bauteile.map(normalisiereBauteil);
+      const r = this._verlegeEnden(bauteile, schaltung.leitungen.map(klon));
+      return r.fehler ? { fehler: r.fehler } : { bauteile: bauteile, leitungen: r.leitungen };
+    }
+
+    /**
+     * Verlegt die Leitungen, die nur `von` und `nach` haben, zu `punkte` und lässt `von` und `nach` weg. Ein Ende ist ein
+     * Anschluss „Bauteil.Anschluss“ (seine Lage), eine Schiene oder eine Leitung (der Punkt darauf, der dem anderen Ende am
+     * nächsten liegt). Leitungen, die sich gegenseitig als Ende nennen, ohne dass eine Lage feststeht, sind ein Fehler.
+     */
+    _verlegeEnden(bauteile, leitungen) {
+      if (leitungen.every((l) => Array.isArray(l.punkte))) return { leitungen: leitungen };
+      const lagen = this._anschlussPunkte(bauteile).map((a) => a.punkt);
+      const koerper = this._hindernisseVon(bauteile);
+      const ende = (wert) => {
+        const trenner = String(wert).indexOf('.');
+        if (trenner >= 0) {
+          const b = bauteile.find((x) => x.id === String(wert).slice(0, trenner));
+          const a = b ? PlanBibliothek.anschlussLagen(b).find((x) => x.key === String(wert).slice(trenner + 1)) : null;
+          return a ? { punkt: [a.x, a.y] } : null;
+        }
+        const schiene = bauteile.find((x) => x.id === wert && istSchiene(x));
+        if (schiene) {
+          const li = PlanBibliothek.schienenLinie(schiene);
+          return { id: wert, linie: [kopieVon(li.x1, li.y1), kopieVon(li.x2, li.y2)] };
+        }
+        const l = leitungen.find((x) => x.id === wert);
+        return l && Array.isArray(l.punkte) ? { id: wert, linie: l.punkte } : null;
+      };
+      const mitte = (linie) => {
+        const a = linie[0];
+        const z = linie[linie.length - 1];
+        return [Math.floor((a[0] + z[0]) / 2), Math.floor((a[1] + z[1]) / 2)];
+      };
+      const verlege = (l, von, ziel, zielId) => {
+        const fremde = this._fremdeLinien(bauteile.filter((b) => b.id !== zielId), leitungen.filter((x) => x !== l && x.id !== zielId));
+        return PlanLeitungen.suche(von, ziel, { koerper: koerper, leitungen: fremde, anschluesse: lagen });
+      };
+      let offen = leitungen.filter((l) => !Array.isArray(l.punkte));
+      const entfallen = [];
+      while (offen.length > 0) {
+        const uebrig = [];
+        let gescheitert = null;
+        offen.forEach((l) => {
+          const a = ende(l.von);
+          const z = ende(l.nach);
+          if (!a || !z) {
+            uebrig.push(l);
+            return;
+          }
+          delete l.von;
+          delete l.nach;
+          let weg;
+          let punkte = null;
+          if (a.punkt !== undefined) {
+            const ziel = z.punkt !== undefined ? { punkt: z.punkt } : { linie: z.linie };
+            weg = verlege(l, a.punkt, ziel, z.id);
+          } else if (z.punkt !== undefined) {
+            weg = verlege(l, z.punkt, { linie: a.linie }, a.id);
+            if (weg !== null) weg.reverse();
+          } else {
+            const start = PlanLeitungen.projiziere(mitte(z.linie), a.linie);
+            weg = verlege(l, start, { linie: z.linie }, z.id);
+          }
+          if (a.punkt !== undefined && z.punkt !== undefined && gleichePunkte(a.punkt, z.punkt)) {
+            // Fallen beide Enden zusammen, verbindet schon die Lage; es gibt nichts zu verlegen.
+            l.punkte = [a.punkt];
+            entfallen.push(l);
+            return;
+          }
+          if (weg === null) gescheitert = gescheitert || l;
+          else l.punkte = weg;
+        });
+        if (gescheitert) {
+          return { fehler: 'Die Leitung ' + gescheitert.id + ' lässt sich nicht verlegen: Zwischen ihren Enden gibt es keinen Weg, der nicht über einen Anschluss oder ein Leitungsende läuft.' };
+        }
+        if (uebrig.length === offen.length) {
+          return { fehler: 'Die Leitungen ' + uebrig.map((l) => l.id).join(', ') + ' nennen nur einander als Ende; ihre Lage steht nicht fest.' };
+        }
+        offen = uebrig;
       }
-      return null;
+      return { leitungen: leitungen.filter((l) => entfallen.indexOf(l) < 0) };
     }
 
     lade(schaltung) {
       if (this.nurLesen) return false;
       if (this.ladeFehler(schaltung) !== null) return false;
+      const gelesen = this._leseSchaltung(schaltung);
       const vorher = this.merke();
-      this.bauteile = schaltung.bauteile.map(normalisiereBauteil);
-      this.leitungen = schaltung.leitungen.map(klon);
+      this.bauteile = gelesen.bauteile;
+      this.leitungen = gelesen.leitungen;
       this.strompfade = Array.isArray(schaltung.strompfade) ? schaltung.strompfade.map(klon) : [];
       this.zaehlerB = 0;
       this.zaehlerV = 0;

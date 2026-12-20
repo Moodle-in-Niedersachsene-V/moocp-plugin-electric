@@ -37,7 +37,13 @@ void main() {
     List<Map<String, Object?>> leitungen,
     Map<String, Object?> bewegung, [
     List<Map<String, int>> koerper = const [],
-  ]) => js.rufe('PlanLeitungen.legeNeu', [leitungen, bewegung, koerper]);
+    List<List<int>> anschluesse = const [],
+  ]) => js.rufe('PlanLeitungen.legeNeu', [
+    leitungen,
+    bewegung,
+    koerper,
+    anschluesse,
+  ]);
 
   Map<String, Object?> leitung(String id, List<List<int>> punkte) => {
     'id': id,
@@ -899,4 +905,322 @@ void main() {
       expect(punkte([waagerecht.reversed.toList(), t1, t2]), vor);
     });
   });
+  group('Anschlüsse als Hindernis', () {
+    Object? verlegeMit(
+      List<int> von,
+      List<int> nach,
+      List<List<int>> anschluesse, {
+      List<Map<String, int>> koerper = const [],
+    }) => js.rufe('PlanLeitungen.verlege', [
+      von,
+      nach,
+      {
+        'koerper': koerper,
+        'leitungen': <Object?>[],
+        'anschluesse': anschluesse,
+      },
+    ]);
+
+    // Ein Schließer bei (100,100): seine Anschlüsse liegen bei (100,100) und
+    // (100,140); der Körper aus der Zeichnung endet auf der Anschlusslinie.
+    final schliesser = [
+      [100, 100],
+      [100, 140],
+    ];
+
+    test('ein L über die Anschlüsse eines fremden Bauteils gilt nicht', () {
+      expect(verlegeMit([100, 40], [200, 200], schliesser), [
+        [100, 40],
+        [200, 40],
+        [200, 200],
+      ]);
+    });
+
+    test('ohne die Anschlüsse gewinnt das L senkrecht wie bisher', () {
+      expect(verlegeMit([100, 40], [200, 200], const []), [
+        [100, 40],
+        [100, 200],
+        [200, 200],
+      ]);
+    });
+
+    test('der eigene Anfang und das eigene Ende sind keine Hindernisse', () {
+      expect(verlegeMit([100, 100], [100, 40], schliesser), [
+        [100, 100],
+        [100, 40],
+      ]);
+    });
+
+    test('es gibt keinen Weg, wenn jeder Kandidat einen Anschluss berührt', () {
+      expect(verlegeMit([100, 40], [100, 200], schliesser), isNull);
+    });
+
+    test('der Rückfall auf das senkrechte L berührt auch keinen Anschluss', () {
+      // Der Körper sperrt das L waagerecht und die Z-Formen; der Rückfall
+      // wäre das L senkrecht, das einen Anschluss berührt: Dann gilt der
+      // erste Kandidat ohne Berührung.
+      final weg = verlegeMit(
+        [100, 40],
+        [200, 200],
+        schliesser,
+        koerper: [koerper(110, 20, 200, 120), koerper(150, 20, 210, 220)],
+      ) as List?;
+      expect(weg, isNotNull);
+      for (final a in schliesser) {
+        final inneres = <List<int>>[];
+        for (var i = 1; i < weg!.length - 1; i++) {
+          inneres.add((weg[i] as List).cast<int>());
+        }
+        expect(inneres, isNot(contains(a)));
+      }
+    });
+
+    test('beruehrteAnschluesse nennt nur Anschlüsse im Innern des Weges', () {
+      expect(
+        js.rufe('PlanLeitungen.beruehrteAnschluesse', [
+          [
+            [100, 40],
+            [100, 200],
+          ],
+          [
+            [100, 40],
+            [100, 100],
+            [100, 200],
+            [300, 300],
+          ],
+        ]),
+        [
+          [100, 100],
+        ],
+      );
+    });
+  });
+
+  group('suche', () {
+    test('findet den kurzen Weg und berührt keinen Anschluss', () {
+      final weg = js.rufe('PlanLeitungen.suche', [
+        [100, 40],
+        {
+          'punkt': [100, 200],
+        },
+        {
+          'koerper': <Object?>[],
+          'leitungen': <Object?>[],
+          'anschluesse': [
+            [100, 100],
+            [100, 140],
+          ],
+        },
+      ]);
+      expect(weg, isNotNull);
+      final w = (weg as List).map((p) => (p as List).cast<int>()).toList();
+      expect(w.first, [100, 40]);
+      expect(w.last, [100, 200]);
+      expect(
+        js.rufe('PlanLeitungen.beruehrteAnschluesse', [
+          w,
+          [
+            [100, 100],
+            [100, 140],
+          ],
+        ]),
+        isEmpty,
+      );
+    });
+
+    test(
+      'ein Ziel auf einer Linie endet an dem ersten freien Punkt darauf',
+      () {
+        final weg = js.rufe('PlanLeitungen.suche', [
+          [100, 100],
+          {
+            'linie': {'x1': 0, 'y1': 40, 'x2': 300, 'y2': 40},
+          },
+          {
+            'koerper': <Object?>[],
+            'leitungen': <Object?>[],
+            // Der Punkt darüber ist ein Anschluss: Dort darf sie nicht enden.
+            'anschluesse': [
+              [100, 40],
+            ],
+          },
+        ]);
+        expect(weg, isNotNull);
+        final w = (weg as List).cast<List>();
+        expect(w.first, [100, 100]);
+        expect(w.last[1], 40);
+        expect(w.last[0], isNot(100));
+      },
+    );
+
+    test('ohne Weg gibt sie null zurück', () {
+      // Alle vier Nachbarpunkte des Starts sind Anschlüsse.
+      expect(
+        js.rufe('PlanLeitungen.suche', [
+          [100, 100],
+          {
+            'punkt': [300, 300],
+          },
+          {
+            'koerper': <Object?>[],
+            'leitungen': <Object?>[],
+            'anschluesse': [
+              [90, 100],
+              [110, 100],
+              [100, 90],
+              [100, 110],
+            ],
+          },
+        ]),
+        isNull,
+      );
+    });
+  });
+
+  group('Neu-Verlegen in einem Zug', () {
+    test('eine Abzweigung auf einer mitverlegten Leitung folgt ihr', () {
+      // W1 läuft von B2.o (100,220) nach B1.u (100,140); W2 von B3.o
+      // (200,220) auf W1 bei (100,180). B2 und B3 rücken 50 nach links.
+      final w1 = leitung('W1', [
+        [100, 220],
+        [100, 140],
+      ]);
+      final w2 = leitung('W2', [
+        [200, 220],
+        [200, 180],
+        [100, 180],
+      ]);
+      final neu = legeNeu(
+        [w1, w2],
+        {
+          'anschluesse': [
+            {
+              'alt': [100, 220],
+              'neu': [50, 220],
+            },
+            {
+              'alt': [200, 220],
+              'neu': [150, 220],
+            },
+          ],
+          'schienen': <Object?>[],
+        },
+      );
+      final ende = (punkteVon(neu, 'W2') as List).last;
+      expect(
+        js.rufe('PlanLeitungen.liegtAuf', [ende, punkteVon(neu, 'W1')]),
+        isTrue,
+        reason: 'Das Ende $ende liegt nicht auf der neuen W1.',
+      );
+      expect((punkteVon(neu, 'W2') as List).first, [150, 220]);
+    });
+
+    test('ein Ende auf einer bewegten Schiene folgt ihr auch bei einer '
+        'Leitung, die am bewegten Anschluss endet', () {
+      final w = leitung('W1', [
+        [100, 100],
+        [100, 40],
+      ]);
+      final neu = legeNeu(
+        [w],
+        {
+          'anschluesse': [
+            {
+              'alt': [100, 100],
+              'neu': [140, 100],
+            },
+          ],
+          'schienen': [
+            {
+              'alt': {'x1': 0, 'y1': 40, 'x2': 200, 'y2': 40},
+              'neu': {'x1': 0, 'y1': 20, 'x2': 200, 'y2': 20},
+            },
+          ],
+        },
+      );
+      expect((punkteVon(neu, 'W1') as List).last, [100, 20]);
+    });
+
+    test('Leitungen, die in einem Zug neu verlegt werden, sind einander '
+        'fremd und liegen nicht übereinander', () {
+      // Eine Spule bei (100,100): Eine Leitung führt von oben nach
+      // (300,300), eine von unten nach (300,50). Die Spule rückt 20 nach links.
+      final oben = leitung('V1', [
+        [100, 100],
+        [100, 300],
+        [300, 300],
+      ]);
+      final unten = leitung('V2', [
+        [100, 140],
+        [100, 50],
+        [300, 50],
+      ]);
+      final koerperSpule = [koerper(68, 100, 92, 140)];
+      for (final dx in [20, 40, 60]) {
+        final neu = legeNeu(
+          [oben, unten],
+          {
+            'anschluesse': [
+              {
+                'alt': [100, 100],
+                'neu': [100 - dx, 100],
+              },
+              {
+                'alt': [100, 140],
+                'neu': [100 - dx, 140],
+              },
+            ],
+            'schienen': <Object?>[],
+          },
+          [koerper(100 - dx - 12, 100, 100 - dx + 12, 140)],
+          [
+            [100 - dx, 100],
+            [100 - dx, 140],
+            [300, 300],
+            [300, 50],
+          ],
+        );
+        expect(
+          _ueberlappt(js, punkteVon(neu, 'V1'), punkteVon(neu, 'V2')),
+          isFalse,
+          reason:
+              'Die Leitungen liegen bei dx=$dx übereinander: '
+              '${punkteVon(neu, 'V1')} ${punkteVon(neu, 'V2')}',
+        );
+      }
+      expect(koerperSpule, isNotEmpty);
+    });
+  });
+}
+
+/// Ob zwei Linienzüge ein Stück gemeinsam haben (Überlappen verbindet).
+bool _ueberlappt(PlanEditorZugriff js, Object? a, Object? b) {
+  List<List<int>> strecken(Object? z) {
+    final p = (z as List).map((q) => (q as List).cast<int>()).toList();
+    return [
+      for (var i = 1; i < p.length; i++) [...p[i - 1], ...p[i]],
+    ];
+  }
+
+  for (final s in strecken(a)) {
+    for (final t in strecken(b)) {
+      final waagerecht = s[1] == s[3] && t[1] == t[3] && s[1] == t[1];
+      final senkrecht = s[0] == s[2] && t[0] == t[2] && s[0] == t[0];
+      if (waagerecht) {
+        final von = [s[0], s[2]].reduce((x, y) => x < y ? x : y);
+        final bis = [s[0], s[2]].reduce((x, y) => x > y ? x : y);
+        final von2 = [t[0], t[2]].reduce((x, y) => x < y ? x : y);
+        final bis2 = [t[0], t[2]].reduce((x, y) => x > y ? x : y);
+        if ((von > von2 ? von : von2) < (bis < bis2 ? bis : bis2)) return true;
+      }
+      if (senkrecht) {
+        final von = [s[1], s[3]].reduce((x, y) => x < y ? x : y);
+        final bis = [s[1], s[3]].reduce((x, y) => x > y ? x : y);
+        final von2 = [t[1], t[3]].reduce((x, y) => x < y ? x : y);
+        final bis2 = [t[1], t[3]].reduce((x, y) => x > y ? x : y);
+        if ((von > von2 ? von : von2) < (bis < bis2 ? bis : bis2)) return true;
+      }
+    }
+  }
+  return false;
 }

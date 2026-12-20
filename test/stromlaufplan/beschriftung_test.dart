@@ -276,4 +276,107 @@ globalThis.ueberschneidungen = function (plan) {
       });
     }
   });
+  group('startwerte', () {
+    Map<String, Object?> stufe(String kennzeichen, String anschluesse) => {
+      'kennzeichen': kennzeichen,
+      'anschluesse': anschluesse,
+      'strompfade': 'automatisch',
+    };
+
+    Map<String, Object?> startwerte(
+      List<Object?> plan,
+      String typ,
+      Map<String, Object?> stufen,
+      bool erstellen,
+    ) => (ruf('startwerte', [plan, typ, stufen, erstellen]) as Map).cast();
+
+    test(
+      'in der Stufe automatisch bekommt ein Hauptsymbol seine Vorschläge',
+      () {
+        expect(
+          startwerte(
+            [b('A', 'spule', 'Q1')],
+            'spule',
+            stufe('automatisch', 'automatisch'),
+            false,
+          ),
+          {
+            'bmk': 'Q2',
+            'anschluesse': {'o': 'A1', 'u': 'A2'},
+          },
+        );
+      },
+    );
+
+    test('in den anderen Stufen bekommt es nichts', () {
+      for (final st in ['freitext', 'auswahlliste']) {
+        expect(
+          startwerte([b('A', 'spule', 'Q1')], 'spule', stufe(st, st), false),
+          isEmpty,
+        );
+      }
+    });
+
+    test('im Erstellmodus ist alles vorbelegt, auch bei der Stufe '
+        'Auswahlliste', () {
+      // `stufen` setzt im Erstellmodus nur auswahlliste; vorbelegt wird
+      // trotzdem mit dem automatischen Vorschlag.
+      expect(
+        startwerte(
+          [b('A', 'spule', 'Q1')],
+          'spule',
+          (ruf('stufen', [null, true]) as Map).cast(),
+          true,
+        ),
+        {
+          'bmk': 'Q2',
+          'anschluesse': {'o': 'A1', 'u': 'A2'},
+        },
+      );
+    });
+
+    test('im Erstellmodus bekommt ein Kontakt das Kennzeichen des letzten '
+        'Betriebsmittels und dessen Bezeichnungen', () {
+      final plan = [b('A', 'spule', 'Q1'), b('B', 'spule', 'K1')];
+      final w = startwerte(
+        plan,
+        'schliesser',
+        (ruf('stufen', [null, true]) as Map).cast(),
+        true,
+      );
+      expect(w['bmk'], 'K1');
+      expect(w['anschluesse'], isNotNull);
+      expect(
+        (w['anschluesse'] as Map).values,
+        everyElement(matches(RegExp(r'^[1-9][1-4]$'))),
+      );
+    });
+
+    test('ohne Betriebsmittel hat ein Kontakt kein Kennzeichen, aber '
+        'Bezeichnungen nach der Regel', () {
+      final w = startwerte(
+        [],
+        'schliesser',
+        (ruf('stufen', [null, true]) as Map).cast(),
+        true,
+      );
+      expect(w.containsKey('bmk'), isFalse);
+    });
+
+    test('Text, Quelle und Unbekanntes bekommen nichts', () {
+      expect(
+        startwerte([], 'text', stufe('automatisch', 'automatisch'), true),
+        isEmpty,
+      );
+      expect(
+        startwerte(
+          [],
+          'gibtEsNicht',
+          stufe('automatisch', 'automatisch'),
+          true,
+        ),
+        isEmpty,
+      );
+    });
+  });
 }

@@ -117,6 +117,8 @@
   const TREFFER_PX = 9;
   /** So weit muss der Zeiger gezogen sein, bevor aus einem Druck ein Ziehen wird (Bildschirmpixel). */
   const ZIEH_PX = 4;
+  const GRIFF = 5;              // halbe Kantenlänge der Griffe an den Enden einer gewählten Schiene (Pixel auf dem Bildschirm)
+  const ACHSE_ABSTAND = 60;     // so weit darf ein Bauteil über oder unter einem anderen stehen, damit es an dessen Achse einrastet
   /** Größe der Symbole in der Leiste (Bildschirmpixel, längste Seite). */
   const LEISTE_PX = 44;
 
@@ -286,7 +288,8 @@
   }
 
   /** Klasse (Farbe der Leitung) und Text (Hinweis beim Zeigen) für einen Knoten mit diesen Potentialen. */
-  function potentialArt(potentiale) {
+  function potentialArt(potentiale, fruehererKurzschluss) {
+    if (fruehererKurzschluss) return { klasse: 'sp-pot-kurz', text: 'Kurzschluss, hier waren ' + namenListe(fruehererKurzschluss) + ' verbunden' };
     if (istKurzschlussKnoten(potentiale)) return { klasse: 'sp-pot-kurz', text: 'Kurzschluss, hier sind ' + namenListe(potentiale) + ' verbunden' };
     if (!potentiale.length) return { klasse: '', text: 'ohne Spannung' };
     if (potentiale.length === 1 && PHASEN.indexOf(potentiale[0]) >= 0) return { klasse: 'sp-pot-phase', text: 'Außenleiter ' + potentiale[0] };
@@ -297,7 +300,7 @@
   /** Die Leiter der Knoten, in denen die Anzeige a einen Kurzschluss zeigt, je Knoten als „L1 und N“. */
   function kurzschlussKnoten(a) {
     const knoten = [];
-    a.netze.forEach((potentiale) => {
+    a.netze.concat(a.kurzschlussNetze || []).forEach((potentiale) => {
       const text = namenListe(potentiale);
       if (istKurzschlussKnoten(potentiale) && knoten.indexOf(text) < 0) knoten.push(text);
     });
@@ -305,18 +308,20 @@
   }
 
   /**
-   * Der Satz des Kurzschlussbandes; leer, wenn es keinen gibt. Ein Kurzschluss, der in einem früheren Schritt Schutzorgane
-   * ausgelöst hat, bleibt im Band, solange sie ausgelöst sind: `frueher` ist, zwischen welchen Leitern er war (oder ''),
-   * null, wenn es keinen gab.
+   * Der Satz des Kurzschlussbandes; leer, wenn es keinen gibt. Ein Kurzschluss, der Schutzorgane ausgelöst hat, bleibt im
+   * Band, solange sie ausgelöst sind: `frueher` ist, zwischen welchen Leitern er war (oder ''), null, wenn es keinen gab.
+   * Genannt werden nur die Schutzorgane, die der Kurzschluss ausgelöst hat (`kurzschlussAusloeser`), nicht ein von Hand
+   * ausgelöstes.
    */
   function kurzschlussText(a, frueher) {
     const jetzt = a.ks || a.kurzschlussBleibt;
-    if (!jetzt && !(frueher !== null && a.ausgeloest.length)) return '';
+    const ursache = a.kurzschlussAusloeser || [];
+    if (!jetzt && !(frueher !== null && ursache.length)) return '';
     const knoten = kurzschlussKnoten(a);
-    const zwischen = knoten.length ? knoten[0] : jetzt ? '' : frueher;
+    const zwischen = knoten.length ? knoten[0] : frueher !== null ? frueher : '';
     const text = 'Kurzschluss' + (zwischen !== '' ? ' zwischen ' + zwischen : '');
     if (a.ungeschuetzt) return text + ': Kein Schutzorgan löst aus, die Verbindung bleibt bestehen.';
-    if (a.ausgeloest.length) return text + ': ' + namenListe(a.ausgeloest) + (a.ausgeloest.length === 1 ? ' hat' : ' haben') + ' ausgelöst. Anklicken setzt zurück.';
+    if (ursache.length) return text + ': ' + namenListe(ursache) + (ursache.length === 1 ? ' hat' : ' haben') + ' ausgelöst. Anklicken setzt zurück.';
     return text + '.';
   }
 
@@ -383,6 +388,7 @@
     let platzEintrag = null;   // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
     let aktion = null;         // laufende Mausaktion: { art: 'ziehen' | 'leitung' | 'abschnitt' | 'rahmen' | 'schieben', zeiger, … }
     let leistenZug = null;     // laufendes Ziehen aus der Leiste
+    let fuehrung = null;       // Hilfslinie beim Setzen und Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
     let hover = null;          // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
     let markenListe = [];      // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }
     let strompfadMarken = [];  // die von Hand gesetzten Strompfadnummern der letzten Zeichnung: { index, x1, y1, x2, y2 }
@@ -436,8 +442,8 @@
     const lesenBand = seitenband('sp-lesenband', { role: 'status', hidden: !lesen }, h('strong', { text: optionen.lesenHinweis || 'Abgegeben – nur Ansicht' }));
     // Band der Simulation: Legende der Leitungsfarben, Zurücksetzen, darunter der Kurzschluss und die Hinweise.
     const legendeEintrag = (klasse, text, titel) => h('span', { class: 'sp-legende-eintrag', title: titel }, h('span', { class: 'sp-legende-farbe ' + klasse }), text);
-    const simKurz = mitSim ? h('div', { class: 'sp-sim-kurz', hidden: true }) : null;
-    const simInfo = mitSim ? h('div', { class: 'sp-sim-info', hidden: true }) : null;
+    const simKurz = mitSim ? h('div', { class: 'sp-sim-kurz' }) : null;
+    const simInfo = mitSim ? h('div', { class: 'sp-sim-info' }) : null;
     const simBand = mitSim
       ? h('div', { class: 'sp-simband', hidden: true },
         h('div', { class: 'sp-sim-zeile' },
@@ -495,6 +501,17 @@
       welt);
     const flaeche = h('div', { class: 'sp-flaeche' }, svg);
     const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => groesse, rand: 0 });
+
+    /** Zeigt den ganzen Plan, in Breite und Höhe, höchstens in Originalgröße: Beim Öffnen fehlt nichts am Rand. */
+    function passeEin() {
+      ansicht.einpassen(false);
+      if (ansicht.zoom > 1) {
+        ansicht.zoom = 1;
+        zeichne();
+        flaeche.scrollLeft = 0;
+        flaeche.scrollTop = 0;
+      }
+    }
     const punkt = (e) => {
       const p = ansicht.punkt(e);
       return { x: p.x - LINKS, y: p.y - STREIFEN };
@@ -588,7 +605,7 @@
     function zeichne() {
       // In der Simulation zeigt die Zeichnung den Zustand der Anlage; die Auswahl bleibt erhalten, wird aber nicht gezeigt.
       const a = sim ? sim.steuerung.anzeige() : null;
-      if (sim) sim.letzte = a;
+      if (sim) { sim.letzte = a; simMerkeKurzschluss(a); }
       const gewaehlt = new Set(sim ? [] : auswahl.ids());
       // Leitungen
       const leitungen = [];
@@ -728,7 +745,70 @@
           width: Math.abs(aktion.x1 - aktion.x0), height: Math.abs(aktion.y1 - aktion.y0),
         }));
       }
+      if (fuehrung) teile.push(s('line', { class: 'sp-fuehrung', x1: fuehrung.x, y1: fuehrung.y1, x2: fuehrung.x, y2: fuehrung.y2 }));
+      if (!sim && !lesen && !aktion) schienenGriffe().forEach((g) => teile.push(s('rect', { class: 'sp-griff', x: g.x - GRIFF / ansicht.zoom, y: g.y - GRIFF / ansicht.zoom, width: 2 * GRIFF / ansicht.zoom, height: 2 * GRIFF / ansicht.zoom })));
+      else if (aktion && aktion.art === 'schienenende') {
+        const b = bauteilMitId(aktion.id);
+        if (b) { const li = Bib.schienenLinie(b); teile.push(s('rect', { class: 'sp-griff sp-griff-aktiv', x: (aktion.ende === 'anfang' ? li.x1 : li.x2) - GRIFF / ansicht.zoom, y: li.y1 - GRIFF / ansicht.zoom, width: 2 * GRIFF / ansicht.zoom, height: 2 * GRIFF / ansicht.zoom })); }
+      }
       vorschauEbene.replaceChildren(...teile);
+    }
+
+    // ---------------- Schienen verlängern ----------------
+    /** Die Griffe an den beiden Enden der gewählten Schiene (nur eine gewählte, waagerechte): [{ id, ende, x, y }]. */
+    function schienenGriffe() {
+      const ids = auswahl.ids();
+      if (ids.length !== 1) return [];
+      const b = bauteilMitId(ids[0]);
+      if (!b || b.typ !== 'schiene') return [];
+      const li = Bib.schienenLinie(b);
+      if (li.y1 !== li.y2) return [];
+      return [{ id: b.id, ende: 'anfang', x: li.x1, y: li.y1 }, { id: b.id, ende: 'ende', x: li.x2, y: li.y2 }];
+    }
+
+    /** Der Griff unter dem Punkt p oder null. */
+    function griffBei(p) {
+      const nah = (GRIFF + 3) / ansicht.zoom;
+      return schienenGriffe().find((g) => Math.abs(p.x - g.x) <= nah && Math.abs(p.y - g.y) <= nah) || null;
+    }
+
+    // ---------------- Einrasten an der Achse ----------------
+    /** Die Achse eines senkrechten Bauteils: Rechtsabstand seines ersten Anschlusses von seiner Lage; null, wenn es waagerecht liegt oder keinen hat. */
+    function achsenVersatz(typ, dreh) {
+      if (dreh === 90 || dreh === 270) return null;
+      const lagen = Bib.anschlussLagen({ typ: typ, x: 0, y: 0, dreh: dreh, laenge: 200, leiter: '', text: '', bmk: '' });
+      return lagen.length ? lagen[0].x : null;
+    }
+
+    /**
+     * Rastet ein Bauteil vom Typ `typ` an der Lage (x, y) an der Achse des Bauteils ein, das senkrecht direkt über oder unter
+     * ihm steht, wenn seine Achse höchstens ein Raster daneben liegt; die Hilfslinie zeigt, woran. Gibt { x, fuehrung } zurück.
+     */
+    function achseFangen(typ, dreh, x, y, ausser) {
+      const versatz = achsenVersatz(typ, dreh);
+      if (versatz === null) return { x: x, fuehrung: null };
+      const k = Symbole.begrenzung({ typ: typ, x: x, y: y, dreh: dreh, laenge: 200, leiter: '', text: '', bmk: '' });
+      let bester = null;
+      modell.bauteile.forEach((c) => {
+        if (c.typ === 'schiene' || ausser.indexOf(c.id) >= 0) return;
+        const v = achsenVersatz(c.typ, c.dreh || 0);
+        if (v === null) return;
+        const kc = Symbole.begrenzung(c);
+        const luecke = kc.y1 >= k.y2 ? kc.y1 - k.y2 : kc.y2 <= k.y1 ? k.y1 - kc.y2 : -1;
+        if (luecke < 0 || luecke > ACHSE_ABSTAND) return;
+        const abweichung = Math.abs(c.x + v - (x + versatz));
+        if (abweichung > RASTER) return;
+        if (!bester || luecke < bester.luecke) bester = { luecke: luecke, achse: c.x + v, y1: Math.min(k.y1, kc.y1), y2: Math.max(k.y2, kc.y2) };
+      });
+      if (!bester) return { x: x, fuehrung: null };
+      return { x: bester.achse - versatz, fuehrung: { x: bester.achse, y1: bester.y1, y2: bester.y2 } };
+    }
+
+    /** Zeigt beim Setzen die Hilfslinie, an der das Bauteil unter dem Zeiger einrasten würde (oder entfernt sie). */
+    function zeigePlatzFuehrung(eintrag, p) {
+      const lage = platzLage(eintrag, p);
+      fuehrung = lage ? lage.fuehrung : null;
+      zeichneVorschau();
     }
 
     // ---------------- Anzeige ----------------
@@ -925,13 +1005,23 @@
       return { x: Math.max(0, x), y: Math.max(0, y) };
     }
 
-    function platziere(eintrag, p) {
-      platzEintrag = null;
+    /** Wo ein Bauteil des Eintrags landet, wenn es bei p gesetzt wird: Die Achse (der erste Anschluss) liegt unter dem Zeiger, mittig in der Höhe. */
+    function platzLage(eintrag, p) {
       const b = { typ: eintrag.typ, x: 0, y: 0, dreh: 0, laenge: 200, leiter: eintrag.felder.leiter || '', text: '', bmk: '' };
       const k = Symbole.begrenzung(b);
-      const x = Math.max(p.x - (k.x1 + k.x2) / 2, -k.x1);
-      const y = Math.max(p.y - (k.y1 + k.y2) / 2, -k.y1);
-      const r = modell.legeAn(eintrag.typ, x, y, Object.assign({}, eintrag.felder, startwerte(eintrag.typ)));
+      const versatz = achsenVersatz(eintrag.typ, 0);
+      const rund = (v) => Math.round(v / RASTER) * RASTER;
+      const x0 = Math.max(rund(versatz !== null ? p.x - versatz : p.x - (k.x1 + k.x2) / 2), -k.x1);
+      const y = Math.max(rund(p.y - (k.y1 + k.y2) / 2), -k.y1);
+      const f = achseFangen(eintrag.typ, 0, x0, y, []);
+      return { x: Math.max(f.x, -k.x1), y: y, fuehrung: f.fuehrung };
+    }
+
+    function platziere(eintrag, p) {
+      platzEintrag = null;
+      fuehrung = null;
+      const lage = platzLage(eintrag, p);
+      const r = modell.legeAn(eintrag.typ, lage.x, lage.y, Object.assign({}, eintrag.felder, startwerte(eintrag.typ)));
       if (!ergebnisAnzeigen(r)) { aktualisiereAnzeige(); return; }
       waehle([r.id]);
       geaendert();
@@ -944,25 +1034,7 @@
      * gesetzten Betriebsmittels; welches er meint, fragt `fragePassendes` bei der Stufe „automatisch“.
      */
     function startwerte(typ) {
-      const e = Bib.eintrag(typ);
-      const felder = {};
-      if (!e || e.rolle === 'text' || e.rolle === 'quelle') return felder;
-      const st = stufen();
-      let bmk = '';
-      if (st.kennzeichen === 'automatisch') {
-        if (e.antrieb !== null) bmk = PlanBeschriftung.vorschlagKennzeichen(modell.bauteile, typ);
-        else {
-          const g = PlanBeschriftung.vorschlagGehoertZu(modell.bauteile);
-          bmk = g ? g.bmk : '';
-        }
-        if (bmk !== '') felder.bmk = bmk;
-      }
-      if (st.anschluesse === 'automatisch') {
-        const vorlaeufig = { id: '', typ: typ, x: 0, y: 0, dreh: 0, bmk: bmk, anschluesse: {}, lage: {} };
-        const an = PlanBeschriftung.anschlussVorschlag(modell.bauteile, vorlaeufig);
-        if (Object.keys(an).length > 0) felder.anschluesse = an;
-      }
-      return felder;
+      return PlanBeschriftung.startwerte(modell.bauteile, typ, stufen(), erstellen);
     }
 
     /** Stufe „automatisch“: Ein Kontakt fragt „gehört zu“; ohne Betriebsmittel im Plan sagt die Statuszeile, was fehlt. */
@@ -980,7 +1052,8 @@
       let neu = null;
       let art = '';
       if (e && !lesen && !platzEintrag && e.pointerType !== 'touch') neu = trefferBei(punkt(e));
-      if (neu) art = neu.art === 'bauteil' || neu.art === 'marke' ? 'move' : neu.art === 'strompfad' ? 'ew-resize' : 'crosshair';
+      if (e && !lesen && !platzEintrag && griffBei(punkt(e))) { neu = null; art = 'ew-resize'; }
+      else if (neu) art = neu.art === 'bauteil' || neu.art === 'marke' ? 'move' : neu.art === 'strompfad' ? 'ew-resize' : 'crosshair';
       svg.style.cursor = art;
       const aenderung = JSON.stringify(neu) !== JSON.stringify(hover);
       hover = neu;
@@ -1015,6 +1088,12 @@
         // Das Feld, das sich öffnet, nimmt den Fokus; ohne das Abbrechen holte ihn das Drücken zurück.
         e.preventDefault();
         beiDoppelklick(p);
+        return;
+      }
+      const griff = griffBei(p);
+      if (griff) {
+        fange(svg, e);
+        aktion = { art: 'schienenende', zeiger: e.pointerId, id: griff.id, ende: griff.ende, vorher: modell.merke(), cx: e.clientX, cy: e.clientY, bewegt: false };
         return;
       }
       const t = trefferBei(p);
@@ -1056,6 +1135,7 @@
         aktion = {
           art: 'ziehen', zeiger: e.pointerId, ids: ids, px: p.x, py: p.y, cx: e.clientX, cy: e.clientY,
           vorher: modell.merke(), grenze: untereGrenze(ids), bewegt: false, klickAuf: e.shiftKey ? null : id,
+          start: ids.length === 1 && bauteilMitId(ids[0]) ? { typ: bauteilMitId(ids[0]).typ, dreh: bauteilMitId(ids[0]).dreh || 0, x: bauteilMitId(ids[0]).x, y: bauteilMitId(ids[0]).y } : null,
         };
       }
       zeichne();
@@ -1084,7 +1164,12 @@
 
     function beiZeigerBewegt(e) {
       if (sim && sim.halten.has('z' + e.pointerId)) simPruefeHalten(e);
-      if (!aktion) { setzeHover(e); return; }
+      if (!aktion) {
+        setzeHover(e);
+        if (platzEintrag && e.pointerType !== 'touch') zeigePlatzFuehrung(platzEintrag, punkt(e));
+        else if (fuehrung && !leistenZug) { fuehrung = null; zeichneVorschau(); }
+        return;
+      }
       if (aktion.zeiger !== e.pointerId) return;
       if (aktion.art === 'schieben') {
         flaeche.scrollLeft = aktion.sl - (e.clientX - aktion.cx);
@@ -1096,10 +1181,17 @@
       if (aktion.art === 'ziehen') {
         if (!aktion.bewegt && !weit) return;
         aktion.bewegt = true;
-        const dx = Math.max(p.x - aktion.px, -aktion.grenze.x);
+        let dx = Math.max(p.x - aktion.px, -aktion.grenze.x);
         const dy = Math.max(p.y - aktion.py, -aktion.grenze.y);
-        modell.verschiebe(aktion.ids, dx, dy, aktion.vorher);
+        fuehrung = null;
+        if (aktion.start && !e.altKey) {
+          const f = achseFangen(aktion.start.typ, aktion.start.dreh, aktion.start.x + dx, aktion.start.y + dy, aktion.ids);
+          dx = Math.max(f.x - aktion.start.x, -aktion.grenze.x);
+          fuehrung = f.fuehrung;
+        }
+        const r = modell.verschiebe(aktion.ids, dx, dy, aktion.vorher);
         zeichne();
+        meldeUngueltig(r.ungueltig || '');
       } else if (aktion.art === 'marke') {
         if (!aktion.bewegt && !weit) return;
         aktion.bewegt = true;
@@ -1115,7 +1207,13 @@
       } else if (aktion.art === 'abschnitt') {
         if (!aktion.bewegt && !weit) return;
         aktion.bewegt = true;
-        modell.verschiebeAbschnitt(aktion.id, aktion.index, [Math.max(p.x, 0), Math.max(p.y, 0)], aktion.vorher);
+        const r = modell.verschiebeAbschnitt(aktion.id, aktion.index, [Math.max(p.x, 0), Math.max(p.y, 0)], aktion.vorher);
+        zeichne();
+        meldeUngueltig(r.ungueltig || '');
+      } else if (aktion.art === 'schienenende') {
+        if (!aktion.bewegt && !weit) return;
+        aktion.bewegt = true;
+        modell.verlaengereSchiene(aktion.id, aktion.ende, Math.max(p.x, 0), aktion.vorher);
         zeichne();
       } else if (aktion.art === 'rahmen') {
         aktion.x1 = p.x;
@@ -1140,11 +1238,40 @@
       }
     }
 
+    /**
+     * Eine Lage, die nicht gelten darf (Bauteil auf einem anderen, Leitung über einen fremden Anschluss), gilt nur, solange
+     * gezogen wird: Die Fläche färbt die Auswahl rot und die Statuszeile nennt den Grund; beim Loslassen geht es zurück.
+     */
+    function meldeUngueltig(grund) {
+      aktion.ungueltig = grund;
+      flaeche.classList.toggle('sp-ungueltig', grund !== '');
+      statusZeile.textContent = grund !== '' ? grund : statusText();
+    }
+
+    /** Bricht ein Ziehen ab und stellt den Plan von vorher wieder her (Esc). */
+    function brichAktionAb() {
+      const a = aktion;
+      aktion = null;
+      fuehrung = null;
+      flaeche.classList.remove('sp-ungueltig');
+      if (a.art === 'schieben') svg.style.cursor = '';
+      if (a.bewegt && a.vorher !== undefined) { modell.stelleWieder(a.vorher); geaendert(); } else zeichne();
+      aktualisiereAnzeige();
+    }
+
     /** Ende einer Mausaktion; bei `abbruch` wird nichts Neues angelegt. */
     function beendeAktion(e, abbruch) {
       if (!aktion || aktion.zeiger !== e.pointerId) return;
       const a = aktion;
       aktion = null;
+      fuehrung = null;
+      flaeche.classList.remove('sp-ungueltig');
+      if (a.ungueltig && !abbruch) {
+        modell.stelleWieder(a.vorher);
+        geaendert();
+        zeigeMeldung(a.ungueltig, true);
+        return;
+      }
       if (a.art === 'schieben') { svg.style.cursor = ''; return; }
       if (a.art === 'ziehen') {
         if (a.bewegt && !abbruch) {
@@ -1162,7 +1289,7 @@
         // Endet das Ziehen dort, wo es begann, entsteht kein Schritt (Verlauf.verbuche vergleicht die Zustände).
         if (a.bewegt && !abbruch && modell.verbuche(a.vorher)) geaendert();
         else { if (a.bewegt && abbruch) modell.stelleWieder(a.vorher); zeichne(); }
-      } else if (a.art === 'abschnitt') {
+      } else if (a.art === 'abschnitt' || a.art === 'schienenende') {
         if (a.bewegt && !abbruch) { modell.verbuche(a.vorher); geaendert(); } else { if (a.bewegt) modell.stelleWieder(a.vorher); zeichne(); }
       } else if (a.art === 'rahmen') {
         if (!a.bewegt && !abbruch && !a.shift) auswahl.leere();
@@ -1236,15 +1363,19 @@
         const mass = Symbole.paletteMass(z.eintrag.typ);
         z.geist.style.left = (e.clientX - mass.breite / 2) + 'px';
         z.geist.style.top = (e.clientY - mass.hoehe / 2) + 'px';
+        if (imFlaechenbereich(e)) zeigePlatzFuehrung(z.eintrag, punkt(e));
+        else if (fuehrung) { fuehrung = null; zeichneVorschau(); }
       }
     });
     const leistenEnde = (e, abbruch) => {
       if (!leistenZug || leistenZug.zeiger !== e.pointerId) return;
       const z = leistenZug;
       leistenZug = null;
+      fuehrung = null;
       if (z.geist) {
         z.geist.remove();
         if (!abbruch && imFlaechenbereich(e)) { platziere(z.eintrag, punkt(e)); return; }
+        zeichneVorschau();
         aktualisiereAnzeige();
       } else if (!abbruch) {
         waehlePlatzEintrag(z.eintrag);
@@ -1407,6 +1538,10 @@
           const eintraege = (PlanBeschriftung.paarAuswahl(b.typ, bezeichnungen, p) || []).map((x) => ({ wert: x, text: x }));
           return auswahlFeld([{ wert: '', text: '– wählen –' }].concat(eintraege), PlanBeschriftung.paarText(bezeichnungen, p), 'Anschlüsse ' + (pole.length > 1 ? 'Pol ' + p.pol : ''));
         });
+        // Im Erstellmodus folgt die Auswahl dem Vorschlag, wenn das Kennzeichen wechselt, bis die Lehrkraft selbst gewählt hat.
+        const aktuellerBmk = typeof b.bmk === 'string' ? b.bmk : '';
+        let selbstGewaehlt = false;
+        sel.forEach((x) => x.addEventListener('change', () => { selbstGewaehlt = true; }));
         return {
           zeilen: pole.map((p, i) => feld(pole.length > 1 ? 'Anschlüsse Pol ' + p.pol : 'Anschlüsse', sel[i])),
           werte: () => {
@@ -1418,7 +1553,14 @@
             });
             return aus;
           },
-          vorschau: () => {},
+          vorschau: (bmk) => {
+            if (!erstellen || selbstGewaehlt || bmk === aktuellerBmk) return;
+            const v = vorschlag(bmk);
+            pole.forEach((p, i) => {
+              const t = PlanBeschriftung.paarText(v, p);
+              if (Array.from(sel[i].options).some((o) => o.value === t)) sel[i].value = t;
+            });
+          },
           fokus: sel[0],
         };
       }
@@ -1527,7 +1669,7 @@
       waehle([id]);
       status.meldung = '';
       zeichne();
-      const uebernehmen = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Eintragen (Enter)', text: 'Übernehmen' });
+      const uebernehmen = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Übernehmen und schließen (Enter)', text: 'Übernehmen' });
       const schliessen = h('button', { type: 'button', class: 'le-knopf', title: 'Schließen, ohne etwas zu ändern (Esc)', text: 'Schließen' });
       const inhalt = baueEigenschaften(b, uebernehmen);
       const zu = h('button', { type: 'button', class: 'le-dialog-zu', 'aria-label': 'Schließen', title: 'Schließen (Esc)', text: '×' });
@@ -1556,7 +1698,10 @@
       uebernehmen.addEventListener('click', versuche);
       haupt.append(element);
       positioniereNeben(element, b);
-      panel = { id: id, element: element, anwenden: inhalt.anwenden, ausserhalb: ausserhalb, bauteil: bauteilName(b) };
+      // Ein Fehlersatz im Feld macht es höher; es bleibt trotzdem ganz im Editor, die Knöpfe unten bleiben sichtbar.
+      const beobachter = global.ResizeObserver ? new global.ResizeObserver(() => halteImEditor(element)) : null;
+      if (beobachter) beobachter.observe(element);
+      panel = { id: id, element: element, anwenden: inhalt.anwenden, ausserhalb: ausserhalb, bauteil: bauteilName(b), beobachter: beobachter };
       document.addEventListener('pointerdown', ausserhalb, true);
       inhalt.fokus();
     }
@@ -1578,12 +1723,21 @@
       element.style.top = Math.max(8, Math.min(oben, hr.height - hoehe - 8)) + 'px';
     }
 
+    /** Rückt das Feld nach oben, wenn es unten aus dem Editor ragt. */
+    function halteImEditor(element) {
+      const hoehe = haupt.clientHeight;
+      const oben = element.offsetTop;
+      const soll = Math.max(8, Math.min(oben, hoehe - element.offsetHeight - 8));
+      if (soll !== oben) element.style.top = soll + 'px';
+    }
+
     /** Schließt das Feld „Eigenschaften“; mit `speichern` wird übernommen, was gilt (ein ungültiger Eintrag verfällt mit einer Meldung). */
     function schliessePanel(speichern) {
       if (!panel) return;
       const p = panel;
       panel = null;
       document.removeEventListener('pointerdown', p.ausserhalb, true);
+      if (p.beobachter) p.beobachter.disconnect();
       const ergebnis = speichern ? p.anwenden() : { ok: false, fehler: '' };
       const hatteFokus = p.element.contains(document.activeElement);
       p.element.remove();
@@ -1726,7 +1880,7 @@
       zeichne();
       flaeche.scrollLeft = seite.scroll.x;
       flaeche.scrollTop = seite.scroll.y;
-      if (!seite.gezeigt) { seite.gezeigt = true; ansicht.einpassen(true); }
+      if (!seite.gezeigt) { seite.gezeigt = true; passeEin(); }
       if (warSim) starteSimulation();
     }
 
@@ -1736,19 +1890,17 @@
       dialoge.frage('Ungespeicherte Änderungen', 'Die Änderungen seit dem letzten Speichern gehen verloren, wenn du jetzt weitermachst.', 'Verwerfen und weitermachen', tu);
     }
 
-    /** Kopiert den Plan der Seite `von` auf die Seite `nach` und zeigt diese; ist sie nicht leer, fragt vorher ein Fenster. */
+    /** Kopiert den Plan der Seite `von` auf die Seite `nach` und zeigt diese. Strg+Z nimmt es zurück, deshalb fragt nichts nach. */
     function uebernehmen(von, nach) {
       const tu = () => {
         if (!satz.uebernimm(von, nach)) return;
         wechsleSeite(nach);
         auswahl.leere();
         geaendert();
-        ansicht.einpassen(true);
+        passeEin();
         zeigeMeldung('Die ' + SEITENNAME[von] + ' ist jetzt auch die ' + SEITENNAME[nach] + '. Strg+Z nimmt es zurück.', false);
       };
-      const ziel = findeSeite(nach);
-      if (!ziel.modell.bauteile.length && !ziel.modell.leitungen.length) { tu(); return; }
-      dialoge.frage(SEITENNAME[nach] + ' ersetzen', 'Der Plan der ' + SEITENNAME[nach] + ' wird durch eine Kopie der ' + SEITENNAME[von] + ' ersetzt (Strg+Z nimmt es zurück).', 'Ersetzen', tu);
+      tu();
     }
 
     if (erstellen) {
@@ -1858,7 +2010,7 @@
         return;
       }
       basis = entwurf.schluessel();
-      ansicht.einpassen(true);
+      passeEin();
       zeigeMeldung(meldung, false);
     }
 
@@ -1977,6 +2129,12 @@
       }
       if (dialoge.offen || menues.offen || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      // Mitten in einem Ziehen wirkt keine Bearbeitungstaste: Der nächste Zeigerschritt überschriebe sie wieder. Esc bricht das Ziehen ab.
+      if (aktion) {
+        if (e.key === 'Escape') { e.preventDefault(); brichAktionAb(); }
+        else if (e.key.length > 1 || e.ctrlKey || e.metaKey || /^[rRyYzZaA]$/.test(e.key)) e.preventDefault();
+        return;
+      }
       const strg = e.ctrlKey || e.metaKey;
       const taste = e.key.toLowerCase();
       // Die Pfeiltasten verschieben nur, wenn der Fokus auf der Wurzel oder der Fläche liegt, nicht auf einem Knopf.
@@ -2036,9 +2194,18 @@
       return infos;
     }
 
+    /**
+     * Die Knoten, in denen ein Kurzschluss war, solange das Band ihn noch nennt: Löst ein Schutzorgan aus, ist der
+     * Kurzschluss vorbei, die Anlage aber nicht ohne Folgen; die Leitungen bleiben in der Farbe des Kurzschlusses.
+     */
+    function simMerkeKurzschluss(a) {
+      sim.kurzNetze = new Map();
+      (a.kurzschlussNetze || []).forEach((potentiale, index) => { if (istKurzschlussKnoten(potentiale)) sim.kurzNetze.set(index, potentiale.slice()); });
+    }
+
     function potentialDerLeitung(id, a) {
       const netz = sim.anlage.netze.leitung[id];
-      return potentialArt(netz === undefined ? [] : a.netze[netz]);
+      return potentialArt(netz === undefined ? [] : a.netze[netz], netz === undefined ? null : sim.kurzNetze.get(netz) || null);
     }
 
     /** Der Zustand für das Symbol des Bauteils b aus der Anzeige a (siehe symbole.js). */
@@ -2061,6 +2228,7 @@
         return a.netze[knoten] || [];
       });
       if (netze.some(istKurzschlussKnoten)) z.kurzschluss = true;
+      else if (Object.keys(eintrag.netze).some((k) => sim.kurzNetze.has(eintrag.netze[k]))) z.kurzschluss = true;
       return z;
     }
 
@@ -2085,11 +2253,12 @@
       sim.countdown = [];
       const knoten = [];
       a.ereignisse.forEach((ev) => {
+        if (typeof a.restzeiten[ev.k] !== 'number') return;
         const bmIndex = sim.anlage.an[ev.k];
         const haupt = bauteilMitId(sim.anlage.betriebsmittel[bmIndex].haupt[0]);
         if (!haupt) return;
         const k = Symbole.begrenzung(haupt);
-        const n = s('text', { class: 'sp-countdown', x: k.x2 + 6, y: (k.y1 + k.y2) / 2 + 4, 'text-anchor': 'start', text: restText(a.restzeiten[ev.k]) });
+        const n = s('text', { class: 'sp-countdown', x: (k.x1 + k.x2) / 2, y: k.y2 + 17, 'text-anchor': 'middle', text: restText(a.restzeiten[ev.k]) });
         sim.countdown.push({ k: ev.k, knoten: n });
         knoten.push(n);
       });
@@ -2115,14 +2284,14 @@
     function aktualisiereSimBand() {
       const a = sim.letzte;
       if (a.ks || a.kurzschlussBleibt) sim.kurzschlussFrueher = kurzschlussKnoten(a)[0] || '';
-      else if (!a.ausgeloest.length) sim.kurzschlussFrueher = null;
+      else if (!(a.kurzschlussAusloeser || []).length) sim.kurzschlussFrueher = null;
       let kurz = kurzschlussText(a, sim.kurzschlussFrueher);
       if (sim.steuerung.schwingt()) {
         const namen = sim.steuerung.schwingendeNamen();
         kurz = 'Die Schaltung schwingt' + (namen.length ? ': ' + namenListe(namen) + ' schalten ständig um' : '') + ' und steht still. „Zurücksetzen“ beginnt von vorn.';
       }
       simKurz.textContent = kurz;
-      simKurz.hidden = kurz === '';
+      simKurz.classList.toggle('sp-leer', kurz === '');
       const infos = [];
       if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
       a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
@@ -2134,7 +2303,7 @@
       const gezeigt = infos.slice(0, MAX_HINWEISE).map((t) => h('div', { text: t }));
       if (infos.length > MAX_HINWEISE) gezeigt.push(h('div', { text: '… und ' + (infos.length - MAX_HINWEISE) + ' weitere Hinweise.' }));
       simInfo.replaceChildren(...gezeigt);
-      simInfo.hidden = !gezeigt.length;
+
     }
 
     function simGeaendert(art) {
@@ -2176,9 +2345,11 @@
       const bedienbar = simBedienbar(anlage, eintrag);
       sim = {
         steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar, reihenfolge: simReihenfolge(bedienbar),
-        halten: new Map(), zaehler: {}, fokus: null, hover: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null,
+        halten: new Map(), zaehler: {}, fokus: null, hover: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
       };
       if (!sim.reihenfolge.length) sim.reihenfolge.push({ haupt: '' });
+      // Die gesperrte Leiste ist auch mit Tab nicht erreichbar.
+      leisteRahmen.inert = true;
       zeichne();
       return true;
     }
@@ -2190,6 +2361,7 @@
       sim = null;
       alt.steuerung.stoppe();
       alt.halten.clear();
+      leisteRahmen.inert = false;
       svg.style.cursor = '';
       if (global.document && wurzel.contains(global.document.activeElement) && global.document.activeElement !== wurzel) wurzel.focus({ preventScroll: true });
     }
@@ -2371,7 +2543,7 @@
         flaeche.scrollLeft = 0;
         flaeche.scrollTop = 0;
         geaendert();
-        ansicht.einpassen(true);
+        passeEin();
         return true;
       },
       modus(neu) {
@@ -2411,7 +2583,7 @@
     };
 
     zeichne();
-    ansicht.einpassen(true);
+    passeEin();
     seite.gezeigt = true;
     return editor;
   }

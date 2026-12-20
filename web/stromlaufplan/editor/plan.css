@@ -62,6 +62,12 @@
 .sp-kurzschluss .sp-k { stroke: var(--sp-kurzschluss); }
 .sp-betaetigt .sp-wirk { stroke: var(--sp-betaetigt); }
 
+/* --- Eine Lage, die nicht gelten darf, während gezogen wird: die Auswahl färbt sich rot --- */
+.sp-ungueltig .sp-ausgewaehlt .sp-l, .sp-ungueltig .sp-ausgewaehlt .sp-wirk, .sp-ungueltig .sp-ausgewaehlt .sp-k, .sp-ungueltig .sp-leitung.sp-gewaehlt { stroke: #C62828; }
+.sp-ungueltig .sp-ausgewaehlt .sp-voll { fill: #C62828; stroke: #C62828; }
+.sp-ungueltig .sp-ausgewaehlt .sp-text { fill: #C62828; }
+.sp-ungueltig .sp-halo { fill: rgba(198, 40, 40, .12); stroke: #C62828; }
+
 /* --- Auswahl: hervorgehobene Bauteile --- */
 .sp-ausgewaehlt .sp-l,
 .sp-ausgewaehlt .sp-wirk,
@@ -79,7 +85,7 @@
 .sp-fuellen .sp-flaeche { height: auto; min-height: 0; }
 .sp-haupt { position: relative; display: flex; min-height: 0; }
 
-.sp-bausteine { position: relative; flex: 0 0 176px; background: #FAFAFA; border-right: 1px solid #B5B5B5; user-select: none; }
+.sp-bausteine { position: relative; flex: 0 0 232px; background: #FAFAFA; border-right: 1px solid #B5B5B5; user-select: none; }
 .sp-bausteine-innen { position: absolute; inset: 0; padding: 6px; overflow-y: auto; }
 .sp-gruppe { margin: 6px 0 4px; padding: 2px 4px; background: #E3E3E3; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 .sp-eintrag {
@@ -89,9 +95,9 @@
 }
 .sp-eintrag:hover { background: #E8F1FB; border-color: #B7D3F0; }
 .sp-eintrag.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
-.sp-mini-feld { flex: 0 0 48px; display: flex; align-items: center; justify-content: center; }
+.sp-mini-feld { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; }
 .sp-mini { display: block; }
-.sp-eintragtext { min-width: 0; font-size: 13px; }
+.sp-eintragtext { min-width: 0; font-size: 13px; overflow-wrap: break-word; line-height: 1.15; }
 .sp-lesen .sp-bausteine { opacity: .45; pointer-events: none; }
 .sp-platzieren .sp-svg { cursor: crosshair; }
 
@@ -116,9 +122,10 @@
 .sp-strompfad-feld { position: absolute; z-index: 5; width: 56px; height: 26px; padding: 0 4px; border: 1px solid var(--sp-ausgewaehlt); border-radius: 3px; font: 700 14px "Segoe UI", Arial, sans-serif; text-align: center; }
 
 /* --- Editor: Feld „Eigenschaften“ neben dem Bauteil --- */
-.sp-panel { position: absolute; z-index: 30; width: 310px; max-height: calc(100% - 16px); overflow: auto; border: 1px solid #6E6E6E; border-radius: 6px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+.sp-panel { position: absolute; z-index: 30; display: flex; flex-direction: column; width: 310px; max-height: calc(100% - 16px); overflow: hidden; border: 1px solid #6E6E6E; border-radius: 6px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
 .sp-panel-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #D0D0D0; background: #F1F1F1; border-radius: 6px 6px 0 0; }
-.sp-panel-inhalt { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.sp-panel-inhalt { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; gap: 6px; padding: 10px; }
+.sp-panel-kopf, .sp-panel-knoepfe { flex: 0 0 auto; }
 .sp-feld { display: flex; align-items: flex-start; gap: 8px; }
 .sp-feld-name { flex: 0 0 96px; padding-top: 5px; font-size: 12px; color: #444; }
 .sp-feld-eingabe { display: flex; flex: 1; gap: 6px; min-width: 0; }
@@ -130,7 +137,7 @@
 .sp-festtext { padding-top: 5px; font-size: 13px; }
 .sp-feld-fehler { margin: -2px 0 0 104px; font-size: 12px; color: #B00020; }
 .sp-feld-fehler:empty { display: none; }
-.sp-panel-knoepfe { padding: 0 10px 10px; }
+.sp-panel-knoepfe { padding: 8px 10px 10px; border-top: 1px solid #E4E4E4; }
 .sp-pinmarke { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
 .sp-ziel-kandidat { fill: none; stroke: #7FB2E5; stroke-width: 1.2; pointer-events: none; }
 .sp-ziel { fill: rgba(25, 118, 210, .15); stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
@@ -140,6 +147,11 @@
 .sp-start { fill: var(--sp-ausgewaehlt); pointer-events: none; }
 .sp-rahmen { fill: rgba(25, 118, 210, .08); stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 
+/* --- Editor: Hilfslinie beim Einrasten, Griffe an den Enden einer gewählten Schiene --- */
+.sp-fuehrung { stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
+.sp-griff { fill: #fff; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
+.sp-griff-aktiv { fill: var(--sp-ausgewaehlt); }
+
 /* --- Editor: Bänder und Seiten --- */
 .sp-seitenwahl-titel { margin-right: 2px; font-size: 12px; font-weight: 600; color: #444; }
 .sp-knopf-muster.sp-aktiv { color: #fff; font-weight: 700; background: var(--sp-muster); border-color: #1B5E20; }
@@ -147,6 +159,11 @@
 .sp-knopf-seite-vorgabe.sp-aktiv { background: var(--sp-e-vorgabe); border-color: #1A237E; }
 .sp-knopf-seite-muster.sp-aktiv { background: var(--sp-e-muster); border-color: #4A148C; }
 .sp-knopf-seite-probe.sp-aktiv { background: var(--sp-e-probe); border-color: #004D40; }
+/* Das Zeigen (Hover) hellt die Fläche eines Knopfes auf; der gewählte Knopf behält seine Farbe, die weiße Schrift bliebe sonst unleserlich. */
+.sp-knopf-muster.sp-aktiv:hover:not(:disabled) { background: var(--sp-muster); border-color: #1B5E20; filter: brightness(1.12); }
+.sp-knopf-seite-vorgabe.sp-aktiv:hover:not(:disabled) { background: var(--sp-e-vorgabe); border-color: #1A237E; filter: brightness(1.15); }
+.sp-knopf-seite-muster.sp-aktiv:hover:not(:disabled) { background: var(--sp-e-muster); border-color: #4A148C; filter: brightness(1.15); }
+.sp-knopf-seite-probe.sp-aktiv:hover:not(:disabled) { background: var(--sp-e-probe); border-color: #004D40; filter: brightness(1.15); }
 .sp-seitenband.sp-veraendert, .le-seitenband.sp-veraendert { background: #FFF1D0; border-bottom-color: #C77700; color: #6B4200; }
 .sp-erstellband { background: #E3E6F7; border-bottom-color: var(--sp-e-vorgabe); color: #1A237E; }
 .sp-erstellband.sp-erstellband-muster { background: #F3E1F7; border-bottom-color: var(--sp-e-muster); color: #4A148C; }
@@ -168,8 +185,9 @@
 .sp-legende-farbe.sp-pot-n { border-top-color: var(--sp-neutral); }
 .sp-legende-farbe.sp-pot-pe { border-top-color: var(--sp-schutzleiter); }
 .sp-legende-farbe.sp-pot-kurz { border-top: 3px dashed var(--sp-kurzschluss); }
-.sp-sim-kurz { margin-top: 4px; padding: 4px 8px; border-radius: 4px; background: #BF360C; color: #fff; font-weight: 700; }
-.sp-sim-info { margin-top: 4px; font-size: 12px; font-weight: 400; color: #1B1B1B; }
+.sp-sim-kurz.sp-leer { visibility: hidden; }
+.sp-sim-kurz { min-height: 1.4em; margin-top: 4px; padding: 4px 8px; border-radius: 4px; background: #BF360C; color: #fff; font-weight: 700; }
+.sp-sim-info { height: 3.3em; overflow-y: auto; margin-top: 4px; font-size: 12px; font-weight: 400; color: #1B1B1B; }
 .sp-knopf-sim { padding: 5px 14px; font-weight: 700; color: #fff; background: #2E7D32; border-color: #1B5E20; }
 .sp-knopf-sim:hover:not(:disabled) { background: #388E3C; border-color: #1B5E20; }
 .sp-knopf-sim.sp-knopf-sim-an { background: #C62828; border-color: #8E0000; }

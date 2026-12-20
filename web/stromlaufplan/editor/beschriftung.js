@@ -32,6 +32,12 @@
  *                                       Pol 2k-1/2k, Hilfskontakte mit der nächsten freien Ordnungsziffer des
  *                                       Betriebsmittels, Motorschutzrelais 95-96 und 97-98); leer bei Symbolen ohne Regel
  *                                       oder wenn alle Ordnungsziffern vergeben sind
+ *   startwerte(bauteile, typ, stufen, erstellen)  { bmk, anschluesse }: was ein neues Bauteil des Typs an Beschriftung
+ *                                       mitbekommt (Felder, die es nicht gibt, fehlen). Bei der Stufe „automatisch“ die
+ *                                       Vorschläge für Kennzeichen und Bezeichnungen; im Erstellmodus immer, damit die
+ *                                       Auswahllisten (stufen) schon den Vorschlag zeigen und die Lehrkraft ihn nur
+ *                                       korrigiert. Ein Kontakt bekommt das Kennzeichen des zuletzt gesetzten
+ *                                       Betriebsmittels (vorschlagGehoertZu); `stufen` ist das Ergebnis von `stufen`
  *   paarText(bezeichnungen, pol)        „a-b“ des Pols, wenn beide Anschlüsse eine Bezeichnung tragen, sonst ''
  *   paarAuswahl(typ, bezeichnungen, pol)  die Auswahlliste des Typs für diesen Pol; ein eingetragenes Paar, das nicht in
  *                                       der Liste steht, kommt vorn dazu. null ohne Liste (Regel `fest` und keine Regel)
@@ -204,6 +210,27 @@
     return aus;
   }
 
+  function startwerte(bauteile, typ, stufenDerAufgabe, erstellen) {
+    const e = Bib.eintrag(typ);
+    const felder = {};
+    if (!e || e.rolle === 'text' || e.rolle === 'quelle') return felder;
+    let bmk = '';
+    if (erstellen || stufenDerAufgabe.kennzeichen === 'automatisch') {
+      if (e.antrieb !== null) bmk = vorschlagKennzeichen(bauteile, typ);
+      else {
+        const g = vorschlagGehoertZu(bauteile);
+        bmk = g ? g.bmk : '';
+      }
+      if (bmk !== '') felder.bmk = bmk;
+    }
+    if (erstellen || stufenDerAufgabe.anschluesse === 'automatisch') {
+      const vorlaeufig = { id: '', typ: typ, x: 0, y: 0, dreh: 0, bmk: bmk, anschluesse: {}, lage: {} };
+      const an = anschlussVorschlag(bauteile, vorlaeufig);
+      if (Object.keys(an).length > 0) felder.anschluesse = an;
+    }
+    return felder;
+  }
+
   function paarText(bezeichnungen, pol) {
     const o = bezeichnungen && typeof bezeichnungen[pol.o] === 'string' ? bezeichnungen[pol.o] : '';
     const u = bezeichnungen && typeof bezeichnungen[pol.u] === 'string' ? bezeichnungen[pol.u] : '';
@@ -279,7 +306,7 @@
 
   global.PlanBeschriftung = {
     KENNZEICHEN_BUCHSTABEN, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
-    nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, artGleich, polPaare, anschlussVorschlag, paarText,
+    nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, artGleich, polPaare, anschlussVorschlag, startwerte, paarText,
     paarAuswahl, marken,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
