@@ -58,13 +58,19 @@
 
   /** Zeiger an ein Element binden, damit Bewegung und Loslassen auch außerhalb ankommen. */
   function fange(element, e) {
-    try { element.setPointerCapture(e.pointerId); } catch (_) { /* Zeiger nicht mehr aktiv: dann gibt es nichts zu fangen */ }
+    // Der Zeiger kann schon losgelassen sein, bevor der Hörer läuft; dann gibt es nichts zu fangen. Alles andere
+    // ist ein Programmierfehler und geht weiter.
+    try { element.setPointerCapture(e.pointerId); } catch (f) { if (!f || f.name !== 'NotFoundError') throw f; }
   }
 
   const pfad = (punkte) => punkte.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ');
 
-  /** Führt `f` mit dem Knotenbaum statt des DOM aus (die Figurfunktionen bauen dann Text). */
+  /**
+   * Führt `f` mit dem Knotenbaum statt des DOM aus (die Figurfunktionen bauen dann Text). Läuft der Aufruf schon im
+   * Baumbetrieb, bleibt es dabei: Ein verschachtelter Aufruf schaltet beim Verlassen nicht ab.
+   */
   function ohneBrowser(f) {
+    if (ohneDom) return f();
     ohneDom = true;
     try { return f(); } finally { ohneDom = false; }
   }

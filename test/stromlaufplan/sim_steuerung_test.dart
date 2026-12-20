@@ -128,9 +128,7 @@ globalThis.neu = function (aufgabe, plan, optionen) {
       starte(zeitrelais('anzug').plan);
       js.rufe('kippe', ['S1']);
       expect(rest('K1'), 5.0);
-      expect(js.rufe('(function () { return st.anzeige().standardZeit; })'), [
-        0,
-      ]);
+      expect(js.rufe('(function () { return st.anzeige().ohneZeit; })'), [0]);
       stelle(4999);
       expect(an('K1'), isFalse);
       stelle(5000);

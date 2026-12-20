@@ -17,8 +17,7 @@
    * ist dort die Ausgangsstellung, 'muster' die Musterlösung; über `optionen` gibt er eigene Modelle (neuesModell),
    * Titel und Anfänge (anfaenge: {eigen, muster}) mit. Die Seite „Ausprobieren“ des Erstellmodus kommt mit
    * `fuegeHinzu` dazu. `optionen.neuesModell(aufgabe)` ist Pflicht; `optionen.name` steht in der Fehlermeldung.
-   * Eine Seite ohne Anfang beginnt mit `optionen.leererAnfang()` (Vorgabe: { bloecke: [] }, die leere Schaltung des
-   * Logikeditors); ein Editor mit anderem Schaltungsformat nennt hier dessen leere Schaltung.
+   * Eine Seite ohne Anfang beginnt mit `optionen.leererAnfang()`, der leeren Schaltung im Format des Editors (Pflicht).
    */
   class Seiten {
     constructor(aufgabe, mitMuster, optionen) {
@@ -28,7 +27,8 @@
       this.aufgabe = aufgabe;
       this._name = o.name || 'Editor';
       this._neuesModell = o.neuesModell;
-      this._leererAnfang = o.leererAnfang || (() => ({ bloecke: [] }));
+      if (typeof o.leererAnfang !== 'function') throw new Error(this._name + ': optionen.leererAnfang (die leere Schaltung) fehlt.');
+      this._leererAnfang = o.leererAnfang;
       this.liste = [this._neu('eigen', titel.eigen || 'Eigene Lösung', anfang.eigen)];
       if (mitMuster) this.liste.push(this._neu('muster', titel.muster || 'Musterlösung', anfang.muster));
       this.aktuell = this.liste[0];

@@ -1,75 +1,28 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:elektro/core/js/js_engine.dart';
-import 'package:elektro/features/logik/data/web_ordner.dart';
-import 'package:path/path.dart' as p;
+import 'js_zugriff.dart';
 
 /// Roher Zugriff auf die Kerndateien des Stromlaufplans (`plan-bibliothek.js`,
 /// `plan-sim.js`, `plan-pruef.js`) in QuickJS für die Kerntests. Wie `KernZugriff` für die
 /// Logikaufgabe: Aufgerufen wird mit JSON, zurück kommt JSON.
-class PlanKernZugriff {
-  final JsEngine _engine;
-
-  PlanKernZugriff._(this._engine);
+class PlanKernZugriff extends JsZugriff {
+  PlanKernZugriff._(super.engine);
 
   /// Die Kerndateien unter `web/` in Ladereihenfolge, die gemeinsamen zuerst.
-  static final _dateien = [
-    p.join('gemeinsam', 'kern', 'ausdruck.js'),
-    p.join('gemeinsam', 'kern', 'auswertung.js'),
-    p.join('gemeinsam', 'kern', 'erkundung.js'),
-    p.join('stromlaufplan', 'kern', 'plan-bibliothek.js'),
-    p.join('stromlaufplan', 'kern', 'plan-sim.js'),
-    p.join('stromlaufplan', 'kern', 'plan-pruef.js'),
+  static const _dateien = [
+    ['gemeinsam', 'kern', 'ausdruck.js'],
+    ['gemeinsam', 'kern', 'auswertung.js'],
+    ['gemeinsam', 'kern', 'erkundung.js'],
+    ['stromlaufplan', 'kern', 'plan-bibliothek.js'],
+    ['stromlaufplan', 'kern', 'plan-sim.js'],
+    ['stromlaufplan', 'kern', 'plan-pruef.js'],
   ];
 
   /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die
   /// Anmeldung einer Testattrappe für ein Bauteil mit Innenleben).
-  static Future<PlanKernZugriff> laden({String? zusatz}) async {
-    final web = await findeWebOrdner();
-    final engine = JsEngine();
-    try {
-      for (final datei in _dateien) {
-        final ergebnis = engine.auswerten(
-          File(p.join(web.path, datei)).readAsStringSync(),
-        );
-        if (ergebnis.istFehler) {
-          throw StateError(
-            'Der Kern $datei lässt sich nicht laden: ${ergebnis.text}',
-          );
-        }
-      }
-      if (zusatz != null) {
-        final ergebnis = engine.auswerten(zusatz);
-        if (ergebnis.istFehler) {
-          throw StateError(
-            'Der Zusatz lässt sich nicht laden: ${ergebnis.text}',
-          );
-        }
-      }
-    } catch (_) {
-      engine.freigeben();
-      rethrow;
-    }
-    return PlanKernZugriff._(engine);
-  }
-
-  void freigeben() => _engine.freigeben();
-
-  /// Ruft die JavaScript-Funktion [funktion] (etwa `PlanSim.lies`) mit
-  /// [argumente] (JSON) auf und gibt ihr Ergebnis als JSON-Wert zurück. Wirft
-  /// [StateError], wenn die Funktion eine Ausnahme wirft.
-  Object? rufe(String funktion, [List<Object?> argumente = const []]) {
-    // jsonEncode eines Textes ist ein gültiges JavaScript-Zeichenkettenliteral.
-    final literal = jsonEncode(jsonEncode(argumente));
-    final ergebnis = _engine.auswerten(
-      'JSON.stringify($funktion(...JSON.parse($literal))) ?? "null"',
-    );
-    if (ergebnis.istFehler) {
-      throw StateError('$funktion: ${ergebnis.text}');
-    }
-    return jsonDecode(ergebnis.text);
-  }
+  static Future<PlanKernZugriff> laden({String? zusatz}) async =>
+      PlanKernZugriff._(await JsZugriff.ladeEngine(_dateien, zusatz: zusatz));
 
   /// `PlanSim.lies`: Fehler, normalisierte Bauteile, Leitungen und Strompfade.
   Map<String, Object?> lies(Object? schaltung) =>

@@ -4,9 +4,11 @@ Ein Plugin für moocp mit besonderen Erweiterungen für Elektrotechnik und Mecha
 
 ## Beschreibung
 
-Das Plugin ergänzt moocp um Funktionen für den Unterricht in Elektrotechnik und Mechatronik. Jede Funktion steht für sich; weitere kommen später hinzu.
+Das Plugin ergänzt moocp um Funktionen für den Unterricht in Elektrotechnik und Mechatronik. Jede Funktion steht für sich.
 
-Die erste Funktion sind **Logikaufgaben**: Lernende bauen in einem Editor im Stil von LOGO!Soft Comfort eine Verknüpfungssteuerung, simulieren sie und bekommen Feedback oder eine Bewertung. Geprüft wird das Verhalten der Schaltung, nicht ihr Aufbau: Jede richtige Lösung bekommt die Punkte, und das Plugin findet auch Fehler, die man beim Ausprobieren leicht übersieht, etwa ein gesetzt gebliebenes Flipflop, das einen Antrieb später ohne Befehl anlaufen lässt. Die Lehrkraft beschreibt der KI die Aufgabe; die KI baut mit dem Plugin einen Entwurf, die Lehrkraft ändert ihn im Editor, und die KI bringt die fertige Aufgabe als Testfrage oder als Übung auf eine Kursseite nach Moodle.
+**Logikaufgaben**: Lernende bauen in einem Editor im Stil von LOGO!Soft Comfort eine Verknüpfungssteuerung, simulieren sie und bekommen Feedback oder eine Bewertung. Geprüft wird das Verhalten der Schaltung, nicht ihr Aufbau: Jede richtige Lösung bekommt die Punkte, und das Plugin findet auch Fehler, die man beim Ausprobieren leicht übersieht, etwa ein gesetzt gebliebenes Flipflop, das einen Antrieb später ohne Befehl anlaufen lässt. Die Lehrkraft beschreibt der KI die Aufgabe; die KI baut mit dem Plugin einen Entwurf, die Lehrkraft ändert ihn im Editor, und die KI bringt die fertige Aufgabe als Testfrage oder als Übung auf eine Kursseite nach Moodle.
+
+**Stromlaufplanaufgaben**: Lernende zeichnen in einem Editor einen Stromlaufplan mit Last- und Steuerkreis, beschriften ihn nach Norm und simulieren ihn. Geprüft wird auch hier das Verhalten des Plans. Die KI baut mit der Lehrkraft Vorgabe und Musterlösung im Editor (Werkzeuge `elektro_stromlaufplan_…`).
 
 ## Lizenz
 
@@ -43,7 +45,7 @@ Das Handbuch beschreibt, was sich nicht von selbst erschließt. Wie moocp selbst
 
 ## Funktionen
 
-Das Plugin bringt Funktionen für Elektrotechnik und Mechatronik. Bisher gibt es eine.
+Das Plugin bringt zwei Funktionen für Elektrotechnik und Mechatronik: Logikaufgaben (LOGO!) und Stromlaufplanaufgaben.
 
 ### Logikaufgaben (LOGO!)
 

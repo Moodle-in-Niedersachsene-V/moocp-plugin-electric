@@ -52,20 +52,26 @@
   <script src="../../gemeinsam/editor/leiste.js"></script>
   <script src="leitungen.js"></script>
   <script src="beschriftung.js"></script>
-  <script src="modell.js"></script>
-  <script src="sim-steuerung.js"></script>
   <script src="symbole.js"></script>
+  <script src="modell.js"></script>
+  <script src="einrasten.js"></script>
+  <script src="entwurf.js"></script>
+  <script src="sim-steuerung.js"></script>
+  <script src="sim-anzeige.js"></script>
+  <script src="zeiger.js"></script>
+  <script src="palette.js"></script>
+  <script src="eigenschaften.js"></script>
+  <script src="strompfadstreifen.js"></script>
+  <script src="sim-modus.js"></script>
+  <script src="datei.js"></script>
   <script src="editor.js"></script>
   <script src="../../gemeinsam/editor/erstellseite.js"></script>
   <script>
     // Das Standnummer-Protokoll mit dem Plugin steht in gemeinsam/editor/erstellseite.js; hier nur, welcher Editor läuft.
-    // Die Seite braucht den Editor über beiStart; ruft ihn der Editor selbst auf, ist der zweite Aufruf folgenlos.
     EditorTeile.erstellseite.starte({
       behaelter: document.getElementById('editor'),
       erstelle: function (behaelter, entwurf, optionen) {
-        const editor = PlanEditor.starte(behaelter, entwurf, optionen);
-        if (typeof optionen.beiStart === 'function') optionen.beiStart(editor);
-        return editor;
+        return PlanEditor.starte(behaelter, entwurf, optionen);
       },
       editorOptionen: { modus: 'erstellen', warnungBeimVerlassen: true },
     });

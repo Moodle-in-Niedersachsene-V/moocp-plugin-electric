@@ -5,22 +5,21 @@
  * haben keine eigenen Zeitgeber: Ihre ausstehenden Ereignisse kommen über dieselbe Schnittstelle (PlanSim.ereignisse) und
  * laufen auf derselben Uhr.
  *
- * Abhängigkeit: kern/plan-sim.js (und damit plan-bibliothek.js) muss vorher geladen sein, sonst gibt `optionen.sim` PlanSim.
+ * Abhängigkeit: kern/plan-sim.js (und damit plan-bibliothek.js) muss vorher geladen sein.
  *
  *   const steuerung = new SimSteuerung(anlage, optionen);   anlage = PlanSim.uebersetze(aufgabe, schaltung) ohne Fehler
  *   optionen (alle freiwillig)
- *     sim            das Objekt mit den Funktionen von PlanSim (Vorgabe: global PlanSim)
  *     jetzt          Funktion () → Millisekunden (Vorgabe: Date.now)
  *     takt           { starte(f, ms) → Kennung, stoppe(Kennung) } (Vorgabe: setInterval und clearInterval; fehlen sie,
  *                    gibt es keinen Takt, und der Aufrufer ruft `tick()` selbst)
- *     taktMs         Länge eines Taktes (Vorgabe 100)
- *     standardZeit   Sekunden für ein Zeitrelais, dessen Zeit weder im Plan noch in der Aufgabe steht (Vorgabe 5)
  *     beiAenderung   Funktion (art) nach jeder Änderung: 'schritt' (der Zustand hat sich geändert) oder 'takt' (nur die
  *                    Restzeiten haben sich geändert)
  *   steuerung.zustand()              der Zustand (nach PlanSim.einschalten), nie verändern
- *   steuerung.anzeige()              PlanSim.anzeige des Zustands, dazu `restzeiten` { k: Sekunden }, `standardZeit`
- *                                    ([k] der Relais, deren Zeit der Plan nicht nennt) `kurzschlussNetze` (die Potentiale aller Knoten, bevor ein Kurzschluss Schutzorgane ausgelöst hat; leer, wenn keines) und `kurzschlussAusloeser` (die Namen
- *                                    der Schutzorgane, die ein Kurzschluss ausgelöst hat und die noch ausgelöst sind; ein von
+ *   steuerung.anzeige()              PlanSim.anzeige des Zustands, dazu `restzeiten` { k: Sekunden }, `ohneZeit` ([k] der
+ *                                    Relais, deren Zeit der Plan nicht nennt; sie laufen mit SimSteuerung.STANDARD_ZEIT),
+ *                                    `kurzschlussNetze` (die Potentiale aller Knoten, bevor ein Kurzschluss Schutzorgane
+ *                                    ausgelöst hat; leer, wenn keines) und `kurzschlussAusloeser` (die Namen der
+ *                                    Schutzorgane, die ein Kurzschluss ausgelöst hat und die noch ausgelöst sind; ein von
  *                                    Hand ausgelöstes gehört nicht dazu). `ereignisse` enthält nur Abläufe mit Restzeit: Steht
  *                                    die Anlage, weil sie schwingt, läuft keine Zeit mehr.
  *   steuerung.restzeiten()           { rest: { k: Sekunden }, ohneZeit: [k] } ohne die Anzeige zu rechnen (für den Takt)
@@ -39,6 +38,9 @@
 
   /** So viele Abläufe führt ein Takt höchstens aus: Ein Plan, der Zeitrelais ständig neu startet, hält ihn nicht auf. */
   const ABLAEUFE_JE_TAKT = 1000;
+  /** Sekunden für ein Zeitrelais, dessen Zeit weder im Plan noch in der Aufgabe steht. */
+  const STANDARD_ZEIT = 5;
+  const TAKT_MS = 100;
 
   function standardTakt() {
     if (typeof global.setInterval !== 'function' || typeof global.clearInterval !== 'function') return null;
@@ -51,14 +53,13 @@
   class SimSteuerung {
     constructor(anlage, optionen) {
       const o = optionen || {};
-      this._sim = o.sim || global.PlanSim;
+      this._sim = global.PlanSim;
       if (!this._sim) throw new Error('SimSteuerung: PlanSim (kern/plan-sim.js) muss vorher geladen sein.');
       if (anlage && Array.isArray(anlage.fehler) && anlage.fehler.length) {
         throw new Error('SimSteuerung: Die Anlage hat Fehler: ' + anlage.fehler.join(' '));
       }
       this._anlage = anlage;
       this._jetzt = typeof o.jetzt === 'function' ? o.jetzt : () => Date.now();
-      this._standardZeit = typeof o.standardZeit === 'number' ? o.standardZeit : 5;
       this._beiAenderung = typeof o.beiAenderung === 'function' ? o.beiAenderung : null;
       // Je ausstehendem Ablauf (Schlüssel k aus PlanSim.ereignisse): { verzoegerung, frist (ms), ohneZeit }
       this._fristen = new Map();
@@ -72,7 +73,7 @@
       this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
       this._takt = o.takt === undefined ? standardTakt() : o.takt;
       this._taktKennung = null;
-      if (this._takt) this._taktKennung = this._takt.starte(() => this.tick(), typeof o.taktMs === 'number' ? o.taktMs : 100);
+      if (this._takt) this._taktKennung = this._takt.starte(() => this.tick(), TAKT_MS);
     }
 
     /** Übernimmt das Ergebnis eines Schrittes; `zeitpunkt` ist die Zeit, zu der der Schritt als geschehen gilt. */
@@ -129,7 +130,7 @@
           return;
         }
         const ohneZeit = typeof e.zeit !== 'number';
-        const sekunden = ohneZeit ? this._standardZeit : e.zeit;
+        const sekunden = ohneZeit ? STANDARD_ZEIT : e.zeit;
         neu.set(e.k, { verzoegerung: e.verzoegerung, frist: zeitpunkt + sekunden * 1000, ohneZeit: ohneZeit });
       });
       this._fristen = neu;
@@ -179,7 +180,7 @@
       const z = this.restzeiten();
       a.restzeiten = z.rest;
       a.ereignisse = a.ereignisse.filter((e) => z.rest[e.k] !== undefined);
-      a.standardZeit = z.ohneZeit;
+      a.ohneZeit = z.ohneZeit;
       a.kurzschlussAusloeser = this._kurzschlussAusloeser.slice();
       a.kurzschlussNetze = this._kurzschlussNetze.map((potentiale) => potentiale.slice());
       return a;
@@ -207,11 +208,7 @@
         });
         if (faellig === null) break;
         const r = this._sim.schritt(this._anlage, this._zustand, { art: 'zeit', k: faellig.k });
-        if (r.fehler) {
-          // Das Relais steht nicht mehr aus (kann nach einem Schritt von außen nicht vorkommen); die Frist verfällt.
-          this._fristen.delete(faellig.k);
-          continue;
-        }
+        if (r.fehler) throw new Error('SimSteuerung: ' + r.fehler);
         // Folgende Zeiten laufen von dem Zeitpunkt, an dem das Relais abgelaufen ist, nicht von dem des Taktes: Ein Takt, der
         // spät kommt, verschiebt die Kette sonst.
         this._nimm(r, faellig.frist);
@@ -244,5 +241,6 @@
     }
   }
 
+  SimSteuerung.STANDARD_ZEIT = STANDARD_ZEIT;
   global.SimSteuerung = SimSteuerung;
 })(typeof window !== 'undefined' ? window : globalThis);

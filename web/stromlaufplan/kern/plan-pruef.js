@@ -133,9 +133,7 @@
   // ------------------------------------------------------------------
   // Allgemeines
   // ------------------------------------------------------------------
-  function istObjekt(v) {
-    return v !== null && typeof v === 'object' && !Array.isArray(v);
-  }
+  const { istObjekt, hat: hatEigenes } = PlanBibliothek;
 
   function istText(v) {
     return typeof v === 'string' && v.trim() !== '';
@@ -777,10 +775,6 @@
 
   function istFormregel(regel) {
     return FORMREGELN.indexOf(regel) >= 0;
-  }
-
-  function hatEigenes(objekt, schluessel) {
-    return Object.prototype.hasOwnProperty.call(objekt, schluessel);
   }
 
   function nachKennung(a, b) {

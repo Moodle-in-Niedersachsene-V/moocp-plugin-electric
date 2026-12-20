@@ -2,7 +2,7 @@
 
 ## Allgemein
 
-- **Funktion:** ein in sich geschlossener Teil des Plugins mit eigenen Werkzeugen und Skills, z. B. die Logikaufgaben. Weitere Funktionen kommen später hinzu.
+- **Funktion:** ein in sich geschlossener Teil des Plugins mit eigenen Werkzeugen und Skills, z. B. die Logikaufgaben und die Stromlaufplanaufgaben.
 - **Element:** interaktive HTML-Datei im Dateibereich eines Moodle-Textfelds, im abgeschotteten Rahmen eingebunden (Begriff aus moocp).
 
 ## Logikaufgaben
@@ -57,6 +57,6 @@ Was oben für Logikaufgaben steht (Einsatzort, Prüfung und Übung, Editor, Must
 - **Überlappungsprobe:** zieht in einem Durchlauf ein Schütz an, während ein anderes abfällt, wird der Augenblick, in dem beide zu sind, auf Kurzschluss geprüft. Eine Wendeschützschaltung ohne Schützverriegelung ist damit beim Umschalten ein Kurzschluss, eine mit nie.
 - **Diagnose:** der Grund, warum ein Verbraucher keine Spannung hat, obwohl er angeschlossen ist („in Reihe mit …“, „Rückleiter fehlt“, „PE ist kein Rückleiter“, „liegt zwischen zwei Außenleitern“); nur Anzeige und Bericht, ohne Wirkung auf das Verhalten.
 - **Zeitereignis:** der Ablauf der Zeit eines Zeitrelais. In der Bewertung ein Ereignis wie ein Tastendruck, ohne Sekunden; in der Simulation läuft die eingestellte Zeit sichtbar ab ([ADR 0016](docs/adr/0016-zeit-als-ereignis.md)).
-- **Bauteil mit Innenleben:** ein Bauteil, das ein eigenes inneres Verhalten mitbringt und es dem Kern über eine schmale Schnittstelle (die **Naht**) bekannt macht; gedacht für eine spätere LOGO! im Plan. Die erste Fassung hat keines ([ADR 0020](docs/adr/0020-editoren-sind-komponenten.md)).
+- **Bauteil mit Innenleben:** ein Bauteil, das ein eigenes inneres Verhalten mitbringt und es dem Kern über eine schmale Schnittstelle (die **Naht**) bekannt macht; gedacht für eine LOGO! im Plan. Die Bibliothek hat keines; die Schnittstelle ist mit einer Testattrappe bewiesen ([ADR 0020](docs/adr/0020-editoren-sind-komponenten.md)).
 - **Prüfform:** der feste Text aus allem, was die Bewertung an einem Plan liest (Bauteile, Leitungen, Strompfadnummern), ohne freien Text, Lage der Beschriftungen und Sperre der Vorgabe.
 - **Fingerabdruck:** `ans1` der STACK-Frage einer Stromlaufplanaufgabe: Formatversion, Zahl der Bauteile, Zahl der Leitungen und zwei Prüfsummen über die Prüfform. Er steht für den Plan, wie die Antwortliste für die Schaltung einer Logikaufgabe ([ADR 0019](docs/adr/0019-ans1-ist-ein-fingerabdruck.md)).

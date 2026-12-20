@@ -1,9 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:elektro/core/js/js_engine.dart';
-import 'package:elektro/features/logik/data/web_ordner.dart';
-import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../support/plan_editor_zugriff.dart';
@@ -212,26 +209,12 @@ void main() {
   });
 
   group('Plätze der Beschriftungen', () {
-    late JsEngine engine;
-
-    setUpAll(() async {
-      final web = await findeWebOrdner();
-      engine = JsEngine();
-      for (final datei in [
-        'gemeinsam/editor/grund.js',
-        'gemeinsam/editor/dom.js',
-        'stromlaufplan/kern/plan-bibliothek.js',
-        'stromlaufplan/editor/beschriftung.js',
-        'stromlaufplan/editor/symbole.js',
-      ]) {
-        final r = engine.auswerten(
-          File(p.join(web.path, datei)).readAsStringSync(),
-        );
-        if (r.istFehler) throw StateError('$datei: ${r.text}');
-      }
-      final r = engine.auswerten('''
+    setUpAll(() {
+      js.ausfuehren('''
 globalThis.ueberschneidungen = function (plan) {
-  const schnitt = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+  // Berühren gilt nicht als Überdecken: Die Rechtecke werden um einen Hauch verkleinert, die Prüfung ist die des Modells.
+  const innen = (r) => ({ x1: r.x1 + 0.01, y1: r.y1 + 0.01, x2: r.x2 - 0.01, y2: r.y2 - 0.01 });
+  const schnitt = (a, b) => PlanModell.ueberlappenRechtecke(innen(a), innen(b));
   const marken = [];
   const koerper = [];
   plan.bauteile.forEach((b) => {
@@ -258,21 +241,14 @@ globalThis.ueberschneidungen = function (plan) {
   return fehler;
 };
 ''');
-      if (r.istFehler) throw StateError(r.text);
     });
-
-    tearDownAll(() => engine.freigeben());
 
     for (final beispiel in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
       test('$beispiel: Beschriftungen der Musterlösung überdecken nichts', () {
         final plan = File(
           'test/stromlaufplan/beispiele/$beispiel/loesungen/muster.json',
         ).readAsStringSync();
-        final r = engine.auswerten(
-          'JSON.stringify(ueberschneidungen(JSON.parse(${jsonEncode(plan)})))',
-        );
-        expect(r.istFehler, isFalse, reason: r.text);
-        expect(jsonDecode(r.text), isEmpty);
+        expect(js.rufe('ueberschneidungen', [jsonDecode(plan)]), isEmpty);
       });
     }
   });

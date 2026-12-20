@@ -4,11 +4,9 @@
  * (EditorTeile.Seiten) hält ein PlanModell wie die Logik ein Modell: Das Modell hat `ladeFehler`, `lade`, `vergissVerlauf`,
  * `strukturSchluessel`, `schaltung` und `sperre`, dazu die Verlaufsmethoden von EditorTeile.Verlauf.
  *
- * Wird nach kern/plan-bibliothek.js, gemeinsam/editor/grund.js, verlauf.js, editor/leitungen.js und
- * editor/beschriftung.js geladen. Kern/plan-sim.js
- * ist freiwillig, soll aber im Editor geladen sein: Mit ihm gibt es genau eine Definition einer gültigen Schaltung
- * (`PlanSim.lies`) und die Netze für den Strukturschlüssel. Ohne ihn prüft `ladeFehler` nur die Listen, und der
- * Schlüssel nimmt die Geometrie statt der Netze.
+ * Wird nach kern/plan-bibliothek.js, kern/plan-sim.js (die eine Definition einer gültigen Schaltung, `PlanSim.lies`, und
+ * die Netze für den Strukturschlüssel), gemeinsam/editor/grund.js, verlauf.js, editor/leitungen.js, editor/beschriftung.js
+ * und editor/symbole.js (der Körper eines Bauteils) geladen.
  *
  * Aufbau des Modells (nicht von außen ändern; Änderungen nur über die Methoden)
  *   bauteile    [{ id, typ, x, y, dreh, bmk, anschluesse, lage, … }] in Anlegereihenfolge. Anders als in der Datei stehen
@@ -105,11 +103,10 @@
  *   ausdehnung()                       { x1, y1, x2, y2 } um alles, oder null bei leerem Plan
  *
  * Körper der Bauteile: Für das Treffen mit dem Zeiger und für PlanLeitungen (Leitungen laufen nicht durch das Innere
- * eines Körpers) liefert eine einzige austauschbare Funktion `koerper(bauteil) -> { x1, y1, x2, y2 } | null`. Voreinstellung
- * ist PlanModell.standardKoerper: das Rechteck um die Anschlüsse, bei Symbolen mit einer Anschlussreihe um 10 Pixel
- * (quer) beziehungsweise bis zur Symbolhöhe (Motor) verbreitert. Die Zeichnung der Symbole kann den echten Umriss
- * liefern: `new PlanModell(aufgabe, { koerper: fn })`. Liefert `fn` null, gilt der Standard. Schienen und freie Texte
- * sind für Leitungen keine Hindernisse.
+ * eines Körpers) gibt es einen Körper je Bauteil, `PlanSymbole.begrenzung`: das Rechteck um das gezeichnete Symbol.
+ * `new PlanModell(aufgabe, { koerper: fn })` ersetzt die Funktion `fn(bauteil) -> { x1, y1, x2, y2 } | null` (Tests
+ * mit eigenen Körpern); liefert sie null, hat das Bauteil keinen. Schienen und freie Texte sind für Leitungen keine
+ * Hindernisse.
  *
  * Format
  *   schaltung()          die Schaltung (docs: Architektur 1.1) als frische Kopie: Felder mit Vorgabewert (dreh 0, bmk '',
@@ -143,58 +140,33 @@
     throw new Error('PlanModell: PlanBibliothek, PlanLeitungen, PlanBeschriftung und EditorTeile.Verlauf müssen vorher geladen sein.');
   }
   const kennzeichenSchluessel = PlanBeschriftung.kennzeichenSchluessel;
+  const { klon, klemme } = EditorTeile;
+  const { istObjekt, hat } = PlanBibliothek;
+  const { aufRaster: rund, kopie, gleich: gleichePunkte } = PlanLeitungen;
 
   const RASTER = PlanBibliothek.RASTER;
   const GRENZE = 100000;
   const STANDARD_LAENGE = 200;
-  const HALBE_BREITE = 10;
   const STROMPFAD_ZEICHEN = 10;
   const KEIN_WEG = 'Zwischen diesen beiden Punkten gibt es keinen Weg, der nicht über einen Anschluss eines anderen Bauteils läuft. Zeichne die Leitung in zwei Teilen.';
   const BEKANNT_BAUTEIL = ['id', 'typ', 'x', 'y', 'dreh', 'leiter', 'laenge', 'bmk', 'text', 'zeit', 'anschluesse', 'lage'];
   const BEKANNT_LEITUNG = ['id', 'punkte', 'von', 'nach'];
   const BEKANNT_STROMPFAD = ['x', 'nr'];
+  const KEIN_KOERPER = 'PlanModell: PlanSymbole (editor/symbole.js) und PlanSim (kern/plan-sim.js) müssen vorher geladen sein.';
 
   // ------------------------------------------------------------------
   // Hilfen
   // ------------------------------------------------------------------
-  function rund(wert) {
-    return Math.floor(wert / RASTER + 0.5) * RASTER;
-  }
-
   function begrenze(wert) {
-    return Math.max(-GRENZE, Math.min(GRENZE, wert));
+    return klemme(wert, -GRENZE, GRENZE);
   }
 
   function aufRaster(wert) {
     return begrenze(rund(wert));
   }
 
-  function klon(wert) {
-    return wert === undefined ? undefined : JSON.parse(JSON.stringify(wert));
-  }
-
-  function kopie(p) {
-    return [p[0], p[1] ];
-  }
-
-  function kopieVon(x, y) {
-    return [x, y];
-  }
-
-  function istObjekt(v) {
-    return v !== null && typeof v === 'object' && !Array.isArray(v);
-  }
-
-  function hat(objekt, schluessel) {
-    return Object.prototype.hasOwnProperty.call(objekt, schluessel);
-  }
-
   function vergleicheText(a, b) {
     return a < b ? -1 : a > b ? 1 : 0;
-  }
-
-  function gleichePunkte(a, b) {
-    return a[0] === b[0] && a[1] === b[1];
   }
 
   function hatLinienzug(leitung) {
@@ -233,47 +205,6 @@
   // ------------------------------------------------------------------
   // Körper
   // ------------------------------------------------------------------
-  /**
-   * Das Rechteck, das ein Bauteil belegt, aus seinen Anschlüssen: Hat das ungedrehte Symbol alle Anschlüsse auf einer
-   * senkrechten Linie, wird es um 10 Pixel nach beiden Seiten breit; liegen sie alle auf einer waagerechten (Motor),
-   * reicht der Körper eine Symbolhöhe nach unten. Dann wird mit dem Bauteil gedreht. Freie Texte bekommen ein Rechteck
-   * nach ihrer Länge; Schienen haben keinen Körper (null).
-   */
-  function standardKoerper(b) {
-    const e = PlanBibliothek.eintrag(b.typ);
-    if (!e || e.rolle === 'quelle') return null;
-    if (e.rolle === 'text') {
-      const laenge = typeof b.text === 'string' ? b.text.length : 0;
-      return { x1: b.x, y1: b.y - 10, x2: b.x + Math.max(20, laenge * 7), y2: b.y + 4 };
-    }
-    if (e.anschluesse.length === 0) return null;
-    let x1 = Infinity;
-    let y1 = Infinity;
-    let x2 = -Infinity;
-    let y2 = -Infinity;
-    e.anschluesse.forEach((a) => {
-      x1 = Math.min(x1, a.x);
-      y1 = Math.min(y1, a.y);
-      x2 = Math.max(x2, a.x);
-      y2 = Math.max(y2, a.y);
-    });
-    if (x1 === x2) {
-      x1 -= HALBE_BREITE;
-      x2 += HALBE_BREITE;
-    }
-    if (y1 === y2) y2 += PlanBibliothek.ANSCHLUSS_HOEHE;
-    const ecken = [
-      PlanBibliothek.drehe(x1, y1, b.dreh),
-      PlanBibliothek.drehe(x2, y2, b.dreh),
-    ];
-    return {
-      x1: b.x + Math.min(ecken[0].x, ecken[1].x),
-      y1: b.y + Math.min(ecken[0].y, ecken[1].y),
-      x2: b.x + Math.max(ecken[0].x, ecken[1].x),
-      y2: b.y + Math.max(ecken[0].y, ecken[1].y),
-    };
-  }
-
   function abstandZumRechteck(x, y, k) {
     const dx = Math.max(k.x1 - x, 0, x - k.x2);
     const dy = Math.max(k.y1 - y, 0, y - k.y2);
@@ -366,7 +297,8 @@
     constructor(aufgabe, optionen) {
       const o = optionen || {};
       this.aufgabe = aufgabe;
-      this._koerperFunktion = typeof o.koerper === 'function' ? o.koerper : null;
+      if (!global.PlanSymbole || !global.PlanSim) throw new Error(KEIN_KOERPER);
+      this._koerperFunktion = typeof o.koerper === 'function' ? o.koerper : global.PlanSymbole.begrenzung;
       this.bauteile = [];
       this.leitungen = [];
       this.strompfade = [];
@@ -475,8 +407,7 @@
 
     // ---------------- Körper ----------------
     _koerper(b) {
-      const eigener = this._koerperFunktion ? this._koerperFunktion(b) : null;
-      return eigener || standardKoerper(b);
+      return this._koerperFunktion(b);
     }
 
     /** Der Körper des Bauteils als Hindernis (für Leitungen und gegenseitiges Überdecken); null bei Text, Quelle und Schiene. */
@@ -512,7 +443,7 @@
       bauteile.forEach((b) => {
         if (!istSchiene(b)) return;
         const li = PlanBibliothek.schienenLinie(b);
-        aus.push([kopieVon(li.x1, li.y1), kopieVon(li.x2, li.y2)]);
+        aus.push([ [li.x1, li.y1], [li.x2, li.y2] ]);
       });
       return aus;
     }
@@ -887,7 +818,7 @@
       this.bauteile.forEach((o) => {
         if (o === b || !istSchiene(o)) return;
         const l2 = PlanBibliothek.schienenLinie(o);
-        strecken.push([kopieVon(l2.x1, l2.y1), kopieVon(l2.x2, l2.y2)]);
+        strecken.push([ [l2.x1, l2.y1], [l2.x2, l2.y2] ]);
       });
       strecken.forEach((st) => {
         if (st[0][1] !== li.y1 || st[1][1] !== li.y1) return;
@@ -1226,16 +1157,8 @@
     }
 
     ladeFehler(schaltung) {
-      const sim = global.PlanSim;
-      if (sim) {
-        const fehler = sim.lies(schaltung).fehler;
-        if (fehler.length > 0) return fehler.join(' ');
-      } else {
-        const liste = (x) => Array.isArray(x) && x.every((e) => istObjekt(e) && typeof e.id === 'string');
-        if (!istObjekt(schaltung) || !liste(schaltung.bauteile) || !liste(schaltung.leitungen)) {
-          return 'Die Schaltung muss ein Objekt mit den Listen „bauteile“ und „leitungen“ sein.';
-        }
-      }
+      const fehler = global.PlanSim.lies(schaltung).fehler;
+      if (fehler.length > 0) return fehler.join(' ');
       return this._leseSchaltung(schaltung).fehler || null;
     }
 
@@ -1265,7 +1188,7 @@
         const schiene = bauteile.find((x) => x.id === wert && istSchiene(x));
         if (schiene) {
           const li = PlanBibliothek.schienenLinie(schiene);
-          return { id: wert, linie: [kopieVon(li.x1, li.y1), kopieVon(li.x2, li.y2)] };
+          return { id: wert, linie: [ [li.x1, li.y1], [li.x2, li.y2] ] };
         }
         const l = leitungen.find((x) => x.id === wert);
         return l && Array.isArray(l.punkte) ? { id: wert, linie: l.punkte } : null;
@@ -1375,16 +1298,9 @@
       return JSON.stringify({ b: bauteile, n: this._verbindungen(), s: strompfade });
     }
 
-    /** Die Gruppen verbundener Anschlüsse und Schienen, sortiert; ohne PlanSim die Geometrie. */
+    /** Die Gruppen verbundener Anschlüsse und Schienen, sortiert. */
     _verbindungen() {
-      const sim = global.PlanSim;
-      if (!sim) {
-        return {
-          b: this.bauteile.filter((b) => !istText(b)).map((b) => [b.id, b.x, b.y, b.dreh, b.laenge === undefined ? null : b.laenge]),
-          l: this.leitungen.map((l) => [l.id, l.punkte === undefined ? null : l.punkte, l.von === undefined ? null : l.von, l.nach === undefined ? null : l.nach]),
-        };
-      }
-      const netze = sim.netze(this.schaltung());
+      const netze = global.PlanSim.netze(this.schaltung());
       const gruppen = {};
       const nimm = (schluessel, netz) => {
         if (!gruppen[netz]) gruppen[netz] = [];
@@ -1399,6 +1315,6 @@
     }
   }
 
-  PlanModell.standardKoerper = standardKoerper;
+  PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
   global.PlanModell = PlanModell;
 })(typeof window !== 'undefined' ? window : globalThis);

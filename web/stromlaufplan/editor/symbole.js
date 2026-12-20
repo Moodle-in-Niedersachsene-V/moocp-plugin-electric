@@ -577,28 +577,13 @@
     const lokal = Object.assign({}, bauteil, { dreh: 0 });
     const f = zeichner(bauteil.typ);
     const box = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
-    alsBaum(() => {
+    dom.ohneBrowser(() => {
       STELLUNGEN.forEach((z) => sammle(box, f(lokal, z)));
     });
     return box;
   }
 
   const rechteckVonTyp = {};
-
-  /**
-   * Führt f mit Knotenbäumen statt DOM-Knoten aus. Läuft der Aufruf schon in einer Papierfassung, bleibt es dabei:
-   * `ohneBrowser` schaltet beim Verlassen ganz ab und würde die äußere Fassung stören. Ob die Bäume schon gelten,
-   * zeigt ein Probeknoten: Ohne Baumbetrieb braucht `s` das DOM, und ohne DOM wirft es.
-   */
-  function alsBaum(f) {
-    let schonBaum = false;
-    try {
-      schonBaum = typeof s('g', {}).alsText === 'function';
-    } catch (_) {
-      schonBaum = false;
-    }
-    return schonBaum ? f() : dom.ohneBrowser(f);
-  }
 
   function begrenzung(bauteil) {
     const e = Bib.eintrag(bauteil.typ);
@@ -630,7 +615,7 @@
   function paletteRechteck(typ) {
     const f = zeichner(typ);
     const box = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
-    alsBaum(() => {
+    dom.ohneBrowser(() => {
       sammle(box, f(paletteBauteil(typ), { palette: true }));
     });
     return box;

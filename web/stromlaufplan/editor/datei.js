@@ -1,0 +1,227 @@
+/*
+ * Datei, Zwischenablage und Abgabe im Stromlaufplan-Editor (global PlanDatei): das Menü „Datei“, das Speichern und Laden des
+ * Stands der eigenen Lösung und im Erstellmodus der Entwurf (Neu, Öffnen, Speichern, „Fertig – an die KI geben“, Abbrechen).
+ * Das Format der Dateien steht in editor/entwurf.js. Wird von editor/editor.js geladen und mit dem Kontext des Editors gebaut
+ * (siehe dort); läuft nur im Browser.
+ *
+ *   PlanDatei.baue(k)   hängt die Hörer an und gibt zurück:
+ *     eintraege()           die Einträge des Menüs „Datei“ im aktuellen Zustand (leer: es gibt kein Menü)
+ *     stand()               der Stand der eigenen Lösung { plan_stand, titel, schaltung }
+ *     ladeStand(text, name, herkunft)   lädt einen Stand in die eigene Lösung; gibt { ok, meldung } zurück
+ *     uebernimmEntwurf(quelle)          Erstellmodus: ersetzt Felder und Pläne, als Rückgängig-Schritt je Seite
+ *     veraendert()          Erstellmodus: Gibt es Ungespeichertes?
+ */
+(function (global) {
+  'use strict';
+
+  const Entwurf = global.PlanEntwurf;
+  const Bib = global.PlanBibliothek;
+  const EditorTeile = global.EditorTeile;
+  if (!Entwurf || !Bib || !EditorTeile || !EditorTeile.ablage) {
+    throw new Error('PlanDatei: PlanEntwurf, PlanBibliothek und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  }
+  const { dateiname, formatiereJson, ablage } = EditorTeile;
+  const fehlerText = (f) => (f && f.message ? f.message : f);
+
+  function baue(k) {
+    const { optionen, aufgabe, erstellen, ablageUi, entwurf } = k;
+    // Der Entwurf zum Zeitpunkt des letzten Speicherns oder Ladens; verglichen damit gilt er als verändert.
+    let basis = erstellen ? entwurf.schluessel() : '';
+    const veraendert = () => erstellen && entwurf.schluessel() !== basis;
+    const stand = () => Entwurf.standErzeugen(aufgabe, k.eigen.modell.schaltung());
+
+    /** Führt `tu` aus; gibt es Ungespeichertes, fragt vorher ein Fenster. */
+    function frageWennVeraendert(tu) {
+      if (!veraendert()) { tu(); return; }
+      k.dialoge.frage('Ungespeicherte Änderungen', 'Die Änderungen seit dem letzten Speichern gehen verloren, wenn du jetzt weitermachst.', 'Verwerfen und weitermachen', tu);
+    }
+
+    // ---------------- Eigene Lösung ----------------
+    /** Meldet das Ergebnis eines Download-Versuchs an beiDownload. */
+    function meldeDownload(ergebnis) {
+      if (typeof optionen.beiDownload !== 'function') return;
+      try { optionen.beiDownload(ergebnis); } catch (fehler) { console.error('PlanEditor: beiDownload', fehler); }
+    }
+
+    /** Speichert den Stand als Datei (optionen.dateiErzeugen oder JSON). Meldet das Ergebnis an beiDownload. */
+    function speichere() {
+      const ergebnis = { ok: false, fehler: '' };
+      try {
+        const s = stand();
+        const d = typeof optionen.dateiErzeugen === 'function'
+          ? optionen.dateiErzeugen(s)
+          : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(s, null, 1) + '\n', mime: 'application/json' };
+        ablageUi.merkeSpeichern();
+        ablageUi.herunterladen(d.name, d.text, d.mime);
+        ergebnis.ok = true;
+        k.zeigeMeldung('„' + d.name + '“ wird heruntergeladen.', false);
+      } catch (fehler) {
+        ergebnis.fehler = fehlerText(fehler);
+        k.zeigeMeldung('Das Speichern ist nicht gelungen.', true);
+      }
+      meldeDownload(ergebnis);
+      return ergebnis;
+    }
+
+    /** Lädt einen gespeicherten Stand in die eigene Lösung. Gibt { ok, meldung } zurück. */
+    function ladeStand(text, name, herkunft) {
+      if (erstellen) return { ok: false, meldung: 'Im Erstellmodus öffnet „Datei – Öffnen“ einen Entwurf.' };
+      if (k.lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
+      if (k.sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
+      const r = Entwurf.standLesen(text);
+      if (r.fehler) { k.zeigeMeldung(r.fehler, true); return { ok: false, meldung: r.fehler }; }
+      const wer = name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '');
+      const abgelehnt = k.eigen.modell.ladeFehler(r.schaltung);
+      if (abgelehnt) {
+        const f = wer + ' wurde nicht geladen: ' + abgelehnt;
+        k.zeigeMeldung(f, true);
+        return { ok: false, meldung: f };
+      }
+      k.editor.lade(r.schaltung);
+      const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
+      k.zeigeMeldung(m, false);
+      return { ok: true, meldung: m };
+    }
+
+    /** Liest eine Datei als Text; `beiText` bekommt ihn. */
+    function leseDatei(datei, beiText) {
+      const leser = new global.FileReader();
+      leser.onerror = () => k.zeigeMeldung('„' + datei.name + '“ konnte nicht gelesen werden.', true);
+      leser.onload = () => beiText(String(leser.result));
+      leser.readAsText(datei, 'utf-8');
+    }
+
+    function waehleDatei() {
+      if (k.lesen || k.sim) return;
+      ablageUi.waehleDatei(k.dateiWahl, () => {
+        k.zeigeMeldung('Die Dateiauswahl lässt sich hier nicht öffnen.' + (k.mitZwischenablage ? ' „Aus Zwischenablage laden“ im Menü „Datei“ nimmt den gespeicherten Stand an.' : ''), true);
+      });
+    }
+
+    function kopiereStand() {
+      ablageUi.kopiereText(JSON.stringify(stand()), 'In Zwischenablage kopieren', () => k.zeigeMeldung('In die Zwischenablage kopiert.', false));
+    }
+
+    function ladeAusZwischenablage() {
+      if (k.lesen || k.sim) return;
+      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'));
+    }
+
+    // ---------------- Entwurf (Erstellmodus) ----------------
+    function uebernimmEntwurf(quelle) {
+      if (!erstellen) throw new Error('Nur im Erstellmodus.');
+      const r = entwurf.uebernimm(quelle);
+      k.auswahl.leere();
+      k.geaendert();
+      return r;
+    }
+
+    /** „Neu“ und „Öffnen“: lädt `quelle` als neuen Stand, der als gespeichert gilt. */
+    function neustart(quelle, meldung) {
+      try {
+        uebernimmEntwurf(quelle);
+      } catch (fehler) {
+        k.zeigeMeldung('Nicht geladen: ' + fehlerText(fehler), true);
+        return;
+      }
+      basis = entwurf.schluessel();
+      k.passeEin();
+      k.zeigeMeldung(meldung, false);
+    }
+
+    function leseEntwurf(datei) {
+      leseDatei(datei, (text) => {
+        let quelle;
+        try { quelle = JSON.parse(text); } catch (fehler) { k.zeigeMeldung('„' + datei.name + '“ ist keine gültige JSON-Datei.', true); return; }
+        if (!Bib.istObjekt(quelle)) { k.zeigeMeldung('„' + datei.name + '“ enthält keine Aufgabe.', true); return; }
+        frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt es je Seite zurück.'));
+      });
+    }
+
+    function gibAnKi() {
+      if (!k.anKi) return;
+      Promise.resolve().then(() => optionen.beiFertig(entwurf.exportiere())).then(
+        () => { basis = entwurf.schluessel(); k.zeigeMeldung('Der Entwurf ist bei der KI. Sag ihr im Chat Bescheid.', false); k.aktualisiereAnzeige(); },
+        (fehler) => k.zeigeMeldung('Der Entwurf konnte nicht übergeben werden: ' + fehlerText(fehler), true));
+    }
+
+    function schreibeEntwurf() {
+      const name = dateiname(entwurf.titel);
+      ablageUi.herunterladen(name, formatiereJson(entwurf.exportiere()) + '\n');
+      basis = entwurf.schluessel();
+      k.zeigeMeldung('Gespeichert als ' + name + ' im Download-Ordner.', false);
+    }
+
+    function brecheAb() {
+      const tu = () => Promise.resolve().then(() => optionen.beiAbbruch()).catch((f) => k.zeigeMeldung('Das Abbrechen ist nicht gelungen: ' + fehlerText(f), true));
+      if (!veraendert()) { tu(); return; }
+      k.dialoge.frage('Abbrechen', 'Die Änderungen gehen verloren, und die KI bekommt keinen Entwurf.', 'Verwerfen und abbrechen', tu);
+    }
+
+    // ---------------- Menü ----------------
+    function eintraege() {
+      if (erstellen) {
+        return [
+          { text: 'Neu', titel: 'Eine leere Aufgabe beginnen', tu: () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')) },
+          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => frageWennVeraendert(() => k.entwurfWahl.click()) },
+          { trenner: true },
+          k.anKi
+            ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', tu: gibAnKi }
+            : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter', tu: schreibeEntwurf },
+        ];
+      }
+      return ablage.dateiEintraegeLoesung({
+        mitExport: k.mitExport, mitZwischenablage: k.mitZwischenablage, lesen: k.lesen, sim: k.sim !== null, speichernMoeglich: optionen.dateiErzeugen !== null,
+        titel: { oeffnen: 'Lädt einen gespeicherten Plan in deine Lösung', speichern: 'Speichert deinen Plan als Datei, die du später wieder öffnen kannst' },
+        oeffnen: waehleDatei, speichern: speichere, kopieren: kopiereStand, laden: ladeAusZwischenablage,
+      });
+    }
+
+    function oeffneMenue() {
+      const liste = eintraege();
+      if (k.dialoge.offen || !liste.length) return;
+      k.oeffneMenue(null, liste, k.dateiKnopf);
+    }
+    const offenAmKnopf = () => k.menues.offen && k.menues.offen.anker === k.dateiKnopf;
+    k.dateiKnopf.addEventListener('click', () => { if (offenAmKnopf()) k.schliesseMenue(true); else oeffneMenue(); });
+    k.dateiKnopf.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!offenAmKnopf()) oeffneMenue(); }
+    });
+
+    // ---------------- Hörer ----------------
+    if (k.mitExport) {
+      ablageUi.beobachteVerstoss((ereignis) => {
+        k.zeigeMeldung('Speichern ist in diesem Browser hier nicht möglich.' + (k.mitZwischenablage ? ' Kopiere deinen Plan über die Zwischenablage.' : ''), true);
+        meldeDownload({ ok: false, fehler: 'Verstoß gegen die Inhaltsrichtlinie: ' + ereignis.blockedURI });
+      });
+      k.dateiWahl.addEventListener('change', () => {
+        const datei = k.dateiWahl.files && k.dateiWahl.files[0];
+        k.dateiWahl.value = '';
+        if (datei) leseDatei(datei, (text) => ladeStand(text, datei.name));
+      });
+    }
+    if (erstellen) {
+      k.entwurfWahl.addEventListener('change', () => {
+        const datei = k.entwurfWahl.files && k.entwurfWahl.files[0];
+        k.entwurfWahl.value = '';
+        if (datei) leseEntwurf(datei);
+      });
+      if (k.knoepfe.abbrechen) k.knoepfe.abbrechen.addEventListener('click', brecheAb);
+      if (k.knoepfe.fertig) k.knoepfe.fertig.addEventListener('click', gibAnKi);
+      if (optionen.warnungBeimVerlassen === true) {
+        const vorVerlassen = (e) => {
+          if (!veraendert()) return undefined;
+          e.preventDefault();
+          e.returnValue = '';
+          return '';
+        };
+        global.addEventListener('beforeunload', vorVerlassen);
+        k.aufraeumer.push(() => global.removeEventListener('beforeunload', vorVerlassen));
+      }
+    }
+
+    return { eintraege, stand, ladeStand, uebernimmEntwurf, veraendert };
+  }
+
+  global.PlanDatei = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);

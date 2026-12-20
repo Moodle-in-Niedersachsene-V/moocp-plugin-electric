@@ -4,7 +4,7 @@
  * passende Farbe hat, wird sie verwendet. Die Papierfassung bringt ihre eigenen Stile mit (PlanSymbole.DRUCK_STIL).
  */
 
-.le-wurzel, .sp-wurzel {
+.sp-wurzel {
   --sp-strich: #1B1B1B;
   --sp-flaeche: #FFFFFF;
   --sp-erregt: #FFD7D7;
@@ -101,7 +101,7 @@
 .sp-lesen .sp-bausteine { opacity: .45; pointer-events: none; }
 .sp-platzieren .sp-svg { cursor: crosshair; }
 
-.sp-flaeche { position: relative; flex: 1; min-width: 0; height: 62vh; min-height: 440px; overflow: auto; background: #fff; }
+.sp-flaeche { position: relative; flex: 1; min-width: 0; height: 480px; overflow: auto; background: #fff; }
 .sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
 .sp-streifen { fill: #F4F6F8; stroke: #E0E4E8; stroke-width: 1; }

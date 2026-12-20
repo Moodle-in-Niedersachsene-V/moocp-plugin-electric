@@ -1268,7 +1268,7 @@
   class Seiten extends EditorSeiten {
     constructor(aufgabe, mitMuster, optionen) {
       const o = optionen || {};
-      super(aufgabe, mitMuster, { ...o, name: 'LogoEditor', neuesModell: o.neuesModell || ((a) => new Modell(a)) });
+      super(aufgabe, mitMuster, { leererAnfang: () => ({ bloecke: [] }), ...o, name: 'LogoEditor', neuesModell: o.neuesModell || ((a) => new Modell(a)) });
     }
     _neu(id, titel, anfang, eigenesModell) {
       return { ...super._neu(id, titel, anfang, eigenesModell), schalter: [] };
@@ -2365,7 +2365,7 @@
     // Menü und Fenster sind gemeinsame Bausteine (gemeinsam/editor/menue.js, dialog.js); die Namen unten bleiben die der Aufrufer.
     const menues = new Menue(wurzel, kennung, aufraeumer);
     const dialoge = new Dialog(wurzel, () => menues.schliesse());
-    const ablageUi = new AblageOberflaeche(wurzel, dialoge);
+    const ablageUi = new AblageOberflaeche(wurzel, dialoge, aufraeumer);
     const schliesseMenue = (fokus) => menues.schliesse(fokus);
     const oeffneMenue = (e, eintraege, anker) => menues.oeffne(e, eintraege, anker);
     const schliesseDialog = () => dialoge.schliesse();
@@ -3241,7 +3241,7 @@
         if (typeof optionen.beiDownload === 'function') {
           try { optionen.beiDownload({ ok: false, fehler: 'Verstoß gegen die Inhaltsrichtlinie: ' + ereignis.blockedURI }); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
         }
-      }, aufraeumer);
+      });
     }
 
     /** Speichert den Stand als Datei: HTML-Seite mit dem Editor (optionen.dateiErzeugen) oder JSON. Meldet das Ergebnis an beiDownload. */
@@ -3332,6 +3332,10 @@
       }
       return ablage.dateiEintraegeLoesung({
         mitExport, mitZwischenablage, lesen, sim, speichernMoeglich: optionen.dateiErzeugen !== null,
+        titel: {
+          oeffnen: 'Lädt eine gespeicherte Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung',
+          speichern: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',
+        },
         oeffnen: waehleDatei, speichern: ladeStandHerunter, kopieren: kopiereStand, laden: ladeAusZwischenablage,
       });
     }

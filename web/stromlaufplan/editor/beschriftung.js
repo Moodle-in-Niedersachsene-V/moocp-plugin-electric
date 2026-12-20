@@ -41,6 +41,10 @@
  *   paarText(bezeichnungen, pol)        „a-b“ des Pols, wenn beide Anschlüsse eine Bezeichnung tragen, sonst ''
  *   paarAuswahl(typ, bezeichnungen, pol)  die Auswahlliste des Typs für diesen Pol; ein eingetragenes Paar, das nicht in
  *                                       der Liste steht, kommt vorn dazu. null ohne Liste (Regel `fest` und keine Regel)
+ *   kennzeichenFormFehler(buchstabe, nummer)  der Satz, wenn die zwei Felder der Auswahlliste kein Kennzeichen ergeben
+ *                                       (Buchstabe ohne Zahl, Zahl ohne Buchstabe, keine Ziffern), sonst ''; beide leer ist kein Fehler
+ *   zeitLesen(text)                     { wert, fehler } für das Feld „Zeit in Sekunden“ (Komma oder Punkt): leer ist
+ *                                       wert null (Zeit entfernen), eine Zahl über 0 ihr Wert, sonst `fehler` (ein Satz)
  *   marken(b, k, breite)                die Beschriftungen des Bauteils `b` mit ihrem Platz und Rechteck, siehe unten
  *
  * Marken: Jede Beschriftung ist ein eigener verschiebbarer Text. `marken` liefert sie in der Reihenfolge Kennzeichen,
@@ -53,8 +57,7 @@
  *   Kennzeichen   links vom Symbol auf halber Höhe, fett, rechtsbündig am Rand des Symbols
  *   freier Text   über dem Symbol links neben dem oberen Anschluss, kleiner und grau, rechtsbündig. Dort stehen weder die
  *                 Bezeichnungen noch die Kennzeichen der Nachbarspalten (sie liegen auf halber Höhe und unter dem oberen
- *                 Anschluss), und die senkrechten Leitungen laufen mit Abstand daneben. Rechts vom Symbol oder unter
- *                 dem Kennzeichen stieß lange Text in dichten Plänen an Kennzeichen und Bezeichnungen des Nachbarn.
+ *                 Anschluss), und die senkrechten Leitungen laufen mit Abstand daneben.
  *   Anschlüsse    am Anschluss innen auf der Seite des Symbols neben der Leitung (bei gedrehtem Symbol über der Leitung)
  */
 (function (global) {
@@ -70,9 +73,7 @@
   const ZEILE_TEXT = 11;
   const RAND_LINKS = 6;
 
-  function hat(objekt, schluessel) {
-    return Object.prototype.hasOwnProperty.call(objekt, schluessel);
-  }
+  const hat = Bib.hat;
 
   function stufen(beschriftung, erstellen) {
     const aus = Bib.beschriftungsstufen(beschriftung);
@@ -182,14 +183,16 @@
     if (!e || !e.anschlussregel || e.anschlussregel === 'fest') return aus;
     const regel = Bib.ANSCHLUSSREGELN[e.anschlussregel];
     if (e.anschlussregel === 'spule') {
-      aus.o = 'A1';
-      aus.u = 'A2';
+      const paar = regel.paare[0].split('-');
+      aus.o = paar[0];
+      aus.u = paar[1];
       return aus;
     }
     if (e.anschlussregel === 'haupt') {
       polPaare(b.typ).forEach((p) => {
-        aus[p.o] = String(2 * p.pol - 1);
-        aus[p.u] = String(2 * p.pol);
+        const paar = regel.paare[p.pol - 1].split('-');
+        aus[p.o] = paar[0];
+        aus[p.u] = paar[1];
       });
       return aus;
     }
@@ -304,9 +307,24 @@
     return aus;
   }
 
+  function kennzeichenFormFehler(buchstabe, nummer) {
+    if (buchstabe === '' && nummer === '') return '';
+    if (buchstabe === '') return 'Es fehlt der Kennbuchstabe.';
+    if (nummer === '') return 'Es fehlt die Zählnummer.';
+    return /^[0-9]+$/.test(nummer) ? '' : 'Die Zählnummer besteht nur aus Ziffern.';
+  }
+
+  function zeitLesen(text) {
+    const t = String(text).trim().replace(',', '.');
+    if (t === '') return { wert: null, fehler: '' };
+    const z = Number(t);
+    if (!isFinite(z) || z <= 0) return { wert: undefined, fehler: 'Die Zeit ist eine Zahl größer als 0 (Sekunden).' };
+    return { wert: z, fehler: '' };
+  }
+
   global.PlanBeschriftung = {
     KENNZEICHEN_BUCHSTABEN, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
     nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, artGleich, polPaare, anschlussVorschlag, startwerte, paarText,
-    paarAuswahl, marken,
+    paarAuswahl, kennzeichenFormFehler, zeitLesen, marken,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

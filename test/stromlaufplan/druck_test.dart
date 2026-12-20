@@ -432,19 +432,33 @@ void main() {
       );
     });
 
-    String bogen(String typ) {
+    /// Die Seite, auf die der Bogen des Kontakts ausschlägt, aus der Geometrie
+    /// des Pfads `M x0 y0 A r r 0 gross sweep x1 y1` (y zeigt nach unten): Der
+    /// Mittelpunkt liegt bei einem kleinen Bogen mit sweep 1 rechts der
+    /// Laufrichtung, mit sweep 0 links; der Bogen wölbt sich davon weg.
+    String bogenSeite(String typ) {
       final g = _lies(z.zeichne(bauteil(typ)));
-      return g.alle.firstWhere((k) => k.name == 'path').attribute['d']!;
+      final d = g.alle.firstWhere((k) => k.name == 'path').attribute['d']!;
+      final m = RegExp(
+        r'^M(\S+) (\S+) A(\S+) (\S+) (\S+) (\d) (\d) (\S+) (\S+)$',
+      ).firstMatch(d)!;
+      final dx = double.parse(m[8]!) - double.parse(m[1]!);
+      final dy = double.parse(m[9]!) - double.parse(m[2]!);
+      expect(m[6], '0', reason: 'ein kleiner Bogen');
+      expect(dx, 0, reason: 'die Sehne steht senkrecht');
+      // Die Richtung vom Mittelpunkt weg: rechts der Laufrichtung ist (-dy, dx).
+      final woelbung = m[7] == '1' ? dy : -dy;
+      return woelbung > 0 ? 'rechts' : 'links';
     }
 
     test('verzögerte Kontakte: der Bogen hängt nur von der Art der Verzögerung ab', () {
       // Jede Betätigung bewegt die Klinge von links nach rechts. Anzugverzögert
-      // ist der Bogen wie "(" (Wölbung nach links, Sweep 0), abfallverzögert
-      // wie ")" (Sweep 1), beim Schließer und beim Öffner gleich.
-      expect(bogen('schliesser_anzug'), contains(' 0 0 0 '));
-      expect(bogen('oeffner_anzug'), contains(' 0 0 0 '));
-      expect(bogen('schliesser_abfall'), contains(' 0 0 1 '));
-      expect(bogen('oeffner_abfall'), contains(' 0 0 1 '));
+      // wölbt sich der Bogen nach links wie "(", abfallverzögert nach rechts
+      // wie ")", beim Schließer und beim Öffner gleich.
+      expect(bogenSeite('schliesser_anzug'), 'links');
+      expect(bogenSeite('oeffner_anzug'), 'links');
+      expect(bogenSeite('schliesser_abfall'), 'rechts');
+      expect(bogenSeite('oeffner_abfall'), 'rechts');
     });
 
     const alleStellungen = <Map<String, Object?>>[

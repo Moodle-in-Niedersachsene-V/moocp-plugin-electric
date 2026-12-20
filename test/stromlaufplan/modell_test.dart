@@ -25,11 +25,11 @@ globalThis.T = {
     for (let i = 0; i < teile.length - 1; i++) ziel = ziel[teile[i]];
     return ziel[teile[teile.length - 1]].apply(ziel, args);
   },
-  seitenNeu: function (anfaenge, leer) {
+  seitenNeu: function (anfaenge, ohneLeerenAnfang) {
     T.sei = new EditorTeile.Seiten({}, true, {
       name: 'Plan',
       neuesModell: function () { return new PlanModell({}); },
-      leererAnfang: leer ? function () { return { bauteile: [], leitungen: [] }; } : undefined,
+      leererAnfang: ohneLeerenAnfang ? undefined : function () { return { bauteile: [], leitungen: [] }; },
       anfaenge: anfaenge,
     });
     return T.sei.liste.map(function (s) { return s.id; });
@@ -1426,12 +1426,12 @@ globalThis.T = {
     });
 
     test('bauteilBei: Körper, Schiene, Toleranz', () {
-      expect(ruf('bauteilBei', [104, 120, 0]), 'B1');
+      expect(ruf('bauteilBei', [96, 120, 0]), 'B1');
       expect(ruf('bauteilBei', [108, 220, 0]), 'B2');
       expect(ruf('bauteilBei', [200, 43, 4]), 'B3');
       expect(ruf('bauteilBei', [200, 80, 4]), isNull);
       expect(ruf('bauteilBei', [125, 120, 4]), isNull);
-      expect(ruf('bauteilBei', [112, 120, 4]), 'B1');
+      expect(ruf('bauteilBei', [104, 120, 4]), 'B1');
     });
 
     test('imRahmen: berührende Bauteile und ganz enthaltene Leitungen', () {
@@ -1474,8 +1474,8 @@ T.neu({ koerper: function (b) {
       );
       expect(ruf('bauteilBei', [145, 220, 0]), 'B1');
       expect(ruf('bauteilBei', [145, 120, 0]), isNull);
-      // null aus der Funktion: Standardkörper.
-      expect(ruf('bauteilBei', [100, 120, 0]), 'B2');
+      // null aus der Funktion: kein Körper.
+      expect(ruf('bauteilBei', [95, 120, 0]), isNull);
       expect(ruf('ausdehnung'), {'x1': 50, 'y1': 100, 'x2': 150, 'y2': 240});
     });
   });
@@ -1855,15 +1855,15 @@ T.m.schaltung().bauteile.push({});
 
   group('Seiten ohne Anfang', () {
     test('beginnen mit der leeren Schaltung, die der Editor nennt', () {
-      expect(js.rufe('T.seitenNeu', [<String, Object?>{}, true]), [
+      expect(js.rufe('T.seitenNeu', [<String, Object?>{}]), [
         'eigen',
         'muster',
       ]);
     });
 
-    test('ohne diese Angabe gilt der leere Anfang des Logikeditors', () {
+    test('ohne diese Angabe wirft der Konstruktor', () {
       expect(
-        () => js.rufe('T.seitenNeu', [<String, Object?>{}]),
+        () => js.rufe('T.seitenNeu', [<String, Object?>{}, true]),
         throwsA(anything),
       );
     });
@@ -2026,6 +2026,7 @@ T.m.schaltung().bauteile.push({});
 T.sei = new EditorTeile.Seiten({}, true, {
   name: 'Plan',
   nurLesen: true,
+  leererAnfang: function () { return { bauteile: [], leitungen: [] }; },
   neuesModell: function () { return new PlanModell({}); },
   anfaenge: { eigen: { bauteile: [], leitungen: [] }, muster: { bauteile: [], leitungen: [] } },
 });

@@ -31,7 +31,9 @@ lib/features/stromlaufplan/   Funktion „Stromlaufplanaufgaben“
 web/logik/                    JS und CSS für Browser und Prüfkern (neben dem Programm ausgeliefert)
   kern/                       logo-sim.js, logo-pruef.js (Bewertung, Suche nach dem Einzelfehler, Auswertung), logo-teil.js (Teillösungen der Schema-Prüfung; nur für das Plugin), logo-kern.mac (Maxima-Kern, nicht im Bewertungsweg der STACK-Frage), logo-abnahme.mac (Abnahme in der STACK-Frage)
   editor/                     editor.js, editor.css, hilfe.js, erstellen.html (Erstellmodus)
-web/stromlaufplan/           kern/ (Prüfkern des Plans) und editor/ (editor.js, plan.css, hilfe.js mit den Hilfetexten der Lehrkraft, erstellen.html als Erstellmodus)
+web/stromlaufplan/            JS und CSS des Stromlaufplans
+  kern/                       plan-bibliothek.js (Bauteile und ihre Regeln), plan-sim.js (Übersetzung und Simulation), plan-pruef.js (Bewertung nach Verhalten und Formregeln)
+  editor/                     editor.js (Zusammenbau, Werkzeugleiste, Zeichnen, Tastatur, öffentliches Objekt `PlanEditor`), modell.js (Plan mit Rückgängig), leitungen.js (Wege der Leitungen), beschriftung.js (Kennzeichen, Anschlüsse, Marken), symbole.js (Zeichnung der Bauteile), einrasten.js (Einrasten und Platzieren), entwurf.js (Entwurf der Lehrkraft, Stand als Datei), sim-steuerung.js (Zeit der Simulation), sim-anzeige.js (Texte und Reihenfolge der Simulationsanzeige), zeiger.js (alle Zeigerarten), palette.js (Bauteilleiste), eigenschaften.js (Eigenschaftenfenster), strompfadstreifen.js (Strompfadnummern), sim-modus.js (Simulation bedienen), datei.js (Menü Datei, Entwurf der KI), hilfe.js (Hilfetexte der Lehrkraft), plan.css, erstellen.html (Erstellmodus)
 web/gemeinsam/kern/          gemeinsame Kerne der Aufgabenarten: ausdruck.js (global `ElektroAusdruck`: Sprache der Anforderungen, Zerlegen, Parsen, Auswerten; `logo-sim.js` führt `parse` und `werte` unter `LogoSim` weiter und wird erst nach ihr geladen), auswertung.js (global `ElektroAuswertung`: Hash `kennzeichen`, `bereinigeText`, Format `punkte;z;text`, Hülle der Voraussetzungen und Anrechnung; `logo-pruef.js` führt `kennzeichen` und `bereinigeText` unter `LogoPruef` weiter und wird erst nach ihr geladen), erkundung.js (allgemeine Zustandssuche)
 web/gemeinsam/editor/        gemeinsame Teile der Editoren (global `EditorTeile`), vor `editor.js` geladen: grund.js (Grundhilfen, Kennungszähler), dom.js, verlauf.js, seiten.js, debug.js, ablage.js (Stand als Text und Seite, Herunterladen, Zwischenablage), menue.js, dialog.js, ansicht.js (Zoom), auswahl.js, leiste.js (Werkzeugleiste, Statuszeile) und teile.css (die gemeinsamen Stile, vor `editor.css`); die Listen stehen einmal in `lib/core/web/gemeinsame_quellen.dart`
 skills/elektro-logikaufgabe/  Skill: Beratung, Entscheidungen der Lehrkraft und Ablauf (SKILL.md); references/ mit Format, Anforderungen, Einsatzorten
@@ -285,9 +287,25 @@ Der Plan-Editor hält alle Felder, die er nicht bearbeitet (Anforderungen, Gegen
 Anders als bei der Logikaufgabe gibt es noch keine Einsatzorte (`datei`, `_frage`, `_element`, `_lesen`) und keinen Parameter `abgabe`: Der Prüfkern des Plans bewertet fehlende und zusätzliche Bauteile ohnehin ohne Sonderfall.
 
 
+### Stromlaufplan-Editor
+
+Der Editor ist ein Zusammenbau aus Teilen, die über einen gemeinsamen Kontext (Zustand, Elemente, Dienste; beschrieben im Kopf von `editor.js`) zusammenarbeiten: `zeiger.js` kennt jede Zeigerart (Schieben, Ziehen einer Leitung, Marke, Strompfadnummer, Abschnitt, Schienenende, Rahmen) mit Beginn, Bewegung und Ende, `palette.js` die Bauteilleiste, `eigenschaften.js` das Fenster für Kennzeichen, Text, Anschlüsse und Zeit, `strompfadstreifen.js` die Nummern über dem Plan, `sim-modus.js` die Simulation und `datei.js` das Menü „Datei“. Reine Logik ohne DOM (`entwurf.js`, `sim-anzeige.js`, `einrasten.js`, die Prüfungen in `beschriftung.js`) läuft auch in QuickJS und hat Tests.
+
+Aufgaben der Lernenden:
+
+- **Bauteil setzen:** Ein Bauteil aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; es rastet auf das Raster ein und, wenn die Achse eines Bauteils darüber oder darunter fast passt, auf dessen Achse, mit einer Hilfslinie als Zeichen. Auf ein anderes Bauteil lässt es sich nicht setzen.
+- **Leitung ziehen:** Von einem Anschluss, einer Schiene oder einer Leitung zu einem Anschluss, einer Schiene oder einer Leitung ziehen. Der Weg läuft rechtwinklig um fremde Anschlüsse; gibt es keinen solchen Weg, lehnt der Editor die Leitung mit einem Satz in der Statuszeile ab.
+- **Schiene verlängern:** Eine ausgewählte Schiene hat an beiden Enden Griffe zum Ziehen.
+- **Beschriften:** Doppelklick auf ein Bauteil öffnet die Eigenschaften. Die Stufe der Beschriftung (automatisch, Auswahlliste, freier Text) legt die Aufgabe fest; im Erstellmodus gilt für Kennzeichen und Anschlüsse immer die Auswahlliste, die Felder sind vorbelegt.
+- **Strompfadnummern:** Die Nummern stehen über dem Plan; je nach Aufgabe vergibt sie der Editor oder die Lernenden stellen sie von Hand ein.
+- **Rückgängig, Wiederholen, Löschen, Drehen, Zoom, Vollbild:** Strg+Z, Strg+Y, Entf, R, Strg+Mausrad; alles, was die Pläne ändert, lässt sich zurücknehmen.
+- **Simulieren:** siehe nächster Abschnitt.
+
+Aufgaben der Lehrkraft (Erstellmodus): Seiten „Vorgabe“, „Musterlösung“ und „Ausprobieren“ (Seitenleiste), Aufgabentext, Betriebsmittel, Schalter für Lernende und „Fertig – an die KI geben“; Menü „Datei“ mit Öffnen und Speichern (Strg+O, Strg+S) und die Hilfe zum Erstellmodus (`hilfe.js`). `PlanEditor.starte` ruft im Erstellmodus `optionen.beiStart` auf und zeigt `optionen.startMeldung`.
+
 ### Simulationsmodus des Stromlaufplan-Editors
 
-„Simulation starten“ übersetzt den Plan mit `PlanSim.uebersetze`; scheitert das, startet der Modus nicht, und die Statuszeile nennt die Gründe. Im Modus ist das Bearbeiten gesperrt; `editor.modus('simulation')` und `editor.modus('bearbeiten')` wechseln auch von außen. Die Anzeige kommt aus `PlanSim.anzeige`: Leitungsfarben nach Potenzial (Außenleiter rot, N blau, PE grün, ohne Spannung schwarz), geschlossene Kontakte, erregte Spulen, leuchtende Lampen, Motorpfeil mit Y/Δ, ausgelöste Schutzorgane, Kurzschlussband und Diagnosen.
+„Simulation starten“ übersetzt den Plan mit `PlanSim.uebersetze`; scheitert das, startet der Modus nicht, und die Statuszeile nennt die Gründe. Im Modus ist das Bearbeiten gesperrt; `editor.modus('simulation')` und `editor.modus('bearbeiten')` wechseln auch von außen. Die Anzeige kommt aus `PlanSim.anzeige`: Leitungsfarben nach Potential (Außenleiter rot, N blau, PE grün, ohne Spannung schwarz), geschlossene Kontakte, erregte Spulen, leuchtende Lampen, Motorpfeil mit Y/Δ, ausgelöste Schutzorgane, Kurzschlussband und Diagnosen.
 
 Bedient wird so: Taster gelten, solange der Zeiger gedrückt ist (beim Verlassen oder Abbruch springen sie zurück; mit der Tastatur solange Leertaste oder Enter gedrückt ist). Schalter, Not-Halt, Grenz- und Näherungsschalter schalten bei jedem Klick um, Schutzorgane lösen aus oder setzen zurück. Alle Kontakte eines Betriebsmittels bewegen sich zusammen. Tab erreicht ein Betriebsmittel, die Pfeiltasten wechseln zum nächsten. Das gilt in jedem Modus, auch im Lesemodus und auf allen Seiten der Lehrkraft.
 

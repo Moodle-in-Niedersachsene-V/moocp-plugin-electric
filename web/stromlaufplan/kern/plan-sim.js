@@ -125,14 +125,7 @@
     return Object.create(null);
   }
 
-  /** Ob `objekt` den Schlüssel selbst hat; die einzige Art, Schlüssel aus dem Plan in einem fremden Objekt zu suchen. */
-  function hat(objekt, schluessel) {
-    return Object.prototype.hasOwnProperty.call(objekt, schluessel);
-  }
-
-  function istObjekt(v) {
-    return v !== null && typeof v === 'object' && !Array.isArray(v);
-  }
+  const { hat, istObjekt } = PlanBibliothek;
 
   function vergleiche(a, b) {
     return a < b ? -1 : a > b ? 1 : 0;
@@ -2078,6 +2071,7 @@
   }
 
   return {
+    PHASEN, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschalten, schritt, ereignisse, anzeige,
     zustandsSchluessel,
     registriereInneres,

@@ -15,14 +15,10 @@
   const aufgabeName = q.get('aufgabe') || 'selbsthaltung';
   const loesungName = q.get('loesung') || '';
   const modus = q.get('modus') === 'erstellen' ? 'erstellen' : 'loesen';
-  const STUFEN = {
-    kennzeichen: ['automatisch', 'auswahlliste', 'freitext'],
-    anschluesse: ['automatisch', 'auswahlliste', 'freitext'],
-    strompfade: ['automatisch', 'von_hand'],
-  };
+  const STUFEN = window.PlanBibliothek.BESCHRIFTUNG_STUFEN;
   const stufeWahl = {};
   Object.keys(STUFEN).forEach((name) => {
-    if (STUFEN[name].indexOf(q.get(name)) >= 0) stufeWahl[name] = q.get(name);
+    if (STUFEN[name].erlaubt.indexOf(q.get(name)) >= 0) stufeWahl[name] = q.get(name);
   });
 
   /** Die Adresse mit den heutigen Angaben; `aenderung` ersetzt einzelne (Wert null entfernt sie). */
@@ -72,7 +68,7 @@
     const NAMEN = { kennzeichen: 'Kennzeichen', anschluesse: 'Anschlüsse', strompfade: 'Strompfade' };
     Object.keys(STUFEN).forEach((name) => {
       z3.append(NAMEN[name] + ': ');
-      STUFEN[name].forEach((wert) => {
+      STUFEN[name].erlaubt.forEach((wert) => {
         const a = document.createElement('a');
         a.textContent = wert;
         const aktiv = stufen[name] === wert;
@@ -91,7 +87,7 @@
     loesungName ? laden(BASIS + aufgabeName + '/loesungen/' + loesungName + '.json') : Promise.resolve(null),
   ]).then((teile) => {
     const aufgabe = teile[0];
-    // Die Beispielaufgaben tragen keine Stufen; die Entwicklerseite setzt, was gewählt ist (und nur das).
+    // Die Entwicklerseite setzt die Stufen, die in der Adresse gewählt sind, und nur diese; die übrigen bleiben, wie die Aufgabe sie hat.
     if (Object.keys(stufeWahl).length) aufgabe.beschriftung = Object.assign({}, aufgabe.beschriftung, stufeWahl);
     leiste(window.PlanBeschriftung.stufen(aufgabe.beschriftung, false));
     const optionen = { fuellen: true, vollbild: true, modus: modus };

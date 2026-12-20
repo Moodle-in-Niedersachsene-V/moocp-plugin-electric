@@ -464,7 +464,17 @@
     return { x1: bauteil.x, y1: bauteil.y, x2: bauteil.x + bauteil.laenge, y2: bauteil.y };
   }
 
+  /** Ob `objekt` den Schlüssel selbst hat; die einzige Art, Schlüssel aus einer Datei in einem fremden Objekt zu suchen. */
+  function hat(objekt, schluessel) {
+    return Object.prototype.hasOwnProperty.call(objekt, schluessel);
+  }
+
+  function istObjekt(v) {
+    return v !== null && typeof v === 'object' && !Array.isArray(v);
+  }
+
   return {
+    hat, istObjekt, BESCHRIFTUNG_STUFEN,
     RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
     eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
     kennzeichenSchluessel, zerlegeKennzeichen, beschriftungsstufen,

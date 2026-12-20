@@ -50,14 +50,16 @@
   /**
    * Die Einträge des Menüs „Datei“ für eine Lösung (siehe Menue.baue): Öffnen und Speichern (`mitExport`), Kopieren in und
    * Laden aus der Zwischenablage (`mitZwischenablage`). `lesen` und `sim` sperren, was die Lösung ändert; Wo Speichern nie
-   * gehen kann, ist `speichernMoeglich` falsch. `oeffnen`, `speichern`, `kopieren` und `laden` sind die Aktionen.
+   * gehen kann, ist `speichernMoeglich` falsch. `oeffnen`, `speichern`, `kopieren` und `laden` sind die Aktionen,
+   * `titel` { oeffnen, speichern } die Tooltips der beiden ersten Einträge: Welche Dateien der Editor liest und schreibt,
+   * weiß nur er.
    */
   function dateiEintraegeLoesung(o) {
     const eintraege = [];
     if (o.mitExport) {
       if (!o.lesen) {
         eintraege.push({
-          text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Lädt eine gespeicherte Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung',
+          text: 'Öffnen …', kuerzel: 'Strg+O', titel: o.titel.oeffnen,
           aus: !!o.sim, grund: 'Während der Simulation lässt sich nichts öffnen.', tu: o.oeffnen,
         });
       }
@@ -65,7 +67,7 @@
       // ausgegrauter Punkt mit Begründung verwirrt Schüler mehr, als er hilft.
       if (o.speichernMoeglich) {
         eintraege.push({
-          text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',
+          text: 'Speichern', kuerzel: 'Strg+S', titel: o.titel.speichern,
           tu: o.speichern,
         });
       }
@@ -85,14 +87,33 @@
 
   /**
    * Der Oberflächenteil der Ablage für einen Editor: `wurzel` ist seine Wurzel, `dialoge` sein `EditorTeile.Dialog`.
-   * In einem abgeschotteten Rahmen (Moodle) sperrt Chrome navigator.clipboard; dort ist der Rückweg über das markierte
-   * Textfeld und zuletzt das Fenster der Normalfall und darf deshalb keine Fehlermeldung zeigen.
+   * `aufraeumer` ist die Liste des Editors, die sein `beende` abarbeitet: Jeder Hörer am Dokument und jede wartende Frist
+   * trägt sich dort ein. In einem abgeschotteten Rahmen (Moodle) sperrt Chrome navigator.clipboard; dort ist der Rückweg
+   * über das markierte Textfeld und zuletzt das Fenster der Normalfall und darf deshalb keine Fehlermeldung zeigen.
    */
   class AblageOberflaeche {
-    constructor(wurzel, dialoge) {
+    constructor(wurzel, dialoge, aufraeumer) {
       this.wurzel = wurzel;
       this.dialoge = dialoge;
+      this.aufraeumer = aufraeumer;
       this.speichernSeit = 0;
+    }
+
+    /**
+     * Führt `f` nach `ms` Millisekunden aus. Baut der Editor vorher ab, entfällt die Frist; mit `beimAbbau` läuft `f` dann
+     * sofort (so gibt der Download seine Adresse frei).
+     */
+    _frist(f, ms, beimAbbau) {
+      const aufraeumen = () => {
+        global.clearTimeout(kennung);
+        if (beimAbbau) f();
+      };
+      const kennung = global.setTimeout(() => {
+        const i = this.aufraeumer.indexOf(aufraeumen);
+        if (i >= 0) this.aufraeumer.splice(i, 1);
+        f();
+      }, ms);
+      this.aufraeumer.push(aufraeumen);
     }
 
     /** Lädt `text` als Datei `name` herunter (Blob und Verweis mit download; geht auch bei file://). */
@@ -100,10 +121,10 @@
       const blob = new global.Blob([text], { type: mime || 'application/json' });
       const adresse = global.URL.createObjectURL(blob);
       const verweis = h('a', { href: adresse, download: name, hidden: true });
-      document.body.append(verweis);
+      this.wurzel.append(verweis);
       verweis.click();
       verweis.remove();
-      global.setTimeout(() => global.URL.revokeObjectURL(adresse), 4000);
+      this._frist(() => global.URL.revokeObjectURL(adresse), 4000, true);
     }
 
     /** Merkt, dass gerade ein Herunterladen begonnen hat; nur dann gilt ein gemeldeter Verstoß als dessen Folge. */
@@ -114,8 +135,7 @@
     // Meldet der Browser kurz nach dem Herunterladen einen solchen Verstoß, ruft `beiVerstoss(ereignis)` der Editor auf, der
     // dann einen Fehler statt „wird heruntergeladen“ zeigt. Ohne gemeldeten Verstoß ändert sich nichts. Der Browser meldet den
     // Verstoß an jeden Hörer der Seite; nur die Instanz, die gerade ein Herunterladen begonnen hat (`speichernSeit`), reagiert.
-    // `aufraeumer` (Liste von Funktionen, darf fehlen) bekommt die Funktion, die den Hörer abnimmt.
-    beobachteVerstoss(beiVerstoss, aufraeumer) {
+    beobachteVerstoss(beiVerstoss) {
       const nachVerstoss = (ereignis) => {
         if (!this.wurzel.isConnected) { document.removeEventListener('securitypolicyviolation', nachVerstoss); return; }
         if (!this.speichernSeit || Date.now() - this.speichernSeit > 5000) return;
@@ -124,7 +144,7 @@
         beiVerstoss(ereignis);
       };
       document.addEventListener('securitypolicyviolation', nachVerstoss);
-      if (aufraeumer) aufraeumer.push(() => document.removeEventListener('securitypolicyviolation', nachVerstoss));
+      this.aufraeumer.push(() => document.removeEventListener('securitypolicyviolation', nachVerstoss));
     }
 
     /** Öffnet die Dateiauswahl `dateiWahl` (ein verstecktes Eingabefeld); geht das nicht, ruft sie `beiFehler()`. */
@@ -157,7 +177,7 @@
       feld.value = text;
       feld.addEventListener('focus', () => feld.select());
       // Erst nach dem Kopieren schließen: sonst verschwindet die Markierung, bevor der Browser sie liest.
-      feld.addEventListener('copy', () => global.setTimeout(() => { dialoge.schliesse(); beiKopiert(); }, 0));
+      feld.addEventListener('copy', () => this._frist(() => { dialoge.schliesse(); beiKopiert(); }, 0, false));
       const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Schließen' });
       zu.addEventListener('click', () => dialoge.schliesse());
       dialoge.oeffne(titel, h('div', { class: 'le-dialog-inhalt' },
@@ -190,7 +210,7 @@
         if (r.ok) dialoge.schliesse(); else meldungZeile.textContent = r.meldung;
       };
       // Eingefügt wird gleich geladen: Es ist der einzige Schritt, den die Person hier noch tun muss.
-      feld.addEventListener('paste', () => global.setTimeout(laden, 0));
+      feld.addEventListener('paste', () => this._frist(laden, 0, false));
       const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Laden' });
       ok.addEventListener('click', laden);
       const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });

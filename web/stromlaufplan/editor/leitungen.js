@@ -6,7 +6,9 @@
  * ist mit einer Linie verbunden, auf der er liegt; Punkte sind die Anschlüsse und die zwei Enden jeder Leitung.
  *
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanLeitungen). Braucht PlanBibliothek
- * (kern/plan-bibliothek.js) für das Raster; jede Lage eines Bauteils kommt von dort, nicht aus dieser Datei.
+ * (kern/plan-bibliothek.js) für das Raster; jede Lage eines Bauteils kommt von dort, nicht aus dieser Datei. Die
+ * Geometrie der Strecken (Punkt auf Strecke, Überlappung) kommt aus PlanSim, die Verbindungsregel also aus einer Quelle,
+ * `klemme` aus EditorTeile (gemeinsam/editor/grund.js).
  *
  * Datenformen
  *   Punkt          [x, y] in Pixeln. Eingaben werden auf das Raster gerundet, alle Ergebnisse liegen auf dem Raster.
@@ -77,16 +79,24 @@
  *   normalisiere(punkte)   rundet auf das Raster, entfernt doppelte Punkte und Punkte mitten auf einer Geraden
  *                  (auch eine Spitze, die zurückläuft)
  *   liegtAuf(punkt, linie)   ob der Punkt auf der Linie liegt
+ *   aufRaster(wert)   rundet auf das Raster; `kopie(punkt)` kopiert einen Punkt, `gleich(a, b)` vergleicht zwei Punkte
  */
 (function (wurzel, fabrik) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrik(require('../kern/plan-bibliothek.js'));
-  else wurzel.PlanLeitungen = fabrik(wurzel.PlanBibliothek);
-})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek) {
+  if (typeof module === 'object' && module.exports) {
+    require('../../gemeinsam/editor/grund.js');
+    module.exports = fabrik(require('../kern/plan-bibliothek.js'), require('../kern/plan-sim.js'), globalThis.EditorTeile);
+  } else {
+    wurzel.PlanLeitungen = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.EditorTeile);
+  }
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, EditorTeile) {
   'use strict';
 
-  if (!PlanBibliothek) throw new Error('PlanLeitungen: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
+  if (!PlanBibliothek || !PlanSim || !EditorTeile || !EditorTeile.klemme) {
+    throw new Error('PlanLeitungen: PlanBibliothek, PlanSim (kern/) und EditorTeile (gemeinsam/editor/grund.js) müssen vorher geladen sein.');
+  }
 
   const RASTER = PlanBibliothek.RASTER;
+  const { klemme } = EditorTeile;
 
   // ------------------------------------------------------------------
   // Punkte und Linienzüge
@@ -143,13 +153,12 @@
     return aus;
   }
 
+  // Die Geometrie der Strecken steht im Kern (PlanSim): Er bildet daraus die Netze, der Editor muss dieselbe Verbindungsregel
+  // anwenden. Hier nur die Umrechnung der Strecke { a, b } in die Form des Kerns.
+  const imKern = (s) => PlanSim.streckeVon(s.a, s.b);
+
   function liegtAufStrecke(p, s) {
-    return (
-      p[0] >= Math.min(s.a[0], s.b[0]) &&
-      p[0] <= Math.max(s.a[0], s.b[0]) &&
-      p[1] >= Math.min(s.a[1], s.b[1]) &&
-      p[1] <= Math.max(s.a[1], s.b[1])
-    );
+    return PlanSim.punktAufStrecke({ x: p[0], y: p[1] }, imKern(s));
   }
 
   function liegtAuf(punkt, linie) {
@@ -167,19 +176,7 @@
 
   /** Zwei Strecken auf derselben Geraden mit einem gemeinsamen Stück (Berühren in einem Punkt zählt nicht). */
   function ueberlappen(s, t) {
-    if (s.a[1] === s.b[1] && t.a[1] === t.b[1] && s.a[1] === t.a[1]) {
-      return (
-        Math.max(Math.min(s.a[0], s.b[0]), Math.min(t.a[0], t.b[0])) <
-        Math.min(Math.max(s.a[0], s.b[0]), Math.max(t.a[0], t.b[0]))
-      );
-    }
-    if (s.a[0] === s.b[0] && t.a[0] === t.b[0] && s.a[0] === t.a[0]) {
-      return (
-        Math.max(Math.min(s.a[1], s.b[1]), Math.min(t.a[1], t.b[1])) <
-        Math.min(Math.max(s.a[1], s.b[1]), Math.max(t.a[1], t.b[1]))
-      );
-    }
-    return false;
+    return PlanSim.ueberlappen(imKern(s), imKern(t));
   }
 
   /** Ob die Strecke das Innere des Körpers durchquert; sein Rand ist frei. */
@@ -484,18 +481,14 @@
   // ------------------------------------------------------------------
   // Enden auf Linien
   // ------------------------------------------------------------------
-  function begrenze(wert, klein, gross) {
-    return Math.max(klein, Math.min(gross, wert));
-  }
-
   function projiziere(punkt, linie) {
     const p = rasterPunkt(punkt);
     let beste = null;
     let abstand = Infinity;
     strecken(punkteOderLinie(linie)).forEach((s) => {
       const q = [
-        begrenze(p[0], Math.min(s.a[0], s.b[0]), Math.max(s.a[0], s.b[0])),
-        begrenze(p[1], Math.min(s.a[1], s.b[1]), Math.max(s.a[1], s.b[1])),
+        klemme(p[0], Math.min(s.a[0], s.b[0]), Math.max(s.a[0], s.b[0])),
+        klemme(p[1], Math.min(s.a[1], s.b[1]), Math.max(s.a[1], s.b[1])),
       ];
       const d = (q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]);
       if (d < abstand) {
@@ -730,6 +723,6 @@
 
   return {
     verlege, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
-    liegtAuf,
+    liegtAuf, aufRaster, kopie, gleich,
   };
 });
