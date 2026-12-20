@@ -9,7 +9,8 @@ import '../support/plan_pruef_zugriff.dart';
 import '../support/zufall.dart';
 
 /// Je Lösung: verletzte Verhaltensanforderungen und Punkte. Die Punkte sind
-/// die der Verhaltensanforderungen; Formregeln wertet dieser Kern nicht aus.
+/// die aller Zeilen, Verhalten und Formregeln (die Formzeilen prüft
+/// `formregeln_test.dart` im Einzelnen).
 typedef _Fall = ({Set<String>? verletzt, int punkte});
 
 _Fall _f(Set<String>? verletzt, int punkte) =>
@@ -17,37 +18,57 @@ _Fall _f(Set<String>? verletzt, int punkte) =>
 
 final _faelle = <String, Map<String, _Fall>>{
   'selbsthaltung': {
-    'muster': _f({}, 11),
-    'ohne-sicherung': _f({}, 11),
-    // Ein Fehler in der Leuchte kostet nur ihre Anforderung (P1 fehlt).
-    'beschriftung-falsch': _f({'meldung'}, 10),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 8),
+    'muster': _f({}, 22),
+    // Ohne F1 sind Q1 und P1 nicht abgesichert: zwei Verstöße, die 2 Punkte
+    // der Absicherung kosten.
+    'ohne-sicherung': _f({}, 20),
+    // Ein Fehler in der Leuchte kostet nur ihre Anforderung (P1 fehlt) und je
+    // zwei Verstöße gegen Kennzeichen und Anschlüsse.
+    'beschriftung-falsch': _f({'meldung'}, 17),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 19),
+    // Der Motor am Netz erfüllt „Q1 -> M1“ trivial, nicht aber „M1 -> Q1“; dazu
+    // fehlt ihm die Absicherung (ein Verstoß).
+    'motor-am-netz': _f({'motor_nur_mit_schuetz'}, 20),
+    // Ein dauernd erregtes Schütz erfüllt die einseitigen Anforderungen trivial;
+    // „einschalten“ und „selbsthaltung“ zählen nicht ohne „ausschalten“, dazu
+    // kommt „nur_auf_befehl“ und die Absicherung von Q1 und P1.
+    'schuetz-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 10),
     'aus-als-schliesser': _f({
       'einschalten',
       'selbsthaltung',
       'ausschalten',
       'aus_oeffner',
-    }, 2),
+    }, 13),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
   'wendeschuetz': {
-    'muster': _f({}, 14),
-    'ohne-sicherung': _f({}, 14),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 12),
-    'ohne-verriegelung': _f({'richtung', 'kein_kurzschluss'}, 10),
-    'beschriftung-falsch': _f({'richtung', 'kein_kurzschluss'}, 10),
+    'muster': _f({}, 27),
+    'ohne-sicherung': _f({}, 25),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 25),
+    'ohne-verriegelung': _f({'richtung', 'kein_kurzschluss'}, 23),
+    'beschriftung-falsch': _f({'richtung', 'kein_kurzschluss'}, 19),
+    'motor-am-netz': _f({'richtung', 'kein_kurzschluss'}, 22),
+    'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 7),
+    // „laeuft“ (Rechtslauf erreichbar) ist verletzt, also zählt nichts.
+    'schuetz-q2-dauernd-erregt': _f(null, 0),
+    // Ohne den Linkslauf sind Richtung, Verriegelung und Kurzschlussfreiheit
+    // nur leer erfüllt; sie setzen „einschalten_links“ voraus.
+    'ohne-linkslauf': _f({'einschalten_links'}, 18),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
   'stern-dreieck': {
-    'muster': _f({}, 16),
-    'ohne-sicherung': _f({}, 16),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 14),
+    'muster': _f({}, 28),
+    // Ohne F1 sind drei Spulen und K1 nicht abgesichert: vier Verstöße, die die
+    // 2 Punkte der Absicherung kosten.
+    'ohne-sicherung': _f({}, 26),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 26),
+    'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 14),
     // selbsthaltung und umschalten setzen anlauf voraus: erfüllt, aber ohne
     // Punkte.
-    'ohne-verriegelung': _f({'anlauf', 'umschalten', 'kein_kurzschluss'}, 6),
-    'beschriftung-falsch': _f({'anlauf', 'umschalten', 'kein_kurzschluss'}, 6),
+    'ohne-verriegelung': _f({'anlauf', 'umschalten', 'kein_kurzschluss'}, 18),
+    'beschriftung-falsch': _f({'anlauf', 'umschalten', 'kein_kurzschluss'}, 14),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
@@ -78,12 +99,12 @@ void main() {
         });
       }
 
-      test('die Musterlösung bekommt alle Punkte des Verhaltens', () {
+      test('die Musterlösung bekommt alle Punkte', () {
         final bericht = kern.bericht(
           aufgabe,
           beispielLoesung(beispiel, 'muster'),
         );
-        expect(bericht['punkte'], verhaltenspunkte(aufgabe));
+        expect(bericht['punkte'], gesamtpunkte(aufgabe));
         expect(bericht['schwingt'], isFalse);
         expect(zeile(bericht, 'stabil')['erfuellt'], isTrue);
       });
@@ -207,58 +228,106 @@ void main() {
       return plan;
     }
 
+    Map<String, Object?> ohneZeile(Map<String, Object?> aufgabe, String id) {
+      final kopieDavon = kopie(aufgabe);
+      (kopieDavon['anforderungen'] as List).removeWhere(
+        (a) => (a as Map)['id'] == id,
+      );
+      return kopieDavon;
+    }
+
     test('die Leuchte direkt an der Versorgung kostet ihre Anforderung', () {
       final bericht = kern.bericht(
         beispielAufgabe('selbsthaltung'),
         mit('selbsthaltung', [('B16.o', 'B1')]),
       );
       expect(verletzt(bericht), {'meldung'});
-      expect(bericht['punkte'], 10);
+      // meldung (1 Punkt) und die Absicherung: Q1 und P1 hängen jetzt ohne
+      // Schutzorgan an L1, zwei Verstöße bei 2 Punkten.
+      expect(bericht['punkte'], 22 - 1 - 2);
     });
 
-    test('ein dauernd erregtes Schütz verliert die Sicherheit', () {
+    test('ein dauernd erregtes Schütz bekommt höchstens die Hälfte', () {
       // Ein Mensch prüft Aus und findet, dass das Schütz nicht abfällt.
-      for (final (beispiel, spule, punkteHoechstens) in [
-        ('selbsthaltung', 'B14.o', 8),
-        ('wendeschuetz', 'B17.o', 12),
-        ('stern-dreieck', 'B16.o', 6),
+      for (final (beispiel, datei) in [
+        ('selbsthaltung', 'schuetz-dauernd-erregt'),
+        ('wendeschuetz', 'schuetz-q1-dauernd-erregt'),
+        ('stern-dreieck', 'schuetz-q1-dauernd-erregt'),
       ]) {
-        final bericht = kern.bericht(
-          beispielAufgabe(beispiel),
-          mit(beispiel, [(spule, 'B1')]),
+        final aufgabe = beispielAufgabe(beispiel);
+        final bericht = kern.bericht(aufgabe, beispielLoesung(beispiel, datei));
+        expect(
+          verletzt(bericht),
+          containsAll(['ausschalten', 'nur_auf_befehl']),
+          reason: beispiel,
         );
-        expect(verletzt(bericht), contains('ausschalten'), reason: beispiel);
         expect(
           bericht['punkte'] as int,
-          lessThanOrEqualTo(punkteHoechstens),
+          lessThanOrEqualTo(gesamtpunkte(aufgabe) ~/ 2),
           reason: beispiel,
         );
       }
     });
 
+    test('„einschalten“ und „selbsthaltung“ zählen bei ihm nicht', () {
+      // Sie wären trivial erfüllt; sie setzen „ausschalten“ voraus.
+      final bericht = kern.bericht(
+        beispielAufgabe('selbsthaltung'),
+        beispielLoesung('selbsthaltung', 'schuetz-dauernd-erregt'),
+      );
+      expect(zeile(bericht, 'einschalten')['erfuellt'], isTrue);
+      expect(zeile(bericht, 'einschalten')['erreicht'], 0);
+      expect(zeile(bericht, 'selbsthaltung')['erreicht'], 0);
+    });
+
+    test('ohne diese Voraussetzung und Gegenanforderung bekäme es mehr', () {
+      // Die Grenze der Bewertung nach Verhalten: Ein dauernd erregtes Schütz
+      // erfüllt „S1 schaltet Q1 ein“ trivial. Die Aufgabe schließt das mit
+      // „setzt_voraus“ auf die Sicherheit und der Gegenanforderung aus.
+      final aufgabe = ohneZeile(
+        beispielAufgabe('selbsthaltung'),
+        'nur_auf_befehl',
+      );
+      for (final a in (aufgabe['anforderungen'] as List).cast<Map>()) {
+        if (a['id'] == 'einschalten') a['setzt_voraus'] = ['laeuft'];
+      }
+      final plan = beispielLoesung('selbsthaltung', 'schuetz-dauernd-erregt');
+      // Es verliert nur „ausschalten“ (3) und die Absicherung (2).
+      expect(kern.bericht(aufgabe, plan)['punkte'], gesamtpunkte(aufgabe) - 5);
+      expect(
+        kern.bericht(beispielAufgabe('selbsthaltung'), plan)['punkte'],
+        10,
+      );
+    });
+
     test(
       'das zweite Schütz des Wendeschützes dauernd erregt: keine Punkte',
       () {
-        for (final spule in ['B22.o']) {
-          final bericht = kern.bericht(
-            beispielAufgabe('wendeschuetz'),
-            mit('wendeschuetz', [(spule, 'B1')]),
-          );
-          expect(bericht['punkte'], 0);
-        }
+        final bericht = kern.bericht(
+          beispielAufgabe('wendeschuetz'),
+          beispielLoesung('wendeschuetz', 'schuetz-q2-dauernd-erregt'),
+        );
+        expect(bericht['punkte'], 0);
       },
     );
+
+    test('ohne Linkslauf zählen Richtung und Verriegelung nicht', () {
+      final bericht = kern.bericht(
+        beispielAufgabe('wendeschuetz'),
+        beispielLoesung('wendeschuetz', 'ohne-linkslauf'),
+      );
+      for (final id in ['richtung', 'verriegelt', 'kein_kurzschluss']) {
+        expect(zeile(bericht, id)['erfuellt'], isTrue, reason: id);
+        expect(zeile(bericht, id)['erreicht'], 0, reason: id);
+      }
+    });
 
     test(
       'ein Motor direkt am Netz verliert Richtung und Kurzschlussfreiheit',
       () {
         final bericht = kern.bericht(
           beispielAufgabe('wendeschuetz'),
-          mit('wendeschuetz', [
-            ('B9.u1', 'B1'),
-            ('B9.v1', 'B2'),
-            ('B9.w1', 'B3'),
-          ]),
+          beispielLoesung('wendeschuetz', 'motor-am-netz'),
         );
         expect(verletzt(bericht), {'richtung', 'kein_kurzschluss'});
       },
@@ -267,47 +336,26 @@ void main() {
     test(
       'was die Anforderungen nicht sagen, kann der Kern nicht verlangen',
       () {
-        // Die Aufgabe verlangt nirgends, dass der Motor nur mit Q1 läuft;
-        // ein Motor direkt am Netz erfüllt sie daher. Mit der Anforderung
-        // „Der Motor läuft nur mit Q1“ verliert er sie.
-        final plan = mit('selbsthaltung', [
-          ('B8.u1', 'B1'),
-          ('B8.v1', 'B2'),
-          ('B8.w1', 'B3'),
-        ]);
-        final aufgabe = kopie(beispielAufgabe('selbsthaltung'));
-        expect(kern.bericht(aufgabe, plan)['punkte'], 11);
-        (aufgabe['anforderungen'] as List).add({
-          'id': 'nur_mit_schuetz',
-          'art': 'immer',
-          'ausdruck': 'rechts(M1) -> Q1',
-          'punkte': 1,
-          'setzt_voraus': ['laeuft'],
-        });
+        // Ohne die Anforderung „Der Motor läuft nur mit Q1“ erfüllt ein Motor
+        // direkt am Netz die Aufgabe; es bleibt der Verstoß gegen die
+        // Absicherung (1 von 2 Punkten).
+        final aufgabe = ohneZeile(
+          beispielAufgabe('selbsthaltung'),
+          'motor_nur_mit_schuetz',
+        );
+        final plan = beispielLoesung('selbsthaltung', 'motor-am-netz');
         final bericht = kern.bericht(aufgabe, plan);
-        expect(verletzt(bericht), {'nur_mit_schuetz'});
-        pruefeGegenbeispiel(kern, aufgabe, plan, bericht, 'nur_mit_schuetz');
-      },
-    );
-
-    test(
-      'mit setzt_voraus auf die Sicherheit zählt ein Dauerschütz nichts',
-      () {
-        // Die Grenze der Bewertung nach Verhalten: Ein dauernd erregtes Schütz
-        // erfüllt „S1 schaltet Q1 ein“ trivial. Wer das ausschließen will,
-        // lässt die Funktion die Sicherheit voraussetzen.
-        final aufgabe = kopie(beispielAufgabe('selbsthaltung'));
-        final plan = mit('selbsthaltung', [('B14.o', 'B1')]);
-        expect(kern.bericht(aufgabe, plan)['punkte'], 8);
-        for (final a in (aufgabe['anforderungen'] as List).cast<Map>()) {
-          if (a['id'] == 'einschalten') {
-            a['setzt_voraus'] = ['laeuft', 'ausschalten'];
-          }
-        }
-        final bericht = kern.bericht(aufgabe, plan);
-        expect(zeile(bericht, 'einschalten')['erreicht'], 0);
-        expect(zeile(bericht, 'selbsthaltung')['erreicht'], 0);
-        expect(bericht['punkte'], lessThanOrEqualTo(3));
+        expect(verletzt(bericht), isEmpty);
+        expect(bericht['punkte'], gesamtpunkte(aufgabe) - 1);
+        final mit = kern.bericht(beispielAufgabe('selbsthaltung'), plan);
+        expect(verletzt(mit), {'motor_nur_mit_schuetz'});
+        pruefeGegenbeispiel(
+          kern,
+          beispielAufgabe('selbsthaltung'),
+          plan,
+          mit,
+          'motor_nur_mit_schuetz',
+        );
       },
     );
 
@@ -324,7 +372,7 @@ void main() {
       expect(z['erfuellt'], isFalse);
       expect(z['fehlt'], contains('Q1'));
       expect(bericht['hinweise'], contains(startsWith('Q1 fehlt im Plan')));
-      expect(bericht['punkte'], lessThanOrEqualTo(1));
+      expect(bericht['punkte'], lessThanOrEqualTo(5));
     });
   });
 

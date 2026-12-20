@@ -24,6 +24,12 @@
  *   drehe(x, y, dreh)             {x, y}: der Punkt um den Ursprung im Uhrzeigersinn gedreht; wirft bei einer
  *                                 anderen Drehung als 0, 90, 180, 270 (undefined zählt als 0)
  *   paarRichtig(typ, paar, kontext)  ob eine Anschlussbezeichnung der Regel entspricht (Regeln in ANSCHLUSSREGELN)
+ *   polPaare(typ)                 [{ pol, o, u }]: die Anschlussschlüssel je Pol, o der erste, u der zweite
+ *   kennzeichenSchluessel(bmk)    das Kennzeichen, wie es verglichen wird: ohne Leerraum am Rand und ohne führendes „-“
+ *                                 (docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md); '' bei allem, was kein Text ist
+ *   zerlegeKennzeichen(bmk)       { buchstabe, nummer (Text) } für die Form Anlagenziffern, Großbuchstabe, Zahl, sonst null
+ *   beschriftungsstufen(beschriftung)  { kennzeichen, anschluesse, strompfade }: die Stufen aus `aufgabe.beschriftung`;
+ *                                 was fehlt oder unbekannt ist, bekommt die Vorgabe (freitext, freitext, automatisch)
  *   ergaenze(typ, eintrag)        nimmt zur Laufzeit eine weitere Zeile in die Tabelle auf (eine Datei, die ein Bauteil
  *                                 mit Innenleben mitbringt, trägt es so ein); `eintrag` trägt die übrigen Felder des
  *                                 Eintrags, `name` und `gruppe` (eine bekannte) sind Pflicht, ein Feld `typ` wird
@@ -163,6 +169,34 @@
     haupt: ['1-2', '3-4', '5-6', '11-12', '13-14', 'A1-A2'],
     spule: ['A1-A2', '1-2', '13-14', '11-12'],
   };
+
+  /** Die Stufen der Beschriftung je Gruppe: erlaubte Werte und Vorgabe (der erste Wert der Liste ist nicht die Vorgabe). */
+  const BESCHRIFTUNG_STUFEN = {
+    kennzeichen: { erlaubt: ['automatisch', 'auswahlliste', 'freitext'], vorgabe: 'freitext' },
+    anschluesse: { erlaubt: ['automatisch', 'auswahlliste', 'freitext'], vorgabe: 'freitext' },
+    strompfade: { erlaubt: ['automatisch', 'von_hand'], vorgabe: 'automatisch' },
+  };
+
+  function beschriftungsstufen(beschriftung) {
+    const quelle = beschriftung !== null && typeof beschriftung === 'object' ? beschriftung : {};
+    const aus = {};
+    Object.keys(BESCHRIFTUNG_STUFEN).forEach((name) => {
+      const s = BESCHRIFTUNG_STUFEN[name];
+      aus[name] = s.erlaubt.indexOf(quelle[name]) >= 0 ? quelle[name] : s.vorgabe;
+    });
+    return aus;
+  }
+
+  function kennzeichenSchluessel(bmk) {
+    let text = typeof bmk === 'string' ? bmk.trim() : '';
+    if (text.charAt(0) === '-') text = text.slice(1).trim();
+    return text;
+  }
+
+  function zerlegeKennzeichen(bmk) {
+    const m = /^([0-9]*)([A-Z])([0-9]+)$/.exec(kennzeichenSchluessel(bmk));
+    return m ? { buchstabe: m[2], nummer: m[3] } : null;
+  }
 
   function zerlegePaar(paar) {
     if (typeof paar !== 'string') return null;
@@ -390,6 +424,20 @@
     return typen().filter((e) => e.gruppe === gruppe);
   }
 
+  /** Die Pole eines Symbols: je Anschluss `o<n>` der Partner `u<n>` (bei einem Symbol ohne Zahl `o` und `u`). */
+  function polPaare(typ) {
+    const e = eintrag(typ);
+    const aus = [];
+    if (!e) return aus;
+    e.anschluesse.forEach((a) => {
+      const m = /^o([0-9]*)$/.exec(a.key);
+      if (!m) return;
+      const partner = 'u' + m[1];
+      if (e.anschluesse.some((x) => x.key === partner)) aus.push({ pol: aus.length + 1, o: a.key, u: partner });
+    });
+    return aus;
+  }
+
   /** Dreht (x, y) um den Ursprung um dreh Grad im Uhrzeigersinn (y zeigt nach unten). */
   function drehe(x, y, dreh) {
     switch (dreh || 0) {
@@ -418,6 +466,7 @@
 
   return {
     RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
-    eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze,
+    eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
+    kennzeichenSchluessel, zerlegeKennzeichen, beschriftungsstufen,
   };
 });

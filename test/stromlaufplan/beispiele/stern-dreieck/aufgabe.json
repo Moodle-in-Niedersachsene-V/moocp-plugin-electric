@@ -19,7 +19,7 @@
       "ausdruck": "S1 und nicht vorher(Q1) und nicht S0 und nicht F2 -> Q1 und Q2 und stern(M1)",
       "punkte": 3,
       "kategorie": "funktion",
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["laeuft", "ausschalten"],
       "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an."
     },
     {
@@ -75,6 +75,24 @@
       "kategorie": "sicherheit",
       "setzt_voraus": ["laeuft"],
       "text": "Der Aus-Taster S0 ist ein Öffner."
+    },
+    {
+      "id": "motor_nur_mit_netzschuetz",
+      "art": "immer",
+      "ausdruck": "nicht M1 oder Q1",
+      "punkte": 1,
+      "kategorie": "sicherheit",
+      "setzt_voraus": ["laeuft"],
+      "text": "Der Motor läuft nur bei angezogenem Netzschütz Q1."
+    },
+    {
+      "id": "nur_auf_befehl",
+      "art": "immer",
+      "ausdruck": "nicht Q1 oder S1 oder vorher(Q1)",
+      "punkte": 2,
+      "kategorie": "sicherheit",
+      "setzt_voraus": ["laeuft"],
+      "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen."
     },
     {
       "id": "form_absicherung",

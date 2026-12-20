@@ -37,6 +37,8 @@
  *       Kennungen, sortiert. Hängt nicht von der Reihenfolge der Eingabe ab. Wie `lies` und `netze` nimmt die Funktion
  *       jede Schaltung an: Was sich nicht lesen lässt (kein Objekt, unbekannter Typ, Lage keine Zahl, ungültige
  *       Drehung, keine Kennung), zählt nicht mit; sie wirft nie. Ohne lesbare Bauteile ist das Ergebnis leer.
+ *   artName(art) → Text
+ *       Wie die Art eines Betriebsmittels in Sätzen heißt, mit unbestimmtem Artikel („ein Taster“).
  *   uebersetze(aufgabe, schaltung) → anlage
  *       Betriebsmittel (Symbole mit gleichem Kennzeichen, docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md),
  *       Abgleich mit der Aufgabe und Netze je Anschluss; die Form der Anlage steht an der Funktion. Betriebsmittel,
@@ -888,12 +890,7 @@
   }
 
   /** Das Kennzeichen ohne umgebende Leerzeichen und ohne ein führendes „-“ (DIN EN 81346 schreibt es so). */
-  function kennzeichenVon(text) {
-    if (typeof text !== 'string') return '';
-    let k = text.trim();
-    if (k.charAt(0) === '-') k = k.slice(1).trim();
-    return k;
-  }
+  const kennzeichenVon = PlanBibliothek.kennzeichenSchluessel;
 
   function nachId(a, b) {
     return vergleiche(a.id, b.id);
@@ -2081,7 +2078,8 @@
   }
 
   return {
-    lies, netze, zweige, uebersetze, auswerten, diagnosen, einschalten, schritt, ereignisse, anzeige, zustandsSchluessel,
+    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschalten, schritt, ereignisse, anzeige,
+    zustandsSchluessel,
     registriereInneres,
   };
 });

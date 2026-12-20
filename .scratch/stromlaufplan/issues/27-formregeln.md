@@ -1,6 +1,6 @@
 # 27 Formregeln
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 26, 21
 Merkmale: parallel möglich

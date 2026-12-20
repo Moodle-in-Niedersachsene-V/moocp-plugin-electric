@@ -33,9 +33,19 @@ const _gemeinsameLoesungen = {
 
 /// Beispiel mit den Lösungsdateien, die über die gemeinsamen hinaus verlangt sind.
 const _beispiele = {
-  'selbsthaltung': {'aus-als-schliesser'},
-  'wendeschuetz': {'ohne-verriegelung'},
-  'stern-dreieck': {'ohne-verriegelung'},
+  'selbsthaltung': {
+    'aus-als-schliesser',
+    'motor-am-netz',
+    'schuetz-dauernd-erregt',
+  },
+  'wendeschuetz': {
+    'ohne-verriegelung',
+    'ohne-linkslauf',
+    'motor-am-netz',
+    'schuetz-q1-dauernd-erregt',
+    'schuetz-q2-dauernd-erregt',
+  },
+  'stern-dreieck': {'ohne-verriegelung', 'schuetz-q1-dauernd-erregt'},
 };
 
 const _formregeln = {
@@ -201,7 +211,7 @@ void main() {
         expect(erreichbar, 1);
         expect(
           zeilen.where((z) => z['art'] != 'form').length,
-          inInclusiveRange(5, 9),
+          inInclusiveRange(5, 10),
         );
       });
 

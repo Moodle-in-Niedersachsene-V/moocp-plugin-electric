@@ -17,7 +17,7 @@
       "ausdruck": "S1 und nicht S0 und nicht F2 -> Q1",
       "punkte": 2,
       "kategorie": "funktion",
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["laeuft", "ausschalten"],
       "text": "Mit S1 wird das Schütz Q1 eingeschaltet, wenn S0 nicht gedrückt und F2 nicht ausgelöst ist."
     },
     {
@@ -64,6 +64,24 @@
       "kategorie": "sicherheit",
       "setzt_voraus": ["laeuft"],
       "text": "Der Aus-Taster S0 ist ein Öffner, damit ein Drahtbruch die Anlage ausschaltet."
+    },
+    {
+      "id": "motor_nur_mit_schuetz",
+      "art": "immer",
+      "ausdruck": "rechts(M1) -> Q1",
+      "punkte": 1,
+      "kategorie": "sicherheit",
+      "setzt_voraus": ["laeuft"],
+      "text": "Der Motor läuft nur bei angezogenem Q1."
+    },
+    {
+      "id": "nur_auf_befehl",
+      "art": "immer",
+      "ausdruck": "nicht Q1 oder S1 oder vorher(Q1)",
+      "punkte": 2,
+      "kategorie": "sicherheit",
+      "setzt_voraus": ["laeuft"],
+      "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen."
     },
     {
       "id": "form_absicherung",

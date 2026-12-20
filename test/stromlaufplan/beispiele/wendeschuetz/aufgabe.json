@@ -18,7 +18,7 @@
       "ausdruck": "(nicht Q1 oder rechts(M1)) und (nicht Q2 oder links(M1))",
       "punkte": 2,
       "kategorie": "funktion",
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["laeuft", "einschalten_links"],
       "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf."
     },
     {
@@ -27,8 +27,17 @@
       "ausdruck": "S1 und nicht S0 und nicht S2 und nicht Q2 und nicht F2 -> Q1",
       "punkte": 2,
       "kategorie": "funktion",
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["laeuft", "ausschalten"],
       "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht."
+    },
+    {
+      "id": "einschalten_links",
+      "art": "immer",
+      "ausdruck": "S2 und nicht S0 und nicht S1 und nicht Q1 und nicht F2 -> Q2",
+      "punkte": 2,
+      "kategorie": "funktion",
+      "setzt_voraus": ["laeuft", "ausschalten"],
+      "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht."
     },
     {
       "id": "selbsthaltung",
@@ -54,7 +63,7 @@
       "ausdruck": "nicht (Q1 und Q2)",
       "punkte": 3,
       "kategorie": "sicherheit",
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["laeuft", "einschalten_links"],
       "text": "Q1 und Q2 sind nie gleichzeitig angezogen."
     },
     {
@@ -63,7 +72,7 @@
       "ausdruck": "nicht kurzschluss",
       "punkte": 2,
       "kategorie": "sicherheit",
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["laeuft", "einschalten_links"],
       "text": "Beim Umschalten entsteht kein Kurzschluss."
     },
     {
@@ -74,6 +83,15 @@
       "kategorie": "sicherheit",
       "setzt_voraus": ["laeuft"],
       "text": "Der Aus-Taster S0 ist ein Öffner."
+    },
+    {
+      "id": "nur_auf_befehl",
+      "art": "immer",
+      "ausdruck": "(nicht Q1 oder S1 oder vorher(Q1)) und (nicht Q2 oder S2 oder vorher(Q2))",
+      "punkte": 3,
+      "kategorie": "sicherheit",
+      "setzt_voraus": ["laeuft"],
+      "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen."
     },
     {
       "id": "form_absicherung",

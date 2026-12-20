@@ -58,13 +58,6 @@
   if (!Bib) throw new Error('PlanBeschriftung: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
 
   const KENNZEICHEN_BUCHSTABEN = ['B', 'E', 'F', 'K', 'M', 'P', 'Q', 'S'];
-  const STUFEN_STANDARD = { kennzeichen: 'freitext', anschluesse: 'freitext', strompfade: 'automatisch' };
-  const STUFEN_ERLAUBT = {
-    kennzeichen: ['automatisch', 'auswahlliste', 'freitext'],
-    anschluesse: ['automatisch', 'auswahlliste', 'freitext'],
-    strompfade: ['automatisch', 'von_hand'],
-  };
-
   const SCHRIFT_BMK = 12;
   const SCHRIFT_TEXT = 10;
   const SCHRIFT_ANSCHLUSS = 10;
@@ -76,11 +69,7 @@
   }
 
   function stufen(beschriftung, erstellen) {
-    const quelle = beschriftung !== null && typeof beschriftung === 'object' ? beschriftung : {};
-    const aus = {};
-    Object.keys(STUFEN_STANDARD).forEach((name) => {
-      aus[name] = STUFEN_ERLAUBT[name].indexOf(quelle[name]) >= 0 ? quelle[name] : STUFEN_STANDARD[name];
-    });
+    const aus = Bib.beschriftungsstufen(beschriftung);
     if (erstellen) {
       aus.kennzeichen = 'auswahlliste';
       aus.anschluesse = 'auswahlliste';
@@ -91,16 +80,8 @@
   // ------------------------------------------------------------------
   // Kennzeichen
   // ------------------------------------------------------------------
-  function kennzeichenSchluessel(bmk) {
-    let text = typeof bmk === 'string' ? bmk.trim() : '';
-    if (text.charAt(0) === '-') text = text.slice(1).trim();
-    return text;
-  }
-
-  function zerlegeKennzeichen(bmk) {
-    const m = /^([0-9]*)([A-Z])([0-9]+)$/.exec(kennzeichenSchluessel(bmk));
-    return m ? { buchstabe: m[2], nummer: m[3] } : null;
-  }
+  const kennzeichenSchluessel = Bib.kennzeichenSchluessel;
+  const zerlegeKennzeichen = Bib.zerlegeKennzeichen;
 
   function hauptsymbolVon(bauteile, bmk) {
     const schluessel = kennzeichenSchluessel(bmk);
@@ -161,18 +142,7 @@
   // ------------------------------------------------------------------
   // Anschlussbezeichnungen
   // ------------------------------------------------------------------
-  function polPaare(typ) {
-    const e = Bib.eintrag(typ);
-    const aus = [];
-    if (!e) return aus;
-    e.anschluesse.forEach((a) => {
-      const m = /^o([0-9]*)$/.exec(a.key);
-      if (!m) return;
-      const partner = 'u' + m[1];
-      if (e.anschluesse.some((x) => x.key === partner)) aus.push({ pol: aus.length + 1, o: a.key, u: partner });
-    });
-    return aus;
-  }
+  const polPaare = Bib.polPaare;
 
   /** Die Art des Betriebsmittels, zu dem das Bauteil gehört: sein eigener Antrieb, sonst der des Hauptsymbols mit seinem Kennzeichen. */
   function antriebVon(bauteile, b) {

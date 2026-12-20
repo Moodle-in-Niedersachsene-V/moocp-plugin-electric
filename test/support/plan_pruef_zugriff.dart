@@ -66,10 +66,11 @@ Set<String> verletzt(Map<String, Object?> bericht) => {
       z['id'] as String,
 };
 
-/// Die Punkte, die die Verhaltensanforderungen der Aufgabe zusammen geben.
-int verhaltenspunkte(Map<String, Object?> aufgabe) => [
+/// Die Punkte, die alle Anforderungen der Aufgabe zusammen geben, Verhalten und
+/// Formregeln.
+int gesamtpunkte(Map<String, Object?> aufgabe) => [
   for (final a in (aufgabe['anforderungen'] as List).cast<Map>())
-    if (a['art'] != 'form') (a['punkte'] as int?) ?? 0,
+    (a['punkte'] as int?) ?? 0,
 ].fold(0, (s, p) => s + p);
 
 /// Die Beobachtungen eines Laufs: jede Größe der Aufgabe als 0/1, bestimmt nur

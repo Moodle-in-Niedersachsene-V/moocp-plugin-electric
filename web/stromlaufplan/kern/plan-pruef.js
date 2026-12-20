@@ -1,8 +1,9 @@
 /*
- * Prüfkern des Stromlaufplans: bewertet einen Plan nach seinem Verhalten. Die Aufgabe nennt Betriebsmittel und
- * Anforderungen; die Suche (ElektroErkundung) geht über alle Zustände, die der Simulationskern (PlanSim) erreicht, und
- * der Bericht hat die Form des Berichts der Logikaufgabe. Punkte gibt es nur für das, was der Plan tut
- * (docs/adr/0009-punkte-nur-nach-verhalten.md); keine Regel kennt eine Lösung oder eine Aufgabe.
+ * Prüfkern des Stromlaufplans: bewertet einen Plan nach seinem Verhalten und nach den Formregeln. Die Aufgabe nennt
+ * Betriebsmittel und Anforderungen; die Suche (ElektroErkundung) geht über alle Zustände, die der Simulationskern
+ * (PlanSim) erreicht, und der Bericht hat die Form des Berichts der Logikaufgabe. Punkte gibt es für das, was der Plan
+ * tut (docs/adr/0009-punkte-nur-nach-verhalten.md), und für die Formregeln (docs/adr/0013-formregeln-mit-eigenen-punkten.md);
+ * keine Regel kennt eine Lösung oder eine Aufgabe, keine liest die Musterlösung.
  *
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanPruef; dort müssen
  * kern/plan-bibliothek.js, kern/plan-sim.js, gemeinsam/kern/erkundung.js und gemeinsam/kern/ausdruck.js vorher
@@ -16,7 +17,14 @@
  *   pruefeAufgabe(aufgabe) → [Satz]
  *       Was die Bewertung an der Aufgabe nicht lesen kann: Betriebsmittel ohne Kennzeichen oder Art, doppelte oder
  *       unlesbare Kennzeichen, das reservierte Wort `kurzschluss` als Kennzeichen, mehr als 10 Quellen, keine
- *       Anforderungen, Anforderungen, die sich nicht lesen lassen (unbekannter Name, unbekannte Voraussetzung).
+ *       Anforderungen, Anforderungen, die sich nicht lesen lassen (unbekannter Name, unbekannte Voraussetzung), eine
+ *       Formzeile mit unbekannter Regel, mit Punkten für eine Regel, die der Editor selbst erfüllt (Stufe „automatisch“),
+ *       oder als Voraussetzung einer anderen Zeile, und eine Musterlösung, die gegen eine der fünf Formregeln verstößt
+ *       (gleich ob die Aufgabe die Regel bewertet).
+ *   formregeln(aufgabe, schaltung) → { gueltig, fehler, regeln } oder { fehler: 'Satz' }
+ *       Die fünf Formregeln (kennzeichen, anschluesse, strompfade, absicherung, zeitrelais) für einen Plan; je Regel
+ *       { verstoesse: [{ bauteile: [Kennungen], text }], beurteilt }. Die Aufgabe liefert nur die Stufe der
+ *       Strompfadnummern und die geforderten Zeiten. Ein Plan mit Fehlern hat gueltig false und keine Regeln.
  *   quellen(aufgabe) → [{ kennzeichen, art, ort }]
  *       Die Ereignisquellen in der Reihenfolge der Betriebsmittel der Aufgabe. `ort` ist 'bet' (Taster, Schalter,
  *       Not-Halt, Grenztaster, Näherungsschalter: umschalten), 'ausg' (Schutzorgan: auslösen oder zurücksetzen) oder
@@ -52,12 +60,14 @@
  *              nicht_angerechnet, grund, grund_id,        // erfüllt, aber 0 Punkte
  *              start, ablauf, gegenbeispiel,              // nur bei verletzter „immer“-Anforderung
  *              fehlt,                                     // nur wenn die Zeile ein Betriebsmittel nennt, das der Plan nicht hat
- *              verstoesse }] }                            // nur bei Formregeln
+ *              verstoesse }] }                            // nur bei Formregeln: [{ bauteile, text }]
  *   ergebnisse[0] ist die eingebaute Anforderung „stabil“. start ist die Liste der Quellennummern (ab 1) der Schalter
  *   und Sensoren, die beim Einschalten auf Ein stehen, ablauf die Liste von [Quellennummer, Wert]: Wert 1 betätigt,
  *   eingeschaltet, ausgelöst oder abgelaufen, Wert 0 losgelassen, ausgeschaltet oder zurückgesetzt.
- *   Formregeln (art 'form') wertet dieser Kern nicht aus: Ihre Zeilen stehen im Bericht mit erfuellt false und
- *   0 Punkten.
+ *   Formregeln (art 'form'): Die Zeile bringt `max(0, punkte − Anzahl der Verstöße)`, aber nur, wenn die Regel im Plan
+ *   etwas beurteilt hat (ein Plan ohne Bauteile bekommt keine Formpunkte), der Plan nicht schwingt und die Hülle der
+ *   Voraussetzungen erfüllt ist. erfuellt heißt: beurteilt und kein Verstoß. Schienen und freie Texte beurteilt keine
+ *   Regel. Die Regeln lesen den Plan und von der Aufgabe nur die Stufe der Strompfadnummern und die Zeiten.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) {
@@ -322,13 +332,15 @@
         return;
       }
       a.setzt_voraus.forEach((v) => {
-        if (index.has(v)) zeilen[k].voraus.push(index.get(v));
-        else fehler.push(name + ': Die Voraussetzung ' + v + ' gibt es nicht.');
+        if (!index.has(v)) fehler.push(name + ': Die Voraussetzung ' + v + ' gibt es nicht.');
+        else if (zeilen[index.get(v)].art === 'form') {
+          fehler.push(name + ': Die Voraussetzung ' + v + ' ist eine Formregel; Formregeln lassen sich nicht voraussetzen.');
+        } else zeilen[k].voraus.push(index.get(v));
       });
     });
   }
 
-  function liesAnforderungen(aufgabe, raum, fehler) {
+  function liesAnforderungen(aufgabe, raum, umfeld, fehler) {
     const roh = Array.isArray(aufgabe.anforderungen) ? aufgabe.anforderungen : [];
     if (roh.length === 0) {
       fehler.push('Die Aufgabe hat keine Anforderungen.');
@@ -339,6 +351,9 @@
       return [];
     }
     const zeilen = roh.map((a, k) => liesZeile(a, k + 1, raum, fehler));
+    roh.forEach((a, k) => {
+      if (a.art === 'form') pruefeFormzeile(a, zeilenName(a, k + 1), umfeld, fehler);
+    });
     loeseVoraussetzungen(roh, zeilen, fehler);
     return zeilen;
   }
@@ -385,7 +400,8 @@
     pruefeKennzeichen(betriebsmittel, raum, fehler);
     const quellen = quellenAus(betriebsmittel);
     if (quellen.length > MAX_QUELLEN) fehler.push(MELDUNG_ZU_VIELE_QUELLEN);
-    const zeilen = liesAnforderungen(aufgabe, raum, fehler);
+    const umfeld = formUmfeld(aufgabe);
+    const zeilen = liesAnforderungen(aufgabe, raum, umfeld, fehler);
     if (fehler.length > 0) return { fehler: fehler, daten: null };
     const such = baueSuchpruefungen(zeilen);
     return {
@@ -397,13 +413,14 @@
         zeilen: zeilen,
         pruefungen: such.pruefungen,
         stelle: such.stelle,
+        umfeld: umfeld,
         hoechstpunkte: zeilen.reduce((s, z) => s + z.punkte, 0),
       },
     };
   }
 
   function pruefeAufgabe(aufgabe) {
-    return liesAufgabe(aufgabe).fehler;
+    return liesAufgabe(aufgabe).fehler.concat(musterloesungSaetze(aufgabe));
   }
 
   function aufgabeDaten(aufgabe) {
@@ -717,6 +734,479 @@
   }
 
   // ------------------------------------------------------------------
+  // Formregeln
+  // ------------------------------------------------------------------
+  const FORMREGELN = ['kennzeichen', 'anschluesse', 'strompfade', 'absicherung', 'zeitrelais'];
+  const REGELNAMEN = {
+    kennzeichen: 'Betriebsmittelkennzeichen',
+    anschluesse: 'Anschlussbezeichnungen',
+    strompfade: 'Strompfadnummern',
+    absicherung: 'Absicherung',
+    zeitrelais: 'Zeitrelais',
+  };
+  /** Die Stufe der Beschriftung, auf der der Editor eine Regel selbst erfüllt: Punkte dafür wären geschenkt. */
+  const STUFE_DER_REGEL = { kennzeichen: 'kennzeichen', anschluesse: 'anschluesse', strompfade: 'strompfade' };
+  /** Wie weit eine Strompfadnummer seitlich vom Zweig stehen darf und noch zu ihm gehört (Pixel). */
+  const MARKEN_SPIELRAUM = 10;
+  const PHASEN = ['L1', 'L2', 'L3'];
+  const GRUND_NICHTS_ZU_BEURTEILEN = 'Im Plan gibt es nichts, was diese Regel beurteilen könnte.';
+
+  function istFormregel(regel) {
+    return FORMREGELN.indexOf(regel) >= 0;
+  }
+
+  function hatEigenes(objekt, schluessel) {
+    return Object.prototype.hasOwnProperty.call(objekt, schluessel);
+  }
+
+  function nachKennung(a, b) {
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+
+  function grossAnfang(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function verstoss(bauteile, text) {
+    return { bauteile: bauteile, text: text };
+  }
+
+  /** Die Stufen und Zeiten der Aufgabe, die die Formregeln lesen; nie die Musterlösung. */
+  function formUmfeld(aufgabe) {
+    const zeiten = new Map();
+    const roh = Array.isArray(aufgabe.betriebsmittel) ? aufgabe.betriebsmittel : [];
+    roh.forEach((b) => {
+      if (istObjekt(b) && typeof b.zeit === 'number') zeiten.set(PlanBibliothek.kennzeichenSchluessel(b.kennzeichen), b.zeit);
+    });
+    return { stufen: PlanBibliothek.beschriftungsstufen(aufgabe.beschriftung), zeiten: zeiten };
+  }
+
+  function wirdBeurteilt(b) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    return e !== null && e.rolle !== 'quelle' && e.rolle !== 'text';
+  }
+
+  /**
+   * Was die Regeln von einem Plan lesen: die Symbole außer Schienen und Text nach Kennung, je Kennzeichen das erste
+   * Hauptsymbol, die Anlage (Netze) und die Fehler des Plans. Die Anlage ist ohne Aufgabe übersetzt: Die Regeln gelten
+   * für jeden Plan gleich.
+   */
+  function formKontext(umfeld, schaltung) {
+    const gelesen = PlanSim.lies(schaltung);
+    const anlage = PlanSim.uebersetze(null, schaltung);
+    const symbole = gelesen.bauteile.filter(wirdBeurteilt).sort(nachKennung);
+    const haupt = new Map();
+    symbole.forEach((b) => {
+      const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+      if (PlanBibliothek.eintrag(b.typ).antrieb !== null && name !== '' && !haupt.has(name)) haupt.set(name, b);
+    });
+    return { umfeld: umfeld, schaltung: schaltung, gelesen: gelesen, anlage: anlage, symbole: symbole, haupt: haupt, fehler: anlage.fehler };
+  }
+
+  function symbolName(b) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+    return name === '' ? e.name + ' ohne Kennzeichen' : name + ', ' + e.name;
+  }
+
+  /** Das Ergebnis einer Regel: die Verstöße und wie viele Einheiten sie beurteilt hat. */
+  function ergebnisDerRegel(verstoesse, beurteilt) {
+    return { verstoesse: verstoesse, beurteilt: beurteilt };
+  }
+
+  // --- kennzeichen ---
+  function kennzeichenProblem(b, k) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+    if (name === '') return e.name + ' ohne Kennzeichen: Jedes Bauteil braucht ein Betriebsmittelkennzeichen.';
+    const teile = PlanBibliothek.zerlegeKennzeichen(b.bmk);
+    if (teile === null) {
+      return name + ': Ein Kennzeichen besteht aus einem Kennbuchstaben und einer Zählnummer (zum Beispiel K7).';
+    }
+    const haupt = e.antrieb !== null ? b : k.haupt.get(name);
+    if (haupt === undefined) {
+      return name + ', ' + e.name + ': Zu diesem Kennzeichen gibt es kein Betriebsmittel, zu dem der Kontakt gehört.';
+    }
+    const h = PlanBibliothek.eintrag(haupt.typ);
+    if (Array.isArray(h.buchstaben) && h.buchstaben.length > 0 && h.buchstaben.indexOf(teile.buchstabe) < 0) {
+      return name + ': ' + grossAnfang(PlanSim.artName(h.antrieb)) + ' trägt den Kennbuchstaben ' + h.buchstaben.join(' oder ') + '.';
+    }
+    return null;
+  }
+
+  function kennzeichenRegel(k) {
+    const verstoesse = [];
+    k.symbole.forEach((b) => {
+      const text = kennzeichenProblem(b, k);
+      if (text !== null) verstoesse.push(verstoss([b.id], text));
+    });
+    return ergebnisDerRegel(verstoesse, k.symbole.length);
+  }
+
+  // --- anschluesse ---
+  function bezeichnungAn(b, schluessel) {
+    const a = b.anschluesse;
+    return a && typeof a[schluessel] === 'string' ? a[schluessel].trim() : '';
+  }
+
+  function paarAn(b, pol) {
+    const o = bezeichnungAn(b, pol.o);
+    const u = bezeichnungAn(b, pol.u);
+    return o !== '' && u !== '' ? o + '-' + u : '';
+  }
+
+  function gleichePaare(a, b) {
+    return (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
+  }
+
+  /** Die Art des Betriebsmittels eines Symbols: sein eigener Antrieb, sonst der seines Hauptsymbols; null ohne beides. */
+  function antriebDesSymbols(b, k) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    if (e.antrieb !== null) return e.antrieb;
+    const haupt = k.haupt.get(PlanBibliothek.kennzeichenSchluessel(b.bmk));
+    return haupt === undefined ? null : PlanBibliothek.eintrag(haupt.typ).antrieb;
+  }
+
+  function hilfsKontaktText(b, e, paar, antrieb) {
+    const regel = PlanBibliothek.ANSCHLUSSREGELN[e.anschlussregel];
+    const art = e.ruhe === 'oe' ? 'Öffner' : 'Schließer';
+    const anderes = e.ruhe === 'oe' ? 's' : 'oe';
+    const teile = paar.split('-');
+    const endziffern = [teile[0].slice(-1), teile[1].slice(-1)];
+    const eigene = hatEigenes(regel.besonders, antrieb) ? regel.besonders[antrieb][e.ruhe] : regel.funktion[e.ruhe];
+    if (!hatEigenes(regel.besonders, antrieb) && gleichePaare(endziffern, regel.funktion[anderes])) {
+      return paar + ' bezeichnet einen ' + (e.ruhe === 'oe' ? 'Schließer' : 'Öffner') + '; ein ' + art + ' endet auf ' +
+        eigene.join('-') + '.';
+    }
+    const hinweis = hatEigenes(regel.besonders, antrieb)
+      ? ' Ein ' + art + ' dieses Betriebsmittels trägt ' + eigene.join('-') + '.'
+      : ' Ein ' + art + ' endet auf ' + eigene.join('-') + ' und trägt davor eine Ordnungsziffer.';
+    return paar + ' passt nicht zu einem ' + art + '.' + hinweis;
+  }
+
+  function falscheBezeichnung(b, e, paar, pol, antrieb) {
+    const name = symbolName(b);
+    if (e.anschlussregel === 'spule') return name + ': ' + paar + ' passt nicht zu den Anschlüssen einer Spule.';
+    if (e.anschlussregel === 'haupt') return name + ': ' + paar + ' passt nicht zu Pol ' + pol.pol + ' eines Schaltgeräts.';
+    return name + ': ' + hilfsKontaktText(b, e, paar, antrieb);
+  }
+
+  /** Das erste Problem der Bezeichnungen eines Symbols (fehlend oder falsch) als Satz, sonst null. */
+  function bezeichnungsProblem(b, e, k) {
+    const antrieb = antriebDesSymbols(b, k);
+    const pole = PlanBibliothek.polPaare(b.typ);
+    for (let i = 0; i < pole.length; i++) {
+      const paar = paarAn(b, pole[i]);
+      if (paar === '') {
+        return symbolName(b) + ': Es fehlt eine Anschlussbezeichnung' + (pole.length > 1 ? ' an Pol ' + pole[i].pol : '') + '.';
+      }
+      if (!PlanBibliothek.paarRichtig(b.typ, paar, { pol: pole[i].pol, antrieb: antrieb })) {
+        return falscheBezeichnung(b, e, paar, pole[i], antrieb);
+      }
+    }
+    return null;
+  }
+
+  /** Was die Ordnungsziffer eines richtig bezeichneten Hilfskontakts im Betriebsmittel einmalig machen muss. */
+  function ordnungsSchluessel(e, paar, antrieb) {
+    const regel = PlanBibliothek.ANSCHLUSSREGELN[e.anschlussregel];
+    if (hatEigenes(regel.besonders, antrieb)) return 'p' + paar.split('-').sort().join('-');
+    const m = /^([1-9])[0-9]/.exec(paar);
+    return m ? m[1] : 'ohne';
+  }
+
+  function doppelterOrdnungsText(b, ordnung, paar) {
+    const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+    if (ordnung === 'ohne') return symbolName(b) + ': An ' + name + ' darf nur ein Kontakt ohne Ordnungsziffer bezeichnet sein.';
+    if (ordnung.charAt(0) === 'p') return symbolName(b) + ': ' + paar + ' trägt an ' + name + ' schon ein anderer Kontakt.';
+    return symbolName(b) + ': Die Ordnungsziffer ' + ordnung + ' trägt an ' + name + ' schon ein anderer Kontakt.';
+  }
+
+  function istHilfskontakt(e) {
+    return e.anschlussregel === 'hilfs' || e.anschlussregel === 'hilfs_verzoegert';
+  }
+
+  function hatAnschlussregel(e) {
+    return e.anschlussregel !== null && e.anschlussregel !== 'fest';
+  }
+
+  function anschluesseRegel(k) {
+    const verstoesse = [];
+    const vergeben = new Map();
+    let beurteilt = 0;
+    k.symbole.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (!hatAnschlussregel(e)) return;
+      beurteilt++;
+      const text = bezeichnungsProblem(b, e, k);
+      if (text !== null) {
+        verstoesse.push(verstoss([b.id], text));
+        return;
+      }
+      const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+      if (!istHilfskontakt(e) || name === '') return;
+      const paar = paarAn(b, PlanBibliothek.polPaare(b.typ)[0]);
+      const ordnung = ordnungsSchluessel(e, paar, antriebDesSymbols(b, k));
+      if (!vergeben.has(name)) vergeben.set(name, new Set());
+      if (vergeben.get(name).has(ordnung)) verstoesse.push(verstoss([b.id], doppelterOrdnungsText(b, ordnung, paar)));
+      vergeben.get(name).add(ordnung);
+    });
+    return ergebnisDerRegel(verstoesse, beurteilt);
+  }
+
+  // --- strompfade ---
+  /** Die Namen der Betriebsmittel eines Zweigs für einen Satz, höchstens drei. */
+  function zweigName(zweig, k) {
+    const nachId = new Map();
+    k.symbole.forEach((b) => nachId.set(b.id, b));
+    const namen = [];
+    zweig.bauteile.forEach((id) => {
+      const b = nachId.get(id);
+      if (b === undefined) return;
+      const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+      const zeigen = name === '' ? PlanBibliothek.eintrag(b.typ).name : name;
+      if (namen.indexOf(zeigen) < 0) namen.push(zeigen);
+    });
+    return 'Der Zweig mit ' + namen.slice(0, 3).join(', ') + (namen.length > 3 ? ' u. a.' : '');
+  }
+
+  function abstandZumZweig(zweig, x) {
+    if (x < zweig.x1) return zweig.x1 - x;
+    return x > zweig.x2 ? x - zweig.x2 : 0;
+  }
+
+  /** Der Index des Zweigs, zu dem eine Nummer an der Stelle x gehört (der nächste innerhalb des Spielraums), sonst -1. */
+  function zweigDerMarke(zweige, x) {
+    let beste = -1;
+    let abstand = MARKEN_SPIELRAUM + 1;
+    zweige.forEach((z, i) => {
+      const d = abstandZumZweig(z, x);
+      if (d < abstand) {
+        beste = i;
+        abstand = d;
+      }
+    });
+    return beste;
+  }
+
+  function sortiereMarken(strompfade) {
+    return strompfade
+      .filter((m) => typeof m.x === 'number' && typeof m.nr === 'string')
+      .map((m) => ({ x: m.x, nr: m.nr.trim() }))
+      .sort((a, b) => a.x - b.x || (a.nr < b.nr ? -1 : a.nr > b.nr ? 1 : 0));
+  }
+
+  function zahlDerNummer(nr) {
+    return /^[0-9]+$/.test(nr) ? parseInt(nr, 10) : null;
+  }
+
+  /** Die Verstöße je Zweig: ohne Nummer, mit mehreren, die Nummer keine Zahl oder nicht größer als die links davon. */
+  function zweigProbleme(zweige, marken, k) {
+    const verstoesse = [];
+    let links = null;
+    zweige.forEach((z, i) => {
+      const hier = marken[i];
+      const name = zweigName(z, k);
+      if (hier.length === 0) {
+        verstoesse.push(verstoss(z.bauteile, name + ' hat keine Strompfadnummer.'));
+        return;
+      }
+      if (hier.length > 1) {
+        verstoesse.push(verstoss(z.bauteile, name + ' hat mehr als eine Strompfadnummer (' + hier.map((m) => m.nr).join(', ') + ').'));
+      }
+      const zahl = zahlDerNummer(hier[0].nr);
+      if (zahl === null) {
+        verstoesse.push(verstoss(z.bauteile, name + ': Die Strompfadnummer „' + hier[0].nr + '“ ist keine Zahl.'));
+      } else if (links !== null && zahl <= links) {
+        verstoesse.push(verstoss(z.bauteile, name + ': Die Nummer ' + zahl + ' ist nicht größer als die Nummer ' + links + ' des Zweigs links davon.'));
+      }
+      if (zahl !== null) links = zahl;
+    });
+    return verstoesse;
+  }
+
+  function strompfadeRegel(k) {
+    const zweige = PlanSim.zweige(k.schaltung);
+    // Auf der Stufe „automatisch“ vergibt der Editor die Nummern und speichert keine: Es gibt nichts zu beurteilen.
+    if (k.umfeld.stufen.strompfade === 'automatisch') return ergebnisDerRegel([], zweige.length);
+    const marken = zweige.map(() => []);
+    const verstoesse = [];
+    sortiereMarken(k.gelesen.strompfade).forEach((m) => {
+      const i = zweigDerMarke(zweige, m.x);
+      if (i >= 0) marken[i].push(m);
+      else verstoesse.push(verstoss([], 'Die Strompfadnummer „' + m.nr + '“ steht über keinem Zweig.'));
+    });
+    return ergebnisDerRegel(zweigProbleme(zweige, marken, k).concat(verstoesse), zweige.length);
+  }
+
+  // --- absicherung ---
+  /** Wurzeln der Netze, die ein Schaltstück (alle Kontakte geschlossen, Schutzorgane ohne Kurzschlussschutz leitend) verbindet. */
+  function verbundeneNetze(anlage) {
+    const eltern = [];
+    for (let n = 0; n < anlage.netze.anzahl; n++) eltern.push(n);
+    const finde = (x) => {
+      let r = x;
+      while (eltern[r] !== r) r = eltern[r];
+      return r;
+    };
+    const vereine = (a, b) => {
+      eltern[finde(a)] = finde(b);
+    };
+    anlage.bauteile.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      const leitet = e.rolle === 'kontakt' || (e.rolle === 'schutz' && !e.kurzschlussschutz);
+      if (leitet) {
+        PlanBibliothek.polPaare(b.typ).forEach((p) => {
+          if (b.netze[p.o] !== undefined && b.netze[p.u] !== undefined) vereine(b.netze[p.o], b.netze[p.u]);
+        });
+      }
+      if (e.inneres !== null) {
+        e.ausgaenge.forEach((paar) => {
+          const von = paar[0];
+          const nach = paar[1];
+          const a = b.netze[von];
+          const z = b.netze[nach];
+          if (a !== undefined && z !== undefined) vereine(a, z);
+        });
+      }
+    });
+    return finde;
+  }
+
+  /** Je Wurzel die Außenleiter, die in ihrem Verbund an einer Schiene liegen. */
+  function phasenJeVerbund(anlage, finde) {
+    const phasen = new Map();
+    for (let n = 0; n < anlage.netze.anzahl; n++) {
+      anlage.netze.leiter[n].forEach((leiter) => {
+        if (PHASEN.indexOf(leiter) < 0) return;
+        const w = finde(n);
+        if (!phasen.has(w)) phasen.set(w, new Set());
+        phasen.get(w).add(leiter);
+      });
+    }
+    return phasen;
+  }
+
+  function aufzaehlung(namen) {
+    if (namen.length < 2) return namen.join('');
+    return namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
+  }
+
+  function istVerbraucher(b) {
+    const rolle = PlanBibliothek.eintrag(b.typ).rolle;
+    return rolle === 'spule' || rolle === 'verbraucher';
+  }
+
+  function absicherungRegel(k) {
+    const finde = verbundeneNetze(k.anlage);
+    const phasen = phasenJeVerbund(k.anlage, finde);
+    const symbolDe = new Map();
+    k.symbole.forEach((b) => symbolDe.set(b.id, b));
+    const verstoesse = [];
+    let beurteilt = 0;
+    k.anlage.bauteile.filter(istVerbraucher).forEach((b) => {
+      beurteilt++;
+      const erreicht = new Set();
+      Object.keys(b.netze).forEach((schluessel) => {
+        const menge = phasen.get(finde(b.netze[schluessel]));
+        if (menge !== undefined) menge.forEach((p) => erreicht.add(p));
+      });
+      if (erreicht.size === 0) return;
+      const text = symbolName(symbolDe.get(b.id)) + ' ist nicht abgesichert: Von ' + aufzaehlung(Array.from(erreicht).sort()) +
+        ' führt ein Weg ohne Schutzorgan dorthin.';
+      verstoesse.push(verstoss([b.id], text));
+    });
+    return ergebnisDerRegel(verstoesse, beurteilt);
+  }
+
+  // --- zeitrelais ---
+  function verzoegerungsWort(art) {
+    return art === 'anzug' ? 'anzugverzögert' : 'abfallverzögert';
+  }
+
+  function zeitProblem(b, e, k) {
+    const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+    const haupt = k.haupt.get(name);
+    const art = haupt === undefined ? null : PlanBibliothek.eintrag(haupt.typ).antrieb;
+    const istRelais = art === 'zeitrelais_anzug' || art === 'zeitrelais_abfall';
+    if (e.rolle === 'kontakt' && e.verzoegerung !== null && art !== 'zeitrelais_' + e.verzoegerung) {
+      return symbolName(b) + ': Ein ' + verzoegerungsWort(e.verzoegerung) + 'er Kontakt gehört zu einem ' +
+        verzoegerungsWort(e.verzoegerung) + 'en Zeitrelais; dieses Kennzeichen ist keines.';
+    }
+    if (e.rolle === 'kontakt' && e.verzoegerung === null && istRelais) {
+      return symbolName(b) + ': Ein Zeitrelais hat verzögerte Kontakte; ein gewöhnlicher Kontakt passt nicht dazu.';
+    }
+    if (e.rolle === 'spule' && e.verzoegerung !== null && k.umfeld.zeiten.has(name) && b.zeit !== k.umfeld.zeiten.get(name)) {
+      return symbolName(b) + ': Die eingestellte Zeit passt nicht zur Aufgabe.';
+    }
+    return null;
+  }
+
+  function zeitrelaisRegel(k) {
+    const verstoesse = [];
+    let beurteilt = 0;
+    k.symbole.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (e.rolle !== 'kontakt' && e.rolle !== 'spule') return;
+      beurteilt++;
+      const text = zeitProblem(b, e, k);
+      if (text !== null) verstoesse.push(verstoss([b.id], text));
+    });
+    return ergebnisDerRegel(verstoesse, beurteilt);
+  }
+
+  const REGELFUNKTIONEN = {
+    kennzeichen: kennzeichenRegel,
+    anschluesse: anschluesseRegel,
+    strompfade: strompfadeRegel,
+    absicherung: absicherungRegel,
+    zeitrelais: zeitrelaisRegel,
+  };
+
+  /** Die Verstöße und die Zahl der beurteilten Einheiten je Regel für einen gelesenen Plan ohne Fehler. */
+  function bewerteRegeln(regeln, k) {
+    const aus = {};
+    regeln.forEach((regel) => {
+      aus[regel] = REGELFUNKTIONEN[regel](k);
+    });
+    return aus;
+  }
+
+  /**
+   * Die Sätze der Prüfung der Aufgabe zur Musterlösung: Sie muss gegen keine der fünf Regeln verstoßen, gleich ob
+   * die Aufgabe die Regel bewertet. Die Regeln selbst lesen die Musterlösung nie.
+   */
+  function musterloesungSaetze(aufgabe) {
+    if (!istObjekt(aufgabe) || !istObjekt(aufgabe.musterloesung)) return [];
+    const k = formKontext(formUmfeld(aufgabe), aufgabe.musterloesung);
+    if (k.fehler.length > 0) return ['Die Musterlösung ist kein gültiger Plan: ' + k.fehler.join(' ')];
+    const saetze = [];
+    const ergebnis = bewerteRegeln(FORMREGELN, k);
+    FORMREGELN.forEach((regel) => {
+      ergebnis[regel].verstoesse.forEach((v) => {
+        saetze.push('Die Musterlösung verstößt gegen die Regel „' + REGELNAMEN[regel] + '“: ' + v.text);
+      });
+    });
+    return saetze;
+  }
+
+  /** Die Fehler einer Formzeile an der Aufgabe: unbekannte Regel, geschenkte Punkte. */
+  function pruefeFormzeile(a, name, umfeld, fehler) {
+    if (!istFormregel(a.regel)) {
+      if (istText(a.regel)) fehler.push(name + ': Die Regel „' + a.regel + '“ gibt es nicht.');
+      return;
+    }
+    const stufe = STUFE_DER_REGEL[a.regel];
+    const punkte = Number.isInteger(a.punkte) ? a.punkte : 0;
+    if (stufe !== undefined && punkte > 0 && umfeld.stufen[stufe] === 'automatisch') {
+      fehler.push(
+        name + ': Die Regel „' + REGELNAMEN[a.regel] + '“ gibt keine Punkte, solange der Editor sie selbst erfüllt ' +
+          '(Stufe „automatisch“): Die Punkte wären geschenkt.'
+      );
+    }
+  }
+
+  // ------------------------------------------------------------------
   // Punkte und Bericht
   // ------------------------------------------------------------------
   /**
@@ -829,8 +1319,26 @@
     return r;
   }
 
-  function formZeile(daten, k) {
-    return Object.assign(basisZeile(daten.zeilen[k]), { erfuellt: false, erreicht: 0 });
+  /**
+   * Die Zeile einer Formregel: Punkte `max(0, punkte − Verstöße)`, nur wenn die Regel etwas beurteilt hat, der Plan
+   * nicht schwingt und die Hülle der Voraussetzungen erfüllt ist.
+   */
+  function formZeile(daten, k, urteil, formen) {
+    const zeile = daten.zeilen[k];
+    const f = formen[zeile.regel];
+    const r = basisZeile(zeile);
+    r.verstoesse = f.verstoesse;
+    r.erfuellt = f.beurteilt > 0 && f.verstoesse.length === 0;
+    const wert = f.beurteilt > 0 ? Math.max(0, zeile.punkte - f.verstoesse.length) : 0;
+    const huelleErfuellt = huelle(k, daten.zeilen.map((z) => z.voraus)).every((v) => urteil.erfl[v] === 1);
+    r.erreicht = urteil.schwingt === null && huelleErfuellt ? wert : 0;
+    if (f.beurteilt === 0 && zeile.punkte > 0) r.grund = GRUND_NICHTS_ZU_BEURTEILEN;
+    else if (wert > 0 && r.erreicht === 0) {
+      r.nicht_angerechnet = true;
+      if (urteil.schwingt !== null) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
+      else Object.assign(r, grundOhnePunkte(daten, k, urteil.erfl));
+    }
+    return r;
   }
 
   /** Das Urteil über alle Zeilen; schwingt der Plan, ist nichts prüfbar und jede Verhaltenszeile gilt als erfüllt ohne Punkte. */
@@ -864,9 +1372,11 @@
     };
   }
 
-  function berichtAusErgebnis(daten, anlage, m, ergebnis) {
+  function berichtAusErgebnis(daten, anlage, m, ergebnis, formen) {
     const urteil = gesamtUrteil(daten, anlage, ergebnis);
-    const zeilen = daten.zeilen.map((z, k) => (z.art === 'form' ? formZeile(daten, k) : verhaltensZeile(daten, k, urteil, ergebnis, anlage, m)));
+    const zeilen = daten.zeilen.map((z, k) => (
+      z.art === 'form' ? formZeile(daten, k, urteil, formen) : verhaltensZeile(daten, k, urteil, ergebnis, anlage, m)
+    ));
     const ergebnisse = [stabilZeile(anlage, m, urteil.schwingt)].concat(zeilen);
     return {
       gueltig: true,
@@ -899,7 +1409,7 @@
     };
   }
 
-  function laufendeSuche(daten, grenze, anlage, m) {
+  function laufendeSuche(daten, grenze, anlage, m, formen) {
     const s = ElektroErkundung.erkunde(m, daten.pruefungen, grenze);
     const suche = {
       laufe: (bisMs, jetzt) => s.laufe(bisMs, jetzt),
@@ -912,7 +1422,9 @@
         if (!s.fertig) return null;
         if (bericht === null) {
           const ergebnis = s.ergebnis;
-          bericht = ergebnis.status === 'grenze' ? berichtZuGrosse(daten, grenze, ergebnis) : berichtAusErgebnis(daten, anlage, m, ergebnis);
+          bericht = ergebnis.status === 'grenze'
+            ? berichtZuGrosse(daten, grenze, ergebnis)
+            : berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
         }
         return bericht;
       },
@@ -926,7 +1438,28 @@
     const grenze = optionen && Number.isInteger(optionen.grenze) ? optionen.grenze : GRENZE;
     const anlage = PlanSim.uebersetze(aufgabe, schaltung);
     if (anlage.fehler.length > 0) return fertigeSuche(berichtUngueltig(daten, anlage.fehler, 0));
-    return laufendeSuche(daten, grenze, anlage, maschine(daten, anlage));
+    return laufendeSuche(daten, grenze, anlage, maschine(daten, anlage), formenDerAufgabe(daten, schaltung));
+  }
+
+  /** Die Ergebnisse der Regeln, die die Zeilen der Aufgabe nennen, für diesen Plan (ohne Fehler). */
+  function formenDerAufgabe(daten, schaltung) {
+    const regeln = [];
+    daten.zeilen.forEach((z) => {
+      if (z.art === 'form' && regeln.indexOf(z.regel) < 0) regeln.push(z.regel);
+    });
+    return bewerteRegeln(regeln, formKontext(daten.umfeld, schaltung));
+  }
+
+  /**
+   * Die Formregeln für einen Plan: { gueltig, fehler, regeln } mit je Regel { verstoesse: [{ bauteile, text }],
+   * beurteilt }. `beurteilt` zählt die Einheiten, die die Regel gesehen hat; ohne sie gibt eine Formzeile keine Punkte.
+   * Die Stufen und Zeiten liest die Funktion aus der Aufgabe, die Musterlösung nie.
+   */
+  function formregeln(aufgabe, schaltung) {
+    if (!istObjekt(aufgabe)) return { fehler: 'Die Aufgabe ist kein Objekt.' };
+    const k = formKontext(formUmfeld(aufgabe), schaltung);
+    if (k.fehler.length > 0) return { gueltig: false, fehler: k.fehler, regeln: {} };
+    return { gueltig: true, fehler: [], regeln: bewerteRegeln(FORMREGELN, k) };
   }
 
   function bericht(aufgabe, schaltung, optionen) {
@@ -936,5 +1469,8 @@
     return suche.bericht;
   }
 
-  return { GRENZE, MAX_QUELLEN, KURZSCHLUSS, STABIL, pruefeAufgabe, quellen, aufgabeDaten, maschine, starteBewertung, bericht };
+  return {
+    GRENZE, MAX_QUELLEN, KURZSCHLUSS, STABIL, FORMREGELN, pruefeAufgabe, quellen, aufgabeDaten, maschine, starteBewertung, bericht,
+    formregeln,
+  };
 });
