@@ -1,6 +1,6 @@
 # 0013 Formregeln mit eigenen Punkten
 
-Status: Entwurf. Ergänzt [ADR 0009](0009-punkte-nur-nach-verhalten.md) für die Stromlaufplanaufgabe: Neben den Punkten nach Verhalten gibt es Punkte für Formregeln. Alles andere in ADR 0009 gilt weiter, auch für die Stromlaufplanaufgabe.
+Status: gilt. Ergänzt [ADR 0009](0009-punkte-nur-nach-verhalten.md) für die Stromlaufplanaufgabe: Neben den Punkten nach Verhalten gibt es Punkte für Formregeln. Alles andere in ADR 0009 gilt weiter, auch für die Stromlaufplanaufgabe.
 
 Ein Stromlaufplan wird nicht nur danach beurteilt, was er tut. Lehrkräfte bewerten auch, ob jeder Stromkreis abgesichert ist und ob Betriebsmittelkennzeichen, Anschlussbezeichnungen und Strompfadnummern der Norm folgen. Im Verhalten zeigt sich davon nichts: Ein Schütz mit falschen Anschlussbezeichnungen schaltet wie eines mit richtigen. Nach ADR 0009 allein bekäme diese Arbeit nie Punkte.
 

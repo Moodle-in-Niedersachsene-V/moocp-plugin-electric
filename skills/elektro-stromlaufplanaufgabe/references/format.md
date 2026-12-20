@@ -1,0 +1,193 @@
+# Format der Stromlaufplanaufgabe
+
+Jedes Werkzeug `elektro_stromlaufplan_…` nimmt die Stromlaufplanaufgabe als JSON-Objekt im Parameter `aufgabe` und gibt sie als JSON-Text zurück. Gib sie **vollständig** weiter, wie du sie bekommen hast, auch Positionen, Leitungen mit ihren Punkten, Versatz der Beschriftungen (`lage`) und Felder, die du nicht kennst: Der Editor und die Werkzeuge verlieren sonst, was die Lehrkraft gezeichnet hat.
+
+Eine vollständige Aufgabe (die Selbsthaltung mit Meldeleuchte; Leitungen mit `von`/`nach`, wie du sie schreibst):
+
+```json
+{
+  "titel": "Motorsteuerung mit Selbsthaltung",
+  "aufgabentext": "Der Drehstrommotor M1 wird über das Schütz Q1 mit S1 ein- und mit S0 ausgeschaltet; Q1 hält sich selbst. P1 leuchtet, solange Q1 angezogen ist. Das Motorschutzrelais F2 schaltet bei Überlast die Steuerung ab.",
+  "betriebsmittel": [
+    { "kennzeichen": "S0", "art": "taster", "text": "Aus" },
+    { "kennzeichen": "S1", "art": "taster", "text": "Ein" },
+    { "kennzeichen": "F2", "art": "motorschutzrelais", "text": "Motorschutzrelais" },
+    { "kennzeichen": "Q1", "art": "schuetz", "text": "Motorschütz" },
+    { "kennzeichen": "P1", "art": "leuchte", "text": "Betrieb", "anlaufschutz": false },
+    { "kennzeichen": "M1", "art": "motor3", "text": "Motor", "anlaufschutz": false }
+  ],
+  "anforderungen": [
+    { "id": "laeuft", "art": "erreichbar", "ausdruck": "rechts(M1)", "punkte": 0, "kategorie": "funktion", "text": "Der Motor M1 kann laufen." },
+    { "id": "einschalten", "art": "immer", "ausdruck": "S1 und nicht S0 und nicht F2 -> Q1", "punkte": 2, "kategorie": "funktion", "setzt_voraus": ["laeuft", "ausschalten"], "text": "Mit S1 wird Q1 eingeschaltet, wenn S0 nicht gedrückt und F2 nicht ausgelöst ist." },
+    { "id": "selbsthaltung", "art": "immer", "ausdruck": "vorher(Q1) und nicht S0 und nicht F2 -> Q1", "punkte": 3, "kategorie": "funktion", "setzt_voraus": ["einschalten"], "text": "Q1 bleibt eingeschaltet, wenn S1 losgelassen wird." },
+    { "id": "ausschalten", "art": "immer", "ausdruck": "(S0 oder F2) -> nicht Q1", "punkte": 3, "kategorie": "sicherheit", "setzt_voraus": ["laeuft"], "text": "Mit S0 und beim Auslösen von F2 fällt Q1 ab." },
+    { "id": "motor", "art": "immer", "ausdruck": "Q1 -> rechts(M1)", "punkte": 1, "kategorie": "funktion", "setzt_voraus": ["laeuft"], "text": "Bei angezogenem Q1 läuft der Motor rechts." },
+    { "id": "meldung", "art": "immer", "ausdruck": "(nicht Q1 oder P1) und (nicht P1 oder Q1)", "punkte": 1, "kategorie": "funktion", "setzt_voraus": ["laeuft"], "text": "P1 leuchtet genau dann, wenn Q1 angezogen ist." },
+    { "id": "aus_oeffner", "art": "immer", "ausdruck": "oeffner(S0)", "punkte": 1, "kategorie": "sicherheit", "setzt_voraus": ["laeuft"], "text": "Der Aus-Taster S0 ist ein Öffner." },
+    { "id": "motor_nur_mit_schuetz", "art": "immer", "ausdruck": "spannung(M1) -> Q1", "punkte": 2, "kategorie": "sicherheit", "setzt_voraus": ["laeuft"], "text": "Der Motor hat nur bei angezogenem Q1 Spannung." },
+    { "id": "nur_auf_befehl", "art": "immer", "ausdruck": "nicht Q1 oder S1 oder vorher(Q1)", "punkte": 2, "kategorie": "sicherheit", "setzt_voraus": ["laeuft"], "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen." },
+    { "id": "kein_kurzschluss", "art": "immer", "ausdruck": "nicht kurzschluss", "punkte": 1, "kategorie": "sicherheit", "setzt_voraus": ["einschalten"], "text": "Es entsteht kein Kurzschluss." },
+    { "id": "form_absicherung", "art": "form", "regel": "absicherung", "punkte": 2, "setzt_voraus": ["einschalten"], "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert." },
+    { "id": "form_kennzeichen", "art": "form", "regel": "kennzeichen", "punkte": 3, "setzt_voraus": ["einschalten"], "text": "Die Betriebsmittelkennzeichen entsprechen der Norm." },
+    { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["einschalten"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." }
+  ],
+  "beschriftung": { "kennzeichen": "auswahlliste", "anschluesse": "auswahlliste", "strompfade": "automatisch" },
+  "vorgabe_gesperrt": false,
+  "anzeige": { "feedback": true, "musterloesung": false, "export": false, "zwischenablage": true },
+  "ausgangsstellung": {
+    "bauteile": [
+      { "id": "B1", "typ": "schiene", "x": 40, "y": 40, "leiter": "L1", "laenge": 420 },
+      { "id": "B2", "typ": "schiene", "x": 40, "y": 60, "leiter": "L2", "laenge": 100 },
+      { "id": "B3", "typ": "schiene", "x": 40, "y": 80, "leiter": "L3", "laenge": 100 },
+      { "id": "B4", "typ": "schiene", "x": 200, "y": 560, "leiter": "N", "laenge": 260 }
+    ],
+    "leitungen": []
+  },
+  "musterloesung": {
+    "bauteile": [
+      { "id": "B1", "typ": "schiene", "x": 40, "y": 40, "leiter": "L1", "laenge": 420 },
+      { "id": "B2", "typ": "schiene", "x": 40, "y": 60, "leiter": "L2", "laenge": 100 },
+      { "id": "B3", "typ": "schiene", "x": 40, "y": 80, "leiter": "L3", "laenge": 100 },
+      { "id": "B4", "typ": "schiene", "x": 200, "y": 560, "leiter": "N", "laenge": 260 },
+      { "id": "B5", "typ": "motorschutzschalter", "x": 60, "y": 120, "bmk": "Q2", "anschluesse": { "o1": "1", "u1": "2", "o2": "3", "u2": "4", "o3": "5", "u3": "6" } },
+      { "id": "B6", "typ": "hauptkontakt3", "x": 60, "y": 200, "bmk": "Q1", "anschluesse": { "o1": "1", "u1": "2", "o2": "3", "u2": "4", "o3": "5", "u3": "6" } },
+      { "id": "B7", "typ": "motorschutzrelais", "x": 60, "y": 280, "bmk": "F2", "anschluesse": { "o1": "1", "u1": "2", "o2": "3", "u2": "4", "o3": "5", "u3": "6" } },
+      { "id": "B8", "typ": "motor3", "x": 60, "y": 360, "bmk": "M1", "text": "Motor" },
+      { "id": "B9", "typ": "ls1", "x": 220, "y": 120, "bmk": "F1", "text": "Steuersicherung", "anschluesse": { "o1": "1", "u1": "2" } },
+      { "id": "B10", "typ": "oeffner", "x": 300, "y": 200, "bmk": "F2", "anschluesse": { "o": "95", "u": "96" } },
+      { "id": "B11", "typ": "taster_oe", "x": 300, "y": 280, "bmk": "S0", "text": "Aus", "anschluesse": { "o": "11", "u": "12" } },
+      { "id": "B12", "typ": "taster_s", "x": 300, "y": 360, "bmk": "S1", "text": "Ein", "anschluesse": { "o": "13", "u": "14" } },
+      { "id": "B13", "typ": "schliesser", "x": 360, "y": 360, "bmk": "Q1", "anschluesse": { "o": "13", "u": "14" } },
+      { "id": "B14", "typ": "spule", "x": 300, "y": 440, "bmk": "Q1", "text": "Motorschütz", "anschluesse": { "o": "A1", "u": "A2" } },
+      { "id": "B15", "typ": "schliesser", "x": 420, "y": 360, "bmk": "Q1", "anschluesse": { "o": "23", "u": "24" } },
+      { "id": "B16", "typ": "leuchte", "x": 420, "y": 440, "bmk": "P1", "text": "Betrieb" }
+    ],
+    "leitungen": [
+      { "id": "W1", "von": "B1", "nach": "B5.o1" },
+      { "id": "W2", "von": "B2", "nach": "B5.o2" },
+      { "id": "W3", "von": "B3", "nach": "B5.o3" },
+      { "id": "W4", "von": "B5.u1", "nach": "B6.o1" },
+      { "id": "W5", "von": "B5.u2", "nach": "B6.o2" },
+      { "id": "W6", "von": "B5.u3", "nach": "B6.o3" },
+      { "id": "W7", "von": "B6.u1", "nach": "B7.o1" },
+      { "id": "W8", "von": "B6.u2", "nach": "B7.o2" },
+      { "id": "W9", "von": "B6.u3", "nach": "B7.o3" },
+      { "id": "W10", "von": "B7.u1", "nach": "B8.u1" },
+      { "id": "W11", "von": "B7.u2", "nach": "B8.v1" },
+      { "id": "W12", "von": "B7.u3", "nach": "B8.w1" },
+      { "id": "W13", "von": "B1", "nach": "B9.o1" },
+      { "id": "W14", "von": "B9.u1", "nach": "B10.o" },
+      { "id": "W15", "von": "B9.u1", "nach": "B15.o" },
+      { "id": "W16", "von": "B10.u", "nach": "B11.o" },
+      { "id": "W17", "von": "B11.u", "nach": "B12.o" },
+      { "id": "W18", "von": "B11.u", "nach": "B13.o" },
+      { "id": "W19", "von": "B12.u", "nach": "B14.o" },
+      { "id": "W20", "von": "B13.u", "nach": "B14.o" },
+      { "id": "W21", "von": "B14.u", "nach": "B4" },
+      { "id": "W22", "von": "B15.u", "nach": "B16.o" },
+      { "id": "W23", "von": "B16.u", "nach": "B4" }
+    ]
+  },
+  "gegenproben": []
+}
+```
+
+## Felder der Aufgabe
+
+- `titel`, `aufgabentext`: Der `aufgabentext` steht kurz im Editor (ein bis drei Sätze: was die Anlage tun soll). Die ausführliche Aufgabe, etwa ein Technologieschema als Bild, gehört in den Moodle-Text über dem Editor.
+- `betriebsmittel`: jedes Betriebsmittel, das eine Anforderung nennt, mit `kennzeichen`, `art` und optional `text` (kurze Bedeutung für Lernende, etwa „Aus“, „Rechtslauf“), `zeit` (Sollzeit eines Zeitrelais in Sekunden) und `anlaufschutz` (nur `false`, siehe `anforderungen.md`). Die Liste legt fest, was die Bewertung betätigt und beobachtet; ein Plan wird nach ihr bewertet, nicht nach der Musterlösung. Jedes Kennzeichen kommt einmal vor und lässt sich in Ausdrücken schreiben (ein Buchstabe mit Ziffern, davor darf eine Anlagenziffer stehen: `Q1`, `1Q1`); `kurzschluss` ist reserviert. Der Editor legt keine Betriebsmittel an: Du trägst sie ein, die Lehrkraft ändert dort nur ihre Texte.
+- `anforderungen`: siehe `anforderungen.md`. Je Zeile `id`, `art` (`immer`, `erreichbar` oder `form`), bei Verhalten `ausdruck`, bei Form `regel`, `punkte`, optional `kategorie` (`funktion` oder `sicherheit`, nur zur Gruppierung der Rückmeldung), `setzt_voraus` und `text`.
+- `beschriftung`: wie Lernende beschriften. `kennzeichen` und `anschluesse` je `automatisch` (der Editor schlägt vor), `auswahlliste` (Liste mit richtigen und falschen Einträgen, beim Öffner etwa 13-14 neben 11-12) oder `freitext`; `strompfade` `automatisch` (der Editor nummeriert, nichts wird gespeichert) oder `von_hand`. Ohne Angabe gilt `freitext`, `freitext`, `automatisch`; unbekannte Werte zählen wie die fehlende Angabe.
+- `vorgabe_gesperrt` (`true` oder `false`, ohne Angabe `false`): Lernende können Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften, aber neue Leitungen daran anschließen. Im Editor heißt das Häkchen „Vorgabe sperren“. Die Bewertung liest es nie.
+- `anzeige`: `feedback` („Lösung prüfen“), `musterloesung`, `export` (Speichern und Öffnen als Datei), `zwischenablage`, jeder `true` oder `false`. Fehlt einer der ersten drei, meldet `elektro_stromlaufplan_pruefen` ihn; trag alle vier ein. Dazu der freiwillige Schalter `vollbild` (nur im Element wirksam; setz ihn nie von dir aus).
+- `ausgangsstellung`: die Vorgabe, mit der Lernende beginnen, meist nur die Schienen, auch leer (`{ "bauteile": [], "leitungen": [] }`) oder mit einem vorbereiteten Hauptstromkreis. Sie darf keine Punkte bringen.
+- `musterloesung`: ein richtiger Plan; er muss die volle Punktzahl erreichen und darf gegen keine der fünf Formregeln verstoßen, auch gegen keine, die die Aufgabe nicht bewertet.
+- `gegenproben`: je `name`, `schaltung` (ein Plan) und optional `punkte` (die Soll-Punkte der Lehrkraft); siehe `anforderungen.md`. Der Editor bearbeitet sie nicht.
+
+### Arten der Betriebsmittel
+
+| `art` | Hauptsymbol im Plan (`typ`) | Kennbuchstabe | Der Name im Ausdruck heißt |
+|---|---|---|---|
+| `taster` | `taster_s`, `taster_oe` | S | betätigt (gedrückt) |
+| `schalter` | `schalter_s`, `schalter_oe` | S | betätigt (eingeschaltet, rastet) |
+| `not_halt` | `nothalt_s`, `nothalt_oe` | S | betätigt (gedrückt, rastet) |
+| `grenztaster` | `grenztaster_s`, `grenztaster_oe` | B | betätigt |
+| `naeherungsschalter` | `naeherung_s`, `naeherung_oe` | B | betätigt |
+| `sicherung` | `sicherung1`, `sicherung3` | F | ausgelöst |
+| `leitungsschutzschalter` | `ls1`, `ls3` | F | ausgelöst |
+| `motorschutzschalter` | `motorschutzschalter` | Q oder F | ausgelöst |
+| `motorschutzrelais` | `motorschutzrelais` | F | ausgelöst |
+| `schuetz` | `spule` | Q, als Hilfsschütz K | angezogen |
+| `zeitrelais_anzug` | `spule_anzug` | K | angezogen (Kontakte umgeschaltet) |
+| `zeitrelais_abfall` | `spule_abfall` | K | angezogen |
+| `leuchte` | `leuchte` | P (Meldeleuchte), E (Beleuchtung) | leuchtet |
+| `motor3` | `motor3` | M | läuft |
+| `motor6` | `motor6` | M | läuft |
+
+Ein Betriebsmittel der Aufgabe zählt im Plan nur, wenn dort ein Hauptsymbol mit seinem Kennzeichen steht, dessen Art passt; sonst fehlt es (es wirkt nie, und jede Anforderung, die es nennt, ist verletzt), und der Bericht sagt es („S1 ist in der Aufgabe ein Taster, im Plan ein Schalter“).
+
+## Plan
+
+Ein Plan (`ausgangsstellung`, `musterloesung`, `gegenproben[].schaltung`) ist `{ "bauteile": [ … ], "leitungen": [ … ] }`, bei Strompfadnummern von Hand dazu `"strompfade": [ { "x": 300, "nr": "2" } ]` (Lage über dem Zweig und Nummer als Text; auf der Stufe `automatisch` gibt es das Feld nicht).
+
+### Bauteile
+
+- `id`: Kennung im Plan (Buchstaben, Ziffern, `_`, `-`), eindeutig. Das Kennzeichen ist sie nicht.
+- `typ`: einer aus der Tabelle unten.
+- `x`, `y`: Lage auf dem 10-Pixel-Raster, immer angeben (der Editor ordnet nichts selbst an). Bezugspunkt ist der erste Anschluss des ungedrehten Symbols: bei Symbolen mit `o`/`u` der obere Anschluss, bei mehrpoligen `o1`.
+- `dreh`: 0, 90, 180 oder 270 (Grad im Uhrzeigersinn), ohne Angabe 0. Eine Schiene wird nicht gedreht.
+- `bmk`: das Betriebsmittelkennzeichen. Alle Symbole mit demselben Kennzeichen sind **ein** Betriebsmittel und schalten zusammen: die Spule `Q1` mit den Kontakten `Q1`, die Hauptstrombahnen von `F2` mit dem Öffner `F2` 95-96. Wirklinien zwischen getrennten Symbolen gibt es nicht. Mehrere Hauptsymbole unter einem Kennzeichen sind nur bei Hand- und Sensorbetätigung erlaubt (zwei Kontakte von S1 für eine Tasterverriegelung); zwei Spulen `Q1` oder Spule und Taster unter einem Kennzeichen machen den Plan ungültig. Ein führendes „-“ (`-Q1`) wird überlesen.
+- `text`: freier Text am Bauteil („Steuersicherung“); er wird nie bewertet.
+- `anschluesse`: je Anschlussschlüssel die Anschlussbezeichnung als Text (`{ "o": "13", "u": "14" }`). Die Schlüssel kommen aus der Tabelle, die Bezeichnungen schreibt die Musterlösung nach Norm.
+- `lage`: Versatz verschobener Beschriftungen (`{ "bmk": [-30, 0] }`); vom Editor, nicht von dir.
+- `zeit`: nur an `spule_anzug` und `spule_abfall`, Sekunden größer 0.
+- `leiter` (`L1`, `L2`, `L3`, `N`, `PE`) und `laenge`: nur an `schiene`. Eine Schiene liegt waagerecht von `x` bis `x + laenge` auf der Höhe `y`.
+- `fest`: schreibt der Editor bei gesperrter Vorgabe in den Stand der Lernenden; nie von dir.
+
+| `typ` | Anschlüsse | Bezeichnung nach Norm |
+|---|---|---|
+| `schiene` | keine; eine Leitung nennt sie mit ihrer `id` | – |
+| `sicherung1`, `ls1` | `o1`, `u1` | 1-2 |
+| `sicherung3`, `ls3`, `motorschutzschalter`, `motorschutzrelais`, `hauptkontakt3` | `o1`, `u1`, `o2`, `u2`, `o3`, `u3` (Pole im Abstand 20 nach rechts) | 1-2, 3-4, 5-6 |
+| `schliesser`, `oeffner` (Kontakt eines Schützes, Zeitrelais oder Schutzorgans) | `o`, `u` | Schließer x3-x4, Öffner x1-x2 mit Ordnungsziffer x, je Betriebsmittel eine andere (13-14 und 23-24); am Motorschutzrelais Öffner 95-96, Schließer 97-98 |
+| `schliesser_anzug`, `oeffner_anzug`, `schliesser_abfall`, `oeffner_abfall` | `o`, `u` | Schließer x7-x8, Öffner x5-x6 (17-18, 15-16) |
+| `taster_s`, `taster_oe`, `schalter_s`, `schalter_oe`, `nothalt_s`, `nothalt_oe`, `grenztaster_s`, `grenztaster_oe`, `naeherung_s`, `naeherung_oe` | `o`, `u` | wie Hilfskontakte; ohne Ordnungsziffer (3-4, 1-2) ist bei höchstens einem Symbol des Betriebsmittels auch richtig |
+| `spule`, `spule_anzug`, `spule_abfall` | `o`, `u` | A1-A2 |
+| `leuchte` | `o`, `u` | wird nicht geprüft |
+| `motor3` | `u1`, `v1`, `w1` oben | fest am Symbol (U1 V1 W1) |
+| `motor6` | `u1`, `v1`, `w1` oben, `w2`, `u2`, `v2` 80 tiefer (Reihenfolge am Klemmbrett) | fest am Symbol |
+| `text` | keine | freier Hinweis („Rechtslauf“), wird nie bewertet |
+
+Welcher Anschluss die kleinere Nummer trägt, prüft die Formregel nicht. Symbole mit `o`/`u` sind 40 Pixel hoch.
+
+**Motorschutzrelais und Motorschutzschalter** sind zwei verschiedene Bauteile. Das Motorschutzrelais (`motorschutzrelais`) liegt mit drei Strombahnen im Hauptstromkreis, die immer leiten; es wirkt nur über seine Hilfskontakte im Steuerstromkreis, die du als eigene Symbole `oeffner` (95-96, öffnet beim Auslösen) und `schliesser` (97-98, schließt beim Auslösen) mit seinem Kennzeichen zeichnest. Ohne den Öffner 95-96 im Steuerstromkreis bewirkt sein Auslösen nichts. Es löst bei einem Kurzschluss nicht aus und zählt für die Formregel Absicherung nicht als Schutzorgan. Der Motorschutzschalter (`motorschutzschalter`) trennt selbst im Hauptstromkreis, löst auch bei Kurzschluss aus und braucht keinen Kontakt im Steuerstromkreis; zeichnet jemand einen Hilfskontakt dazu, folgt er den Hauptkontakten (ein Schließer 13-14 ist zu, solange der Schalter eingeschaltet ist). Sicherung und Leitungsschutzschalter verhalten sich ebenso.
+
+### Lage: Spaltenkonvention
+
+Positionen schreibst du nach diesem Raster, dann liegen die Bauteile wie in einem Lehrbuchplan, die Leitungen bleiben kurz, und jeder Zweig wird ein eigener Strompfad:
+
+- **Schienen oben:** L1 bei `y` 40, L2 bei 60, L3 bei 80, alle ab `x` 40; L1 reicht über den Steuerstromkreis. N (und PE) unten, etwa 40 Pixel unter dem untersten Bauteil (im Beispiel `y` 560).
+- **Hauptstromkreis links:** die dreipoligen Symbole in einer Spalte bei `x` 60 (ihre Pole liegen bei 60, 80, 100), untereinander bei `y` 120, 200, 280, 360: je Symbol 40 Pixel, dazwischen 40 Pixel für die Leitung. Der Motor steht unten in derselben Spalte.
+- **Steuerstromkreis rechts daneben:** je Strompfad eine Spalte, mindestens 60 Pixel auseinander (im Beispiel 220, 300, 360, 420), damit die Beschriftungen Platz haben; in jeder Spalte die Zeilen 120, 200, 280 … wie links. Ein paralleler Zweig (der Selbsthaltekontakt neben dem Ein-Taster) bekommt eine eigene Spalte in derselben Zeile; die Spule steht darunter in der Spalte des Zweigs, in den er zurückführt.
+- Strompfade zählt der Kern nur aus den Lagen: Bauteile, deren Anschlüsse waagerecht übereinander liegen, sind ein Zweig, von links nach rechts gezählt. Ein um 90 Grad gedrehtes Bauteil kann zwei Spalten zu einem Zweig verbinden.
+
+### Leitungen
+
+Du schreibst eine Leitung mit ihren Enden: `{ "id": "W14", "von": "B9.u1", "nach": "B10.o" }`. Ein Ende ist `"<Bauteil-Id>.<Anschluss>"`, die `id` einer Schiene (`"B1"`, Anschluss an die Schiene) oder die `id` einer anderen Leitung (Abzweig von ihr). Eine Abzweigung schreibst du als zweite Leitung vom selben Anschluss (W14 und W15 im Beispiel). Der Editor verlegt solche Leitungen beim Laden rechtwinklig und speichert danach nur noch Punkte: `{ "id": "V1", "punkte": [[60, 40], [60, 120]] }`, waagerechte und senkrechte Stücke auf dem Raster. Leitungen mit Punkten, die du gelesen hast, gibst du unverändert weiter. Für Punkte gilt: Ein Punkt verbindet sich mit einer Linie, auf der er liegt (Anschluss, Ende einer Leitung, Schiene); zwei Leitungen, die sich nur kreuzen, sind nicht verbunden.
+
+## Entwurf für den Editor
+
+Der `entwurf` von `elektro_stromlaufplan_editor` und `elektro_stromlaufplan_editor_aendern` hat den Aufbau der Aufgabe: `titel`, `aufgabentext`, `betriebsmittel` (immer, der Editor legt keine an), `anzeige`, `beschriftung` und, wenn du sie schon kennst, `ausgangsstellung` und `musterloesung` mit Positionen; `vorgabe_gesperrt` nur, wenn die Lehrkraft es will. Fehlende Schalter in `anzeige` zeigt der Editor als nicht gesetzte Häkchen. Die Lehrkraft ändert im Kopf des Editors Titel, Aufgabentext, die Texte der Betriebsmittel, die Häkchen unter „Für Lernende freigeben“, die Stufen der Beschriftung und „Vorgabe sperren“; im fertigen Stand gelten ihre Werte, du übernimmst sie. Anforderungen und Gegenproben gehen durch den Editor unverändert hindurch. Der fertige Stand trägt das Merkmal `entwurf` nicht mehr.
+
+## Simulationsmodell
+
+Das Modell bestimmt, was eine Anforderung aussagen kann.
+
+- Ein Verbraucher (Spule, Leuchte) ist erregt, wenn an einem Anschluss genau ein Außenleiter und am anderen genau N liegt. Ströme und Spannungen werden nicht berechnet. Zwei Verbraucher in Reihe ziehen nicht an; zwischen zwei Außenleitern oder mit PE statt N auch nicht.
+- Der Drehstrommotor läuft, wenn seine Klemmen U1 V1 W1 an drei verschiedenen Außenleitern liegen; die Phasenfolge ergibt rechts oder links. Der Motor mit sechs Klemmen kennt Stern und Dreieck; beide Schütze zugleich sind ein Kurzschluss.
+- **Kurzschluss**: zwei verschiedene Leiter (außer N mit PE) in einem Knoten. Ein Schutzorgan mit Kurzschlussschutz im Weg löst aus; löst keines aus, bleibt der Kurzschluss bestehen.
+- Ein **Schritt** ist genau ein Ereignis: ein Taster wird gedrückt oder losgelassen, ein Schalter, Not-Halt oder Sensor umgeschaltet, ein Schutzorgan der Aufgabe ausgelöst oder zurückgesetzt, oder die Zeit eines Zeitrelais läuft ab. Danach schalten alle Spulen aus derselben Stellung gemeinsam, bis nichts mehr schaltet. Zieht dabei ein Schütz an, während ein anderes abfällt, prüft der Kern den Augenblick, in dem beide zu sind, auf Kurzschluss.
+- **Einschalten**: Taster losgelassen, Schutzorgane eingeschaltet, Schalter, Not-Halt und Sensoren in jeder Stellung.
+- **Zeit** ist ein Ereignis wie ein Tastendruck; Sekunden vergleicht die Bewertung nie. Zwei Zeitrelais, die zugleich laufen, laufen in beiden Reihenfolgen ab, auch wenn ihre Zeiten verschieden sind.
+- Die Erkundung durchläuft **jeden erreichbaren Zustand** und meldet je Verletzung einen kürzesten Ablauf. **Schwingt** ein Plan (Flatterschaltung), endet sie dort: 0 Punkte, auch für die Formregeln.
+- **Quellen** der Suche sind Taster, Schalter, Not-Halt, Sensoren, Schutzorgane und Zeitrelais der Aufgabe, dazu Taster, Schalter, Sensoren und Zeitrelais im Plan, die die Aufgabe nicht nennt (fremde), wenn sie etwas schalten können. Fremde Schutzorgane löst die Bewertung nicht von Hand aus, nur ein Kurzschluss. Höchstens 10 Quellen: Eine Aufgabe mit mehr weist die Prüfung ab, ein Plan mit mehr bekommt 0 Punkte mit einem Satz, was zu entfernen ist. Jede Quelle und jeder Haltekreis vervielfacht die Zustände; braucht eine Suche der Aufgabenprüfung mehr als 1000, sagt `elektro_stromlaufplan_pruefen`, die Aufgabe sei zu groß.

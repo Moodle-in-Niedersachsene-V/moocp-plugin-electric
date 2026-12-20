@@ -1,8 +1,8 @@
 # 0017 Ein Kennzeichen, ein Betriebsmittel; Art aus der Aufgabe
 
-Status: Entwurf.
+Status: gilt.
 
-Im Stromlaufplan steht ein Schütz an mehreren Stellen: die Spule im Steuerkreis, die Hauptkontakte im Lastkreis, Hilfskontakte für Selbsthaltung und Verriegelung. Wirklinien zwischen getrennten Symbolen werden nicht gezeichnet; was zusammengehört, sagt allein das Betriebsmittelkennzeichen. Die Anforderungen sprechen von diesen Kennzeichen („Q1 und Q2 sind nie zugleich angezogen“) und müssen sich lesen lassen, bevor jemand einen Plan gezeichnet hat.
+Im Stromlaufplan steht ein Schütz an mehreren Stellen: die Spule im Steuerstromkreis, die Hauptkontakte im Hauptstromkreis, Hilfskontakte für Selbsthaltung und Verriegelung. Wirklinien zwischen getrennten Symbolen werden nicht gezeichnet; was zusammengehört, sagt allein das Betriebsmittelkennzeichen. Die Anforderungen sprechen von diesen Kennzeichen („Q1 und Q2 sind nie zugleich angezogen“) und müssen sich lesen lassen, bevor jemand einen Plan gezeichnet hat.
 
 ## Entscheidung
 
@@ -16,7 +16,7 @@ Im Stromlaufplan steht ein Schütz an mehreren Stellen: die Spule im Steuerkreis
 
 **Die Art kommt aus der Aufgabe.** Die Aufgabe nennt jedes Betriebsmittel, das ihre Anforderungen verwenden, mit Kennzeichen und Art (Taster, Schütz, Zeitrelais, Motor …). Damit liegt der Zustandsraum durch die Aufgabe fest, nicht durch das, was Lernende zeichnen. Ein Betriebsmittel der Aufgabe gilt nur dann als vorhanden, wenn der Plan ein Hauptsymbol mit diesem Kennzeichen hat, dessen Antrieb der Art der Aufgabe entspricht. Sonst gilt es als abwesend: Es wird nie betätigt, seine Kontakte bleiben in Ruhelage, was die Anforderungen an ihm beobachten, ist 0, und der Bericht sagt es („S1 ist in der Aufgabe ein Taster, im Plan ein Schalter.“).
 
-**Fremde Betriebsmittel.** Betriebsmittel im Plan, die die Aufgabe nicht hat, auch solche ohne Kennzeichen, werden mitsimuliert, aber von der Bewertung nie betätigt und zählen bei keiner Anforderung; ein fremdes Schutzorgan kann trotzdem durch einen Kurzschluss auslösen. Das gilt auch für die Musterlösung: Sie enthält in der Regel Sicherungen, von denen keine Anforderung spricht, und die Aufgabe nennt ein Schutzorgan nur, wenn eine Anforderung es braucht. So vergrößern Sicherungen den Zustandsraum der Bewertung nicht.
+**Fremde Betriebsmittel.** Betriebsmittel im Plan, die die Aufgabe nicht hat, auch solche ohne Kennzeichen, werden mitsimuliert und zählen bei keiner Anforderung. Fremde Schutzorgane löst die Bewertung nie von Hand aus; sie lösen nur durch einen Kurzschluss aus. Das gilt auch für die Musterlösung: Sie enthält in der Regel Sicherungen, von denen keine Anforderung spricht, und die Aufgabe nennt ein Schutzorgan nur, wenn eine Anforderung es braucht. So vergrößern Sicherungen den Zustandsraum der Bewertung nicht. Ein fremder Taster, Schalter, Not-Halt, Grenztaster oder Näherungsschalter und ein fremdes Zeitrelais, dessen Kontakt zwei Netze trennt, an denen beiden etwas anderes hängt, betätigt die Bewertung dagegen wie eines der Aufgabe: Sonst wäre ein Plan mit einem Schalter vor dem Motor, den keine Anforderung nennt, von einem richtigen nicht zu unterscheiden. Alle Quellen der Suche zusammen (Betätigungen, Schutzorgane und Zeitrelais der Aufgabe und die fremden des Plans) dürfen höchstens 10 sein; ein Plan mit mehr bekommt 0 Punkte, und der Bericht sagt, was zu entfernen ist.
 
 ## Gründe
 
@@ -30,4 +30,6 @@ Im Stromlaufplan steht ein Schütz an mehreren Stellen: die Spule im Steuerkreis
 - **Zwei Spulen unter einem Kennzeichen als ODER verknüpfen:** erfindet Physik, die es nicht gibt.
 - **Nach der Art der Aufgabe bewerten, gleich welches Symbol im Plan steht:** Ein Schalter, wo ein Taster hingehört, bekäme die Punkte des Tasters; das ist großzügiger als die Lehrkraft.
 - **Die Betriebsmittel aus der Musterlösung ableiten:** zwei Orte für dieselbe Angabe, und die Bewertung müsste die Musterlösung lesen.
+- **Fremde Betätigungen nie betätigen:** Ein zusätzlicher Schalter im Stromkreis bliebe in Ruhelage, und ein Plan, der nur mit ihm in dieser Stellung richtig ist, bekäme volle Punkte. Das ist großzügiger als die Lehrkraft.
+- **Fremde Schutzorgane wie die der Aufgabe auslösen:** Jede Sicherung, die keine Anforderung nennt, verdoppelte den Zustandsraum und brächte Gegenbeispiele, nach denen die Aufgabe nicht fragt.
 - **Unbeschriftete Hauptsymbole in der Simulation abschalten:** Lernende sähen ihren Plan nicht arbeiten, bis alles beschriftet ist, und hielten einen Beschriftungsfehler für einen Schaltungsfehler.

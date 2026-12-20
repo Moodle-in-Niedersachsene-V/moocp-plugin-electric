@@ -2,7 +2,7 @@
 
 ## Grading core: advise, don't bend it
 
-The grading cores (`web/logik/kern/`) stay clean, algorithmic and generic: any task can be thrown at them and gets a sound grade. No special cases, exceptions or heuristics that fix one observed solution or task. The decision and the approaches already rejected are in docs/adr/0009-punkte-nur-nach-verhalten.md; read it before proposing any change to how points are computed.
+The grading cores (`web/logik/kern/` and `web/stromlaufplan/kern/`) stay clean, algorithmic and generic: any task can be thrown at them and gets a sound grade. No special cases, exceptions or heuristics that fix one observed solution or task. The decision and the approaches already rejected are in docs/adr/0009-punkte-nur-nach-verhalten.md, for the form rules of the circuit diagram task in docs/adr/0013-formregeln-mit-eigenen-punkten.md; read them before proposing any change to how points are computed.
 
 When working with the developer on grading results:
 

@@ -8,7 +8,7 @@ Das Plugin ergänzt moocp um Funktionen für den Unterricht in Elektrotechnik un
 
 **Logikaufgaben**: Lernende bauen in einem Editor im Stil von LOGO!Soft Comfort eine Verknüpfungssteuerung, simulieren sie und bekommen Feedback oder eine Bewertung. Geprüft wird das Verhalten der Schaltung, nicht ihr Aufbau: Jede richtige Lösung bekommt die Punkte, und das Plugin findet auch Fehler, die man beim Ausprobieren leicht übersieht, etwa ein gesetzt gebliebenes Flipflop, das einen Antrieb später ohne Befehl anlaufen lässt. Die Lehrkraft beschreibt der KI die Aufgabe; die KI baut mit dem Plugin einen Entwurf, die Lehrkraft ändert ihn im Editor, und die KI bringt die fertige Aufgabe als Testfrage oder als Übung auf eine Kursseite nach Moodle.
 
-**Stromlaufplanaufgaben**: Lernende zeichnen in einem Editor einen Stromlaufplan mit Last- und Steuerkreis, beschriften ihn nach Norm und simulieren ihn. Geprüft wird auch hier das Verhalten des Plans. Die KI baut mit der Lehrkraft Vorgabe und Musterlösung im Editor (Werkzeuge `elektro_stromlaufplan_…`).
+**Stromlaufplanaufgaben**: Lernende zeichnen in einem Editor den Stromlaufplan einer Schützsteuerung mit Haupt- und Steuerstromkreis, beschriften ihn nach DIN EN 81346-2 und simulieren ihn: Schütze ziehen an, der Motor läuft rechts oder links herum, ein Kurzschluss löst das Schutzorgan aus. Bewertet wird, was der Plan in allen Zuständen tut, die er erreichen kann, und seine Form nach fünf Normregeln (Absicherung, Kennzeichen, Anschlussbezeichnungen, Strompfadnummern, Zeitrelais). Wie bei den Logikaufgaben baut die Lehrkraft mit der KI Vorgabe und Musterlösung im Editor, und die KI bringt die fertige Aufgabe als Testfrage oder als Übung auf eine Kursseite nach Moodle, beides mit einer Fassung zum Drucken.
 
 ## Lizenz
 
@@ -28,14 +28,26 @@ Im Erstellmodus baut die Lehrkraft Ausgangsstellung und Musterlösung und legt E
 
 ![Der Erstellmodus des Editors mit Titel, Aufgabentext, Schaltern und der Ausgangsstellung](docs/images/editor-erstellen.png)
 
+Eine Motorsteuerung mit Selbsthaltung in der Simulation, nachdem S1 einmal gedrückt wurde: Q1 hält sich selbst, der Motor läuft, P1 leuchtet (rote Leitungen führen einen Außenleiter, blaue N):
+
+![Der Stromlaufplan-Editor im Simulationsmodus: Selbsthaltung mit angezogenem Schütz, laufendem Motor und leuchtender Meldeleuchte](docs/images/stromlaufplan-simulation.png)
+
+„Lösung prüfen“ zeigt Punkte je Anforderung und je Formregel; hier heißt die Meldeleuchte H1 statt P1:
+
+![Der Stromlaufplan-Editor mit der Rückmeldung rechts: 19 von 24 Punkten, die Leuchte P1 fehlt im Plan](docs/images/stromlaufplan-pruefen.png)
+
+Im Erstellmodus legt die Lehrkraft im Kopf Titel, Aufgabentext, Freigaben und die Stufen der Beschriftung fest und baut Vorgabe und Musterlösung; rechts steht, ob die Musterlösung gegen eine Formregel verstößt:
+
+![Der Erstellmodus des Stromlaufplan-Editors mit dem Kopf der Aufgabe und der Musterlösung](docs/images/stromlaufplan-erstellen.png)
+
 ## Quickstart
 
 Für Lehrkräfte, die moocp schon benutzen (Windows, moocp ab Version 0.15):
 
 1. moocp beenden.
 2. `elektro_setup_<Version>.exe` ausführen. Der Installer braucht keine Administratorrechte und legt das Plugin in den Einstellungsordner von moocp (`%APPDATA%\moocp\plugins\elektro`). Ist moocp nie gestartet worden, bricht er ab; dann moocp einmal starten und beenden. Statt des Installers geht auch „Plugin aus Datei installieren“ in moocp mit dem Archiv `elektro_windows_x64_<Version>.zip` aus demselben Release.
-3. moocp starten. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seinen Skill „elektro-logikaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
-4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser und bleibt mit dir im Gespräch, während du baust; sobald du dort „Fertig – an die KI geben“ gedrückt und ihr im Chat Bescheid gegeben hast, legt sie die Aufgabe in Moodle an.
+3. moocp starten. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seine Skills „elektro-logikaufgabe“ und „elektro-stromlaufplanaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
+4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ oder „Meine Klasse soll den Stromlaufplan einer Wendeschützschaltung zeichnen.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser und bleibt mit dir im Gespräch, während du baust; sobald du dort „Fertig – an die KI geben“ gedrückt und ihr im Chat Bescheid gegeben hast, legt sie die Aufgabe in Moodle an.
 
 Deinstalliert wird unter „Installierte Apps“ („moocp-Plugin Elektro“).
 
@@ -160,38 +172,75 @@ Wirkt etwas seltsam (eine unerwartete Bewertung, eine Schaltung, die sich anders
 
 #### Was das ist
 
-Lernende zeichnen einen Stromlaufplan mit Last- und Steuerkreis: Bauteile aus der Leiste auf die Fläche ziehen, mit Leitungen verbinden, nach Norm beschriften und in der Simulation ausprobieren. Taster hält man mit gedrückter Maustaste, Schalter und Schutzorgane klickt man an. Geprüft wird das Verhalten des Plans in allen Zuständen, die er erreichen kann, dazu die Form nach fünf Normregeln (Absicherung, Kennzeichen, Anschlussbezeichnungen, Strompfadnummern, Zeitrelais); jeder Verstoß kostet einen Punkt. Wie Lernende beschriften, legt die Lehrkraft je Aufgabe fest: Kennzeichen und Anschlüsse automatisch, aus einer Auswahlliste oder als Freitext, Strompfadnummern automatisch oder von Hand.
+Eine Stromlaufplanaufgabe besteht aus einem Aufgabentext, den Betriebsmitteln, von denen die Anforderungen sprechen (je Kennzeichen und Art, etwa „S1 Taster“, „Q1 Schütz“, „M1 Drehstrommotor“), einer Vorgabe, mit der Lernende beginnen (leer oder etwa mit dem fertigen Hauptstromkreis), und einer Musterlösung. Lernende zeichnen im Editor den Plan auf einem Blatt: Schienen (L1, L2, L3, N, PE), Schutzorgane, Kontakte, Taster und Schalter, Sensoren, Spulen und Zeitrelais, Leuchten, Motoren und freien Text. Haupt- und Steuerstromkreis dürfen sich eine Schiene teilen. Alle Symbole mit demselben Kennzeichen gehören zu einem Betriebsmittel und schalten gemeinsam, etwa die Spule Q1 mit ihren Kontakten; Wirklinien zwischen getrennten Symbolen werden nicht gezeichnet.
+
+![Der Stromlaufplan-Editor mit der Musterlösung einer Motorsteuerung mit Selbsthaltung](docs/images/stromlaufplan-editor.png)
+
+Die Bewertung prüft zweierlei:
+
+- **Verhalten:** Anforderungen wie bei der Logikaufgabe („Mit S1 zieht Q1 an“, „Q1 und Q2 sind nie zugleich angezogen“, „Löst F2 aus, fällt Q1 ab“), in allen Zuständen, die der Plan erreichen kann. Die Simulation dahinter kennt Kurzschluss (das Schutzorgan im Kreis löst aus), Verbraucher in Reihe, fehlenden Rückleiter, die Drehrichtung und Stern und Dreieck des Motors. Der Ablauf einer Zeit ist für die Bewertung ein Schritt wie ein Tastendruck: Geprüft wird, was vor und nach ihm gilt, nicht die Sekundenzahl. Starten zwei Zeitrelais im selben Augenblick, wird jede Reihenfolge ihres Ablaufs geprüft, auch wenn ihre Zeiten verschieden sind.
+- **Form:** fünf Normregeln mit eigenen Punkten, jeder Verstoß kostet einen Punkt ([ADR 0013](docs/adr/0013-formregeln-mit-eigenen-punkten.md)): Absicherung (zwischen jedem Verbraucher und jedem Außenleiter liegt ein Schutzorgan), Betriebsmittelkennzeichen nach DIN EN 81346-2, Anschlussbezeichnungen, Strompfadnummern und Zeitrelais (verzögerte Kontakte gehören zu einem Zeitrelais derselben Art; nennt die Aufgabe eine Zeit, muss die Spule sie tragen). Eine Formregel vergleicht nie mit der Musterlösung: Jede normgerechte Beschriftung ist richtig.
+
+Die Anforderungen gliedern sich in der Rückmeldung nach Kategorien: Funktion und Sicherheit, dazu je Formregel eine. Welche Kategorien zählen und wie viele Punkte sie bringen, klärt die KI mit Ihnen. Ebenso, wie Lernende beschriften (je Aufgabe und getrennt nach Gruppe):
+
+| Gruppe | Stufen |
+|---|---|
+| Kennzeichen | automatisch (der Editor beschriftet), Auswahlliste (mit richtigen und falschen Einträgen), Freitext |
+| Anschlüsse | automatisch, Auswahlliste, Freitext |
+| Strompfade | automatisch, von Hand |
+
+Für eine Gruppe, die der Editor automatisch beschriftet, gibt es keine Formpunkte; die Prüfung der Aufgabe weist sie ab. Der Aufbau der Stromlaufplanaufgabe als Datei ist für die Lehrkraft nicht wichtig; er steht in [skills/elektro-stromlaufplanaufgabe/references/format.md](skills/elektro-stromlaufplanaufgabe/references/format.md).
+
+#### Wo man sie einsetzt
+
+Wie die Logikaufgabe: als Frage in einem Test (STACK) mit Bewertung und gespeichertem Stand, oder als Element auf einer Textseite, in einem Textfeld oder in der Beschreibung einer Aktivität Aufgabe, ohne Bewertung und ohne gespeicherten Stand. Die Tabelle und die Grenzen dort (Abschnitt [Wo man sie einsetzt](#wo-man-sie-einsetzt)) gelten ebenso, auch die Anzeige-Schalter (Abschnitt [Was Lernende sehen dürfen](#was-lernende-sehen-dürfen-die-anzeige-schalter)); im Kopf des Editors heißt der Kasten „Für Lernende freigeben:“. Was anders ist:
+
+- **Höchstens 10 Betätigungen, Schutzorgane der Aufgabe und Zeitrelais** zusammen, auch solche, die Lernende zusätzlich zeichnen; mehr lassen sich nicht in vernünftiger Zeit prüfen. Ein Plan mit mehr bekommt 0 Punkte, und die Rückmeldung sagt, was zu entfernen ist. Eine Aufgabe, deren Prüfung zu lange dauert, meldet das Plugin beim Prüfen, mit dem, was zu verkleinern ist.
+- **Die Testfrage ist groß** (rund 0,9 MB XML), weil der ganze Editor darin steckt.
+- **Das Element enthält die vollständige Aufgabe** samt Anforderungen und Gegenproben, damit sie sich an ihrem Einsatzort wieder lesen und ändern lässt. Lernende können sie lesen, auch die Musterlösung bei ausgeschaltetem Schalter; für Übungen ist das hingenommen, für eine Bewertung nimmt die Lehrkraft die Testfrage.
+- **Kein „Nur ein Fehler“ und keine Debug-Informationen:** Die Rückmeldung nennt verletzte Anforderungen mit Gegenbeispiel und Formverstöße am Bauteil, aber keinen Einzelfehler.
 
 #### Mit der KI anlegen und ändern
 
-Die Lehrkraft beschreibt der KI die Aufgabe. Der Editor öffnet sich im Browser, leer oder mit dem Entwurf der KI. Über der Werkzeugleiste stehen Titel, Aufgabentext, die Texte der Betriebsmittel, die Freigaben für Lernende und die Stufen der Beschriftung; darunter baut die Lehrkraft auf drei Seiten:
+Der Ablauf ist derselbe wie bei der Logikaufgabe (Abschnitt [Mit der KI anlegen und ändern](#mit-der-ki-anlegen-und-ändern)): Die KI klärt mit der Lehrkraft Einsatzort, Freigaben, Kategorien und Stufen der Beschriftung, öffnet den Editor (leer oder mit ihrem Entwurf), bleibt im Gespräch, während die Lehrkraft baut, holt nach „Fertig – an die KI geben“ den Stand ab, leitet die Anforderungen mit Punkten ab, prüft die Aufgabe und legt das Schema in Worten vor. Dann erzeugt das Plugin Frage oder Element, und die KI spielt es mit moocp ein.
 
-- **Vorgabe:** womit Lernende beginnen, leer oder mit einem vorbereiteten Hauptstromkreis.
-- **Musterlösung:** der vollständige, richtige Plan. Rechts steht, gegen welche Formregeln er verstößt; ein Klick auf einen Verstoß zeigt die Bauteile. Die Musterlösung darf keinen Formverstoß haben.
+Im Erstellmodus stehen über der Werkzeugleiste Titel, Aufgabentext, die Freigaben für Lernende, die Stufen der Beschriftung („Beschriftung der Lernenden“), das Häkchen „Vorgabe sperren“ und, aufklappbar, die Texte der Betriebsmittel; die Betriebsmittel selbst legt die KI mit der Lehrkraft fest. Darunter baut die Lehrkraft auf drei Seiten:
+
+- **Vorgabe:** womit Lernende beginnen, leer oder mit einem vorbereiteten Teil, etwa dem Hauptstromkreis.
+- **Musterlösung:** der vollständige, richtige Plan. Rechts steht laufend, gegen welche Formregeln er verstößt; ein Klick auf einen Verstoß zeigt die Bauteile. Die Musterlösung darf keinen Formverstoß haben, gleich ob die Aufgabe die Regel bewertet. Hier beschriftet der Editor über Auswahllisten mit vorbelegten Feldern, gleich welche Stufe die Lernenden haben.
 - **Ausprobieren:** ein beliebiger Plan, zum Beispiel ein typischer Fehler von Lernenden. Die Seite gehört nicht zur Aufgabe und geht nicht an die KI.
 
-Das Kästchen „Vorgabe sperren“ im Kopf legt fest, dass Lernende die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften können (neue Leitungen schließen sie daran an); jede abgelehnte Handlung sagt in der Statuszeile, warum. Ein geladener Stand, der die Vorgabe verändert, wird abgelehnt; der gespeicherte Stand einer Frage wird immer gezeigt, auch wenn Sie die Vorgabe danach geändert haben, mit einem Hinweis, was sich unterscheidet. Auf den Seiten des Erstellmodus bleibt alles änderbar. Die Punkte hängen nie von der Sperre ab.
+Hat die KI die Anforderungen ergänzt, zeigt „Lösung prüfen“ auf den Seiten Musterlösung und Ausprobieren die Rückmeldung, die Lernende bekämen; auf der Musterlösung steht dazu, wie viele Punkte sie bekommt (sie soll alle bekommen). Vorher steht neben dem Knopf, warum er noch nicht geht. Der Knopf „Hilfe“ erklärt die Seiten, das Setzen, Verdrahten, Beschriften und Simulieren.
 
-Hat die KI die Anforderungen ergänzt, geben „Lösung prüfen“ auf den Seiten Musterlösung und Ausprobieren die Rückmeldung, die Lernende bekämen: Punkte je Anforderung und je Formregel, bei einer verletzten Anforderung ein Gegenbeispiel. Bekommt die Musterlösung nicht alle Punkte, sagt die Spalte es. Vorher steht neben dem Knopf, warum er noch nicht geht. „Fertig – an die KI geben“ gibt den Entwurf frei; die KI holt ihn ab, sobald die Lehrkraft ihr im Chat Bescheid gibt, leitet Anforderungen ab und prüft die Aufgabe mit dem Plugin (Werkzeuge `elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)). Die Hilfe im Editor erklärt die Seiten, das Setzen, Verdrahten, Beschriften und Simulieren.
+Beim Prüfen bewertet das Plugin neben Musterlösung, Vorgabe und Gegenproben den leeren Plan, die Musterlösung ohne Leitungen und je Schütz, Zeitrelais, Leuchte und Motor der Aufgabe die Musterlösung ohne dessen Hauptsymbol (Teillösungen); die KI sagt, was solche unfertigen Lösungen bekommen.
 
-Eine bestehende Stromlaufplanaufgabe (eine Frage oder ein Element im Arbeitsordner) liest `elektro_stromlaufplan_lesen`; zum Ändern öffnet `elektro_stromlaufplan_editor` mit `datei` sie im Editor. Nach „Fertig“ sagt das Plugin der KI, was sich geändert hat: nur Form, die Schaltung oder die Betriebsmittel. Hat sich die Musterlösung geändert, vergleicht es ihr Verhalten mit der bisherigen und nennt den kürzesten Ablauf, in dem sie sich unterscheiden; Anforderungen, die das neue Verhalten nicht prüfen, legt die KI Ihnen in Worten vor. Sind nur Form oder Lage geändert und die Prüfung in Ordnung, erzeugt die KI die neue Version der Frage oder des Elements ohne weitere Fragen an Sie.
+Zum Ändern liest die KI den Einsatzort mit moocp, und der Editor öffnet sich mit der Aufgabe; das Plugin liest sie selbst aus der Datei. Nach „Fertig“ ordnet das Plugin die Änderung ein (nur Form, Schaltung, Betriebsmittel) und prüft sie. Hat sich die Musterlösung geändert, vergleicht es ihr Verhalten mit der bisherigen und nennt sonst den kürzesten Ablauf, in dem sie sich unterscheiden: Neues Verhalten, das keine Anforderung prüft, legt die KI Ihnen in Worten vor. Sind nur Form oder Lage geändert, verhält sich die Musterlösung gleich und ist die Prüfung in Ordnung, erzeugt die KI nach Ihrem Ja die neue Version der Frage oder des Elements.
 
-#### Als Testfrage in Moodle
+#### Vorgabe sperren
 
-`elektro_stromlaufplan_frage` erzeugt aus der Aufgabe eine STACK-Frage mit Bewertung, wie bei der Logikaufgabe: Die Lernenden zeichnen im Editor in der Frage, die Punkte rechnet ihr Browser aus, Moodle nimmt sie nur ab, wenn die Auswertung zur Schaltung gehört. Die KI braucht dafür eine Vorlage (eine Frage, die `stack_xml` gebaut hat, im Arbeitsordner des Plugins) und legt die Datei dort ab; den Import in Moodle macht sie mit den Werkzeugen von moocp. Im Quelltext der Seite sehen Lernende nur, was die Anzeige-Schalter freigeben; Gegenproben nie. Die Musterlösung steht im allgemeinen Feedback der Frage, das Moodle nach den Überprüfungsoptionen des Tests zeigt. Die Frage ist groß (rund 0,9 MB XML, weil der ganze Editor darin steckt).
-
-#### Als Übung auf einer Seite und auf Papier
-
-`elektro_stromlaufplan_element` erzeugt aus der Aufgabe ein Element für eine Textseite, ein Textfeld oder eine Aufgabe, ohne Bewertung durch Moodle: Lernende zeichnen, simulieren und prüfen im Editor selbst, nichts wird gespeichert. Die KI legt die Dateien in `dateien/` des Ordners ab, den die Lehrkraft nennt, und setzt den Ausschnitt mit den Werkzeugen von moocp in die Seite. Mit `export` und `vollbild` braucht moocp die Codeausnahme, die Antwort des Werkzeugs sagt es. Die Datei trägt die vollständige Aufgabe, damit sie an ihrem Einsatzort gelesen und geändert werden kann. Lernende können sie lesen, auch Musterlösung und Gegenproben; für Übungen ist das hingenommen, für eine Bewertung nimmt die Lehrkraft die Testfrage.
-
-Element und Testfrage tragen eine Papierfassung. Wer die Moodle-Seite oder die Testvorschau mit Strg+P oder dem Druck-Icon druckt, bekommt statt des Editors den Aufgabentext, einen Bogen mit allen Bauteilen, eine Tabelle der Betriebsmittel, die Vorgabe (falls die Aufgabe eine hat) und Karofelder zum Zeichnen. Die Zeichnungen sind schwarz auf weiß und passen auf eine Seite, auch bei breiten Plänen.
+Mit dem Häkchen „Vorgabe sperren“ können Lernende die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen neue Leitungen daran an, und die Beschriftungen lassen sich zur Seite schieben. Es verhält sich wie „Ausgangsstellung sperren“ der Logikaufgabe (Abschnitt [Ausgangsstellung sperren](#ausgangsstellung-sperren)): Jede abgelehnte Handlung sagt in der Statuszeile, warum; ein geladener Stand, der die Vorgabe verändert, wird abgelehnt; der gespeicherte Stand einer Frage wird immer gezeigt, mit einem Hinweis, was sich unterscheidet; im Erstellmodus bleibt alles änderbar, und die Punkte hängen nie von der Sperre ab.
 
 #### Was Lernende tun
 
-- **Bauen:** Bauteile aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; R dreht, Entf löscht, Strg+Z nimmt zurück. Leitungen von Anschluss zu Anschluss ziehen. Doppelklick auf ein Bauteil öffnet Kennzeichen, Text und Anschlussbezeichnungen.
-- **Simulation:** „Simulation starten“ rechts oben; Leitungen mit Spannung sind gefärbt.
-- **Lösung prüfen** (mit `feedback`): Die Rückmeldung rechts nennt die Punkte je Anforderung, fehlende Betriebsmittel einmal oben und, wo eine Anforderung verletzt ist, das Gegenbeispiel Schritt für Schritt. Nach einer Änderung steht oben „Lösung geändert – neu prüfen“.
-- **Musterlösung, Speichern und Öffnen, Zwischenablage** gibt es, wenn die Lehrkraft sie freigibt.
+- **Zeichnen:** Bauteile aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; ein Bauteil rastet auf das Raster und auf die Achse eines Bauteils darüber oder darunter ein. R dreht, Entf löscht, Strg+Z und Strg+Y nehmen zurück und wiederholen, Strg+Mausrad zoomt. Leitungen zieht man von einem Anschluss, einer Schiene oder einer Leitung zum nächsten; der Editor führt sie rechtwinklig und setzt den Verbindungspunkt selbst. Leitungen, die sich nur kreuzen, sind nicht verbunden. Eine Schiene hat, wenn sie gewählt ist, an den Enden Griffe zum Verlängern.
+- **Beschriften:** Doppelklick auf ein Bauteil öffnet Kennzeichen, freien Text und Anschlussbezeichnungen, je nach Stufe als Eingabefeld, Auswahlliste oder fest. Jede Beschriftung lässt sich an eine bessere Stelle ziehen. Strompfadnummern trägt man, wenn die Aufgabe es verlangt, mit Doppelklick in den Streifen über dem Zweig ein.
+- **Simulation:** „Simulation starten“ rechts oben. Taster hält man mit gedrückter Maustaste (oder Leertaste), Schalter, Not-Halt, Grenztaster und Näherungsschalter klickt man um, Schutzorgane löst man mit einem Klick aus und setzt sie zurück. Leitungen mit einem Außenleiter sind rot, mit N blau, mit PE grün, ohne Spannung schwarz; ein Kurzschluss ist gestrichelt. Die Zeit eines Zeitrelais läuft sichtbar ab (ohne eingetragene Zeit 5 s). Hat ein Verbraucher keine Spannung, obwohl er angeschlossen ist, nennt der Editor den Grund („in Reihe mit …“, „Rückleiter fehlt“). Ein Plan, der flattert, bleibt stehen; „Zurücksetzen“ beginnt von vorn.
+- **Lösung prüfen** (mit `feedback`): Die Rückmeldung rechts nennt die Punkte, je Anforderung nach Kategorien ✓ oder ✗ und, bei einer verletzten Anforderung, das Gegenbeispiel Schritt für Schritt; ein Betriebsmittel, das im Plan fehlt oder eine andere Art hat, steht einmal oben. Eine Formzeile listet ihre Verstöße, ein Klick darauf zeigt die Bauteile. Dauert die Prüfung länger, zeigt die Spalte den Fortschritt und „Prüfung abbrechen“. Nach einer Änderung steht oben „Lösung geändert – neu prüfen“.
+- **Musterlösung, Menü „Datei“, Vollbild:** wie bei der Logikaufgabe, wenn die Lehrkraft sie freigibt.
+- **Test:** Der Editor schreibt den Fingerabdruck des Plans, den Plan und die Auswertung in die Antwortfelder; die Punkte stehen jederzeit fest. Nach der Abgabe ist der Plan schreibgeschützt, Ansehen und Simulieren gehen weiter. Nachbewerten geht wie bei der Logikaufgabe (Abschnitt [Bewerteter Test](#bewerteter-test-was-lehrkräfte-sehen-und-tun)).
+
+#### Drucken
+
+Element und Testfrage tragen eine Papierfassung wie bei der Logikaufgabe (Abschnitt [Drucken, wenn die Technik ausfällt](#drucken-wenn-die-technik-ausfällt)): Aufgabentext, ein Bogen mit allen Bauteilen der Leiste, eine Tabelle der Betriebsmittel, die Vorgabe (falls sie Bauteile hat) und Karofelder zum Zeichnen. Die Zeichnungen sind schwarz auf weiß; ein breiter Plan wird als Ganzes verkleinert, nie abgeschnitten. Die Musterlösung steht nie darauf.
+
+#### Wofür die Punkte taugen
+
+Es gilt, was für die Logikaufgabe steht (Abschnitt [Wofür die Punkte taugen und wofür nicht](#wofür-die-punkte-taugen-und-wofür-nicht)): Die Punkte sagen, was der Plan tut und ob seine Form den Normregeln folgt, nicht wie nah er an der Musterlösung ist. Zwei Beispiele aus der Beispielaufgabe „Motorsteuerung mit Selbsthaltung“ (24 Punkte):
+
+- **Zu mild:** Ein Plan, in dem der Motor ohne Schütz direkt am Netz hängt, bekommt 21 Punkte, ebenso einer ohne Selbsthaltung. Wie schwer das wiegt, steckt nur in den Gewichten der Anforderungen.
+- **Doppelt gezählt:** Heißt die Meldeleuchte H1 statt P1, fehlt P1 im Plan: Die Anforderung an die Leuchte ist verletzt, und die Formregel Kennzeichen zieht zusätzlich ab (19 Punkte).
+
+Wer nach Augenmaß bewerten will, trägt die Punkte beim Nachbewerten ein.
 
 # Entwicklerhandbuch
 
@@ -255,6 +304,8 @@ dart test
 
 Die Tests mit Maxima (Tag `maxima`) vergleichen die Bewertung des JS-Prüfkerns bitgleich mit der des Maxima-Kerns und spielen Zufallsschaltungen und Bedienfolgen gegen die Simulation durch (`test/logik/kern_vergleich_test.dart`, `test/logik/orakel_test.dart`); `test/logik/abnahme_test.dart` prüft die Abnahme der Auswertung in Maxima. Die Punkte nach Verhalten, die Suche nach dem Einzelfehler und die Auswertung des JS-Kerns testet `test/logik/korrektur_test.dart` ohne Maxima; die Bibliothek `logik.dart` und die Abnahme einer Antwort `test/logik/frage_abnahme_test.dart` und `bibliothek_test.dart`; Netzliste und Aufbauvergleich `test/logik/aufbau_test.dart` (ohne Prüfkern) und `aufbau_punkte_test.dart` (gleicher Aufbau, gleiche Punkte). Maxima 5.50 wird als Prozess gestartet; gefunden wird es unter `C:\maxima-5.50.0\bin\maxima.bat` oder über die Umgebungsvariable `MAXIMA` (Pfad zu `maxima.bat` bzw. `maxima`). Ohne Maxima werden diese Tests mit Hinweis übersprungen, nicht rot. Mit Maxima läuft `dart test` rund eine Minute; nur die Maxima-Tests laufen mit `dart test -t maxima`, alle anderen mit `dart test -x maxima`. Die Zeiten der Suche nach dem Einzelfehler in QuickJS und Node misst `dart test --run-skipped -t messung` (Tag `messung`, sonst übersprungen; Messwerte in [docs/design.md](docs/design.md)). Die Zufallsschaltungen haben feste Startwerte, die Tests sind deterministisch.
 
+Die Tests der Stromlaufplanaufgabe stehen unter `test/stromlaufplan/`: Simulationskern (Netze, Verbraucher, Kurzschluss, Motor, Einschwingen, Zeit), Prüfkern (Verhalten, Formregeln, Fingerabdruck, Vergleich), die Teile des Editors ohne Oberfläche, die in QuickJS laufen (Modell, Leitungen, Beschriftung, Entwurf, Simulationsanzeige und -steuerung, Rückmeldung), Dart-Domäne, STACK-Frage, Element, Papierfassung und Werkzeuge. Die Beispielaufgaben Selbsthaltung, Wendeschütz und Stern-Dreieck mit Musterlösung und fehlerhaften Lösungen liegen unter `test/stromlaufplan/beispiele/`, die erzeugten Fragen, Elemente und Papierfassungen zum Vergleich unter `test/stromlaufplan/vergleich/`. `test/stromlaufplan/plan_frage_abnahme_test.dart` prüft die Abnahme der Auswertung in Maxima (Tag `maxima`), `test/stromlaufplan/messung_suche_test.dart` misst die Suche (Tag `messung`). Der gemeinsame Suchlauf hat `test/gemeinsam/erkundung_test.dart`.
+
 ## Projektstruktur
 
 Die Ordner und ihre Aufgaben stehen im [Design](docs/design.md#ordner).
@@ -265,15 +316,23 @@ Neben dem Plugin gibt es die Bibliothek `package:elektro/logik.dart`: Ein andere
 
 Das JSON der Logikaufgabe (Felder, Anzeige-Schalter), das Schaltungsformat der Lösungen, die Ausdruckssprache der Anforderungen (`immer`, `erreichbar`, `vorher(…)`, `steigt(…)`) und das Simulationsmodell stehen in [skills/elektro-logikaufgabe/references/format.md](skills/elektro-logikaufgabe/references/format.md), dem Format, das auch die KI liest. Das Ableiten von Anforderungen beschreibt [anforderungen.md](skills/elektro-logikaufgabe/references/anforderungen.md) im selben Ordner. Beispiele mit Musterlösung und Lösungen unterschiedlicher Güte liegen unter `test/logik/beispiele/`.
 
+Für die Stromlaufplanaufgabe stehen Aufgaben- und Planformat, die Sprache der Anforderungen mit den Formregeln und die Bauteile in [skills/elektro-stromlaufplanaufgabe/references/format.md](skills/elektro-stromlaufplanaufgabe/references/format.md), das Ableiten der Anforderungen in [anforderungen.md](skills/elektro-stromlaufplanaufgabe/references/anforderungen.md) im selben Ordner.
+
 ## Bildschirmfotos für die README
 
 ```
 powershell -ExecutionPolicy Bypass -File docs\images\quelle\bilder.ps1 [-Chrome <Pfad zur chrome.exe>]
 ```
 
-erzeugt `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png` und `editor-ausprobieren.png` mit Chrome ohne Fenster. `docs/images/quelle/szene.html` lädt den Editor aus `web/`, `szene.js` bringt ihn mit der Aufgabe aus `test/logik/beispiele/muehle-band` in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
+erzeugt die Bilder der README mit Chrome ohne Fenster: `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png` und `editor-ausprobieren.png` aus `docs/images/quelle/szene.html` (Logikeditor, Aufgabe aus `test/logik/beispiele/muehle-band`) und `stromlaufplan-editor.png`, `stromlaufplan-simulation.png`, `stromlaufplan-pruefen.png` und `stromlaufplan-erstellen.png` aus `plan-szene.html` (Stromlaufplan-Editor, Aufgabe aus `test/stromlaufplan/beispiele/selbsthaltung`). `szene.js` und `plan-szene.js` bringen den Editor in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
 
-Den Stromlaufplan-Editor zeigt die Entwicklerseite `docs/images/quelle/stromlaufplan-szene.html` (Aufruf mit `?aufgabe=selbsthaltung&loesung=muster&modus=loesen`, Beispiele und Lösungen als Links in der Leiste oben; sie braucht einen statischen Server am Wurzelordner des Projekts). `docs/images/quelle/plan-und-logik.html` zeigt einen Plan- und einen Logikeditor nebeneinander. Im Stromlaufplan-Editor startet „Simulation starten“ die Simulation: Taster hält man mit gedrückter Maustaste (oder Leertaste), Schalter und Schutzorgane klickt man an.
+## Entwicklerseiten
+
+Die Seiten unter `docs/images/quelle/` laden die Editoren unverändert aus `web/` und gehören nicht zum Plugin. Sie brauchen einen statischen Server am Wurzelordner des Projekts (etwa `python -m http.server 8123`, dann `http://localhost:8123/docs/images/quelle/…`); `zwei-editoren.html` und `plan-und-logik.html` brauchen zusätzlich `build/bilder/daten.js`, das `bilder.ps1` schreibt.
+
+- `stromlaufplan-szene.html`: der Stromlaufplan-Editor mit einer Beispielaufgabe, im Lösungs- oder Erstellmodus (`?aufgabe=selbsthaltung&loesung=muster&modus=loesen`); die Leiste oben wählt Aufgabe, Lösung, Stufen der Beschriftung, Rückmeldung und Lesemodus, die Parameter stehen im Kopf von `stromlaufplan-szene.js`.
+- `symbole.html`: alle Schaltzeichen der Bauteilbibliothek.
+- `zwei-editoren.html` und `plan-und-logik.html`: zwei Editoren auf einer Seite (zwei Logikeditoren bzw. ein Plan- und ein Logikeditor), mit einem Zähler der Hörer an Dokument und Fenster, der zeigt, dass jeder Editor beim Abbauen alles abnimmt.
 
 ## Weitere Dokumentation
 

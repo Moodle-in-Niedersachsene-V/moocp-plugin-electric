@@ -5,8 +5,25 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
+import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
 import 'package:test/test.dart';
+
+/// Je Funktion des Plugins ihr Skill, die Vorsilbe ihrer Werkzeuge und die
+/// Werkzeuge selbst: Der Skill nennt jedes Werkzeug seiner Funktion.
+final _funktionen = <({String skill, String vorsilbe, List<Werkzeug> alle})>[
+  (
+    skill: 'elektro-logikaufgabe',
+    vorsilbe: 'elektro_logik_',
+    alle: LogikWerkzeuge().alle,
+  ),
+  (
+    skill: 'elektro-stromlaufplanaufgabe',
+    vorsilbe: 'elektro_stromlaufplan_',
+    alle: StromlaufplanWerkzeuge().alle,
+  ),
+];
 
 List<File> _dateien(String skill) =>
     Directory('skills/$skill')
@@ -15,11 +32,24 @@ List<File> _dateien(String skill) =>
         .where((d) => d.path.endsWith('.md'))
         .toList();
 
+/// Die Namen mit [vorsilbe], die die Dateien des Skills nennen; „elektro_logik_…“
+/// als Sammelname zählt nicht.
+Set<String> _genannt(String skill, String vorsilbe) => {
+  for (final datei in _dateien(skill))
+    ...RegExp('${RegExp.escape(vorsilbe)}[a-z]+(?:_[a-z]+)*')
+        .allMatches(datei.readAsStringSync())
+        .map((m) => m.group(0)!),
+};
+
 void main() {
   final json = jsonDecode(
     File('plugin.json').readAsStringSync(),
   ) as Map<String, Object?>;
   final skills = (json['skills'] as List<Object?>).cast<String>();
+
+  test('plugin.json meldet den Skill jeder Funktion', () {
+    expect(skills, containsAll(_funktionen.map((f) => f.skill)));
+  });
 
   for (final skill in skills) {
     group('Skill $skill', () {
@@ -45,26 +75,23 @@ void main() {
       });
 
       test('genannte Werkzeuge elektro_… gibt es', () {
-        final vorhanden = LogikWerkzeuge().alle.map((w) => w.name).toSet();
-        final genannt = <String>{};
-        for (final datei in _dateien(skill)) {
-          genannt.addAll(
-            RegExp(r'elektro_logik_[a-z]+(?:_[a-z]+)*')
-                .allMatches(datei.readAsStringSync())
-                .map((m) => m.group(0)!),
+        for (final f in _funktionen) {
+          final vorhanden = f.alle.map((w) => w.name).toSet();
+          final genannt = _genannt(skill, f.vorsilbe);
+          expect(
+            vorhanden.containsAll(genannt),
+            isTrue,
+            reason: 'unbekannt: ${genannt.difference(vorhanden)}',
           );
+          if (f.skill == skill) {
+            expect(genannt, isNotEmpty);
+            expect(
+              genannt,
+              equals(vorhanden),
+              reason: 'der Skill nennt nicht alle',
+            );
+          }
         }
-        expect(genannt, isNotEmpty);
-        expect(
-          vorhanden.containsAll(genannt),
-          isTrue,
-          reason: 'unbekannt: ${genannt.difference(vorhanden)}',
-        );
-        expect(
-          genannt,
-          equals(vorhanden),
-          reason: 'der Skill nennt nicht alle',
-        );
       });
 
       test('keine Verweise auf den alten Baukasten', () {

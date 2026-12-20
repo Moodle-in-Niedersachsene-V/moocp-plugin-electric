@@ -1,6 +1,6 @@
 # 42 Skill elektro-stromlaufplanaufgabe
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 39, 40
 Merkmale: parallel möglich
@@ -24,3 +24,5 @@ Eine Anleitung für die KI zum Erstellen und Ändern von Stromlaufplanaufgaben s
 - Keine Anforderungen erfinden, die weder in der Spezifikation noch in der Architektur stehen.
 
 ## Comments
+
+- Stand: Skill mit `SKILL.md` und drei Referenzen; das Beispiel der Formatreferenz läuft ohne Meldung durch die Aufgabenprüfung (24 von 24). Wo Spezifikation und Code abweichen, folgt der Skill dem Code: fünfte Formregel `zeitrelais`; Punkte für Kennzeichen, Anschlüsse und Strompfade nur bei passender Beschriftungsstufe; Betriebsmittel schreibt immer die KI; keine Suche „nur ein Fehler“; ein Schutzorgan nennt die Aufgabe nur, wenn eine Anforderung von seinem Auslösen spricht. Nicht geprüft: die Gesprächsführung mit einer echten KI.

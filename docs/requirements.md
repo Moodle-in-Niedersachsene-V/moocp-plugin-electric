@@ -4,12 +4,15 @@ Was die Software leisten muss, im aktuellen Stand. Änderungen über die Zeit st
 
 ## Ziel
 
-moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jede Funktion steht für sich; weitere kommen später hinzu. Die erste Funktion sind **Logikaufgaben**: Lernende bauen in einem Editor im Stil von LOGO!Soft Comfort eine Verknüpfungssteuerung, simulieren sie und bekommen eine Bewertung oder Feedback, das das Verhalten der Schaltung prüft, nicht ihren Aufbau.
+moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jede Funktion steht für sich. Es gibt zwei:
+
+- **Logikaufgaben** (speicherprogrammierte Steuerung): Lernende bauen in einem Editor im Stil von LOGO!Soft Comfort eine Verknüpfungssteuerung, simulieren sie und bekommen eine Bewertung oder Feedback, das das Verhalten der Schaltung prüft, nicht ihren Aufbau.
+- **Stromlaufplanaufgaben** (verbindungsprogrammierte Steuerung): Lernende zeichnen den Stromlaufplan einer Schützsteuerung mit Haupt- und Steuerstromkreis, beschriften ihn normgerecht, simulieren ihn und bekommen eine Bewertung oder Feedback nach seinem Verhalten und nach Formregeln der Norm. In Bedienung und Arbeitsweise entspricht die Funktion der Logikaufgabe, vom Erstellmodus über die Musterlösung bis zu den Einsatzorten und der Papierfassung.
 
 ## Nutzer
 
-- **Lehrkräfte** an berufsbildenden Schulen (Elektrotechnik, Mechatronik, Steuerungstechnik), die mit moocp und einem KI-Werkzeug ihre Moodle-Kurse pflegen. Sie kennen LOGO!Soft Comfort, aber nicht unbedingt diese Funktion.
-- **Lernende**, die die Logikaufgaben in Moodle bearbeiten. Sie sehen nur Moodle, nie das Plugin.
+- **Lehrkräfte** an berufsbildenden Schulen (Elektrotechnik, Mechatronik, Steuerungstechnik), die mit moocp und einem KI-Werkzeug ihre Moodle-Kurse pflegen. Sie kennen LOGO!Soft Comfort und Stromlaufpläne nach DIN EN 81346-2, aber nicht unbedingt diese Funktionen.
+- **Lernende**, die die Aufgaben in Moodle bearbeiten. Sie sehen nur Moodle, nie das Plugin.
 
 ## Funktionale Anforderungen
 
@@ -21,6 +24,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 - „Fertig“ im Editor gibt den Stand frei, den die KI abholt.
 - Eine Logikaufgabe, die schon in Moodle steht, lässt sich auf demselben Weg wieder im Editor öffnen, ändern und neu einspielen. Das Plugin liest sie selbst aus der von moocp gelesenen Datei, ordnet die Änderung ein (nur Form, Schaltung, Ein- und Ausgänge) und prüft sie; die Logikaufgabe geht dabei nicht als JSON durch die KI, solange die Anforderungen unverändert gelten.
 - Die KI leitet die Anforderungen mit Punkten ab und legt sie der Lehrkraft in Worten vor. Die fachlichen Entscheidungen trifft die Lehrkraft (Abschnitt „Entscheidungen der Lehrkraft“ im Skill).
+- Die Lehrkraft kann je Logikaufgabe die Ausgangsstellung sperren: Lernende können deren Teile nicht verschieben, löschen, negieren oder umbeschriften, aber an freie Anschlüsse anschließen. Die Bewertung hängt nie von der Sperre ab.
 
 ### L2 Logikaufgabe prüfen
 
@@ -68,7 +72,41 @@ Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback (�
 
 ### L8 Weitere Funktionen
 
-Das Plugin ist so aufgebaut, dass weitere Funktionen neben den Logikaufgaben entstehen können, ohne diese zu berühren. Gemeinsames (MCP-Server, Verbindung zu moocp, JavaScript-Maschine, lokaler Webserver) gehört keiner Funktion.
+Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einander zu berühren. Gemeinsames (MCP-Server, Verbindung zu moocp, JavaScript-Maschine, lokaler Webserver, gemeinsame Teile von Kernen und Editoren) gehört keiner Funktion. Ergebnisse und Bedienung der Logikaufgabe bleiben unverändert, wenn eine andere Funktion Teile mit ihr teilt.
+
+### S1 Stromlaufplanaufgabe entwerfen und bearbeiten
+
+- Wie L1: Die Lehrkraft baut im Erstellmodus des Stromlaufplan-Editors die Vorgabe (womit Lernende beginnen) und die Musterlösung, die KI liest und ändert den offenen Editor mit, „Fertig“ gibt den Stand frei, und eine Stromlaufplanaufgabe, die schon in Moodle steht, lässt sich aus der gelesenen Datei wieder öffnen, ändern (eingeordnet als nur Form, Schaltung oder Betriebsmittel) und neu einspielen.
+- Die Aufgabe nennt jedes Betriebsmittel, von dem ihre Anforderungen sprechen, mit Kennzeichen und Art; Lernende und Bewertung leiten sie nie aus der Musterlösung ab.
+- Je Aufgabe legt die Lehrkraft fest, wie Lernende beschriften: Kennzeichen und Anschlussbezeichnungen je „automatisch“, „Auswahlliste“ (mit richtigen und falschen Einträgen) oder „Freitext“, Strompfadnummern „automatisch“ oder „von Hand“; ohne Angabe Freitext und automatisch.
+- Die Musterlösung ist normgerecht: Der Erstellmodus zeigt ihre Formverstöße laufend, und die Prüfung der Aufgabe weist eine Musterlösung mit Formverstoß ab.
+- Die Lehrkraft kann die Vorgabe sperren: Lernende können deren Bauteile und Leitungen nicht verschieben, drehen, löschen oder umbeschriften, aber neue Leitungen daran anschließen. Die Bewertung hängt nie von der Sperre ab.
+
+### S2 Stromlaufplan zeichnen und simulieren
+
+- Haupt- und Steuerstromkreis liegen auf einem Blatt und dürfen sich die Schienen teilen. Schienen (L1, L2, L3, N, PE) sind Bauteile wie alle anderen.
+- Bauteile: Schienen; Schmelzsicherung und Leitungsschutzschalter (ein- und dreipolig), Motorschutzschalter, Motorschutzrelais; Schließer, Öffner, dreipoliger Hauptkontakt, anzug- und abfallverzögerte Schließer und Öffner; Taster, Schalter und Not-Halt als Schließer und Öffner; Grenztaster und Näherungsschalter als Schließer und Öffner; Schützspule, anzug- und abfallverzögerte Spule; Leuchte, Drehstrommotor mit drei und mit sechs Klemmen; freier Text.
+- Leitungen zieht man von Anschluss, Schiene oder Leitung zu Anschluss, Schiene oder Leitung; der Editor führt sie rechtwinklig und setzt den Verbindungspunkt selbst. Gespeichert und bewertet wird, was gezeichnet ist ([ADR 0014](adr/0014-leitungen-sind-geometrie.md)).
+- Alle Symbole mit demselben Betriebsmittelkennzeichen schalten gemeinsam ([ADR 0017](adr/0017-ein-kennzeichen-ein-betriebsmittel.md)). Jedes Bauteil trägt Kennzeichen, freien Text und Anschlussbezeichnungen, jede Beschriftung lässt sich verschieben.
+- Die Simulation zeigt, welche Leitungen welchen Leiter führen, welche Schütze angezogen sind, welche Leuchten leuchten, wie der Motor läuft (Drehrichtung, Stern, Dreieck), welches Schutzorgan ausgelöst hat und wo ein Kurzschluss ist, und nennt den Grund, wenn ein angeschlossener Verbraucher keine Spannung hat. Taster gelten, solange sie gehalten werden; Schalter und Schutzorgane schalten mit einem Klick. Zeitrelais laufen in Echtzeit ab ([ADR 0015](adr/0015-elektrische-simulation-ohne-stroeme.md), [ADR 0016](adr/0016-zeit-als-ereignis.md)).
+
+### S3 Stromlaufplanaufgabe prüfen und bewerten
+
+- Punkte gibt es für das Verhalten des Plans in allen erreichbaren Zuständen (Anforderungen wie bei der Logikaufgabe, gegliedert nach Funktion und Sicherheit) und für die Form nach fünf allgemeinen Normregeln (Absicherung, Kennzeichen, Anschlussbezeichnungen, Strompfadnummern, Zeitrelais), ein Punkt Abzug je Verstoß. Keine Regel vergleicht mit der Musterlösung oder kennt eine Ausnahme für eine Aufgabe ([ADR 0013](adr/0013-formregeln-mit-eigenen-punkten.md)). Die Bewertung darf strenger sein als die Lehrkraft, nie großzügiger; Teilpunkte nach Augenmaß vergibt die Lehrkraft beim Nachbewerten.
+- Der Ablauf einer Zeit ist in der Bewertung ein Ereignis wie ein Tastendruck; die Sekunden prüft nur die Formregel Zeitrelais, wenn die Aufgabe einen Sollwert nennt.
+- Ein Plan mit mehr als 10 Betätigungen, Schutzorganen der Aufgabe und Zeitrelais zusammen bekommt 0 Punkte mit einem Satz, was zu entfernen ist.
+- Vor dem Einspielen prüft das Plugin die Aufgabe: Der leere Plan, die unveränderte Vorgabe und die Musterlösung ohne Leitungen bekommen 0 Punkte, die Musterlösung die volle Punktzahl, jede Gegenprobe mit Soll-Punkten genau diese; jede Leuchte und jeder Motor hat eine Anlauf-Regel oder ausdrücklich keine. Als Tatsachen nennt sie die Punkte der Teillösungen (die Musterlösung ohne je ein Schütz, Zeitrelais, eine Leuchte oder einen Motor) und ob eine Anforderung der Kategorie Sicherheit fehlt.
+- Eine Lösung lässt sich bewerten, mit kürzestem Gegenbeispiel je verletzter Verhaltensanforderung und den Verstößen am Bauteil je Formregel. Eine Suche nach dem Einzelfehler gibt es nicht.
+
+### S4 Einsatzorte, Ablage und Anzeige der Stromlaufplanaufgabe
+
+- Einsatzorte, Ablage am Einsatzort, Papierfassung, was Lernende sehen dürfen, und Anzeige-Schalter wie in L3 bis L6. Die Papierfassung zeigt einen Bogen mit allen Bauteilen, die Betriebsmittel der Aufgabe, die Vorgabe und Platz zum Zeichnen von Hand.
+- In der STACK-Frage steht die Antwort als Fingerabdruck des Plans (`ans1`), damit jeder Testfall in die Grenzen von STACK passt; Maxima prüft nur, dass die Auswertung zur Abgabe gehört ([ADR 0019](adr/0019-ans1-ist-ein-fingerabdruck.md)).
+
+### S5 Beratung zur Stromlaufplanaufgabe
+
+- Kommen im Gespräch Stromlaufplan, Schützsteuerung, verbindungsprogrammierte Steuerung, Selbsthaltung, Wendeschütz- oder Stern-Dreieck-Schaltung vor, bietet die KI Stromlaufplanaufgaben an.
+- Welche Kategorien zählen (Funktion, Sicherheit, Absicherung, Kennzeichen, Anschlüsse, Strompfade), fragt die KI ab, jede mit einer kurzen Erklärung; Sicherheit ist vorausgewählt. Ebenso die Stufen der Beschriftung.
 
 ## Nicht-funktionale Anforderungen
 

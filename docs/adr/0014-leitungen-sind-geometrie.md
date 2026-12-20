@@ -1,6 +1,6 @@
 # 0014 Leitungen sind Geometrie
 
-Status: Entwurf.
+Status: gilt.
 
 Im Stromlaufplan zeichnen Lernende Leitungen von Anschluss zu Anschluss, zur Schiene oder auf eine vorhandene Leitung; der Editor führt sie rechtwinklig und setzt den Verbindungspunkt selbst. Bewertet, gedruckt und wieder geladen werden muss genau das, was gezeichnet ist.
 

@@ -43,7 +43,7 @@
  *       suche.fertig und suche.bericht (null, bis die Suche fertig ist).
  *       optionen: { daten (aus aufgabeDaten), grenze (größte Zahl verschiedener Zustände, Standard GRENZE) }.
  *   teilloesungen(aufgabe) → [{ kennzeichen, art, bauteile: [Kennungen], schaltung }]
- *       Je Betriebsmittel der Aufgabe von der Art schuetz, leuchte, motor3 oder motor6, dessen Hauptsymbol (das Bauteil, dessen
+ *       Je Betriebsmittel der Aufgabe von der Art schuetz, zeitrelais_anzug, zeitrelais_abfall, leuchte, motor3 oder motor6, dessen Hauptsymbol (das Bauteil, dessen
  *       `antrieb` die Art des Betriebsmittels ist und dessen Kennzeichen es trägt) die Musterlösung hat: die Musterlösung ohne
  *       dieses Hauptsymbol. Leitungen, abhängige Kontakte und alles andere bleiben, wie sie sind. Bei einer Aufgabe mit Fehlern
  *       oder ohne Musterlösung ist die Liste leer. Die Pläne bewertet der Aufrufer wie eine Abgabe.

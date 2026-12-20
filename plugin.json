@@ -7,6 +7,6 @@
   "programm": "bin/elektro.exe",
   "herkunft": "moocp-plugin-electric von Tobias Steinmann",
   "updateQuellen": ["Moodle-in-Niedersachsene-V/moocp-plugin-electric"],
-  "skills": ["elektro-logikaufgabe"],
+  "skills": ["elektro-logikaufgabe", "elektro-stromlaufplanaufgabe"],
   "entwicklungsPort": 47902
 }

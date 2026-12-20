@@ -4,7 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
-- Neu: Stromlaufplanaufgaben: Editor (Bauteile setzen und verdrahten, Kopf der Aufgabe im Erstellmodus, beschriften in drei Stufen, Strompfadnummern, Simulation, „Lösung prüfen“ mit Rückmeldung nach Kategorien) und Prüfkern, der einen Plan nach seinem Verhalten und nach fünf Formregeln (Kennzeichen, Anschlüsse, Strompfade, Absicherung, Zeitrelais) bewertet, STACK-Frage mit Bewertung für Moodle, als Element für eine Seite mit Papierfassung zum Drucken, dazu Werkzeuge `elektro_stromlaufplan_…` (Aufgabe aus Frage oder Element lesen, Editor öffnen, lesen, ändern und die Änderung einordnen und im Verhalten vergleichen; Aufgabe prüfen, Plan bewerten, Frage und Element erzeugen)
+- Neu: Stromlaufplanaufgaben: Lernende zeichnen, beschriften und simulieren den Stromlaufplan einer Schützsteuerung und bekommen Punkte nach Verhalten und fünf Normregeln; mit Skill `elektro-stromlaufplanaufgabe`, Editor mit Vorgabe, Musterlösung und Ausprobieren, sperrbarer Vorgabe, STACK-Frage, Element und Papierfassung
 
 - Neu: Logikaufgaben können die Ausgangsstellung sperren („Ausgangsstellung sperren“ im Editor): Lernende können ihre Teile nicht verschieben, löschen oder umbeschriften, aber anschließen; die Punkte ändern sich nie
 - Neu: Logikaufgaben als Element: Lernende können ihren Stand als Datei speichern und den Editor im Vollbild öffnen, wenn Sie es freischalten.

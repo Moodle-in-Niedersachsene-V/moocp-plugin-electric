@@ -1,0 +1,106 @@
+# Anforderungen und Gegenproben
+
+Eine **Anforderung** ist eine Zeile mit Punkten: entweder eine Regel über das Verhalten des Plans (`immer`, `erreichbar`) oder eine Formregel (`form`). Die Lehrkraft denkt in Tastern, Schützen und Motoren; deshalb sprechen Verhaltensanforderungen von „gedrückt“, „angezogen“ und „läuft“, nicht von Kontakten und Leitungen. Bewertet wird, was der Plan tut: Ein anders gezeichneter richtiger Plan verliert keine Punkte. Format der Aufgabe und Simulationsmodell: `format.md`.
+
+## Ableiten
+
+Leite die Anforderungen aus Aufgabentext und Musterlösung ab, jede gestützt auf einen Satz des Textes. Ein Satz, der keine Anforderung ergibt, ist ein Hinweis oder fehlt dir noch. Fertig, wenn jeder Satz des Textes einer Anforderung oder dem Vermerk „keine“ zugeordnet ist und jede Kategorie, die die Lehrkraft gewählt hat (Skill, „Entscheidungen der Lehrkraft“), mindestens eine Zeile mit Punkten hat.
+
+## Ausdrücke
+
+Namen sind die Kennzeichen der Betriebsmittel der Aufgabe (`S1`, `Q1`, `1Q1`). Was ein Name bedeutet, hängt von der Art ab: Taster, Schalter, Not-Halt und Sensoren „betätigt“, Schutzorgane „ausgelöst“, Schütze und Zeitrelais „angezogen“, Leuchten „leuchtet“, Motoren „läuft“ (Tabelle in `format.md`). Ein Öffner-Taster heißt in Anforderungen trotzdem „gedrückt“, wenn sein Name dasteht.
+
+- Operatoren nach fallender Bindung: `nicht`, `und`, `oder`, `->`. Klammern und die Werte `0`, `1`, `wahr`, `falsch` sind erlaubt.
+- `vorher(X)` (Wert vor dem Schritt), `steigt(X)` (war 0, ist 1), `faellt(X)`.
+- `rechts(M1)`, `links(M1)`: der Motor läuft in dieser Richtung; `stern(M1)`, `dreieck(M1)` nur beim Motor `motor6`.
+- `spannung(M1)`: an mindestens einer Klemme des Motors liegt ein Außenleiter. Damit fällt ein überbrückter Pol an einem abgefallenen Schütz auf.
+- `oeffner(S0)`, `schliesser(S0)` (nur Taster, Schalter, Not-Halt, Sensoren): Das Betriebsmittel ist im Plan angeschlossen und als Öffner bzw. Schließer gezeichnet. Das ist eine Frage der Zeichnung, die kein Verhalten zeigt; der Bericht nennt dafür keinen Ablauf, sondern einen Satz („S0 ist im Plan als Schließer gezeichnet.“).
+- `kurzschluss`: In diesem Schritt trat ein Kurzschluss auf oder er besteht.
+- `art`: `immer` (gilt beim Einschalten und nach jedem Schritt) oder `erreichbar` (mindestens ein erreichbarer Zustand erfüllt den Ausdruck).
+
+Muster aus den Beispielaufgaben (Selbsthaltung, Wendeschützschaltung, Stern-Dreieck-Anlauf):
+
+| Anforderung | Ausdruck | Kategorie |
+|---|---|---|
+| Motor kann überhaupt laufen (Hilfsanforderung, 0 Punkte, `erreichbar`) | `rechts(M1)` | funktion |
+| Einschalten | `S1 und nicht S0 und nicht F2 -> Q1` | funktion |
+| Selbsthaltung | `vorher(Q1) und nicht S0 und nicht F2 -> Q1` | funktion |
+| Schütz schaltet den Motor | `Q1 -> rechts(M1)` | funktion |
+| Richtung je Schütz | `(nicht Q1 oder rechts(M1)) und (nicht Q2 oder links(M1))` | funktion |
+| Meldeleuchte genau mit dem Schütz | `(nicht Q1 oder P1) und (nicht P1 oder Q1)` | funktion |
+| Anlauf in Stern | `S1 und nicht vorher(Q1) und nicht S0 und nicht F2 -> Q1 und Q2 und stern(M1)` | funktion |
+| Umschalten nach Ablauf der Zeit | `steigt(K1) -> Q3 und nicht Q2 und dreieck(M1)` | funktion |
+| Aus und Überlast schalten ab | `(S0 oder F2) -> nicht Q1 und nicht Q2` | sicherheit |
+| Schützverriegelung | `nicht (Q1 und Q2) und nicht kurzschluss` | sicherheit |
+| Kein Kurzschluss | `nicht kurzschluss` | sicherheit |
+| Aus-Taster als Öffner (Drahtbruchsicherheit) | `oeffner(S0)` | sicherheit |
+| Motor nur mit Schütz an Spannung | `spannung(M1) -> Q1` | sicherheit |
+| Schütz zieht nur auf Befehl an | `nicht Q1 oder S1 oder vorher(Q1)` | sicherheit |
+
+## Formregeln
+
+Eine Formzeile hat `"art": "form"` und `regel` statt `ausdruck`:
+
+| `regel` | prüft | Kategorie im Gespräch |
+|---|---|---|
+| `absicherung` | Zwischen jedem Verbraucher (Spule, Leuchte, Motor) und jedem Außenleiter liegt ein Schutzorgan mit Kurzschlussschutz (Sicherung, Leitungsschutzschalter, Motorschutzschalter; das Motorschutzrelais zählt nicht). | Absicherung |
+| `kennzeichen` | Jedes Symbol hat ein Kennzeichen der Form Buchstabe mit Ziffern (Anlagenziffer davor erlaubt) mit dem richtigen Kennbuchstaben; jeder Kontakt gehört zu einem Hauptsymbol im Plan. | Kennzeichen |
+| `anschluesse` | Anschlussbezeichnungen nach den Regeln in `format.md`, je Betriebsmittel jede Ordnungsziffer einmal. | Anschlüsse |
+| `strompfade` | Jeder Zweig hat genau eine Strompfadnummer, keine steht über keinem Zweig, die Nummern steigen von links nach rechts. Nur bei `strompfade: "von_hand"`. | Strompfade |
+| `zeitrelais` | Verzögerte Kontakte gehören zu einem Zeitrelais derselben Art (anzug/abfall), kein einfacher Kontakt an einem Zeitrelais; nennt die Aufgabe `zeit`, trägt die Spule diese Zeit. | bei Aufgaben mit Zeitrelais, siehe Skill |
+
+- Punkte einer Formzeile: `punkte` minus ein Punkt je Verstoß, nicht unter 0. Mit `punkte: 1` ist es alles oder nichts.
+- Eine Formzeile zählt nur, wenn ihre Regel im Plan etwas beurteilt hat (ein leerer Plan bekommt keine Formpunkte) und ihre Voraussetzungen erfüllt sind. Gib jeder Formzeile `setzt_voraus` auf eine Funktionsanforderung („einschalten“ oder im Stern-Dreieck „anlauf“), sonst bekommt die unveränderte Vorgabe oder die Musterlösung ohne Leitungen Formpunkte, und die Prüfung meldet es.
+- Eine Formzeile kann nicht Voraussetzung einer anderen Zeile sein.
+- Auf der Beschriftungsstufe `automatisch` erfüllt der Editor `kennzeichen`, `anschluesse` bzw. `strompfade` selbst; eine Formzeile mit Punkten dafür weist die Prüfung ab. Wählt die Lehrkraft eine dieser Kategorien, braucht die Gruppe `auswahlliste` oder `freitext` (Strompfade: `von_hand`).
+- Die Formregeln sind allgemein und vergleichen nie mit der Musterlösung. Die Musterlösung muss alle fünf erfüllen, auch die, die die Aufgabe nicht bewertet.
+
+## Punkte
+
+Jede Zeile zählt für sich. Sicherheit bekommt mehr Punkte als Funktion. Es gibt weder Mindestpunkte noch einen festen Abzug je Fehler, außer dem einen Punkt je Formverstoß. Die Lehrkraft sieht die Punkte als Tabelle in Worten und kann die Bewertung im Editor auf der Seite „Ausprobieren“ an eigenen Plänen ausprobieren (Schritt 4 im Skill); die Gewichte, die sie festlegt, gelten. Gegenproben mit `punkte` in bestehenden Aufgaben änderst du nur mit ihrem Ja.
+
+## Was ein Fehler kostet
+
+Punkte gibt es für das Verhalten und die Form des abgegebenen Plans. Ein einzelner Fehler kann viele oder alle Punkte kosten: Ist der Aus-Taster S0 als Schließer in Reihe gezeichnet, zieht Q1 nie an, und Einschalten, Halten und Ausschalten scheitern zusammen. Ein falsches Kennzeichen am Hauptsymbol kostet doppelt: Heißt die Leuchte H1 statt P1, fehlt P1 im Plan, jede Anforderung an P1 ist verletzt, und die Formregel Kennzeichen zieht zusätzlich ab. Einen Einzelfehler sucht der Stromlaufplan nicht: Die Rückmeldung nennt je verletzter Anforderung einen kürzesten Ablauf und je Formverstoß das Bauteil, aber keine „eine Änderung, dann stimmt alles“.
+
+In einer Übung beheben Lernende den Fehler mit Hilfe der Rückmeldung und bekommen die Punkte. In einer Prüfung sieht die Lehrkraft den Plan beim Nachbewerten und trägt Teilpunkte selbst ein. Anforderungen und `setzt_voraus` beschreiben Verhalten; wie schwer ein Fehler wiegt, urteilt die Lehrkraft.
+
+## Anlauf-Regel
+
+Jede Leuchte und jeder Motor der Aufgabe braucht eine `immer`-Anforderung mit `steigt(Kennzeichen)` („läuft nur mit Befehl an“, etwa `steigt(M1) -> S1`), es sei denn, die Lehrkraft hat entschieden, dass sie fehlt (`"anlaufschutz": false` am Betriebsmittel). `elektro_stromlaufplan_pruefen` meldet jede Leuchte und jeden Motor ohne beides. Die Beispielaufgaben sichern den Anlauf stattdessen am Schütz (`nicht Q1 oder S1 oder vorher(Q1)`, dazu `spannung(M1) -> Q1`) und tragen deshalb `anlaufschutz: false`; die Prüfung erkennt diese gleichwertige Absicherung nicht. Schlägst du diesen Weg vor, sag der Lehrkraft, warum, und trag `anlaufschutz: false` erst nach ihrem Ja ein.
+
+## setzt_voraus: Pflicht in zwei Fällen
+
+`setzt_voraus` nennt Anforderungen, die erfüllt sein müssen, damit die Punkte zählen; Kreise sind erlaubt. Ohne diese Kopplungen bekommt ein untätiger Plan Punkte, und `elektro_stromlaufplan_pruefen` meldet es (leerer Plan, unveränderte Vorgabe, Musterlösung ohne Leitungen bekommen Punkte).
+
+1. **Sicherheitsanforderungen setzen nur eine Hilfsanforderung voraus**, nicht die volle Funktion: „Motor kann laufen“, Art `erreichbar`, 0 Punkte (`{ "id": "laeuft", "art": "erreichbar", "ausdruck": "rechts(M1)", "punkte": 0, "kategorie": "funktion", "text": "Der Motor M1 kann laufen." }`). Sonst gilt „S0 schaltet ab“ auch, wenn nie etwas läuft; setzt sie dagegen die volle Funktion voraus, kosten Punktverluste der Funktion auch richtige Sicherheitspunkte.
+2. **Funktionsanforderungen „X schaltet Y ein“ setzen eine Anforderung voraus, die ein dauernd eingeschaltetes Y verletzt**; in den Beispielen setzt „einschalten“ „ausschalten“ voraus. Sonst bekommt ein Plan, in dem Q1 dauernd erregt ist, Punkte für „S1 schaltet Q1 ein“.
+
+Die Id `stabil` ist für die eingebaute Anforderung reserviert (Schwingen).
+
+## Bedingung muss eintreten (Wissen, keine Pflicht)
+
+Eine `immer`-Anforderung der Form `A -> B` zählt nur, wenn `A` im Plan irgendwann eintritt; sonst ist sie „nicht angerechnet“ („Die Situation, die diese Anforderung prüft, kommt in dieser Schaltung nie vor.“). Die Musterlösung muss jede Bedingung herbeiführen können, sonst bekommt sie nicht die volle Punktzahl, und `elektro_stromlaufplan_pruefen` meldet es. Hilfsanforderungen bleiben nötig, weil Bedingungen wie „S0 gedrückt“ auch in einem untätigen Plan eintreten.
+
+## Zeitrelais
+
+Der Ablauf einer Verzögerung ist ein Ereignis; `steigt(K1)` ist der Augenblick, in dem ein anzugverzögertes Relais umschaltet, `faellt(K1)` der, in dem ein abfallverzögertes abfällt. **Anforderungen dürfen nicht davon abhängen, welches von zwei gleichzeitig gestarteten Zeitrelais zuerst abläuft**: Die Bewertung lässt sie in beiden Reihenfolgen ablaufen, auch wenn K1 3 s und K2 5 s hat. Ein Plan, der nur richtig ist, weil 3 s vor 5 s ablaufen, verliert Punkte, auch die Musterlösung; dann meldet die Prüfung, dass sie nicht die volle Punktzahl erreicht. Formuliere solche Abläufe so, dass jede Reihenfolge stimmt, oder lass die Zeitfolge nach einem Zeitrelais eine Folge von Schützen auslösen. Die Sekunden prüft nur die Formregel `zeitrelais`, wenn die Aufgabe `zeit` nennt.
+
+## Schutzorgane in der Aufgabe
+
+Die Bewertung löst nur Schutzorgane der Aufgabe von Hand aus. **Nenne in `betriebsmittel` jedes Schutzorgan, von dessen Auslösen eine Anforderung spricht**, meist das Motorschutzrelais („löst F2 aus, fällt Q1 ab“), auch ein Schutzorgan, dessen Hilfskontakt etwas schaltet (eine Störmeldeleuchte an 97-98). Ein Schutzorgan, das die Aufgabe nicht nennt (die Steuersicherung F1, der Motorschutzschalter Q2 der Beispiele), wird mitsimuliert und löst nur bei einem Kurzschluss aus; was sein Auslösen von Hand bewirken würde, prüft keine Anforderung. Jedes genannte Schutzorgan ist eine Quelle der Suche (höchstens 10 zusammen), und Lernende müssen es mit genau diesem Kennzeichen und dieser Art zeichnen; nenne deshalb keines, von dem keine Anforderung spricht.
+
+## Gegenproben
+
+Eine **Gegenprobe** ist ein gespeicherter Plan, den die Aufgabe richtig beurteilen muss. Sie ist der Nachweis, dass die Anforderungen das Gewünschte finden, und in der STACK-Frage zugleich ein Testfall. Du schreibst sie in `gegenproben` (`{ "name": "ohne Selbsthaltung", "schaltung": { "bauteile": [ … ], "leitungen": [ … ] } }`); der Editor bearbeitet sie nicht. Hat die Lehrkraft für eine Gegenprobe Punkte festgelegt, trägst du sie als `punkte` ein; `elektro_stromlaufplan_pruefen` meldet jede, die andere Punkte bekommt. Erfinde keine Soll-Punkte.
+
+Eine gute Gegenprobe ist die Musterlösung mit **genau einem** typischen Fehler von Lernenden: Kopiere die Musterlösung (mit denselben Ids) und nimm ein Bauteil, eine Leitung oder eine Bezeichnung weg oder ändere sie. Dann verletzt sie die Zeile, die den Fehler finden soll, und sonst nur, was daraus folgt. Beispiel „ohne Selbsthaltung“ zur Aufgabe in `format.md`: die Musterlösung ohne den Schließer B13 und ohne die Leitungen W18 und W20; sie bekommt 21 von 24 Punkten, nur „Q1 bleibt eingeschaltet“ ist verletzt (Ablauf: S1 drücken, S1 loslassen, Q1 fällt ab). Viele Fehler verletzen mehrere Zeilen zugleich: In den Beispielen kostet der Aus-Taster als Schließer Einschalten, Halten, Ausschalten und „Aus als Öffner“ (6 von 24), ein dauernd erregtes Schütz Ausschalten, „nur auf Befehl“ und die Absicherung (5 von 24).
+
+Lege an:
+
+- mindestens **einen zweiten richtigen Plan** mit anderem Aufbau als die Musterlösung (andere Spalten, die Selbsthaltung über einen anderen Hilfskontakt, die Meldeleuchte an anderer Stelle); er muss die volle Punktzahl bekommen,
+- je Sicherheitsanforderung **einen gefährlichen Plan**, der sie verletzt: Aus-Taster als Schließer, Wendeschütz ohne Schützverriegelung, ein überbrückter Pol am Hauptkontakt, ein Schütz, das dauernd erregt ist, der Motor direkt am Netz,
+- je Formregel mit Punkten einen Plan mit einem Verstoß (Steuerstromkreis ohne Sicherung, 13-14 am Öffner, ein falscher Kennbuchstabe),
+- auf Wunsch einen **flatternden Plan** (ein Schütz schaltet sich über seinen eigenen Öffner ab); er bekommt 0 Punkte.
+
+Fertig, wenn `elektro_stromlaufplan_bewerten` für jede Gegenprobe die Zeile verletzt meldet, die sie zeigen soll, jede weitere verletzte Zeile eine Folge desselben Fehlers ist, die du der Lehrkraft in einem Satz erklären kannst, und der zweite richtige Plan die volle Punktzahl bekommt. Ein anderes Ergebnis heißt, die Anforderung oder die Gegenprobe ist falsch; behebe das, bevor du die Aufgabe prüfst. Erreicht die Musterlösung nicht die volle Punktzahl, fragst du die Lehrkraft (Entscheidung 10 im Skill).

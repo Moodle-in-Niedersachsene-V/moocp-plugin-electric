@@ -1,6 +1,6 @@
 # 0018 Gemeinsame Kern- und Editorteile
 
-Status: Entwurf.
+Status: gilt.
 
 Die Stromlaufplanaufgabe braucht vieles, was die Logikaufgabe schon hat: die Sprache der Anforderungen, die Prüfsumme der Auswertung, die Hülle von `setzt_voraus`, und im Editor Rückgängig, Zoom, Auswahl, Menü, Dialog, Datei und Zwischenablage, Werkzeugleiste, Seiten, Debug-Informationen und die SVG-Ausgabe ohne Browser. Der Logikeditor und die Ergebnisse der Logikaufgabe dürfen sich dabei nicht ändern.
 
@@ -10,9 +10,9 @@ Die Stromlaufplanaufgabe braucht vieles, was die Logikaufgabe schon hat: die Spr
 
 **Unverändert verschoben, unter den alten Namen erreichbar.** Code zieht wörtlich in die gemeinsame Datei; die Logikdateien beziehen ihn von dort und stellen ihn unter den bisherigen Namen weiter bereit, sodass kein Aufrufer der Logikaufgabe sich ändert. Wer Kern- oder Editorcode lädt, lädt die gemeinsamen Dateien zuerst. Ihre Reihenfolge steht an einer Stelle in Dart; die beiden Seiten des Erstellmodus nennen sie als Skript-Tags.
 
-**Bitgleiche Ergebnisse der Logikaufgabe.** Die vorhandenen Tests der Logikaufgabe beweisen es und werden dafür nicht geändert; nur die Ladeliste der Testhilfe für den Kern wächst um die neuen Dateinamen. Dazu gehören der Vergleich mit dem Maxima-Kern und der Test der Prüfsumme gegen die Abnahme in Maxima; ohne Maxima laufen sie nicht, und das wird gemeldet. Für die Schritte im Editor, die sich ohne Browser nicht prüfen lassen, gibt es eine schriftliche Prüfliste, die nach jedem Schritt im echten Erstellmodus und in einem erzeugten Element durchgegangen wird.
+**Bitgleiche Ergebnisse der Logikaufgabe.** Die vorhandenen Tests der Logikaufgabe beweisen es und werden dafür nicht geändert; nur die Ladeliste der Testhilfe für den Kern wächst um die neuen Dateinamen. Dazu gehören der Vergleich mit dem Maxima-Kern und der Test der Prüfsumme gegen die Abnahme in Maxima; ohne Maxima laufen sie nicht, und das wird gemeldet.
 
-**Was je Funktion bleibt.** Leitungsführung, Modell, Figuren und das Lesen eines Stands bleiben je Editor; Leitungen, Modell und Symbole des Stromlaufplans entstehen neu ([ADR 0014](0014-leitungen-sind-geometrie.md)). Simulation, Suche und Einzelfehler der Logikaufgabe und ihr Maxima-Kern bleiben bei ihr. Auf der Dart-Seite ziehen nur allgemeine Teile (JSON lesen, STACK-Text und -XML, Regeln für Elemente) in den gemeinsamen Kern des Plugins; Bericht, Abnahme, Verhaltensvergleich und Anzeige bleiben je Funktion.
+**Was je Funktion bleibt.** Leitungsführung, Modell, Figuren und das Lesen eines Stands bleiben je Editor; Leitungen, Modell und Symbole des Stromlaufplans entstehen neu ([ADR 0014](0014-leitungen-sind-geometrie.md)). Simulation, Suche und Einzelfehler der Logikaufgabe und ihr Maxima-Kern bleiben bei ihr. Auf der Dart-Seite liegen nur allgemeine Teile (JSON lesen, STACK-Text, -XML und Startvorlagen, Abnahme in Maxima, Element, Rahmen und Regeln für Elemente, Grundgerüst der Papierfassung, Ablegen von Frage und Element) im gemeinsamen Kern des Plugins; Bericht, Abnahme, Verhaltensvergleich und Anzeige bleiben je Funktion.
 
 ## Gründe
 

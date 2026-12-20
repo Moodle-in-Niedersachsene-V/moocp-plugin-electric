@@ -1,6 +1,6 @@
 # 43 Dokumentation und Abschluss der Entscheidungen
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 41, 42
 Merkmale: parallel möglich
@@ -23,3 +23,5 @@ README, Anforderungen, Entwurf, ADRs, Glossar und Änderungsprotokoll beschreibe
 - Ticket 44 kann Größen messen, die die ADRs berühren (`ans2`, Fragetext); gegebenenfalls später nachziehen.
 
 ## Comments
+
+- Stand: README, Anforderungen, Entwurf, ADRs 0013 bis 0020 (gelten), Glossar und Änderungsprotokoll beschreiben den gebauten Stand; vier Bildschirmfotos der Planaufgabe mit `docs/images/quelle/bilder.ps1` (nur die Planszenen gelaufen, die Logikbilder sind unverändert). Die ganze Testsuite lief danach grün (2139 Tests).
