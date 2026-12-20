@@ -214,9 +214,11 @@ void main() {
     ),
   );
 
-  /// Öffnet den Editor mit [quelle] und wartet, bis die Seite sich gemeldet hat.
+  /// Öffnet den Editor mit [quelle] als Entwurf und wartet, bis die Seite sich
+  /// gemeldet hat. So ist der Editor ohne Ausgangsstand wie bei einer neuen
+  /// Aufgabe; mit Ausgangsstand öffnet [oeffneBestehende] ihn.
   Future<void> oeffne(Map<String, Object?>? quelle) async {
-    final a = await rufe(werkzeuge.editor, {'aufgabe': ?quelle});
+    final a = await rufe(werkzeuge.editor, {'entwurf': ?quelle});
     expect(a.fehler, isFalse, reason: a.text);
     await seite.geoeffnet.future;
   }
@@ -230,6 +232,7 @@ void main() {
       'elektro_stromlaufplan_bewerten',
       'elektro_stromlaufplan_frage',
       'elektro_stromlaufplan_element',
+      'elektro_stromlaufplan_lesen',
     ]);
     for (final w in werkzeuge.alle) {
       expect(w.beschreibung.length, greaterThan(200), reason: w.name);
@@ -239,6 +242,7 @@ void main() {
           'elektro_stromlaufplan_editor_lesen',
           'elektro_stromlaufplan_pruefen',
           'elektro_stromlaufplan_bewerten',
+          'elektro_stromlaufplan_lesen',
         }.contains(w.name),
         reason: w.name,
       );
@@ -933,6 +937,201 @@ void main() {
         expect(b.fehler, isTrue);
         expect(b.text, contains('titel fehlt'));
         expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+      },
+    );
+  });
+
+  group('elektro_stromlaufplan_lesen und Editor mit datei', () {
+    const vorlageText =
+        '<quiz><question type="stack"><stackversion><text>2026101500'
+        '</text></stackversion></question></quiz>';
+
+    String wurzel() => Directory(arbeit).resolveSymbolicLinksSync();
+
+    /// Legt die Frage zu [aufgabe] ab und gibt den Pfad ihrer XML zurück,
+    /// relativ zum Arbeitsordner.
+    Future<String> frageDatei(Map<String, Object?> aufgabe) async {
+      final vorlage = File(p.join(arbeit, 'vorlage.xml'))
+        ..writeAsStringSync(vorlageText);
+      final a = await rufe(werkzeuge.frage, {
+        'aufgabe': aufgabe,
+        'vorlage': vorlage.path,
+      }, true);
+      expect(a.fehler, isFalse, reason: a.text);
+      return a.text.split('\n')[1];
+    }
+
+    Future<String> elementDatei(Map<String, Object?> aufgabe) async {
+      final a = await rufe(werkzeuge.element, {'aufgabe': aufgabe}, true);
+      expect(a.fehler, isFalse, reason: a.text);
+      return Directory(p.join(wurzel(), 'plugin-elektro', 'dateien'))
+          .listSync()
+          .map((f) => f.path)
+          .singleWhere((f) => f.endsWith('selbsthaltung.html'));
+    }
+
+    Future<Antwort> lesen(Map<String, Object?> argumente) =>
+        rufe(werkzeuge.lesen, argumente, true);
+
+    Map<String, Object?> json(Antwort a) {
+      const marke = 'Stromlaufplanaufgabe (JSON):\n';
+      return (jsonDecode(
+        a.text.substring(a.text.indexOf(marke) + marke.length),
+      ) as Map).cast();
+    }
+
+    Future<Antwort> editorMitDatei(
+      String datei,
+      Map<String, Object?> Function(Map<String, Object?>) aenderung,
+    ) async {
+      seite.aenderung = aenderung;
+      final a = await rufe(werkzeuge.editor, {'datei': datei}, true);
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Standnummer 0'));
+      await seite.geoeffnet.future;
+      await seite.beendet.future;
+      return rufe(werkzeuge.editorLesen);
+    }
+
+    test('liest die Aufgabe aus der Frage und aus dem Element', () async {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final normiert = Stromlaufplanaufgabe.ausJson(
+        JsonObjekt.von(aufgabe, 'a'),
+      ).alsJson();
+      final frage = await lesen({'datei': await frageDatei(aufgabe)});
+      expect(frage.fehler, isFalse, reason: frage.text);
+      expect(frage.text, contains('STACK-Frage'));
+      expect(json(frage), normiert);
+      final element = await lesen({'datei': await elementDatei(aufgabe)});
+      expect(element.fehler, isFalse, reason: element.text);
+      expect(element.text, contains('Element'));
+      expect(json(element), normiert);
+    });
+
+    test('eine Datei anderer Art, eine fehlende und eine fremde', () async {
+      final txt = File(p.join(arbeit, 'x.txt'))..writeAsStringSync('x');
+      final a = await lesen({'datei': txt.path});
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('XML-Datei'));
+      expect((await lesen({'datei': 'gibt-es-nicht.xml'})).fehler, isTrue);
+      expect((await lesen({})).fehler, isTrue);
+      final fremd = File(p.join(temp.path, 'fremd.xml'))
+        ..writeAsStringSync(vorlageText);
+      final b = await lesen({'datei': fremd.path});
+      expect(b.fehler, isTrue);
+      expect(b.text, contains('außerhalb'));
+    });
+
+    test('nur Form geändert: kurze Antwort, Frage ohne Vorlage', () async {
+      final datei = await frageDatei(_aufgabe('selbsthaltung'));
+      final a = await editorMitDatei(
+        datei,
+        (s) => {...s, 'titel': 'Anders benannt'},
+      );
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('nur Titel'));
+      expect(a.text, contains('Die Anforderungen sind unverändert'));
+      expect(a.text, isNot(contains('Stromlaufplanaufgabe (JSON)')));
+      final frage = await rufe(werkzeuge.frage, {}, true);
+      expect(frage.fehler, isFalse, reason: frage.text);
+      final neu = File(p.join(wurzel(), frage.text.split('\n')[1]));
+      expect(
+        aufgabeAusStackXml(neu.readAsStringSync()).titel,
+        'Anders benannt',
+      );
+      expect(
+        frage.text,
+        contains('Sachnummer'),
+        reason: 'die Frage ist eine neue Version der gelesenen',
+      );
+    });
+
+    test('Musterlösung anders gelegt, gleiches Verhalten', () async {
+      final datei = await frageDatei(_aufgabe('selbsthaltung'));
+      final a = await editorMitDatei(datei, (s) {
+        final neu = jsonDecode(jsonEncode(s)) as Map<String, Object?>;
+        final m = (neu['musterloesung'] as Map).cast<String, Object?>();
+        // Alles gleich weit nach rechts: dieselbe Schaltung, anders gelegt.
+        for (final b in (m['bauteile'] as List).cast<Map>()) {
+          b['x'] = (b['x'] as num) + 20;
+        }
+        for (final l in (m['leitungen'] as List).cast<Map>()) {
+          l['punkte'] = [
+            for (final pt in (l['punkte'] as List).cast<List>())
+              [(pt[0] as num) + 20, pt[1]],
+          ];
+        }
+        return neu;
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('anders gebaut oder gelegt'));
+      expect(a.text, contains('verhält sich'));
+      expect(a.text, isNot(contains('Stromlaufplanaufgabe (JSON)')));
+    });
+
+    test('Musterlösung mit anderem Verhalten: Ablauf, kein Freigabe', () async {
+      final datei = await frageDatei(_aufgabe('selbsthaltung'));
+      final falsch = _loesung('selbsthaltung', 'ohne-selbsthaltung');
+      final a = await editorMitDatei(
+        datei,
+        (s) => {...s, 'musterloesung': falsch},
+      );
+      expect(a.fehler, isFalse, reason: a.text);
+      final text = a.text;
+      if (text.contains('Die Prüfung meldet')) {
+        // Die Anforderungen lehnen die neue Musterlösung schon selbst ab.
+        expect(text, contains('Stromlaufplanaufgabe (JSON)'));
+      } else {
+        expect(text, contains('verhält sich anders'));
+        expect(text, contains('S1 drücken'));
+      }
+      final frage = await rufe(werkzeuge.frage, {}, true);
+      expect(frage.fehler, isTrue);
+      expect(frage.text, contains('nicht geprüft'));
+    });
+
+    test('Betriebsmittel geändert: die betroffenen Anforderungen', () async {
+      final datei = await frageDatei(_aufgabe('selbsthaltung'));
+      final a = await editorMitDatei(datei, (s) {
+        final neu = jsonDecode(jsonEncode(s)) as Map<String, Object?>;
+        for (final b in (neu['betriebsmittel'] as List).cast<Map>()) {
+          if (b['kennzeichen'] == 'Q1') b['art'] = 'relais';
+        }
+        return neu;
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Betriebsmittel haben sich'));
+      expect(a.text, contains('- einschalten:'));
+      expect(a.text, contains('Stromlaufplanaufgabe (JSON)'));
+    });
+
+    test(
+      'das Element: der Editor mit seiner Datei, element ohne ordner',
+      () async {
+        final datei = await elementDatei(_aufgabe('selbsthaltung'));
+        final a = await editorMitDatei(
+          datei,
+          (s) => {...s, 'titel': 'Neu im Element'},
+        );
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('nur Titel'));
+        final e = await rufe(werkzeuge.element, {}, true);
+        expect(e.fehler, isFalse, reason: e.text);
+        expect(
+          e.text,
+          contains('Neu im Element'.toLowerCase().replaceAll(' ', '-')),
+        );
+      },
+    );
+
+    test(
+      'ohne Vorgänger: frage und element brauchen aufgabe und vorlage',
+      () async {
+        final f = await rufe(werkzeuge.frage, {}, true);
+        expect(f.fehler, isTrue);
+        final a = await rufe(werkzeuge.editor, {'datei': 'fehlt.xml'}, true);
+        expect(a.fehler, isTrue);
+        expect(seite.adresse, isNull);
       },
     );
   });

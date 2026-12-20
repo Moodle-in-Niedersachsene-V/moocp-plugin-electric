@@ -65,9 +65,12 @@ var ElektroPlanKern = (function () {
   function netzliste(schaltung) {
     return PlanSim.netze(schaltung);
   }
+  function vergleiche(aufgabe, alt, neu) {
+    return PlanPruef.vergleiche(aufgabe, alt, neu);
+  }
   return {
     bewerte, bewerteBegrenzt, teilloesungen, schaltungsfehler, aufgabeFehler, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
-    kennzeichen, netzliste,
+    kennzeichen, netzliste, vergleiche,
   };
 })();
 ''';

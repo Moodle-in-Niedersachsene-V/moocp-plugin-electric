@@ -112,8 +112,66 @@ abstract interface class StromlaufplanPruefkern {
   /// Die elektrischen Netze von [schaltung] nach der einen Verbindungsregel.
   PlanNetze netzliste(Stromlaufplan schaltung);
 
+  /// Vergleicht das Verhalten von [alt] und [neu], zwei Plänen von [aufgabe]:
+  /// Zeigen beide bei jeder Folge von Betätigungen ab dem Einschalten nach
+  /// jedem Schritt dasselbe an den Betriebsmitteln der Aufgabe? Ein ungültiger
+  /// Plan, zu viele Quellen oder ein zu großer Zustandsraum ergeben
+  /// [PlanVerhaltenUnbestimmt], keine Ausnahme; wirft [FormatFehler], wenn der
+  /// Kern die [aufgabe] nicht lesen kann.
+  PlanVerhaltensvergleich vergleiche(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan alt,
+    Stromlaufplan neu,
+  );
+
   /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
   void freigeben();
+}
+
+/// Das Ergebnis von [StromlaufplanPruefkern.vergleiche].
+sealed class PlanVerhaltensvergleich {
+  const PlanVerhaltensvergleich();
+}
+
+/// Beide Pläne zeigen bei jeder Folge dasselbe.
+final class PlanVerhaltenGleich extends PlanVerhaltensvergleich {
+  const PlanVerhaltenGleich();
+}
+
+/// Der kürzeste Ablauf, nach dem sich die Pläne unterscheiden. [folge] ist das
+/// Einschalten und je Schritt eine Betätigung in Worten, wie ein Gegenbeispiel
+/// der Bewertung sie schreibt; [alt] und [neu] sagen, was danach im bisherigen
+/// und im neuen Plan an ist, [unterschiede] nennt die Größen, die sich
+/// unterscheiden. [quellen], [start] und [ablauf] haben die Form wie im
+/// [PlanBericht] (Zählung der Quellen ab 1) und lassen den Ablauf nachspielen:
+/// Ein Schritt, den ein Plan nicht kennt (das Ablaufen einer Zeit, die dort
+/// nicht läuft), bleibt für ihn ohne Wirkung.
+final class PlanVerhaltenVerschieden extends PlanVerhaltensvergleich {
+  const PlanVerhaltenVerschieden({
+    required this.folge,
+    required this.alt,
+    required this.neu,
+    required this.unterschiede,
+    required this.quellen,
+    required this.start,
+    required this.ablauf,
+  });
+
+  final List<String> folge;
+  final String alt;
+  final String neu;
+  final List<String> unterschiede;
+  final List<PlanQuelle> quellen;
+  final List<int> start;
+  final List<PlanSchritt> ablauf;
+}
+
+/// Der Vergleich ließ sich nicht entscheiden; [grund] ist für die KI. Das gilt
+/// nie als gleich.
+final class PlanVerhaltenUnbestimmt extends PlanVerhaltensvergleich {
+  const PlanVerhaltenUnbestimmt(this.grund);
+
+  final String grund;
 }
 
 /// Die Musterlösung ohne das Hauptsymbol eines Betriebsmittels.

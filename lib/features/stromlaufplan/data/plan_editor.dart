@@ -34,9 +34,14 @@ final class PlanEditorOffen extends PlanEditorLage {
 /// Die Lehrkraft hat „Fertig“ gedrückt: [aufgabe] ist die Aufgabe als
 /// JSON-Objekt, Positionen der Bauteile eingeschlossen, und lässt sich lesen.
 final class PlanEditorFertig extends PlanEditorLage {
-  const PlanEditorFertig(this.aufgabe);
+  const PlanEditorFertig(this.aufgabe, {this.ausgangsstand});
 
   final Map<String, Object?> aufgabe;
+
+  /// Die bestehende Aufgabe, mit der der Editor geöffnet wurde (so, wie sie in
+  /// Moodle steht); `null` bei einer neuen. Sie bleibt über
+  /// [PlanEditor.aendere] hinweg dieselbe.
+  final Stromlaufplanaufgabe? ausgangsstand;
 }
 
 /// Die Lehrkraft hat mit „Abbrechen“ beendet; es gibt keinen Stand.
@@ -64,32 +69,44 @@ final class PlanEditor {
 
   final EditorDienst _dienst;
 
+  /// Die bestehende Aufgabe, mit der der Editor geöffnet wurde. [aendere] rührt
+  /// sie nicht an: Verglichen wird mit dem, was in Moodle steht, nicht mit dem
+  /// letzten Entwurf der KI.
+  Stromlaufplanaufgabe? _ausgangsstand;
+
   /// Die Seite unter `web/`.
   static const seite = 'stromlaufplan/editor/erstellen.html';
 
   /// Öffnet den Editor mit [quelle] (eine Aufgabe oder ein Entwurf der KI;
   /// `null`: leerer Editor) und kehrt zurück, sobald der Browser gestartet ist.
-  /// Ein offener Editor endet dabei ohne Stand. [profil] ist das Instanzprofil
-  /// des Aufrufs.
-  Future<void> oeffne({Map<String, Object?>? quelle, String? profil}) =>
-      _dienst.oeffne(
-        seite: seite,
-        entwurf: quelle,
-        profil: profil,
-        // „Fertig“ mit einer Aufgabe, die sich nicht lesen lässt, lehnt der
-        // Server ab: Die Seite zeigt der Lehrkraft die Meldung und bleibt
-        // offen, statt dass die KI später einen Stand bekommt, mit dem sie
-        // nichts tun kann.
-        pruefeStand: (stand) {
-          if (stand is! Map) return 'Der Entwurf ist kein Objekt.';
-          try {
-            aufgabeAusStand(stand.cast<String, Object?>());
-          } on FormatFehler catch (f) {
-            return 'Die Aufgabe ist nicht brauchbar: ${f.meldung}';
-          }
-          return null;
-        },
-      );
+  /// Ein offener Editor endet dabei ohne Stand. [ausgangsstand] ist die
+  /// bestehende Aufgabe, die [quelle] wiedergibt (`null` bei einem Entwurf oder
+  /// leerem Editor). [profil] ist das Instanzprofil des Aufrufs.
+  Future<void> oeffne({
+    Map<String, Object?>? quelle,
+    Stromlaufplanaufgabe? ausgangsstand,
+    String? profil,
+  }) {
+    _ausgangsstand = ausgangsstand;
+    return _dienst.oeffne(
+      seite: seite,
+      entwurf: quelle,
+      profil: profil,
+      // „Fertig“ mit einer Aufgabe, die sich nicht lesen lässt, lehnt der
+      // Server ab: Die Seite zeigt der Lehrkraft die Meldung und bleibt
+      // offen, statt dass die KI später einen Stand bekommt, mit dem sie
+      // nichts tun kann.
+      pruefeStand: (stand) {
+        if (stand is! Map) return 'Der Entwurf ist kein Objekt.';
+        try {
+          aufgabeAusStand(stand.cast<String, Object?>());
+        } on FormatFehler catch (f) {
+          return 'Die Aufgabe ist nicht brauchbar: ${f.meldung}';
+        }
+        return null;
+      },
+    );
+  }
 
   /// moocp hat das Instanzprofil [profil] abgemeldet: Ein Editor aus diesem
   /// Profil endet ohne Stand.
@@ -118,6 +135,7 @@ final class PlanEditor {
       case EditorFertig(:final stand):
         return PlanEditorFertig(
           aufgabeAusStand((stand as Map).cast<String, Object?>()),
+          ausgangsstand: _ausgangsstand,
         );
       case EditorAbbruchSeite():
         return const PlanEditorAbgebrochen();

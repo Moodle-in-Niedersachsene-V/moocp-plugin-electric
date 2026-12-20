@@ -252,6 +252,46 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
     });
   }
 
+  @override
+  PlanVerhaltensvergleich vergleiche(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan alt,
+    Stromlaufplan neu,
+  ) {
+    final antwort = _rufe('vergleiche', [
+      aufgabe.alsJson(),
+      alt.alsJson(),
+      neu.alsJson(),
+    ]);
+    _wirfFehlerDesKerns(antwort);
+    return _alsAntwort(() {
+      final j = JsonObjekt.von(antwort, 'Vergleich');
+      switch (j.text('ergebnis')) {
+        case 'gleich':
+          return const PlanVerhaltenGleich();
+        case 'unbestimmt':
+          return PlanVerhaltenUnbestimmt(j.text('grund'));
+        case 'verschieden':
+          return PlanVerhaltenVerschieden(
+            folge: j.texte('folge'),
+            alt: j.text('alt'),
+            neu: j.text('neu'),
+            unterschiede: j.texte('unterschiede'),
+            quellen: j.objekte('quellen', PlanQuelle.ausJson),
+            start: j.ganzzahlen('start'),
+            ablauf: [
+              for (final paar in j.ganzzahlPaare('ablauf'))
+                PlanSchritt(paar.$1, paar.$2),
+            ],
+          );
+        default:
+          throw const FormatFehler(
+            'Der Vergleich hat ein unbekanntes Ergebnis.',
+          );
+      }
+    });
+  }
+
   static Map<String, int> _netzNummern(JsonObjekt j, String schluessel) {
     final roh = j.objektOderNull(schluessel, (o) => o.ohne(const {}));
     return Map.unmodifiable({

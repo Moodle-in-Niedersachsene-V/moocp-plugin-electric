@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcp_dart/mcp_dart.dart' show JsonSchema;
+import 'package:path/path.dart' as p;
 
 import '../../../core/json/json_lesen.dart';
 import '../../../core/moodle/druck_fassung.dart' show DruckFassungFehler;
@@ -21,6 +22,7 @@ import '../data/plan_editor.dart';
 import '../data/plan_element_datei.dart';
 import '../data/plan_quellen.dart';
 import '../data/plan_stack_frage.dart';
+import '../domain/plan_aenderung.dart';
 import '../domain/plan_bewertung.dart';
 import '../domain/plan_pruefkern.dart';
 import '../domain/stromlaufplan.dart';
@@ -87,6 +89,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     }
   }
 
+  /// Was das Plugin zum offenen Editor weiß; ein neuer Editor ersetzt es.
+  _Sitzung _sitzung = _Sitzung();
+
   List<Werkzeug> get alle => [
     editor,
     editorLesen,
@@ -95,6 +100,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     bewerten,
     frage,
     element,
+    lesen,
   ];
 
   Werkzeug get editor => Werkzeug(
@@ -110,8 +116,10 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'Absicherung). Die Lehrkraft baut im Editor die Vorgabe (womit '
         'Lernende beginnen) und die Musterlösung. Nimm dieses Werkzeug, um '
         'eine Aufgabe neu anzulegen (leer oder mit einem Entwurf, den du nach '
-        'dem Gespräch mit der Lehrkraft schreibst) und um eine bestehende, '
-        'die du als JSON hast, zu ändern. Ablauf: '
+        'dem Gespräch mit der Lehrkraft schreibst) und um eine bestehende zu '
+        'ändern: Gib dafür „datei“ an, die Datei, die moocp von der Frage oder '
+        'dem Element gelesen hat (frage_lesen, aktivitaet_lesen); das Plugin '
+        'liest die Aufgabe selbst, sie geht nicht durch dich. Ablauf: '
         '1. Öffne den Editor, sag der Lehrkraft, dass sie dir im Chat '
         'schreibt, wenn sie fertig ist oder du etwas ändern sollst, und '
         'beende deine Antwort; warte nicht auf sie, sonst erreichen dich ihre '
@@ -124,13 +132,22 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'erst dann gibt das Lesen die fertige Aufgabe. Danach: Anforderungen '
         'mit der Lehrkraft klären und mit elektro_stromlaufplan_pruefen '
         'prüfen. Anforderungen und alle anderen Felder, die der Editor nicht '
-        'bearbeitet, bleiben aus deiner Eingabe erhalten. Gib höchstens eines '
-        'von aufgabe und entwurf an; ohne beide öffnet sich ein leerer '
-        'Editor. Höchstens ein Editor für Stromlaufpläne ist offen; ein neuer '
-        'Aufruf beendet den offenen ohne Stand.',
+        'bearbeitet, bleiben aus deiner Eingabe erhalten. Bei einer '
+        'bestehenden Aufgabe (datei oder aufgabe) ordnet das Plugin die '
+        'Änderung selbst ein und sagt in der Antwort von '
+        'elektro_stromlaufplan_editor_lesen, wie es weitergeht. Gib höchstens '
+        'eines von datei, aufgabe und entwurf an; ohne alle drei öffnet sich '
+        'ein leerer Editor. Höchstens ein Editor für Stromlaufpläne ist offen; '
+        'ein neuer Aufruf beendet den offenen ohne Stand.',
     wirkung: Wirkung.schreibend,
     eingabe: JsonSchema.object(
       properties: {
+        'datei': JsonSchema.string(
+          description:
+              'Eine bestehende Aufgabe zum Ändern: Pfad der Datei im '
+              'Arbeitsordner, die moocp gelesen hat (.xml: STACK-Frage, .html: '
+              'Element). Der Normalfall beim Ändern.',
+        ),
         'aufgabe': JsonSchema.object(
           description:
               'Eine bestehende Aufgabe zum Ändern, wenn du sie schon als JSON '
@@ -150,17 +167,40 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = objektOderNull(aufruf.argumente['aufgabe']);
       final entwurf = objektOderNull(aufruf.argumente['entwurf']);
-      if (aufgabe != null && entwurf != null) {
+      final dateiArgument = aufruf.argumente['datei'];
+      final datei = dateiArgument is String && dateiArgument.isNotEmpty
+          ? dateiArgument
+          : null;
+      if ([aufgabe, entwurf, datei].nonNulls.length > 1) {
         return const Antwort.fehler(
-          'Gib höchstens eines von „aufgabe“ und „entwurf“ an, nicht beide.',
+          'Gib höchstens eines von „datei“, „aufgabe“ und „entwurf“ an, nicht '
+          'beide oder alle.',
         );
       }
-      if (aufgabe != null) {
-        Stromlaufplanaufgabe.ausJson(JsonObjekt.von(aufgabe, 'aufgabe'));
+      var quelle = aufgabe ?? entwurf;
+      Stromlaufplanaufgabe? ausgangsstand;
+      var sitzung = _Sitzung();
+      var herkunft = '';
+      if (datei != null) {
+        final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
+        final pfad = arbeitsordner.vorhandeneDatei(datei);
+        final (art, gelesen) = _leseAufgabeDatei(pfad);
+        ausgangsstand = gelesen;
+        quelle = gelesen.alsJson();
+        sitzung = _Sitzung.ausDatei(pfad, art);
+        herkunft =
+            ' mit der Aufgabe „${gelesen.titel ?? ''}“ aus dem Einsatzort '
+            '${art.bezeichnung}';
+      } else if (aufgabe != null) {
+        ausgangsstand = Stromlaufplanaufgabe.ausJson(
+          JsonObjekt.von(aufgabe, 'aufgabe'),
+        );
       }
+      _sitzung = sitzung;
       try {
         await (await _planEditor).oeffne(
-          quelle: aufgabe ?? entwurf,
+          quelle: quelle,
+          ausgangsstand: ausgangsstand,
           profil: aufruf.profil,
         );
       } on BrowserFehler catch (f) {
@@ -169,9 +209,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           'braucht einen Standardbrowser auf diesem Rechner.',
         );
       }
-      return const Antwort.text(
-        'Der Editor ist im Browser der Lehrkraft geöffnet (Standnummer 0) und '
-        'bleibt offen. Beende jetzt deine Antwort: Sag der Lehrkraft in ein, '
+      return Antwort.text(
+        'Der Editor ist im Browser der Lehrkraft geöffnet$herkunft '
+        '(Standnummer 0) und bleibt offen. Beende jetzt deine Antwort: Sag der Lehrkraft in ein, '
         'zwei Sätzen, was sie im Editor sieht und dass sie dir im Chat '
         'schreibt, wenn sie fertig ist oder du etwas ändern sollst. Warte '
         'nicht auf „Fertig“ (kein wiederholtes Lesen, kein Warte-Befehl): '
@@ -194,7 +234,19 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'die elektro_stromlaufplan_editor_aendern verlangt. Hat die Lehrkraft '
         '„Fertig – an die KI geben“ gedrückt: die fertige Aufgabe als '
         'JSON-Text; Anforderungen und alle anderen Felder, die der Editor '
-        'nicht bearbeitet, bleiben aus deiner Eingabe erhalten. Hat sie '
+        'nicht bearbeitet, bleiben aus deiner Eingabe erhalten. Hast du den '
+        'Editor mit einer bestehenden Aufgabe geöffnet (datei oder aufgabe), '
+        'ordnet das Plugin die Änderung gegen sie ein und prüft sie selbst; '
+        'eine umgebaute Musterlösung vergleicht es im Verhalten mit der '
+        'bisherigen: Hat sich nur die Form oder die Schaltung geändert, ist '
+        'die Prüfung in Ordnung und verhält sich die Musterlösung gleich, kommt '
+        'eine kurze Antwort ohne JSON, und elektro_stromlaufplan_frage oder '
+        'elektro_stromlaufplan_element erzeugen danach ohne aufgabe. Sonst '
+        '(Betriebsmittel geändert, Meldungen, neues Verhalten der '
+        'Musterlösung) nennt die Antwort die betroffenen Anforderungen, die '
+        'Meldungen oder den kürzesten Ablauf, nach dem sich die Pläne '
+        'unterscheiden, und gibt die Aufgabe als JSON: Passe die '
+        'Anforderungen an. Hat sie '
         'abgebrochen: das steht in der Antwort. Ruf es auf, wenn du wissen '
         'willst, was die Lehrkraft gebaut hat, vor jeder Änderung mit '
         'elektro_stromlaufplan_editor_aendern und immer, wenn die Lehrkraft '
@@ -240,6 +292,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               jsonEncode(entwurf),
             ].join('\n'),
           );
+        case PlanEditorFertig(:final aufgabe, ausgangsstand: final alt?):
+          return _fertigGegenAusgangsstand(aufgabe, alt);
         case PlanEditorFertig(:final aufgabe):
           final anforderungen = aufgabe['anforderungen'];
           return Antwort.text(
@@ -398,16 +452,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     ),
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = await _aufgabeOderFertige(aufruf);
-      final (meldungen, tatsachen, teile) = await _mitKern((kern) {
-        final bewertung = PlanBewertung(kern);
-        return (
-          bewertung.pruefeAufgabe(aufgabe),
-          bewertung.tatsachen(aufgabe),
-          bewertung.teilloesungen(aufgabe),
-        );
-      });
-      final fakten = [...tatsachen, planTeilloesungenText(teile)]
-        ..removeWhere((t) => t.isEmpty);
+      final (meldungen, fakten) = await _pruefeMitSchema(aufgabe);
       if (meldungen.isEmpty) {
         final hoechst = aufgabe.anforderungen.fold(0, (s, a) => s + a.punkte);
         return Antwort.text(
@@ -493,8 +538,14 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'Moodle-XML-Datei im Arbeitsordner von moocp (mit Editor, '
         'Rückmeldebaum und Testfällen: Musterlösung, leere Abgabe, jede '
         'Gegenprobe). Die Stromlaufplanaufgabe steckt danach vollständig in der '
-        'Frage. Vorher elektro_stromlaufplan_pruefen. Ohne aufgabe nimmt es die '
-        'fertige Aufgabe aus dem Editor (nach „Fertig“). Vorlage: für eine neue '
+        'Frage und lässt sich mit elektro_stromlaufplan_lesen '
+        'zurückgewinnen. Vorher elektro_stromlaufplan_pruefen. Ohne aufgabe '
+        'nimmt es die fertige Aufgabe aus dem Editor (nach „Fertig“; hast du '
+        'den Editor mit einer bestehenden Aufgabe geöffnet, erst nachdem '
+        'elektro_stromlaufplan_editor_lesen sie geprüft und für in Ordnung '
+        'befunden hat); war die Quelle eine STACK-Frage (datei), ist sie dann '
+        'auch die Vorlage und das Ergebnis die nächste Version der Frage. '
+        'Vorlage: für eine neue '
         'Frage eine mit dem moocp-Werkzeug stack_xml gebaute Datei derselben '
         'Instanz (nur für die STACK-Version; Frage mit einem Testfall genügt); '
         'für eine neue Version einer bestehenden Frage die XML, die '
@@ -514,7 +565,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'vorlage': JsonSchema.string(
           description:
               'Pfad im Arbeitsordner: neue Frage – XML von stack_xml; neue '
-              'Version – die von moocp gelesene XML der bestehenden Frage.',
+              'Version – die von moocp gelesene XML der bestehenden Frage. '
+              'Pflicht, außer ohne aufgabe nach dem Öffnen des Editors mit '
+              'der XML einer Frage (datei).',
         ),
         'aufgabentext': JsonSchema.string(
           description:
@@ -522,20 +575,28 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               'der aufgabentext der Stromlaufplanaufgabe als ein Absatz.',
         ),
       },
-      required: ['vorlage'],
     ),
     aufruf: (aufruf) => _melde(() async {
+      final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final vorlageArgument = aufruf.argumente['vorlage'];
-      if (vorlageArgument is! String || vorlageArgument.isEmpty) {
-        throw const Anleitung(
-          'vorlage fehlt: Nenne die Datei von stack_xml (neue Frage) oder die '
-          'von moocp gelesene XML der Frage (neue Version).',
-        );
+      final String vorlagePfad;
+      if (vorlageArgument is String && vorlageArgument.isNotEmpty) {
+        vorlagePfad = arbeitsordner.vorhandeneDatei(vorlageArgument);
+      } else {
+        final xmlDatei = ausEditor ? _sitzung.xmlDatei : null;
+        if (xmlDatei == null) {
+          throw const Anleitung(
+            'vorlage fehlt: Nenne die Datei von stack_xml (neue Frage) oder '
+            'die von moocp gelesene XML der Frage (neue Version). Nur ohne '
+            'aufgabe nach dem Öffnen des Editors mit der XML einer Frage '
+            '(datei) ist sie diese XML.',
+          );
+        }
+        vorlagePfad = xmlDatei;
       }
-      final vorlage = File(arbeitsordner.vorhandeneDatei(vorlageArgument))
-          .readAsStringSync();
+      final vorlage = File(vorlagePfad).readAsStringSync();
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
@@ -570,7 +631,11 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'aktivitaet_anlegen oder aendern vorbereitet hast (er muss im '
         'Arbeitsordner liegen); ohne „ordner“ in den eigenen Ordner des '
         'Plugins. Vorher elektro_stromlaufplan_pruefen. Ohne aufgabe nimmt es '
-        'die fertige Aufgabe aus dem Editor (nach „Fertig“). Ein Element ist '
+        'die fertige Aufgabe aus dem Editor (nach „Fertig“; hast du den Editor '
+        'mit einer bestehenden Aufgabe geöffnet, erst nachdem '
+        'elektro_stromlaufplan_editor_lesen sie geprüft und für in Ordnung '
+        'befunden hat); war die Quelle ein Element (datei in dateien/ eines '
+        'Ordners), ist dessen Ordner dann das Ziel. Ein Element ist '
         'unbewertet: Lernende zeichnen, simulieren und sehen mit '
         'anzeige.feedback, was ihr Plan erfüllt. Ein Element ist für Lernende '
         'lesbar, auch Musterlösung, Anforderungen und Gegenproben: Sag das '
@@ -595,18 +660,20 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'ordner': JsonSchema.string(
           description:
               'Optional: Ordner im Arbeitsordner, in dessen dateien/ die '
-              'Datei kommt.',
+              'Datei kommt. Ohne aufgabe nach dem Öffnen des Editors mit einem '
+              'Element (datei) dessen Ordner.',
         ),
       },
     ),
     aufruf: (aufruf) => _melde(() async {
+      final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       return legeElementAb(
         arbeitsordner: arbeitsordner,
         ordnerArgument: aufruf.argumente['ordner'],
-        sitzungsOrdner: null,
+        sitzungsOrdner: ausEditor ? _sitzung.elementOrdner : null,
         titel: aufgabe.titel ?? '',
         erzeuge: () => PlanElementErzeuger(quellen).erzeuge(aufgabe),
         lesbarHinweis:
@@ -616,8 +683,52 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     }),
   );
 
+  Werkzeug get lesen => Werkzeug(
+    name: 'elektro_stromlaufplan_lesen',
+    titel: 'Stromlaufplanaufgabe aus Frage oder Element lesen',
+    beschreibung:
+        'Gewinnt die vollständige Stromlaufplanaufgabe aus einer Datei zurück, '
+        'die moocp gelesen hat: die XML einer STACK-Frage (frage.xml von '
+        'frage_lesen, kategorie-<id>.xml von fragen_lesen) oder die '
+        'HTML-Datei eines Elements aus dateien/ (etwa von aktivitaet_lesen). '
+        'Nimm es, um eine Stromlaufplanaufgabe zu bewerten oder zu '
+        'reparieren, die in Moodle steht und als JSON durch dich gehen soll. '
+        'Zum Ändern nimm elektro_stromlaufplan_editor mit datei: Dann geht die '
+        'Aufgabe nicht durch dich. Antwort: die Stromlaufplanaufgabe als '
+        'JSON-Text. Nur Dateien im Arbeitsordner von moocp. Ändert nichts.',
+    wirkung: Wirkung.lesend,
+    eingabe: JsonSchema.object(
+      properties: {
+        'datei': JsonSchema.string(
+          description:
+              'Pfad der Datei im Arbeitsordner (.xml: STACK-Frage, .html: '
+              'Element).',
+        ),
+      },
+      required: ['datei'],
+    ),
+    aufruf: (aufruf) => _melde(() async {
+      final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
+      final datei = aufruf.argumente['datei'];
+      if (datei is! String || datei.isEmpty) {
+        throw const FormatFehler('datei fehlt.');
+      }
+      final (art, aufgabe) = _leseAufgabeDatei(
+        arbeitsordner.vorhandeneDatei(datei),
+      );
+      return Antwort.text(
+        'Die Stromlaufplanaufgabe „${aufgabe.titel ?? ''}“ ist aus dem '
+        'Einsatzort ${art.bezeichnung} gelesen.\n'
+        'Stromlaufplanaufgabe (JSON):\n${jsonEncode(aufgabe.alsJson())}',
+      );
+    }),
+  );
+
   /// Die Aufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige Aufgabe des
-  /// Editors. Wirft [FormatFehler] oder [Anleitung].
+  /// Editors: bei einer neuen Aufgabe direkt, bei einer geänderten bestehenden
+  /// (Editor mit `datei` oder `aufgabe` geöffnet), wenn das Plugin sie nach
+  /// „Fertig“ geprüft hat (siehe [_fertigGegenAusgangsstand]). Wirft
+  /// [FormatFehler] oder [Anleitung].
   Future<Stromlaufplanaufgabe> _aufgabeOderFertige(
     Werkzeugaufruf aufruf,
   ) async {
@@ -627,6 +738,15 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     }
     const ausweg = ' Gib stattdessen „aufgabe“ an.';
     switch ((await _planEditor).lies()) {
+      case PlanEditorFertig(ausgangsstand: final _?):
+        final geprueft = _sitzung.gepruefteAufgabe;
+        if (geprueft != null) return geprueft;
+        throw const Anleitung(
+          'Ohne „aufgabe“ nimmt das Werkzeug die fertige Aufgabe aus dem '
+          'Editor, aber sie ist nicht geprüft oder die Prüfung hat '
+          'Meldungen: Lies mit elektro_stromlaufplan_editor_lesen (das Plugin '
+          'prüft dabei) und behebe, was die Antwort nennt.$ausweg',
+        );
       case PlanEditorFertig(:final aufgabe):
         return Stromlaufplanaufgabe.ausJson(JsonObjekt.von(aufgabe, 'Aufgabe'));
       case PlanEditorOffen():
@@ -646,6 +766,163 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     }
   }
 
+  /// Prüft [aufgabe] wie `elektro_stromlaufplan_pruefen`: die Meldungen und die
+  /// Tatsachen (auch die Punkte der Teillösungen), je Satz ein Eintrag.
+  Future<(List<String>, List<String>)> _pruefeMitSchema(
+    Stromlaufplanaufgabe aufgabe,
+  ) => _mitKern((kern) {
+    final bewertung = PlanBewertung(kern);
+    final tatsachen = bewertung.tatsachen(aufgabe);
+    final teile = planTeilloesungenText(bewertung.teilloesungen(aufgabe));
+    return (
+      bewertung.pruefeAufgabe(aufgabe),
+      [...tatsachen, teile]..removeWhere((t) => t.isEmpty),
+    );
+  });
+
+  /// Die Antwort von `elektro_stromlaufplan_editor_lesen` nach „Fertig“, wenn
+  /// der Editor mit einer bestehenden Aufgabe ([ausgangsstand]) geöffnet
+  /// wurde: Das Plugin ordnet die Änderung ein und prüft sie; eine geänderte
+  /// Musterlösung vergleicht es im Verhalten mit der bisherigen. Nur wenn sich
+  /// Form oder Schaltung geändert haben, die Prüfung ohne Meldung ist und die
+  /// Musterlösung sich gleich verhält, kommt die kurze Antwort ohne JSON, und
+  /// die fertige Aufgabe darf `elektro_stromlaufplan_frage` und
+  /// `elektro_stromlaufplan_element` ohne `aufgabe` nehmen.
+  Future<Antwort> _fertigGegenAusgangsstand(
+    Map<String, Object?> fertig,
+    Stromlaufplanaufgabe ausgangsstand,
+  ) async {
+    final aufgabe = Stromlaufplanaufgabe.ausJson(
+      JsonObjekt.von(fertig, 'Aufgabe'),
+    );
+    // Der Vergleich der Musterlösungen lohnt erst, wenn die Prüfung nichts
+    // meldet: Sonst muss die KI ohnehin eingreifen. Mit anderen
+    // Betriebsmitteln gibt es nichts zu vergleichen.
+    final (aenderung, meldungen, fakten, vergleich) = await _mitKern((kern) {
+      final aenderung = ordnePlanAenderungEin(kern, ausgangsstand, aufgabe);
+      final bewertung = PlanBewertung(kern);
+      final meldungen = bewertung.pruefeAufgabe(aufgabe);
+      final tatsachen = bewertung.tatsachen(aufgabe);
+      final teile = planTeilloesungenText(bewertung.teilloesungen(aufgabe));
+      final alt = ausgangsstand.musterloesung;
+      final neu = aufgabe.musterloesung;
+      final vergleich =
+          meldungen.isEmpty &&
+              aenderung is PlanSchaltungGeaendert &&
+              aenderung.musterloesungGeaendert
+          ? alt == null || neu == null
+                ? const PlanVerhaltenUnbestimmt(
+                    'Eine der beiden Fassungen hat keine Musterlösung.',
+                  )
+                : kern.vergleiche(aufgabe, alt, neu)
+          : null;
+      return (
+        aenderung,
+        meldungen,
+        [...tatsachen, teile]..removeWhere((t) => t.isEmpty),
+        vergleich,
+      );
+    });
+    const kopf = 'Die Lehrkraft hat den Editor mit „Fertig“ geschlossen.';
+    final anzahl = aufgabe.anforderungen.length;
+
+    final musterloesungOk =
+        vergleich == null || vergleich is PlanVerhaltenGleich;
+    if (aenderung is! PlanBetriebsmittelGeaendert &&
+        meldungen.isEmpty &&
+        musterloesungOk) {
+      _sitzung.gepruefteAufgabe = aufgabe;
+      return Antwort.text(
+        [
+          kopf,
+          switch (aenderung) {
+            PlanNurForm() =>
+              'Geändert haben sich nur Titel, Aufgabentext, Texte, Anzeige, '
+                  'freie Texte oder der Versatz von Beschriftungen; Vorgabe '
+                  'und Musterlösung sind für die Bewertung gleich.',
+            PlanSchaltungGeaendert(musterloesungGeaendert: true) =>
+              'Die Musterlösung ist anders gebaut oder gelegt, verhält sich '
+                  'aber gleich: Bei jeder Folge von Betätigungen zeigt sie '
+                  'dasselbe wie die bisherige. Die Betriebsmittel sind '
+                  'gleich, die Prüfung ist in Ordnung (die Musterlösung '
+                  'erfüllt weiter alle $anzahl Anforderungen).',
+            _ =>
+              'Vorgabe, Beschriftungsstufen, Sperre der Vorgabe, Anlaufschutz '
+                  'oder Anforderungen haben sich geändert, die Musterlösung '
+                  'ist unverändert; die Betriebsmittel sind gleich. Die '
+                  'Prüfung ist in Ordnung (die Musterlösung erfüllt weiter '
+                  'alle $anzahl Anforderungen).',
+          },
+          if (aenderung.anforderungenGeaendert)
+            'Die Anforderungen sind gegenüber dem Ausgangsstand geändert; '
+                'lege der Lehrkraft die Änderung in Worten vor.'
+          else
+            'Die Anforderungen sind unverändert und gelten weiter.',
+          if (aenderung.gegenprobenGeaendert)
+            'Die Gegenproben sind geändert: Bewerte sie neu mit '
+                'elektro_stromlaufplan_bewerten gegen die Anforderungen.'
+          else
+            'Die Gegenproben sind unverändert und gelten weiter.',
+          'Als Nächstes, nach Zustimmung der Lehrkraft (siehe Skill): '
+              'elektro_stromlaufplan_frage oder elektro_stromlaufplan_element '
+              'ohne „aufgabe“ (bei einer Frage aus der XML und einem Element '
+              'aus dateien/ auch ohne „vorlage“ bzw. „ordner“).',
+          ...fakten,
+        ].join('\n'),
+      );
+    }
+
+    return Antwort.text(
+      [
+        kopf,
+        if (aenderung is PlanBetriebsmittelGeaendert) ...[
+          'Betriebsmittel haben sich gegenüber dem Ausgangsstand geändert '
+              '(Kennzeichen, Art oder Sollzeit). Die Anforderungen, die ein '
+              'geändertes oder weggefallenes Betriebsmittel ansprechen, sieh '
+              'sie neu durch und lege sie der Lehrkraft vor:',
+          if (aenderung.betroffeneAnforderungen.isEmpty) '- keine',
+          for (final a in aenderung.betroffeneAnforderungen)
+            '- ${a.id}: ${a.ausdruck}',
+        ] else if (meldungen.isNotEmpty)
+          'Der Plan oder die Anforderungen haben sich geändert, aber die '
+              'Prüfung meldet etwas:',
+        ?switch (vergleich) {
+          PlanVerhaltenVerschieden() =>
+            'Die neue Musterlösung verhält sich anders als die bisherige. '
+                'Kürzester Ablauf, nach dem sie sich unterscheiden: '
+                '${vergleich.folge.join(' → ')}. Danach zeigt die bisherige '
+                'Musterlösung: ${vergleich.alt}; die neue: ${vergleich.neu}. '
+                'Unterschiede: ${vergleich.unterschiede.join('; ')}. Die '
+                'bisherigen Anforderungen prüfen dieses Verhalten nicht: '
+                'Lernende ohne es bekommen weiter volle Punkte. Lege es der '
+                'Lehrkraft in Worten vor und ergänze mit ihr die '
+                'Anforderungen, die es prüfen (oder ändere die Musterlösung '
+                'zurück).',
+          PlanVerhaltenUnbestimmt(:final grund) =>
+            'Ob sich die Musterlösung gleich verhält wie die bisherige, '
+                'ließ sich nicht entscheiden: $grund Sieh die Änderung mit '
+                'der Lehrkraft durch und prüfe, ob die Anforderungen noch '
+                'genügen.',
+          _ => null,
+        },
+        if (meldungen.isNotEmpty) ...[
+          'Die Prüfung meldet ${meldungen.length} '
+              '${meldungen.length == 1 ? 'Mangel' : 'Mängel'}:',
+          for (final m in meldungen) '- $m',
+        ],
+        if (aenderung.gegenprobenGeaendert)
+          'Die Gegenproben sind geändert: Bewerte sie neu mit '
+              'elektro_stromlaufplan_bewerten.',
+        'Passe die Anforderungen an, prüfe mit elektro_stromlaufplan_pruefen '
+            'und gib die Aufgabe dann als „aufgabe“ an '
+            'elektro_stromlaufplan_frage oder elektro_stromlaufplan_element.',
+        ...fakten,
+        'Stromlaufplanaufgabe (JSON):',
+        jsonEncode(fertig),
+      ].join('\n'),
+    );
+  }
+
   /// Lädt den Prüfkern für einen Aufruf und gibt ihn danach frei.
   Future<T> _mitKern<T>(T Function(StromlaufplanPruefkern kern) arbeit) async {
     final kern = await JsStromlaufplanPruefkern.laden(webOrdner: await _web());
@@ -655,6 +932,55 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       kern.freigeben();
     }
   }
+}
+
+/// Der Einsatzort, aus dem eine Stromlaufplanaufgabe gelesen wurde.
+enum _Einsatzort {
+  frage('STACK-Frage'),
+  element('Element');
+
+  const _Einsatzort(this.bezeichnung);
+
+  final String bezeichnung;
+}
+
+/// Liest die Aufgabe aus der Datei [pfad] (XML einer STACK-Frage oder HTML eines
+/// Elements); wirft [FormatFehler].
+(_Einsatzort, Stromlaufplanaufgabe) _leseAufgabeDatei(String pfad) {
+  final inhalt = File(pfad).readAsStringSync();
+  return switch (p.extension(pfad).toLowerCase()) {
+    '.xml' => (_Einsatzort.frage, aufgabeAusStackXml(inhalt)),
+    '.html' || '.htm' => (_Einsatzort.element, aufgabeAusElement(inhalt)),
+    _ => throw FormatFehler(
+      '„${p.basename(pfad)}“ ist weder eine XML-Datei (STACK-Frage) noch eine '
+      'HTML-Datei (Element).',
+    ),
+  };
+}
+
+/// Was das Plugin zum offenen Editor weiß, das die Werkzeuge danach brauchen:
+/// die Datei, aus der er geöffnet wurde, und die fertige Aufgabe, nachdem das
+/// Plugin sie geprüft hat.
+final class _Sitzung {
+  _Sitzung({this.xmlDatei, this.elementOrdner});
+
+  /// Aus der [datei] eines Einsatzorts: Eine XML ist die Vorlage für die neue
+  /// Version der Frage, der Ordner mit `dateien/<name>.html` das Ziel für das
+  /// Element.
+  factory _Sitzung.ausDatei(String datei, _Einsatzort art) => switch (art) {
+    _Einsatzort.frage => _Sitzung(xmlDatei: datei),
+    _Einsatzort.element => _Sitzung(
+      elementOrdner: p.basename(p.dirname(datei)) == 'dateien'
+          ? p.dirname(p.dirname(datei))
+          : null,
+    ),
+  };
+
+  final String? xmlDatei;
+  final String? elementOrdner;
+
+  /// Die fertige Aufgabe, wenn die Prüfung nach „Fertig“ in Ordnung war.
+  Stromlaufplanaufgabe? gepruefteAufgabe;
 }
 
 /// Die Fehler, die die KI beheben kann, als Antwort; alles andere bleibt ein

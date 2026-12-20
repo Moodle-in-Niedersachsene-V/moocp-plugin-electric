@@ -54,6 +54,20 @@
  *       den Inhalt freier Texte und Beschriftungslagen und ohne `fest`; die Zahl der Bauteile zählt Textbauteile nicht).
  *       Eine Schaltung, die sich nicht lesen lässt (kein Objekt, Listen fehlen, Einträge keine Objekte),
  *       ist ein Eingabefehler. Ein Plan mit Fehlern in seinen Werten bekommt trotzdem einen Fingerabdruck.
+ *   vergleiche(aufgabe, a, b, optionen) → { ergebnis: 'gleich', zustaende } oder
+ *       { ergebnis: 'verschieden', folge, alt, neu, unterschiede, quellen, start, ablauf } oder { ergebnis: 'unbestimmt', grund }
+ *       oder { fehler: 'Satz' }
+ *       Verhalten sich zwei Pläne derselben Aufgabe gleich? Gleich heißt: Bei jeder Folge von Betätigungen, beginnend
+ *       beim Einschalten (jede Stellung der Schalter), zeigen beide nach jedem Schritt dasselbe an den Betriebsmitteln der
+ *       Aufgabe, an deren Funktionen (rechts, links, stern, dreieck, spannung, oeffner, schliesser) und am Kurzschluss; es
+ *       zählt nicht nur, was die Anforderungen lesen. Produktsuche über dieselben Quellen der Aufgabe (ElektroErkundung.vergleiche);
+ *       eine Betätigung oder ein Zeitrelais, das nur einer der Pläne zusätzlich hat (fremd), gibt es nur in diesem Plan. Schwingen
+ *       beide an derselben Stelle, ist das gleich, schwingt nur einer, ist es ein Unterschied. `folge` ist der kürzeste Ablauf
+ *       in Worten wie bei einem Gegenbeispiel („Einschalten …“, dann je Schritt ein Satz), `alt` und `neu` sagen, was danach in a
+ *       und b an ist, `unterschiede` nennt die Größen, die sich unterscheiden; `quellen`, `start` und `ablauf` haben die Form wie
+ *       im Bericht, damit sich der Ablauf nachspielen lässt (ein Schritt, den ein Plan nicht kennt, etwa das Ablaufen einer
+ *       Zeit, die dort nicht läuft, bleibt für ihn ohne Wirkung). Unbestimmt: ein Plan ist ungültig, hat mehr als MAX_QUELLEN
+ *       Quellen, oder die Suche erreicht die Grenze (optionen.grenze, Standard GRENZE); unbestimmt gilt nie als gleich.
  *   auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) → "punkte;z;text"
  *       Das Antwortfeld ans3, mit z über die Zahlen des Fingerabdrucks. Ohne anzeige.feedback der Aufgabe bleibt der
  *       Text leer. Der Text sagt, was Punkte kostet, in 900 Zeichen: die nicht erfüllten Anforderungen mit ihrem Text, die
@@ -1917,8 +1931,189 @@
     };
   }
 
+  // ------------------------------------------------------------------
+  // Zwei Pläne im Verhalten vergleichen
+  // ------------------------------------------------------------------
+  /**
+   * Was der Vergleich an jedem Schritt sieht: die Größe jedes Betriebsmittels der Aufgabe, der Kurzschluss und jede
+   * Funktion, die es für die Art gibt. Die Anforderungen der Aufgabe bestimmen es nicht: Der Vergleich soll sagen, ob sich
+   * ein Plan anders verhält, auch wo die jetzigen Anforderungen nicht hinsehen.
+   */
+  function vergleichsSlots(daten) {
+    const slots = daten.betriebsmittel.map((b) => ({ wie: 'wert', kennzeichen: b.kennzeichen, art: b.art }));
+    slots.push({ wie: 'kurzschluss', kennzeichen: KURZSCHLUSS, art: null });
+    daten.betriebsmittel.forEach((b) => {
+      Object.keys(FUNKTIONEN).forEach((f) => {
+        if (FUNKTIONEN[f].indexOf(b.art) >= 0) slots.push({ wie: f, kennzeichen: b.kennzeichen, art: b.art });
+      });
+    });
+    return slots;
+  }
+
+  function bitVon(zahl, stelle) {
+    return Math.floor(zahl / Math.pow(2, stelle)) % 2 === 1;
+  }
+
+  /** Ein Plan für den Vergleich: seine Maschine, seine Schalter und die Startzustände zu allen Stellungen davon. */
+  function vergleichsSeite(daten, aufgabe, schaltung) {
+    const anlage = PlanSim.uebersetze(aufgabe, schaltung);
+    const m = maschine(daten, anlage, schaltung);
+    const schalter = startSchalter(m.quellenListe);
+    return {
+      anlage: anlage,
+      m: m,
+      schalter: schalter,
+      fremdeSchalter: schalter.filter((q) => q.fremd),
+      fremde: m.quellenListe.filter((q) => q.fremd),
+      starts: startZustaende(anlage, schalter),
+    };
+  }
+
+  /**
+   * Die Maschine eines Plans für ElektroErkundung.vergleiche. Ihre Ereignisse haben keine Plätze der Anlage, sondern
+   * Nummern der gemeinsamen Zählung (`versatz` schiebt die fremden Quellen dieses Plans hinter die des anderen) und bei
+   * einer fremden Quelle die Seite: So heißt dasselbe Ereignis in beiden Maschinen gleich, und ein fremdes gibt es nur in einer.
+   */
+  function vergleichsMaschine(daten, s, seite, versatz, starts) {
+    const kanonisch = ElektroErkundung.kanonisch;
+    const uebersetze = (e) => {
+      if (e.q <= daten.quellen.length) return { q: e.q, art: e.art, wert: e.wert };
+      return { q: e.q + versatz, art: e.art, wert: e.wert, seite: seite };
+    };
+    return {
+      quellen: daten.quellen.map((q) => ({ kennzeichen: q.kennzeichen, art: q.art, ort: q.ort })),
+      starts: starts,
+      moegliche: (z) => s.m.moegliche(z).map(uebersetze),
+      schritt: (z, e) => s.m.schritt(z, s.m.moegliche(z).find((x) => kanonisch(uebersetze(x)) === kanonisch(e))),
+      schluessel: (z) => s.m.schluessel(z),
+      beobachte: (z) => s.m.beobachte(z),
+    };
+  }
+
+  /** Spielt die Ereignisse einer Spur auf einer Seite nach; ein Ereignis, das sie in ihrem Zustand nicht kennt, ändert dort nichts. */
+  function spieleVergleichsSeite(w, start, ablauf) {
+    const kanonisch = ElektroErkundung.kanonisch;
+    let z = start;
+    ablauf.forEach((e) => {
+      if (z !== null && w.moegliche(z).some((x) => kanonisch(x) === kanonisch(e))) z = w.schritt(z, e);
+    });
+    return z;
+  }
+
+  function vergleichsZustandText(s, z) {
+    if (z === null) return 'Der Plan schwingt';
+    return zustandText(s.anlage, ohneFehler(PlanSim.anzeige(s.anlage, z)), s.m);
+  }
+
+  function groesseText(slot) {
+    if (slot.wie === 'kurzschluss') return 'Kurzschluss';
+    if (slot.wie !== 'wert') return slot.wie + '(' + slot.kennzeichen + ')';
+    if (slot.art === 'leuchte') return slot.kennzeichen + ' leuchtet';
+    if (slot.art === 'motor3' || slot.art === 'motor6') return slot.kennzeichen + ' läuft';
+    const ort = ortDerArt(slot.art);
+    if (ort === 'bet') return slot.kennzeichen + ' betätigt';
+    if (ort === 'ausg') return slot.kennzeichen + ' ausgelöst';
+    return slot.kennzeichen + ' angezogen';
+  }
+
+  /** Die Größen, in denen sich die Beobachtungen beider Pläne nach dem Ablauf unterscheiden, als Sätze. */
+  function unterschiedeText(slots, a, b) {
+    if (a === null || b === null) return [(a === null ? 'Der bisherige' : 'Der neue') + ' Plan schwingt, der andere nicht.'];
+    const janein = (v) => (v === 1 ? 'ja' : 'nein');
+    const texte = [];
+    slots.forEach((slot, k) => {
+      if (a[k] !== b[k]) texte.push(groesseText(slot) + ': bisher ' + janein(a[k]) + ', neu ' + janein(b[k]));
+    });
+    return texte;
+  }
+
+  /** Die Quellen beider Pläne in einer Zählung ab 1: die der Aufgabe, die fremden des ersten, die fremden des zweiten. */
+  function gemeinsameQuellen(daten, a, b) {
+    const liste = a.m.quellenListe.slice(0, daten.quellen.length)
+      .concat(a.fremde.map((q) => Object.assign({}, q, { seite: 'A' })), b.fremde.map((q) => Object.assign({}, q, { seite: 'B' })));
+    return liste.map((q, i) => Object.assign({}, q, { nr: i + 1 }));
+  }
+
+  /** Die Folge in Worten: das Einschalten und je Schritt der Satz wie bei einem Gegenbeispiel, dazu bei einer fremden Quelle, in welchem Plan es sie gibt. */
+  function vergleichsFolge(quellenListe, spur, an) {
+    const gedrueckt = new Map();
+    const folge = [einschaltenText({ startQuellen: () => an.map((nr) => quellenListe[nr - 1]) }, 0)];
+    spur.ablauf.forEach((e, i) => {
+      const seite = quellenListe[e.q - 1].seite;
+      const zusatz = seite === undefined ? '' : ' (nur im ' + (seite === 'A' ? 'bisherigen' : 'neuen') + ' Plan)';
+      folge.push(schrittText({ quellenListe: quellenListe }, spur.ablauf, i, gedrueckt) + zusatz);
+    });
+    return folge;
+  }
+
+  function vergleiche(aufgabe, schaltungA, schaltungB, optionen) {
+    const gelesen = aufgabeDaten(aufgabe);
+    if (gelesen.fehler !== undefined) return { fehler: gelesen.fehler };
+    const daten = Object.assign({}, gelesen, { slots: vergleichsSlots(gelesen) });
+    const grenze = optionen && Number.isInteger(optionen.grenze) ? optionen.grenze : GRENZE;
+    const unbestimmt = (grund) => ({ ergebnis: 'unbestimmt', grund: grund });
+    const fehlerA = PlanSim.uebersetze(aufgabe, schaltungA).fehler;
+    const fehlerB = PlanSim.uebersetze(aufgabe, schaltungB).fehler;
+    if (fehlerA.length > 0) return unbestimmt('Der bisherige Plan ist ungültig: ' + fehlerA.join(' '));
+    if (fehlerB.length > 0) return unbestimmt('Der neue Plan ist ungültig: ' + fehlerB.join(' '));
+    const a = vergleichsSeite(daten, aufgabe, schaltungA);
+    const b = vergleichsSeite(daten, aufgabe, schaltungB);
+    const zuViele = [a, b].find((s) => s.m.quellenListe.length > MAX_QUELLEN);
+    if (zuViele !== undefined) return unbestimmt(meldungZuVieleQuellen(zuViele.m.quellenListe));
+    // Die Schalter der Aufgabe stehen in beiden Plänen gleich, die fremden Schalter jedes Plans für sich: Startnummer n
+    // ist die Stellung der Schalter der Aufgabe (niedrigste Stellen), danach die fremden Schalter von a, dann die von b.
+    const aufgabenSchalter = daten.quellen.map((q, i) => i + 1).filter((nr) => SCHALTEND.indexOf(daten.quellen[nr - 1].art) >= 0);
+    const nAufgabe = Math.pow(2, aufgabenSchalter.length);
+    const nFremdA = Math.pow(2, a.fremdeSchalter.length);
+    const nFremdB = Math.pow(2, b.fremdeSchalter.length);
+    const anzahlStarts = nAufgabe * nFremdA * nFremdB;
+    if (anzahlStarts > grenze) return unbestimmt('Die Zahl der Stellungen der Schalter ist größer als ' + grenze + '.');
+    const stellungen = (n) => {
+      const rest = Math.floor(n / nAufgabe);
+      return { c: n % nAufgabe, fa: rest % nFremdA, fb: Math.floor(rest / nFremdA) };
+    };
+    const startVon = (s, c, f) => {
+      let k = 0;
+      s.schalter.forEach((q, j) => {
+        const an = q.fremd ? bitVon(f, s.fremdeSchalter.indexOf(q)) : bitVon(c, aufgabenSchalter.indexOf(q.nr));
+        if (an) k += Math.pow(2, j);
+      });
+      return s.starts[k];
+    };
+    const startListe = (nimm) => {
+      const liste = [];
+      for (let n = 0; n < anzahlStarts; n++) liste.push(nimm(stellungen(n)));
+      return liste;
+    };
+    const wa = vergleichsMaschine(daten, a, 'A', 0, () => startListe((x) => startVon(a, x.c, x.fa)));
+    const wb = vergleichsMaschine(daten, b, 'B', a.fremde.length, () => startListe((x) => startVon(b, x.c, x.fb)));
+    const suche = ElektroErkundung.vergleiche(wa, wb, grenze);
+    suche.laufe();
+    const ergebnis = suche.ergebnis;
+    if (ergebnis.ergebnis === 'gleich') return { ergebnis: 'gleich', zustaende: ergebnis.zustaende };
+    if (ergebnis.ergebnis === 'unbestimmt') return unbestimmt('Die Suche erreichte die Grenze von ' + grenze + ' Zuständen.');
+    const spur = ergebnis.spur;
+    const x = stellungen(spur.startNr);
+    const nT = daten.quellen.length;
+    const an = aufgabenSchalter.filter((nr, j) => bitVon(x.c, j))
+      .concat(a.fremdeSchalter.filter((q, j) => bitVon(x.fa, j)).map((q) => nT + 1 + a.fremde.indexOf(q)))
+      .concat(b.fremdeSchalter.filter((q, j) => bitVon(x.fb, j)).map((q) => nT + a.fremde.length + 1 + b.fremde.indexOf(q)));
+    const quellenListe = gemeinsameQuellen(daten, a, b);
+    return {
+      ergebnis: 'verschieden',
+      zustaende: ergebnis.zustaende,
+      folge: vergleichsFolge(quellenListe, spur, an),
+      alt: vergleichsZustandText(a, spieleVergleichsSeite(wa, spur.startA, spur.ablauf)),
+      neu: vergleichsZustandText(b, spieleVergleichsSeite(wb, spur.startB, spur.ablauf)),
+      unterschiede: unterschiedeText(daten.slots, ergebnis.beobachtungA, ergebnis.beobachtungB),
+      quellen: quellenDesBerichts(quellenListe),
+      start: an,
+      ablauf: spur.ablauf.map((e) => [e.q, e.wert]),
+    };
+  }
+
   return {
     GRENZE, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
-    auswertungText, auswerter,
+    auswertungText, auswerter, vergleiche,
   };
 });
