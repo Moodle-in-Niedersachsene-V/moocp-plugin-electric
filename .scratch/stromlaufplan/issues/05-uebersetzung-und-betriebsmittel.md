@@ -1,6 +1,6 @@
 # 05 Übersetzung und Betriebsmittel
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Blocked by: 04
 

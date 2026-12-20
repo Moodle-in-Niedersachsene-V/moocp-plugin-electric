@@ -330,6 +330,22 @@ void main() {
       expect(richtig('oeffner', '95-96'), isFalse);
     });
 
+    test(
+      'Hand- und Sensorbetätigung darf ohne Ordnungsziffer bezeichnet sein',
+      () {
+        const k = {'antrieb': 'taster'};
+        expect(richtig('taster_oe', '1-2', k), isTrue);
+        expect(richtig('taster_oe', '11-12', k), isTrue);
+        expect(richtig('taster_s', '3-4', k), isTrue);
+        expect(richtig('taster_s', '13-14', k), isTrue);
+        expect(richtig('taster_oe', '3-4', k), isFalse);
+        expect(richtig('taster_s', '1-2', k), isFalse);
+        expect(richtig('oeffner', '1-2', {'antrieb': 'schuetz'}), isFalse);
+        expect(richtig('oeffner', '1-2'), isFalse);
+        expect(richtig('oeffner_anzug', '5-6', {'antrieb': 'taster'}), isFalse);
+      },
+    );
+
     test('Spule und Hauptstrombahnen', () {
       expect(richtig('spule', 'A1-A2'), isTrue);
       expect(richtig('spule', '1-2'), isFalse);

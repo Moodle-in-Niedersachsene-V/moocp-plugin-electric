@@ -1,6 +1,6 @@
 # 04 Netzbildung
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Blocked by: 02
 

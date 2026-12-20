@@ -99,7 +99,9 @@
    *   haupt             Pol k trägt 2k-1 und 2k
    *   hilfs             zwei Ziffern: Ordnungsziffer (1 bis 9, an beiden Anschlüssen gleich, je Betriebsmittel
    *                     einmalig), dann Funktionsziffer; `besonders` ersetzt die ganze Bezeichnung bei einem
-   *                     Betriebsmittel der angegebenen Art (Motorschutzrelais: 95-96 und 97-98)
+   *                     Betriebsmittel der angegebenen Art (Motorschutzrelais: 95-96 und 97-98);
+   *                     `ohneOrdnungsziffer` listet die Arten (Hand- und Sensorbetätigung), bei denen die
+   *                     Funktionsziffern allein genügen (1-2 und 3-4)
    *   hilfs_verzoegert  wie hilfs mit den Funktionsziffern der verzögerten Kontakte
    *   fest              fest am Symbol gedruckt, wird nicht beschriftet
    */
@@ -109,6 +111,7 @@
     hilfs: {
       funktion: { oe: ['1', '2'], s: ['3', '4'] },
       besonders: { motorschutzrelais: { oe: ['95', '96'], s: ['97', '98'] } },
+      ohneOrdnungsziffer: ['taster', 'schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'],
     },
     hilfs_verzoegert: {
       funktion: { oe: ['5', '6'], s: ['7', '8'] },
@@ -158,6 +161,8 @@
       const funktion = regel.funktion[e.ruhe];
       const a = /^([1-9])([0-9])$/.exec(p[0]);
       const b = /^([1-9])([0-9])$/.exec(p[1]);
+      const ohne = regel.ohneOrdnungsziffer;
+      if (ohne && ohne.indexOf(k.antrieb) >= 0 && gleicheMenge(p, funktion)) return true;
       if (!a || !b || a[1] !== b[1]) return false;
       return gleicheMenge([a[2], b[2] ], funktion);
     }

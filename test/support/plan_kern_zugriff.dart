@@ -59,6 +59,18 @@ class PlanKernZugriff {
   Map<String, Object?> lies(Object? schaltung) =>
       (rufe('PlanSim.lies', [schaltung]) as Map).cast();
 
+  /// `PlanSim.netze`: Netznummern je Anschluss, Leitung und Schiene.
+  Map<String, Object?> netze(Object? schaltung) =>
+      (rufe('PlanSim.netze', [schaltung]) as Map).cast();
+
+  /// `PlanSim.uebersetze`: die Anlage; [aufgabe] darf null sein.
+  Map<String, Object?> uebersetze(
+    Object? aufgabe,
+    Object? schaltung, {
+    bool fremde = false,
+  }) =>
+      (rufe('PlanSim.uebersetze', [aufgabe, schaltung, fremde]) as Map).cast();
+
   /// Nur die Fehlermeldungen von `PlanSim.lies`.
   List<String> fehler(Object? schaltung) => [
     for (final f in lies(schaltung)['fehler'] as List) '$f',
