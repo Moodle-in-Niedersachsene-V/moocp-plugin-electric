@@ -1,0 +1,712 @@
+// Die Aufgabenprüfung und die Teillösungen des Stromlaufplans über QuickJS:
+// Jeder Prüfpunkt hat einen Fall, der aus einem der Beispiele aus Ticket 03
+// mit genau einem absichtlichen Fehler gebaut ist; die drei Beispiele selbst
+// bestehen die Prüfung.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:elektro/core/json/json_lesen.dart';
+import 'package:elektro/features/stromlaufplan/data/js_plan_pruefkern.dart';
+import 'package:elektro/features/stromlaufplan/domain/plan_bericht.dart';
+import 'package:elektro/features/stromlaufplan/domain/plan_bewertung.dart';
+import 'package:elektro/features/stromlaufplan/domain/plan_pruefkern.dart';
+import 'package:elektro/features/stromlaufplan/domain/stromlaufplan.dart';
+import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
+import 'package:test/test.dart';
+
+const _beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+
+String _lies(String pfad) => File(pfad).readAsStringSync();
+
+Map<String, Object?> _json(String beispiel) => (jsonDecode(
+  _lies('test/stromlaufplan/beispiele/$beispiel/aufgabe.json'),
+) as Map).cast<String, Object?>();
+
+Map<String, Object?> _loesung(String beispiel, String name) => (jsonDecode(
+  _lies('test/stromlaufplan/beispiele/$beispiel/loesungen/$name.json'),
+) as Map).cast<String, Object?>();
+
+Stromlaufplanaufgabe _aufgabe(Map<String, Object?> json) =>
+    Stromlaufplanaufgabe.ausJson(JsonObjekt.von(json, 'Aufgabe'));
+
+/// Das Beispiel mit einer Änderung am JSON.
+Stromlaufplanaufgabe _mit(
+  String beispiel,
+  void Function(Map<String, Object?> json) aendere,
+) {
+  final json = _json(beispiel);
+  aendere(json);
+  return _aufgabe(json);
+}
+
+List<Map<String, Object?>> _zeilen(Map<String, Object?> json) =>
+    (json['anforderungen'] as List).cast<Map<String, Object?>>();
+
+Map<String, Object?> _zeile(Map<String, Object?> json, String id) =>
+    _zeilen(json).firstWhere((z) => z['id'] == id);
+
+Map<String, Object?> _betriebsmittel(Map<String, Object?> json, String kz) =>
+    (json['betriebsmittel'] as List).cast<Map<String, Object?>>().firstWhere(
+      (b) => b['kennzeichen'] == kz,
+    );
+
+/// Ein Plan mit einem Bauteil, dessen Typ es nicht gibt.
+Map<String, Object?> _mitUnbekanntemBauteil(Map<String, Object?> plan) => {
+  ...plan,
+  'bauteile': [
+    ...(plan['bauteile'] as List),
+    {'id': 'BX', 'typ': 'gibt_es_nicht', 'x': 0, 'y': 0},
+  ],
+};
+
+/// Der Kern, wie das Plugin ihn braucht, aber ohne die statische Prüfung der
+/// Aufgabe und der Pläne: Für die zu große Aufgabe, deren Plan keine Formregel
+/// einhält, zählt nur, was die Suche mit dem Budget macht.
+class _OhneStatischePruefung implements StromlaufplanPruefkern {
+  final StromlaufplanPruefkern _kern;
+
+  _OhneStatischePruefung(this._kern);
+
+  @override
+  List<String> aufgabeFehler(Stromlaufplanaufgabe aufgabe) => const [];
+
+  @override
+  List<String> schaltungsfehler(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan schaltung,
+  ) => const [];
+
+  @override
+  Set<String> steigende(Stromlaufplanaufgabe aufgabe, String ausdruck) =>
+      _kern.steigende(aufgabe, ausdruck);
+
+  @override
+  List<PlanBericht?> bewerteBegrenzt(
+    Stromlaufplanaufgabe aufgabe,
+    List<Stromlaufplan> plaene, {
+    required int hoechstZustaende,
+  }) => _kern.bewerteBegrenzt(
+    aufgabe,
+    plaene,
+    hoechstZustaende: hoechstZustaende,
+  );
+
+  @override
+  List<PlanOhneHauptsymbol> teilloesungsplaene(Stromlaufplanaufgabe aufgabe) =>
+      _kern.teilloesungsplaene(aufgabe);
+
+  @override
+  dynamic noSuchMethod(Invocation aufruf) =>
+      throw UnsupportedError('${aufruf.memberName} wird hier nicht gebraucht.');
+}
+
+/// Eine Aufgabe, deren Suche zu groß ist: fünf Setz- und fünf Rückschalter und
+/// fünf Haltekreise (Schütze, die sich über einen eigenen Kontakt halten). Die
+/// Beispiele haben bis zu 38 Zustände, diese Aufgabe 3125 (in QuickJS gut 4 s
+/// ohne Budget; `messung_suche_test.dart` misst dasselbe).
+Stromlaufplanaufgabe _zuGrosseAufgabe() {
+  const setz = 5;
+  const rueck = 5;
+  const haltekreise = 5;
+  final bauteile = <Map<String, Object?>>[
+    {
+      'id': 'L1',
+      'typ': 'schiene',
+      'leiter': 'L1',
+      'x': 3000,
+      'y': 200,
+      'laenge': 10,
+    },
+    {
+      'id': 'N',
+      'typ': 'schiene',
+      'leiter': 'N',
+      'x': 3000,
+      'y': 250,
+      'laenge': 10,
+    },
+  ];
+  final leitungen = <Map<String, Object?>>[];
+  var nr = 0;
+  void teil(String id, String typ, String bmk) =>
+      bauteile.add({'id': id, 'typ': typ, 'bmk': bmk, 'x': 100 * nr++, 'y': 0});
+  void draht(String von, String nach) => leitungen.add({
+    'id': 'W${leitungen.length + 1}',
+    'von': von,
+    'nach': nach,
+  });
+  for (var j = 0; j < haltekreise; j++) {
+    final s = 'S${1 + j % setz}';
+    final r = 'R${1 + (j + j ~/ setz) % rueck}';
+    final k = 'Q${j + 1}';
+    teil('S$j', 'schalter_s', s);
+    teil('R$j', 'schalter_oe', r);
+    teil('K$j', 'schliesser', k);
+    teil('A$j', 'spule', k);
+    if (j.isEven) {
+      draht('L1', 'R$j.o');
+      draht('R$j.u', 'S$j.o');
+      draht('R$j.u', 'K$j.o');
+      draht('S$j.u', 'A$j.o');
+      draht('K$j.u', 'A$j.o');
+    } else {
+      draht('L1', 'S$j.o');
+      draht('L1', 'K$j.o');
+      draht('K$j.u', 'R$j.o');
+      draht('R$j.u', 'S$j.u');
+      draht('S$j.u', 'A$j.o');
+    }
+    draht('A$j.u', 'N');
+  }
+  final plan = {'bauteile': bauteile, 'leitungen': leitungen};
+  return _aufgabe({
+    'titel': 'Zu groß',
+    'betriebsmittel': [
+      for (var i = 1; i <= setz; i++) {'kennzeichen': 'S$i', 'art': 'schalter'},
+      for (var i = 1; i <= rueck; i++)
+        {'kennzeichen': 'R$i', 'art': 'schalter'},
+      for (var j = 1; j <= haltekreise; j++)
+        {'kennzeichen': 'Q$j', 'art': 'schuetz'},
+    ],
+    'anforderungen': [
+      {
+        'id': 'ks',
+        'art': 'immer',
+        'ausdruck': 'nicht kurzschluss',
+        'punkte': 1,
+      },
+      {'id': 'q', 'art': 'erreichbar', 'ausdruck': 'Q1', 'punkte': 1},
+    ],
+    'anzeige': {'feedback': true, 'musterloesung': false, 'export': false},
+    'ausgangsstellung': {'bauteile': [], 'leitungen': []},
+    'musterloesung': plan,
+  });
+}
+
+void main() {
+  late JsStromlaufplanPruefkern kern;
+  late PlanBewertung bewertung;
+
+  setUpAll(() async {
+    kern = await JsStromlaufplanPruefkern.laden();
+    bewertung = PlanBewertung(kern);
+  });
+  tearDownAll(() => kern.freigeben());
+
+  /// Die Meldungen der Prüfung einer Beispielaufgabe mit einer Änderung.
+  List<String> meldungen(
+    String beispiel,
+    void Function(Map<String, Object?> json) aendere,
+  ) => bewertung.pruefeAufgabe(_mit(beispiel, aendere));
+
+  group('pruefeAufgabe: die Beispiele', () {
+    for (final beispiel in _beispiele) {
+      test('$beispiel besteht die Prüfung', () {
+        final aufgabe = _aufgabe(_json(beispiel));
+        expect(bewertung.pruefeAufgabe(aufgabe), isEmpty);
+        expect(bewertung.tatsachen(aufgabe), isEmpty);
+      });
+    }
+  });
+
+  group('pruefeAufgabe: Anforderungen', () {
+    test('die Id „stabil“ ist reserviert', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => _zeile(j, 'meldung')['id'] = 'stabil',
+      );
+      expect(m, [
+        'Die Id „stabil“ ist für die eingebaute Anforderung reserviert.',
+      ]);
+    });
+
+    test('eine doppelte Id wird genannt', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => _zeile(j, 'motor')['id'] = 'meldung',
+      );
+      expect(m, hasLength(1));
+      expect(m.single, allOf(contains('meldung'), contains('mehreren')));
+    });
+
+    test('eine unbekannte Voraussetzung wird genannt', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => _zeile(j, 'meldung')['setzt_voraus'] = ['gibt_es_nicht'],
+      );
+      expect(m, hasLength(1));
+      expect(
+        m.single,
+        contains('Die Voraussetzung gibt_es_nicht gibt es nicht'),
+      );
+    });
+
+    test('mehr als zehn Betätigungen und Schutzorgane sind zu viel', () {
+      final m = meldungen('selbsthaltung', (j) {
+        (j['betriebsmittel'] as List).addAll([
+          for (var i = 1; i <= 8; i++) {'kennzeichen': 'T$i', 'art': 'taster'},
+        ]);
+      });
+      expect(m, hasLength(1));
+      expect(m.single, contains('Mehr als 10 Betätigungen und Schutzorgane'));
+    });
+  });
+
+  group('pruefeAufgabe: Formzeilen', () {
+    test('eine unbekannte Regel wird genannt', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => _zeile(j, 'form_absicherung')['regel'] = 'erfunden',
+      );
+      expect(m, hasLength(1));
+      expect(m.single, contains('Die Regel „erfunden“ gibt es nicht'));
+    });
+
+    test(
+      'Punkte für eine Regel, die der Editor selbst erfüllt, sind geschenkt',
+      () {
+        final m = meldungen('selbsthaltung', (j) {
+          (_zeilen(j)).add({
+            'id': 'form_strompfade',
+            'art': 'form',
+            'regel': 'strompfade',
+            'punkte': 1,
+            'setzt_voraus': ['laeuft'],
+          });
+        });
+        expect(m, hasLength(1));
+        expect(m.single, contains('Stufe „automatisch“'));
+      },
+    );
+
+    test('eine Formzeile als Voraussetzung ist nicht erlaubt', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => _zeile(j, 'meldung')['setzt_voraus'] = ['form_kennzeichen'],
+      );
+      expect(m, hasLength(1));
+      expect(m.single, contains('Formregeln lassen sich nicht voraussetzen'));
+    });
+
+    test('eine Musterlösung mit Formverstoß wird genannt', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => j['musterloesung'] = _loesung(
+          'selbsthaltung',
+          'beschriftung-falsch',
+        ),
+      );
+      expect(m, isNotEmpty);
+      expect(
+        m,
+        everyElement(contains('Die Musterlösung verstößt gegen die Regel')),
+      );
+    });
+  });
+
+  group('pruefeAufgabe: Anzeige, Vorgabe, Musterlösung', () {
+    for (final schalter in ['feedback', 'musterloesung', 'export']) {
+      test('anzeige.$schalter muss entschieden sein', () {
+        final m = meldungen(
+          'selbsthaltung',
+          (j) => (j['anzeige'] as Map).remove(schalter),
+        );
+        expect(m, [
+          'anzeige.$schalter fehlt (true oder false – entscheidet die Lehrkraft).',
+        ]);
+      });
+    }
+
+    test('ohne Vorgabe', () {
+      final m = meldungen('selbsthaltung', (j) => j.remove('ausgangsstellung'));
+      expect(m, [
+        'Keine Vorgabe hinterlegt (leer ist { "bauteile": [], "leitungen": [] }).',
+      ]);
+    });
+
+    test('ohne Musterlösung', () {
+      final m = meldungen('selbsthaltung', (j) => j.remove('musterloesung'));
+      expect(m, ['Keine Musterlösung hinterlegt.']);
+    });
+
+    test('eine ungültige Vorgabe', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => j['ausgangsstellung'] = _mitUnbekanntemBauteil(
+          (j['ausgangsstellung'] as Map).cast(),
+        ),
+      );
+      expect(m, hasLength(1));
+      expect(m.single, startsWith('Vorgabe ungültig:'));
+    });
+
+    test('eine ungültige Musterlösung', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => j['musterloesung'] = _mitUnbekanntemBauteil(
+          (j['musterloesung'] as Map).cast(),
+        ),
+      );
+      expect(m, isNotEmpty);
+      expect(m.first, contains('Musterlösung'));
+    });
+  });
+
+  group('pruefeAufgabe: Punkte', () {
+    test('der leere Plan bekommt Punkte', () {
+      // „kein_kurzschluss“ ohne Voraussetzung gilt auch ohne Bauteile. Die
+      // Vorgabe dieser Aufgabe ist ebenfalls leer und bekommt sie mit.
+      final m = meldungen(
+        'wendeschuetz',
+        (j) => _zeile(j, 'kein_kurzschluss').remove('setzt_voraus'),
+      );
+      expect(m, hasLength(2));
+      expect(
+        m.first,
+        startsWith(
+          'Der leere Plan (kein Bauteil) bekommt 2 Punkte (kein_kurzschluss).',
+        ),
+      );
+      expect(m.last, startsWith('Die unveränderte Vorgabe bekommt 2 Punkte'));
+    });
+
+    test('die unveränderte Vorgabe bekommt Punkte', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => j['ausgangsstellung'] = j['musterloesung'],
+      );
+      expect(m, hasLength(1));
+      expect(
+        m.single,
+        startsWith('Die unveränderte Vorgabe bekommt 22 Punkte'),
+      );
+    });
+
+    test('die Musterlösung erreicht nicht alle Punkte', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => j['musterloesung'] = _loesung(
+          'selbsthaltung',
+          'ohne-selbsthaltung',
+        ),
+      );
+      expect(m, hasLength(1));
+      expect(
+        m.single,
+        startsWith('Musterlösung erreicht nur 19/22 (selbsthaltung'),
+      );
+    });
+  });
+
+  group('pruefeAufgabe: Gegenproben', () {
+    Map<String, Object?> gegenprobe(Map<String, Object?> json, String name) =>
+        (json['gegenproben'] as List).cast<Map<String, Object?>>().firstWhere(
+          (g) => g['name'] == name,
+        );
+
+    test('Gegenproben mit genau den festgelegten Punkten bestehen', () {
+      final m = meldungen('selbsthaltung', (j) {
+        gegenprobe(j, 'ohne Selbsthaltung')['punkte'] = 19;
+        gegenprobe(j, 'Steuerstromkreis ohne Sicherung')['punkte'] = 20;
+      });
+      expect(m, isEmpty);
+    });
+
+    test('eine Gegenprobe mit anderen Punkten wird genannt', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => gegenprobe(j, 'ohne Selbsthaltung')['punkte'] = 18,
+      );
+      expect(m, hasLength(1));
+      expect(
+        m.single,
+        startsWith(
+          'Die Gegenprobe „ohne Selbsthaltung“ bekommt 19 Punkte, die Lehrkraft hat 18 Punkte festgelegt.',
+        ),
+      );
+    });
+
+    test('eine ungültige Gegenprobe wird genannt', () {
+      final m = meldungen('selbsthaltung', (j) {
+        final g = gegenprobe(j, 'ohne Selbsthaltung');
+        g['schaltung'] = _mitUnbekanntemBauteil((g['schaltung'] as Map).cast());
+        g['punkte'] = 0;
+      });
+      expect(m, hasLength(1));
+      expect(
+        m.single,
+        startsWith('Die Gegenprobe „ohne Selbsthaltung“ ist ungültig:'),
+      );
+    });
+  });
+
+  group('pruefeAufgabe: Anlaufregel', () {
+    test('eine Leuchte ohne Entscheidung wird genannt', () {
+      final m = meldungen(
+        'selbsthaltung',
+        (j) => _betriebsmittel(j, 'P1').remove('anlaufschutz'),
+      );
+      expect(m, hasLength(1));
+      expect(
+        m.single,
+        startsWith('P1: Keine Anforderung „läuft nur mit Befehl an“'),
+      );
+    });
+
+    test('ein Motor ohne Entscheidung wird genannt', () {
+      final m = meldungen(
+        'stern-dreieck',
+        (j) => _betriebsmittel(j, 'M1').remove('anlaufschutz'),
+      );
+      expect(m, hasLength(1));
+      expect(
+        m.single,
+        startsWith('M1: Keine Anforderung „läuft nur mit Befehl an“'),
+      );
+    });
+
+    test('eine Anforderung mit steigt() erfüllt sie', () {
+      final m = meldungen('wendeschuetz', (j) {
+        _betriebsmittel(j, 'M1').remove('anlaufschutz');
+        _zeilen(j).add({
+          'id': 'motor_nur_auf_befehl',
+          'art': 'immer',
+          'ausdruck': 'steigt(M1) -> Q1 oder Q2',
+          'punkte': 0,
+          'kategorie': 'sicherheit',
+          'setzt_voraus': ['laeuft'],
+        });
+      });
+      expect(m, isEmpty);
+    });
+
+    test('ein Schutzorgan braucht sie nicht', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final schutz = aufgabe.betriebsmittel.where(
+        (b) => b.art == 'motorschutzrelais',
+      );
+      expect(schutz, isNotEmpty);
+      expect(schutz.single.anlaufschutz, isNull);
+      expect(bewertung.pruefeAufgabe(aufgabe), isEmpty);
+    });
+  });
+
+  group('tatsachen', () {
+    test('keine Anforderung der Kategorie Sicherheit ist eine Tatsache, kein Fehler', () {
+      final aufgabe = _mit('selbsthaltung', (j) {
+        for (final z in _zeilen(j)) {
+          if (z['kategorie'] == 'sicherheit') z['kategorie'] = 'funktion';
+        }
+      });
+      expect(bewertung.pruefeAufgabe(aufgabe), isEmpty);
+      final tatsachen = bewertung.tatsachen(aufgabe);
+      expect(tatsachen, hasLength(1));
+      expect(
+        tatsachen.single,
+        startsWith('Keine Anforderung der Kategorie „Sicherheit“'),
+      );
+    });
+  });
+
+  group('Aufgabe zu groß', () {
+    test(
+      'die Suche bricht beim Budget ab und die Prüfung sagt, was zu tun ist',
+      () {
+        final aufgabe = _zuGrosseAufgabe();
+        final eigene = PlanBewertung(_OhneStatischePruefung(kern));
+        final m = eigene.pruefeAufgabe(aufgabe);
+        expect(m, hasLength(1));
+        expect(
+          m.single,
+          allOf(
+            startsWith('Die Musterlösung ist zu groß zum Prüfen'),
+            contains('mehr als $hoechstZustaendeDerPruefung Zustände'),
+            contains('weniger Betätigungen und Schutzorgane'),
+            contains('weniger Haltekreise'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'dieselbe Aufgabe ohne Budget wäre gültig und größer als das Budget',
+      () {
+        final aufgabe = _zuGrosseAufgabe();
+        final bericht = kern.bewerte(aufgabe, [aufgabe.musterloesung!]).single;
+        expect(bericht.gueltig, isTrue);
+        expect(bericht.zustaende, greaterThan(hoechstZustaendeDerPruefung));
+      },
+    );
+
+    test(
+      'begrenzt bewertet: fertige Suchen liefern ihren Bericht, zu große null',
+      () {
+        final aufgabe = _zuGrosseAufgabe();
+        final berichte = kern.bewerteBegrenzt(aufgabe, [
+          Stromlaufplan.leer,
+          aufgabe.musterloesung!,
+        ], hoechstZustaende: 200);
+        expect(berichte[0], isNotNull);
+        expect(berichte[0]!.punkte, 1);
+        expect(berichte[1], isNull);
+      },
+    );
+  });
+
+  group('teilloesungen', () {
+    // Punkte der Musterlösung ohne das Hauptsymbol des Betriebsmittels, als
+    // Tatsache festgehalten; die Beispielaufgaben sind die Messlatte.
+    const erwartet = {
+      'selbsthaltung': {'Q1': 0, 'P1': 21, 'M1': 0},
+      'wendeschuetz': {'Q1': 0, 'Q2': 6, 'M1': 0},
+      'stern-dreieck': {'Q1': 0, 'Q2': 13, 'Q3': 13, 'M1': 0},
+    };
+    const hoechst = {
+      'selbsthaltung': 22,
+      'wendeschuetz': 27,
+      'stern-dreieck': 28,
+    };
+
+    for (final MapEntry(key: beispiel, value: punkte) in erwartet.entries) {
+      test('$beispiel: je Schütz, Leuchte und Motor eine Teillösung', () {
+        final aufgabe = _aufgabe(_json(beispiel));
+        final t = bewertung.teilloesungen(aufgabe);
+        expect({for (final x in t) x.kennzeichen: x.punkte}, punkte);
+        for (final x in t) {
+          expect(x.hoechstpunkte, hoechst[beispiel]);
+        }
+      });
+    }
+
+    test('die Teillösung hat das Hauptsymbol nicht mehr und sonst alles', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final muster = aufgabe.musterloesung!;
+      final t = bewertung.teilloesungen(aufgabe);
+      final ohneSchuetz = t.firstWhere((x) => x.kennzeichen == 'Q1').plan;
+      expect(ohneSchuetz.bauteile, hasLength(muster.bauteile.length - 1));
+      expect(ohneSchuetz.leitungen, muster.leitungen);
+      // Die Spule ist das Hauptsymbol; ihre Kontakte bleiben.
+      expect(ohneSchuetz.bauteile.where((b) => b['typ'] == 'spule'), isEmpty);
+      expect(ohneSchuetz.bauteile.where((b) => b['bmk'] == 'Q1'), isNotEmpty);
+      final ohneLeuchte = t.firstWhere((x) => x.kennzeichen == 'P1').plan;
+      expect(ohneLeuchte.bauteile.where((b) => b['typ'] == 'leuchte'), isEmpty);
+    });
+
+    test('angerechnet nennt die Anforderungen mit Punkten', () {
+      final t = bewertung
+          .teilloesungen(_aufgabe(_json('selbsthaltung')))
+          .firstWhere((x) => x.kennzeichen == 'P1');
+      // Ohne die Leuchte fehlt nur die Anforderung „meldung“ (1 Punkt).
+      expect(t.angerechnet, isNot(contains('meldung')));
+      expect(
+        t.angerechnet,
+        containsAll(['einschalten', 'selbsthaltung', 'form_kennzeichen']),
+      );
+      expect(t.punkte, 21);
+    });
+
+    test(
+      'die Beschreibung nennt das Betriebsmittel in der Sprache der Lehrkraft',
+      () {
+        final t = bewertung.teilloesungen(_aufgabe(_json('selbsthaltung')));
+        expect(
+          t.firstWhere((x) => x.kennzeichen == 'Q1').beschreibung,
+          'Q1 (Motorschütz): Das Hauptsymbol fehlt, der Rest der Musterlösung ist gebaut.',
+        );
+      },
+    );
+
+    test('ohne Musterlösung oder mit fehlerhafter Aufgabe gibt es keine', () {
+      expect(
+        bewertung.teilloesungen(
+          _mit('selbsthaltung', (j) => j.remove('musterloesung')),
+        ),
+        isEmpty,
+      );
+      expect(
+        bewertung.teilloesungen(
+          _mit(
+            'selbsthaltung',
+            (j) => _zeile(j, 'meldung')['setzt_voraus'] = ['gibt_es_nicht'],
+          ),
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group('berichtText', () {
+    test('die Musterlösung: alle Zeilen erfüllt', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final bericht = kern.bewerte(aufgabe, [aufgabe.musterloesung!]).single;
+      final text = berichtText(bericht);
+      expect(text, startsWith('22 von 22 Punkten'));
+      expect(text, contains('✓ Mit S1 wird das Schütz Q1 eingeschaltet'));
+      expect(text, isNot(contains('✗')));
+    });
+
+    test('eine verletzte Anforderung zeigt ihr Gegenbeispiel', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final bericht = kern.bewerte(aufgabe, [
+        Stromlaufplan.ausJson(
+          JsonObjekt.von(
+            _loesung('selbsthaltung', 'ohne-selbsthaltung'),
+            'Plan',
+          ),
+        ),
+      ]).single;
+      final text = berichtText(bericht);
+      expect(text, startsWith('19 von 22 Punkten'));
+      expect(
+        text,
+        contains('✗ Q1 bleibt eingeschaltet, wenn S1 losgelassen wird. (0/3)'),
+      );
+      expect(text, contains('        0. '));
+    });
+
+    test('eine Formzeile zeigt ihre Verstöße', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final bericht = kern.bewerte(aufgabe, [
+        Stromlaufplan.ausJson(
+          JsonObjekt.von(
+            _loesung('selbsthaltung', 'beschriftung-falsch'),
+            'Plan',
+          ),
+        ),
+      ]).single;
+      final text = berichtText(bericht);
+      expect(text, startsWith('17 von 22 Punkten'));
+      expect(text, contains('        - '));
+    });
+
+    test('ein schwingender Plan zeigt nur „stabil“', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final bericht = kern.bewerte(aufgabe, [
+        Stromlaufplan.ausJson(
+          JsonObjekt.von(_loesung('selbsthaltung', 'flattert'), 'Plan'),
+        ),
+      ]).single;
+      final text = berichtText(bericht);
+      expect(text, startsWith('0 von 22 Punkten'));
+      expect(
+        text,
+        contains('✗ Keine Bewertung möglich: Die Schaltung schwingt.'),
+      );
+      expect(text, contains('schwingt: Q1'));
+      expect(text, isNot(contains('einschalten')));
+    });
+
+    test('ein ungültiger Plan nennt die Fehler', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final bericht = kern.bewerte(aufgabe, [
+        Stromlaufplan.ausJson(
+          JsonObjekt.von(
+            _mitUnbekanntemBauteil(_loesung('selbsthaltung', 'muster')),
+            'Plan',
+          ),
+        ),
+      ]).single;
+      expect(berichtText(bericht), startsWith('Plan ungültig:\n  '));
+    });
+  });
+}

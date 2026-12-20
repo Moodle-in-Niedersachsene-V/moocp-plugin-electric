@@ -9,7 +9,7 @@
     { "kennzeichen": "Q2", "art": "schuetz", "text": "Sternschütz" },
     { "kennzeichen": "Q3", "art": "schuetz", "text": "Dreieckschütz" },
     { "kennzeichen": "K1", "art": "zeitrelais_anzug", "text": "Umschaltzeit", "zeit": 5 },
-    { "kennzeichen": "M1", "art": "motor6", "text": "Motor" }
+    { "kennzeichen": "M1", "art": "motor6", "text": "Motor", "anlaufschutz": false }
   ],
   "anforderungen": [
     { "id": "laeuft", "art": "erreichbar", "ausdruck": "rechts(M1)", "punkte": 0, "kategorie": "funktion", "text": "Der Motor M1 kann laufen." },

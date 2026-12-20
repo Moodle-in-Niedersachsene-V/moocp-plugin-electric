@@ -19,6 +19,22 @@ abstract interface class StromlaufplanPruefkern {
     List<Stromlaufplan> plaene,
   );
 
+  /// Wie [bewerte], aber die Suche untersucht je Plan höchstens
+  /// [hoechstZustaende] Zustände; ist sie dann nicht fertig, steht an der Stelle
+  /// des Plans `null`. So friert die Aufgabenprüfung bei einer zu großen Aufgabe
+  /// nicht ein. Wirft [FormatFehler] wie [bewerte].
+  List<PlanBericht?> bewerteBegrenzt(
+    Stromlaufplanaufgabe aufgabe,
+    List<Stromlaufplan> plaene, {
+    required int hoechstZustaende,
+  });
+
+  /// Die Pläne der Teillösungen: die Musterlösung der [aufgabe] ohne das
+  /// Hauptsymbol je eines Schützes, einer Leuchte oder eines Motors der Aufgabe.
+  /// Leer bei einer Aufgabe mit Fehlern oder ohne Musterlösung. Welches Bauteil
+  /// das Hauptsymbol eines Betriebsmittels ist, sagt allein der Kern.
+  List<PlanOhneHauptsymbol> teilloesungsplaene(Stromlaufplanaufgabe aufgabe);
+
   /// Fehler von [schaltung] als Plan zur [aufgabe] (leer = in Ordnung): was der
   /// Kern beim Lesen und Übersetzen meldet, auch Kennzeichen, die zwei
   /// Betriebsmittel verwechseln.
@@ -91,6 +107,24 @@ abstract interface class StromlaufplanPruefkern {
 
   /// Gibt die Betriebsmittel des Kerns frei. Mehrfaches Aufrufen schadet nicht.
   void freigeben();
+}
+
+/// Die Musterlösung ohne das Hauptsymbol eines Betriebsmittels.
+class PlanOhneHauptsymbol {
+  /// Kennzeichen und Art des Betriebsmittels, dessen Hauptsymbol fehlt.
+  final String kennzeichen;
+  final String art;
+
+  /// Die Kennungen der entfernten Bauteile.
+  final List<String> bauteile;
+  final Stromlaufplan plan;
+
+  const PlanOhneHauptsymbol({
+    required this.kennzeichen,
+    required this.art,
+    required this.bauteile,
+    required this.plan,
+  });
 }
 
 /// Die Netze eines Plans (`PlanSim.netze`): Netznummern von 0 bis [anzahl] - 1,

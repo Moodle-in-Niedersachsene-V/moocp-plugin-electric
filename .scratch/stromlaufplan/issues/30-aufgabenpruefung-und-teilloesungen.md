@@ -1,6 +1,6 @@
 # 30 Aufgabenprüfung und Teillösungen
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 29
 

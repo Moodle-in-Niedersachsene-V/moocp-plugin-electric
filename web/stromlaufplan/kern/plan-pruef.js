@@ -39,6 +39,11 @@
  *       suche.laufeSchritte(anzahl) (beide wie bei ElektroErkundung, sie liefern true, wenn die Suche fertig ist),
  *       suche.fertig und suche.bericht (null, bis die Suche fertig ist).
  *       optionen: { daten (aus aufgabeDaten), grenze (größte Zahl verschiedener Zustände, Standard GRENZE) }.
+ *   teilloesungen(aufgabe) → [{ kennzeichen, art, bauteile: [Kennungen], schaltung }]
+ *       Je Betriebsmittel der Aufgabe von der Art schuetz, leuchte, motor3 oder motor6, dessen Hauptsymbol (das Bauteil, dessen
+ *       `antrieb` die Art des Betriebsmittels ist und dessen Kennzeichen es trägt) die Musterlösung hat: die Musterlösung ohne
+ *       dieses Hauptsymbol. Leitungen, abhängige Kontakte und alles andere bleiben, wie sie sind. Bei einer Aufgabe mit Fehlern
+ *       oder ohne Musterlösung ist die Liste leer. Die Pläne bewertet der Aufrufer wie eine Abgabe.
  *   maschine(daten, anlage) → Maschine für ElektroErkundung über PlanSim (zum Beispiel für den Vergleich zweier Pläne)
  *   fingerabdruck(schaltung) → [1, Zahl der Bauteile, Zahl der Leitungen, h1, h2] oder { fehler: 'Satz' }
  *       Das Antwortfeld ans1 der STACK-Frage: die Formatversion, zwei Zahlen und zwei 31-Bit-Prüfsummen über die
@@ -1459,6 +1464,37 @@
     return { gueltig: true, fehler: [], regeln: bewerteRegeln(FORMREGELN, k) };
   }
 
+  /** Die Arten der Betriebsmittel, deren Hauptsymbol für eine Teillösung fehlt: was gebaut wird und etwas tut. */
+  function fuerTeilloesung(art) {
+    return art === 'schuetz' || art === 'leuchte' || art === 'motor3' || art === 'motor6';
+  }
+
+  /** Das Hauptsymbol eines Betriebsmittels: das Bauteil, dessen Antrieb seine Art ist und dessen Kennzeichen es trägt. */
+  function istHauptsymbolVon(b, betriebsmittel) {
+    if (!istObjekt(b)) return false;
+    const e = PlanBibliothek.eintrag(b.typ);
+    return e !== null && e !== undefined && e.antrieb === betriebsmittel.art &&
+      PlanBibliothek.kennzeichenSchluessel(b.bmk) === betriebsmittel.kennzeichen;
+  }
+
+  function teilloesungen(aufgabe) {
+    const g = liesAufgabe(aufgabe);
+    const muster = istObjekt(aufgabe) ? aufgabe.musterloesung : null;
+    if (g.fehler.length > 0 || !istObjekt(muster) || !Array.isArray(muster.bauteile)) return [];
+    const liste = [];
+    g.daten.betriebsmittel.filter((bm) => fuerTeilloesung(bm.art)).forEach((bm) => {
+      const haupt = muster.bauteile.filter((b) => istHauptsymbolVon(b, bm));
+      if (haupt.length === 0) return;
+      liste.push({
+        kennzeichen: bm.kennzeichen,
+        art: bm.art,
+        bauteile: haupt.map((b) => b.id),
+        schaltung: Object.assign({}, muster, { bauteile: muster.bauteile.filter((b) => haupt.indexOf(b) < 0) }),
+      });
+    });
+    return liste;
+  }
+
   function bericht(aufgabe, schaltung, optionen) {
     const suche = starteBewertung(aufgabe, schaltung, optionen);
     if (suche.fehler !== undefined) return suche;
@@ -1566,6 +1602,6 @@
 
   return {
     GRENZE, MAX_QUELLEN, KURZSCHLUSS, STABIL, FORMREGELN, pruefeAufgabe, quellen, aufgabeDaten, maschine, starteBewertung, bericht,
-    formregeln, fingerabdruck, auswertungText, auswerter,
+    teilloesungen, formregeln, fingerabdruck, auswertungText, auswerter,
   };
 });

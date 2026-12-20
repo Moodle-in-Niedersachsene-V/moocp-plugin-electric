@@ -6,8 +6,8 @@
     { "kennzeichen": "S1", "art": "taster", "text": "Ein" },
     { "kennzeichen": "F2", "art": "motorschutzrelais", "text": "Motorschutzrelais" },
     { "kennzeichen": "Q1", "art": "schuetz", "text": "Motorschütz" },
-    { "kennzeichen": "P1", "art": "leuchte", "text": "Betriebsmeldung" },
-    { "kennzeichen": "M1", "art": "motor3", "text": "Motor" }
+    { "kennzeichen": "P1", "art": "leuchte", "text": "Betriebsmeldung", "anlaufschutz": false },
+    { "kennzeichen": "M1", "art": "motor3", "text": "Motor", "anlaufschutz": false }
   ],
   "anforderungen": [
     { "id": "laeuft", "art": "erreichbar", "ausdruck": "rechts(M1)", "punkte": 0, "kategorie": "funktion", "text": "Der Motor M1 kann laufen." },

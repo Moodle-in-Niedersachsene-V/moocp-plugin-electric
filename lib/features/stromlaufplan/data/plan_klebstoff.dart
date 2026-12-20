@@ -17,6 +17,19 @@ var ElektroPlanKern = (function () {
     if (daten.fehler !== undefined) return { fehler: daten.fehler };
     return plaene.map((plan) => PlanPruef.bericht(aufgabe, plan, { daten }));
   }
+  // Die Suche läuft in Scheiben des Kerns (starteBewertung, laufeSchritte) und höchstens `schritte` Zustände weit; ein
+  // Plan, dessen Suche dann nicht fertig ist, ergibt null statt eines Berichts.
+  function bewerteBegrenzt(aufgabe, plaene, schritte) {
+    const daten = PlanPruef.aufgabeDaten(aufgabe);
+    if (daten.fehler !== undefined) return { fehler: daten.fehler };
+    return plaene.map((plan) => {
+      const suche = PlanPruef.starteBewertung(aufgabe, plan, { daten });
+      return suche.laufeSchritte(schritte) ? suche.bericht : null;
+    });
+  }
+  function teilloesungen(aufgabe) {
+    return PlanPruef.teilloesungen(aufgabe);
+  }
   function schaltungsfehler(aufgabe, schaltung) {
     return PlanSim.uebersetze(aufgabe, schaltung).fehler;
   }
@@ -94,7 +107,7 @@ var ElektroPlanKern = (function () {
     return PlanSim.netze(schaltung);
   }
   return {
-    bewerte, schaltungsfehler, aufgabeFehler, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
+    bewerte, bewerteBegrenzt, teilloesungen, schaltungsfehler, aufgabeFehler, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
     kennzeichen, netzliste,
   };
 })();

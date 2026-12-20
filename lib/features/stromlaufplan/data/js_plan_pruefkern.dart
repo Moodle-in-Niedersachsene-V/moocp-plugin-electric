@@ -51,8 +51,7 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
 
   // Die Suche läuft in einem Zug wie bei der Logikaufgabe: Die Zustandsgrenze
   // des Kerns (`PlanPruef.GRENZE`) bricht eine zu große Suche mit einem
-  // ungültigen Bericht ab. Eine Suche in Scheiben mit Abbruch
-  // (`PlanPruef.starteBewertung`) braucht erst die Aufgabenprüfung.
+  // ungültigen Bericht ab. Wer nicht einfrieren darf, nimmt [bewerteBegrenzt].
   @override
   List<PlanBericht> bewerte(
     Stromlaufplanaufgabe aufgabe,
@@ -69,6 +68,56 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
     return [
       for (final (i, b) in antwort.indexed)
         _alsAntwort(() => PlanBericht.ausJson(JsonObjekt.von(b, 'Bericht $i'))),
+    ];
+  }
+
+  @override
+  List<PlanBericht?> bewerteBegrenzt(
+    Stromlaufplanaufgabe aufgabe,
+    List<Stromlaufplan> plaene, {
+    required int hoechstZustaende,
+  }) {
+    final antwort = _rufe('bewerteBegrenzt', [
+      aufgabe.alsJson(),
+      [for (final p in plaene) p.alsJson()],
+      hoechstZustaende,
+    ]);
+    _wirfFehlerDesKerns(antwort);
+    if (antwort is! List) {
+      throw const PlanPruefkernFehler('Der Prüfkern lieferte keine Berichte.');
+    }
+    return [
+      for (final (i, b) in antwort.indexed)
+        if (b == null)
+          null
+        else
+          _alsAntwort(
+            () => PlanBericht.ausJson(JsonObjekt.von(b, 'Bericht $i')),
+          ),
+    ];
+  }
+
+  @override
+  List<PlanOhneHauptsymbol> teilloesungsplaene(Stromlaufplanaufgabe aufgabe) {
+    final antwort = _rufe('teilloesungen', [aufgabe.alsJson()]);
+    if (antwort is! List) {
+      throw const PlanPruefkernFehler(
+        'Der Prüfkern lieferte keine Teillösungen.',
+      );
+    }
+    return [
+      for (final (i, t) in antwort.indexed)
+        _alsAntwort(() {
+          final j = JsonObjekt.von(t, 'Teillösung $i');
+          return PlanOhneHauptsymbol(
+            kennzeichen: j.text('kennzeichen'),
+            art: j.text('art'),
+            bauteile: j.texte('bauteile'),
+            plan:
+                j.objektOderNull('schaltung', Stromlaufplan.ausJson) ??
+                (throw const FormatFehler('Die Teillösung hat keinen Plan.')),
+          );
+        }),
     ];
   }
 

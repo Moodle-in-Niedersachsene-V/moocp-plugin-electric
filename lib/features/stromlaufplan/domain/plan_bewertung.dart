@@ -1,0 +1,349 @@
+import 'plan_bericht.dart';
+import 'plan_pruefkern.dart';
+import 'stromlaufplan.dart';
+import 'stromlaufplanaufgabe.dart';
+
+/// Die größte Zahl Zustände, die eine einzelne Suche der Aufgabenprüfung
+/// untersucht (je Plan: leer, Vorgabe, Musterlösung, jede Gegenprobe, jede
+/// Teillösung). Danach gilt die Aufgabe als zu groß zum Prüfen, statt dass die
+/// Prüfung weiterrechnet.
+///
+/// Gemessen in QuickJS (dem Plugin; im Browser ist es etwa 20-mal schneller) am
+/// ungünstigsten Plan aus `messung_suche_test.dart` (fünf Setz- und fünf
+/// Rückschalter, dazu Haltekreise): 500 untersuchte Zustände dauern 0,5 bis
+/// 1,8 s, 2000 Zustände 2,8 bis 5,6 s, 5000 Zustände 4 bis 12 s; vier
+/// Haltekreise haben 625 Zustände und brauchen 0,6 s, fünf haben 3125 und
+/// brauchen 4,1 s. Die Beispielaufgaben brauchen höchstens 38 Zustände. 1000
+/// lässt also mehr als das 25-fache des größten Beispiels zu und hält eine
+/// einzelne Suche im ungünstigsten Fall bei etwa 3 s; da eine Prüfung mehrere
+/// Suchen macht, soll es nicht mehr sein.
+const hoechstZustaendeDerPruefung = 1000;
+
+/// Eine Teillösung als Tatsache: die Musterlösung ohne das Hauptsymbol eines
+/// Betriebsmittels, bewertet wie eine Abgabe. Bekommt sie Punkte für
+/// Anforderungen dieses Betriebsmittels, fehlt diesen eine Voraussetzung.
+class PlanTeilloesung {
+  /// Kennzeichen des Betriebsmittels, dessen Hauptsymbol fehlt, etwa `Q1`.
+  final String kennzeichen;
+
+  /// In der Sprache der Lehrkraft, etwa „Q1 (Motorschütz): Das Hauptsymbol
+  /// fehlt, der Rest der Musterlösung ist gebaut.“
+  final String beschreibung;
+
+  /// Die Musterlösung ohne das Hauptsymbol.
+  final Stromlaufplan plan;
+
+  final int punkte;
+  final int hoechstpunkte;
+
+  /// Die Ids der Anforderungen mit Punkten, die der Plan angerechnet bekommt,
+  /// in der Reihenfolge der Aufgabe.
+  final List<String> angerechnet;
+
+  const PlanTeilloesung({
+    required this.kennzeichen,
+    required this.beschreibung,
+    required this.plan,
+    required this.punkte,
+    required this.hoechstpunkte,
+    required this.angerechnet,
+  });
+}
+
+/// Bewertet Pläne und prüft Aufgaben; die Rechnung selbst macht der
+/// [StromlaufplanPruefkern].
+class PlanBewertung {
+  final StromlaufplanPruefkern _kern;
+
+  PlanBewertung(this._kern);
+
+  /// Ein Bericht je Plan, siehe [StromlaufplanPruefkern.bewerte].
+  List<PlanBericht> bewerte(
+    Stromlaufplanaufgabe aufgabe,
+    List<Stromlaufplan> plaene,
+  ) => _kern.bewerte(aufgabe, plaene);
+
+  /// Statische Prüfung der Aufgabe, dann leerer Plan (muss 0 Punkte bekommen),
+  /// unveränderte Vorgabe (0 Punkte), Musterlösung (volle Punkte) und
+  /// Gegenproben mit festgelegten Punkten. Leer = Aufgabe in Ordnung. Die
+  /// Teillösungen und „keine Anforderung der Kategorie Sicherheit“ sind keine
+  /// Meldungen, sondern Tatsachen: [teilloesungen], [tatsachen].
+  ///
+  /// Jede Suche untersucht höchstens [hoechstZustaendeDerPruefung] Zustände;
+  /// eine Aufgabe, die mehr braucht, bekommt einen Satz, der sagt, was zu
+  /// verkleinern ist.
+  List<String> pruefeAufgabe(Stromlaufplanaufgabe aufgabe) {
+    final meldungen = <String>[];
+    if (aufgabe.anforderungen.any((a) => a.id == 'stabil')) {
+      meldungen.add(
+        'Die Id „stabil“ ist für die eingebaute Anforderung reserviert.',
+      );
+    }
+    final anzeige = aufgabe.anzeige;
+    for (final (name, wert) in [
+      ('feedback', anzeige.feedback),
+      ('musterloesung', anzeige.musterloesung),
+      ('export', anzeige.export),
+    ]) {
+      if (wert == null) {
+        meldungen.add(
+          'anzeige.$name fehlt (true oder false – entscheidet die Lehrkraft).',
+        );
+      }
+    }
+    final vorgabe = aufgabe.ausgangsstellung;
+    final muster = aufgabe.musterloesung;
+    if (vorgabe == null) {
+      meldungen.add(
+        'Keine Vorgabe hinterlegt (leer ist { "bauteile": [], "leitungen": [] }).',
+      );
+    }
+    if (muster == null) meldungen.add('Keine Musterlösung hinterlegt.');
+    // Doppelte Ids, unbekannte und unzulässige Voraussetzungen, unbekannte
+    // Formregeln, zu viele Quellen und Formverstöße der Musterlösung sagt der
+    // Kern; er liest die Aufgabe ohnehin, und ohne lesbare Aufgabe lässt sich
+    // kein Plan bewerten.
+    final fehlerDerAufgabe = _kern.aufgabeFehler(aufgabe);
+    meldungen.addAll(fehlerDerAufgabe);
+    if (fehlerDerAufgabe.isEmpty) {
+      for (final (name, plan) in [
+        ('Vorgabe', vorgabe),
+        ('Musterlösung', muster),
+      ]) {
+        if (plan == null) continue;
+        final fehler = _kern.schaltungsfehler(aufgabe, plan);
+        if (fehler.isNotEmpty) {
+          meldungen.add('$name ungültig: ${fehler.join(' ')}');
+        }
+      }
+      meldungen.addAll(_anlaufregel(aufgabe));
+    }
+    if (meldungen.isNotEmpty || vorgabe == null || muster == null) {
+      return meldungen;
+    }
+
+    // Wer nichts tut, bekommt nichts: weder eine leere Fläche noch die
+    // unveränderte Vorgabe darf Punkte bringen.
+    final berichte = _bewerteBegrenzt(aufgabe, [
+      Stromlaufplan.leer,
+      vorgabe,
+      muster,
+    ]);
+    final (leer, start, bericht) = (berichte[0], berichte[1], berichte[2]);
+    if (bericht == null) {
+      // Ist schon die Musterlösung zu groß, sind es die Gegenproben meist auch;
+      // ein Satz genügt.
+      return [_zuGross('Die Musterlösung')];
+    }
+    if (leer == null) meldungen.add(_zuGross('Der leere Plan'));
+    if (start == null) meldungen.add(_zuGross('Die Vorgabe'));
+    if (leer != null && leer.punkte > 0) {
+      meldungen.add(
+        'Der leere Plan (kein Bauteil) bekommt ${_punkte(leer.punkte)} '
+        '(${_ids(_mitPunkten(leer))}). Diesen Anforderungen fehlt eine '
+        'Voraussetzung, etwa „läuft überhaupt einmal“ (setzt_voraus auf eine '
+        'Hilfsanforderung ohne Punkte).',
+      );
+    }
+    if (start != null && start.punkte > 0) {
+      meldungen.add(
+        'Die unveränderte Vorgabe bekommt ${_punkte(start.punkte)} '
+        '(${_ids(_mitPunkten(start))}). Vorgabe kürzen oder Anforderungen '
+        'anpassen.',
+      );
+    }
+    if (!bericht.gueltig) {
+      meldungen.add('Musterlösung ungültig: ${bericht.fehler.join(' ')}');
+    } else if (bericht.punkte != bericht.hoechstpunkte) {
+      final verletzt = bericht.ergebnisse.where(
+        (r) => !r.erfuellt || r.nichtAngerechnet,
+      );
+      meldungen.add(
+        'Musterlösung erreicht nur ${bericht.punkte}/${bericht.hoechstpunkte} '
+        '(${_ids(verletzt)}).',
+      );
+    }
+    meldungen.addAll(_abweichendeGegenproben(aufgabe));
+    return meldungen;
+  }
+
+  /// Anlauf-Regel: Jede Leuchte und jeder Motor braucht eine „immer“-Anforderung
+  /// mit steigt(Kennzeichen), also „läuft nur mit Befehl an“. Bewusst
+  /// weggelassen wird sie nur auf Entscheidung der Lehrkraft, festgehalten als
+  /// anlaufschutz: false.
+  List<String> _anlaufregel(Stromlaufplanaufgabe aufgabe) {
+    final geschuetzt = <String>{};
+    for (final a in aufgabe.anforderungen) {
+      final ausdruck = a.ausdruck;
+      if (a.art == 'immer' && ausdruck != null) {
+        geschuetzt.addAll(_kern.steigende(aufgabe, ausdruck));
+      }
+    }
+    return [
+      for (final b in aufgabe.betriebsmittel)
+        if (_hatAnlauf(b.art) &&
+            b.anlaufschutz != false &&
+            !geschuetzt.contains(b.kennzeichen))
+          '${b.kennzeichen}: Keine Anforderung „läuft nur mit Befehl an“ '
+              '(steigt(${b.kennzeichen}) -> …). Die Lehrkraft fragen; fehlt sie '
+              'absichtlich, am Betriebsmittel "anlaufschutz": false eintragen.',
+    ];
+  }
+
+  // `motorschutzrelais` ist ein Schutzorgan und kein Motor.
+  static bool _hatAnlauf(String art) =>
+      art == 'leuchte' || art == 'motor3' || art == 'motor6';
+
+  /// Jede Gegenprobe mit festgelegten Punkten, die andere Punkte bekommt.
+  List<String> _abweichendeGegenproben(Stromlaufplanaufgabe aufgabe) {
+    final mitPunkten = [
+      for (final g in aufgabe.gegenproben)
+        if (g.punkte != null) g,
+    ];
+    if (mitPunkten.isEmpty) return const [];
+    final berichte = _bewerteBegrenzt(aufgabe, [
+      for (final g in mitPunkten) g.schaltung,
+    ]);
+    final meldungen = <String>[];
+    for (final (i, g) in mitPunkten.indexed) {
+      final soll = g.punkte;
+      final bericht = berichte[i];
+      if (soll == null) continue;
+      if (bericht == null) {
+        meldungen.add(_zuGross('Die Gegenprobe „${g.name}“'));
+      } else if (!bericht.gueltig) {
+        meldungen.add(
+          'Die Gegenprobe „${g.name}“ ist ungültig: ${bericht.fehler.join(' ')}',
+        );
+      } else if (bericht.punkte != soll) {
+        meldungen.add(
+          'Die Gegenprobe „${g.name}“ bekommt ${_punkte(bericht.punkte)}, '
+          'die Lehrkraft hat ${_punkte(soll)} festgelegt. Frag die Lehrkraft: '
+          'Passen die neuen Punkte, setze punkte der Gegenprobe auf '
+          '${bericht.punkte} oder entferne die Gegenprobe; sonst passe die '
+          'Anforderungen an.',
+        );
+      }
+    }
+    return meldungen;
+  }
+
+  /// Was an der Aufgabe auffällt, ohne sie zu sperren: Tatsachen für die
+  /// Lehrkraft, keine Meldungen von [pruefeAufgabe].
+  List<String> tatsachen(Stromlaufplanaufgabe aufgabe) => [
+    if (!aufgabe.anforderungen.any((a) => a.kategorie == 'sicherheit'))
+      'Keine Anforderung der Kategorie „Sicherheit“: Die Aufgabe prüft nichts '
+          'wie „Aus-Taster als Öffner“, „nicht beide Richtungen zugleich“ oder '
+          '„Motor nur mit Schütz“. Die Lehrkraft fragen, ob das so gewollt ist.',
+  ];
+
+  /// Die Teillösungen: die Musterlösung ohne das Hauptsymbol je eines Schützes,
+  /// einer Leuchte oder eines Motors der Aufgabe, als Abgabe bewertet. Tatsachen,
+  /// keine Meldungen. Leer ohne Anforderungen und solange Aufgabe oder
+  /// Musterlösung fehlerhaft sind; das meldet [pruefeAufgabe]. Eine Teillösung,
+  /// die über [hoechstZustaendeDerPruefung] hinausgeht, fehlt in der Liste; die
+  /// Musterlösung ist dann ohnehin zu groß, und das meldet [pruefeAufgabe].
+  List<PlanTeilloesung> teilloesungen(Stromlaufplanaufgabe aufgabe) {
+    final muster = aufgabe.musterloesung;
+    if (muster == null || aufgabe.anforderungen.isEmpty) return const [];
+    if (_kern.aufgabeFehler(aufgabe).isNotEmpty ||
+        _kern.schaltungsfehler(aufgabe, muster).isNotEmpty) {
+      return const [];
+    }
+    final plaene = _kern.teilloesungsplaene(aufgabe);
+    final berichte = _bewerteBegrenzt(aufgabe, [
+      for (final t in plaene) t.plan,
+    ]);
+    final texte = {
+      for (final b in aufgabe.betriebsmittel) b.kennzeichen: b.text,
+    };
+    return [
+      for (final (i, t) in plaene.indexed)
+        if (berichte[i] case final bericht?)
+          PlanTeilloesung(
+            kennzeichen: t.kennzeichen,
+            beschreibung: _beschreibung(t.kennzeichen, texte[t.kennzeichen]),
+            plan: t.plan,
+            punkte: bericht.gueltig ? bericht.punkte : 0,
+            hoechstpunkte: bericht.hoechstpunkte,
+            angerechnet: bericht.gueltig
+                ? [
+                    for (final r in bericht.ergebnisse)
+                      if (r.erreicht > 0) r.id,
+                  ]
+                : const [],
+          ),
+    ];
+  }
+
+  static String _beschreibung(String kennzeichen, String? text) {
+    final name = (text == null || text.isEmpty)
+        ? kennzeichen
+        : '$kennzeichen ($text)';
+    return '$name: Das Hauptsymbol fehlt, der Rest der Musterlösung ist gebaut.';
+  }
+
+  List<PlanBericht?> _bewerteBegrenzt(
+    Stromlaufplanaufgabe aufgabe,
+    List<Stromlaufplan> plaene,
+  ) => _kern.bewerteBegrenzt(
+    aufgabe,
+    plaene,
+    hoechstZustaende: hoechstZustaendeDerPruefung,
+  );
+
+  static String _zuGross(String wer) =>
+      '$wer ist zu groß zum Prüfen: Die Suche braucht mehr als '
+      '$hoechstZustaendeDerPruefung Zustände. Die Aufgabe verkleinern: weniger '
+      'Betätigungen und Schutzorgane (Taster, Schalter, Sensoren, Schutzorgane, '
+      'Zeitrelais) oder weniger Haltekreise (Schütze mit Selbsthaltung); jede '
+      'Quelle und jeder Haltekreis vervielfacht die Zahl der Zustände.';
+
+  static String _punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
+
+  static Iterable<PlanErgebnis> _mitPunkten(PlanBericht b) =>
+      b.ergebnisse.where((r) => r.erreicht > 0);
+
+  static String _ids(Iterable<PlanErgebnis> ergebnisse) =>
+      ergebnisse.map((r) => r.id).join(', ');
+}
+
+/// Lesbarer Bericht für Lehrkräfte, Kommandozeile und KI.
+String berichtText(PlanBericht b) {
+  if (!b.gueltig) {
+    return ['Plan ungültig:', for (final f in b.fehler) '  $f'].join('\n');
+  }
+  final zeilen = [
+    '${b.punkte} von ${b.hoechstpunkte} Punkten   [${b.zustaende} Zustände]',
+  ];
+  for (final (k, r) in b.ergebnisse.indexed) {
+    // Die eingebaute Anforderung „stabil“ nur zeigen, wenn sie verletzt ist;
+    // dann ist keine Bewertung möglich, und die übrigen Zeilen entfallen.
+    if (k == 0 && r.erfuellt) continue;
+    if (k > 0 && b.schwingt) break;
+    final zeichen = !r.erfuellt ? '✗' : (r.nichtAngerechnet ? '○' : '✓');
+    final zusatz = r.nichtAngerechnet ? ' – nicht angerechnet: ${r.grund}' : '';
+    zeilen.add('  $zeichen ${r.name} (${r.erreicht}/${r.punkte})$zusatz');
+    final schwingend = r.schwingend;
+    if (schwingend != null && schwingend.isNotEmpty) {
+      zeilen.add('        schwingt: ${schwingend.join(', ')}');
+    }
+    final fehlt = r.fehlt;
+    if (fehlt != null && fehlt.isNotEmpty) {
+      zeilen.add('        fehlt im Plan: ${fehlt.join(', ')}');
+    }
+    for (final v in r.verstoesse ?? const <PlanVerstoss>[]) {
+      zeilen.add('        - ${v.text}');
+    }
+    final gegenbeispiel = r.gegenbeispiel;
+    if (gegenbeispiel != null) {
+      for (final (i, s) in gegenbeispiel.indexed) {
+        zeilen.add('        $i. $s');
+      }
+    }
+  }
+  for (final h in b.hinweise) {
+    zeilen.add('  Hinweis: $h');
+  }
+  return zeilen.join('\n');
+}
