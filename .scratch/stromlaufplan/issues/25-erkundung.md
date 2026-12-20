@@ -1,6 +1,6 @@
 # 25 Allgemeine Zustandssuche erkundung.js
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Merkmale: parallel möglich
 

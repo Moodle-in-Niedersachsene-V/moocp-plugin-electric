@@ -9,18 +9,23 @@ import 'package:test/test.dart';
 /// Jede JavaScript-Datei des Stromlaufplans muss in einer Moodle-Frage und in
 /// einem Element bestehen, wie die der Logikaufgabe. Die Dateien werden
 /// gesucht, nicht aufgezählt: Spätere Dateien fallen vom ersten Tag an auf.
+/// Dazu kommen die Kerndateien, die der Stromlaufplan mit anderen teilt
+/// (`gemeinsam/kern`).
 void main() {
   late List<File> dateien;
 
   setUpAll(() async {
     final web = await findeWebOrdner();
-    dateien =
-        Directory(p.join(web.path, 'stromlaufplan'))
+    dateien = [
+      for (final ordner in [
+        p.join(web.path, 'stromlaufplan'),
+        p.join(web.path, 'gemeinsam', 'kern'),
+      ])
+        ...Directory(ordner)
             .listSync(recursive: true)
             .whereType<File>()
-            .where((f) => f.path.endsWith('.js'))
-            .toList()
-          ..sort((a, b) => a.path.compareTo(b.path));
+            .where((f) => f.path.endsWith('.js')),
+    ]..sort((a, b) => a.path.compareTo(b.path));
   });
 
   test('es gibt Dateien zu prüfen', () {
