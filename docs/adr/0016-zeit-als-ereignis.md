@@ -16,7 +16,7 @@ Zeitrelais (anzug- und abfallverzögert) gehören zur Stern-Dreieck-Schaltung un
 
 **Der Zeitwert ist Form.** Nennt die Aufgabe für ein Zeitrelais einen Sollwert, prüft ihn die Formregel für Zeitrelais ([ADR 0013](0013-formregeln-mit-eigenen-punkten.md)); auf das Verhalten in der Bewertung hat er keinen Einfluss.
 
-**Bekannte Grenze.** Zwei Relais, die im selben Schritt zu laufen beginnen, werden in beiden Reihenfolgen ihres Ablaufs untersucht, auch wenn ihre Zeiten verschieden sind. Ein Plan, der nur richtig ist, weil 3 s kürzer sind als 5 s, fällt durch. Das ist strenger als eine Lehrkraft und damit hingenommen; der Skill sagt der Lehrkraft, dass Anforderungen nicht davon abhängen dürfen, welches von zwei gleichzeitig gestarteten Zeitrelais zuerst abläuft. Die kleinste spätere Abhilfe wäre eine Reihenfolgebedingung für Zeitrelais, die im selben Schritt starten. Zeitereignisse eines Bauteils mit Innenleben meldet der Kern schon, ausführen kann er sie noch nicht; sie kommen mit dem ersten Bauteil, das sie braucht.
+**Bekannte Grenze.** Zwei Relais, die im selben Schritt zu laufen beginnen, werden in beiden Reihenfolgen ihres Ablaufs untersucht, auch wenn ihre Zeiten verschieden sind. Ein Plan, der nur richtig ist, weil 3 s kürzer sind als 5 s, fällt durch. Das ist strenger als eine Lehrkraft und damit hingenommen; der Skill sagt der Lehrkraft, dass Anforderungen nicht davon abhängen dürfen, welches von zwei gleichzeitig gestarteten Zeitrelais zuerst abläuft. Die kleinste spätere Abhilfe wäre eine Reihenfolgebedingung für Zeitrelais, die im selben Schritt starten. Zeitereignisse eines Bauteils mit Innenleben führt der Kern nicht aus; die Schnittstelle sieht sie vor.
 
 ## Gründe
 

@@ -76,7 +76,7 @@ Reason: what is drawn is what is graded and printed; a learner's stand is self-c
 
 **Input convenience `von`/`nach`.** A wire may be given without `punkte` as `"von": "<bauteilId>.<anschluss>"`, `"nach": …`; an end may also be `"<schienenId>"` or `"<leitungsId>"`. The core connects these logically; the editor routes them on load and from then on writes only `punkte`. Reason: the KI writes drafts and Gegenproben; netlist-style ends are robust, coordinates of bends are not. Component positions must always be given (no auto-layout in v1; the skill's format file documents a column convention).
 
-Validity (`PlanSim.lies(schaltung)` returns `fehler[]`; an invalid plan gets 0 points with the message, like an invalid logic circuit): unknown `typ`, duplicate `id`, non-orthogonal or off-grid `punkte`, `von`/`nach` naming something missing, and the Betriebsmittel conflicts of section 2.3.
+Validity (`PlanSim.lies(schaltung)` returns `fehler[]`; an invalid plan gets 0 points with the message, like an invalid logic circuit): unknown `typ`, duplicate `id`, non-orthogonal or off-grid `punkte`, `von`/`nach` naming something missing, an id with other characters than letters, digits, `_` and `-`, a coordinate beyond ±100000, a rotated Schiene. The Betriebsmittel conflicts of section 2.3 are reported by `uebersetze` (in `anlage.fehler`), because only the translation groups symbols.
 
 ### 1.2 Stromlaufplanaufgabe
 
@@ -122,7 +122,7 @@ Decision: one declarative table in `plan-bibliothek.js` (kern, no DOM) holds eve
 
 Entry shape: `{ typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb, buchstaben, anschlussregel, auswahl }`.
 
-Terminal keys: two-terminal symbols `o`/`u` (top/bottom of the unrotated symbol); n-pole symbols `o1,u1 … o3,u3` (poles left to right, pitch 20); `motor3`: `u1,v1,w1`; `motor6`: `u1,v1,w1` top, `w2,u2,v2` bottom (terminal-board order); `schiene`: `s` (the whole line).
+Terminal keys: two-terminal symbols `o`/`u` (top/bottom of the unrotated symbol); n-pole symbols `o1,u1 … o3,u3` (poles left to right, pitch 20); `motor3`: `u1,v1,w1`; `motor6`: `u1,v1,w1` top, `w2,u2,v2` bottom (terminal-board order); a `schiene` has no terminal key; a wire end names it by its id alone (`von: "B1"`).
 
 ### 2.1 Table for v1
 
@@ -194,7 +194,7 @@ The library row declares which terminals are supply, which are inputs (index i) 
 
 ## 3. Simulation core (`plan-sim.js`)
 
-Public functions: `lies`, `netze`, `uebersetze(aufgabe, schaltung, fremde) -> anlage`, `einschalten(anlage, start)`, `schritt(anlage, zustand, ereignis)`, `ereignisse(anlage, zustand)`, `anzeige(anlage, zustand)`, `registriereInneres`. All pure and deterministic: no clock, no random, no dependence on array order of the input (every result that names components sorts by `id`).
+Public functions: `lies`, `netze`, `uebersetze(aufgabe, schaltung) -> anlage`, `auswerten(anlage, stellung)`, `einschalten(anlage, start)`, `schritt(anlage, zustand, ereignis)`, `ereignisse(anlage, zustand)`, `anzeige(anlage, zustand)`, `zustandsSchluessel(anlage, zustand)`, `registriereInneres`. The exact shapes are documented in the head of `plan-sim.js`; this document gives the rules. An `anlage` is not changed after translation; results of `auswerten` are read-only. Every public function answers a malformed state or position with an error value instead of throwing. All pure and deterministic: no clock, no random, no dependence on array order of the input (every result that names components sorts by `id`).
 
 ### 3.1 Net building
 
@@ -202,18 +202,18 @@ Union-find over all terminals and wire ends by the rule of 1.1 (plus `von`/`nach
 
 ### 3.2 State
 
-`zustand = { bet[], ausg[], an[], ks, inneres{} }`: positions of hand/sensor Betriebsmittel, "ausgelöst" per protective Betriebsmittel, "angezogen" per coil-driven Betriebsmittel (contactor, time relay), short-circuit flag of the last step, inner states.
+`zustand = { bet[], ausg[], an[], ks, inneres{} }`: positions of hand/sensor Betriebsmittel, "ausgelöst" per protective Betriebsmittel, "angezogen" per coil-driven Betriebsmittel (contactor, time relay), short-circuit flag of the last step, and per component with inner behaviour `inneres[id] = { zustand, aus }` (its opaque state and its outputs).
 
-Contact position: the "betätigt" value of a Betriebsmittel is `bet`, `an` or `ausg` according to its Hauptsymbol; a Schließer is closed when it is 1, an Öffner when it is 0. Poles of `sicherung*`, `ls*`, `motorschutzschalter` conduct while not ausgelöst; poles of `motorschutzrelais` always conduct (it only moves its auxiliary contacts).
+Contact position: the "betätigt" value of a Betriebsmittel is `bet`, `an` or `ausg` according to its Hauptsymbol; a Schließer is closed when it is 1, an Öffner when it is 0. Poles of `sicherung*`, `ls*`, `motorschutzschalter` conduct while not ausgelöst; poles of `motorschutzrelais` always conduct (it only moves its auxiliary contacts). Auxiliary contacts of a protective device follow what the library row declares: for `sicherung*`, `ls*` and `motorschutzschalter` they follow the main contacts ("betätigt" = switched on, so a Schließer 13-14 is closed while the device is on and opens when it trips); for `motorschutzrelais` they follow the tripping (95-96 opens, 97-98 closes). Reason: that is how the real devices are built; a contactor coil wired through 13-14 of the Motorschutzschalter must drop when it trips.
 
 ### 3.3 Evaluation of one position (`auswerten`, memoised by the position key)
 
 1. **Potentialknoten**: union of nets over all closed contacts and conducting poles. Each node has a set of potentials from the rails in it.
 2. **Kurzschluss**: a node with two different potentials out of {L1, L2, L3, N, PE}, except the pair N+PE.
 3. **Which protective device trips**: a device with `kurzschlussschutz` trips if one of its closed poles carries short-circuit current: with that one pole removed, its two ends reach rails of two different potentials (end A reaches potential P, end B reaches potential Q, P ≠ Q). Poles whose two ends are the same net are ignored. If a short exists and no device trips, it is an unprotected short (flag stays set, see 5).
-   Reason: order-independent, about fifteen lines, both fuses of a parallel pair trip, a device in a dead branch does not. Rejected: "devices on a shortest path" (depends on drawing order), exact simple-path test via biconnected components (more code; differs only for a loop hanging on a single net, which school circuits do not have). The over-approximation is recorded in the ADR.
+   Reason: order-independent, about fifteen lines, both fuses of a parallel pair trip, a device in a dead branch does not. Rejected: "devices on a shortest path" (depends on drawing order), exact simple-path test via biconnected components (more code; differs only for a loop hanging on a single net, which school circuits do not have). The over-approximation is recorded in the ADR, together with two more simplifications of this rule: fuses in series both trip (no selectivity), and a three-pole Schmelzsicherung trips as one unit. The per-pole test runs only when the position has a short.
 4. **Energised two-terminal consumers** (coil, Leuchte): energised iff one terminal's node has exactly one potential and it is a phase, and the other's has exactly N. A node with two potentials has no defined potential, so nothing on a shorted node is energised.
-5. **Diagnosis for the display and the report** (no effect on behaviour): treat consumers as conducting in a second union; a non-energised consumer whose terminals then reach a phase and N is "in Reihe mit …" (names the consumers between); phase but no N: "Rückleiter fehlt"; PE instead of N: "PE ist kein Rückleiter"; two phases: "liegt zwischen zwei Außenleitern".
+5. **Diagnosis for the display and the report** (no effect on behaviour): treat consumers as conducting in a second union; a non-energised consumer whose terminals then reach a phase and N is "in Reihe mit …" (names the consumers between); phase but no N: "Rückleiter fehlt"; PE instead of N: "PE ist kein Rückleiter"; two phases: "liegt zwischen zwei Außenleitern"; N joined with PE: "Der Rückleiter N ist mit PE verbunden". Diagnoses are not part of the memoised evaluation (the search never needs them); a function of their own computes them for the display.
 6. **motor3**: runs iff `u1,v1,w1` lie on three different single phases. Direction: (L1,L2,L3), (L2,L3,L1), (L3,L1,L2) = rechts, the other three = links.
 7. **motor6** (windings u1-u2, v1-v2, w1-w2): Stern iff `u1,v1,w1` on three different phases and `u2,v2,w2` in one node whose potential set is empty or {N}. Dreieck iff all six terminals have exactly one phase, `u1,v1,w1` differ, `u2,v2,w2` differ, and each winding has different phases at its ends. Direction as in 6 from `u1,v1,w1`. Both contactors closed joins three phases in one node, which rule 2 already reports as Kurzschluss – no special case.
 
@@ -221,7 +221,7 @@ Contact position: the "betätigt" value of a Betriebsmittel is `bet`, `an` or `a
 
 ```
 ks := 0
-repeat at most 2·(number of Betriebsmittel) + 4 times:
+repeat until stable or a state repeats:
   A := auswerten(position of zustand)
   if A names tripping devices: set their ausg := 1, ks := 1, continue      (protection acts first)
   if A has an unprotected short: ks := 1
@@ -236,16 +236,17 @@ repeat at most 2·(number of Betriebsmittel) + 4 times:
       evaluate the position with AN applied and AB not yet applied, for Kurzschluss only;
       a short there trips devices and sets ks := 1
   apply AN and AB together
-limit reached: schwingt (names the Betriebsmittel that changed in the last two passes)
+a state repeats: schwingt (names what switched between the first occurrence and the repetition)
 ```
 
 - All coils are judged from the same contact positions and switch together. Reason: the result does not depend on drawing order or ids. Rejected: sequential update in plan order (as the logic core does; here there is no plan order, any order would be arbitrary).
 - Überlappungsprobe: when one contactor pulls in during the pass in which another drops out, the core checks the moment in which both are closed for a short. Reason: without it a reversing or star-delta circuit without Schützverriegelung is graded as safe whenever one contact switches both coils – more generous than a teacher. A correctly interlocked circuit never has both in the same pass (the Öffner needs one pass), so it raises no false alarm. Rejected: exploring every switching order (state-space blow-up, traces nobody can read). This is a domain rule the developer should confirm (10.1).
 - `einschalten(anlage, start)`: all `an` and `ausg` 0, inputs as given, then `einschwingen`.
-- `schritt(zustand, ereignis)`: `{art:'eingang', i}` toggles one hand/sensor position or one device's `ausg` (trip/reset); `{art:'zeit', k}` is allowed only while pending and sets `an[k]` to 1 (anzug) or 0 (abfall); then `einschwingen`. Exactly one event per step.
+- `schritt(zustand, ereignis)`: `{art:'eingang', liste:'bet'|'ausg', i}` toggles one hand/sensor position or one device's `ausg` (trip/reset); `{art:'zeit', k}` is allowed only while pending and sets `an[k]` to 1 (anzug) or 0 (abfall); then `einschwingen`. Exactly one event per step.
 - Manual trip: the same toggle for Motorschutzrelais, Motorschutzschalter, Sicherung, Leitungsschutzschalter; a tripped device stays tripped until toggled back.
 - Latching: `schalter`, `not_halt`, sensors and protective devices keep their position; `taster` is pressed and released as two events (grading) or held with the pointer (simulation, like `gehalten` today).
-- Oscillation (Flatterschaltung): limit reached → `stabil: false`; grading ends there with 0 points as in the logic task.
+- Oscillation (Flatterschaltung): the core remembers the state key of every pass; the circuit oscillates exactly when a state repeats → `stabil: false`; grading ends there with 0 points as in the logic task. Reason: a fixed pass limit reports large circuits that do settle as oscillating. A guard of 10000 passes remains for a component with inner behaviour that never repeats.
+- Known limit of the Überlappungsprobe: it checks only the position "everything of AN applied, nothing of AB". With two contactors pulling in and one dropping in the same pass, a short that exists only in another intermediate position is not seen. Recorded in the ADR.
 
 ---
 
