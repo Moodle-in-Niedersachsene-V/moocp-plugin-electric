@@ -53,6 +53,50 @@ void main() {
     });
   });
 
+  group('Kopf der Aufgabe', () {
+    test('die Stufen der Beschriftung stehen an der Aufgabe, sobald sie gesetzt sind', () {
+      expect(
+        js.wert(
+          '(function () { '
+          'const e = new PlanEntwurf.Entwurf({});'
+          'const vorher = e.aufgabe.beschriftung;'
+          'e.setzeStufe("strompfade", "von_hand");'
+          'return [vorher, JSON.stringify(e.aufgabe.beschriftung)].join("|")'
+          ' })()',
+        ),
+        '|{"strompfade":"von_hand"}',
+      );
+    });
+
+    test('der Text eines Betriebsmittels lässt sich setzen und löschen', () {
+      expect(
+        js.wert(
+          '(function () { '
+          'const e = new PlanEntwurf.Entwurf({betriebsmittel: [{kennzeichen: "Q1", art: "schuetz"}]});'
+          'e.setzeBetriebsmitteltext(0, "Motorschütz");'
+          'const mit = e.betriebsmittel[0].text;'
+          'e.setzeBetriebsmitteltext(0, "");'
+          'return [mit, "text" in e.betriebsmittel[0]].join()'
+          ' })()',
+        ),
+        'Motorschütz,false',
+      );
+    });
+
+    test('eine Quelle mit unlesbarer Seite ist ein EntwurfFehler', () {
+      expect(
+        js.wert(
+          '(function () { '
+          'const e = new PlanEntwurf.Entwurf({});'
+          'try { e.uebernimm({musterloesung: {bauteile: [{id: "B1", typ: "gibtsnicht", x: 0, y: 0}], leitungen: []}}); return "kein Fehler"; }'
+          ' catch (f) { return [f instanceof PlanEntwurf.EntwurfFehler, f.message.indexOf("Musterlösung") === 0].join() }'
+          ' })()',
+        ),
+        'true,true',
+      );
+    });
+  });
+
   group('Entwurf', () {
     test('liest nur bekannte Typen der Felder, der Rest geht durch', () {
       expect(

@@ -52,9 +52,12 @@
     { id: 'muster', feld: 'musterloesung', name: 'Musterlösung' },
   ];
 
+  /** Die Quelle eines Entwurfs lässt sich nicht laden (eine Seite wird vom Modell abgelehnt): ein Fehler der Datei, keiner des Programms. */
+  class EntwurfFehler extends Error {}
+
   /**
    * Ein Entwurf der Lehrkraft: Titel, Aufgabentext, die Betriebsmittel, die Schalter für Lernende, die Stufen der
-   * Beschriftung, `vorgabe_gesperrt` und die zwei Seiten (Vorgabe = 'eigen', Musterlösung = 'muster'). Alle übrigen Felder
+   * Beschriftung (auch als `aufgabe.beschriftung`, soweit sie gesetzt ist), `vorgabe_gesperrt` und die zwei Seiten (Vorgabe = 'eigen', Musterlösung = 'muster'). Alle übrigen Felder
    * der Quelle (anforderungen, gegenproben …) gehen unverändert durch (`rest`).
    */
   class Entwurf {
@@ -67,6 +70,8 @@
         aufgabentext: { enumerable: true, get: () => entwurf.aufgabentext },
         betriebsmittel: { enumerable: true, get: () => entwurf.betriebsmittel },
         anzeige: { enumerable: true, get: () => entwurf.anzeige },
+        // Die Prüfung liest die Stufen der Beschriftung aus der Aufgabe; ohne Angabe gelten ihre Vorgaben.
+        beschriftung: { enumerable: true, get: () => (entwurf.beschriftung === null ? undefined : entwurf.beschriftung) },
       });
       Object.assign(aufgabe, this.rest);
       this.aufgabe = aufgabe;
@@ -108,7 +113,7 @@
       ENTWURF_SEITEN.forEach((art) => {
         const q = istObjekt(quelle) ? quelle[art.feld] : null;
         const fehler = istObjekt(q) ? this.seiten.finde(art.id).modell.ladeFehler(q) : null;
-        if (fehler) throw new Error(art.name + ': ' + fehler);
+        if (fehler) throw new EntwurfFehler(art.name + ': ' + fehler);
       });
       const vorher = JSON.stringify(this.felder());
       const alteRest = Object.keys(this.rest);
@@ -126,6 +131,19 @@
         ergebnis.seiten[art.id] = alt !== JSON.stringify(modell.schaltung());
       });
       return ergebnis;
+    }
+
+    /** Setzt die Stufe der Beschriftung einer Gruppe (kennzeichen, anschluesse, strompfade). */
+    setzeStufe(gruppe, wert) {
+      this.beschriftung = Object.assign({}, this.beschriftung || {}, { [gruppe]: wert });
+    }
+
+    /** Setzt den Text des Betriebsmittels an `index`; ein leerer Text löscht ihn. */
+    setzeBetriebsmitteltext(index, text) {
+      const bm = this.betriebsmittel[index];
+      if (!istObjekt(bm)) return;
+      if (text === '') delete bm.text;
+      else bm.text = text;
     }
 
     /** Alles außer den Plänen, was der Entwurf trägt (für den Vergleich vorher und nachher). */
@@ -151,5 +169,5 @@
     }
   }
 
-  global.PlanEntwurf = { leererPlan, neuesModell, standErzeugen, standLesen, Entwurf };
+  global.PlanEntwurf = { leererPlan, neuesModell, standErzeugen, standLesen, Entwurf, EntwurfFehler };
 })(typeof window !== 'undefined' ? window : globalThis);

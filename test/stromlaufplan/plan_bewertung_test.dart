@@ -355,17 +355,22 @@ void main() {
   group('pruefeAufgabe: Punkte', () {
     test('der leere Plan bekommt Punkte', () {
       // „kein_kurzschluss“ ohne Voraussetzung gilt auch ohne Bauteile. Die
-      // Vorgabe dieser Aufgabe ist ebenfalls leer und bekommt sie mit.
+      // Vorgabe dieser Aufgabe ist ebenfalls leer und bekommt sie mit, ebenso
+      // die Musterlösung ohne Leitungen.
       final m = meldungen(
         'wendeschuetz',
         (j) => _zeile(j, 'kein_kurzschluss').remove('setzt_voraus'),
       );
-      expect(m, hasLength(2));
+      expect(m, hasLength(3));
       expect(
         m.first,
         startsWith(
           'Der leere Plan (kein Bauteil) bekommt 2 Punkte (kein_kurzschluss).',
         ),
+      );
+      expect(
+        m[1],
+        startsWith('Die Musterlösung ohne Leitungen bekommt 2 Punkte'),
       );
       expect(m.last, startsWith('Die unveränderte Vorgabe bekommt 2 Punkte'));
     });
@@ -380,6 +385,28 @@ void main() {
         m.single,
         startsWith('Die unveränderte Vorgabe bekommt 24 Punkte'),
       );
+    });
+
+    test('die Musterlösung ohne Leitungen bekommt Punkte', () {
+      // Ohne „setzt_voraus“ auf eine Anforderung, die nur ein verdrahteter
+      // Plan erfüllt, verdienen Symbole ohne Leitungen Punkte (Aufgabe des
+      // Reviews: fünf Zeilen ohne Voraussetzung).
+      final m = meldungen('wendeschuetz', (j) {
+        for (final id in [
+          'ausschalten',
+          'verriegelt',
+          'kein_kurzschluss',
+          'nur_auf_befehl',
+          'aus_oeffner',
+        ]) {
+          _zeile(j, id).remove('setzt_voraus');
+        }
+      });
+      final ohneLeitungen = m.where(
+        (t) => t.startsWith('Die Musterlösung ohne Leitungen bekommt'),
+      );
+      expect(ohneLeitungen, hasLength(1));
+      expect(ohneLeitungen.single, contains('Voraussetzung'));
     });
 
     test('die Musterlösung erreicht nicht alle Punkte', () {
@@ -559,7 +586,7 @@ void main() {
     const erwartet = {
       'selbsthaltung': {'Q1': 0, 'P1': 23, 'M1': 0},
       'wendeschuetz': {'Q1': 0, 'Q2': 1, 'M1': 0},
-      'stern-dreieck': {'Q1': 0, 'Q2': 5, 'Q3': 5, 'M1': 0},
+      'stern-dreieck': {'Q1': 0, 'Q2': 5, 'Q3': 5, 'K1': 18, 'M1': 0},
     };
     const hoechst = {
       'selbsthaltung': 24,
@@ -568,14 +595,17 @@ void main() {
     };
 
     for (final MapEntry(key: beispiel, value: punkte) in erwartet.entries) {
-      test('$beispiel: je Schütz, Leuchte und Motor eine Teillösung', () {
-        final aufgabe = _aufgabe(_json(beispiel));
-        final t = bewertung.teilloesungen(aufgabe);
-        expect({for (final x in t) x.kennzeichen: x.punkte}, punkte);
-        for (final x in t) {
-          expect(x.hoechstpunkte, hoechst[beispiel]);
-        }
-      });
+      test(
+        '$beispiel: je Schütz, Zeitrelais, Leuchte und Motor eine Teillösung',
+        () {
+          final aufgabe = _aufgabe(_json(beispiel));
+          final t = bewertung.teilloesungen(aufgabe);
+          expect({for (final x in t) x.kennzeichen: x.punkte}, punkte);
+          for (final x in t) {
+            expect(x.hoechstpunkte, hoechst[beispiel]);
+          }
+        },
+      );
     }
 
     test('die Teillösung hat das Hauptsymbol nicht mehr und sonst alles', () {
@@ -694,6 +724,35 @@ void main() {
       );
       expect(text, contains('schwingt: Q1'));
       expect(text, isNot(contains('einschalten')));
+    });
+
+    test('ein einziger Zustand heißt „1 Zustand“', () {
+      final bericht = kern.bewerte(_aufgabe(_json('selbsthaltung')), [
+        Stromlaufplan.leer,
+      ]).single;
+      expect(bericht.zustaende, 1);
+      expect(berichtText(bericht), contains('[1 Zustand]'));
+    });
+
+    test('ein fehlendes Betriebsmittel steht nur in den Zeilen', () {
+      final bericht = kern.bewerte(_aufgabe(_json('selbsthaltung')), [
+        Stromlaufplan.leer,
+      ]).single;
+      expect(bericht.hinweise, contains('S0 fehlt im Plan.'));
+      final text = berichtText(bericht);
+      expect(text, contains('fehlt im Plan: '));
+      expect(text, isNot(contains('Hinweis: S0 fehlt im Plan.')));
+    });
+
+    test('ein unbekannter Name im Ausdruck nennt den nächsten Schritt', () {
+      final fehler = bewertung.pruefeAufgabe(
+        _mit(
+          'selbsthaltung',
+          (j) => _zeile(j, 'einschalten')['ausdruck'] = 'S9 -> Q1',
+        ),
+      );
+      expect(fehler.single, contains('Unbekannter Name „S9“'));
+      expect(fehler.single, contains('unter „betriebsmittel“ ein'));
     });
 
     test('ein ungültiger Plan nennt die Fehler', () {

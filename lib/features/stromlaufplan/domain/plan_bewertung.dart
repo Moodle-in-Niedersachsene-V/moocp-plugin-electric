@@ -4,8 +4,8 @@ import 'stromlaufplan.dart';
 import 'stromlaufplanaufgabe.dart';
 
 /// Die größte Zahl Zustände, die eine einzelne Suche der Aufgabenprüfung
-/// untersucht (je Plan: leer, Vorgabe, Musterlösung, jede Gegenprobe, jede
-/// Teillösung). Danach gilt die Aufgabe als zu groß zum Prüfen, statt dass die
+/// untersucht (je Plan: leer, Vorgabe, Musterlösung, Musterlösung ohne
+/// Leitungen, jede Gegenprobe, jede Teillösung). Danach gilt die Aufgabe als zu groß zum Prüfen, statt dass die
 /// Prüfung weiterrechnet.
 ///
 /// Gemessen in QuickJS (dem Plugin; im Browser ist es etwa 20-mal schneller) am
@@ -20,8 +20,9 @@ import 'stromlaufplanaufgabe.dart';
 const hoechstZustaendeDerPruefung = 1000;
 
 /// Eine Teillösung als Tatsache: die Musterlösung ohne das Hauptsymbol eines
-/// Betriebsmittels, bewertet wie eine Abgabe. Bekommt sie Punkte für
-/// Anforderungen dieses Betriebsmittels, fehlt diesen eine Voraussetzung.
+/// Betriebsmittels, bewertet wie eine Abgabe. Bekommt sie viele Punkte, obwohl
+/// ein zentrales Betriebsmittel fehlt, verlangen dessen Anforderungen vielleicht
+/// zu wenig.
 class PlanTeilloesung {
   /// Kennzeichen des Betriebsmittels, dessen Hauptsymbol fehlt, etwa `Q1`.
   final String kennzeichen;
@@ -64,7 +65,8 @@ class PlanBewertung {
   ) => _kern.bewerte(aufgabe, plaene);
 
   /// Statische Prüfung der Aufgabe, dann leerer Plan (muss 0 Punkte bekommen),
-  /// unveränderte Vorgabe (0 Punkte), Musterlösung (volle Punkte) und
+  /// unveränderte Vorgabe (0 Punkte), Musterlösung ohne Leitungen (0 Punkte),
+  /// Musterlösung (volle Punkte) und
   /// Gegenproben mit festgelegten Punkten. Leer = Aufgabe in Ordnung. Die
   /// Teillösungen und „keine Anforderung der Kategorie Sicherheit“ sind keine
   /// Meldungen, sondern Tatsachen: [teilloesungen], [tatsachen].
@@ -123,13 +125,25 @@ class PlanBewertung {
     }
 
     // Wer nichts tut, bekommt nichts: weder eine leere Fläche noch die
-    // unveränderte Vorgabe darf Punkte bringen.
+    // unveränderte Vorgabe noch die Musterlösung ohne eine einzige Leitung darf
+    // Punkte bringen (Symbole ohne Leitungen tun nichts).
     final berichte = _bewerteBegrenzt(aufgabe, [
       Stromlaufplan.leer,
       vorgabe,
       muster,
+      Stromlaufplan(
+        bauteile: muster.bauteile,
+        leitungen: const [],
+        strompfade: muster.strompfade,
+        weitere: muster.weitere,
+      ),
     ]);
-    final (leer, start, bericht) = (berichte[0], berichte[1], berichte[2]);
+    final (leer, start, bericht, ohneLeitungen) = (
+      berichte[0],
+      berichte[1],
+      berichte[2],
+      berichte[3],
+    );
     if (bericht == null) {
       // Ist schon die Musterlösung zu groß, sind es die Gegenproben meist auch;
       // ein Satz genügt.
@@ -137,12 +151,15 @@ class PlanBewertung {
     }
     if (leer == null) meldungen.add(_zuGross('Der leere Plan'));
     if (start == null) meldungen.add(_zuGross('Die Vorgabe'));
+    if (ohneLeitungen == null) {
+      meldungen.add(_zuGross('Die Musterlösung ohne Leitungen'));
+    }
     if (leer != null && leer.punkte > 0) {
+      meldungen.add(_ohneVoraussetzung('Der leere Plan (kein Bauteil)', leer));
+    }
+    if (ohneLeitungen != null && ohneLeitungen.punkte > 0) {
       meldungen.add(
-        'Der leere Plan (kein Bauteil) bekommt ${_punkte(leer.punkte)} '
-        '(${_ids(_mitPunkten(leer))}). Diesen Anforderungen fehlt eine '
-        'Voraussetzung, etwa „läuft überhaupt einmal“ (setzt_voraus auf eine '
-        'Hilfsanforderung ohne Punkte).',
+        _ohneVoraussetzung('Die Musterlösung ohne Leitungen', ohneLeitungen),
       );
     }
     if (start != null && start.punkte > 0) {
@@ -238,7 +255,7 @@ class PlanBewertung {
   ];
 
   /// Die Teillösungen: die Musterlösung ohne das Hauptsymbol je eines Schützes,
-  /// einer Leuchte oder eines Motors der Aufgabe, als Abgabe bewertet. Tatsachen,
+  /// Zeitrelais, einer Leuchte oder eines Motors der Aufgabe, als Abgabe bewertet. Tatsachen,
   /// keine Meldungen. Leer ohne Anforderungen und solange Aufgabe oder
   /// Musterlösung fehlerhaft sind; das meldet [pruefeAufgabe]. Eine Teillösung,
   /// die über [hoechstZustaendeDerPruefung] hinausgeht, fehlt in der Liste; die
@@ -299,6 +316,12 @@ class PlanBewertung {
       'Zeitrelais) oder weniger Haltekreise (Schütze mit Selbsthaltung); jede '
       'Quelle und jeder Haltekreis vervielfacht die Zahl der Zustände.';
 
+  static String _ohneVoraussetzung(String wer, PlanBericht bericht) =>
+      '$wer bekommt ${_punkte(bericht.punkte)} '
+      '(${_ids(_mitPunkten(bericht))}). Diesen Anforderungen fehlt eine '
+      'Voraussetzung, etwa „läuft überhaupt einmal“ (setzt_voraus auf eine '
+      'Hilfsanforderung ohne Punkte).';
+
   static String _punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
 
   static Iterable<PlanErgebnis> _mitPunkten(PlanBericht b) =>
@@ -314,7 +337,8 @@ String berichtText(PlanBericht b) {
     return ['Plan ungültig:', for (final f in b.fehler) '  $f'].join('\n');
   }
   final zeilen = [
-    '${b.punkte} von ${b.hoechstpunkte} Punkten   [${b.zustaende} Zustände]',
+    '${b.punkte} von ${b.hoechstpunkte} Punkten   '
+        '[${b.zustaende} ${b.zustaende == 1 ? 'Zustand' : 'Zustände'}]',
   ];
   for (final (k, r) in b.ergebnisse.indexed) {
     // Die eingebaute Anforderung „stabil“ nur zeigen, wenn sie verletzt ist;
@@ -342,7 +366,11 @@ String berichtText(PlanBericht b) {
       }
     }
   }
+  // Eine Zeile, die ein fehlendes Betriebsmittel nennt, sagt „fehlt im Plan“
+  // schon selbst; der Hinweis darauf wäre nur eine Wiederholung.
+  final inZeilen = {for (final r in b.ergebnisse) ...?r.fehlt};
   for (final h in b.hinweise) {
+    if (inZeilen.any((name) => h == '$name fehlt im Plan.')) continue;
     zeilen.add('  Hinweis: $h');
   }
   return zeilen.join('\n');
@@ -359,8 +387,9 @@ String planTeilloesungenText(List<PlanTeilloesung> teilloesungen) {
     for (final t in teilloesungen)
       '- ${t.beschreibung} ${t.punkte} von ${t.hoechstpunkte} Punkten '
           '(${t.angerechnet.isEmpty ? 'keine Anforderung angerechnet' : 'angerechnet: ${t.angerechnet.join(', ')}'}).',
-    'Bekommt eine Teillösung Punkte für Anforderungen des fehlenden '
-        'Betriebsmittels, fehlt diesen eine Voraussetzung (setzt_voraus): '
-        'Behebe das Schema und prüfe erneut.',
+    'Bekommt eine Teillösung viele Punkte, obwohl ihr ein zentrales '
+        'Betriebsmittel fehlt, verlangen die Anforderungen dieses '
+        'Betriebsmittels vielleicht zu wenig (setzt_voraus): Frage die '
+        'Lehrkraft, ob das so gewollt ist, und prüfe sonst die Anforderungen.',
   ].join('\n');
 }

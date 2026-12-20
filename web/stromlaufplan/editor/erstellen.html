@@ -66,6 +66,7 @@
   <script src="strompfadstreifen.js"></script>
   <script src="sim-modus.js"></script>
   <script src="rueckmeldung-ansicht.js"></script>
+  <script src="aufgabenkopf.js"></script>
   <script src="datei.js"></script>
   <script src="editor.js"></script>
   <script src="../../gemeinsam/editor/erstellseite.js"></script>
@@ -76,7 +77,7 @@
       erstelle: function (behaelter, entwurf, optionen) {
         return PlanEditor.starte(behaelter, entwurf, optionen);
       },
-      editorOptionen: { modus: 'erstellen', warnungBeimVerlassen: true },
+      editorOptionen: { modus: 'erstellen', warnungBeimVerlassen: true, hilfe: PLAN_HILFE },
     });
   </script>
 </body>

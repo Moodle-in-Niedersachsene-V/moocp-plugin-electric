@@ -1674,11 +1674,21 @@ T.m.schaltung().bauteile.push({});
         js.rufe('T.neu');
         expect(ruf('lade', [aus]), isTrue);
         expect(text(plan()), text(aus));
-        // Leitungen mit von und nach sind zu Punkten verlegt, mehr kommt nicht hinzu.
+        // Leitungen mit von und nach sind zu Punkten verlegt, mehr kommt nicht hinzu:
+        // je Leitung dieselben Felder wie im Original, ohne von und nach, dazu punkte.
+        final vorher = {
+          for (final l in (original['leitungen'] as List).cast<Map>())
+            l['id']: l.keys.cast<String>().toSet(),
+        };
         for (final l in (aus['leitungen'] as List).cast<Map>()) {
           expect(l['punkte'], isA<List>(), reason: 'Leitung ${l['id']}');
-          expect(l.keys, isNot(containsAll(['von'])));
-          expect(l.keys, isNot(containsAll(['nach'])));
+          expect(
+            l.keys.cast<String>().toSet(),
+            vorher[l['id']]!.difference(<String>{'von', 'nach'}).union(<String>{
+              'punkte',
+            }),
+            reason: 'Felder der Leitung ${l['id']}',
+          );
         }
       });
     }

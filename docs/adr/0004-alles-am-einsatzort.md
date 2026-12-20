@@ -11,7 +11,7 @@ Eine Logikaufgabe steckt vollständig dort, wo sie eingesetzt ist, und nirgends 
 
 Gründe: Was zusammengehört, bleibt zusammen; niemand muss später zusammensuchen, welche Teile zu welcher Seite gehören. Moodle sichert und versioniert den Einsatzort ohnehin.
 
-Gründe für den Kommentar in den Fragenvariablen (gemessen, Ticket 09): Er übersteht Import, Export, neue Version und Kurssicherung zeichengleich, und moocp liefert ihn beim Lesen der Frage. Fragenvariablen rechnet STACK nur auf dem Server, sie erreichen den Browser nicht. Maxima überliest den Kommentar, er kostet also keine Rechenzeit, und er wird nicht zu jedem Versuch gespeichert.
+Gründe für den Kommentar in den Fragenvariablen (gemessen): Er übersteht Import, Export, neue Version und Kurssicherung zeichengleich, und moocp liefert ihn beim Lesen der Frage. Fragenvariablen rechnet STACK nur auf dem Server, sie erreichen den Browser nicht. Maxima überliest den Kommentar, er kostet also keine Rechenzeit, und er wird nicht zu jedem Versuch gespeichert.
 
 ## Verworfen
 

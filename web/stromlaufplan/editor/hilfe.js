@@ -1,7 +1,7 @@
 /*
  * Hilfetexte für die Lehrkraft, die im Erstellmodus des Stromlaufplan-Editors eine Aufgabe baut: was die Seiten Vorgabe,
  * Musterlösung und Ausprobieren sind und wie man setzt, verdrahtet, beschriftet und simuliert. Je Thema: titel und kurz
- * (zwei, drei Sätze), dazu optional schritte (kurze Sätze in der Reihenfolge, in der man vorgeht). Eigene Formulierungen.
+ * (zwei, drei Sätze), dazu optional schritte (kurze Sätze in der Reihenfolge, in der man vorgeht).
  */
 (function (wurzel) {
   'use strict';
@@ -33,6 +33,18 @@
     simulation: {
       titel: 'Simulation',
       kurz: 'Mit „Simulation starten“ läuft der Plan der gezeigten Seite. Einen Taster hältst du mit gedrückter Maustaste, Schalter klickst du um, Schutzorgane löst du mit einem Klick aus oder setzt sie zurück. Leitungen mit Spannung sind gefärbt. Bearbeiten ist währenddessen gesperrt; „Simulation beenden“ bringt es zurück.',
+    },
+    pruefen: {
+      titel: 'Lösung prüfen',
+      kurz: 'Auf den Seiten Musterlösung und Ausprobieren zeigt „Lösung prüfen“ rechts, wie der Plan nach den Anforderungen der Aufgabe bewertet wird: welche Anforderungen er erfüllt, wo es fehlt und welche Punkte er bekommt. Das geht erst, wenn die KI die Anforderungen ergänzt hat. Die Musterlösung soll alle Punkte bekommen; ein Plan ohne Funktion darf nicht gut aussehen. Hat sich der Plan seit der Prüfung geändert, steht oben „Lösung geändert – neu prüfen“. Lernende haben den Knopf nur, wenn du „Lösung prüfen“ oben für sie freigibst.',
+    },
+    formverstoesse: {
+      titel: 'Formverstöße',
+      kurz: 'Auf der Musterlösung steht rechts, gegen welche Regeln der Form der Plan verstößt, etwa fehlende oder falsche Beschriftungen und Strompfadnummern. Ein Klick auf einen Verstoß zeigt die Bauteile im Plan. Die Liste folgt deinen Änderungen. Die Musterlösung darf keinen Formverstoß haben: Solange einer bleibt, weist die Prüfung der Aufgabe sie ab: Die Aufgabe lässt sich dann nicht an Lernende geben.',
+    },
+    kopf: {
+      titel: 'Titel, Aufgabentext und Freigaben',
+      kurz: 'Über der Werkzeugleiste trägst du Titel und Aufgabentext ein, die Texte der Betriebsmittel, welche Knöpfe Lernende bekommen (Lösung prüfen, Musterlösung, Speichern und Öffnen, Zwischenablage) und wie sie beschriften: Kennzeichen, Anschlüsse und Strompfade automatisch, aus einer Auswahlliste oder von Hand. Die Betriebsmittel selbst legt die KI mit dir fest.',
     },
     fertig: {
       titel: 'Fertig – an die KI geben',

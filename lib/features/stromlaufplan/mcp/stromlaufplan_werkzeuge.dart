@@ -6,6 +6,7 @@ import 'package:mcp_dart/mcp_dart.dart' show JsonSchema;
 import '../../../core/json/json_lesen.dart';
 import '../../../core/mcp/lebenszyklus.dart';
 import '../../../core/mcp/werkzeug.dart';
+import '../../../core/mcp/werkzeug_geruest.dart';
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
@@ -73,7 +74,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     if (future == null) return null;
     try {
       return await future;
-    } on Object {
+    } on PlanPruefkernFehler {
       return null;
     }
   }
@@ -137,8 +138,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       },
     ),
     aufruf: (aufruf) => _melde(() async {
-      final aufgabe = _objektOderNull(aufruf.argumente['aufgabe']);
-      final entwurf = _objektOderNull(aufruf.argumente['entwurf']);
+      final aufgabe = objektOderNull(aufruf.argumente['aufgabe']);
+      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
       if (aufgabe != null && entwurf != null) {
         return const Antwort.fehler(
           'Gib höchstens eines von „aufgabe“ und „entwurf“ an, nicht beide.',
@@ -285,7 +286,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       required: ['entwurf', 'standnummer'],
     ),
     aufruf: (aufruf) => _melde(() async {
-      final entwurf = _objektOderNull(aufruf.argumente['entwurf']);
+      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
       if (entwurf == null) {
         return const Antwort.fehler('„entwurf“ fehlt oder ist kein Objekt.');
       }
@@ -360,12 +361,13 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'Anforderungen eindeutig und lesbar (Ids, Voraussetzungen, '
         'Formregeln), Anzeige-Schalter entschieden, Vorgabe und Musterlösung '
         'vorhanden, gültig und frei von Formverstößen, Anlauf-Regel je Leuchte '
-        'und Motor; der leere Plan und die unveränderte Vorgabe bekommen 0 '
-        'Punkte, die Musterlösung die volle Punktzahl, Gegenproben mit punkte '
+        'und Motor; der leere Plan, die unveränderte Vorgabe und die Musterlösung ohne '
+        'Leitungen bekommen 0 Punkte, die Musterlösung die volle Punktzahl, Gegenproben mit punkte '
         'genau diese. Dazu nennt es als Tatsachen (keine Meldungen), was '
         'auffällt: fehlt jede Anforderung der Kategorie Sicherheit, und welche '
         'Punkte Teillösungen bekommen (die Musterlösung ohne das Hauptsymbol '
-        'eines Schützes, einer Leuchte oder eines Motors). Ist die Aufgabe so '
+        'eines Schützes, eines Zeitrelais, einer Leuchte oder eines Motors). Ist '
+        'die Aufgabe so '
         'groß, dass die Prüfung sie nicht in vernünftiger Zeit durchrechnet, '
         'sagt die Antwort das und was zu verkleinern ist. Ruf es nach '
         'elektro_stromlaufplan_editor_lesen (fertiger Stand) auf. Ohne '
@@ -410,7 +412,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       return Antwort.text(
         [
           'Die Prüfung meldet ${meldungen.length} '
-              '${meldungen.length == 1 ? 'Punkt' : 'Punkte'}:',
+              '${meldungen.length == 1 ? 'Mangel' : 'Mängel'}:',
           for (final m in meldungen) '- $m',
           'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
               'erneut.',
@@ -445,7 +447,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         ),
         'schaltung': JsonSchema.object(
           description:
-              'Der Plan: {bauteile: [{id, typ, x, y, kennzeichen?, …}], '
+              'Der Plan: {bauteile: [{id, typ, x, y, bmk? (das Kennzeichen), anschluesse?, …}], '
               'leitungen: […]}, im Format der Pläne in der Aufgabe '
               '(ausgangsstellung, musterloesung, gegenproben[].schaltung).',
           additionalProperties: true,
@@ -455,9 +457,17 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     ),
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = await _aufgabeOderFertige(aufruf);
-      final plan = Stromlaufplan.ausJson(
-        JsonObjekt.von(aufruf.argumente['schaltung'], 'schaltung'),
-      );
+      final Stromlaufplan plan;
+      try {
+        plan = Stromlaufplan.ausJson(
+          JsonObjekt.von(aufruf.argumente['schaltung'], 'schaltung'),
+        );
+      } on FormatFehler catch (f) {
+        throw Anleitung(
+          'Die Schaltung ist nicht brauchbar: ${f.meldung} Erwartet ist '
+          '{bauteile: [...], leitungen: [...]}, wie die Pläne in der Aufgabe.',
+        );
+      }
       final bericht = await _mitKern(
         (kern) => PlanBewertung(kern).bewerte(aufgabe, [plan]).single,
       );
@@ -466,7 +476,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
   );
 
   /// Die Aufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige Aufgabe des
-  /// Editors. Wirft [FormatFehler] oder [_Anleitung].
+  /// Editors. Wirft [FormatFehler] oder [Anleitung].
   Future<Stromlaufplanaufgabe> _aufgabeOderFertige(
     Werkzeugaufruf aufruf,
   ) async {
@@ -479,7 +489,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       case PlanEditorFertig(:final aufgabe):
         return Stromlaufplanaufgabe.ausJson(JsonObjekt.von(aufgabe, 'Aufgabe'));
       case PlanEditorOffen():
-        throw const _Anleitung(
+        throw const Anleitung(
           'Ohne „aufgabe“ nimmt das Werkzeug die fertige Aufgabe aus dem '
           'Editor, aber die Lehrkraft hat „Fertig – an die KI geben“ noch '
           'nicht gedrückt. Bitte sie darum und lies mit '
@@ -488,7 +498,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       case PlanEditorKeiner() ||
           PlanEditorAbgebrochen() ||
           PlanEditorGeschlossen():
-        throw const _Anleitung(
+        throw const Anleitung(
           'Ohne „aufgabe“ nimmt das Werkzeug die fertige Aufgabe aus dem '
           'Editor, aber es gibt keine.$ausweg',
         );
@@ -506,26 +516,17 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
   }
 }
 
-/// Ein Aufruf ist nicht möglich; [meldung] sagt der KI, was sie tun soll.
-final class _Anleitung implements Exception {
-  const _Anleitung(this.meldung);
-
-  final String meldung;
-}
-
-Map<String, Object?>? _objektOderNull(Object? wert) =>
-    wert is Map ? wert.cast<String, Object?>() : null;
-
-/// Führt [arbeit] aus und macht die Fehler, die die KI beheben kann, zu einer
-/// Antwort mit Meldung; jeder andere Fehler geht an den Server (feste Meldung).
-Future<Antwort> _melde(Future<Antwort> Function() arbeit) async {
-  try {
-    return await arbeit();
-  } on _Anleitung catch (a) {
-    return Antwort.fehler(a.meldung);
-  } on FormatFehler catch (f) {
-    return Antwort.fehler('Die Aufgabe ist nicht brauchbar: ${f.meldung}');
-  } on PlanPruefkernFehler catch (f) {
-    return Antwort.fehler('Der Prüfkern ist gescheitert: ${f.meldung}');
-  }
-}
+/// Die Fehler, die die KI beheben kann, als Antwort; alles andere bleibt ein
+/// Fehler des Servers.
+Future<Antwort> _melde(Future<Antwort> Function() arbeit) => melde(
+  arbeit,
+  (fehler) => switch (fehler) {
+    FormatFehler(:final meldung) => Antwort.fehler(
+      'Die Aufgabe ist nicht brauchbar: $meldung',
+    ),
+    PlanPruefkernFehler(:final meldung) => Antwort.fehler(
+      'Der Prüfkern ist gescheitert: $meldung',
+    ),
+    _ => null,
+  },
+);

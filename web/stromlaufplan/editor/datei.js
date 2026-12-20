@@ -27,6 +27,7 @@
     const { optionen, aufgabe, erstellen, ablageUi, entwurf } = k;
     // Der Entwurf zum Zeitpunkt des letzten Speicherns oder Ladens; verglichen damit gilt er als verändert.
     let basis = erstellen ? entwurf.schluessel() : '';
+    let anKiLaeuft = false;
     const veraendert = () => erstellen && entwurf.schluessel() !== basis;
     const stand = () => Entwurf.standErzeugen(aufgabe, k.eigen.modell.schaltung());
 
@@ -39,18 +40,18 @@
     // ---------------- Eigene Lösung ----------------
     /** Meldet das Ergebnis eines Download-Versuchs an beiDownload. */
     function meldeDownload(ergebnis) {
-      if (typeof optionen.beiDownload !== 'function') return;
-      try { optionen.beiDownload(ergebnis); } catch (fehler) { console.error('PlanEditor: beiDownload', fehler); }
+      if (typeof optionen.beiDownload === 'function') optionen.beiDownload(ergebnis);
     }
 
     /** Speichert den Stand als Datei (optionen.dateiErzeugen oder JSON). Meldet das Ergebnis an beiDownload. */
     function speichere() {
       const ergebnis = { ok: false, fehler: '' };
+      const s = stand();
+      const d = typeof optionen.dateiErzeugen === 'function'
+        ? optionen.dateiErzeugen(s)
+        : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(s, null, 1) + '\n', mime: 'application/json' };
+      // Nur das Herunterladen kann am Browser scheitern; die Datei zu erzeugen ist Sache des Aufrufers.
       try {
-        const s = stand();
-        const d = typeof optionen.dateiErzeugen === 'function'
-          ? optionen.dateiErzeugen(s)
-          : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(s, null, 1) + '\n', mime: 'application/json' };
         ablageUi.merkeSpeichern();
         ablageUi.herunterladen(d.name, d.text, d.mime);
         ergebnis.ok = true;
@@ -112,6 +113,7 @@
       if (!erstellen) throw new Error('Nur im Erstellmodus.');
       const r = entwurf.uebernimm(quelle);
       k.auswahl.leere();
+      k.kopf.zeige();
       k.geaendert();
       return r;
     }
@@ -121,6 +123,8 @@
       try {
         uebernimmEntwurf(quelle);
       } catch (fehler) {
+        // Der Entwurf meldet eine Quelle, die er nicht lesen kann, als EntwurfFehler; alles andere ist ein Programmfehler.
+        if (!(fehler instanceof Entwurf.EntwurfFehler)) throw fehler;
         k.zeigeMeldung('Nicht geladen: ' + fehlerText(fehler), true);
         return;
       }
@@ -139,10 +143,22 @@
     }
 
     function gibAnKi() {
-      if (!k.anKi) return;
-      Promise.resolve().then(() => optionen.beiFertig(entwurf.exportiere())).then(
-        () => { basis = entwurf.schluessel(); k.zeigeMeldung('Der Entwurf ist bei der KI. Sag ihr im Chat Bescheid.', false); k.aktualisiereAnzeige(); },
-        (fehler) => k.zeigeMeldung('Der Entwurf konnte nicht übergeben werden: ' + fehlerText(fehler), true));
+      if (!k.anKi || anKiLaeuft) return;
+      // Stand und Schlüssel werden vor dem Aufruf genommen: Was während der Übergabe geändert wird, gilt danach als ungespeichert.
+      const quelle = entwurf.exportiere();
+      const schluessel = entwurf.schluessel();
+      anKiLaeuft = true;
+      k.zeigeMeldung('Der Entwurf wird an die KI gegeben …', false);
+      aktualisiereFertig();
+      Promise.resolve().then(() => optionen.beiFertig(quelle)).then(
+        () => { basis = schluessel; k.zeigeMeldung('Der Entwurf ist bei der KI. Sag ihr im Chat Bescheid.', false); },
+        (fehler) => k.zeigeMeldung('Der Entwurf konnte nicht an die KI gegeben werden: ' + fehlerText(fehler) + ' Er bleibt hier erhalten; versuche es noch einmal.', true),
+      ).then(() => { anKiLaeuft = false; aktualisiereFertig(); k.aktualisiereAnzeige(); });
+    }
+
+    /** Während der Übergabe sind der Knopf und der Menüeintrag „Fertig“ gesperrt: ein zweiter Klick gäbe den Entwurf doppelt ab. */
+    function aktualisiereFertig() {
+      if (k.knoepfe.fertig) k.knoepfe.fertig.disabled = anKiLaeuft;
     }
 
     function schreibeEntwurf() {
@@ -166,7 +182,7 @@
           { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => frageWennVeraendert(() => k.entwurfWahl.click()) },
           { trenner: true },
           k.anKi
-            ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', tu: gibAnKi }
+            ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }
             : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter', tu: schreibeEntwurf },
         ];
       }

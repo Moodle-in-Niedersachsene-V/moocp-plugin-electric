@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/lebenszyklus.dart';
 import '../../../core/mcp/werkzeug.dart';
+import '../../../core/mcp/werkzeug_geruest.dart';
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
@@ -160,8 +161,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
       },
     ),
     aufruf: (aufruf) => _melde(() async {
-      final aufgabe = _objektOderNull(aufruf.argumente['aufgabe']);
-      final entwurf = _objektOderNull(aufruf.argumente['entwurf']);
+      final aufgabe = objektOderNull(aufruf.argumente['aufgabe']);
+      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
       final dateiArgument = aufruf.argumente['datei'];
       final datei = dateiArgument is String && dateiArgument.isNotEmpty
           ? dateiArgument
@@ -355,7 +356,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       required: ['entwurf', 'standnummer'],
     ),
     aufruf: (aufruf) => _melde(() async {
-      final entwurf = _objektOderNull(aufruf.argumente['entwurf']);
+      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
       if (entwurf == null) {
         return const Antwort.fehler('„entwurf“ fehlt oder ist kein Objekt.');
       }
@@ -591,7 +592,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       } else {
         final xmlDatei = ausEditor ? _sitzung.xmlDatei : null;
         if (xmlDatei == null) {
-          throw const _Anleitung(
+          throw const Anleitung(
             'vorlage fehlt: Nenne die Datei von stack_xml (neue Frage) oder '
             'die von moocp gelesene XML der Frage (neue Version). Nur ohne '
             'aufgabe nach dem Öffnen des Editors mit der XML einer Frage '
@@ -816,7 +817,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
   /// Die Logikaufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige
   /// Logikaufgabe des Editors, wenn das Plugin sie nach „Fertig“ geprüft hat
   /// (siehe [_fertigGegenAusgangsstand]). Wirft [LogikFormatFehler] oder
-  /// [_Anleitung].
+  /// [Anleitung].
   Future<Logikaufgabe> _aufgabeOderFertige(Werkzeugaufruf aufruf) async {
     if (aufruf.argumente['aufgabe'] != null) return _aufgabe(aufruf);
     final geprueft = _sitzung.gepruefteAufgabe;
@@ -824,7 +825,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
     const ausweg =
         ' Gib stattdessen „aufgabe“ an (vorher mit elektro_logik_pruefen '
         'prüfen).';
-    throw _Anleitung(switch ((await _logikEditor).lies()) {
+    throw Anleitung(switch ((await _logikEditor).lies()) {
       LogikEditorKeiner() ||
       LogikEditorAbgebrochen() ||
       LogikEditorGeschlossen() =>
@@ -1010,11 +1011,11 @@ final class LogikWerkzeuge implements Lebenszyklus {
         ('ausgangsstellung', 'Ausgangsstellung'),
         ('musterloesung', 'Musterlösung'),
       ])
-        name: ?_objektOderNull(quelle[feld]),
+        name: ?objektOderNull(quelle[feld]),
       if (quelle['gegenproben'] case final List gegenproben)
         for (final g in gegenproben)
-          if (_objektOderNull(g) case final g?)
-            'Gegenprobe „${g['name']}“': ?_objektOderNull(g['schaltung']),
+          if (objektOderNull(g) case final g?)
+            'Gegenprobe „${g['name']}“': ?objektOderNull(g['schaltung']),
     };
     if (schaltungen.isEmpty) return;
     final meldungen = await _mitKern(
@@ -1024,7 +1025,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       ],
     );
     if (meldungen.isEmpty) return;
-    throw _Anleitung(
+    throw Anleitung(
       'Abgewiesen, $folge: ${meldungen.join(' ')} Setze in jede solche '
       'Rückführung einen Merker (typ M, id M1–M7) oder führe sie über einen '
       'Ausgang.',
@@ -1091,40 +1092,27 @@ final class _Sitzung {
   Logikaufgabe? gepruefteAufgabe;
 }
 
-/// Ein Aufruf ist nicht möglich; [meldung] sagt der KI, was sie tun soll.
-final class _Anleitung implements Exception {
-  const _Anleitung(this.meldung);
-
-  final String meldung;
-}
-
-Map<String, Object?>? _objektOderNull(Object? wert) =>
-    wert is Map ? wert.cast<String, Object?>() : null;
-
-/// Führt [arbeit] aus und macht die Fehler, die die KI beheben kann, zu einer
-/// Antwort mit Meldung; jeder andere Fehler geht an den Server (feste Meldung).
-Future<Antwort> _melde(Future<Antwort> Function() arbeit) async {
-  try {
-    return await arbeit();
-  } on _Anleitung catch (a) {
-    return Antwort.fehler(a.meldung);
-  } on LogikFormatFehler catch (f) {
-    return Antwort.fehler('Die Logikaufgabe ist nicht brauchbar: ${f.meldung}');
-  } on PfadFehler catch (f) {
-    return Antwort.fehler(f.meldung);
-  } on StackFrageFehler catch (f) {
-    return Antwort.fehler(
-      'Die STACK-Frage lässt sich nicht erzeugen: ${f.meldung}',
-    );
-  } on ElementFehler catch (f) {
-    return Antwort.fehler(
-      'Das Element lässt sich nicht erzeugen: ${f.meldung}',
-    );
-  } on PruefkernFehler catch (f) {
-    return Antwort.fehler('Der Prüfkern ist gescheitert: ${f.meldung}');
-  } on FileSystemException catch (f) {
-    return Antwort.fehler(
-      'Eine Datei ließ sich nicht lesen oder schreiben: ${f.message}',
-    );
-  }
-}
+/// Die Fehler, die die KI beheben kann, als Antwort; alles andere bleibt ein
+/// Fehler des Servers.
+Future<Antwort> _melde(Future<Antwort> Function() arbeit) => melde(
+  arbeit,
+  (fehler) => switch (fehler) {
+    LogikFormatFehler(:final meldung) => Antwort.fehler(
+      'Die Logikaufgabe ist nicht brauchbar: $meldung',
+    ),
+    PfadFehler(:final meldung) => Antwort.fehler(meldung),
+    StackFrageFehler(:final meldung) => Antwort.fehler(
+      'Die STACK-Frage lässt sich nicht erzeugen: $meldung',
+    ),
+    ElementFehler(:final meldung) => Antwort.fehler(
+      'Das Element lässt sich nicht erzeugen: $meldung',
+    ),
+    PruefkernFehler(:final meldung) => Antwort.fehler(
+      'Der Prüfkern ist gescheitert: $meldung',
+    ),
+    FileSystemException(:final message) => Antwort.fehler(
+      'Eine Datei ließ sich nicht lesen oder schreiben: $message',
+    ),
+    _ => null,
+  },
+);

@@ -5,9 +5,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elektro/core/json/json_lesen.dart';
-import 'package:elektro/features/logik/domain/json_lesen.dart'
-    show LogikFormatFehler;
-import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplan.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:test/test.dart';
@@ -269,16 +266,6 @@ void main() {
             contains('bauteile[0] muss ein Objekt sein'),
           ),
         ),
-      );
-    });
-  });
-
-  group('FormatFehler der Logikaufgabe', () {
-    test('LogikFormatFehler ist derselbe Typ wie FormatFehler', () {
-      expect(() => Logikaufgabe.ausJsonText('{'), throwsA(isA<FormatFehler>()));
-      expect(
-        () => Stromlaufplanaufgabe.ausJsonText('{'),
-        throwsA(isA<LogikFormatFehler>()),
       );
     });
   });

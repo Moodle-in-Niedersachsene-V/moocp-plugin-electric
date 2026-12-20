@@ -52,12 +52,10 @@
     return { element, kurz, info };
   }
 
-  function baue(k, bandTeile) {
-    const { svg } = k;
+  const meldeFehlerFuer = (k) => (f) => { if (f) k.zeigeMeldung(f.fehler, true); };
 
-    const meldeFehler = (f) => { if (f) k.zeigeMeldung(f.fehler, true); };
-
-    // ---------------- Zeichnen ----------------
+  /** Das Zeichnen des Anlagenzustands: Farben, Rahmen für die Bedienung, Restzeiten und der Fokus. */
+  function zeichnungFuer(k) {
     function potentialDerLeitung(id, a) {
       const netz = k.sim.anlage.netze.leitung[id];
       return Anzeige.potentialArt(netz === undefined ? [] : a.netze[netz], netz === undefined ? null : k.sim.kurzNetze.get(netz) || null);
@@ -128,6 +126,11 @@
       });
     }
 
+    return { beginneZeichnen, aktualisiereCountdown };
+  }
+
+  /** Der Inhalt des Bandes über der Fläche: Kurzschluss, Auslösungen, Diagnosen, Hinweise. */
+  function bandFuer(k, bandTeile) {
     function aktualisiereBand() {
       const sim = k.sim;
       const schwingt = sim.steuerung.schwingt();
@@ -142,7 +145,14 @@
       bandTeile.info.replaceChildren(...zeilen);
     }
 
-    // ---------------- Beginn und Ende ----------------
+    return { aktualisiereBand };
+  }
+
+  /** Beginn und Ende der Simulation. */
+  function ablaufFuer(k, zeichnung) {
+    const { svg } = k;
+    const { aktualisiereCountdown } = zeichnung;
+
     function beiAenderung(art) {
       if (!k.sim) return;
       if (art === 'schritt') k.zeichne();
@@ -199,7 +209,14 @@
       k.zeichne();
     }
 
-    // ---------------- Bedienung ----------------
+    return { starte, stoppe, beende };
+  }
+
+  /** Die Bedienung der laufenden Simulation mit Zeiger und Tastatur. */
+  function bedienungFuer(k) {
+    const { svg } = k;
+    const meldeFehler = meldeFehlerFuer(k);
+
     /** Das Betriebsmittel unter dem Zeiger, das sich bedienen lässt, sonst null. */
     function infoBei(e) {
       const id = k.zeiger.bauteilVonTreffer(k.zeiger.trefferBei(k.punkt(e)));
@@ -281,6 +298,19 @@
       sim.fokus = sim.reihenfolge[(sim.reihenfolge.indexOf(info) + SCHRITTE[e.key] + n) % n].haupt;
       k.zeichne();
     }
+
+    return { hover, zeigerRunter, lasse, pruefeHalten, taste };
+  }
+
+  function baue(k, bandTeile) {
+    const { svg } = k;
+    const meldeFehler = meldeFehlerFuer(k);
+    const zeichnung = zeichnungFuer(k);
+    const { aktualisiereBand } = bandFuer(k, bandTeile);
+    const { starte, stoppe, beende } = ablaufFuer(k, zeichnung);
+    const { hover, zeigerRunter, lasse, pruefeHalten, taste } = bedienungFuer(k);
+    const { beginneZeichnen } = zeichnung;
+
 
     const lasseTasten = () => Array.from(k.sim.halten.keys()).filter((x) => x.charAt(0) === 't').forEach(lasse);
     k.wurzel.addEventListener('keyup', (e) => {

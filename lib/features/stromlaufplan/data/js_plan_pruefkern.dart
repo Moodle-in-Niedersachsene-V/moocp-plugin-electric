@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../../core/js/js_engine.dart';
+import '../../../core/stack/auswertung_kuerzung.dart';
 import '../../../core/json/json_lesen.dart';
 import '../domain/plan_bericht.dart';
 import '../domain/plan_pruefkern.dart';
@@ -34,7 +35,7 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
     final q = quellen ?? await PlanQuellen.ausWebOrdner(webOrdner);
     final engine = JsEngine();
     try {
-      for (final code in [...q.kern, planKlebstoff]) {
+      for (final code in [...q.kern, auswertungKuerzung, planKlebstoff]) {
         final ergebnis = engine.auswerten(code);
         if (ergebnis.istFehler) {
           throw PlanPruefkernFehler(

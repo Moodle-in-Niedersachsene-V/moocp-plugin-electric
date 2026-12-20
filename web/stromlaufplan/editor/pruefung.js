@@ -4,12 +4,12 @@
  * die Seite bedienbar bleibt. Uhr und Zeitgeber reicht der Editor herein; deshalb lässt sich der Ablauf ohne Browser prüfen.
  * Wird nach editor/rueckmeldung.js geladen; PlanPruef (kern/plan-pruef.js) muss erst beim Prüfen da sein.
  *
- *   bewertung(aufgabe, schaltung)          die Suche für einen Plan. Was sich nicht bewerten lässt (eine Aufgabe mit Fehlern, eine
- *                                          Ausnahme des Kerns), ergibt eine fertige Suche mit dem Bericht eines Plans mit Fehlern,
- *                                          der den Satz nennt
+ *   bewertung(aufgabe, schaltung)          die Suche für einen Plan. Was der Kern als `{fehler}` meldet (eine Aufgabe, die sich nicht
+ *                                          lesen lässt), ergibt eine fertige Suche mit dem Bericht eines Plans mit Fehlern, der den
+ *                                          Satz nennt; jede andere Ausnahme ist ein Programmfehler und geht weiter
  *   antwort(schaltung)                     der Fingerabdruck des Plans als Text, z. B. "[1,12,14,123,456]": das Antwortfeld ans1 der
- *                                          STACK-Frage (die Auswertung dazu rechnet PlanPruef.auswerter); wirft bei einem Plan, der
- *                                          sich nicht lesen lässt
+ *                                          STACK-Frage (die Auswertung dazu rechnet PlanPruef.auswerter); wirft, wenn der Kern den
+ *                                          Plan als nicht lesbar meldet
  *   schluessel(schaltung)                  Text, der sich genau ändert, wenn sich ändert, was die Prüfung liest (der
  *                                          Fingerabdruck; Lage und freie Texte zählen nicht)
  *   starte(suche, optionen)                rechnet die erste Scheibe sofort und die weiteren, jede nach einem Aufruf von
@@ -27,7 +27,7 @@
   const SCHEIBE_MS = 40;
 
   function berichtMitFehler(satz) {
-    return { gueltig: false, fehler: [satz], punkte: 0, hoechstpunkte: 0, schwingt: false, zustaende: 0, ms: 0, hinweise: [], ergebnisse: [] };
+    return { gueltig: false, fehler: [satz], punkte: 0, hoechstpunkte: 0, schwingt: false, zustaende: 0, hinweise: [], quellen: [], ergebnisse: [] };
   }
 
   function fertigeSuche(bericht) {
@@ -35,26 +35,22 @@
   }
 
   function bewertung(aufgabe, schaltung) {
-    try {
-      const suche = global.PlanPruef.starteBewertung(aufgabe, schaltung);
-      return suche.fehler === undefined ? suche : fertigeSuche(berichtMitFehler(suche.fehler));
-    } catch (fehler) {
-      return fertigeSuche(berichtMitFehler(fehler.message));
-    }
+    const suche = global.PlanPruef.starteBewertung(aufgabe, schaltung);
+    return suche.fehler === undefined ? suche : fertigeSuche(berichtMitFehler(suche.fehler));
   }
 
+  /** Der Fingerabdruck als Liste oder `{fehler}`, wenn der Kern den Plan nicht lesen kann. */
+  const abdruck = (schaltung) => global.PlanPruef.fingerabdruck(schaltung);
+
   function antwort(schaltung) {
-    const abdruck = global.PlanPruef.fingerabdruck(schaltung);
-    if (!Array.isArray(abdruck)) throw new Error(abdruck.fehler);
-    return JSON.stringify(abdruck);
+    const a = abdruck(schaltung);
+    if (!Array.isArray(a)) throw new Error(a.fehler);
+    return JSON.stringify(a);
   }
 
   function schluessel(schaltung) {
-    try {
-      return antwort(schaltung);
-    } catch (fehler) {
-      return 'ungültig: ' + fehler.message;
-    }
+    const a = abdruck(schaltung);
+    return Array.isArray(a) ? JSON.stringify(a) : 'ungültig: ' + a.fehler;
   }
 
   function starte(suche, optionen) {

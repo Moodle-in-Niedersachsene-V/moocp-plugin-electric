@@ -4,7 +4,8 @@
  * was der Editor zeigt, in der Reihenfolge, in der er es zeigt. Die Texte der Sätze „kann nicht geprüft werden“, „schwingt“ und
  * „im Plan fehlt“ stehen hier; die Punkte rechnet der Kern, hier wird nichts bewertet. Wird nach editor/sim-anzeige.js geladen.
  *
- *   anzeige(bericht)       Ansicht eines Berichts (siehe unten)
+ *   anzeige(bericht, plan)  Ansicht eines Berichts (siehe unten); `plan` (die geprüfte Schaltung) ist freiwillig und lässt Kontakte
+ *                          weg, deren Spule oder Schaltgerät im Plan noch fehlt (sie stehen bei „fehlt“, kein Beschriftungsfehler)
  *   formAnzeige(regeln)    Ansicht der Formregeln allein (Ergebnis von PlanPruef.formregeln), für die Musterlösung der Lehrkraft;
  *                          dieselbe Gestalt wie anzeige, ohne Punkte
  *   ungueltigText          der Anfang des Satzes, wenn sich die Lösung nicht prüfen lässt
@@ -16,7 +17,8 @@
  *   schwingt: null | { text, schwingend, schritte }   der Satz des Kerns, was schwingt und der Ablauf bis dahin
  *   gruppen: [{ kategorie, titel, zeilen }] nach `kategorie` der Zeile (Formzeilen ohne Kategorie nach ihrer Regel), in der
  *                                           Reihenfolge von KATEGORIEN, unbekannte danach; nur Gruppen mit sichtbaren Zeilen
- *   hinweise: [Satz]                        die Hinweise des Kerns, ohne „X fehlt im Plan.“, wo eine Zeile es schon sagt
+ *   fehlt                                   Satz „Im Plan fehlt: Schütz Q1 (so nennt es die Aufgabe).“ über alle Zeilen oder null
+ *   hinweise: [Satz]                        die Hinweise des Kerns, ohne „X fehlt im Plan.“, wo `fehlt` es schon sagt
  * }
  * Zeile: {
  *   k, id, art, text, form                  k ist der Index in bericht.ergebnisse; art 'ok' | 'falsch' | 'offen' (erfüllt, aber
@@ -24,8 +26,8 @@
  *   punkte                                  „2/3“ oder null ohne Punkte
  *   grund, grundK                           bei 'offen' der Satz des Kerns („Zählt erst, wenn …“) und der Index der Zeile, die er nennt
  *                                           (null, wenn es sie nicht gibt oder sie ausgeblendet ist); bei einer Formzeile, die
- *                                           nichts beurteilt hat, der Satz des Kerns als grund
- *   fehlt                                   Satz „Im Plan fehlt: Schütz Q1 (so nennt es die Aufgabe).“ oder null
+ *                                           nichts beurteilt hat, der Satz des Kerns als grund; bei einer, deren Verstöße nur
+ *                                           Kontakte fehlender Spulen betreffen, ein Satz, dass sie auf diese wartet
  *   schritte                                das Gegenbeispiel als Schritte „S1 betätigen → Q1 zieht an“ (leer ohne)
  *   verstoesse                              [{ text, bauteile: [Kennungen] }] der Formzeile
  * }
@@ -35,7 +37,8 @@
   'use strict';
 
   const Anzeige = global.PlanSimAnzeige;
-  if (!Anzeige) throw new Error('PlanRueckmeldung: PlanSimAnzeige (editor/sim-anzeige.js) muss vorher geladen sein.');
+  const Bib = global.PlanBibliothek;
+  if (!Anzeige || !Bib) throw new Error('PlanRueckmeldung: PlanSimAnzeige (editor/sim-anzeige.js) und PlanBibliothek müssen vorher geladen sein.');
 
   const KATEGORIEN = {
     funktion: 'Funktion',
@@ -49,6 +52,7 @@
   const REIHENFOLGE = Object.keys(KATEGORIEN);
   const UNGUELTIG_TEXT = 'Die Lösung kann nicht geprüft werden:';
   const NICHTS_ZU_BEURTEILEN = 'Im Plan gibt es nichts, was diese Regel beurteilen könnte.';
+  const WARTET_AUF_FEHLENDES = 'Wartet auf die fehlenden Betriebsmittel (siehe oben).';
   /** Wie die Regeln in der Anzeige der Lehrkraft heißen; die Reihenfolge ist die der Anzeige. */
   const REGELTEXT = {
     absicherung: 'Absicherung der Stromkreise',
@@ -69,19 +73,42 @@
     return r.art === 'form' && typeof r.regel === 'string' ? r.regel : 'funktion';
   }
 
-  function fehltSatz(r) {
-    const namen = Array.isArray(r.fehlt) ? r.fehlt : [];
-    if (namen.length === 0) return null;
-    const arten = Array.isArray(r.fehlt_arten) ? r.fehlt_arten : [];
-    const mitArt = namen.map((name, i) => (arten[i] ? arten[i] + ' ' : '') + name);
-    return namen.length === 1
+  /** Die Betriebsmittel, die der Plan nicht hat und die Zeilen nennen: [{ name, art }] in der Reihenfolge des ersten Auftretens. */
+  function fehlendeBetriebsmittel(bericht) {
+    const gesehen = new Map();
+    bericht.ergebnisse.forEach((r) => {
+      const arten = Array.isArray(r.fehlt_arten) ? r.fehlt_arten : [];
+      (Array.isArray(r.fehlt) ? r.fehlt : []).forEach((name, i) => {
+        if (!gesehen.has(name)) gesehen.set(name, arten[i] || '');
+      });
+    });
+    return Array.from(gesehen, (e) => ({ name: e[0], art: e[1] }));
+  }
+
+  /** Der eine Satz über alle fehlenden Betriebsmittel oder null. */
+  function fehltSatz(fehlende) {
+    if (fehlende.length === 0) return null;
+    const mitArt = fehlende.map((f) => (f.art ? f.art + ' ' : '') + f.name);
+    return fehlende.length === 1
       ? 'Im Plan fehlt: ' + mitArt[0] + ' (so nennt es die Aufgabe).'
       : 'Im Plan fehlen: ' + Anzeige.namenListe(mitArt) + ' (so nennt die Aufgabe sie).';
   }
 
+  /** Gehören alle Bauteile des Verstoßes zu Kontakten, deren Spule oder Schaltgerät (`fehlende`) im Plan nicht steht? */
+  function nurFehlendeKontakte(v, plan, fehlende) {
+    if (!plan || v.bauteile.length === 0) return false;
+    return v.bauteile.every((id) => {
+      const b = plan.bauteile.find((x) => x.id === id);
+      const e = b ? Bib.eintrag(b.typ) : null;
+      return !!e && e.antrieb === null && fehlende.has(Bib.kennzeichenSchluessel(b.bmk));
+    });
+  }
+
   const verstoesseVon = (liste) => (Array.isArray(liste) ? liste : []).map((v) => ({ text: v.text, bauteile: v.bauteile.slice() }));
 
-  function zeileVon(r, k, art, nachId, bericht) {
+  function zeileVon(r, k, art, nachId, bericht, kontext) {
+    const alle = verstoesseVon(r.verstoesse);
+    const verstoesse = alle.filter((v) => !nurFehlendeKontakte(v, kontext.plan, kontext.fehlendeNamen));
     const z = {
       k: k,
       id: r.id,
@@ -91,16 +118,17 @@
       punkte: r.punkte > 0 ? r.erreicht + '/' + r.punkte : null,
       grund: null,
       grundK: null,
-      fehlt: fehltSatz(r),
       // Zu einer Anforderung, die ein fehlendes Betriebsmittel nennt, sagt ein Gegenbeispiel nichts: Es fehlt ja das Bauteil.
-      schritte: Array.isArray(r.gegenbeispiel) && !fehltSatz(r) ? r.gegenbeispiel.slice() : [],
-      verstoesse: verstoesseVon(r.verstoesse),
+      schritte: Array.isArray(r.gegenbeispiel) && !(Array.isArray(r.fehlt) && r.fehlt.length > 0) ? r.gegenbeispiel.slice() : [],
+      verstoesse: verstoesse,
     };
     if (art === 'offen') {
       z.grund = r.grund;
       if (r.grund_id && nachId.has(r.grund_id) && sichtbar(bericht.ergebnisse[nachId.get(r.grund_id)], nachId.get(r.grund_id))) z.grundK = nachId.get(r.grund_id);
-    } else if (art === 'falsch' && z.form && z.verstoesse.length === 0 && r.grund) {
-      z.grund = r.grund;
+    } else if (art === 'falsch' && z.form && z.verstoesse.length === 0) {
+      // Entweder hat die Regel nichts beurteilt (Satz des Kerns), oder ihre Verstöße betreffen nur Kontakte, deren Spule noch fehlt.
+      if (alle.length > 0) z.grund = WARTET_AUF_FEHLENDES;
+      else if (r.grund) z.grund = r.grund;
     }
     return z;
   }
@@ -119,19 +147,18 @@
 
   const FEHLT_ENDE = ' fehlt im Plan.';
 
-  /** Die Hinweise des Kerns ohne die „X fehlt im Plan.“, die schon an den Zeilen stehen, die X nennen. */
-  function hinweiseOhneWiederholung(bericht) {
-    const gesagt = new Set();
-    bericht.ergebnisse.forEach((r) => (r.fehlt || []).forEach((name) => gesagt.add(name + FEHLT_ENDE)));
+  /** Die Hinweise des Kerns ohne die „X fehlt im Plan.“, die der Satz `fehlt` schon sagt. */
+  function hinweiseOhneWiederholung(bericht, fehlende) {
+    const gesagt = new Set(fehlende.map((f) => f.name + FEHLT_ENDE));
     return bericht.hinweise.filter((satz) => !gesagt.has(satz));
   }
 
   function leere() {
-    return { gueltig: true, fehlerKopf: '', fehler: [], summe: null, schwingt: null, gruppen: [], hinweise: [] };
+    return { gueltig: true, fehlerKopf: '', fehler: [], summe: null, schwingt: null, gruppen: [], fehlt: null, hinweise: [] };
   }
 
   /** Die Ansicht eines Berichts (siehe oben). */
-  function anzeige(bericht) {
+  function anzeige(bericht, plan) {
     const a = leere();
     a.summe = 'Punkte: ' + bericht.punkte + ' von ' + bericht.hoechstpunkte;
     if (!bericht.gueltig) {
@@ -141,7 +168,9 @@
       a.summe = null;
       return a;
     }
-    a.hinweise = hinweiseOhneWiederholung(bericht);
+    const fehlende = fehlendeBetriebsmittel(bericht);
+    a.fehlt = fehltSatz(fehlende);
+    a.hinweise = hinweiseOhneWiederholung(bericht, fehlende);
     const erste = bericht.ergebnisse[0];
     if (bericht.schwingt && erste) {
       a.summe = null;
@@ -153,11 +182,12 @@
       return a;
     }
     const nachId = new Map(bericht.ergebnisse.map((r, k) => [r.id, k]));
+    const kontext = { plan: plan || null, fehlendeNamen: new Set(fehlende.map((f) => f.name)) };
     const zeilen = [];
     bericht.ergebnisse.forEach((r, k) => {
       if (!sichtbar(r, k)) return;
       const art = !r.erfuellt ? 'falsch' : r.nicht_angerechnet ? 'offen' : 'ok';
-      zeilen.push({ kategorie: kategorieVon(r), zeile: zeileVon(r, k, art, nachId, bericht) });
+      zeilen.push({ kategorie: kategorieVon(r), zeile: zeileVon(r, k, art, nachId, bericht, kontext) });
     });
     a.gruppen = gruppiere(zeilen);
     return a;
@@ -175,7 +205,6 @@
       punkte: null,
       grund: art === 'offen' ? NICHTS_ZU_BEURTEILEN : null,
       grundK: null,
-      fehlt: null,
       schritte: [],
       verstoesse: verstoesseVon(f.verstoesse),
     };

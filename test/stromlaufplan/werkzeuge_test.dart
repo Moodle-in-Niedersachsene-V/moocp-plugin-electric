@@ -414,7 +414,7 @@ void main() {
           ..['anzeige'] = <String, Object?>{};
         final a = await rufe(werkzeuge.pruefen, {'aufgabe': json});
         expect(a.fehler, isFalse);
-        expect(a.text, contains('Die Prüfung meldet'));
+        expect(a.text, matches(RegExp(r'Die Prüfung meldet \d+ Mängel:')));
         expect(a.text, contains('Keine Musterlösung'));
         expect(a.text, contains('anzeige.feedback fehlt'));
         expect(a.text, contains('prüfe erneut'));
@@ -550,6 +550,23 @@ void main() {
       });
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('Punkten'));
+    });
+
+    test('das Schema nennt bmk und anschluesse, nicht kennzeichen', () {
+      final schema = jsonEncode(werkzeuge.bewerten.eingabe.toJson());
+      expect(schema, contains('bmk'));
+      expect(schema, contains('anschluesse'));
+      expect(schema, isNot(contains('kennzeichen?')));
+    });
+
+    test('ein Fehler in der Schaltung nennt die Schaltung', () async {
+      final a = await rufe(werkzeuge.bewerten, {
+        'aufgabe': _aufgabe('selbsthaltung'),
+        'schaltung': {'bauteile': 'keine Liste', 'leitungen': []},
+      });
+      expect(a.fehler, isTrue);
+      expect(a.text, startsWith('Die Schaltung ist nicht brauchbar'));
+      expect(a.text, isNot(contains('Die Aufgabe')));
     });
 
     test('ohne schaltung ist es ein Fehler', () async {

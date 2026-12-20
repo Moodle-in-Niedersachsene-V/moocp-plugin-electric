@@ -1,0 +1,150 @@
+/*
+ * Der Kopf der Aufgabe im Erstellmodus des Stromlaufplan-Editors (global PlanAufgabenkopf): Titel, Aufgabentext, die Schalter für
+ * Lernende, die Stufen der Beschriftung und die Texte der Betriebsmittel. Wie im Kopf des Logikeditors steht der Kopf über der
+ * Werkzeugleiste, und jede Eingabe gilt sofort für den Entwurf. Wird von editor/editor.js geladen und mit dem Kontext des Editors
+ * gebaut (siehe dort); läuft nur im Browser.
+ *
+ *   PlanAufgabenkopf.baue(k)   gibt zurück:
+ *     rahmen     der Kopf
+ *     zeige()    schreibt den Stand des Entwurfs in die Felder (nach einer Änderung der KI oder nach „Öffnen“ und „Neu“)
+ *
+ * Die Betriebsmittel (Kennzeichen und Art) legt die KI mit der Lehrkraft fest; hier trägt die Lehrkraft nur ihren Text ein, mit dem
+ * Lernende sie in der Aufgabe wiederfinden.
+ */
+(function (global) {
+  'use strict';
+
+  const EditorTeile = global.EditorTeile;
+  const Bib = global.PlanBibliothek;
+  const PlanSim = global.PlanSim;
+  if (!EditorTeile || !EditorTeile.dom || !Bib || !PlanSim) {
+    throw new Error('PlanAufgabenkopf: EditorTeile.dom, PlanBibliothek und PlanSim müssen vorher geladen sein.');
+  }
+  const { h } = EditorTeile.dom;
+
+  /** Die Schalter für Lernende: Feld im Entwurf, Beschriftung (so heißt der Knopf oder Eintrag, den er freigibt) und Erklärung. */
+  const SCHALTER = [
+    ['feedback', 'Lösung prüfen',
+      'Lernende bekommen den Knopf „Lösung prüfen“. Er zeigt, welche Anforderungen ihr Plan erfüllt und wo es fehlt. Für Übungen an, für bewertete Tests meist aus.'],
+    ['musterloesung', 'Musterlösung',
+      'Lernende bekommen den Knopf „Musterlösung“ und schalten damit zwischen ihrem Plan und der Musterlösung um. Für bewertete Tests aus.'],
+    ['export', 'Speichern und Öffnen',
+      'Lernende bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihren Plan als Datei und arbeiten später daran weiter. Für bewertete Tests aus.'],
+    ['zwischenablage', 'Zwischenablage',
+      'Lernende bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'],
+  ];
+
+  /** Die Gruppen der Beschriftung mit den Namen, die Lernende kennen, und den Wörtern der Stufen. */
+  const GRUPPEN = [
+    ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
+    ['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen. Im Erstellmodus siehst du die Auswahlliste.'],
+    ['strompfade', 'Strompfade', 'Ob der Editor die Strompfadnummern über den Zweigen selbst schreibt oder Lernende sie von Hand eintragen.'],
+  ];
+  const STUFENNAME = { automatisch: 'automatisch', auswahlliste: 'Auswahlliste', freitext: 'Freitext', von_hand: 'von Hand' };
+
+  function baue(k) {
+    const entwurf = k.entwurf;
+    const fid = (name) => 'sp-ek-' + k.kennung + '-' + name;
+    const feldMit = (beschriftung, element, name, klasse) =>
+      h('div', { class: 'sp-ek-feld' + (klasse ? ' ' + klasse : '') }, h('label', { for: fid(name), text: beschriftung }), element);
+    // Die Erklärung erscheint beim Zeigen auf „?“ oder mit Tab darauf; ein title-Tooltip erschiene mit der Tastatur nicht.
+    const info = (erklaerung) => h('span', { class: 'sp-ek-info', tabindex: '0', 'data-tipp': erklaerung, text: '?' });
+
+    const titel = h('input', { class: 'le-feld', id: fid('titel'), type: 'text', maxlength: '120', autocomplete: 'off', placeholder: 'z. B. Motor mit Selbsthaltung' });
+    const text = h('textarea', {
+      class: 'le-feld sp-ek-text', id: fid('text'), rows: '2',
+      placeholder: 'Was soll die Anlage tun? Bedienung, Sicherheit, Besonderheiten – so, dass die KI daraus Anforderungen ableiten kann.',
+    });
+    const textMehr = h('button', { type: 'button', class: 'le-knopf sp-ek-mehr', 'aria-expanded': 'false', 'aria-controls': fid('text'), title: 'Aufgabentext groß oder klein anzeigen', text: 'Text aufklappen' });
+
+    const schalterFelder = {};
+    const schalter = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('schalter') },
+      h('span', { class: 'sp-ek-schalter-titel', id: fid('schalter'), text: 'Für Lernende freigeben:' }),
+      ...SCHALTER.map(([name, beschriftung, erklaerung]) => {
+        const feld = h('input', { type: 'checkbox', id: fid(name) });
+        schalterFelder[name] = feld;
+        return h('div', { class: 'sp-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }), info(erklaerung));
+      }));
+
+    const stufenFelder = {};
+    const stufen = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('stufen') },
+      h('span', { class: 'sp-ek-schalter-titel', id: fid('stufen'), text: 'Beschriftung der Lernenden:' }),
+      ...GRUPPEN.map(([name, beschriftung, erklaerung]) => {
+        const wahl = h('select', { class: 'le-feld sp-ek-wahl', id: fid('stufe-' + name) },
+          ...Bib.BESCHRIFTUNG_STUFEN[name].erlaubt.map((wert) => h('option', { value: wert, text: STUFENNAME[wert] })));
+        stufenFelder[name] = wahl;
+        return h('div', { class: 'sp-ek-pruef' }, h('label', { for: fid('stufe-' + name), text: beschriftung }), wahl, info(erklaerung));
+      }));
+
+    const zaehler = h('span', { class: 'sp-ek-zaehler' });
+    const tabelle = h('div', { class: 'sp-ek-bm' });
+    const betriebsmittel = h('details', { class: 'sp-ek-betriebsmittel' },
+      h('summary', null, 'Betriebsmittel der Aufgabe ', zaehler), tabelle);
+
+    const rahmen = h('div', { class: 'sp-erstellkopf' },
+      h('div', { class: 'sp-ek-zeile' }, feldMit('Titel', titel, 'titel', 'sp-ek-breit'), schalter),
+      h('div', { class: 'sp-ek-zeile sp-ek-textzeile' }, feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', text, 'text', 'sp-ek-breit'), textMehr),
+      h('div', { class: 'sp-ek-zeile' }, stufen),
+      betriebsmittel);
+
+    /** Der Text eines Betriebsmittels; das Feld ändert nur den Text, Kennzeichen und Art stehen fest. */
+    function zeileKnoten(bm, index) {
+      const eingabe = h('input', {
+        class: 'le-feld', id: fid('bm-' + index), type: 'text', maxlength: '120', autocomplete: 'off',
+        placeholder: 'z. B. Hauptschütz', value: typeof bm.text === 'string' ? bm.text : '',
+      });
+      eingabe.addEventListener('input', () => {
+        entwurf.setzeBetriebsmitteltext(index, eingabe.value);
+        k.aktualisiereAnzeige();
+      });
+      return h('div', { class: 'sp-ek-bmzeile' },
+        h('label', { for: fid('bm-' + index), class: 'sp-ek-bmname', text: bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')' }), eingabe);
+    }
+
+    function zeigeBetriebsmittel() {
+      const liste = entwurf.betriebsmittel;
+      zaehler.textContent = '(' + liste.length + ')';
+      // Ein Feld, in das gerade getippt wird, bleibt bestehen: Die Eingabe ändert nur den Text, nicht die Liste.
+      const gleich = tabelle.children.length === liste.length
+        && liste.every((bm, i) => tabelle.children[i].firstChild.textContent === bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')');
+      if (gleich) return;
+      tabelle.replaceChildren(...(liste.length
+        ? liste.map((bm, i) => zeileKnoten(bm, i))
+        : [h('p', { class: 'sp-ek-leer', text: 'Noch keine Betriebsmittel: Die KI trägt sie aus dem Aufgabentext ein.' })]));
+    }
+
+    /** Schreibt den Stand des Entwurfs in die Felder. */
+    function zeige() {
+      titel.value = entwurf.titel;
+      text.value = entwurf.aufgabentext;
+      SCHALTER.forEach(([name]) => { schalterFelder[name].checked = entwurf.anzeige[name] === true; });
+      const aktuell = Bib.beschriftungsstufen(entwurf.beschriftung);
+      GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
+      zeigeBetriebsmittel();
+    }
+
+    titel.addEventListener('input', () => { entwurf.titel = titel.value; k.aktualisiereAnzeige(); });
+    text.addEventListener('input', () => { entwurf.aufgabentext = text.value; k.aktualisiereAnzeige(); });
+    textMehr.addEventListener('click', () => {
+      const auf = text.rows === 2;
+      text.rows = auf ? 8 : 2;
+      textMehr.textContent = auf ? 'Text zuklappen' : 'Text aufklappen';
+      textMehr.setAttribute('aria-expanded', auf ? 'true' : 'false');
+    });
+    SCHALTER.forEach(([name]) => schalterFelder[name].addEventListener('change', () => {
+      entwurf.anzeige[name] = schalterFelder[name].checked;
+      k.aktualisiereAnzeige();
+      k.rueckmeldung.zeige();
+    }));
+    GRUPPEN.forEach(([name]) => stufenFelder[name].addEventListener('change', () => {
+      entwurf.setzeStufe(name, stufenFelder[name].value);
+      // Die Stufe der Strompfade ändert den Streifen über dem Plan, und jede Stufe, was die Prüfung liest.
+      k.zeichne();
+      k.rueckmeldung.nachAenderung();
+    }));
+    zeige();
+    return { rahmen, zeige };
+  }
+
+  global.PlanAufgabenkopf = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);

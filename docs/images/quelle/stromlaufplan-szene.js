@@ -130,6 +130,7 @@
     }
     if (modus === 'erstellen') {
       optionen.beiFertig = (e) => { console.log('Fertig', e); };
+      optionen.hilfe = window.PLAN_HILFE;
       if (teile[1]) aufgabe.ausgangsstellung = teile[1];
     }
     window.editor = window.PlanEditor.starte(behaelter, aufgabe, optionen);

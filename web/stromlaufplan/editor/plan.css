@@ -222,8 +222,9 @@
 .sp-knopf-pruefen { font-weight: 600; }
 .sp-lesen .sp-knopf-pruefen { display: none; }
 .sp-fb-notiz { margin: 0 0 8px; font-size: 12px; color: #555; }
-.sp-fb-veraltet { margin-bottom: 8px; padding: 6px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF1D0; color: #6B4200; font-weight: 700; }
-.sp-fb-fortschritt { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 6px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF1D0; color: #6B4200; }
+/* Klebt oben in der Spalte, damit „neu prüfen“ beim Blättern durch lange Listen sichtbar bleibt. */
+.sp-fb-veraltet { position: sticky; top: -8px; z-index: 2; margin: -8px -8px 8px; padding: 6px 8px; border: 1px solid #C77700; border-radius: 0; background: #FFF1D0; color: #6B4200; font-weight: 700; }
+.sp-fb-fortschritt { position: sticky; top: -8px; z-index: 2; margin: -8px -8px 8px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 6px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF1D0; color: #6B4200; }
 .sp-fb-balken { width: 100%; }
 .sp-fb-abbruch { align-self: flex-start; padding: 4px 10px; border: 1px solid #6B4200; border-radius: 3px; background: #fff; color: #6B4200; font: inherit; font-weight: 700; cursor: pointer; }
 .sp-fb-abbruch:hover { background: #FFE9B8; }
@@ -259,3 +260,44 @@
 .sp-fb-ablauf summary { cursor: pointer; color: #0D47A1; }
 .sp-fb-schritte { margin: 4px 0 0; padding-left: 20px; }
 .sp-fb-hinweise { margin-top: 8px; padding: 6px 8px; border: 1px solid #9DB8E0; border-radius: 3px; background: #E8F1FB; color: #0D3B73; font-size: 12px; }
+
+.sp-fb-fehlt { margin-bottom: 8px; padding: 5px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF8E8; color: #6B4200; }
+.sp-fb-abschnitt { margin: 10px 0 6px; font-size: 13px; }
+.sp-hinweis-pruefen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }
+.sp-knopf-pruefen.sp-nicht-moeglich { opacity: .55; cursor: help; }
+
+/*
+ * Kopf der Aufgabe im Erstellmodus (aufgabenkopf.js). Dieselbe Gestalt wie `.le-erstellkopf` des Logikeditors; die Regeln stehen
+ * hier noch einmal, weil sie in editor.css des Logikeditors liegen und dessen Datei in die erzeugten Fragen eingebettet wird.
+ */
+.sp-erstellkopf { padding: 5px 10px 4px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
+.sp-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }
+.sp-ek-pruef { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 4px; white-space: nowrap; }
+.sp-ek-pruef label { font-size: 12px; font-weight: 600; color: #444; }
+.sp-ek-schalter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 2px 8px 0; border: 1px solid #D5D8DC; border-radius: 4px; background: #fff; }
+.sp-ek-schalter-titel { padding-bottom: 4px; font-size: 12px; color: #666; }
+.sp-ek-wahl { flex: none; width: auto; }
+.sp-ek-info {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border: 1px solid #8A8F96; border-radius: 50%;
+  font-size: 10px; font-weight: 700; color: #5A5F66; cursor: help;
+}
+.sp-ek-info:hover, .sp-ek-info:focus-visible { border-color: var(--sp-ausgewaehlt); color: var(--sp-ausgewaehlt); }
+.sp-ek-info::after {
+  content: attr(data-tipp); display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  z-index: 60; width: 260px; padding: 6px 8px; border-radius: 4px; background: #333; color: #fff;
+  font-size: 12px; font-weight: 400; line-height: 1.35; white-space: normal; text-align: left;
+}
+.sp-ek-info:hover::after, .sp-ek-info:focus::after { display: block; }
+.sp-ek-textzeile .sp-ek-mehr { padding: 2px 8px; font-size: 12px; }
+.sp-ek-feld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sp-ek-feld label { font-size: 12px; font-weight: 600; color: #444; }
+.sp-ek-feld .le-feld { flex: none; }
+.sp-ek-breit { flex: 1 1 200px; }
+.sp-ek-text { resize: vertical; min-height: 2.6em; }
+.sp-ek-betriebsmittel { margin-bottom: 2px; font-size: 12px; }
+.sp-ek-betriebsmittel summary { cursor: pointer; font-weight: 600; color: #444; }
+.sp-ek-bm { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; margin-top: 4px; }
+.sp-ek-bmzeile { display: flex; flex-direction: column; gap: 1px; }
+.sp-ek-bmname { font-weight: 600; color: #444; }
+.sp-ek-leer { margin: 2px 0; color: #666; }

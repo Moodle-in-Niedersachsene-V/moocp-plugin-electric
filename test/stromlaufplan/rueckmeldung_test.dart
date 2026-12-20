@@ -16,6 +16,7 @@ void main() {
     js = await PlanEditorZugriff.laden();
     js.ausfuehren('''
 function ansicht(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p)); }
+function ansichtMitPlan(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p), p); }
 function formen(a, p) { return PlanRueckmeldung.formAnzeige(PlanPruef.formregeln(a, p)); }
 // Eine Uhr, die bei jeder Frage eine Millisekunde weiterläuft: Eine Scheibe von n ms erweitert etwa n Zustände.
 function scheiben(a, p, abbrechenNach) {
@@ -129,22 +130,49 @@ function scheiben(a, p, abbrechenNach) {
       expect(kennzeichen['punkte'], '1/3');
     });
 
-    test('ein fehlendes Betriebsmittel steht an der Zeile, nicht doppelt bei den Hinweisen', () {
+    test('fehlende Betriebsmittel stehen einmal oben, nicht an jeder Zeile und nicht bei den Hinweisen', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'beschriftung-falsch');
-      final meldung = zeilen(an).singleWhere((z) => z['id'] == 'meldung');
       expect(
-        meldung['fehlt'],
+        an['fehlt'],
         'Im Plan fehlt: Leuchte P1 (so nennt es die Aufgabe).',
       );
+      for (final z in zeilen(an)) {
+        expect(z.containsKey('fehlt'), isFalse);
+      }
+      final meldung = zeilen(an).singleWhere((z) => z['id'] == 'meldung');
       expect(meldung['schritte'], isEmpty);
       expect(an['hinweise'], isEmpty);
       final leer = ansicht(aufgabe, 'selbsthaltung', 'leer');
-      final einschalten = zeilen(leer)
-          .singleWhere((z) => z['id'] == 'einschalten');
-      expect(einschalten['fehlt'], startsWith('Im Plan fehlen: '));
-      expect(einschalten['fehlt'], contains(' und '));
-      expect(einschalten['fehlt'], endsWith('(so nennt die Aufgabe sie).'));
+      expect(leer['fehlt'], startsWith('Im Plan fehlen: '));
+      expect(leer['fehlt'], contains(' und '));
+      expect(leer['fehlt'], endsWith('(so nennt die Aufgabe sie).'));
       expect(leer['summe'], 'Punkte: 0 von 24');
+      expect(ansicht(aufgabe, 'selbsthaltung', 'muster')['fehlt'], isNull);
+    });
+
+    test('Kontakte einer noch nicht gezeichneten Spule sind kein Beschriftungsfehler', () {
+      final plan = kopie(beispielLoesung('selbsthaltung', 'muster'));
+      (plan['bauteile'] as List).removeWhere(
+        (b) => (b as Map)['typ'] == 'spule',
+      );
+      final ohne = (js.rufe('ansichtMitPlan', [aufgabe, plan]) as Map)
+          .cast<String, Object?>();
+      final roh = (js.rufe('ansicht', [aufgabe, plan]) as Map)
+          .cast<String, Object?>();
+      expect(ohne['fehlt'], contains('Q1'));
+      List<Object?> verstoesse(_Karte an) => [
+        for (final z in zeilen(an).where((z) => z['form'] == true))
+          ...(z['verstoesse'] as List),
+      ];
+      // Ohne den Plan bleiben die Sätze des Kerns; mit ihm gelten sie als „wartet auf das fehlende Betriebsmittel“.
+      expect(verstoesse(roh), isNotEmpty);
+      expect(verstoesse(ohne), isEmpty);
+      final wartet = zeilen(ohne).where(
+        (z) =>
+            z['grund'] ==
+            'Wartet auf die fehlenden Betriebsmittel (siehe oben).',
+      );
+      expect(wartet, isNotEmpty);
     });
 
     test('der leere Plan: Formzeilen, die nichts beurteilen, sagen es', () {

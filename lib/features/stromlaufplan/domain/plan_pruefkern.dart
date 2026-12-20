@@ -9,6 +9,12 @@ import 'stromlaufplanaufgabe.dart';
 /// Alle Methoden werfen [PlanPruefkernFehler], wenn der Kern selbst scheitert,
 /// und [FormatFehler] (`core/json/json_lesen.dart`), wenn er die Aufgabe nicht
 /// lesen kann.
+///
+/// Die Bewertung und die Werkzeuge rufen `bewerte`, `bewerteBegrenzt`,
+/// `teilloesungsplaene`, `schaltungsfehler`, `aufgabeFehler`, `steigende` und
+/// `formverstoesse`; `fingerabdruck`, `auswertung`, `kuerzeAuswertung`,
+/// `kennzeichen` und `netzliste` sind die Schnittstelle für die STACK-Frage und
+/// das Zurücklesen, die noch keinen Aufrufer im Plugin haben.
 abstract interface class StromlaufplanPruefkern {
   /// Bewertet [plaene] gegen [aufgabe]; ein Bericht je Plan in derselben
   /// Reihenfolge. Ein ungültiger Plan ergibt einen Bericht mit
@@ -30,7 +36,8 @@ abstract interface class StromlaufplanPruefkern {
   });
 
   /// Die Pläne der Teillösungen: die Musterlösung der [aufgabe] ohne das
-  /// Hauptsymbol je eines Schützes, einer Leuchte oder eines Motors der Aufgabe.
+  /// Hauptsymbol je eines Schützes, Zeitrelais, einer Leuchte oder eines Motors
+  /// der Aufgabe.
   /// Leer bei einer Aufgabe mit Fehlern oder ohne Musterlösung. Welches Bauteil
   /// das Hauptsymbol eines Betriebsmittels ist, sagt allein der Kern.
   List<PlanOhneHauptsymbol> teilloesungsplaene(Stromlaufplanaufgabe aufgabe);

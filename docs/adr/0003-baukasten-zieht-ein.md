@@ -6,7 +6,7 @@ Status: gilt.
 
 Der Baukasten aus dem Projekt `logo-stack-framework` wird Teil dieses Plugins; das alte Repository ist danach überholt. Was im Browser oder im Prüfkern rechnet, zieht unverändert als JavaScript ein (`web/logik/`): Simulation, JS-Prüfkern, Editor, Hilfe, Stil. Der Maxima-Prüfkern zieht ebenfalls ein, denn STACK bewertet mit ihm auf dem Server. Die Werkzeuge in Node.js (Bewertung, Übersetzung nach Maxima, Erzeugen der STACK-Frage, Entwurf) werden nach Dart übersetzt. Danach braucht das Projekt kein Node.js mehr.
 
-Beim Übersetzen sichern Vergleichsdateien ab, dass nichts sich ändert: Einmal mit dem alten Node-Code erzeugte Ergebnisse (Maxima-Daten, STACK-XML, Berichte) liegen als Testdaten im Repository, und die Dart-Fassung muss sie treffen. Abweichungen, die gewollt sind (ADR 0004, L5), stehen im Ticket.
+Beim Übersetzen sichern Vergleichsdateien ab, dass nichts sich ändert: Einmal mit dem alten Node-Code erzeugte Ergebnisse (Maxima-Daten, STACK-XML, Berichte) liegen als Testdaten im Repository, und die Dart-Fassung muss sie treffen. Abweichungen, die gewollt sind (ADR 0004, L5), sind in den Vergleichsdateien nachgeführt.
 
 Die fachlichen Regeln des Baukastens gelten weiter (Verhalten statt Aufbau, jeder erreichbare Zustand, höchstens 8 Eingänge, `setzt_voraus`, Anlauf-Regel, Entscheidungen der Lehrkraft). Sie stehen künftig im Skill `elektro-logikaufgabe` und in der README dieses Projekts.
 

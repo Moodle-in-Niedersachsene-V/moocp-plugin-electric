@@ -152,6 +152,29 @@ Die Lehrkraft findet einen solchen Versuch in der Ergebnisübersicht des Tests a
 
 Wirkt etwas seltsam (eine unerwartete Bewertung, eine Schaltung, die sich anders verhält als gedacht), hilft der Knopf „Debug-Informationen kopieren“ rechts in der Statuszeile unter der Fläche. Im Erstellmodus ist er immer da. Überall, wo auch Schüler den Editor sehen (in der Vorschau in Moodle, auf der Textseite, im Rückblick auf einen Versuch), ist er versteckt: Er erscheint, wenn man fünfmal schnell hintereinander auf die Statuszeile unter der Fläche klickt (oder sie mit Tab wählt und fünfmal Enter drückt), und bleibt bis zum Neuladen der Seite. Er legt den ganzen Stand des Werkzeugs als Text in die Zwischenablage: Aufgabe, Schaltung, Simulation, Bewertung (mit Gegenbeispielen), dazu die letzten Fehler der Seite. Wo Schüler den Editor sehen, fehlen darin Musterlösung und Gegenproben, außer der Schalter „Musterlösung“ ist an; das Versteck ist kein Schutz, der Text enthält dort nur, was die Seite ohnehin zeigt. Der Text lässt sich ins Gespräch mit der KI einfügen, statt den Zustand zu beschreiben; Schlüssel des Plugins und Sitzungsparameter sind darin unkenntlich gemacht. Erlaubt der Browser das Kopieren nicht, zeigt der Editor den Text in einem Fenster zum Kopieren mit Strg+C.
 
+### Stromlaufplanaufgaben
+
+#### Was das ist
+
+Lernende zeichnen einen Stromlaufplan mit Last- und Steuerkreis: Bauteile aus der Leiste auf die Fläche ziehen, mit Leitungen verbinden, nach Norm beschriften und in der Simulation ausprobieren. Taster hält man mit gedrückter Maustaste, Schalter und Schutzorgane klickt man an. Geprüft wird das Verhalten des Plans in allen Zuständen, die er erreichen kann, dazu die Form nach fünf Normregeln (Absicherung, Kennzeichen, Anschlussbezeichnungen, Strompfadnummern, Zeitrelais); jeder Verstoß kostet einen Punkt. Wie Lernende beschriften, legt die Lehrkraft je Aufgabe fest: Kennzeichen und Anschlüsse automatisch, aus einer Auswahlliste oder als Freitext, Strompfadnummern automatisch oder von Hand.
+
+#### Mit der KI anlegen und ändern
+
+Die Lehrkraft beschreibt der KI die Aufgabe. Der Editor öffnet sich im Browser, leer oder mit dem Entwurf der KI. Über der Werkzeugleiste stehen Titel, Aufgabentext, die Texte der Betriebsmittel, die Freigaben für Lernende und die Stufen der Beschriftung; darunter baut die Lehrkraft auf drei Seiten:
+
+- **Vorgabe:** womit Lernende beginnen, leer oder mit einem vorbereiteten Hauptstromkreis.
+- **Musterlösung:** der vollständige, richtige Plan. Rechts steht, gegen welche Formregeln er verstößt; ein Klick auf einen Verstoß zeigt die Bauteile. Die Musterlösung darf keinen Formverstoß haben.
+- **Ausprobieren:** ein beliebiger Plan, zum Beispiel ein typischer Fehler von Lernenden. Die Seite gehört nicht zur Aufgabe und geht nicht an die KI.
+
+Hat die KI die Anforderungen ergänzt, geben „Lösung prüfen“ auf den Seiten Musterlösung und Ausprobieren die Rückmeldung, die Lernende bekämen: Punkte je Anforderung und je Formregel, bei einer verletzten Anforderung ein Gegenbeispiel. Bekommt die Musterlösung nicht alle Punkte, sagt die Spalte es. Vorher steht neben dem Knopf, warum er noch nicht geht. „Fertig – an die KI geben“ gibt den Entwurf frei; die KI holt ihn ab, sobald die Lehrkraft ihr im Chat Bescheid gibt, leitet Anforderungen ab und prüft die Aufgabe mit dem Plugin (Werkzeuge `elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)). Die Hilfe im Editor erklärt die Seiten, das Setzen, Verdrahten, Beschriften und Simulieren.
+
+#### Was Lernende tun
+
+- **Bauen:** Bauteile aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; R dreht, Entf löscht, Strg+Z nimmt zurück. Leitungen von Anschluss zu Anschluss ziehen. Doppelklick auf ein Bauteil öffnet Kennzeichen, Text und Anschlussbezeichnungen.
+- **Simulation:** „Simulation starten“ rechts oben; Leitungen mit Spannung sind gefärbt.
+- **Lösung prüfen** (mit `feedback`): Die Rückmeldung rechts nennt die Punkte je Anforderung, fehlende Betriebsmittel einmal oben und, wo eine Anforderung verletzt ist, das Gegenbeispiel Schritt für Schritt. Nach einer Änderung steht oben „Lösung geändert – neu prüfen“.
+- **Musterlösung, Speichern und Öffnen, Zwischenablage** gibt es, wenn die Lehrkraft sie freigibt.
+
 # Entwicklerhandbuch
 
 ## Voraussetzungen

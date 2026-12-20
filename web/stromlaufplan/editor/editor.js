@@ -50,6 +50,7 @@
  *   beiStart              Erstellmodus: Funktion (editor), wenn der Editor steht
  *   startMeldung          Erstellmodus: Text, den die Statuszeile beim Start zeigt
  *   beiFertig, beiAbbruch Erstellmodus: Funktionen für „Fertig – an die KI geben“ (Argument: der Entwurf) und „Abbrechen“
+ *   hilfe                 Erstellmodus: die Hilfethemen { name: { titel, kurz, schritte? } } für den Knopf „Hilfe“ (editor/hilfe.js: PLAN_HILFE)
  *   warnungBeimVerlassen  Erstellmodus: true lässt den Browser vor dem Verlassen mit Ungespeichertem warnen
  *
  * Der Kontext `k` verbindet die Teile: Er hält den Zustand, den mehrere Teile lesen und ändern (`modell`, `seite`, `aktion`,
@@ -137,7 +138,7 @@
       hilfe: nur(erstellen, () => textKnopf('', 'Was die Seiten Vorgabe, Musterlösung und Ausprobieren sind und wie man setzt, verdrahtet, beschriftet und simuliert', 'Hilfe')),
       abbrechen: nur(erstellen && typeof optionen.beiAbbruch === 'function', () => textKnopf('', 'Schließt den Editor, ohne der KI einen Entwurf zu geben', 'Abbrechen')),
       fertig: nur(anKi, () => textKnopf('le-knopf-ok', 'Gibt den Entwurf an die KI und beendet den Editor (Strg+S)', 'Fertig – an die KI geben')),
-      pruefen: nur(k.mitFeedback, () => textKnopf('sp-knopf-pruefen', 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', 'Lösung prüfen')),
+      pruefen: nur(k.mitFeedback || k.mitFormLive, () => textKnopf('sp-knopf-pruefen', 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', 'Lösung prüfen')),
       simulation: textKnopf('sp-knopf-sim', 'Den Plan ausprobieren: Taster drücken, Schalter umlegen, Schutzorgane auslösen', 'Simulation starten'),
       zuruecksetzen: textKnopf('', 'Wie Neueinschalten: alle Taster und Schalter in Ruhelage, nichts ausgelöst', 'Zurücksetzen'),
     };
@@ -154,6 +155,8 @@
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       seitenwahl,
       knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
+      // Erstellmodus ohne Anforderungen: sagen, warum es (noch) kein „Lösung prüfen“ gibt.
+      k.pruefHinweis,
       h('span', { class: 'le-abstand' }),
       knoepfe.hilfe, knoepfe.simulation, knoepfe.abbrechen, knoepfe.fertig);
   }
@@ -212,7 +215,7 @@
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
-      k.lesenBand, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, null), k.entwurfWahl, k.dateiWahl);
+      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, null), k.entwurfWahl, k.dateiWahl);
     container.textContent = '';
     container.appendChild(k.wurzel);
     k.menues = new Menue(k.wurzel, k.kennung, k.aufraeumer);
@@ -409,7 +412,7 @@
     knoepfe.loeschen.disabled = !k.auswahl.ids().some(k.gibtEs) || gesperrt;
     knoepfe.drehen.disabled = !auswahlDrehbar(k) || gesperrt;
     knoepfe.eigenschaften.disabled = auswahlEigenschaften(k) === null || gesperrt;
-    if (knoepfe.pruefen) knoepfe.pruefen.disabled = simuliert;
+    if (knoepfe.pruefen) aktualisierePruefen(k, simuliert);
     knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
     knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
     k.simBand.element.hidden = !simuliert;
@@ -430,6 +433,22 @@
     k.wurzel.classList.toggle('sp-seite-vorgabe', k.erstellen && k.seite.id === 'eigen');
     k.wurzel.classList.toggle('sp-seite-probe', k.erstellen && k.seite.id === 'probe');
     k.lesenBand.hidden = !k.lesen;
+  }
+
+  /**
+   * „Lösung prüfen“: im Erstellmodus nur auf Musterlösung und Ausprobieren. Ohne Anforderungen bleibt der Knopf sichtbar, aber
+   * aria-disabled, und der Hinweis daneben sagt, warum (ein gesperrter Knopf könnte das nicht).
+   */
+  function aktualisierePruefen(k, simuliert) {
+    const { knoepfe } = k;
+    knoepfe.pruefen.disabled = simuliert;
+    if (!k.erstellen) return;
+    const verfuegbar = k.seite.id !== 'eigen';
+    const moeglich = k.rueckmeldung.kannPruefen();
+    knoepfe.pruefen.hidden = !verfuegbar;
+    knoepfe.pruefen.setAttribute('aria-disabled', moeglich ? 'false' : 'true');
+    knoepfe.pruefen.classList.toggle('sp-nicht-moeglich', !moeglich);
+    k.pruefHinweis.hidden = !verfuegbar || moeglich;
   }
 
   function aktualisiereMusterband(k, simuliert) {
@@ -742,9 +761,10 @@
     k.aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeZustand));
   }
 
-  /** Hilfe für die Lehrkraft aus window.PLAN_HILFE (editor/hilfe.js, freiwillig): alle Themen in der Reihenfolge der Datei. */
+  /** Hilfe für die Lehrkraft aus der Option `hilfe` (PLAN_HILFE aus editor/hilfe.js, freiwillig): alle Themen in der Reihenfolge der Datei. */
   function zeigeHilfe(k) {
-    const themen = global.PLAN_HILFE ? Object.keys(global.PLAN_HILFE).map((name) => global.PLAN_HILFE[name]) : [];
+    const hilfe = k.optionen.hilfe;
+    const themen = hilfe ? Object.keys(hilfe).map((name) => hilfe[name]) : [];
     const inhalt = h('div', { class: 'le-dialog-inhalt' });
     if (!themen.length) inhalt.append(h('p', { text: 'Es gibt keinen Hilfetext.' }));
     themen.forEach((thema) => {
@@ -908,6 +928,7 @@
       mitFeedback: !erstellen && anzeige.feedback === true,
       mitNachbewertung: !erstellen && anzeige.feedback !== true && !!global.PlanPruef && Array.isArray(eigentlich.anforderungen) && eigentlich.anforderungen.length > 0,
       mitFormLive: erstellen && !!global.PlanPruef,
+      // Im Erstellmodus gibt es „Lösung prüfen“ auf Musterlösung und Ausprobieren; ob es möglich ist, sagt `rueckmeldung.kannPruefen`.
       // Der Zustand der Oberfläche:
       aktion: null,          // laufende Mausaktion (siehe zeiger.js)
       platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
@@ -973,6 +994,11 @@
     baueFlaeche(k);
     k.palette = global.PlanPalette.baue(k);
     k.rueckmeldung = global.PlanRueckmeldungAnsicht.baue(k);
+    k.pruefHinweis = k.erstellen ? h('span', {
+      class: 'sp-hinweis-pruefen', hidden: true, text: k.rueckmeldung.ohneAnforderungen,
+      title: 'Bewertet wird gegen Anforderungen, die die KI aus Aufgabentext und Musterlösung ableitet. Erst danach lässt sich hier prüfen.',
+    }) : null;
+    k.kopf = k.erstellen ? global.PlanAufgabenkopf.baue(k) : null;
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
@@ -980,7 +1006,7 @@
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
     verdrahteKnoepfe(k);
-    if (k.knoepfe.pruefen) k.knoepfe.pruefen.addEventListener('click', () => k.rueckmeldung.pruefe());
+    if (k.knoepfe.pruefen) k.knoepfe.pruefen.addEventListener('click', () => k.rueckmeldung.pruefeVomKnopf());
     k.editor = baueSchnittstelle(k);
 
     k.zeichne();

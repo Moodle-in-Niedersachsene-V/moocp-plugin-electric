@@ -337,10 +337,22 @@
     }
     const gelesen = parseAusdruck(a.ausdruck, raum);
     if (gelesen.fehler !== undefined) {
-      fehler.push(name + ': ' + gelesen.fehler);
+      fehler.push(name + ': ' + gelesen.fehler + naechsterSchritt(gelesen.fehler));
       return null;
     }
     return gelesen.baum;
+  }
+
+  /** Was bei einem unbekannten Namen oder einer unbekannten Funktion zu tun ist (der Parser nennt nur das Problem). */
+  function naechsterSchritt(satz) {
+    if (satz.indexOf('Unbekannter Name') === 0) {
+      return ' Gültig sind die Kennzeichen der Betriebsmittel der Aufgabe und „' + KURZSCHLUSS + '“: Fehlt das ' +
+        'Betriebsmittel, trage es unter „betriebsmittel“ ein, sonst schreibe den Ausdruck um.';
+    }
+    if (satz.indexOf('Unbekannte Funktion') === 0) {
+      return ' Gültig sind ' + Object.keys(FUNKTIONEN).map((f) => f + '(…)').join(', ') + '.';
+    }
+    return '';
   }
 
   /** Die gelesene Zeile einer Anforderung (ohne die Voraussetzungen, die erst nach allen Zeilen aufgelöst werden). */
@@ -1695,7 +1707,8 @@
 
   /** Die Arten der Betriebsmittel, deren Hauptsymbol für eine Teillösung fehlt: was gebaut wird und etwas tut. */
   function fuerTeilloesung(art) {
-    return art === 'schuetz' || art === 'leuchte' || art === 'motor3' || art === 'motor6';
+    return art === 'schuetz' || art === 'zeitrelais_anzug' || art === 'zeitrelais_abfall' || art === 'leuchte' ||
+      art === 'motor3' || art === 'motor6';
   }
 
   /** Das Hauptsymbol eines Betriebsmittels: das Bauteil, dessen Antrieb seine Art ist und dessen Kennzeichen es trägt. */

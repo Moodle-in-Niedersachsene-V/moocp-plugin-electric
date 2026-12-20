@@ -50,12 +50,16 @@
     return t.art === 'bauteil' || t.art === 'marke' ? t.id : null;
   };
 
-  function baue(k) {
-    const { svg, flaeche, masse } = k;
-    const modell = () => k.modell;
-    let letzterDruck = { zeit: -1e9, x: 0, y: 0 };
 
-    // ---------------- Treffer ----------------
+  // Der Zeiger gliedert sich in vier Teile, die der Reihe nach auf dem Kontext aufbauen: was unter dem Zeiger liegt (`trefferFuer`),
+  // was davon in der Statuszeile steht (`hoverFuer`), wie jede Art zu ziehen verläuft (`artenFuer`) und was ein Druck auf einen
+  // Treffer beginnt (`beginnenFuer`). `baue` verbindet sie mit den Ereignissen der Fläche.
+
+  /** Treffer unter dem Zeiger und die Griffe an einer gewählten Schiene. */
+  function trefferFuer(k) {
+    const { masse } = k;
+    const modell = () => k.modell;
+
     function trefferBei(p) {
       const toleranz = masse.TREFFER_PX / k.ansicht.zoom;
       if (p.y < 0) {
@@ -101,7 +105,14 @@
       return schienenGriffe().find((g) => Math.abs(p.x - g.x) <= nah && Math.abs(p.y - g.y) <= nah) || null;
     }
 
-    // ---------------- Hover ----------------
+    return { trefferBei, griffBei, schienenGriffe };
+  }
+
+  /** Der Satz zum Teil unter dem Zeiger und das Merken des Treffers (Cursor, Markierung des Anschlusses, Statuszeile). */
+  function hoverFuer(k, treffer) {
+    const { svg } = k;
+    const { trefferBei, griffBei } = treffer;
+
     function hinweis() {
       const t = k.hover;
       if (!t) return '';
@@ -140,7 +151,15 @@
       if (aenderung) k.statusZeile.textContent = k.statusText();
     }
 
-    // ---------------- Arten zu ziehen ----------------
+    return { hinweis, setzeHover };
+  }
+
+  /** Jede Art zu ziehen als Eintrag mit `bewege` und `beende`; dazu die Enden, die mehrere Arten teilen. */
+  function artenFuer(k, treffer) {
+    const { flaeche } = k;
+    const { trefferBei } = treffer;
+    const modell = () => k.modell;
+
     /** Wie weit die Aktion `a` schon gezogen ist: Erst ab ZIEH_PX wird aus einem Druck ein Ziehen. */
     const startet = (a, weit) => {
       if (!a.bewegt && !weit) return false;
@@ -299,7 +318,15 @@
       }
     }
 
-    // ---------------- Beginnen ----------------
+    return { ARTEN };
+  }
+
+  /** Was ein Druck auf die Fläche beginnt: eine Aktion in `k.aktion`, je nach Treffer. */
+  function beginnenFuer(k, treffer) {
+    const { svg, flaeche, masse } = k;
+    const { trefferBei, griffBei } = treffer;
+    const modell = () => k.modell;
+
     function beginneSchieben(e) {
       if (k.aktion) return;
       fange(svg, e);
@@ -376,6 +403,20 @@
       else beginneAnLeitung(e, p, t);
     }
 
+    return { beginneSchieben, beginneAnTreffer };
+  }
+
+  function baue(k) {
+    const { svg, flaeche, masse } = k;
+    const modell = () => k.modell;
+    let letzterDruck = { zeit: -1e9, x: 0, y: 0 };
+    const treffer = trefferFuer(k);
+    const { trefferBei, schienenGriffe } = treffer;
+    const { hinweis, setzeHover } = hoverFuer(k, treffer);
+    const { ARTEN } = artenFuer(k, treffer);
+    const { beginneSchieben, beginneAnTreffer } = beginnenFuer(k, treffer);
+
+    // ---------------- Ereignisse ----------------
     // ---------------- Ereignisse ----------------
     // Ein Doppelklick wird beim zweiten Drücken erkannt, nicht am Ereignis dblclick: Das erste Drücken zeichnet die Fläche
     // neu, das Element darunter verschwindet, und der Browser meldet dann keinen Doppelklick mehr.
