@@ -155,7 +155,7 @@ Actuation kind in simulation follows `antrieb`: `taster` held while the pointer 
 
 - `spule`: the two labels are `A1` and `A2`.
 - `haupt`: pole 1 `1`/`2`, pole 2 `3`/`4`, pole 3 `5`/`6`; one-pole: `1`/`2`.
-- `hilfs`: two digits; second digits `1`/`2` for an Öffner, `3`/`4` for a Schließer; the first digit (Ordnungsziffer 1–9) equal on both terminals and unique among all `hilfs`/`hilfs_verzoegert` symbols of the same Betriebsmittel. Exception read from the Betriebsmittel's `antrieb`: if it is `motorschutzrelais`, an Öffner must be `95`/`96` and a Schließer `97`/`98`.
+- `hilfs`: two digits; second digits `1`/`2` for an Öffner, `3`/`4` for a Schließer; the first digit (Ordnungsziffer 1–9) equal on both terminals and unique among all `hilfs`/`hilfs_verzoegert` symbols of the same Betriebsmittel. Exception read from the Betriebsmittel's `antrieb`: if it is `motorschutzrelais`, an Öffner must be `95`/`96` and a Schließer `97`/`98`. Second exception, also read from the `antrieb`: on a hand-operated or sensor Betriebsmittel (`taster`, `schalter`, `not_halt`, `grenztaster`, `naeherungsschalter`) the Ordnungsziffer may be missing, so `1`/`2` (Öffner) and `3`/`4` (Schließer) are right, as in the developer's example plans (`1S2` with `1`-`2`, and `1S2` with `3`-`4` next to `11`-`12`). A missing Ordnungsziffer counts as one value of its own for the uniqueness check: at most one symbol of a Betriebsmittel may do without. On a contactor or time relay one-digit labels stay wrong (they name main contacts).
 - `hilfs_verzoegert`: as `hilfs` with function digits `5`/`6` (Öffner) and `7`/`8` (Schließer).
 - Which terminal carries the lower number is not checked (both practices exist); see open question 10.4.
 

@@ -1,6 +1,6 @@
 # 02 Bauteilbibliothek und Formatleser
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 
 ## Ziel
