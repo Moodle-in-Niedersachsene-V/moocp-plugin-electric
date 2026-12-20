@@ -1,6 +1,6 @@
 # 31 Editor-Werkzeuge und Erstellseite
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 16, 22, 29
 
@@ -27,3 +27,5 @@ Die KI kann den Stromlaufplan-Editor öffnen, lesen und ändern, mit demselben S
 - Zu prüfen: ob die Logik-Seite `erstellen.html` seit Ticket 16 `erstellseite.js` schon nutzt; die Plan-Seite folgt demselben Muster.
 
 ## Comments
+
+- Stand: Die Werkzeuge haben noch keinen Parameter `datei` (Arbeitsordner kommt mit den Einsatzorten, Tickets 36 bis 39). Etwa 40 Zeilen sind aus den Logikwerkzeugen kopiert (Editor bei Bedarf anlegen, Anleitungssätze, Auswertung der Änderungsergebnisse); zusammenführen in Ticket 35.

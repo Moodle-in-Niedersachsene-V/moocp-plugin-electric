@@ -184,7 +184,7 @@ powershell -ExecutionPolicy Bypass -File starte_debug_plugin.ps1 [-Moocp <Pfad z
 bash starte_debug_plugin.sh [<Pfad zum Programm von moocp>]
 ```
 
-Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `entwicklungsPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach stehen `elektro_info` und die Werkzeuge der Logikaufgaben (`elektro_logik_…`, Übersicht in [docs/design.md](docs/design.md)) zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
+Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `entwicklungsPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach stehen `elektro_info` und die Werkzeuge der Logikaufgaben (`elektro_logik_…`) und der Stromlaufplanaufgaben (`elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)) zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
 
 Die Version steht in `pubspec.yaml`, `plugin.json` und `lib/elektro.dart`; `test/plugin_json_test.dart` hält sie zusammen.
 

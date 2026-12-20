@@ -4,6 +4,7 @@ import 'core/mcp/lebenszyklus.dart';
 import 'core/mcp/werkzeug.dart';
 import 'elektro.dart';
 import 'features/logik/mcp/logik_werkzeuge.dart';
+import 'features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
 
 /// Das ausgelieferte Plugin: hier führt sich zusammen, was die Funktionen unter
 /// `lib/features/<name>/mcp/` mitbringen (Werkzeuge und was beim Ende von moocp
@@ -14,7 +15,11 @@ import 'features/logik/mcp/logik_werkzeuge.dart';
 /// haben.
 ({List<Werkzeug> werkzeuge, Lebenszyklus lebenszyklus}) ausgeliefertesPlugin() {
   final logik = LogikWerkzeuge();
-  return (werkzeuge: [elektroInfo, ...logik.alle], lebenszyklus: logik);
+  final plan = StromlaufplanWerkzeuge();
+  return (
+    werkzeuge: [elektroInfo, ...logik.alle, ...plan.alle],
+    lebenszyklus: MehrereLebenszyklen([logik, plan]),
+  );
 }
 
 /// Die Werkzeuge des ausgelieferten Plugins ([ausgeliefertesPlugin]).

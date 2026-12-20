@@ -347,3 +347,20 @@ String berichtText(PlanBericht b) {
   }
   return zeilen.join('\n');
 }
+
+/// Die Teillösungen in Worten für die KI (leer, wenn es keine gibt): je
+/// Teillösung Beschreibung, Punkte, Höchstpunkte und die angerechneten
+/// Anforderungen.
+String planTeilloesungenText(List<PlanTeilloesung> teilloesungen) {
+  if (teilloesungen.isEmpty) return '';
+  return [
+    'Teillösungen (Tatsachen, keine Meldungen: die Musterlösung ohne das '
+        'Hauptsymbol eines Betriebsmittels, bewertet wie eine Abgabe):',
+    for (final t in teilloesungen)
+      '- ${t.beschreibung} ${t.punkte} von ${t.hoechstpunkte} Punkten '
+          '(${t.angerechnet.isEmpty ? 'keine Anforderung angerechnet' : 'angerechnet: ${t.angerechnet.join(', ')}'}).',
+    'Bekommt eine Teillösung Punkte für Anforderungen des fehlenden '
+        'Betriebsmittels, fehlt diesen eine Voraussetzung (setzt_voraus): '
+        'Behebe das Schema und prüfe erneut.',
+  ].join('\n');
+}

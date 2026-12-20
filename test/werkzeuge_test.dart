@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/mcp/lebenszyklus.dart';
 import 'package:elektro/core/mcp/plugin_server.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
+import 'package:elektro/core/web/browser_oeffner.dart';
 import 'package:elektro/elektro.dart';
+import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
+import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
 import 'package:elektro/werkzeuge.dart';
 import 'package:mcp_dart/mcp_dart.dart';
 import 'package:test/test.dart';
@@ -50,6 +54,88 @@ void main() {
     );
   });
 
+  test(
+    'die Werkzeugliste enthält die Werkzeuge der Stromlaufplanaufgaben',
+    () async {
+      final namen = (await verbindung.werkzeuge()).map((w) => w.name);
+      expect(
+        namen,
+        containsAll([
+          'elektro_stromlaufplan_editor',
+          'elektro_stromlaufplan_editor_lesen',
+          'elektro_stromlaufplan_editor_aendern',
+          'elektro_stromlaufplan_pruefen',
+          'elektro_stromlaufplan_bewerten',
+        ]),
+      );
+    },
+  );
+
+  test(
+    'das Ende von Profil und App trifft den Editor jeder Funktion',
+    () async {
+      final logik = LogikWerkzeuge(
+        webOrdner: Directory('web'),
+        browser: _LeererBrowser(),
+      );
+      final plan = StromlaufplanWerkzeuge(
+        webOrdner: Directory('web'),
+        browser: _LeererBrowser(),
+      );
+      final lebenszyklus = MehrereLebenszyklen([logik, plan]);
+      Future<void> oeffneBeide() async {
+        for (final w in [logik.editor, plan.editor]) {
+          final a = await w.aufruf(
+            const Werkzeugaufruf(
+              argumente: {},
+              profil: 'moodle',
+              appAdresse: null,
+              appZugang: null,
+            ),
+          );
+          expect(a.fehler, isFalse, reason: a.text);
+        }
+      }
+
+      Future<List<String>> lagen() async => [
+        for (final w in [logik.editorLesen, plan.editorLesen])
+          (await w.aufruf(
+            const Werkzeugaufruf(
+              argumente: {},
+              profil: 'moodle',
+              appAdresse: null,
+              appZugang: null,
+            ),
+          )).text,
+      ];
+
+      await oeffneBeide();
+      expect(await lagen(), everyElement(contains('noch offen')));
+      await lebenszyklus.profilEndet('anderes');
+      expect(await lagen(), everyElement(contains('noch offen')));
+      await lebenszyklus.profilEndet('moodle');
+      expect(await lagen(), everyElement(contains('beendet')));
+
+      await oeffneBeide();
+      await lebenszyklus.appEndet();
+      expect(await lagen(), everyElement(contains('beendet')));
+    },
+  );
+
+  test('ein Fehler beim Schließen hindert die anderen nicht', () async {
+    final gerufen = <String>[];
+    final lebenszyklus = MehrereLebenszyklen([
+      _Protokoll('a', gerufen, wirft: true),
+      _Protokoll('b', gerufen),
+    ]);
+    await expectLater(lebenszyklus.appEndet(), throwsA(isA<StateError>()));
+    await expectLater(
+      lebenszyklus.profilEndet('x'),
+      throwsA(isA<StateError>()),
+    );
+    expect(gerufen, ['a:ende', 'b:ende', 'a:x', 'b:x']);
+  });
+
   test('elektro_logik_pruefen nimmt die Aufgabe als Objekt über MCP', () async {
     final aufgabe = jsonDecode(
       File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
@@ -83,4 +169,31 @@ void main() {
     expect(server.version, pluginVersion);
     expect(pluginVersion, matches(RegExp(r'^\d+\.\d+\.\d+$')));
   });
+}
+
+/// Ein Browser, der nichts öffnet: Die Seite meldet sich nie, der Editor bleibt
+/// mit seinem Entwurf offen.
+final class _LeererBrowser implements BrowserOeffner {
+  @override
+  Future<void> oeffne(Uri adresse) async {}
+}
+
+final class _Protokoll implements Lebenszyklus {
+  _Protokoll(this.name, this.gerufen, {this.wirft = false});
+
+  final String name;
+  final List<String> gerufen;
+  final bool wirft;
+
+  @override
+  Future<void> profilEndet(String profil) async {
+    gerufen.add('$name:$profil');
+    if (wirft) throw StateError('x');
+  }
+
+  @override
+  Future<void> appEndet() async {
+    gerufen.add('$name:ende');
+    if (wirft) throw StateError('x');
+  }
 }

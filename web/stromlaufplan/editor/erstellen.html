@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stromlaufplan-Editor – Erstellmodus</title>
+  <link rel="stylesheet" href="../../gemeinsam/editor/teile.css">
+  <link rel="stylesheet" href="plan.css">
+  <style>
+    .seite-ende { max-width: 40rem; margin: 4rem auto; padding: 1.5rem 2rem; border: 1px solid #9DB8E0; border-radius: 6px; background: #E8F1FB; color: #0D3B73; }
+    .seite-ende h1 { margin-top: 0; }
+    .seite-band { margin: 0 0 .75rem; padding: .6rem 1rem; border: 1px solid #C62828; border-radius: 4px; background: #FFE9E9; color: #8E0000; font-weight: 700; }
+  </style>
+</head>
+<body class="seite">
+  <div class="seite-breite" id="seite">
+    <header class="seite-kopf">
+      <h1>Stromlaufplan-Editor – Erstellmodus</h1>
+      <span class="seite-fehler" id="fehler" hidden></span>
+    </header>
+
+    <div class="seite-band" id="band" role="status" hidden></div>
+
+    <details class="seite-erklaerung">
+      <summary>So geht es (Vorgabe, Musterlösung, Fertigstellen)</summary>
+      <p>Hier baust du die Vorgabe und die Musterlösung einer Aufgabe selbst: Die Vorgabe ist das, womit Lernende beginnen, die Musterlösung der vollständige, richtige Plan. Die beiden Seiten wählst du oben im Editor. Bauteile ziehst du aus der Leiste auf die Fläche, Leitungen ziehst du von Anschluss zu Anschluss, ein Doppelklick auf ein Bauteil öffnet Kennzeichen und Beschriftung.</p>
+      <p>„Fertig – an die KI geben“ (Menü „Datei“, Strg+S) legt deinen Entwurf für die KI bereit. Sie holt ihn erst ab, wenn du ihr im Chat schreibst, dass du fertig bist; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI mit dir, nicht du allein.</p>
+      <p>Auf der Seite „Ausprobieren“ baust du eine beliebige Lösung und probierst sie in der Simulation aus. Was du dort baust, gehört nicht zur Aufgabe.</p>
+      <p>Der Editor bleibt offen, während du mit der KI sprichst. Sie kann lesen, was du gebaut hast, und auf deinen Wunsch etwas einbauen: Das erscheint nach etwa einer Sekunde, und Strg+Z nimmt es zurück (je Seite). Hast du gleichzeitig selbst etwas geändert, baut die KI nicht darüber, sondern liest erst neu.</p>
+    </details>
+
+    <div id="editor"></div>
+  </div>
+
+  <script src="../../gemeinsam/kern/ausdruck.js"></script>
+  <script src="../../gemeinsam/kern/auswertung.js"></script>
+  <script src="../../gemeinsam/kern/erkundung.js"></script>
+  <script src="../kern/plan-bibliothek.js"></script>
+  <script src="../kern/plan-sim.js"></script>
+  <script src="../kern/plan-pruef.js"></script>
+  <script src="hilfe.js"></script>
+  <script src="../../gemeinsam/editor/grund.js"></script>
+  <script src="../../gemeinsam/editor/dom.js"></script>
+  <script src="../../gemeinsam/editor/verlauf.js"></script>
+  <script src="../../gemeinsam/editor/seiten.js"></script>
+  <script src="../../gemeinsam/editor/debug.js"></script>
+  <script src="../../gemeinsam/editor/ablage.js"></script>
+  <script src="../../gemeinsam/editor/menue.js"></script>
+  <script src="../../gemeinsam/editor/dialog.js"></script>
+  <script src="../../gemeinsam/editor/ansicht.js"></script>
+  <script src="../../gemeinsam/editor/auswahl.js"></script>
+  <script src="../../gemeinsam/editor/leiste.js"></script>
+  <script src="leitungen.js"></script>
+  <script src="beschriftung.js"></script>
+  <script src="modell.js"></script>
+  <script src="sim-steuerung.js"></script>
+  <script src="symbole.js"></script>
+  <script src="editor.js"></script>
+  <script src="../../gemeinsam/editor/erstellseite.js"></script>
+  <script>
+    // Das Standnummer-Protokoll mit dem Plugin steht in gemeinsam/editor/erstellseite.js; hier nur, welcher Editor läuft.
+    // Die Seite braucht den Editor über beiStart; ruft ihn der Editor selbst auf, ist der zweite Aufruf folgenlos.
+    EditorTeile.erstellseite.starte({
+      behaelter: document.getElementById('editor'),
+      erstelle: function (behaelter, entwurf, optionen) {
+        const editor = PlanEditor.starte(behaelter, entwurf, optionen);
+        if (typeof optionen.beiStart === 'function') optionen.beiStart(editor);
+        return editor;
+      },
+      editorOptionen: { modus: 'erstellen', warnungBeimVerlassen: true },
+    });
+  </script>
+</body>
+</html>

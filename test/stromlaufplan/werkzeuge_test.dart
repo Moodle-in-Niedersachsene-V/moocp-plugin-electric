@@ -1,0 +1,562 @@
+// Die Werkzeuge der Stromlaufplanaufgaben über die Werkzeugschicht: Aufruf mit
+// Argumenten, Antwort als Text. Ohne moocp und ohne Browser: Eine Seite, die
+// der Test nachspielt, spricht mit dem Editor-Dienst wie die echte
+// `erstellen.html` (Entwurf holen, Stand melden, „Fertig“ senden, Änderungen
+// der KI abholen). Was die echte Seite tut, zeigt die Prüfung im Browser.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:elektro/core/mcp/werkzeug.dart';
+import 'package:elektro/core/web/browser_oeffner.dart';
+import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
+import 'package:test/test.dart';
+
+const _beispiele = 'test/stromlaufplan/beispiele';
+
+Map<String, Object?> _lies(String pfad) =>
+    (jsonDecode(File(pfad).readAsStringSync()) as Map).cast<String, Object?>();
+
+Map<String, Object?> _aufgabe(String name) =>
+    _lies('$_beispiele/$name/aufgabe.json');
+
+Map<String, Object?> _loesung(String beispiel, String name) =>
+    _lies('$_beispiele/$beispiel/loesungen/$name.json');
+
+/// Der Entwurf der Seite für eine Aufgabe: dieselbe Aufgabe mit der Kennung.
+Map<String, Object?> _entwurf(Map<String, Object?> aufgabe) => {
+  'entwurf': true,
+  ...aufgabe,
+};
+
+/// Spielt die Seite des Editors nach. Der Stand der Seite ist der Entwurf, den
+/// sie vom Plugin bekommen hat, mit den Änderungen der „Lehrkraft“.
+class _Seite implements BrowserOeffner {
+  /// Ändert den Stand, bevor die Seite „Fertig“ sendet; `null`: „Abbrechen“.
+  Map<String, Object?> Function(Map<String, Object?> stand)? aenderung = (s) =>
+      s;
+
+  /// Die Seite bleibt offen und fragt nach Änderungen der KI, statt „Fertig“
+  /// oder „Abbrechen“ zu senden.
+  bool offenLassen = false;
+
+  Map<String, Object?> stand = {};
+  Uri? adresse;
+  int nummer = 0;
+  var geoeffnet = Completer<void>();
+  var beendet = Completer<void>();
+  var _halt = false;
+  var _lauf = 0;
+  var _letzteAenderung = 0;
+
+  Uri _api(String name) => adresse!.replace(
+    pathSegments: [adresse!.pathSegments.first, 'api', name],
+  );
+
+  void halte() => _halt = true;
+
+  @override
+  Future<void> oeffne(Uri adresse) async {
+    this.adresse = adresse;
+    geoeffnet = Completer<void>();
+    beendet = Completer<void>();
+    nummer = 0;
+    _letzteAenderung = 0;
+    unawaited(_spiele(++_lauf));
+  }
+
+  Future<Object?> _sende(String name, Object? inhalt) async {
+    final client = HttpClient();
+    try {
+      final senden = await client.postUrl(_api(name));
+      senden.headers.contentType = ContentType.json;
+      senden.write(jsonEncode(inhalt));
+      final antwort = await senden.close();
+      return jsonDecode(await utf8.decodeStream(antwort));
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> meldeStand([Object? quittung]) async {
+    await _sende('stand', {
+      'nummer': nummer,
+      'stand': stand,
+      'quittung': ?quittung,
+    });
+  }
+
+  /// Die Lehrkraft ändert etwas.
+  Future<void> lehrkraftAendert(
+    void Function(Map<String, Object?> s) tu,
+  ) async {
+    tu(stand);
+    nummer++;
+    await meldeStand();
+  }
+
+  /// „Fertig“ mit [inhalt], ohne zu erwarten, dass es angenommen wird: Status
+  /// und Text der Antwort.
+  Future<(int, String)> fertigVersuchen(Object? inhalt) async {
+    final client = HttpClient();
+    try {
+      final senden = await client.postUrl(_api('fertig'));
+      senden.headers.contentType = ContentType.json;
+      senden.write(jsonEncode(inhalt));
+      final antwort = await senden.close();
+      return (antwort.statusCode, await utf8.decodeStream(antwort));
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> _spiele(int lauf) async {
+    final client = HttpClient();
+    try {
+      final holen = await (await client.getUrl(_api('entwurf'))).close();
+      final entwurf = jsonDecode(await utf8.decodeStream(holen));
+      stand = entwurf is Map
+          ? entwurf.cast<String, Object?>()
+          : {'entwurf': true};
+      await meldeStand();
+      if (!geoeffnet.isCompleted) geoeffnet.complete();
+      if (offenLassen) {
+        unawaited(_frageNachAenderungen(client, lauf));
+        return;
+      }
+      final tu = aenderung;
+      if (tu == null) {
+        await _sende('abbrechen', null);
+      } else {
+        await _sende('fertig', tu(stand));
+      }
+      if (!beendet.isCompleted) beendet.complete();
+    } finally {
+      if (!offenLassen) client.close(force: true);
+    }
+  }
+
+  Future<void> _frageNachAenderungen(HttpClient client, int lauf) async {
+    while (!_halt && lauf == _lauf && !beendet.isCompleted) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (_halt || lauf != _lauf) break;
+      try {
+        final antwort = await (await client.getUrl(_api('status'))).close();
+        final status = jsonDecode(await utf8.decodeStream(antwort)) as Map;
+        final a = status['aenderung'];
+        if (a is Map && (a['id'] as int) != _letzteAenderung) {
+          _letzteAenderung = a['id'] as int;
+          if (a['basis'] != nummer) {
+            await meldeStand({'id': a['id'], 'ergebnis': 'veraltet'});
+            continue;
+          }
+          final neu = (a['entwurf'] as Map).cast<String, Object?>();
+          if (jsonEncode(neu) != jsonEncode(stand)) nummer++;
+          stand = neu;
+          await meldeStand({'id': a['id'], 'ergebnis': 'uebernommen'});
+        }
+      } on SocketException {
+        break;
+      }
+    }
+    client.close(force: true);
+  }
+}
+
+void main() {
+  late _Seite seite;
+  late StromlaufplanWerkzeuge werkzeuge;
+
+  setUp(() {
+    seite = _Seite();
+    werkzeuge = StromlaufplanWerkzeuge(
+      webOrdner: Directory('web'),
+      browser: seite,
+    );
+  });
+
+  tearDown(() async {
+    seite.halte();
+    await werkzeuge.appEndet();
+  });
+
+  Future<Antwort> rufe(
+    Werkzeug w, [
+    Map<String, Object?> argumente = const {},
+  ]) => w.aufruf(
+    Werkzeugaufruf(
+      argumente: argumente,
+      profil: 'moodle',
+      appAdresse: null,
+      appZugang: null,
+    ),
+  );
+
+  /// Öffnet den Editor mit [quelle] und wartet, bis die Seite sich gemeldet hat.
+  Future<void> oeffne(Map<String, Object?>? quelle) async {
+    final a = await rufe(werkzeuge.editor, {'aufgabe': ?quelle});
+    expect(a.fehler, isFalse, reason: a.text);
+    await seite.geoeffnet.future;
+  }
+
+  test('die Werkzeuge heißen elektro_stromlaufplan_… und beschreiben sich', () {
+    expect(werkzeuge.alle.map((w) => w.name), [
+      'elektro_stromlaufplan_editor',
+      'elektro_stromlaufplan_editor_lesen',
+      'elektro_stromlaufplan_editor_aendern',
+      'elektro_stromlaufplan_pruefen',
+      'elektro_stromlaufplan_bewerten',
+    ]);
+    for (final w in werkzeuge.alle) {
+      expect(w.beschreibung.length, greaterThan(200), reason: w.name);
+      expect(
+        w.wirkung == Wirkung.lesend,
+        const {
+          'elektro_stromlaufplan_editor_lesen',
+          'elektro_stromlaufplan_pruefen',
+          'elektro_stromlaufplan_bewerten',
+        }.contains(w.name),
+        reason: w.name,
+      );
+    }
+  });
+
+  group('Editor öffnen, lesen, ändern', () {
+    test('ohne Editor sagen Lesen und Ändern, was zu tun ist', () async {
+      final lesen = await rufe(werkzeuge.editorLesen);
+      expect(lesen.fehler, isTrue);
+      expect(lesen.text, contains('elektro_stromlaufplan_editor'));
+      final aendern = await rufe(werkzeuge.editorAendern, {
+        'entwurf': <String, Object?>{},
+        'standnummer': 0,
+      });
+      expect(aendern.fehler, isTrue);
+      expect(aendern.text, contains('kein Editor'));
+    });
+
+    test('der Entwurf kommt unverändert in die Seite, Standnummer 0', () async {
+      seite.offenLassen = true;
+      final entwurf = {'titel': 'Entwurf der KI', 'betriebsmittel': []};
+      final a = await rufe(werkzeuge.editor, {'entwurf': entwurf});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Standnummer 0'));
+      await seite.geoeffnet.future;
+      expect(seite.stand, entwurf);
+    });
+
+    test('ohne Angabe öffnet ein leerer Editor', () async {
+      seite.offenLassen = true;
+      await oeffne(null);
+      expect(seite.stand, {'entwurf': true});
+    });
+
+    test('aufgabe und entwurf zusammen, und eine unlesbare Aufgabe', () async {
+      final beide = await rufe(werkzeuge.editor, {
+        'aufgabe': _aufgabe('selbsthaltung'),
+        'entwurf': <String, Object?>{},
+      });
+      expect(beide.fehler, isTrue);
+      expect(beide.text, contains('höchstens eines'));
+
+      final unlesbar = await rufe(werkzeuge.editor, {
+        'aufgabe': <String, Object?>{'titel': 'ohne Betriebsmittel'},
+      });
+      expect(unlesbar.fehler, isTrue);
+      expect(unlesbar.text, contains('nicht brauchbar'));
+      expect(seite.adresse, isNull, reason: 'es wurde nichts geöffnet');
+    });
+
+    test('offener Editor: Stand und Standnummer', () async {
+      seite.offenLassen = true;
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite.lehrkraftAendert((s) => s['titel'] = 'Neuer Titel');
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.fehler, isFalse);
+      expect(a.text, contains('noch offen'));
+      expect(a.text, contains('Standnummer: 1'));
+      expect(a.text, contains('Neuer Titel'));
+    });
+
+    test('„Fertig“: die Aufgabe als JSON ohne die Kennung entwurf', () async {
+      seite.aenderung = (s) => {...s, 'titel': 'Fertige Aufgabe'};
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite.beendet.future;
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.fehler, isFalse, reason: a.text);
+      const marke = 'Stromlaufplanaufgabe (JSON):\n';
+      final json = jsonDecode(
+        a.text.substring(a.text.indexOf(marke) + marke.length),
+      ) as Map<String, Object?>;
+      expect(json['titel'], 'Fertige Aufgabe');
+      expect(json, isNot(contains('entwurf')));
+      expect(json['musterloesung'], _aufgabe('selbsthaltung')['musterloesung']);
+      expect(a.text, contains('elektro_stromlaufplan_pruefen'));
+      expect(a.text, isNot(contains('keine Anforderungen')));
+    });
+
+    test('eine fertige Aufgabe ohne Anforderungen sagt es', () async {
+      seite.aenderung = (s) => {...s, 'anforderungen': <Object?>[]};
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite.beendet.future;
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.text, contains('noch keine Anforderungen'));
+    });
+
+    test('„Fertig“ mit unlesbarem Stand lehnt der Server ab', () async {
+      seite.offenLassen = true;
+      await oeffne(null);
+      final (status, text) = await seite.fertigVersuchen({
+        'entwurf': true,
+        'betriebsmittel': 5,
+      });
+      expect(status, 400);
+      expect(text, contains('nicht brauchbar'));
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.text, contains('noch offen'));
+    });
+
+    test('„Abbrechen“ steht in der Antwort', () async {
+      seite.aenderung = null;
+      await oeffne(null);
+      await seite.beendet.future;
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.fehler, isFalse);
+      expect(a.text, contains('Abbrechen'));
+      expect(a.text, contains('unverändert'));
+    });
+
+    test('Ändern mit der Standnummer: übernommen, dann veraltet', () async {
+      seite.offenLassen = true;
+      await oeffne(_aufgabe('selbsthaltung'));
+      final neu = {
+        ..._entwurf(_aufgabe('selbsthaltung')),
+        'titel': 'Von der KI',
+      };
+      final a = await rufe(werkzeuge.editorAendern, {
+        'entwurf': neu,
+        'standnummer': 0,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Neue Standnummer: 1'));
+      expect(seite.stand['titel'], 'Von der KI');
+
+      // Die Lehrkraft ändert, die KI kennt die Nummer noch nicht.
+      await seite.lehrkraftAendert(
+        (s) => s['aufgabentext'] = 'Von der Lehrkraft',
+      );
+      final veraltet = await rufe(werkzeuge.editorAendern, {
+        'entwurf': neu,
+        'standnummer': 1,
+      });
+      expect(veraltet.fehler, isTrue);
+      expect(veraltet.text, contains('Abgewiesen'));
+      expect(veraltet.text, contains('jetzt 2'));
+      expect(seite.stand['aufgabentext'], 'Von der Lehrkraft');
+    });
+
+    test('Ändern ohne standnummer oder ohne entwurf', () async {
+      final ohneNummer = await rufe(werkzeuge.editorAendern, {
+        'entwurf': <String, Object?>{},
+      });
+      expect(ohneNummer.fehler, isTrue);
+      expect(ohneNummer.text, contains('standnummer'));
+      final ohneEntwurf = await rufe(werkzeuge.editorAendern, {
+        'standnummer': 0,
+      });
+      expect(ohneEntwurf.fehler, isTrue);
+      expect(ohneEntwurf.text, contains('entwurf'));
+    });
+
+    test('nach „Fertig“ weist Ändern ab und nennt den Weg', () async {
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite.beendet.future;
+      final a = await rufe(werkzeuge.editorAendern, {
+        'entwurf': <String, Object?>{},
+        'standnummer': 0,
+      });
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('elektro_stromlaufplan_editor_lesen'));
+    });
+
+    test('das Ende des Profils schließt den Editor ohne Stand', () async {
+      seite.offenLassen = true;
+      await oeffne(null);
+      await werkzeuge.profilEndet('moodle');
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.fehler, isFalse);
+      expect(a.text, contains('beendet'));
+    });
+
+    test('ein anderes Profil lässt den Editor offen', () async {
+      seite.offenLassen = true;
+      await oeffne(null);
+      await werkzeuge.profilEndet('anderes');
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.text, contains('noch offen'));
+    });
+  });
+
+  group('elektro_stromlaufplan_pruefen', () {
+    for (final name in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+      test('das Beispiel $name ist in Ordnung', () async {
+        final a = await rufe(werkzeuge.pruefen, {'aufgabe': _aufgabe(name)});
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text.split('\n').first, contains('in Ordnung'));
+        expect(a.text, contains('Teillösungen'));
+      });
+    }
+
+    test(
+      'eine Aufgabe ohne Musterlösung und ohne Schalter hat Meldungen',
+      () async {
+        final json = _aufgabe('selbsthaltung')
+          ..remove('musterloesung')
+          ..['anzeige'] = <String, Object?>{};
+        final a = await rufe(werkzeuge.pruefen, {'aufgabe': json});
+        expect(a.fehler, isFalse);
+        expect(a.text, contains('Die Prüfung meldet'));
+        expect(a.text, contains('Keine Musterlösung'));
+        expect(a.text, contains('anzeige.feedback fehlt'));
+        expect(a.text, contains('prüfe erneut'));
+      },
+    );
+
+    test(
+      'ohne Anforderung der Kategorie Sicherheit nennt es die Tatsache',
+      () async {
+        final json = _aufgabe('selbsthaltung');
+        for (final z in (json['anforderungen'] as List).cast<Map>()) {
+          if (z['kategorie'] == 'sicherheit') z['kategorie'] = 'funktion';
+        }
+        final a = await rufe(werkzeuge.pruefen, {'aufgabe': json});
+        expect(
+          a.text,
+          contains('Keine Anforderung der Kategorie „Sicherheit“'),
+        );
+      },
+    );
+
+    test('eine Aufgabe mit zu vielen Betätigungen wird abgewiesen', () async {
+      // Jeder Taster verdoppelt die Zustände; die Aufgabe nimmt höchstens zehn.
+      // Der Satz „zu groß zum Prüfen“ (Haltekreise) hat seinen Test in
+      // plan_bewertung_test.dart: Er braucht einen Kern, der eine Aufgabe mit
+      // wenigen Quellen und sehr vielen Zuständen liefert.
+      final json = _aufgabe('selbsthaltung');
+      final muster = (json['musterloesung'] as Map).cast<String, Object?>();
+      final bauteile = (muster['bauteile'] as List).cast<Map>();
+      final vorlage = bauteile.firstWhere((b) => b['bmk'] == 'S1');
+      final betriebsmittel = (json['betriebsmittel'] as List).cast<Map>();
+      for (var i = 0; i < 12; i++) {
+        betriebsmittel.add({
+          'kennzeichen': 'S${10 + i}',
+          'art': 'taster',
+          'text': 'zusätzlich',
+        });
+        bauteile.add({
+          ...vorlage,
+          'id': 'z$i',
+          'bmk': 'S${10 + i}',
+          'x': 3000 + 100 * i,
+        });
+      }
+      final a = await rufe(werkzeuge.pruefen, {'aufgabe': json});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Mehr als 10 Betätigungen'));
+    });
+
+    test('ohne aufgabe: die fertige Aufgabe aus dem Editor', () async {
+      await oeffne(_aufgabe('wendeschuetz'));
+      await seite.beendet.future;
+      final a = await rufe(werkzeuge.pruefen);
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('in Ordnung'));
+    });
+
+    test('ohne aufgabe und ohne fertigen Stand sagt es, was fehlt', () async {
+      final keiner = await rufe(werkzeuge.pruefen);
+      expect(keiner.fehler, isTrue);
+      expect(keiner.text, contains('es gibt keine'));
+      seite.offenLassen = true;
+      await oeffne(_aufgabe('selbsthaltung'));
+      final offen = await rufe(werkzeuge.pruefen);
+      expect(offen.fehler, isTrue);
+      expect(offen.text, contains('noch nicht gedrückt'));
+    });
+
+    test('eine unlesbare Aufgabe ist ein Fehler mit Stelle', () async {
+      final a = await rufe(werkzeuge.pruefen, {
+        'aufgabe': <String, Object?>{'titel': 'x'},
+      });
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('nicht brauchbar'));
+    });
+  });
+
+  group('elektro_stromlaufplan_bewerten', () {
+    Future<Antwort> bewerte(String beispiel, String loesung) => rufe(
+      werkzeuge.bewerten,
+      {'aufgabe': _aufgabe(beispiel), 'schaltung': _loesung(beispiel, loesung)},
+    );
+
+    test('die Musterlösung bekommt alle Punkte', () async {
+      final a = await bewerte('selbsthaltung', 'muster');
+      expect(a.fehler, isFalse, reason: a.text);
+      final kopf = a.text.split('\n').first;
+      final treffer = RegExp(r'^(\d+) von (\d+) Punkten').firstMatch(kopf)!;
+      expect(treffer.group(1), treffer.group(2));
+      expect(a.text, isNot(contains('✗')));
+    });
+
+    test(
+      'eine Lösung ohne Selbsthaltung: verletzt, mit Gegenbeispiel',
+      () async {
+        final a = await bewerte('selbsthaltung', 'ohne-selbsthaltung');
+        expect(a.fehler, isFalse);
+        expect(a.text, contains('✗'));
+        expect(a.text, contains('0. '));
+        expect(a.text, contains('1. '));
+      },
+    );
+
+    test('Formverstöße nennen die Stelle', () async {
+      final a = await bewerte('selbsthaltung', 'beschriftung-falsch');
+      expect(a.fehler, isFalse);
+      expect(a.text, contains('✗'));
+      expect(a.text, contains('        - '));
+    });
+
+    test('ein Plan mit unbekanntem Bauteil wird mit Grund gemeldet', () async {
+      final plan = _loesung('selbsthaltung', 'muster');
+      (plan['bauteile'] as List).add({
+        'id': 'BX',
+        'typ': 'gibt_es_nicht',
+        'x': 0,
+        'y': 0,
+      });
+      final a = await rufe(werkzeuge.bewerten, {
+        'aufgabe': _aufgabe('selbsthaltung'),
+        'schaltung': plan,
+      });
+      expect(a.fehler, isFalse);
+      expect(a.text, startsWith('Plan ungültig:'));
+      expect(a.text, contains('gibt_es_nicht'));
+    });
+
+    test('ohne aufgabe: die fertige Aufgabe aus dem Editor', () async {
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite.beendet.future;
+      final a = await rufe(werkzeuge.bewerten, {
+        'schaltung': _loesung('selbsthaltung', 'ohne-sicherung'),
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Punkten'));
+    });
+
+    test('ohne schaltung ist es ein Fehler', () async {
+      final a = await rufe(werkzeuge.bewerten, {
+        'aufgabe': _aufgabe('selbsthaltung'),
+      });
+      expect(a.fehler, isTrue);
+    });
+  });
+}

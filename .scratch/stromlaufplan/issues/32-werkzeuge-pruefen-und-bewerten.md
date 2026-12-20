@@ -1,6 +1,6 @@
 # 32 Werkzeuge pruefen und bewerten
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 30, 31
 

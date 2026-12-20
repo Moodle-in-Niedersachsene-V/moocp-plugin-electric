@@ -26,10 +26,12 @@ lib/features/logik/           Funktion „Logikaufgaben“
   mcp/                        Werkzeuge elektro_logik_… (`logik_werkzeuge.dart`)
 lib/features/stromlaufplan/   Funktion „Stromlaufplanaufgaben“
   domain/                     Stromlaufplanaufgabe (mit Betriebsmittel, PlanAnforderung, Beschriftung, PlanAnzeige, PlanGegenprobe), Stromlaufplan (der Plan als JSON, unbekannte Felder bleiben), PlanBericht und PlanFormregeln; PlanBewertung (Aufgabenprüfung `pruefeAufgabe` mit Tatsachen und Teillösungen: je Suche höchstens `hoechstZustaendeDerPruefung` Zustände, danach gilt die Aufgabe als zu groß; `berichtText`); Schnittstelle StromlaufplanPruefkern (rein Dart, ohne Dateien)
-  data/                       JsStromlaufplanPruefkern (lädt `web/gemeinsam/kern/` und `web/stromlaufplan/kern/` in eine JsEngine; Quellen in `plan_quellen.dart`, JS-Klebstoff `ElektroPlanKern` in `plan_klebstoff.dart`)
+  data/                       JsStromlaufplanPruefkern (lädt `web/gemeinsam/kern/` und `web/stromlaufplan/kern/` in eine JsEngine; Quellen in `plan_quellen.dart`, JS-Klebstoff `ElektroPlanKern` in `plan_klebstoff.dart`); PlanEditor (öffnet den Erstellmodus über einen eigenen EditorDienst, `plan_editor.dart`)
+  mcp/                        Werkzeuge elektro_stromlaufplan_… (`stromlaufplan_werkzeuge.dart`)
 web/logik/                    JS und CSS für Browser und Prüfkern (neben dem Programm ausgeliefert)
   kern/                       logo-sim.js, logo-pruef.js (Bewertung, Suche nach dem Einzelfehler, Auswertung), logo-teil.js (Teillösungen der Schema-Prüfung; nur für das Plugin), logo-kern.mac (Maxima-Kern, nicht im Bewertungsweg der STACK-Frage), logo-abnahme.mac (Abnahme in der STACK-Frage)
   editor/                     editor.js, editor.css, hilfe.js, erstellen.html (Erstellmodus)
+web/stromlaufplan/           kern/ (Prüfkern des Plans) und editor/ (editor.js, plan.css, hilfe.js mit den Hilfetexten der Lehrkraft, erstellen.html als Erstellmodus)
 web/gemeinsam/kern/          gemeinsame Kerne der Aufgabenarten: ausdruck.js (global `ElektroAusdruck`: Sprache der Anforderungen, Zerlegen, Parsen, Auswerten; `logo-sim.js` führt `parse` und `werte` unter `LogoSim` weiter und wird erst nach ihr geladen), auswertung.js (global `ElektroAuswertung`: Hash `kennzeichen`, `bereinigeText`, Format `punkte;z;text`, Hülle der Voraussetzungen und Anrechnung; `logo-pruef.js` führt `kennzeichen` und `bereinigeText` unter `LogoPruef` weiter und wird erst nach ihr geladen), erkundung.js (allgemeine Zustandssuche)
 web/gemeinsam/editor/        gemeinsame Teile der Editoren (global `EditorTeile`), vor `editor.js` geladen: grund.js (Grundhilfen, Kennungszähler), dom.js, verlauf.js, seiten.js, debug.js, ablage.js (Stand als Text und Seite, Herunterladen, Zwischenablage), menue.js, dialog.js, ansicht.js (Zoom), auswahl.js, leiste.js (Werkzeugleiste, Statuszeile) und teile.css (die gemeinsamen Stile, vor `editor.css`); die Listen stehen einmal in `lib/core/web/gemeinsame_quellen.dart`
 skills/elektro-logikaufgabe/  Skill: Beratung, Entscheidungen der Lehrkraft und Ablauf (SKILL.md); references/ mit Format, Anforderungen, Einsatzorten
@@ -265,6 +267,23 @@ Die Werkzeugleiste ist eine Zeile: links das Menü „Datei ▾“, dann feste G
 - **Einführung im Erstellmodus:** Öffnet die KI den Editor (`erstellen.html`, Option `einfuehrung`), steht zuerst ein Fenster mit drei Sätzen: zwischen „Ausgangsstellung“ und „Musterlösung“ umschalten; erst die Musterlösung bauen, sie als Ausgangsstellung übernehmen und dort kürzen, was die Schüler bauen sollen; mit den Häkchen festlegen, was die Schüler sehen. Es ist ein Fenster und keine Meldung im Kopf, weil es vor dem ersten Klick gelesen werden soll; „Verstanden“, × oder Esc schließen es. Neu und Öffnen zeigen es nicht noch einmal.
 - **Zwischenablage:** Kopieren versucht `navigator.clipboard.writeText`, dann `execCommand('copy')` über ein verstecktes markiertes Feld und erst zuletzt ein Fenster mit markiertem Text für Strg+C. Laden öffnet immer ein Fenster mit einem Feld für Strg+V und lädt sofort nach dem Einfügen: `navigator.clipboard.readText` ist im Moodle-Rahmen in Chrome und Edge gesperrt und zeigt in Firefox ein zusätzliches Menü „Einfügen“, ein Weg für alle Browser ist für Schüler einfacher. Beim Kopieren ist der Rückweg über `execCommand` im Rahmen von Chrome und Edge der Normalfall und zeigt keine Fehlermeldung. Der Text ist derselbe Stand wie in der heruntergeladenen Datei; Laden lässt sich mit Strg+Z zurücknehmen.
 - **Tastatur:** Das Menü öffnet mit Enter, Leertaste oder Pfeil runter, Pfeiltasten wählen, Esc schließt und gibt den Fokus an den Menüknopf zurück (ARIA `menu`/`menuitem`). Strg+O und Strg+S gelten nur, solange der Fokus im Editor ist.
+
+### Werkzeuge der Stromlaufplanaufgaben
+
+`StromlaufplanWerkzeuge` (`lib/features/stromlaufplan/mcp/`) hat dieselbe Form wie `LogikWerkzeuge` und dasselbe Standnummer-Protokoll (Abschnitt „KI ändert den offenen Editor“); die Aufgabe geht als JSON-Objekt in `aufgabe` hinein und als JSON-Text heraus. Jede Funktion besitzt ihren eigenen `EditorDienst` (und so ihren eigenen offenen Editor): Ein gemeinsamer Dienst müsste jede Sitzung mit ihrer Seite kennzeichnen, damit `LogikEditor.lies` nie den Stand eines Plans liest, und das fasste den Code der Logikaufgabe an. Folge: Je Funktion kann ein Editor offen sein. `lib/werkzeuge.dart` führt beide Werkzeuglisten zusammen, und `MehrereLebenszyklen` gibt das Ende von moocp oder eines Profils an beide Funktionen weiter.
+
+Der Plan-Editor hält alle Felder, die er nicht bearbeitet (Anforderungen, Gegenproben, unbekannte Felder), und exportiert sie mit; `PlanEditor` entfernt aus dem Stand nur die Kennung `entwurf` und lehnt ein „Fertig“ ab, aus dem sich keine Stromlaufplanaufgabe lesen lässt.
+
+| Werkzeug | Wirkung | Parameter | Antwort |
+|---|---|---|---|
+| `elektro_stromlaufplan_editor` | schreibend | `aufgabe` oder `entwurf` (beide optional, höchstens einer) | Öffnet den Editor und kehrt sofort zurück (Standnummer 0). Eine unlesbare `aufgabe` wird abgewiesen, bevor etwas aufgeht. |
+| `elektro_stromlaufplan_editor_lesen` | lesend | – | Offen: Entwurf (JSON) und Standnummer, mit dem Hinweis, die Lehrkraft um „Fertig“ zu bitten. „Fertig“: die Aufgabe als JSON, mit dem Hinweis auf fehlende Anforderungen. „Abbrechen“ und „vom Plugin beendet“: der Satz dazu. |
+| `elektro_stromlaufplan_editor_aendern` | schreibend | `entwurf`, `standnummer` | Wie bei der Logikaufgabe: neue Standnummer, oder abgewiesen (veraltet, Seite antwortet nicht, schon beendet, kein Editor). |
+| `elektro_stromlaufplan_pruefen` | lesend | `aufgabe` (optional) | „in Ordnung“ mit Höchstpunktzahl oder die Meldungen von `PlanBewertung.pruefeAufgabe`, danach die Tatsachen (`tatsachen`, Teillösungen als `planTeilloesungenText`). Ohne `aufgabe` die fertige Aufgabe aus dem Editor. |
+| `elektro_stromlaufplan_bewerten` | lesend | `aufgabe` (optional), `schaltung` | `berichtText`: Punkte, je Anforderung erfüllt oder nicht, Gegenbeispiel, Formverstöße, fehlende Betriebsmittel; ein Plan, der nicht zur Aufgabe passt, als „Plan ungültig“ mit dem Grund. Ohne `aufgabe` die fertige Aufgabe aus dem Editor. |
+
+Anders als bei der Logikaufgabe gibt es noch keine Einsatzorte (`datei`, `_frage`, `_element`, `_lesen`) und keinen Parameter `abgabe`: Der Prüfkern des Plans bewertet fehlende und zusätzliche Bauteile ohnehin ohne Sonderfall.
+
 
 ### Simulationsmodus des Stromlaufplan-Editors
 
