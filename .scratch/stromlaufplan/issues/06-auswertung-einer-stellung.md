@@ -1,6 +1,6 @@
 # 06 Auswertung einer Stellung
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Blocked by: 05
 

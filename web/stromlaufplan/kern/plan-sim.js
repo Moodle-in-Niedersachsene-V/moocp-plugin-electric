@@ -1,6 +1,6 @@
 /*
  * Simulation des Stromlaufplans: liest eine Schaltung, bildet Netze, wertet Stellungen aus und schwingt ein.
- * Dieser Stand kann lesen, Netze bilden und den Plan in eine Anlage übersetzen.
+ * Dieser Stand kann lesen, Netze bilden, den Plan in eine Anlage übersetzen und eine Stellung auswerten.
  *
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanSim; dort muss
  * kern/plan-bibliothek.js vorher geladen sein). Rein und deterministisch: keine Uhr, kein Zufall, kein DOM.
@@ -19,6 +19,9 @@
  *   uebersetze(aufgabe, schaltung, fremde) → anlage
  *       Betriebsmittel (Symbole mit gleichem Kennzeichen), Abgleich mit der Aufgabe und Netze je Anschluss; die
  *       Form der Anlage steht an der Funktion.
+ *   auswerten(anlage, stellung) → ergebnis
+ *       Wertet eine Stellung aus: erregte Spulen, Leuchten, Motoren, Kurzschluss, auslösende Schutzorgane,
+ *       Diagnosen und Potentiale je Netz. Die Form von Stellung und Ergebnis steht an der Funktion.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik(require('./plan-bibliothek.js'));
@@ -701,5 +704,321 @@
     return anlage;
   }
 
-  return { lies, netze, uebersetze };
+  // ------------------------------------------------------------------
+  // Auswertung einer Stellung
+  // ------------------------------------------------------------------
+  const PHASEN = ['L1', 'L2', 'L3'];
+
+  /** Die einzige Phase, wenn die Potentialmenge genau ein Außenleiter ist, sonst null. */
+  function einePhase(potentiale) {
+    return potentiale.length === 1 && PHASEN.indexOf(potentiale[0]) >= 0 ? potentiale[0] : null;
+  }
+
+  function nurN(potentiale) {
+    return potentiale.length === 1 && potentiale[0] === 'N';
+  }
+
+  /** Zwei verschiedene Potentiale in einem Knoten sind ein Kurzschluss, außer dem Paar N und PE. */
+  function istKurzschluss(potentiale) {
+    if (potentiale.length < 2) return false;
+    return !(potentiale.length === 2 && potentiale.indexOf('N') >= 0 && potentiale.indexOf('PE') >= 0);
+  }
+
+  /** Ob zwischen den Potentialen zweier Enden ein Strom fließen kann: zwei verschiedene, aber nicht N und PE. */
+  function treibtKurzschluss(pa, pb) {
+    for (let i = 0; i < pa.length; i++) {
+      for (let j = 0; j < pb.length; j++) {
+        if (pa[i] === pb[j]) continue;
+        const nUndPe = (pa[i] === 'N' && pb[j] === 'PE') || (pa[i] === 'PE' && pb[j] === 'N');
+        if (nUndPe) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Drehrichtung aus den Phasen an U1, V1, W1: L1-L2-L3 und seine zyklischen Drehungen laufen rechts. */
+  function richtungVon(u, v, w) {
+    const i = PHASEN.indexOf(u);
+    return PHASEN[(i + 1) % 3] === v && PHASEN[(i + 2) % 3] === w ? 'rechts' : 'links';
+  }
+
+  function alleVerschieden(liste) {
+    return liste.every((x, i) => x !== null && liste.indexOf(x) === i);
+  }
+
+  /**
+   * Union-Find über die Netze: Knoten sind die Netze, verbunden durch die Kanten {a, b} (Netznummern) ohne `ausser`
+   * und `extra`. Liefert zu jedem Netz seinen Knoten (`wurzel`) und die Potentiale der Schienen im Knoten.
+   */
+  function bildeKnoten(anzahl, leiter, kanten, ausser, extra) {
+    const eltern = [];
+    for (let i = 0; i < anzahl; i++) eltern.push(i);
+    const finde = (k) => {
+      let c = k;
+      while (eltern[c] !== c) {
+        const vater = eltern[c];
+        eltern[c] = eltern[vater];
+        c = eltern[c];
+      }
+      return c;
+    };
+    const vereine = (a, b) => {
+      const x = finde(a);
+      const y = finde(b);
+      if (x === y) return;
+      if (x < y) eltern[y] = x;
+      else eltern[x] = y;
+    };
+    kanten.forEach((k) => {
+      if (k !== ausser) vereine(k.a, k.b);
+    });
+    (extra || []).forEach((k) => vereine(k.a, k.b));
+    const proWurzel = [];
+    for (let i = 0; i < anzahl; i++) proWurzel.push([]);
+    for (let n = 0; n < anzahl; n++) {
+      const liste = proWurzel[finde(n)];
+      (leiter[n] || []).forEach((l) => {
+        if (liste.indexOf(l) < 0) liste.push(l);
+      });
+    }
+    proWurzel.forEach((liste) => liste.sort(vergleiche));
+    return {
+      wurzel: (n) => (n === undefined ? -1 : finde(n)),
+      potentiale: (n) => (n === undefined ? [] : proWurzel[finde(n)]),
+    };
+  }
+
+  function polSchluessel(e, k) {
+    return e.anschluesse.some((a) => a.key === 'o') ? ['o', 'u'] : ['o' + k, 'u' + k];
+  }
+
+  function kennungVon(b) {
+    return b.bmk !== '' ? b.bmk : b.id;
+  }
+
+  /**
+   * Verbraucher, die ein nicht erregter Verbraucher c in Reihe vor sich hat: Von den Anschlüssen von c ohne Potential
+   * aus wird über Verbraucher weitergegangen, solange der Knoten dahinter kein Potential hat.
+   */
+  function reihenPartner(c, verbraucher, ohneVerbraucher) {
+    const besucht = new Set([c.id]);
+    const knotenBesucht = new Set();
+    const namen = [];
+    const warteschlange = [];
+    ['o', 'u'].forEach((key) => {
+      const n = c.netze[key];
+      if (n !== undefined && ohneVerbraucher.potentiale(n).length === 0) warteschlange.push(ohneVerbraucher.wurzel(n));
+    });
+    while (warteschlange.length > 0) {
+      const wurzel = warteschlange.shift();
+      if (knotenBesucht.has(wurzel)) continue;
+      knotenBesucht.add(wurzel);
+      verbraucher.forEach((d) => {
+        if (besucht.has(d.id)) return;
+        const keys = ['o', 'u'];
+        const hier = keys.filter((k) => d.netze[k] !== undefined && ohneVerbraucher.wurzel(d.netze[k]) === wurzel);
+        if (hier.length === 0) return;
+        besucht.add(d.id);
+        namen.push(kennungVon(d));
+        keys.forEach((k) => {
+          const n = d.netze[k];
+          if (n !== undefined && ohneVerbraucher.potentiale(n).length === 0) warteschlange.push(ohneVerbraucher.wurzel(n));
+        });
+      });
+    }
+    return namen.filter((x, i) => namen.indexOf(x) === i).sort(vergleiche);
+  }
+
+  /**
+   * Wertet eine Stellung aus (Architektur 3.3): rein, ohne Gedächtnis; das Zwischenspeichern nach Stellung gehört zum
+   * Aufrufer.
+   *
+   * stellung = { bet, ausg, an }   je ein Feld aus 0 und 1, so lang wie die Liste gleichen Namens in der Anlage:
+   *                 bet: Hand- und Sensorbetätigung betätigt, ausg: Schutzorgan ausgelöst, an: Spule angezogen.
+   *                 Ein fehlendes Feld oder Element gilt als 0 (Ruhelage).
+   *
+   * Ein Kontakt folgt dem „betätigt“ seines Betriebsmittels: Schließer geschlossen bei 1, Öffner bei 0. Ein Kontakt
+   * ohne Betriebsmittel oder zu einem abwesenden bleibt in Ruhelage. Die Pole von Sicherung, Leitungsschutz- und
+   * Motorschutzschalter leiten, solange sie nicht ausgelöst sind; die des Motorschutzrelais leiten immer. Ein
+   * Schutzorgan ohne Kennzeichen oder ein abwesendes kann nicht auslösen und leitet immer.
+   *
+   * Ergebnis = {
+   *   erregt        je Eintrag von `an` der Anlage 0/1: Die Spule liegt zwischen einem Außenleiter und N
+   *   leuchtet      je Betriebsmittel der Anlage 0/1 (0 bei allem, was keine Leuchte ist)
+   *   motor         je Betriebsmittel der Anlage null oder { laeuft: true/false, richtung: 'rechts' | 'links' | null,
+   *                 schaltung: 'stern' | 'dreieck' | null }; schaltung nur beim Motor mit sechs Klemmen
+   *   kurzschluss   true, wenn irgendwo zwei verschiedene Potentiale (außer N und PE) in einem Knoten liegen
+   *   loestAus      Indizes in `ausg` der Schutzorgane, die jetzt auslösen, aufsteigend
+   *   ungeschuetzt  true bei Kurzschluss, wenn kein Schutzorgan auslöst
+   *   diagnosen     [{ kennzeichen, text }] zu nicht erregten Verbrauchern (Spule, Leuchte), die nach ihrem Anschluss
+   *                 eigentlich Spannung haben könnten; nur zur Anzeige und für den Bericht, ohne Wirkung. Das
+   *                 Kennzeichen ist bei einem Verbraucher ohne Kennzeichen seine id. Sortiert.
+   *   potentiale    je Netz die Leiter (L1, L2, L3, N, PE, sortiert), die im Knoten des Netzes liegen
+   * }
+   *
+   * Hat ein Betriebsmittel mehrere Hauptsymbole (nur bei Hand- und Sensorbetätigung erlaubt), gilt für Spule,
+   * Leuchte und Motor das erste nach id; die übrigen werden nicht ausgewertet.
+   */
+  function auswerten(anlage, stellung) {
+    const st = stellung || {};
+    const anzahl = anlage.netze.anzahl;
+    const leiter = anlage.netze.leiter;
+
+    const betaetigt = (bmIndex) => {
+      const bm = bmIndex >= 0 ? anlage.betriebsmittel[bmIndex] : null;
+      if (!bm || bm.abwesend || bm.liste === null) return 0;
+      const feld = st[bm.liste];
+      return feld && feld[bm.platz] ? 1 : 0;
+    };
+
+    const kanten = [];
+    const verbraucher = [];
+    const motoren = [];
+    anlage.bauteile.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (!e) return;
+      if (e.rolle === 'kontakt' || e.rolle === 'schutz') {
+        const wert = betaetigt(b.bm);
+        for (let k = 1; k <= e.pole; k++) {
+          const keys = polSchluessel(e, k);
+          const oben = keys[0];
+          const unten = keys[1];
+          const a = b.netze[oben];
+          const z = b.netze[unten];
+          if (a === undefined || z === undefined || a === z) continue;
+          let leitet;
+          if (e.rolle === 'kontakt') leitet = e.ruhe === 's' ? wert === 1 : wert === 0;
+          else leitet = e.antrieb === 'motorschutzrelais' || wert === 0;
+          if (leitet) kanten.push({ a: a, b: z, schutz: e.rolle === 'schutz' ? b : null });
+        }
+      } else if (e.rolle === 'spule' || e.typ === 'leuchte') {
+        verbraucher.push(b);
+      } else if (e.typ === 'motor3' || e.typ === 'motor6') {
+        motoren.push(b);
+      }
+    });
+
+    const knoten = bildeKnoten(anzahl, leiter, kanten, null, null);
+    const potentiale = [];
+    let kurzschluss = false;
+    for (let n = 0; n < anzahl; n++) {
+      potentiale.push(knoten.potentiale(n).slice());
+      if (istKurzschluss(knoten.potentiale(n))) kurzschluss = true;
+    }
+
+    // Welche Schutzorgane auslösen: Ein Pol führt Kurzschlussstrom, wenn seine beiden Enden ohne ihn verschiedene
+    // Potentiale erreichen.
+    const ausloesend = new Set();
+    kanten.forEach((kante) => {
+      const g = kante.schutz;
+      if (!g || PlanBibliothek.eintrag(g.typ).antrieb === 'motorschutzrelais') return;
+      const bm = g.bm >= 0 ? anlage.betriebsmittel[g.bm] : null;
+      if (!bm || bm.abwesend || bm.liste !== 'ausg') return;
+      const ohne = bildeKnoten(anzahl, leiter, kanten, kante, null);
+      if (treibtKurzschluss(ohne.potentiale(kante.a), ohne.potentiale(kante.b))) ausloesend.add(bm.platz);
+    });
+    const loestAus = Array.from(ausloesend).sort((x, y) => x - y);
+
+    const ergebnis = {
+      erregt: anlage.an.map(() => 0),
+      leuchtet: anlage.betriebsmittel.map(() => 0),
+      motor: anlage.betriebsmittel.map(() => null),
+      kurzschluss: kurzschluss,
+      loestAus: loestAus,
+      ungeschuetzt: kurzschluss && loestAus.length === 0,
+      diagnosen: [],
+      potentiale: potentiale,
+    };
+
+    // Das Betriebsmittel eines Bauteils, wenn es dessen maßgebliches Hauptsymbol ist.
+    const massgeblich = (b) => {
+      const bm = b.bm >= 0 ? anlage.betriebsmittel[b.bm] : null;
+      return bm && !bm.abwesend && bm.haupt[0] === b.id ? bm : null;
+    };
+
+    const erregtVon = (b) => {
+      const pa = knoten.potentiale(b.netze.o);
+      const pb = knoten.potentiale(b.netze.u);
+      return (einePhase(pa) !== null && nurN(pb)) || (einePhase(pb) !== null && nurN(pa));
+    };
+
+    const erregteIds = new Set();
+    verbraucher.forEach((b) => {
+      if (erregtVon(b)) erregteIds.add(b.id);
+      const bm = massgeblich(b);
+      if (!bm) return;
+      const index = anlage.betriebsmittel.indexOf(bm);
+      if (PlanBibliothek.eintrag(b.typ).rolle === 'spule') {
+        if (bm.liste === 'an') ergebnis.erregt[bm.platz] = erregteIds.has(b.id) ? 1 : 0;
+      } else {
+        ergebnis.leuchtet[index] = erregteIds.has(b.id) ? 1 : 0;
+      }
+    });
+
+    motoren.forEach((b) => {
+      const bm = massgeblich(b);
+      if (!bm) return;
+      const index = anlage.betriebsmittel.indexOf(bm);
+      const klemme = (key) => knoten.potentiale(b.netze[key]);
+      const phase = (key) => einePhase(klemme(key));
+      const oben = [phase('u1'), phase('v1'), phase('w1')];
+      const aus = { laeuft: false, richtung: null, schaltung: null };
+      if (b.typ === 'motor3') {
+        if (alleVerschieden(oben)) {
+          aus.laeuft = true;
+          aus.richtung = richtungVon(oben[0], oben[1], oben[2]);
+        }
+      } else if (alleVerschieden(oben)) {
+        const unten = [phase('u2'), phase('v2'), phase('w2')];
+        const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
+          knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
+        const sternPotential = klemme('u2');
+        if (sternpunkt && (sternPotential.length === 0 || nurN(sternPotential))) aus.schaltung = 'stern';
+        else if (
+          alleVerschieden(unten) && unten[0] !== oben[0] && unten[1] !== oben[1] && unten[2] !== oben[2]
+        ) aus.schaltung = 'dreieck';
+        if (aus.schaltung !== null) {
+          aus.laeuft = true;
+          aus.richtung = richtungVon(oben[0], oben[1], oben[2]);
+        }
+      }
+      ergebnis.motor[index] = aus;
+    });
+
+    // Diagnose: Jeder nicht erregte Verbraucher wird einzeln betrachtet, die anderen Verbraucher leiten dabei.
+    verbraucher.forEach((c) => {
+      if (erregteIds.has(c.id) || c.netze.o === undefined || c.netze.u === undefined) return;
+      const andere = verbraucher.filter((d) => d !== c && d.netze.o !== undefined && d.netze.u !== undefined);
+      const extra = andere.map((d) => ({ a: d.netze.o, b: d.netze.u }));
+      const mit = bildeKnoten(anzahl, leiter, kanten, null, extra);
+      const pa = mit.potentiale(c.netze.o);
+      const pb = mit.potentiale(c.netze.u);
+      if (istKurzschluss(pa) || istKurzschluss(pb)) return;
+      const art = PlanBibliothek.eintrag(c.typ).name;
+      const phaseA = einePhase(pa);
+      const phaseB = einePhase(pb);
+      let text = null;
+      if ((phaseA !== null && nurN(pb)) || (phaseB !== null && nurN(pa))) {
+        const namen = reihenPartner(c, verbraucher, knoten);
+        if (namen.length > 0) {
+          text = 'Liegt in Reihe mit ' + namen.join(', ') + ': Die Spannung teilt sich auf, keiner bekommt die volle.';
+        }
+      } else if (phaseA !== null && phaseB !== null) {
+        if (phaseA !== phaseB) {
+          text = 'Liegt zwischen zwei Außenleitern (' + [phaseA, phaseB].sort(vergleiche).join(' und ') +
+            '); ' + art + ' gehört zwischen einen Außenleiter und N.';
+        }
+      } else if ((phaseA !== null && pb.length === 0) || (phaseB !== null && pa.length === 0)) {
+        text = 'Rückleiter fehlt: Auf der anderen Seite ist kein Neutralleiter N angeschlossen.';
+      } else if ((phaseA !== null && pb[0] === 'PE' && pb.length === 1) || (phaseB !== null && pa[0] === 'PE' && pa.length === 1)) {
+        text = 'PE ist kein Rückleiter: Der Rückleiter gehört an N, nicht an PE.';
+      }
+      if (text !== null) ergebnis.diagnosen.push({ kennzeichen: kennungVon(c), text: text });
+    });
+    ergebnis.diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
+    return ergebnis;
+  }
+
+  return { lies, netze, uebersetze, auswerten };
 });

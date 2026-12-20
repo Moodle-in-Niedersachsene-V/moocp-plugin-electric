@@ -75,4 +75,144 @@ class PlanKernZugriff {
   List<String> fehler(Object? schaltung) => [
     for (final f in lies(schaltung)['fehler'] as List) '$f',
   ];
+
+  /// `PlanSim.auswerten`: Die Stellung wird mit Kennzeichen angegeben
+  /// ([betaetigt] Hand- und Sensorbetätigungen, [ausgeloest] Schutzorgane,
+  /// [angezogen] Spulen) und in die Felder der Anlage übersetzt.
+  Auswertung auswerten(
+    Map<String, Object?> anlage, {
+    Set<String> betaetigt = const {},
+    Set<String> ausgeloest = const {},
+    Set<String> angezogen = const {},
+  }) {
+    final stellung = {
+      'bet': _feld(anlage, 'bet', betaetigt),
+      'ausg': _feld(anlage, 'ausg', ausgeloest),
+      'an': _feld(anlage, 'an', angezogen),
+    };
+    final roh = (rufe('PlanSim.auswerten', [anlage, stellung]) as Map)
+        .cast<String, Object?>();
+    return Auswertung._(anlage, roh);
+  }
+
+  static List<int> _feld(
+    Map<String, Object?> anlage,
+    String liste,
+    Set<String> gesetzt,
+  ) {
+    final bm = (anlage['betriebsmittel'] as List).cast<Map>();
+    return [
+      for (final i in (anlage[liste] as List).cast<int>())
+        gesetzt.contains(bm[i]['kennzeichen']) ? 1 : 0,
+    ];
+  }
+}
+
+/// Ergebnis von `PlanSim.auswerten`, mit Kennzeichen statt Listenindizes
+/// abfragbar.
+class Auswertung {
+  final Map<String, Object?> _anlage;
+  final Map<String, Object?> roh;
+
+  Auswertung._(this._anlage, this.roh);
+
+  List<Map<String, Object?>> get _betriebsmittel => [
+    for (final b in _anlage['betriebsmittel'] as List)
+      (b as Map).cast<String, Object?>(),
+  ];
+
+  int _index(String kennzeichen) {
+    final i = _betriebsmittel.indexWhere(
+      (b) => b['kennzeichen'] == kennzeichen,
+    );
+    if (i < 0) throw StateError('Kein Betriebsmittel $kennzeichen');
+    return i;
+  }
+
+  bool erregt(String kennzeichen) {
+    final bm = _betriebsmittel[_index(kennzeichen)];
+    return (roh['erregt'] as List)[bm['platz'] as int] == 1;
+  }
+
+  bool leuchtet(String kennzeichen) =>
+      (roh['leuchtet'] as List)[_index(kennzeichen)] == 1;
+
+  /// `{laeuft, richtung, schaltung}` des Motors.
+  Map<String, Object?> motor(String kennzeichen) =>
+      ((roh['motor'] as List)[_index(kennzeichen)] as Map).cast();
+
+  bool get kurzschluss => roh['kurzschluss'] as bool;
+
+  bool get ungeschuetzt => roh['ungeschuetzt'] as bool;
+
+  /// Kennzeichen der auslösenden Schutzorgane, sortiert.
+  List<String> get loestAus {
+    final ausg = (_anlage['ausg'] as List).cast<int>();
+    final bm = _betriebsmittel;
+    return [
+      for (final p in (roh['loestAus'] as List).cast<int>())
+        bm[ausg[p]]['kennzeichen'] as String,
+    ]..sort();
+  }
+
+  /// Die Diagnosetexte zum Verbraucher mit [kennzeichen].
+  List<String> diagnosen(String kennzeichen) => [
+    for (final d in roh['diagnosen'] as List)
+      if ((d as Map)['kennzeichen'] == kennzeichen) d['text'] as String,
+  ];
+}
+
+/// Baut einen kleinen Plan wie eine Netzliste: Bauteile werden weit
+/// auseinander gesetzt und nur über Leitungen mit `von`/`nach` verbunden, die
+/// Schienen heißen wie ihr Leiter.
+class PlanSkizze {
+  final List<Map<String, Object?>> _bauteile = [];
+  final List<Map<String, Object?>> _leitungen = [];
+  var _schienen = 0;
+
+  /// Eine Schiene für [leiter] (`L1` … `PE`); ihre Kennung ist der Leiter.
+  void schiene(String leiter) {
+    _bauteile.add({
+      'id': leiter,
+      'typ': 'schiene',
+      'leiter': leiter,
+      'x': 3000,
+      'y': 200 + 50 * _schienen++,
+      'laenge': 10,
+    });
+  }
+
+  /// Die Schienen L1, L2, L3, N und PE.
+  void alleSchienen() => ['L1', 'L2', 'L3', 'N', 'PE'].forEach(schiene);
+
+  /// Ein Bauteil [id] vom Typ [typ] mit Kennzeichen [bmk].
+  void bauteil(String id, String typ, [String bmk = '']) {
+    _bauteile.add({
+      'id': id,
+      'typ': typ,
+      'bmk': bmk,
+      'x': 100 * _bauteile.length,
+      'y': 0,
+    });
+  }
+
+  /// Verbindet die Enden [von] und [nach] („Bauteil.Anschluss“ oder
+  /// Schiene).
+  void draht(String von, String nach) => _leitungen.add({
+    'id': 'W${_leitungen.length + 1}',
+    'von': von,
+    'nach': nach,
+  });
+
+  /// Verbindet nacheinander die Enden [enden] mit je einer Leitung.
+  void kette(List<String> enden) {
+    for (var i = 1; i < enden.length; i++) {
+      draht(enden[i - 1], enden[i]);
+    }
+  }
+
+  Map<String, Object?> get plan => {
+    'bauteile': _bauteile,
+    'leitungen': _leitungen,
+  };
 }

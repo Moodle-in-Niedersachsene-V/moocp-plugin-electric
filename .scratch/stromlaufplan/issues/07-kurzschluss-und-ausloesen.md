@@ -1,6 +1,6 @@
 # 07 Kurzschluss und Auslösen von Schutzorganen
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Blocked by: 06
 
