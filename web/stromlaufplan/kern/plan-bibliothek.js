@@ -6,19 +6,30 @@
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanBibliothek). Keine Abhängigkeiten,
  * kein DOM, rein und deterministisch.
  *
+ * Fehler: Die Funktionen sind für gültige Eingaben gedacht. Eine ungültige Drehung, ein unbekannter Bauteiltyp in
+ * `anschlussLagen` und eine unzulässige Aufnahme in `ergaenze` sind Programmfehler und werfen eine Ausnahme mit dem
+ * Präfix `PlanBibliothek:`; Eingaben aus einem Plan prüft `PlanSim.lies`, nicht diese Datei.
+ *
+ * Konstanten: RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE (Maße in Pixeln), LEITER (L1, L2, L3, N, PE),
+ * DREHUNGEN (0, 90, 180, 270), HAND_UND_SENSOR (die Arten der Hand- und Sensorbetätigung, gleiche Namen wie
+ * `antrieb`) und ANSCHLUSSREGELN (die Regeln der Anschlussbezeichnung als Daten).
+ *
  *   eintrag(typ)                  der Tabelleneintrag oder null
  *   typen()                       alle Einträge in der Reihenfolge der Tabelle
  *   typenDerGruppe(gruppe)        die Einträge einer Gruppe
  *   gruppen()                     die Gruppen in der Reihenfolge der Leiste
- *   anschlussLagen(bauteil)       absolute Lage [{key, x, y}] der Anschlüsse eines gesetzten Bauteils
+ *   anschlussLagen(bauteil)       absolute Lage [{key, x, y}] der Anschlüsse eines gesetzten Bauteils, in der Reihenfolge
+ *                                 der Tabelle; wirft bei einem unbekannten Typ
  *   schienenLinie(bauteil)        die Linie {x1, y1, x2, y2} einer Schiene
- *   drehe(x, y, dreh)             Punkt um den Ursprung im Uhrzeigersinn drehen
+ *   drehe(x, y, dreh)             {x, y}: der Punkt um den Ursprung im Uhrzeigersinn gedreht; wirft bei einer
+ *                                 anderen Drehung als 0, 90, 180, 270 (undefined zählt als 0)
  *   paarRichtig(typ, paar, kontext)  ob eine Anschlussbezeichnung der Regel entspricht (Regeln in ANSCHLUSSREGELN)
  *   ergaenze(typ, eintrag)        nimmt zur Laufzeit eine weitere Zeile in die Tabelle auf (eine Datei, die ein Bauteil
- *                                 mit Innenleben mitbringt, trägt es so ein); eintrag trägt die Felder des Eintrags
- *                                 ohne `typ`, `gruppe` (eine bekannte) und `name` sind Pflicht.
- *                                 Ein vorhandener Typ oder eine unvollständige Erklärung der Anschlüsse eines
- *                                 Innenlebens (siehe unten) wirft einen Fehler.
+ *                                 mit Innenleben mitbringt, trägt es so ein); `eintrag` trägt die übrigen Felder des
+ *                                 Eintrags, `name` und `gruppe` (eine bekannte) sind Pflicht, ein Feld `typ` wird
+ *                                 ignoriert. Wirft bei einem Typ, den es bereits gibt oder der kein Name ist, bei
+ *                                 fehlendem `name` oder unbekannter `gruppe` und bei einer unvollständigen Erklärung
+ *                                 der Anschlüsse eines Innenlebens (siehe unten); die Tabelle bleibt dann unverändert.
  *
  * Eintrag: { typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb,
  *            buchstaben, anschlussregel, auswahl, hilfskontakte, kurzschlussschutz, inneres, versorgung, eingaenge,
@@ -27,12 +38,12 @@
  *   rolle          quelle, schutz, kontakt, spule, verbraucher, inneres oder text
  *   ruhe           bei Kontakten 's' (Schließer) oder 'oe' (Öffner), sonst null
  *   verzoegerung   'anzug' oder 'abfall' bei verzögerten Kontakten und Spulen, sonst null
- *   antrieb        die Art des Betriebsmittels, das der Hauptsymbol ist (gleiche Namen wie `art` in der Aufgabe);
- *                  null bei Symbolen, die nur zu einem Betriebsmittel gehören (Kontakte)
+ *   antrieb        die Art des Betriebsmittels, dessen Hauptsymbol das Bauteil ist (gleiche Namen wie `art` in der
+ *                  Aufgabe); null bei Symbolen, die nur zu einem Betriebsmittel gehören (Kontakte), bei Schiene und Text
  *   buchstaben     erlaubte Kennbuchstaben; null: der Buchstabe folgt dem Hauptsymbol; leer: keiner
  *   anschlussregel haupt, hilfs, hilfs_verzoegert, spule, fest oder null (wird nicht geprüft)
  *   auswahl        feste Liste für die Stufe „Auswahlliste“, richtig und falsch gemischt, je Eintrag ein Paar
- *                  „a-b“ für die Anschlüsse eines Pols; null ohne Anschlussregel
+ *                  „a-b“ für die Anschlüsse eines Pols; null ohne Anschlussregel und bei der Regel `fest`
  *   hilfskontakte  nur bei Schutzorganen: wem die Hilfskontakte mit demselben Kennzeichen folgen. 'hauptpole': den
  *                  Hauptpolen, „betätigt“ heißt eingeschaltet, also nicht ausgelöst (Sicherung, Leitungsschutz- und
  *                  Motorschutzschalter: ein Schließer 13-14 ist geschlossen, solange das Gerät eingeschaltet ist, und
@@ -41,10 +52,10 @@
  *   kurzschlussschutz  nur bei Schutzorganen: true, wenn das Gerät einen Kurzschluss selbst abschaltet. Dann löst es
  *                  aus, wenn ein Pol Kurzschlussstrom führt, und seine Hauptpole öffnen beim Auslösen. false: Die
  *                  Hauptpole leiten immer (Motorschutzrelais). Bei allen anderen Zeilen false.
- *   inneres        nur bei Bauteilen mit eigenem Verhalten (Architektur 2.5): der Name, unter dem `PlanSim.
- *                  registriereInneres` das Verhalten kennt; sonst null. Die Tabelle dieser Datei enthält in v1 kein
- *                  solches Bauteil; eines kommt über `ergaenze` dazu. Seine Rolle ist `inneres`. Die Klemmen erklärt
- *                  es mit den Schlüsseln seiner `anschluesse`:
+ *   inneres        nur bei Bauteilen mit eigenem Verhalten (docs/adr/0020-editoren-sind-komponenten.md): der Name,
+ *                  unter dem `PlanSim.registriereInneres` das Verhalten kennt; sonst null. Die Tabelle dieser Datei
+ *                  enthält kein solches Bauteil; `ergaenze` trägt eines ein. Seine Rolle ist `inneres`. Die Klemmen
+ *                  erklärt es mit den Schlüsseln seiner `anschluesse`:
  *     versorgung   { leiter, neutral }  die zwei Versorgungsklemmen; das Bauteil ist versorgt, wenn am Knoten von
  *                  `leiter` genau ein Außenleiter und am Knoten von `neutral` genau N liegt (wie bei jedem Verbraucher)
  *     eingaenge    Klemmen in der Reihenfolge der Eingänge 0, 1, …; Eingang i ist erregt, wenn das Bauteil versorgt ist
@@ -75,6 +86,8 @@
   const MOTOR6_HOEHE = 80;
   const LEITER = ['L1', 'L2', 'L3', 'N', 'PE'];
   const DREHUNGEN = [0, 90, 180, 270];
+  /** Die Arten der Hand- und Sensorbetätigung; mehrere Kontakte eines Kennzeichens sind nur bei diesen erlaubt. */
+  const HAND_UND_SENSOR = ['taster', 'schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'];
 
   // ------------------------------------------------------------------
   // Anschlüsse
@@ -135,7 +148,7 @@
     hilfs: {
       funktion: { oe: ['1', '2'], s: ['3', '4'] },
       besonders: { motorschutzrelais: { oe: ['95', '96'], s: ['97', '98'] } },
-      ohneOrdnungsziffer: ['taster', 'schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'],
+      ohneOrdnungsziffer: HAND_UND_SENSOR,
     },
     hilfs_verzoegert: {
       funktion: { oe: ['5', '6'], s: ['7', '8'] },
@@ -188,7 +201,9 @@
       const ohne = regel.ohneOrdnungsziffer;
       if (ohne && ohne.indexOf(k.antrieb) >= 0 && gleicheMenge(p, funktion)) return true;
       if (!a || !b || a[1] !== b[1]) return false;
-      return gleicheMenge([a[2], b[2] ], funktion);
+      const ziffernA = a[2];
+      const ziffernB = b[2];
+      return gleicheMenge([ziffernA, ziffernB], funktion);
     }
     return false;
   }
@@ -340,7 +355,7 @@
 
   function ergaenze(typ, eintragFelder) {
     if (typeof typ !== 'string' || typ === '' || Object.prototype.hasOwnProperty.call(EINTRAEGE, typ)) {
-      throw new Error('PlanBibliothek: Den Typ „' + typ + '“ gibt es schon oder er ist kein Name.');
+      throw new Error('PlanBibliothek: Den Typ „' + typ + '“ gibt es bereits oder er ist kein Name.');
     }
     const f = Object.assign({}, eintragFelder);
     if (typeof f.name !== 'string' || GRUPPEN.indexOf(f.gruppe) < 0) {
@@ -383,13 +398,13 @@
       case 180: return { x: -x, y: -y };
       case 270: return { x: y, y: -x };
     }
-    throw new Error('Ungültige Drehung: ' + dreh);
+    throw new Error('PlanBibliothek: Ungültige Drehung: ' + dreh);
   }
 
   /** Absolute Lage der Anschlüsse eines gesetzten Bauteils (Ursprung = erster Anschluss des ungedrehten Symbols). */
   function anschlussLagen(bauteil) {
     const e = eintrag(bauteil.typ);
-    if (!e) throw new Error('Unbekannter Bauteiltyp: ' + bauteil.typ);
+    if (!e) throw new Error('PlanBibliothek: Unbekannter Bauteiltyp: ' + bauteil.typ);
     return e.anschluesse.map((a) => {
       const p = drehe(a.x, a.y, bauteil.dreh);
       return { key: a.key, x: bauteil.x + p.x, y: bauteil.y + p.y };
@@ -402,7 +417,7 @@
   }
 
   return {
-    RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, ANSCHLUSSREGELN,
+    RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
     eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze,
   };
 });

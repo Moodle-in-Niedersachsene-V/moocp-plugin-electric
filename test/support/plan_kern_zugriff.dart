@@ -13,7 +13,7 @@ class PlanKernZugriff {
 
   PlanKernZugriff._(this._engine);
 
-  /// Die Kerndateien in Ladereihenfolge; Dateien späterer Pakete kommen dazu.
+  /// Die Kerndateien in Ladereihenfolge.
   static const _dateien = ['plan-bibliothek.js', 'plan-sim.js'];
 
   /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die
@@ -248,11 +248,7 @@ class Lauf {
   late Map<String, Object?> letztes;
 
   Lauf._(this._kern, this.anlage, Set<String> betaetigt) {
-    final bm = _betriebsmittel;
-    final bet = [
-      for (final i in (anlage['bet'] as List).cast<int>())
-        betaetigt.contains(_name(bm[i])) ? 1 : 0,
-    ];
+    final bet = PlanKernZugriff._feld(anlage, 'bet', betaetigt);
     _uebernimm(
       _kern.rufe('PlanSim.einschalten', [
         anlage,
@@ -326,7 +322,7 @@ class Lauf {
     kippe(name);
   }
 
-  /// Ein Ereignis in der Form der Kerns.
+  /// Ein Ereignis in der Form des Kerns.
   Map<String, Object?> ereignis(Map<String, Object?> e) {
     _uebernimm(_kern.rufe('PlanSim.schritt', [anlage, zustand, e]));
     return letztes;

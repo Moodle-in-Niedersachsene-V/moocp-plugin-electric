@@ -1,7 +1,6 @@
 // Prüft die Beispielaufgaben unter test/stromlaufplan/beispiele/: Aufbau der
 // Aufgaben, Lesbarkeit aller Pläne durch den Kern und die Anschlussadressen der
-// Musterlösungen, ohne den Kern zu benutzen.
-import 'dart:convert';
+// Musterlösungen (diese aus der Testtabelle, nicht aus dem Kern).
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -46,10 +45,6 @@ const _formregeln = {
   'strompfade',
   'zeitrelais',
 };
-
-/// Anschlusslagen, an denen zwei Anschlüsse einer Musterlösung zusammenfallen
-/// dürfen, als "x,y". In den Beispielen darf das nirgends vorkommen.
-const _erlaubteGleicheLagen = <String>{};
 
 const _zweiAnschluesse = {
   'schliesser',
@@ -113,16 +108,13 @@ Map<String, (int, int)> _anschluesse(String typ) {
   throw StateError('Bauteiltyp $typ fehlt in der Testtabelle');
 }
 
-Map<String, Object?> _datei(String pfad) =>
-    (jsonDecode(File(pfad).readAsStringSync()) as Map).cast<String, Object?>();
-
 List<Map<String, Object?>> _liste(Object? wert) => [
   for (final e in wert as List) (e as Map).cast<String, Object?>(),
 ];
 
 /// Alle Pläne eines Beispiels mit einem Namen für Fehlermeldungen.
 Map<String, Map<String, Object?>> _plaene(String beispiel) {
-  final aufgabe = _datei('$_wurzel/$beispiel/aufgabe.json');
+  final aufgabe = beispielAufgabe(beispiel);
   final plaene = <String, Map<String, Object?>>{
     'Vorgabe': (aufgabe['ausgangsstellung'] as Map).cast(),
     'Musterlösung': (aufgabe['musterloesung'] as Map).cast(),
@@ -135,7 +127,11 @@ Map<String, Map<String, Object?>> _plaene(String beispiel) {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
   for (final datei in dateien) {
-    plaene['loesungen/${datei.uri.pathSegments.last}'] = _datei(datei.path);
+    final dateiname = datei.uri.pathSegments.last;
+    plaene['loesungen/$dateiname'] = beispielLoesung(
+      beispiel,
+      dateiname.substring(0, dateiname.length - '.json'.length),
+    );
   }
   for (final g in _liste(aufgabe['gegenproben'])) {
     plaene['Gegenprobe ${g['name']}'] = (g['schaltung'] as Map).cast();
@@ -161,7 +157,7 @@ void main() {
   for (final MapEntry(key: beispiel, value: zusaetzliche)
       in _beispiele.entries) {
     group(beispiel, () {
-      final aufgabe = _datei('$_wurzel/$beispiel/aufgabe.json');
+      final aufgabe = beispielAufgabe(beispiel);
 
       test('die Aufgabe hat alle Felder', () {
         for (final feld in _pflichtfelder) {
@@ -220,7 +216,7 @@ void main() {
       test('die Musterlösung der Aufgabe ist loesungen/muster.json', () {
         expect(
           aufgabe['musterloesung'],
-          equals(_datei('$_wurzel/$beispiel/loesungen/muster.json')),
+          equals(beispielLoesung(beispiel, 'muster')),
         );
       });
 
@@ -231,16 +227,16 @@ void main() {
             .map((f) => f.uri.pathSegments.last.replaceAll('.json', ''))
             .toSet();
         expect(vorhanden, erwartet);
-        final muster = _datei('$_wurzel/$beispiel/loesungen/muster.json');
+        final muster = beispielLoesung(beispiel, 'muster');
         for (final name in erwartet.difference({'muster'})) {
           expect(
-            _datei('$_wurzel/$beispiel/loesungen/$name.json'),
+            beispielLoesung(beispiel, name),
             isNot(equals(muster)),
             reason: name,
           );
         }
         expect(
-          _datei('$_wurzel/$beispiel/loesungen/leer.json'),
+          beispielLoesung(beispiel, 'leer'),
           equals(aufgabe['ausgangsstellung']),
         );
       });
@@ -298,7 +294,7 @@ void main() {
             final lage = '${x + d.$1},${y + d.$2}';
             final name = '${b['id']}.$key';
             final vorher = belegt[lage];
-            if (vorher != null && !_erlaubteGleicheLagen.contains(lage)) {
+            if (vorher != null) {
               fail('$name und $vorher liegen beide auf $lage');
             }
             belegt[lage] = name;

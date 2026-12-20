@@ -69,9 +69,9 @@ void main() {
   }
 
   List<Map<String, Object?>> bauteile(Map<String, Object?> s) =>
-      (s['bauteile']! as List).cast();
+      (s['bauteile'] as List).cast();
   List<Map<String, Object?>> leitungen(Map<String, Object?> s) =>
-      (s['leitungen']! as List).cast();
+      (s['leitungen'] as List).cast();
 
   group('gültige Schaltung', () {
     test('wird ohne Fehler gelesen, beide Schreibweisen der Leitungen', () {
@@ -85,7 +85,7 @@ void main() {
     });
 
     test('Vorgabewerte werden gesetzt', () {
-      final liste = kern.lies(_gueltig())['bauteile']! as List;
+      final liste = kern.lies(_gueltig())['bauteile'] as List;
       final b = liste[0] as Map;
       expect(b['dreh'], 0);
       expect(b['bmk'], '');
@@ -104,9 +104,9 @@ void main() {
       bauteile(s)[1]['weitere'] = {'a': 1};
       leitungen(s)[0]['farbe'] = 'rot';
       final r = kern.lies(s);
-      expect((r['bauteile']! as List)[1], containsPair('fest', true));
-      expect((r['bauteile']! as List)[1], containsPair('weitere', {'a': 1}));
-      expect((r['leitungen']! as List)[0], containsPair('farbe', 'rot'));
+      expect((r['bauteile'] as List)[1], containsPair('fest', true));
+      expect((r['bauteile'] as List)[1], containsPair('weitere', {'a': 1}));
+      expect((r['leitungen'] as List)[0], containsPair('farbe', 'rot'));
     });
 
     test('negative Lagen auf dem Raster sind gültig', () {

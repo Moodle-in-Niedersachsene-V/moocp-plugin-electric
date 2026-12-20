@@ -3,8 +3,8 @@ import 'package:test/test.dart';
 import '../support/plan_kern_zugriff.dart';
 import 'schaltungen.dart';
 
-/// Die Testattrappe für die Naht zu Bauteilen mit Innenleben (Architektur
-/// 2.5): ein Stromstoßrelais mit zwei Kanälen. Eingang i schaltet Ausgang i
+/// Die Testattrappe für die Naht zu Bauteilen mit Innenleben (ADR 0020): ein
+/// Stromstoßrelais mit zwei Kanälen. Eingang i schaltet Ausgang i
 /// bei einer steigenden Flanke um; der Zustand hält die Ausgänge und die
 /// letzten Eingänge. Die Attrappe verändert den Zustand, den sie bekommt, absichtlich
 /// an Ort und Stelle: Der Kern muss ihr eine Kopie geben.
@@ -111,7 +111,7 @@ PlanSkizze stromstossplan({
   return s;
 }
 
-/// Der Ausgang von K in Anlage und Zustand eines Laufs.
+/// Der Ausgang von K im Zustand eines Laufs.
 List<int> _aus(Lauf l) =>
     (((l.zustand['inneres'] as Map)['K'] as Map)['aus'] as List).cast();
 
@@ -126,17 +126,11 @@ void main() {
 
   Lauf lauf(PlanSkizze s) => kern.einschalten(kern.uebersetze(null, s.plan));
 
-  /// Taster [name] drücken und loslassen.
-  void tippe(Lauf l, String name) {
-    l.kippe(name);
-    l.kippe(name);
-  }
-
   group('Durchlauf', () {
     test('ohne Versorgung wirkt kein Eingang', () {
       final l = lauf(stromstossplan(neutralSchalter: true));
       expect(_innenleben(l)['versorgt'], isFalse);
-      tippe(l, 'S1');
+      l.tippe('S1');
       expect(l.leuchtet('P1'), isFalse);
       expect(_aus(l), [0, 0]);
       l.kippe('S1');
@@ -145,7 +139,7 @@ void main() {
       l.kippe('S9');
       expect(_innenleben(l)['versorgt'], isTrue);
       expect(l.leuchtet('P1'), isFalse);
-      tippe(l, 'S1');
+      l.tippe('S1');
       expect(l.leuchtet('P1'), isTrue);
     });
 
@@ -163,7 +157,7 @@ void main() {
       l.kippe('S1');
       expect(l.leuchtet('P1'), isFalse);
       expect(l.leuchtet('P2'), isFalse);
-      tippe(l, 'S2');
+      l.tippe('S2');
       expect(l.leuchtet('P2'), isTrue);
       expect(l.leuchtet('P1'), isFalse);
       expect(l.stabil, isTrue);
@@ -212,7 +206,7 @@ void main() {
   group('Versorgung', () {
     test('fällt sie aus, öffnen die Ausgänge und der Zustand beginnt neu', () {
       final l = lauf(stromstossplan(sicherung: true));
-      tippe(l, 'S1');
+      l.tippe('S1');
       expect(l.leuchtet('P1'), isTrue);
       l.kippe('F1', schutz: true);
       expect(_innenleben(l)['versorgt'], isFalse);
@@ -224,7 +218,7 @@ void main() {
       }, reason: 'ohne Strom vergisst das Bauteil');
       l.kippe('F1', schutz: true);
       expect(l.leuchtet('P1'), isFalse, reason: 'es beginnt von vorn');
-      tippe(l, 'S1');
+      l.tippe('S1');
       expect(l.leuchtet('P1'), isTrue, reason: 'ein Druck schaltet ein');
     });
 
@@ -276,7 +270,7 @@ void main() {
         ..kette(['L2', 'K.a2o'])
         ..draht('K.a1u', 'K.a2u');
       final l = lauf(s);
-      tippe(l, 'S1');
+      l.tippe('S1');
       expect(_aus(l), [1, 0]);
       expect(l.ks, isFalse);
       l.kippe('S2');
@@ -295,7 +289,7 @@ void main() {
       String schluessel(Map<String, Object?> z) =>
           kern.rufe('PlanSim.zustandsSchluessel', [l.anlage, z]) as String;
       final davor = schluessel(l.zustand);
-      tippe(l, 'S1');
+      l.tippe('S1');
       final danach = schluessel(l.zustand);
       expect(danach, isNot(davor));
 

@@ -2,7 +2,7 @@ import 'package:test/test.dart';
 
 import '../support/plan_kern_zugriff.dart';
 
-/// Erwartete Tabelle der Architektur 2.1: typ → (Gruppe, Pole, rolle, antrieb,
+/// Erwartete Tabelle der Bibliothek: typ → (Gruppe, Pole, rolle, antrieb,
 /// Buchstaben, Anschlussregel).
 typedef _Zeile = (
   String gruppe,
@@ -96,7 +96,7 @@ void main() {
   }
 
   group('Tabelle', () {
-    test('alle Typen der Architektur sind da, und nur diese', () {
+    test('alle erwarteten Typen sind da, und nur diese', () {
       final typen = [
         for (final e in kern.rufe('PlanBibliothek.typen') as List)
           (e as Map)['typ'],
