@@ -4,7 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
-- Neu: Stromlaufplanaufgaben: Editor (Bauteile setzen und verdrahten, Kopf der Aufgabe im Erstellmodus, beschriften in drei Stufen, Strompfadnummern, Simulation, „Lösung prüfen“ mit Rückmeldung nach Kategorien) und Prüfkern, der einen Plan nach seinem Verhalten und nach fünf Formregeln (Kennzeichen, Anschlüsse, Strompfade, Absicherung, Zeitrelais) bewertet, dazu Werkzeuge `elektro_stromlaufplan_…` (Editor öffnen, lesen, ändern; Aufgabe prüfen, Plan bewerten)
+- Neu: Stromlaufplanaufgaben: Editor (Bauteile setzen und verdrahten, Kopf der Aufgabe im Erstellmodus, beschriften in drei Stufen, Strompfadnummern, Simulation, „Lösung prüfen“ mit Rückmeldung nach Kategorien) und Prüfkern, der einen Plan nach seinem Verhalten und nach fünf Formregeln (Kennzeichen, Anschlüsse, Strompfade, Absicherung, Zeitrelais) bewertet, STACK-Frage mit Bewertung für Moodle, dazu Werkzeuge `elektro_stromlaufplan_…` (Editor öffnen, lesen, ändern; Aufgabe prüfen, Plan bewerten, Frage erzeugen)
 
 - Neu: Logikaufgaben als Element: Lernende können ihren Stand als Datei speichern und den Editor im Vollbild öffnen, wenn Sie es freischalten.
 - Neu: Bibliothek `package:elektro/logik.dart`, mit der andere Dart-Programme aus einer Frage des Plugins und einer Antwort die Tatsachen der Bewertung rechnen, die Abnahme der Auswertung nachprüfen, eine Schaltung als kurzen Text (Netzliste) lesen und zwei Schaltungen im Aufbau vergleichen ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md))

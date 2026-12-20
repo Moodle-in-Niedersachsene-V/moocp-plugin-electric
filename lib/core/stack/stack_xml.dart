@@ -38,6 +38,35 @@ class StackTestfall {
   });
 }
 
+/// Der Testfall zu einer Abgabe mit der Auswertung, die der Editor zu ihr
+/// schreibt: [ans1] ist die Antwortliste (Maxima-Schreibweise), [auswertung] die
+/// Zeichenkette `punkte;z;text` mit höchstens [testEingabeHoechstlaenge] - 2
+/// Bytes (die umschließenden Anführungszeichen zählen mit). `ans2` bleibt
+/// `"{}"`, weil die Frage nur `ans1` und `ans3` abnimmt. Der Text enthält kein
+/// `&`, `<`, `>` (Bereinigung im Kern), die XML maskiert also nichts.
+/// Die erwartete Bewertung ist [erreicht] von [hoechst] Punkten; bei weniger
+/// als allen gilt der Abzug eines weiteren Versuchs.
+StackTestfall abnahmeTestfall({
+  required String name,
+  required int erreicht,
+  required int hoechst,
+  required String ans1,
+  required String auswertung,
+  bool einzelfehler = false,
+}) {
+  final anteil = erreicht / hoechst;
+  final voll = anteil == 1;
+  return StackTestfall(
+    beschreibung:
+        '$name: $erreicht von $hoechst Punkten'
+        '${einzelfehler ? ' (Einzelfehler)' : ''}',
+    eingaben: {'ans1': ans1, 'ans2': '"{}"', 'ans3': '"$auswertung"'},
+    punkte: (anteil * 10000).round() / 10000,
+    abzug: voll ? 0 : 0.1,
+    hinweis: voll ? 'prt1-1-T' : 'prt1-1-F',
+  );
+}
+
 /// Eine STACK-Frage mit ihren Teilen; [alsXml] schreibt sie als Moodle-XML.
 class StackFrage {
   final String name;

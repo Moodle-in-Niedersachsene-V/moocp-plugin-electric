@@ -1,8 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/features/logik/data/element_regeln.dart';
 import 'package:elektro/features/logik/data/stack_bloecke.dart';
 import 'package:elektro/features/logik/data/web_ordner.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_stack_bloecke.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_stack_quellen.dart';
+import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -58,6 +63,47 @@ void main() {
         isFalse,
         reason: datei.path,
       );
+    }
+  });
+
+  test('der erzeugte Code der Frage besteht dieselben Prüfungen', () async {
+    final quellen = await PlanStackQuellen.ausWebOrdner();
+    for (final name in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+      final aufgabe = Stromlaufplanaufgabe.ausJson(
+        JsonObjekt.von(
+          jsonDecode(
+            File('test/stromlaufplan/beispiele/$name/aufgabe.json')
+                .readAsStringSync(),
+          ) as Map,
+          'Aufgabe',
+        ),
+      );
+      final codes = {
+        'Editor-Code': planEditorCode(
+          quellen,
+          aufgabe,
+          kennung: 1,
+          schluessel: 2,
+        ),
+        'Code der Musterlösung': planMusterCode(quellen, aufgabe),
+      };
+      for (final MapEntry(key: art, value: code) in codes.entries) {
+        final grund = '$name, $art';
+        expect(() => pruefeCode(code, art), returnsNormally, reason: grund);
+        expect(
+          elementFehler('<body><script>\n$code\n</script></body>'),
+          isEmpty,
+          reason: grund,
+        );
+        expect(
+          RegExp(r'\b(import|fetch)\b').hasMatch(code),
+          isFalse,
+          reason: grund,
+        );
+        // Alles steckt in einer Funktion.
+        expect(code, startsWith("(function () {\n  'use strict';"));
+        expect(code, endsWith('})();'));
+      }
     }
   });
 }

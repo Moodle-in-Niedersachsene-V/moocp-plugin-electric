@@ -6,11 +6,21 @@ import '../../../core/web/gemeinsame_quellen.dart';
 import '../../../core/web/web_ordner.dart';
 import '../domain/plan_pruefkern.dart';
 
+/// Der gemeinsame Kern mit der Erkundung der Zustände unter `web/`; nur der
+/// Stromlaufplan braucht ihn.
+const erkundungDatei = 'gemeinsam/kern/erkundung.js';
+
+/// Die Bibliothek der Bauteile, die Simulation und die Bewertung des
+/// Stromlaufplans unter `web/`.
+const planBibliothekDatei = 'stromlaufplan/kern/plan-bibliothek.js';
+const planSimDatei = 'stromlaufplan/kern/plan-sim.js';
+const planPruefDatei = 'stromlaufplan/kern/plan-pruef.js';
+
 /// Findet den Ordner `web/` neben dem Programm und erkennt ihn am Prüfkern des
 /// Stromlaufplans. Wirft [PlanPruefkernFehler], wenn es keinen gibt.
 Future<Directory> findePlanWebOrdner() async {
   try {
-    return await findeWebOrdner(kennDatei: 'stromlaufplan/kern/plan-sim.js');
+    return await findeWebOrdner(kennDatei: planSimDatei);
   } on WebOrdnerFehler catch (e) {
     throw PlanPruefkernFehler(e.meldung);
   }
@@ -23,10 +33,10 @@ class PlanQuellen {
   /// Pfade unter `web/`, in Ladereihenfolge.
   static final dateien = [
     for (final datei in gemeinsameKernDateien) p.normalize(datei),
-    p.join('gemeinsam', 'kern', 'erkundung.js'),
-    p.join('stromlaufplan', 'kern', 'plan-bibliothek.js'),
-    p.join('stromlaufplan', 'kern', 'plan-sim.js'),
-    p.join('stromlaufplan', 'kern', 'plan-pruef.js'),
+    p.normalize(erkundungDatei),
+    p.normalize(planBibliothekDatei),
+    p.normalize(planSimDatei),
+    p.normalize(planPruefDatei),
   ];
 
   /// Der Text der Dateien aus [dateien], in derselben Reihenfolge.
@@ -54,3 +64,40 @@ class PlanQuellen {
     }
   }
 }
+
+/// Die Dateien des Plan-Editors unter `web/` in Ladereihenfolge, wie
+/// `stromlaufplan/editor/erstellen.html` sie nach den Kernen nennt (ohne die
+/// Seite `erstellseite.js`, die nur dort spricht): erst die Hilfetexte, dann die
+/// gemeinsamen Editor-Dateien, dann die des Stromlaufplans, zuletzt `editor.js`.
+/// Die STACK-Frage trägt sie alle; ein Test hält die Liste und die Seite
+/// zusammen.
+const planEditorDateien = <String>[
+  'stromlaufplan/editor/hilfe.js',
+  ...gemeinsameEditorDateien,
+  'stromlaufplan/editor/leitungen.js',
+  'stromlaufplan/editor/beschriftung.js',
+  'stromlaufplan/editor/symbole.js',
+  'stromlaufplan/editor/modell.js',
+  'stromlaufplan/editor/einrasten.js',
+  'stromlaufplan/editor/entwurf.js',
+  'stromlaufplan/editor/sim-steuerung.js',
+  'stromlaufplan/editor/sim-anzeige.js',
+  'stromlaufplan/editor/rueckmeldung.js',
+  'stromlaufplan/editor/pruefung.js',
+  'stromlaufplan/editor/zeiger.js',
+  'stromlaufplan/editor/palette.js',
+  'stromlaufplan/editor/eigenschaften.js',
+  'stromlaufplan/editor/strompfadstreifen.js',
+  'stromlaufplan/editor/sim-modus.js',
+  'stromlaufplan/editor/rueckmeldung-ansicht.js',
+  'stromlaufplan/editor/aufgabenkopf.js',
+  'stromlaufplan/editor/datei.js',
+  'stromlaufplan/editor/editor.js',
+];
+
+/// Die Stile des Plan-Editors unter `web/` in Reihenfolge: die gemeinsamen, dann
+/// `plan.css`.
+const planEditorStile = <String>[
+  ...gemeinsameEditorStile,
+  'stromlaufplan/editor/plan.css',
+];

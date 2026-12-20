@@ -1,6 +1,6 @@
 # 36 STACK-Frage
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 35, 32
 
@@ -24,3 +24,5 @@ Aus einer Stromlaufplanaufgabe wird eine bewertete STACK-Frage mit Fingerabdruck
 - Dieses Ticket und die Tickets 37 und 38 ändern dieselbe Werkzeugdatei und laufen deshalb nacheinander.
 
 ## Comments
+
+- Stand: `lk_abnahme` nimmt die Fingerabdruckliste unverändert an; Maxima nimmt alle Testfälle der drei Beispiele an und weist je zwölf Fälschungen ab. Das Werkzeug verlangt `vorlage`; einen Parameter `datei` haben die Planwerkzeuge nicht. Die Musterlösung steht wie bei der Logikfrage immer in der allgemeinen Rückmeldung (Moodle zeigt sie nach den Überprüfungsoptionen des Tests). Größe: 924 bis 938 KB je Frage, etwa das 2,1-Fache einer Logikfrage, weil der ganze Editor (auch `hilfe.js` und `aufgabenkopf.js`) im Fragetext und eine zweite Fassung in der Rückmeldung steckt. Nicht geprüft: Import nach Moodle, der Editor in einem echten STACK-Block.

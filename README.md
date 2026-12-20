@@ -168,6 +168,10 @@ Die Lehrkraft beschreibt der KI die Aufgabe. Der Editor öffnet sich im Browser,
 
 Hat die KI die Anforderungen ergänzt, geben „Lösung prüfen“ auf den Seiten Musterlösung und Ausprobieren die Rückmeldung, die Lernende bekämen: Punkte je Anforderung und je Formregel, bei einer verletzten Anforderung ein Gegenbeispiel. Bekommt die Musterlösung nicht alle Punkte, sagt die Spalte es. Vorher steht neben dem Knopf, warum er noch nicht geht. „Fertig – an die KI geben“ gibt den Entwurf frei; die KI holt ihn ab, sobald die Lehrkraft ihr im Chat Bescheid gibt, leitet Anforderungen ab und prüft die Aufgabe mit dem Plugin (Werkzeuge `elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)). Die Hilfe im Editor erklärt die Seiten, das Setzen, Verdrahten, Beschriften und Simulieren.
 
+#### Als Testfrage in Moodle
+
+`elektro_stromlaufplan_frage` erzeugt aus der Aufgabe eine STACK-Frage mit Bewertung, wie bei der Logikaufgabe: Die Lernenden zeichnen im Editor in der Frage, die Punkte rechnet ihr Browser aus, Moodle nimmt sie nur ab, wenn die Auswertung zur Schaltung gehört. Die KI braucht dafür eine Vorlage (eine Frage, die `stack_xml` gebaut hat, im Arbeitsordner des Plugins) und legt die Datei dort ab; den Import in Moodle macht sie mit den Werkzeugen von moocp. Im Quelltext der Seite sehen Lernende nur, was die Anzeige-Schalter freigeben; Gegenproben nie. Die Musterlösung steht im allgemeinen Feedback der Frage, das Moodle nach den Überprüfungsoptionen des Tests zeigt. Die Frage ist groß (rund 0,9 MB XML, weil der ganze Editor darin steckt).
+
 #### Was Lernende tun
 
 - **Bauen:** Bauteile aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; R dreht, Entf löscht, Strg+Z nimmt zurück. Leitungen von Anschluss zu Anschluss ziehen. Doppelklick auf ein Bauteil öffnet Kennzeichen, Text und Anschlussbezeichnungen.

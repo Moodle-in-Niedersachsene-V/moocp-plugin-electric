@@ -4,15 +4,20 @@ import 'dart:io';
 import 'package:mcp_dart/mcp_dart.dart' show JsonSchema;
 
 import '../../../core/json/json_lesen.dart';
+import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/lebenszyklus.dart';
+import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/mcp/werkzeug_geruest.dart';
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
+import '../../../core/stack/stack_text.dart'
+    show StackFrageFehler, dateinamenStammZu;
 import '../../../core/web/editor_ergebnis.dart';
 import '../data/js_plan_pruefkern.dart';
 import '../data/plan_editor.dart';
 import '../data/plan_quellen.dart';
+import '../data/plan_stack_frage.dart';
 import '../domain/plan_bewertung.dart';
 import '../domain/plan_pruefkern.dart';
 import '../domain/stromlaufplan.dart';
@@ -85,6 +90,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     editorAendern,
     pruefen,
     bewerten,
+    frage,
   ];
 
   Werkzeug get editor => Werkzeug(
@@ -475,6 +481,79 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     }),
   );
 
+  Werkzeug get frage => Werkzeug(
+    name: 'elektro_stromlaufplan_frage',
+    titel: 'STACK-Frage erzeugen',
+    beschreibung:
+        'Erzeugt aus einer Stromlaufplanaufgabe eine STACK-Frage als '
+        'Moodle-XML-Datei im Arbeitsordner von moocp (mit Editor, '
+        'Rückmeldebaum und Testfällen: Musterlösung, leere Abgabe, jede '
+        'Gegenprobe). Die Stromlaufplanaufgabe steckt danach vollständig in der '
+        'Frage. Vorher elektro_stromlaufplan_pruefen. Ohne aufgabe nimmt es die '
+        'fertige Aufgabe aus dem Editor (nach „Fertig“). Vorlage: für eine neue '
+        'Frage eine mit dem moocp-Werkzeug stack_xml gebaute Datei derselben '
+        'Instanz (nur für die STACK-Version; Frage mit einem Testfall genügt); '
+        'für eine neue Version einer bestehenden Frage die XML, die '
+        'frage_lesen oder fragen_lesen von ihr gelesen hat – dann behält die '
+        'Frage Sachnummer und Bezug, auch bei geändertem Titel. Antwort: Pfad '
+        'der Datei und der nächste Schritt (fragen_importieren bzw. '
+        'fragen_version_importieren), danach stack_testen.',
+    wirkung: Wirkung.schreibend,
+    eingabe: JsonSchema.object(
+      properties: {
+        'aufgabe': JsonSchema.object(
+          description:
+              'Optional: die Stromlaufplanaufgabe. Ohne Angabe die fertige '
+              'Aufgabe aus dem Editor (nach „Fertig“). $_aufgabeBeschreibung',
+          additionalProperties: true,
+        ),
+        'vorlage': JsonSchema.string(
+          description:
+              'Pfad im Arbeitsordner: neue Frage – XML von stack_xml; neue '
+              'Version – die von moocp gelesene XML der bestehenden Frage.',
+        ),
+        'aufgabentext': JsonSchema.string(
+          description:
+              'Optional: Aufgabentext als HTML über dem Editor; ohne Angabe '
+              'der aufgabentext der Stromlaufplanaufgabe als ein Absatz.',
+        ),
+      },
+      required: ['vorlage'],
+    ),
+    aufruf: (aufruf) => _melde(() async {
+      final aufgabe = await _aufgabeOderFertige(aufruf);
+      final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
+      final vorlageArgument = aufruf.argumente['vorlage'];
+      if (vorlageArgument is! String || vorlageArgument.isEmpty) {
+        throw const Anleitung(
+          'vorlage fehlt: Nenne die Datei von stack_xml (neue Frage) oder die '
+          'von moocp gelesene XML der Frage (neue Version).',
+        );
+      }
+      final vorlage = File(arbeitsordner.vorhandeneDatei(vorlageArgument))
+          .readAsStringSync();
+      final version = stackVersionAusVorlage(vorlage);
+      if (version == null) return keineStackVersion;
+      final vorgaenger = vorgaengerAusStackXml(vorlage);
+      final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
+      final text = aufruf.argumente['aufgabentext'];
+      final stackFrage = await _mitKern(
+        (kern) => PlanStackFrageErzeuger(
+          kern,
+          quellen,
+        ).erzeuge(aufgabe, aufgabentextHtml: text is String ? text : null),
+      );
+      return legeStackFrageAb(
+        frage: stackFrage,
+        arbeitsordner: arbeitsordner,
+        dateiStamm: dateinamenStammZu(aufgabe.titel),
+        version: version,
+        vorgaenger: vorgaenger,
+        vollbild: aufgabe.anzeige.vollbild == true,
+      );
+    }),
+  );
+
   /// Die Aufgabe aus dem Parameter `aufgabe`; fehlt er, die fertige Aufgabe des
   /// Editors. Wirft [FormatFehler] oder [Anleitung].
   Future<Stromlaufplanaufgabe> _aufgabeOderFertige(
@@ -526,6 +605,13 @@ Future<Antwort> _melde(Future<Antwort> Function() arbeit) => melde(
     ),
     PlanPruefkernFehler(:final meldung) => Antwort.fehler(
       'Der Prüfkern ist gescheitert: $meldung',
+    ),
+    PfadFehler(:final meldung) => Antwort.fehler(meldung),
+    StackFrageFehler(:final meldung) => Antwort.fehler(
+      'Die STACK-Frage lässt sich nicht erzeugen: $meldung',
+    ),
+    FileSystemException(:final message) => Antwort.fehler(
+      'Eine Datei ließ sich nicht lesen oder schreiben: $message',
     ),
     _ => null,
   },

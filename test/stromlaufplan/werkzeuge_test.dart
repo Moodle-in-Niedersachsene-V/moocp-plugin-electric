@@ -7,9 +7,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/json/json_lesen.dart';
+import 'package:elektro/core/mcp/app_zugang.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/core/web/browser_oeffner.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_stack_ablage.dart';
+import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 const _beispiele = 'test/stromlaufplan/beispiele';
@@ -28,6 +33,15 @@ Map<String, Object?> _entwurf(Map<String, Object?> aufgabe) => {
   'entwurf': true,
   ...aufgabe,
 };
+
+class _Zugang implements AppZugang {
+  _Zugang(this.pfad);
+
+  final String pfad;
+
+  @override
+  Future<String> arbeitsunterordner() async => pfad;
+}
 
 /// Spielt die Seite des Editors nach. Der Stand der Seite ist der Entwurf, den
 /// sie vom Plugin bekommen hat, mit den Änderungen der „Lehrkraft“.
@@ -166,8 +180,13 @@ class _Seite implements BrowserOeffner {
 void main() {
   late _Seite seite;
   late StromlaufplanWerkzeuge werkzeuge;
+  late Directory temp;
+  late String arbeit;
 
   setUp(() {
+    temp = Directory.systemTemp.createTempSync('elektro_plan_werkzeuge_test');
+    arbeit = p.join(temp.path, 'arbeit');
+    Directory(p.join(arbeit, 'plugin-elektro')).createSync(recursive: true);
     seite = _Seite();
     werkzeuge = StromlaufplanWerkzeuge(
       webOrdner: Directory('web'),
@@ -178,17 +197,19 @@ void main() {
   tearDown(() async {
     seite.halte();
     await werkzeuge.appEndet();
+    temp.deleteSync(recursive: true);
   });
 
   Future<Antwort> rufe(
     Werkzeug w, [
     Map<String, Object?> argumente = const {},
+    bool mitZugang = false,
   ]) => w.aufruf(
     Werkzeugaufruf(
       argumente: argumente,
       profil: 'moodle',
       appAdresse: null,
-      appZugang: null,
+      appZugang: mitZugang ? _Zugang(p.join(arbeit, 'plugin-elektro')) : null,
     ),
   );
 
@@ -206,6 +227,7 @@ void main() {
       'elektro_stromlaufplan_editor_aendern',
       'elektro_stromlaufplan_pruefen',
       'elektro_stromlaufplan_bewerten',
+      'elektro_stromlaufplan_frage',
     ]);
     for (final w in werkzeuge.alle) {
       expect(w.beschreibung.length, greaterThan(200), reason: w.name);
@@ -574,6 +596,167 @@ void main() {
         'aufgabe': _aufgabe('selbsthaltung'),
       });
       expect(a.fehler, isTrue);
+    });
+  });
+
+  group('elektro_stromlaufplan_frage', () {
+    const vorlageText =
+        '<quiz><question type="stack"><stackversion><text>2026101500'
+        '</text></stackversion></question></quiz>';
+
+    File vorlage([String text = vorlageText]) =>
+        File(p.join(arbeit, 'vorlage.xml'))..writeAsStringSync(text);
+
+    Future<Antwort> frage(Map<String, Object?> argumente) =>
+        rufe(werkzeuge.frage, argumente, true);
+
+    Map<String, Object?> normiert(Map<String, Object?> j) =>
+        Stromlaufplanaufgabe.ausJson(JsonObjekt.von(j, 'a')).alsJson();
+
+    test('die Frage liegt im Ordner des Plugins und trägt die Aufgabe', () async {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final a = await frage({'aufgabe': aufgabe, 'vorlage': vorlage().path});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('fragen_importieren'));
+      expect(a.text, isNot(contains('fragen_version_importieren')));
+      expect(a.text, contains('24 Punkte'));
+      final datei = a.text.split('\n')[1];
+      expect(datei, endsWith('.xml'));
+      // Relativ zum Arbeitsordner: ein absoluter Pfad trüge den Benutzernamen.
+      expect(p.isRelative(datei), isTrue, reason: datei);
+      final wurzel = Directory(arbeit).resolveSymbolicLinksSync();
+      expect(a.text, isNot(contains(wurzel)));
+      final xml = File(p.join(wurzel, datei)).readAsStringSync();
+      expect(xml, contains('2026101500'));
+      expect(xml, contains('<name>ans1</name>'));
+      expect(aufgabeAusStackXml(xml).alsJson(), normiert(aufgabe));
+    });
+
+    test('ohne aufgabe: die fertige Aufgabe aus dem Editor', () async {
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite.beendet.future;
+      final a = await frage({'vorlage': vorlage().path});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('fragen_importieren'));
+    });
+
+    test('ohne aufgabe und ohne Editor sagt es, was zu tun ist', () async {
+      final a = await frage({'vorlage': vorlage().path});
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('Gib stattdessen „aufgabe“ an.'));
+    });
+
+    test('der Aufgabentext kommt über den Editor', () async {
+      final a = await frage({
+        'aufgabe': _aufgabe('selbsthaltung'),
+        'vorlage': vorlage().path,
+        'aufgabentext': '<p>Zeichne die <b>Schaltung</b>.</p>',
+      });
+      final datei = File(
+        p.join(
+          Directory(arbeit).resolveSymbolicLinksSync(),
+          a.text.split('\n')[1],
+        ),
+      );
+      expect(
+        datei.readAsStringSync(),
+        contains('<p>Zeichne die <b>Schaltung</b>.</p>'),
+      );
+    });
+
+    test('neue Version: Sachnummer und Bezug der Frage in Moodle', () async {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final erste = await frage({
+        'aufgabe': aufgabe,
+        'vorlage': vorlage().path,
+      });
+      final wurzel = Directory(arbeit).resolveSymbolicLinksSync();
+      // So exportiert Moodle über moocp: Kennung im Kommentar.
+      final export = File(p.join(wurzel, erste.text.split('\n')[1]))
+          .readAsStringSync()
+          .replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n')
+          .replaceFirst(
+            RegExp(r'<idnumber>[^<]*</idnumber>'),
+            '<idnumber>alte-nummer</idnumber>',
+          );
+      final neu = {...aufgabe, 'titel': 'Neuer Titel'};
+      final a = await frage({'aufgabe': neu, 'vorlage': vorlage(export).path});
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('Sachnummer alte-nummer'));
+      expect(a.text, contains('fragen_version_importieren'));
+      expect(a.text, contains('18214'));
+      final xml = File(p.join(wurzel, a.text.split('\n')[1]))
+          .readAsStringSync();
+      expect(xml, contains('<!-- question: 18214  -->'));
+      expect(aufgabeAusStackXml(xml).titel, 'Neuer Titel');
+    });
+
+    test('weist eine Vorlage außerhalb ab und schreibt nichts', () async {
+      final fremd = File(p.join(temp.path, 'fremd.xml'))
+        ..writeAsStringSync(vorlageText);
+      final a = await frage({
+        'aufgabe': _aufgabe('selbsthaltung'),
+        'vorlage': fremd.path,
+      });
+      expect(a.fehler, isTrue);
+      expect(a.text, contains('außerhalb'));
+      expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+    });
+
+    test('ohne vorlage, ohne Zugang, ohne STACK-Version', () async {
+      final ohne = await frage({'aufgabe': _aufgabe('selbsthaltung')});
+      expect(ohne.fehler, isTrue);
+      expect(ohne.text, contains('vorlage fehlt'));
+      final keinZugang = await rufe(werkzeuge.frage, {
+        'aufgabe': _aufgabe('selbsthaltung'),
+        'vorlage': vorlage().path,
+      });
+      expect(keinZugang.fehler, isTrue);
+      expect(keinZugang.text, contains('Zugang'));
+      final keineVersion = await frage({
+        'aufgabe': _aufgabe('selbsthaltung'),
+        'vorlage': vorlage('<quiz/>').path,
+      });
+      expect(keineVersion.fehler, isTrue);
+      expect(keineVersion.text, contains('STACK-Version'));
+    });
+
+    test(
+      'eine Aufgabe, die keine Frage ergibt, wird mit Grund gemeldet',
+      () async {
+        final ohneMuster = _aufgabe('selbsthaltung')..remove('musterloesung');
+        final a = await frage({
+          'aufgabe': ohneMuster,
+          'vorlage': vorlage().path,
+        });
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('musterloesung fehlt'));
+        final verboten = _aufgabe('selbsthaltung')
+          ..['aufgabentext'] = 'siehe http://beispiel.de';
+        final b = await frage({'aufgabe': verboten, 'vorlage': vorlage().path});
+        expect(b.fehler, isTrue);
+        expect(b.text, contains('STACK-Frage lässt sich nicht erzeugen'));
+        expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+      },
+    );
+
+    test('Hinweis, dass Vollbild nur im Element wirkt', () async {
+      Future<Antwort> mit(bool vollbild) => frage({
+        'aufgabe': {
+          ..._aufgabe('selbsthaltung'),
+          'anzeige': {
+            'feedback': true,
+            'musterloesung': false,
+            'export': true,
+            'vollbild': vollbild,
+          },
+        },
+        'vorlage': vorlage().path,
+      });
+      final a = await mit(true);
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(a.text, contains('anzeige.vollbild wirkt nur im Element'));
+      expect((await mit(false)).text, isNot(contains('Vollbild')));
     });
   });
 }

@@ -1,0 +1,148 @@
+import 'dart:convert';
+
+import '../../../core/stack/stack_text.dart';
+import '../domain/stromlaufplan.dart';
+import '../domain/stromlaufplanaufgabe.dart';
+import 'plan_stack_quellen.dart';
+import 'plan_stack_vorlagen.dart';
+
+/// Höhe der Rahmen in Pixel: der Editor füllt sie ganz aus (Option fuellen).
+const planHoeheEditor = 760;
+const planHoeheMuster = 520;
+
+/// Kennung der Frage in Moodle aus dem Titel.
+String planIdnummerZu(String titel) => 'plan-${idnummerStammZu(titel)}';
+
+// Was Lernende kennen: nur benannte Felder, nie ein unbekanntes. Die Aufgabe
+// kennt `weitere` Felder (alles, was eine neuere Fassung oder die KI dazugibt);
+// sie gehören nicht in den Browser.
+
+Map<String, Object?> _betriebsmittel(Betriebsmittel b) => {
+  'kennzeichen': b.kennzeichen,
+  'art': b.art,
+  'text': ?b.text,
+  'zeit': ?b.zeit,
+  // `anlaufschutz` ist eine Entscheidung der Lehrkraft für die Prüfung der
+  // Aufgabe und gehört nicht in den Browser.
+};
+
+Map<String, Object?> _anforderung(PlanAnforderung x, {required bool mitText}) =>
+    {
+      'id': x.id,
+      'art': x.art,
+      'ausdruck': ?x.ausdruck,
+      'regel': ?x.regel,
+      'punkte': x.punkte,
+      'kategorie': ?x.kategorie,
+      if (x.setztVoraus.isNotEmpty) 'setzt_voraus': x.setztVoraus,
+      if (mitText) 'text': ?x.text,
+    };
+
+Map<String, Object?> _beschriftung(Beschriftung b) => {
+  'kennzeichen': b.kennzeichen,
+  'anschluesse': b.anschluesse,
+  'strompfade': b.strompfade,
+};
+
+Map<String, Object?> _anzeige(PlanAnzeige a) => {
+  'feedback': ?a.feedback,
+  'musterloesung': ?a.musterloesung,
+  'export': ?a.export,
+  'zwischenablage': ?a.zwischenablage,
+  'vollbild': ?a.vollbild,
+};
+
+// Die Einträge eines Plans gehören dem Editor und gehen ganz hinein; fremde
+// Felder auf der Ebene des Plans nicht.
+Map<String, Object?> _plan(Stromlaufplan p) {
+  final j = p.alsJson();
+  return {
+    'bauteile': j['bauteile'],
+    'leitungen': j['leitungen'],
+    if (j.containsKey('strompfade')) 'strompfade': j['strompfade'],
+  };
+}
+
+/// Die Aufgabe, wie der Editor im Fragetext sie bekommt: eine Positivliste
+/// dessen, was er braucht. Der Editor bewertet in STACK selbst, deshalb stehen
+/// die Anforderungen immer darin (Lernende können sie im Quelltext lesen; die
+/// Entscheidung steht im ADR 0008), ihre Texte aber nur mit Feedback. Die
+/// Musterlösung gibt es nur mit freigegebener Musterlösung; Gegenproben und
+/// alle Felder, die diese Fassung nicht kennt, nie. Der Fragetext erreicht den
+/// Browser der Lernenden.
+Map<String, Object?> planEditorAufgabe(Stromlaufplanaufgabe a) => {
+  'titel': ?a.titel,
+  'aufgabentext': ?a.aufgabentext,
+  'betriebsmittel': [for (final b in a.betriebsmittel) _betriebsmittel(b)],
+  'beschriftung': _beschriftung(a.beschriftung),
+  'vorgabe_gesperrt': a.vorgabeGesperrt,
+  'anforderungen': [
+    for (final x in a.anforderungen)
+      _anforderung(x, mitText: a.anzeige.feedback == true),
+  ],
+  'anzeige': _anzeige(a.anzeige),
+  if (a.ausgangsstellung case final vorgabe?)
+    'ausgangsstellung': _plan(vorgabe),
+  if (a.anzeige.musterloesung == true)
+    if (a.musterloesung case final muster?) 'musterloesung': _plan(muster),
+};
+
+/// JavaScript für den Block im Fragetext: Kerne, Bewertung (der Editor bewertet
+/// damit und schreibt Fingerabdruck, Plan und Auswertung in die Antwortfelder),
+/// Hilfe und Editor mit der Aufgabe von [planEditorAufgabe]. [kennung] und
+/// [schluessel] sind die Zahlen der Frage, mit denen der Editor die Auswertung
+/// kennzeichnet (siehe `logo-abnahme.mac`). Alles steckt in einer Funktion.
+String planEditorCode(
+  PlanStackQuellen quellen,
+  Stromlaufplanaufgabe aufgabe, {
+  required int kennung,
+  required int schluessel,
+}) {
+  final teile = [
+    quellen.kernGemeinsam,
+    quellen.sim,
+    quellen.pruef,
+    quellen.hilfe,
+    quellen.editor,
+  ].map(ohneKommentare);
+  final start = einsetzen(editorStart, {
+    'CSS': jsonEncode(quellen.editorCss),
+    'AUFGABE': jsonEncode(planEditorAufgabe(aufgabe)),
+    'DIAGNOSE': 'false',
+    'KENNUNG': '$kennung',
+    'SCHLUESSEL': '$schluessel',
+    'STARTFEHLER': startFehler,
+  });
+  return fuerStack(
+    "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
+  );
+}
+
+/// JavaScript für den zweiten Block im allgemeinen Feedback: nur Simulation und
+/// Editor, die Musterlösung als eigene Lösung im Lesemodus. Ohne Bewertung und
+/// Hilfe (nichts davon ist im Lesemodus erreichbar), ohne gebundene Eingaben.
+/// Wirft [StackFrageFehler], wenn die Aufgabe keine Musterlösung hat.
+String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
+  final muster = aufgabe.musterloesung;
+  if (muster == null) {
+    throw const StackFrageFehler('Die Aufgabe hat keine Musterlösung.');
+  }
+  final teile = [quellen.sim, quellen.editor].map(ohneKommentare);
+  final klein = {
+    'titel': ?aufgabe.titel,
+    'betriebsmittel': [
+      for (final b in aufgabe.betriebsmittel) _betriebsmittel(b),
+    ],
+    'beschriftung': _beschriftung(aufgabe.beschriftung),
+    'anzeige': {'feedback': false, 'musterloesung': false, 'export': false},
+  };
+  final start = einsetzen(musterStart, {
+    'CSS': jsonEncode(quellen.editorCss),
+    'AUFGABE': jsonEncode(klein),
+    'MUSTER': jsonEncode(_plan(muster)),
+    'STARTFEHLER': startFehler,
+  });
+  return fuerStack(
+    "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
+  );
+}

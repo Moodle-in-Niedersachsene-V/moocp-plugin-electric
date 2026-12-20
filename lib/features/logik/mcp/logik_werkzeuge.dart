@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/lebenszyklus.dart';
+import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/mcp/werkzeug_geruest.dart';
 import '../../../core/web/browser_oeffner.dart';
@@ -603,12 +604,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       }
       final vorlage = File(vorlagePfad).readAsStringSync();
       final version = stackVersionAusVorlage(vorlage);
-      if (version == null) {
-        return const Antwort.fehler(
-          'Die Vorlage nennt keine STACK-Version: Nimm eine Datei, die '
-          'stack_xml gebaut hat.',
-        );
-      }
+      if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
       final quellen = await StackQuellen.ausWebOrdner(await _web());
       final text = aufruf.argumente['aufgabentext'];
@@ -618,37 +614,13 @@ final class LogikWerkzeuge implements Lebenszyklus {
           quellen,
         ).erzeuge(aufgabe, aufgabentextHtml: text is String ? text : null),
       );
-      final datei = File(
-        p.join(
-          arbeitsordner.eigener,
-          '${dateinamenStammZu(aufgabe.titel)}.xml',
-        ),
-      )..writeAsStringSync(stackFrage.alsXml(version, vorgaenger: vorgaenger));
-      final sachnummer = vorgaenger?.idnummer ?? stackFrage.idnummer;
-      final weiter = vorgaenger == null
-          ? 'Als Nächstes: die Frage mit fragen_importieren (sammlung, '
-                'kategorie, datei) anlegen. Danach stack_testen.'
-          : 'Sie ist die nächste Version der Frage ${vorgaenger.frageId}. Als '
-                'Nächstes: fragen_version_importieren (sammlung, kategorie, '
-                'datei). Danach stack_testen.';
-      final vollbildHinweis = aufgabe.anzeige.vollbild == true
-          ? '\nHinweis: anzeige.vollbild wirkt nur im Element, nicht in der '
-                'STACK-Frage: STACK legt den Rahmen selbst an, und der '
-                'Browser lehnt Vollbild darin ab. Die Frage hat keinen '
-                'Vollbild-Knopf; Herunterladen (anzeige.export) geht.'
-          : '';
-      final fehlende = stackFrage.ausgelasseneTests == 0
-          ? ''
-          : '\nHinweis: ${stackFrage.ausgelasseneTests} Testfall/Testfälle '
-                'fehlen, weil ihre Eingabe für die Schaltung länger als '
-                '$testEingabeHoechstlaenge Zeichen wäre; Moodle prüft diese '
-                'Fälle beim Import nicht.';
-      return Antwort.text(
-        'Die STACK-Frage „${stackFrage.name}“ (Sachnummer $sachnummer, '
-        '${stackFrage.punkte} Punkte, ${stackFrage.tests.length} Testfälle) '
-        'liegt im Arbeitsordner von moocp in:\n'
-        '${arbeitsordner.fuerAntwort(datei.path)}\n$weiter'
-        '$fehlende$vollbildHinweis',
+      return legeStackFrageAb(
+        frage: stackFrage,
+        arbeitsordner: arbeitsordner,
+        dateiStamm: dateinamenStammZu(aufgabe.titel),
+        version: version,
+        vorgaenger: vorgaenger,
+        vollbild: aufgabe.anzeige.vollbild == true,
       );
     }),
   );

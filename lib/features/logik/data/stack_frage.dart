@@ -188,21 +188,18 @@ class StackFrageErzeuger {
     required int kennung,
     required int schluessel,
     required bool einzelfehler,
-  }) {
-    final anteil = erreicht / hoechst;
-    final voll = anteil == 1;
-    // Die umschließenden Anführungszeichen zählen mit. Der Text enthält kein
-    // `&`, `<`, `>` (bereinigeText im Kern), die XML maskiert also nichts.
-    final ans3 =
-        '"${_kern.kuerzeAuswertung(auswertung.auswertung, auswertung.antwort, kennung: kennung, schluessel: schluessel, maxBytes: testEingabeHoechstlaenge - 2)}"';
-    return StackTestfall(
-      beschreibung:
-          '${f.name}: $erreicht von $hoechst Punkten'
-          '${einzelfehler ? ' (Einzelfehler)' : ''}',
-      eingaben: {'ans1': antwort, 'ans2': '"{}"', 'ans3': ans3},
-      punkte: (anteil * 10000).round() / 10000,
-      abzug: voll ? 0 : 0.1,
-      hinweis: voll ? 'prt1-1-T' : 'prt1-1-F',
-    );
-  }
+  }) => abnahmeTestfall(
+    name: f.name,
+    erreicht: erreicht,
+    hoechst: hoechst,
+    ans1: antwort,
+    auswertung: _kern.kuerzeAuswertung(
+      auswertung.auswertung,
+      auswertung.antwort,
+      kennung: kennung,
+      schluessel: schluessel,
+      maxBytes: testEingabeHoechstlaenge - 2,
+    ),
+    einzelfehler: einzelfehler,
+  );
 }

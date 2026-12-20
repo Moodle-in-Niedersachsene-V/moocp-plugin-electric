@@ -30,7 +30,8 @@ const startFehler = r'''
 
 /// Start des Editors im Fragetext: Stil einbauen, `AUFGABE` setzen und den
 /// Editor entweder in der Frage (an die Eingaben gebunden) oder als
-/// eigenständige Seite starten. Eigenständig heißt: kein `divid`. Platzhalter:
+/// eigenständige Seite starten. Eigenständig heißt: kein `divid`. Platzhalter
+/// (die Vorlage ist in [editorStart] aus den Stücken `_vorlage…` zusammengesetzt):
 /// CSS, AUFGABE, DIAGNOSE, DATEINAME, KENNUNG, SCHLUESSEL, STARTFEHLER.
 ///
 /// Die Option `vollbild` des Editors gibt dieser Start nie mit, auch bei
@@ -44,17 +45,25 @@ const startFehler = r'''
 /// Die Auswertung trägt immer die endgültigen Punkte; die Suche nach dem
 /// Einzelfehler kann bei großen Aufgaben in Stücken weiterlaufen und ergänzt
 /// danach nur die Zeile „Nur ein Fehler“.
-const _editorVorlage = r'''
+const _vorlageKopf = r'''
 
   var stil = document.createElement('style');
   stil.textContent = @@CSS@@;
   document.head.appendChild(stil);
   var AUFGABE = @@AUFGABE@@;
   var DIAGNOSE = @@DIAGNOSE@@;
-  var DATEINAME = @@DATEINAME@@;
-  var FRAGE_NR = @@KENNUNG@@;
+''';
+
+const _vorlageDateiname = r'''  var DATEINAME = @@DATEINAME@@;
+''';
+
+const _vorlageFrage = r'''  var FRAGE_NR = @@KENNUNG@@;
   var FRAGE_ZAHL = @@SCHLUESSEL@@;
   var @@EDITOR@@ = window.@@EDITOR@@;
+''';
+
+/// Die Quelle der heruntergeladenen Seite und die Optionen für den Export.
+const _vorlageExport = r'''
 
   // Die eigene Quelle für den Download: der Text dieser Funktion; fehlt er, der Text des Skripts (currentScript).
   var skript = document.currentScript && document.currentScript.textContent ? document.currentScript.textContent : '';
@@ -76,9 +85,25 @@ const _editorVorlage = r'''
     o.fuellen = true;
     return o;
   }
+''';
+
+/// Ohne heruntergeladene Seite gibt es keine Quelle zu sichern; was der Editor
+/// beim Speichern schreibt, bestimmt er selbst. Die Diagnose nennt die Quelle
+/// weiter, deshalb gibt es die beiden Variablen.
+const _vorlageExportEinfach = r'''
+
+  var quelle = null, quelleArt = 'nicht gesichert';
+  function exportOptionen() {
+    return { fuellen: true };
+  }
+''';
+
+const _vorlageStartfehler = r'''
 
 @@STARTFEHLER@@
-  // Eigenständiger Betrieb: die heruntergeladene Seite (kein divid), Stand aus window.LOGO_STAND
+''';
+
+const _vorlageEigenstaendig = r'''  // Eigenständiger Betrieb: die heruntergeladene Seite (kein divid), Stand aus window.LOGO_STAND
   if (typeof divid === 'undefined') {
     var platzSeite = document.getElementById('logo-editor');
     if (!platzSeite) {
@@ -89,12 +114,14 @@ const _editorVorlage = r'''
     }
     var o1 = exportOptionen();
     var s1 = window.LOGO_STAND;
-    if (s1 && s1.schaltung && Array.isArray(s1.schaltung.bloecke)) o1.stand = s1.schaltung;
+    if (s1 && s1.schaltung && Array.isArray(s1.schaltung.@@STANDLISTE@@)) o1.stand = s1.schaltung;
     @@EDITOR@@.starte(platzSeite, AUFGABE, o1);
     return;
   }
 
-  // In der STACK-Frage
+''';
+
+const _vorlageInDerFrage = r'''  // In der STACK-Frage
   var kasten = document.getElementById(divid);
   if (!kasten || typeof stack_js === 'undefined' || !stack_js || typeof stack_js.request_access_to_input !== 'function') {
     zeigeStartFehler(new Error('Die STACK-Schnittstelle stack_js.request_access_to_input fehlt oder hat sich geändert.'));
@@ -152,7 +179,7 @@ const _editorVorlage = r'''
     if (e2.value) {
       try {
         var d = JSON.parse(e2.value);
-        if (d && Array.isArray(d.bloecke)) o2.stand = d;      // sonst (unlesbarer Stand) mit der Ausgangsstellung beginnen
+        if (d && Array.isArray(d.@@STANDLISTE@@)) o2.stand = d;      // sonst (unlesbarer Stand) mit der Ausgangsstellung beginnen
       } catch (fehler) { /* unlesbarer Stand */ }
     }
     o2.beiAenderung = function (ed) { schreibe(ed); };
@@ -197,12 +224,34 @@ String einsetzen(String vorlage, Map<String, String> werte) =>
 
 /// Der Startcode des Editors im Fragetext. [editor] ist der Name des globalen
 /// Editor-Objekts, [auswerter] der des globalen Auswerters, der Punkte und
-/// Auswertung für die Antwortfelder rechnet. Die übrigen Platzhalter bleiben
-/// stehen.
-String editorStart({required String editor, required String auswerter}) =>
-    _editorVorlage
+/// Auswertung für die Antwortfelder rechnet. [standListe] ist der Schlüssel der
+/// Liste, an der der Start einen Stand der Lösung erkennt (`bloecke` der
+/// Logikschaltung, `bauteile` des Stromlaufplans).
+///
+/// Mit [eigenstaendig] (Vorgabe) kann die Frage auch als heruntergeladene Seite
+/// laufen: Der Start sichert dann die eigene Quelle und kennt den Betrieb ohne
+/// `divid`. Ein Editor, der keine solche Seite schreibt, setzt es auf `false`;
+/// der Start bleibt dann auf die STACK-Frage beschränkt. Die übrigen
+/// Platzhalter bleiben stehen (ohne [eigenstaendig] auch DATEINAME nicht).
+String editorStart({
+  required String editor,
+  required String auswerter,
+  String standListe = 'bloecke',
+  bool eigenstaendig = true,
+}) =>
+    [
+          _vorlageKopf,
+          if (eigenstaendig) _vorlageDateiname,
+          _vorlageFrage,
+          eigenstaendig ? _vorlageExport : _vorlageExportEinfach,
+          _vorlageStartfehler,
+          if (eigenstaendig) _vorlageEigenstaendig,
+          _vorlageInDerFrage,
+        ]
+        .join()
         .replaceAll('@@EDITOR@@', editor)
-        .replaceAll('@@AUSWERTER@@', auswerter);
+        .replaceAll('@@AUSWERTER@@', auswerter)
+        .replaceAll('@@STANDLISTE@@', standListe);
 
 /// Der Startcode der Musterlösung im allgemeinen Feedback; [editor] wie bei
 /// [editorStart].

@@ -13,8 +13,8 @@ import 'stromlaufplanaufgabe.dart';
 /// Die Bewertung und die Werkzeuge rufen `bewerte`, `bewerteBegrenzt`,
 /// `teilloesungsplaene`, `schaltungsfehler`, `aufgabeFehler`, `steigende` und
 /// `formverstoesse`; `fingerabdruck`, `auswertung`, `kuerzeAuswertung`,
-/// `kennzeichen` und `netzliste` sind die Schnittstelle für die STACK-Frage und
-/// das Zurücklesen, die noch keinen Aufrufer im Plugin haben.
+/// `kennzeichen` und `netzliste` sind die Schnittstelle für die STACK-Frage
+/// (Testfälle und Abnahme in Dart) und das Zurücklesen.
 abstract interface class StromlaufplanPruefkern {
   /// Bewertet [plaene] gegen [aufgabe]; ein Bericht je Plan in derselben
   /// Reihenfolge. Ein ungültiger Plan ergibt einen Bericht mit

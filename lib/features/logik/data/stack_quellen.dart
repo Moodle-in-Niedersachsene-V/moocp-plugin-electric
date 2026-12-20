@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../../core/stack/abnahme_maxima.dart';
 import '../../../core/web/gemeinsame_quellen.dart';
 import '../domain/pruefkern.dart';
 import 'web_ordner.dart';
@@ -88,10 +89,5 @@ class StackQuellen {
 
   /// Die Abnahme ohne Kommentare und Leerzeilen, so wie sie in die
   /// Fragenvariablen kommt.
-  String get abnahmeMaxima => abnahmeMac
-      .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
-      .split(RegExp(r'\r?\n'))
-      .map((z) => z.trimRight())
-      .where((z) => z.trim().isNotEmpty)
-      .join('\n');
+  String get abnahmeMaxima => abnahmeMaximaAus(abnahmeMac);
 }
