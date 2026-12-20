@@ -34,6 +34,14 @@
     editor.lade(D.loesungen.fehler_negation_fehlt, 'probe');
     editor.einpassen();
     editor.pruefe();
+  } else if (szene === 'gesperrt') {
+    // Lösungsmodus mit gesperrter Ausgangsstellung: Sie ist die Lösung aus dem Parameter `vorgabe` (Vorgabe: eine
+    // Lösung mit Fehler); alle Teile davon lassen sich nur anschließen.
+    const name = new URLSearchParams(location.search).get('vorgabe') || 'fehler_negation_fehlt';
+    const aufgabe = Object.assign({}, D.aufgabe, { vorgabe_gesperrt: true, ausgangsstellung: D.loesungen[name] });
+    const editor = LogoEditor.starte(behaelter, aufgabe, { fuellen: true });
+    editor.einpassen();
+    window.editor = editor;
   } else {
     behaelter.textContent = 'Unbekannte Szene: ' + szene;
   }

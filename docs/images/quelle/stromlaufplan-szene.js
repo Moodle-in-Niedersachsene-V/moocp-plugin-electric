@@ -2,6 +2,8 @@
 // Lösung daraus. Aufruf: stromlaufplan-szene.html?aufgabe=selbsthaltung&loesung=muster&modus=loesen|erstellen (im Lösungsmodus mit &lesen=1 im Lesemodus)
 // Rückmeldung und Zustand (Lösungsmodus): &feedback=an|aus ersetzt anzeige.feedback der Aufgabe, &lesen=1 startet im Lesemodus,
 // &gesperrt=1 ruft nach dem Start editor.sperre() auf (Abgabe: Nachbewerten).
+// Vorgabe sperren (Lösungsmodus): &sperren=1 setzt vorgabe_gesperrt; &vorgabe=muster nimmt die genannte Lösung als Vorgabe der
+// Aufgabe (die Beispiele haben eine Vorgabe ohne Leitungen), &loesung=… bleibt der gespeicherte Stand, mit dem der Editor beginnt.
 // Die Stufen der Beschriftung (die Beispielaufgaben tragen teils eigene): &kennzeichen=automatisch|auswahlliste|freitext,
 // &anschluesse=automatisch|auswahlliste|freitext, &strompfade=automatisch|von_hand; sie ersetzen aufgabe.beschriftung.
 // Die Seite muss von einem Server am Wurzelordner des Projekts kommen (etwa python -m http.server 8123).
@@ -112,6 +114,7 @@
   Promise.all([
     laden(BASIS + aufgabeName + '/aufgabe.json'),
     loesungName ? laden(BASIS + aufgabeName + '/loesungen/' + loesungName + '.json') : Promise.resolve(null),
+    q.get('vorgabe') ? laden(BASIS + aufgabeName + '/loesungen/' + q.get('vorgabe') + '.json') : Promise.resolve(null),
   ]).then((teile) => {
     const aufgabe = teile[0];
     // Die Entwicklerseite setzt die Stufen, die in der Adresse gewählt sind, und nur diese; die übrigen bleiben, wie die Aufgabe sie hat.
@@ -127,6 +130,8 @@
       if (q.get('feedback') === 'aus') aufgabe.anzeige.feedback = false;
       if (q.get('lesen') === '1') optionen.nurLesen = true;
       if (teile[1]) optionen.stand = teile[1];
+      if (q.get('sperren') === '1') aufgabe.vorgabe_gesperrt = true;
+      if (teile[2]) aufgabe.ausgangsstellung = teile[2];
     }
     if (modus === 'erstellen') {
       optionen.beiFertig = (e) => { console.log('Fertig', e); };

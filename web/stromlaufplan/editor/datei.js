@@ -78,7 +78,13 @@
         k.zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      k.editor.lade(r.schaltung);
+      const vorgabe = k.eigen.modell.pruefeVorgabe(r.schaltung);
+      if (vorgabe.fehler) {
+        const f = wer + ' wurde nicht geladen: ' + vorgabe.fehler;
+        k.zeigeMeldung(f, true);
+        return { ok: false, meldung: f };
+      }
+      k.editor.lade(vorgabe.schaltung);
       const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
       k.zeigeMeldung(m, false);
       return { ok: true, meldung: m };

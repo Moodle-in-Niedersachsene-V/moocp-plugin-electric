@@ -580,6 +580,33 @@ void main() {
     );
   });
 
+  group('Sperre der Vorgabe', () {
+    test('fest ändert weder Punkte noch Bericht', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      for (final name in ['muster', 'ohne-selbsthaltung']) {
+        Stromlaufplan plan({required bool fest}) {
+          final json = jsonDecode(
+            jsonEncode(_loesung('selbsthaltung', name)),
+          ) as Map<String, Object?>;
+          if (fest) {
+            for (final x in [
+              ...json['bauteile'] as List,
+              ...json['leitungen'] as List,
+            ]) {
+              (x as Map)['fest'] = true;
+            }
+          }
+          return Stromlaufplan.ausJson(JsonObjekt.von(json, 'Plan'));
+        }
+
+        final frei = kern.bewerte(aufgabe, [plan(fest: false)]).single;
+        final fest = kern.bewerte(aufgabe, [plan(fest: true)]).single;
+        expect(fest.punkte, frei.punkte, reason: name);
+        expect(berichtText(fest), berichtText(frei), reason: name);
+      }
+    });
+  });
+
   group('teilloesungen', () {
     // Punkte der Musterlösung ohne das Hauptsymbol des Betriebsmittels, als
     // Tatsache festgehalten; die Beispielaufgaben sind die Messlatte.

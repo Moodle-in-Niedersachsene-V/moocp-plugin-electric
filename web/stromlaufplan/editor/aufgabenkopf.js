@@ -1,6 +1,6 @@
 /*
  * Der Kopf der Aufgabe im Erstellmodus des Stromlaufplan-Editors (global PlanAufgabenkopf): Titel, Aufgabentext, die Schalter für
- * Lernende, die Stufen der Beschriftung und die Texte der Betriebsmittel. Wie im Kopf des Logikeditors steht der Kopf über der
+ * Lernende, die Sperre der Vorgabe, die Stufen der Beschriftung und die Texte der Betriebsmittel. Wie im Kopf des Logikeditors steht der Kopf über der
  * Werkzeugleiste, und jede Eingabe gilt sofort für den Entwurf. Wird von editor/editor.js geladen und mit dem Kontext des Editors
  * gebaut (siehe dort); läuft nur im Browser.
  *
@@ -34,6 +34,9 @@
       'Lernende bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'],
   ];
 
+  const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
+    + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
+
   /** Die Gruppen der Beschriftung mit den Namen, die Lernende kennen, und den Wörtern der Stufen. */
   const GRUPPEN = [
     ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
@@ -66,6 +69,11 @@
         return h('div', { class: 'sp-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }), info(erklaerung));
       }));
 
+    const sperre = h('input', { type: 'checkbox', id: fid('sperre') });
+    const sperreGruppe = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('vorgabe') },
+      h('span', { class: 'sp-ek-schalter-titel', id: fid('vorgabe'), text: 'Vorgabe:' }),
+      h('div', { class: 'sp-ek-pruef' }, sperre, h('label', { for: fid('sperre'), text: 'Vorgabe sperren' }), info(SPERRE_ERKLAERUNG)));
+
     const stufenFelder = {};
     const stufen = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('stufen') },
       h('span', { class: 'sp-ek-schalter-titel', id: fid('stufen'), text: 'Beschriftung der Lernenden:' }),
@@ -84,7 +92,7 @@
     const rahmen = h('div', { class: 'sp-erstellkopf' },
       h('div', { class: 'sp-ek-zeile' }, feldMit('Titel', titel, 'titel', 'sp-ek-breit'), schalter),
       h('div', { class: 'sp-ek-zeile sp-ek-textzeile' }, feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', text, 'text', 'sp-ek-breit'), textMehr),
-      h('div', { class: 'sp-ek-zeile' }, stufen),
+      h('div', { class: 'sp-ek-zeile' }, stufen, sperreGruppe),
       betriebsmittel);
 
     /** Der Text eines Betriebsmittels; das Feld ändert nur den Text, Kennzeichen und Art stehen fest. */
@@ -118,6 +126,7 @@
       titel.value = entwurf.titel;
       text.value = entwurf.aufgabentext;
       SCHALTER.forEach(([name]) => { schalterFelder[name].checked = entwurf.anzeige[name] === true; });
+      sperre.checked = entwurf.vorgabeGesperrt === true;
       const aktuell = Bib.beschriftungsstufen(entwurf.beschriftung);
       GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
       zeigeBetriebsmittel();
@@ -136,6 +145,10 @@
       k.aktualisiereAnzeige();
       k.rueckmeldung.zeige();
     }));
+    sperre.addEventListener('change', () => {
+      entwurf.vorgabeGesperrt = sperre.checked;
+      k.aktualisiereAnzeige();
+    });
     GRUPPEN.forEach(([name]) => stufenFelder[name].addEventListener('change', () => {
       entwurf.setzeStufe(name, stufenFelder[name].value);
       // Die Stufe der Strompfade ändert den Streifen über dem Plan, und jede Stufe, was die Prüfung liest.

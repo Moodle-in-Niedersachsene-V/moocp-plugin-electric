@@ -3,7 +3,7 @@
  * im Browser und in QuickJS). Wird nach editor/modell.js geladen.
  *
  *   leererPlan()                   die leere Schaltung { bauteile: [], leitungen: [] }
- *   neuesModell(aufgabe)           ein PlanModell für eine Seite
+ *   neuesModell(aufgabe)           ein PlanModell für eine Seite (mit der Sperre der Vorgabe, wenn die Aufgabe sie verlangt)
  *   standErzeugen(aufgabe, s)      der Stand der eigenen Lösung für Datei und Zwischenablage { plan_stand, titel, schaltung }
  *   standLesen(text)               liest einen Stand (JSON) oder eine bloße Schaltung; { schaltung } oder { fehler }
  *   Entwurf                        der Entwurf der Lehrkraft im Erstellmodus (Klasse, siehe unten)
@@ -23,7 +23,8 @@
     return { bauteile: [], leitungen: [] };
   }
 
-  const neuesModell = () => new PlanModell({});
+  // Das Modell liest `vorgabe_gesperrt` der Aufgabe; die Aufgabe eines Entwurfs hat das Feld nie, die Lehrkraft darf alles ändern.
+  const neuesModell = (aufgabe) => new PlanModell(aufgabe || {});
 
   /** Der Stand der eigenen Lösung für Datei und Zwischenablage. */
   function standErzeugen(aufgabe, schaltung) {

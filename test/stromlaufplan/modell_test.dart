@@ -34,6 +34,13 @@ globalThis.T = {
     });
     return T.sei.liste.map(function (s) { return s.id; });
   },
+  // Ein Modell einer Aufgabe mit gesperrter Vorgabe; es beginnt mit der Vorgabe, jedes Teil fest (wie der Editor).
+  neuGesperrt: function (vorgabe, gesperrt) {
+    T.m = new PlanModell({ vorgabe_gesperrt: gesperrt !== false, ausgangsstellung: vorgabe });
+    T.m.lade(PlanModell.mitFestenTeilen(vorgabe));
+    T.m.vergissVerlauf();
+    return true;
+  },
   neuEditor: function () {
     // Körper wie die Zeichnung der Symbole: Der Rand liegt auf der Anschlusslinie.
     const breite = { schliesser: [-9, 0], spule: [-12, 12], leuchte: [-10, 10] };
@@ -149,6 +156,476 @@ globalThis.T = {
       ]),
     ],
   );
+
+  group('gesperrte Vorgabe', () {
+    // Schließer K1 über Spule Q1, dazu eine Schiene; eine Leitung mit Knick für den inneren Abschnitt.
+    Map<String, Object?> vorgabe() => schaltung(
+      [
+        b('B1', 'schliesser', 100, 100, {'bmk': 'K1'}),
+        b('B2', 'spule', 100, 200, {'bmk': 'Q1'}),
+        b('B3', 'schiene', 40, 40, {'leiter': 'L1', 'laenge': 200}),
+        b('B4', 'leuchte', 300, 200, {'bmk': 'P1'}),
+      ],
+      [
+        v('V1', [
+          [100, 140],
+          [100, 200],
+        ]),
+        v('V2', [
+          [100, 100],
+          [100, 70],
+          [160, 70],
+          [160, 40],
+        ]),
+      ],
+    );
+
+    Map<String, Object?> fest(Map<String, Object?> s) =>
+        (js.rufe('PlanModell.mitFestenTeilen', [s]) as Map).cast();
+
+    void gesperrt([Map<String, Object?>? v]) =>
+        js.rufe('T.neuGesperrt', [v ?? vorgabe()]);
+
+    /// Die Bearbeitung wird mit einem Satz abgelehnt und ändert nichts.
+    void abgelehnt(Map<String, Object?> r, String teil) {
+      expect(r['ok'], isFalse);
+      expect(r['fehler'], contains('gesperrten Vorgabe'));
+      expect(r['fehler'], contains(teil));
+    }
+
+    test('mitFestenTeilen setzt fest an jedes Bauteil und jede Leitung', () {
+      final v0 = vorgabe();
+      final f = fest(v0);
+      for (final x in [...f['bauteile'] as List, ...f['leitungen'] as List]) {
+        expect((x as Map)['fest'], isTrue);
+      }
+      expect(
+        [
+          ...v0['bauteile'] as List,
+          ...v0['leitungen'] as List,
+        ].every((x) => !(x as Map).containsKey('fest')),
+        isTrue,
+        reason: 'die Vorlage bleibt unverändert',
+      );
+    });
+
+    test('fest steht im Stand und kommt unverändert wieder heraus', () {
+      gesperrt();
+      expect(plan(), fest(vorgabe()));
+    });
+
+    test('ein festes Bauteil lässt sich nicht verschieben', () {
+      gesperrt();
+      final vorher = text(plan());
+      abgelehnt(
+        erg('verschiebe', [
+          ['B1'],
+          40,
+          0,
+        ]),
+        'Schließer K1',
+      );
+      abgelehnt(
+        erg('verschiebe', [
+          ['B1', 'B2'],
+          0,
+          40,
+        ]),
+        'weitere',
+      );
+      expect(text(plan()), vorher);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+
+    test('auch das Ziehen (mit Anfangszustand) wird abgelehnt', () {
+      gesperrt();
+      final vorher = ruf('merke');
+      abgelehnt(
+        erg('verschiebe', [
+          ['B1'],
+          40,
+          0,
+          vorher,
+        ]),
+        'Schließer K1',
+      );
+    });
+
+    test('ein festes Bauteil lässt sich nicht drehen', () {
+      gesperrt();
+      final vorher = text(plan());
+      abgelehnt(
+        erg('drehe', [
+          ['B2'],
+          90,
+        ]),
+        'Spule Q1',
+      );
+      expect(text(plan()), vorher);
+    });
+
+    test(
+      'ein festes Bauteil und eine feste Leitung lassen sich nicht löschen',
+      () {
+        gesperrt();
+        final vorher = text(plan());
+        abgelehnt(
+          erg('loesche', [
+            ['B1'],
+          ]),
+          'Schließer K1',
+        );
+        abgelehnt(
+          erg('loesche', [
+            ['V1'],
+          ]),
+          'Die Leitung',
+        );
+        abgelehnt(
+          erg('loesche', [
+            ['B3', 'V2'],
+          ]),
+          'weitere',
+        );
+        expect(text(plan()), vorher);
+      },
+    );
+
+    test('ein festes Bauteil lässt sich nicht umbeschriften', () {
+      gesperrt();
+      final vorher = text(plan());
+      abgelehnt(
+        erg('beschrifte', [
+          'B1',
+          {'bmk': 'S9'},
+        ]),
+        'Schließer K1',
+      );
+      abgelehnt(
+        erg('beschrifte', [
+          'B1',
+          {'text': 'neu'},
+        ]),
+        'umbeschriften',
+      );
+      abgelehnt(
+        erg('beschrifte', [
+          'B4',
+          {
+            'anschluesse': {'o': 'X1'},
+          },
+        ]),
+        'Leuchte',
+      );
+      expect(text(plan()), vorher);
+    });
+
+    test('eine feste Schiene lässt sich nicht verlängern, eine feste Leitung nicht im Abschnitt verschieben', () {
+      gesperrt();
+      final vorher = text(plan());
+      abgelehnt(erg('verlaengereSchiene', ['B3', 'ende', 400]), 'Schiene');
+      abgelehnt(
+        erg('verschiebeAbschnitt', [
+          'V2',
+          1,
+          [100, 90],
+        ]),
+        'Die Leitung',
+      );
+      expect(text(plan()), vorher);
+    });
+
+    test('die Lage einer Beschriftung bleibt frei', () {
+      gesperrt();
+      final r = erg('verschiebeMarke', [
+        'B1',
+        'bmk',
+        [10, -4],
+      ]);
+      expect(r['ok'], isTrue);
+      expect(bauteil('B1')['lage'], {
+        'bmk': [10, -4],
+      });
+      expect(bauteil('B1')['fest'], isTrue);
+    });
+
+    test('freie Teile lassen sich wie sonst bearbeiten', () {
+      gesperrt();
+      final neu = erg('legeAn', ['leuchte', 300, 400]);
+      expect(neu['ok'], isTrue);
+      final id = neu['id'] as String;
+      expect(bauteil(id).containsKey('fest'), isFalse);
+      expect(
+        erg('verschiebe', [
+          [id],
+          40,
+          0,
+        ])['ok'],
+        isTrue,
+      );
+      expect(
+        erg('drehe', [
+          [id],
+          90,
+        ])['ok'],
+        isTrue,
+      );
+      expect(
+        erg('beschrifte', [
+          id,
+          {'bmk': 'P7'},
+        ])['ok'],
+        isTrue,
+      );
+      expect(
+        erg('loesche', [
+          [id],
+        ])['ok'],
+        isTrue,
+      );
+      expect(bauteile(), hasLength(4));
+    });
+
+    test('Leitungen enden an festen Anschlüssen, Schienen und Leitungen', () {
+      gesperrt();
+      final id = erg('legeAn', ['leuchte', 300, 400])['id'] as String;
+      final anAnschluss = erg('zieheLeitung', [
+        {'bauteil': 'B2', 'key': 'u'},
+        {'bauteil': id, 'key': 'o'},
+      ]);
+      expect(anAnschluss['ok'], isTrue, reason: '$anAnschluss');
+      final anSchiene = erg('zieheLeitung', [
+        {
+          'schiene': 'B3',
+          'punkt': [200, 40],
+        },
+        {'bauteil': id, 'key': 'u'},
+      ]);
+      expect(anSchiene['ok'], isTrue, reason: '$anSchiene');
+      final anLeitung = erg('zieheLeitung', [
+        {
+          'leitung': 'V1',
+          'punkt': [100, 170],
+        },
+        {'bauteil': 'B4', 'key': 'o'},
+      ]);
+      expect(anLeitung['ok'], isTrue, reason: '$anLeitung');
+      for (final l in leitungen().where(
+        (l) => l['id'] != 'V1' && l['id'] != 'V2',
+      )) {
+        expect(l.containsKey('fest'), isFalse);
+      }
+    });
+
+    test(
+      'ein festes Teil bleibt, wenn das Bauteil an seinem Ende gelöscht wird',
+      () {
+        gesperrt();
+        final id = erg('legeAn', ['leuchte', 300, 400])['id'] as String;
+        erg('zieheLeitung', [
+          {
+            'leitung': 'V1',
+            'punkt': [100, 170],
+          },
+          {'bauteil': id, 'key': 'o'},
+        ]);
+        expect(
+          erg('loesche', [
+            [id],
+          ])['ok'],
+          isTrue,
+        );
+        expect(leitungen().map((l) => l['id']), ['V1', 'V2']);
+        expect(leitungen().every((l) => l['fest'] == true), isTrue);
+      },
+    );
+
+    test('ein Bauteil, das eine feste Leitung aufschnitte, wird abgelehnt', () {
+      gesperrt();
+      final vorher = text(plan());
+      final r = erg('legeAn', ['schliesser', 100, 150]);
+      expect(r['ok'], isFalse);
+      expect(r['fehler'], contains('Leitung der gesperrten Vorgabe'));
+      expect(text(plan()), vorher);
+      // Ohne die Option schneidet es die Leitung auf (wie immer).
+      js.rufe('T.neuGesperrt', [vorgabe(), false]);
+      expect(erg('legeAn', ['schliesser', 100, 150])['ok'], isTrue);
+    });
+
+    test(
+      'ein freies Bauteil lässt sich nicht auf eine feste Leitung ziehen',
+      () {
+        gesperrt();
+        final id = erg('legeAn', ['schliesser', 400, 300])['id'] as String;
+        final r = erg('verschiebe', [
+          [id],
+          -300,
+          -150,
+        ]);
+        expect(r['ok'], isFalse, reason: '$r');
+        expect(r['fehler'], contains('Leitung der gesperrten Vorgabe'));
+      },
+    );
+
+    test('Rückgängig und Wiederholen entfernen nie ein festes Teil', () {
+      gesperrt();
+      final id = erg('legeAn', ['leuchte', 300, 400])['id'] as String;
+      erg('verschiebe', [
+        [id],
+        40,
+        0,
+      ]);
+      erg('zieheLeitung', [
+        {'bauteil': 'B2', 'key': 'u'},
+        {'bauteil': id, 'key': 'o'},
+      ]);
+      while (ruf('kannRueckgaengig') == true) {
+        ruf('rueckgaengig');
+      }
+      expect(plan(), fest(vorgabe()));
+      while (ruf('kannWiederholen') == true) {
+        ruf('wiederholen');
+      }
+      expect(bauteile().where((x) => x['fest'] == true), hasLength(4));
+      expect(leitungen().where((x) => x['fest'] == true), hasLength(2));
+    });
+
+    test('ohne die Option liest das Modell fest nie', () {
+      js.rufe('T.neuGesperrt', [vorgabe(), false]);
+      expect(
+        erg('verschiebe', [
+          ['B1'],
+          40,
+          0,
+        ])['ok'],
+        isTrue,
+      );
+      expect(
+        erg('beschrifte', [
+          'B2',
+          {'bmk': 'Q5'},
+        ])['ok'],
+        isTrue,
+      );
+      expect(
+        erg('loesche', [
+          ['B4'],
+        ])['ok'],
+        isTrue,
+      );
+      expect(ruf('istFest', ['B3']), isFalse);
+    });
+
+    group('Stand laden', () {
+      test(
+        'ein Stand mit der Vorgabe und mehr wird angenommen und festgesetzt',
+        () {
+          gesperrt();
+          final stand = fest(vorgabe());
+          (stand['bauteile'] as List).add({
+            ...b('B5', 'leuchte', 300, 400),
+            'fest': true,
+          });
+          final r = erg('pruefeVorgabe', [stand]);
+          final s = (r['schaltung'] as Map).cast<String, Object?>();
+          expect(r.containsKey('fehler'), isFalse);
+          final b5 = (s['bauteile'] as List).cast<Map>().singleWhere(
+            (x) => x['id'] == 'B5',
+          );
+          expect(
+            b5.containsKey('fest'),
+            isFalse,
+            reason: 'fest gilt nur für die Vorgabe',
+          );
+          expect(
+            (s['bauteile'] as List).cast<Map>().where((x) => x['fest'] == true),
+            hasLength(4),
+          );
+        },
+      );
+
+      test('ein Stand ohne fest-Zeichen bekommt sie an der Vorgabe', () {
+        gesperrt();
+        final r = erg('pruefeVorgabe', [vorgabe()]);
+        expect(r['schaltung'], fest(vorgabe()));
+      });
+
+      test('ein Stand, dem ein Teil der Vorgabe fehlt, wird abgelehnt', () {
+        gesperrt();
+        final stand = fest(vorgabe());
+        (stand['bauteile'] as List).removeAt(0);
+        final r = erg('pruefeVorgabe', [stand]);
+        expect(r['fehler'], contains('„Schließer K1“ fehlt'));
+        expect(r.containsKey('schaltung'), isFalse);
+      });
+
+      test('ein verändertes Teil wird abgelehnt, jedes nach Namen', () {
+        gesperrt();
+        final stand = fest(vorgabe());
+        (stand['bauteile'] as List)[1]['bmk'] = 'Q9';
+        (stand['bauteile'] as List)[2]['x'] = 80;
+        final r = erg('pruefeVorgabe', [stand]);
+        expect(r['fehler'], contains('„Spule Q1“ ist anders'));
+        expect(r['fehler'], contains('„Schiene“ ist anders'));
+      });
+
+      test('eine veränderte oder fehlende Leitung wird abgelehnt', () {
+        gesperrt();
+        final stand = fest(vorgabe());
+        (stand['leitungen'] as List).removeAt(1);
+        expect(
+          erg('pruefeVorgabe', [stand])['fehler'],
+          contains('eine Leitung fehlt oder verläuft anders'),
+        );
+        final zwei = fest(vorgabe());
+        (zwei['leitungen'] as List)[0]['punkte'] = [
+          [100, 140],
+          [120, 140],
+          [120, 200],
+          [100, 200],
+        ];
+        (zwei['leitungen'] as List).removeAt(1);
+        expect(
+          erg('pruefeVorgabe', [zwei])['fehler'],
+          contains('2 Leitungen fehlen oder verlaufen anders'),
+        );
+      });
+
+      test('die Lage einer Beschriftung und freie Teile ändern nichts', () {
+        gesperrt();
+        final stand = fest(vorgabe());
+        (stand['bauteile'] as List)[0]['lage'] = {
+          'bmk': [5, 5],
+        };
+        (stand['bauteile'] as List).add(b('B7', 'leuchte', 300, 400));
+        expect(erg('pruefeVorgabe', [stand]).containsKey('fehler'), isFalse);
+      });
+
+      test('ohne die Option wird jeder Stand unverändert angenommen', () {
+        js.rufe('T.neuGesperrt', [vorgabe(), false]);
+        final r = erg('pruefeVorgabe', [schaltung([])]);
+        expect(r, {'schaltung': schaltung([])});
+        expect(ruf('vorgabeAbweichung', [schaltung([])]), isNull);
+      });
+    });
+
+    test('Seiten: die Seite der Lernenden beginnt mit festen Teilen, die Musterlösung ohne', () {
+      final r = js.wert('''
+(function () {
+  var vorgabe = ${jsonEncode(vorgabe())};
+  var aufgabe = { vorgabe_gesperrt: true, ausgangsstellung: vorgabe, musterloesung: vorgabe };
+  var sei = new EditorTeile.Seiten(aufgabe, true, {
+    name: 'Plan',
+    neuesModell: function (a) { return new PlanModell(a); },
+    leererAnfang: function () { return { bauteile: [], leitungen: [] }; },
+    anfaenge: { eigen: PlanModell.mitFestenTeilen(vorgabe), muster: vorgabe },
+  });
+  return [sei.finde('eigen').modell.istFest('B1'), sei.finde('muster').modell.istFest('B1'), sei.finde('muster').modell.vorgabeGesperrt];
+})()
+''');
+      expect(r, [true, false, true]);
+    });
+  });
 
   group('legeAn', () {
     test('setzt das Bauteil aufs Raster und lässt Vorgabewerte weg', () {

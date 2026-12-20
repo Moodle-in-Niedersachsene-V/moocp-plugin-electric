@@ -442,6 +442,88 @@
      */
     sperre() { this.nurLesen = true; }
 
+    // ---------------- Gesperrte Vorgabe ----------------
+    // Mit aufgabe.vorgabe_gesperrt können Lernende die Ausgangsstellung nicht ändern. In der Schaltung steht davon
+    // nichts: Ein Knoten ist gesperrt, wenn seine Id zur Ausgangsstellung gehört (so, wie `lade` sie aufbaut, auch die
+    // Eingänge und Ausgänge, die sie nur nennt), ein Eingangspin, wenn die Ausgangsstellung dort eine Quelle hat, und
+    // die Negationen eines gesperrten Bausteins sind es auch. Freie Pins, auch an gesperrten Bausteinen, dürfen
+    // verdrahtet werden. Gesperrt wird nur, was die Ausgangsstellung hergibt; die Bewertung kennt die Sperre nicht.
+
+    /** Die Knoten der Ausgangsstellung nach Id, wenn die Aufgabe die Sperre hat, sonst eine leere Tabelle. */
+    _vorgabe() {
+      if (!this._vorgabeKnoten) {
+        const a = this.aufgabe || {};
+        const stand = a.vorgabe_gesperrt === true && a.ausgangsstellung && typeof a.ausgangsstellung === 'object' ? a.ausgangsstellung : null;
+        this._vorgabeKnoten = new Map(stand ? this._aufbau(stand).bloecke.map((b) => [b.id, b]) : []);
+      }
+      return this._vorgabeKnoten;
+    }
+
+    /** Hebt die Sperre dieses Modells auf (Seiten, die nicht die eigene Lösung sind). */
+    entsperre() { this._vorgabeKnoten = new Map(); }
+
+    /** Gehört der Knoten zur gesperrten Vorgabe? */
+    istFest(id) { return this._vorgabe().has(id); }
+
+    /** Hat die gesperrte Vorgabe am Eingangspin `pin` des Knotens eine Quelle? Dann ist der Pin gesperrt. */
+    istFestPin(id, pin) {
+      const v = this._vorgabe().get(id);
+      return !!v && v.ein[pin] !== undefined && v.ein[pin] !== null;
+    }
+
+    /** Wie die Meldungen einen Knoten nennen: „Eingang I1“, „Ausgang Q1“, „Merker M1“, „Baustein B001 (AND)“. */
+    knotenName(b) {
+      if (b.typ === 'I') return 'Eingang ' + b.eingang;
+      if (b.typ === 'Q') return 'Ausgang ' + b.id;
+      if (b.typ === 'M') return 'Merker ' + b.id;
+      return `Baustein ${b.id} (${TYPNAMEN[b.typ] || b.typ})`;
+    }
+
+    /**
+     * Der Satz, der sagt, dass die Handlung `tat` ('verschieben', 'löschen', 'umbeschriften', 'ändern') an den gesperrten
+     * Knoten unter `ids` nicht geht; leer, wenn keiner davon gesperrt ist.
+     */
+    festSatz(ids, tat) {
+      const fest = ids.filter((id) => this.istFest(id));
+      if (!fest.length) return '';
+      const erster = this.knoten(fest[0]);
+      const wer = erster ? this.knotenName(erster) : fest[0];
+      return fest.length === 1
+        ? `„${wer}“ gehört zur gesperrten Ausgangsstellung und lässt sich nicht ${tat}.`
+        : `„${wer}“ und ${fest.length - 1} weitere Teile gehören zur gesperrten Ausgangsstellung und lassen sich nicht ${tat}.`;
+    }
+
+    /** Satz für einen gesperrten Pin: Leitung oder Negation an einem Baustein der Vorgabe. */
+    festPinSatz(id, tat) {
+      const b = this.knoten(id);
+      return `Die Leitung an „${b ? this.knotenName(b) : id}“ gehört zur gesperrten Ausgangsstellung und lässt sich nicht ${tat}.`;
+    }
+
+    /**
+     * Was an der Schaltung `s` von der gesperrten Vorgabe abweicht, als Satz; null, wenn nichts abweicht oder die Aufgabe
+     * die Sperre nicht hat. Verglichen werden Art, Nummer, Negationen und die Quellen an den gesperrten Pins, nicht die
+     * Lage und nicht, was an freien Pins hängt.
+     */
+    vorgabeAbweichung(s) {
+      const vorgabe = this._vorgabe();
+      if (!vorgabe.size) return null;
+      const da = new Map(this._aufbau(s).bloecke.map((b) => [b.id, b]));
+      const fehlt = [], anders = [];
+      for (const [id, v] of vorgabe) {
+        const g = da.get(id);
+        if (!g) { fehlt.push(this.knotenName(v)); continue; }
+        const gleich = g.typ === v.typ && g.eingang === v.eingang
+          && JSON.stringify(g.negEin || null) === JSON.stringify(v.negEin || null) && !!g.negAus === !!v.negAus
+          && v.ein.every((q, i) => q === null || g.ein[i] === q);
+        if (!gleich) anders.push(this.knotenName(v));
+      }
+      if (!fehlt.length && !anders.length) return null;
+      const teile = [];
+      if (fehlt.length) teile.push(fehlt.slice(0, 3).join(', ') + (fehlt.length > 3 ? ` und ${fehlt.length - 3} weitere` : '') + (fehlt.length === 1 ? ' fehlt' : ' fehlen'));
+      if (anders.length) teile.push(anders.slice(0, 3).join(', ') + (anders.length > 3 ? ` und ${anders.length - 3} weitere` : '') + (anders.length === 1 ? ' ist anders' : ' sind anders'));
+      return 'Die gesperrte Ausgangsstellung der Aufgabe ist darin verändert: ' + teile.join('; ') + '.';
+    }
+
     /**
      * Die Angaben der Aufgabe je Nummer (Name, Beschreibung, Schaltverhalten). Der Erstellmodus (ErstellModell)
      * überschreibt das: Dort legt die Lehrkraft sie fest.
@@ -554,7 +636,7 @@
 
     /** Setzt die Position (Raster, ohne Verlaufseintrag). Gibt zurück, ob sie sich geändert hat. */
     verschiebe(id, x, y) {
-      if (this.nurLesen) return false;
+      if (this.nurLesen || this.istFest(id)) return false;
       const o = this.positionsObjekt(id);
       if (!o) return false;
       const nx = begrenze(x), ny = begrenze(y);
@@ -570,7 +652,7 @@
      */
     verschiebeGruppe(ursprung, dx, dy) {
       if (this.nurLesen) return false;
-      const ids = Object.keys(ursprung);
+      const ids = Object.keys(ursprung).filter((id) => !this.istFest(id));
       if (!ids.length) return false;
       const minX = Math.min(...ids.map((id) => ursprung[id].x));
       const minY = Math.min(...ids.map((id) => ursprung[id].y));
@@ -591,7 +673,7 @@
       const g = this.geometrie(quelle);
       const z = this.zielObjekt(ziel);
       if (!g || !g.aus || !z || !Number.isInteger(pin) || pin < 0 || pin >= z.ein.length) return false;
-      if (z.ein[pin] === quelle) return false;
+      if (z.ein[pin] === quelle || this.istFestPin(ziel, pin)) return false;
       if (this.schleifeOhneMerker(quelle, { ziel, pin })) return false;
       return this.buche(() => { z.ein[pin] = quelle; return true; });
     }
@@ -614,7 +696,7 @@
     trenne(ziel, pin) {
       if (this.nurLesen) return false;
       const z = this.zielObjekt(ziel);
-      if (!z || z.ein[pin] === undefined || z.ein[pin] === null) return false;
+      if (!z || z.ein[pin] === undefined || z.ein[pin] === null || this.istFestPin(ziel, pin)) return false;
       return this.buche(() => { z.ein[pin] = null; return true; });
     }
 
@@ -629,6 +711,7 @@
       if (!zv || !zn || !Number.isInteger(nach.pin) || nach.pin < 0 || nach.pin >= zn.ein.length) return false;
       const quelle = zv.ein[von.pin];
       if (!quelle || (von.ziel === nach.ziel && von.pin === nach.pin)) return false;
+      if (this.istFestPin(von.ziel, von.pin) || this.istFestPin(nach.ziel, nach.pin)) return false;
       if (this.schleifeOhneMerker(quelle, nach, von)) return false;
       return this.buche(() => { zv.ein[von.pin] = null; zn.ein[nach.pin] = quelle; return true; });
     }
@@ -640,7 +723,7 @@
     negiere(id, art, pin) {
       if (this.nurLesen) return false;
       const b = this.bloecke.find((o) => o.id === id);
-      if (!b || !FORMEN[b.typ]) return false;
+      if (!b || !FORMEN[b.typ] || this.istFest(id)) return false;
       if (art === 'aus') return this.buche(() => { b.negAus = !b.negAus; return true; });
       if (art !== 'ein' || !Number.isInteger(pin) || pin < 0 || pin >= b.ein.length) return false;
       return this.buche(() => { b.negEin[pin] = b.negEin[pin] ? 0 : 1; return true; });
@@ -654,7 +737,7 @@
     /** Löscht mehrere Knoten in einem Rückgängig-Schritt. Gibt die Anzahl zurück. */
     loescheMehrere(ids) {
       if (this.nurLesen) return 0;
-      const weg = new Set(ids.filter((id) => this.bloecke.some((b) => b.id === id)));
+      const weg = new Set(ids.filter((id) => !this.istFest(id) && this.bloecke.some((b) => b.id === id)));
       if (!weg.size) return 0;
       this.buche(() => {
         this.bloecke = this.bloecke.filter((b) => !weg.has(b.id));
@@ -758,7 +841,7 @@
 
     /** Ändert Name, Beschreibung und/oder Schaltverhalten einer Nummer; gilt für alle Knoten dieser Nummer. Rückgängig-fähig. */
     setzeEinstellung(nummer, felder) {
-      if (this.nurLesen) return false;
+      if (this.nurLesen || this.bloecke.some((b) => this.istFest(b.id) && this.nummerVon(b.id) === nummer)) return false;
       return this.buche(() => this._einstellung(nummer, felder));
     }
 
@@ -801,7 +884,7 @@
     aendereEigenschaften(id, felder) {
       if (this.nurLesen) return null;
       const b = this.knoten(id);
-      if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M')) return null;
+      if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M') || this.istFest(id)) return null;
       const vorher = this.merke();
       let neu = id;
       if (felder.nummer !== undefined) {
@@ -1271,7 +1354,10 @@
       super(aufgabe, mitMuster, { leererAnfang: () => ({ bloecke: [] }), ...o, name: 'LogoEditor', neuesModell: o.neuesModell || ((a) => new Modell(a)) });
     }
     _neu(id, titel, anfang, eigenesModell) {
-      return { ...super._neu(id, titel, anfang, eigenesModell), schalter: [] };
+      const seite = { ...super._neu(id, titel, anfang, eigenesModell), schalter: [] };
+      // Nur die eigene Lösung beginnt mit der gesperrten Vorgabe; die Musterlösung ist eine freie Kopie.
+      if (id !== 'eigen') seite.modell.entsperre();
+      return seite;
     }
     /**
      * Schaltergedächtnis je Seite: die Nummern (I1 …) der Schalter, die beim Beenden der Simulation auf Ein standen.
@@ -1323,7 +1409,7 @@
   /** Die Seiten, die zur Aufgabe gehören; die Seite „Ausprobieren“ ('probe') gehört nicht dazu. */
   const AUFGABEN_SEITEN = ['eigen', 'muster'];
   /** Felder, die der Erstellmodus selbst bearbeitet; alle anderen Felder einer geladenen Aufgabe gehen unverändert durch. */
-  const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'ausgangsstellung', 'musterloesung'];
+  const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'vorgabe_gesperrt', 'ausgangsstellung', 'musterloesung'];
   const istArt = (art) => typeof art === 'string' && Object.prototype.hasOwnProperty.call(LogoSim.ARTEN, art);
 
   /**
@@ -1338,6 +1424,8 @@
       this.entwurf = entwurf;
     }
     _initNamen() { /* Namen und Schaltverhalten stehen im Entwurf: siehe `daten` unten */ }
+    /** Die Lehrkraft darf alles ändern, auch bei gesetzter Sperre. */
+    _vorgabe() { return new Map(); }
     get daten() {
       if (!this._nummernDaten) this._nummernDaten = new Map(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN).map((n) => [n, { id: n }]));
       return this._nummernDaten;
@@ -1400,6 +1488,7 @@
       this.anzeige = { feedback: schalter(anz.feedback), musterloesung: schalter(anz.musterloesung), export: schalter(anz.export), zwischenablage: schalter(anz.zwischenablage) };
       // vollbild hat im Erstellmodus kein Häkchen (die KI schlägt es vor, die Lehrkraft entscheidet im Gespräch); es geht nur mit, wenn die Quelle es trägt.
       if (typeof anz.vollbild === 'boolean') this.anzeige.vollbild = anz.vollbild;
+      this.vorgabeGesperrt = q.vorgabe_gesperrt === true;
       this.rest = {};
       for (const k of Object.keys(q)) if (k !== 'entwurf' && !ENTWURF_FELDER.includes(k)) this.rest[k] = klon(q[k]);
       this.defs = { eingaenge: {}, ausgaenge: {} };
@@ -1445,7 +1534,7 @@
         const fehler = q && typeof q === 'object' ? this.seiten.finde(id).modell.ladeFehler(q) : null;
         if (fehler) throw new Error(`${name}: ${fehler}`);
       }
-      const vorher = { titel: this.titel, aufgabentext: this.aufgabentext, schalter: JSON.stringify(this.anzeige),
+      const vorher = { titel: this.titel, aufgabentext: this.aufgabentext, schalter: JSON.stringify(this.anzeige) + this.vorgabeGesperrt,
         ea: JSON.stringify(this.defs) + JSON.stringify(this.beschreibung), rest: JSON.stringify(this.rest) };
       const alteRest = Object.keys(this.rest);
       const { ausgang, muster } = this._liesFelder(quelle);
@@ -1454,7 +1543,7 @@
       const felder = [];
       if (vorher.titel !== this.titel) felder.push('titel');
       if (vorher.aufgabentext !== this.aufgabentext) felder.push('aufgabentext');
-      if (vorher.schalter !== JSON.stringify(this.anzeige)) felder.push('schalter');
+      if (vorher.schalter !== JSON.stringify(this.anzeige) + this.vorgabeGesperrt) felder.push('schalter');
       if (vorher.ea !== JSON.stringify(this.defs) + JSON.stringify(this.beschreibung)) felder.push('ein- und ausgaenge');
       if (vorher.rest !== JSON.stringify(this.rest)) felder.push('rest');
 
@@ -1551,7 +1640,7 @@
     /**
      * Die Entwurfsdatei (`*.entwurf.json`) im Aufbau einer aufgabe.json, die KI liest sie:
      * { entwurf: true, titel, aufgabentext, eingaenge, ausgaenge, <übrige Felder der Quelle>, anzeige: {feedback, musterloesung, export, zwischenablage}
-     *   (true oder false), ausgangsstellung: {beschreibung?, bloecke}, musterloesung: {…} }.
+     *   (true oder false), vorgabe_gesperrt (nur wenn gesetzt), ausgangsstellung: {beschreibung?, bloecke}, musterloesung: {…} }.
      * eingaenge und ausgaenge: alle, die auf mindestens einer Seite liegen, nach Nummer sortiert; die Blöcke tragen Positionen.
      */
     exportiere() {
@@ -1567,6 +1656,7 @@
       Object.assign(o, klon(this.rest));
       o.anzeige = { feedback: this.anzeige.feedback, musterloesung: this.anzeige.musterloesung, export: this.anzeige.export, zwischenablage: this.anzeige.zwischenablage };
       if (typeof this.anzeige.vollbild === 'boolean') o.anzeige.vollbild = this.anzeige.vollbild;
+      if (this.vorgabeGesperrt) o.vorgabe_gesperrt = true;
       o.ausgangsstellung = seite('eigen');
       o.musterloesung = seite('muster');
       return o;
@@ -1630,6 +1720,8 @@
       this.entwurf = entwurf;
     }
     _initNamen() { /* die Angaben der Aufgabe ändern sich mit dem Entwurf: siehe `daten` unten */ }
+    /** Zum Ausprobieren gilt die Sperre nie. */
+    _vorgabe() { return new Map(); }
     get daten() {
       return new Map(this.entwurf.eingaengeListe().concat(this.entwurf.ausgaengeListe()).map((d) => [d.id, d]));
     }
@@ -2265,6 +2357,7 @@
       ek.muster = schalterFeld('muster');
       ek.export = schalterFeld('export');
       ek.zwischenablage = schalterFeld('zwischenablage');
+      ek.sperre = schalterFeld('sperre');
       // Erklärung beim Zeigen auf „?“ oder mit Tab darauf; ein title-Tooltip erschiene mit der Tastatur nicht.
       const schalterMit = (feld, name, beschriftung, erklaerung) =>
         h('div', { class: 'le-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }),
@@ -2279,6 +2372,11 @@
           'Schüler bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihre Lösung als Datei und arbeiten später daran weiter. Auf einer Moodle-Seite (Element) laden die Schüler die Datei herunter; moocp fragt Sie dafür beim Schreiben der Seite in einer roten Codewarnung. Für bewertete Tests aus.'),
         schalterMit(ek.zwischenablage, 'zwischenablage', 'Zwischenablage',
           'Schüler bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'));
+      // Die Sperre ist kein Schalter für die Schüler, sondern eine Eigenschaft der Ausgangsstellung: eigene Gruppe.
+      ek.sperrGruppe = h('div', { class: 'le-ek-schalter', role: 'group', 'aria-labelledby': fid('sperrtitel') },
+        h('span', { class: 'le-ek-schalter-titel', id: fid('sperrtitel'), text: 'Sperre:' }),
+        schalterMit(ek.sperre, 'sperre', 'Ausgangsstellung sperren',
+          'Schüler können die Bausteine, Eingänge und Ausgänge der Ausgangsstellung nicht verschieben, löschen oder umbeschriften und ihre Leitungen und Negationen nicht ändern. Sie ergänzen eigene Bausteine und schließen freie Anschlüsse an. Hier im Editor bleibt alles änderbar. Die Punkte hängen nie von der Sperre ab.'));
       ek.textMehr = h('button', { type: 'button', class: 'le-knopf le-ek-mehr', 'aria-expanded': 'false', 'aria-controls': fid('text'), title: 'Aufgabentext groß oder klein anzeigen', text: 'Text aufklappen' });
       zeigeKopfFelder();
       ek.datei = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
@@ -2294,7 +2392,7 @@
       erstellKopf = h('div', { class: 'le-erstellkopf' },
         h('div', { class: 'le-ek-zeile' },
           feldMit('Titel', ek.titel, 'titel', 'le-ek-breit'),
-          ek.schalter,
+          ek.schalter, ek.sperrGruppe,
           ek.stand, ek.abbrechen, ek.fertig),
         h('div', { class: 'le-ek-zeile le-ek-textzeile' },
           feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', ek.text, 'text', 'le-ek-breit'), ek.textMehr),
@@ -2755,6 +2853,7 @@
     function oeffneEigenschaften(id) {
       const b = modell.knoten(id);
       if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M')) return;
+      if (modell.istFest(id)) { meldeFest(modell.festSatz([id], 'umbeschriften')); return; }
       const istEingang = b.typ === 'I';
       // Ein Merker hat nur die Nummer: dieselbe Auswahl wie bei Ein- und Ausgängen, ohne Name und Beschreibung.
       const istMerker = b.typ === 'M';
@@ -3080,6 +3179,7 @@
       ek.muster.checked = entwurf.anzeige.musterloesung === true;
       ek.export.checked = entwurf.anzeige.export === true;
       ek.zwischenablage.checked = entwurf.anzeige.zwischenablage === true;
+      ek.sperre.checked = entwurf.vorgabeGesperrt === true;
     }
 
     const KI_MARKE_MS = 6000;
@@ -3276,7 +3376,7 @@
       const r = standLesen(text, aufgabe);
       if (r.fehler) { zeigeMeldung(r.fehler, true); return { ok: false, meldung: r.fehler }; }
       const wer = name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '');
-      const abgelehnt = eigen.modell.ladeFehler(r.schaltung);
+      const abgelehnt = eigen.modell.vorgabeAbweichung(r.schaltung) || eigen.modell.ladeFehler(r.schaltung);
       if (abgelehnt) {
         const f = wer + ' wurde nicht geladen: ' + abgelehnt;
         zeigeMeldung(f, true);
@@ -3381,6 +3481,11 @@
       schalter('musterloesung', ek.muster);
       schalter('export', ek.export);
       schalter('zwischenablage', ek.zwischenablage);
+      ek.sperre.addEventListener('change', () => {
+        entwurf.vorgabeGesperrt = ek.sperre.checked;
+        kopfMeldung = ''; kopfFehler = false;
+        aktualisiereAnzeige();
+      });
       ek.datei.addEventListener('change', () => {
         const datei = ek.datei.files && ek.datei.files[0];
         ek.datei.value = '';                                   // dieselbe Datei darf noch einmal gewählt werden
@@ -3450,12 +3555,23 @@
       geaendert();
     }
 
+    /** Sagt in der Statuszeile, warum eine Handlung an der gesperrten Vorgabe nicht ging. */
+    function meldeFest(satz) {
+      status.meldung = satz;
+      status.fehler = true;
+      aktualisiereAnzeige();
+    }
+
     function loescheAuswahl() {
       if (sim || !auswahl.wert) return;
-      const ok = auswahl.wert.art === 'leitung' ? modell.trenne(auswahl.wert.ziel, auswahl.wert.pin) : modell.loescheMehrere(auswahl.wert.ids) > 0;
-      if (!ok) return;
+      const w = auswahl.wert;
+      if (w.art === 'leitung' && modell.istFestPin(w.ziel, w.pin)) { meldeFest(modell.festPinSatz(w.ziel, 'löschen')); return; }
+      const satz = w.art === 'leitung' ? '' : modell.festSatz(w.ids, 'löschen');
+      const ok = w.art === 'leitung' ? modell.trenne(w.ziel, w.pin) : modell.loescheMehrere(w.ids) > 0;
+      if (!ok) { if (satz) meldeFest(satz); return; }
       auswahl.leere();
       geaendert();
+      if (satz) meldeFest(satz + ' Der gesperrte Teil bleibt stehen.');
     }
 
     function zurueck() { if (!sim && modell.rueckgaengig()) { aktion = null; geaendert(); } }
@@ -3464,6 +3580,7 @@
     /** Doppelklick auf einen Pin: Negation umschalten (nur an Bausteinen, nicht an I und Q). */
     function negiereDoppelklick(pin) {
       if (modell.negiere(pin.id, pin.art, pin.pin)) geaendert();
+      else if (modell.istFest(pin.id)) meldeFest(modell.festSatz([pin.id], 'ändern'));
     }
 
     /** Hebt den Pin unter der Maus hervor und passt den Mauszeiger an; ohne Ereignis wird beides zurückgesetzt. */
@@ -3471,7 +3588,8 @@
       let pin = null, art = '';
       if (e && !sim && !platzTyp && !lesen && e.pointerType !== 'touch') {
         const p = punkt(e);
-        if (modell.knotenBei(p.x, p.y)) art = 'move';
+        const unter = modell.knotenBei(p.x, p.y);
+        if (unter) art = modell.istFest(unter) ? 'not-allowed' : 'move';
         else if ((pin = modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom))) art = 'crosshair';
       }
       svg.style.cursor = art;
@@ -3534,9 +3652,11 @@
         return;
       }
       letzterPinKlick = { art: pin.art, id: pin.id, pin: pin.pin, zeit: e.timeStamp, cx: e.clientX, cy: e.clientY };
-      fange(svg, e);
       // Ein belegter Eingang nimmt sein Leitungsende auf; sonst beginnt eine neue Leitung.
       const quelle = pin.art === 'ein' ? modell.quelleVon(pin.id, pin.pin) : null;
+      // Eine Leitung der gesperrten Vorgabe lässt sich nicht aufnehmen, umhängen oder ersetzen.
+      if (pin.art === 'ein' && modell.istFestPin(pin.id, pin.pin)) { meldeFest(modell.festPinSatz(pin.id, 'ändern')); return; }
+      fange(svg, e);
       aktion = {
         art: 'verbinden', zeiger: e.pointerId, x: p.x, y: p.y, ziel: null, leer: false,
         von: { art: pin.art, id: pin.id, pin: pin.pin, punkt: pin.punkt },
@@ -3570,7 +3690,8 @@
         for (const k of neu) { const o = modell.positionsObjekt(k); ursprung[k] = { x: o.x, y: o.y }; }
         aktion = {
           art: 'ziehen', zeiger: e.pointerId, ursprung, px: p.x, py: p.y, vorher: modell.merke(), bewegt: false,
-          klickAuf: e.shiftKey ? null : id,
+          klickAuf: e.shiftKey ? null : id, cx: e.clientX, cy: e.clientY,
+          festSatz: modell.festSatz(neu, 'verschieben'), festGemeldet: false,
         };
       }
       zeichne();
@@ -3587,6 +3708,10 @@
       const p = punkt(e);
       if (aktion.art === 'ziehen') {
         if (modell.verschiebeGruppe(aktion.ursprung, p.x - aktion.px, p.y - aktion.py)) { aktion.bewegt = true; zeichne(); }
+        if (aktion.festSatz && !aktion.festGemeldet && Math.hypot(e.clientX - aktion.cx, e.clientY - aktion.cy) > 4) {
+          aktion.festGemeldet = true;
+          meldeFest(aktion.festSatz);
+        }
       } else if (aktion.art === 'rahmen') {
         aktion.x1 = p.x; aktion.y1 = p.y;
         if (!aktion.bewegt && Math.hypot(e.clientX - aktion.cx, e.clientY - aktion.cy) > 3) aktion.bewegt = true;
@@ -3641,8 +3766,10 @@
       aktion = null;
       if (a.art === 'schieben') { svg.style.cursor = ''; return; }
       if (a.art === 'ziehen') {
-        if (modell.verbuche(a.vorher)) geaendert();
-        else {
+        if (modell.verbuche(a.vorher)) {
+          geaendert();
+          if (a.festGemeldet) meldeFest(a.festSatz + ' Der gesperrte Teil bleibt stehen.');
+        } else {
           // Klick ohne Bewegung auf einen Teil einer Mehrfachauswahl wählt nur diesen.
           if (a.klickAuf && !abbruch && auswahlIds().length > 1) waehleKnoten([a.klickAuf]);
           zeichne();
@@ -3658,7 +3785,9 @@
           else if (a.leer) neu = modell.trenne(a.ursprung.ziel, a.ursprung.pin);
         }
         if (neu) geaendert(); else zeichne();
-        if (!neu && !abbruch && a.bewegt && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
+        const fest = !neu && !abbruch && a.bewegt ? [a.ursprung, a.ziel && { ziel: a.ziel.id, pin: a.ziel.pin }].find((x) => x && modell.istFestPin(x.ziel, x.pin)) : null;
+        if (fest) meldeFest(modell.festPinSatz(fest.ziel, 'ändern'));
+        else if (!neu && !abbruch && a.bewegt && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
       } else {
         let neu = false;
         if (!abbruch && a.ziel) {
@@ -3667,7 +3796,9 @@
           neu = modell.verbinde(quelle, ziel.id, ziel.pin);
         }
         if (neu) geaendert(); else zeichneVorschau();
-        if (!neu && !abbruch && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
+        const ziel = a.von.art === 'aus' ? a.ziel : a.von;
+        if (!neu && !abbruch && ziel && modell.istFestPin(ziel.id, ziel.pin)) meldeFest(modell.festPinSatz(ziel.id, 'ändern'));
+        else if (!neu && !abbruch && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
       }
     }
 
@@ -4017,7 +4148,7 @@
        */
       lade(schaltung, id) {
         if (lesen) return false;
-        const abgelehnt = seiteMitId(id).modell.ladeFehler(schaltung);
+        const abgelehnt = seiteMitId(id).modell.vorgabeAbweichung(schaltung) || seiteMitId(id).modell.ladeFehler(schaltung);
         if (abgelehnt) { zeigeMeldung('Nicht geladen: ' + abgelehnt, true); return false; }
         wechsleSeite(seiteMitId(id).id);
         setzeModus('bearbeiten');
@@ -4063,6 +4194,10 @@
     zeichne();
     einpassen(true);              // eine breite Ausgangsstellung soll nicht waagerecht scrollen lassen
     seite.gezeigt = true;
+    // Ein gespeicherter Stand wird immer gezeigt, auch wenn die Lehrkraft die gesperrte Vorgabe seither geändert hat;
+    // die Statuszeile nennt dann, was anders ist.
+    const standAbweichung = !erstellen && optionen.stand ? eigen.modell.vorgabeAbweichung(optionen.stand) : null;
+    if (standAbweichung) zeigeMeldung(standAbweichung + ' Dein Stand wird so gezeigt, wie du ihn gespeichert hast.', true);
     if (lesen && kannPruefen()) pruefeLoesung();     // nach der Abgabe steht die Rückmeldung sofort da
     if (erstellen && optionen.einfuehrung === true) zeigeEinfuehrung();
     if (erstellen && typeof optionen.beiStart === 'function') {

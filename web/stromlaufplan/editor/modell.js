@@ -126,6 +126,21 @@
  *                        Nicht darin: Lage, Drehung, Verlauf und Länge von Leitungen und Schienen (soweit die Netze
  *                        gleich bleiben), freie Texte und Textbauteile, Versatz der Beschriftungen.
  *
+ * Gesperrte Vorgabe: Hat die Aufgabe `vorgabe_gesperrt: true` (`new PlanModell(aufgabe)`), tragen die Bauteile und Leitungen
+ * der Vorgabe in der Schaltung der Lernenden `fest: true`. Ein festes Teil lässt sich nicht verschieben, drehen, löschen,
+ * umbeschriften, bei einer Schiene nicht verlängern und bei einer Leitung nicht im Abschnitt verschieben; die Bearbeitung
+ * lehnt das mit `fehler` ab und ändert nichts. Leitungen dürfen an festen Anschlüssen, auf festen Schienen und festen Leitungen
+ * enden, und der Versatz einer Beschriftung bleibt frei. Ein Bauteil, das eine feste Leitung aufschnitte, ist abgelehnt.
+ * Ohne die Option liest das Modell `fest` nie (ein Entwurf der Lehrkraft ist immer frei).
+ *   istFest(id)                        Ist das Bauteil oder die Leitung fest?
+ *   festSatz(ids, tat)                 der Satz für Lernende, warum die festen unter `ids` nicht gehen (`tat`: 'verschieben',
+ *                                      'drehen', 'löschen', 'verlängern' oder 'umbeschriften'); '' ohne feste Teile
+ *   vorgabeAbweichung(schaltung)       Satz, was an den festen Teilen einer Schaltung fehlt oder anders ist (Lage der
+ *                                      Beschriftungen zählt nicht), null wenn alles stimmt oder die Option fehlt
+ *   pruefeVorgabe(schaltung)           { fehler } oder { schaltung }: die Schaltung mit `fest` genau an den Teilen der Vorgabe
+ *                                      (für Datei und Zwischenablage; ein Stand, der die Vorgabe verändert, wird abgelehnt)
+ *   PlanModell.mitFestenTeilen(s)      Kopie der Schaltung, in der jedes Bauteil und jede Leitung `fest: true` trägt
+ *
  * Kennungen: Bauteile B1, B2 …, Leitungen V1, V2 …; ein Zähler je Art über den vorhandenen Kennungen, der im Rückgängig-
  * Verlauf mitläuft. Keine Uhr, kein Zufall, kein DOM.
  */
@@ -195,6 +210,26 @@
 
   function istSchiene(b) {
     return b.typ === 'schiene';
+  }
+
+  /** Kopie der Schaltung, in der `fest` genau bei den Bauteilen und Leitungen mit den Kennungen steht (null: bei allen). */
+  function markiereFest(schaltung, bauteilIds, leitungIds) {
+    const aus = klon(schaltung);
+    const setze = (liste, ids) => (Array.isArray(liste) ? liste : []).forEach((x) => {
+      if (ids === null || ids.indexOf(x.id) >= 0) x.fest = true;
+      else delete x.fest;
+    });
+    setze(aus.bauteile, bauteilIds);
+    setze(aus.leitungen, leitungIds);
+    return aus;
+  }
+
+  /** Das Bauteil ohne Beschriftungsversatz und Sperre: das, was an einem festen Teil gleich bleiben muss. */
+  function festeGestalt(b) {
+    const o = ausgabeBauteil(b);
+    delete o.lage;
+    delete o.fest;
+    return JSON.stringify(o);
   }
 
   function istText(b) {
@@ -297,6 +332,7 @@
     constructor(aufgabe, optionen) {
       const o = optionen || {};
       this.aufgabe = aufgabe;
+      this.vorgabeGesperrt = !!aufgabe && aufgabe.vorgabe_gesperrt === true;
       if (!global.PlanSymbole || !global.PlanSim) throw new Error(KEIN_KOERPER);
       this._koerperFunktion = typeof o.koerper === 'function' ? o.koerper : global.PlanSymbole.begrenzung;
       this.bauteile = [];
@@ -464,6 +500,77 @@
       return null;
     }
 
+    // ---------------- Gesperrte Vorgabe ----------------
+    istFest(id) {
+      if (!this.vorgabeGesperrt) return false;
+      const x = this._bauteil(id) || this._leitung(id);
+      return !!x && x.fest === true;
+    }
+
+    _festeLeitung(l) {
+      return this.vorgabeGesperrt && l.fest === true;
+    }
+
+    festSatz(ids, tat) {
+      const liste = typeof ids === 'string' ? [ids] : Array.isArray(ids) ? ids : [];
+      const fest = liste.filter((id) => this.istFest(id));
+      if (fest.length === 0) return '';
+      const b = this._bauteil(fest[0]);
+      const erster = b ? '„' + bauteilTitel(b) + '“' : 'Die Leitung';
+      const rest = fest.length - 1;
+      if (rest === 0) return erster + ' gehört zur gesperrten Vorgabe und lässt sich nicht ' + tat + '.';
+      return (b ? erster : 'Eine Leitung') + ' und ' + rest + ' weitere Teile gehören zur gesperrten Vorgabe und lassen sich nicht ' + tat + '.';
+    }
+
+    /** Die Bauteile und Leitungen der Vorgabe so, wie das Modell sie hält (Leitungen verlegt); null ohne Option oder Vorgabe. */
+    _vorgabe() {
+      const v = this.aufgabe.ausgangsstellung;
+      if (!this.vorgabeGesperrt || !istObjekt(v) || this.ladeFehler(v) !== null) return null;
+      return this._leseSchaltung(v);
+    }
+
+    vorgabeAbweichung(schaltung) {
+      const soll = this._vorgabe();
+      if (soll === null || this.ladeFehler(schaltung) !== null) return null;
+      const ist = this._leseSchaltung(schaltung);
+      const probleme = [];
+      let leitungen = 0;
+      soll.bauteile.forEach((b) => {
+        const c = ist.bauteile.find((x) => x.id === b.id);
+        if (!c) probleme.push('„' + bauteilTitel(b) + '“ fehlt');
+        else if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
+      });
+      soll.leitungen.forEach((l) => {
+        const c = ist.leitungen.find((x) => x.id === l.id);
+        if (!c || JSON.stringify(c.punkte) !== JSON.stringify(l.punkte)) leitungen++;
+      });
+      const genannt = probleme.slice(0, 3);
+      if (probleme.length > 3) genannt.push(probleme.length - 3 + ' weitere Bauteile');
+      if (leitungen > 0) genannt.push(leitungen === 1 ? 'eine Leitung fehlt oder verläuft anders' : leitungen + ' Leitungen fehlen oder verlaufen anders');
+      return genannt.length === 0 ? null : 'Die gesperrte Vorgabe der Aufgabe ist darin verändert: ' + genannt.join(', ') + '.';
+    }
+
+    pruefeVorgabe(schaltung) {
+      const soll = this._vorgabe();
+      if (soll === null) return { schaltung: schaltung };
+      const fehler = this.vorgabeAbweichung(schaltung);
+      if (fehler) return { fehler: fehler };
+      return { schaltung: markiereFest(schaltung, soll.bauteile.map((b) => b.id), soll.leitungen.map((l) => l.id)) };
+    }
+
+    /** Der Satz, wenn eines der Bauteile `ids` mit zwei Anschlüssen auf einer festen Leitung läge (sie würde aufgeschnitten), sonst null. */
+    _schnittMitFesterLeitung(ids) {
+      if (!this.vorgabeGesperrt) return null;
+      const schneidet = ids.some((id) => {
+        const b = this._bauteil(id);
+        const e = b ? PlanBibliothek.eintrag(b.typ) : null;
+        if (!e || e.rolle === 'quelle' || e.anschluesse.length === 0) return false;
+        const lagen = PlanBibliothek.anschlussLagen(b).map((a) => [a.x, a.y]);
+        return this.leitungen.some((l) => this._festeLeitung(l) && hatLinienzug(l) && PlanLeitungen.schneideLeitung(l.punkte, lagen) !== null);
+      });
+      return schneidet ? 'Das Bauteil läge auf einer Leitung der gesperrten Vorgabe und würde sie aufschneiden. Lege es an eine freie Stelle.' : null;
+    }
+
     // ---------------- Kennzeichen ----------------
     kennzeichenFehler(bmk, typ, ausser) {
       const schluessel = kennzeichenSchluessel(bmk);
@@ -560,7 +667,7 @@
         const ausgang = this.momentaufnahme();
         b.id = this._neueId('B');
         this.bauteile.push(b);
-        const problem = this._ueberdeckung([b.id]);
+        const problem = this._ueberdeckung([b.id]) || this._schnittMitFesterLeitung([b.id]);
         if (problem) {
           this.stelleWieder(ausgang);
           return { ok: false, fehler: problem };
@@ -574,6 +681,8 @@
       if (this.nurLesen) return { ok: false };
       if (typeof dx !== 'number' || typeof dy !== 'number' || !isFinite(dx) || !isFinite(dy)) return { ok: false };
       const ziehen = typeof von === 'string';
+      const gesperrt = this.festSatz(this._bauteilKennungen(ids), 'verschieben');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const kennungen = this._bauteilKennungen(ids);
         if (kennungen.length === 0) return { ok: false };
@@ -607,6 +716,8 @@
           return e && e.rolle !== 'quelle' && e.anschluesse.length > 0;
         });
         if (kennungen.length === 0) return { ok: false };
+        const gesperrt = this.festSatz(kennungen, 'drehen');
+        if (gesperrt !== '') return { ok: false, fehler: gesperrt };
         const ausgang = this.momentaufnahme();
         const anschluesse = [];
         const neueDrehung = {};
@@ -640,6 +751,8 @@
     loesche(ids) {
       if (this.nurLesen) return { ok: false };
       const liste = typeof ids === 'string' ? [ids] : Array.isArray(ids) ? ids : [];
+      const gesperrt = this.festSatz(liste, 'löschen');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(null, () => {
         const bauteilWeg = this.bauteile.filter((b) => liste.indexOf(b.id) >= 0);
         const leitungWeg = this.leitungen.filter((l) => liste.indexOf(l.id) >= 0);
@@ -652,8 +765,10 @@
             anschlussPunkte[punktSchluessel([a.x, a.y])] = true;
           });
         });
+        // Eine feste Leitung bleibt auch dann, wenn ein Bauteil an ihrem Ende gelöscht wird.
         const amBauteil = (l) =>
           hatLinienzug(l) &&
+          !this._festeLeitung(l) &&
           (anschlussPunkte[punktSchluessel(l.punkte[0])] === true ||
             anschlussPunkte[punktSchluessel(l.punkte[l.punkte.length - 1])] === true);
         this.leitungen = this.leitungen.filter((l) => liste.indexOf(l.id) < 0 && !amBauteil(l));
@@ -667,6 +782,7 @@
       if (!istObjekt(felder)) return { ok: false };
       const vorhanden = this._bauteil(id);
       if (!vorhanden) return { ok: false };
+      if (this.istFest(id)) return { ok: false, fehler: this.festSatz([id], 'umbeschriften') };
       const b = klon(vorhanden);
       const fehler = this._wendeFelderAn(b, felder);
       if (fehler) return { ok: false, fehler: fehler };
@@ -745,6 +861,8 @@
       if (this.nurLesen) return { ok: false };
       if (!Array.isArray(ziel) || ziel.length !== 2 || !isFinite(ziel[0]) || !isFinite(ziel[1])) return { ok: false };
       const ziehen = typeof von === 'string';
+      const gesperrt = this.festSatz([id], 'verschieben');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const l = this._leitung(id);
         if (!l || !hatLinienzug(l)) return { ok: false };
@@ -767,6 +885,8 @@
     verlaengereSchiene(id, ende, x, von) {
       if (this.nurLesen) return { ok: false };
       if (typeof x !== 'number' || !isFinite(x) || (ende !== 'anfang' && ende !== 'ende')) return { ok: false };
+      const gesperrt = this.festSatz([id], 'verlängern');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const b = this._bauteil(id);
         if (!b || !istSchiene(b)) return { ok: false };
@@ -901,10 +1021,16 @@
 
     /**
      * Verlegt die Leitungen nach `bewegung` (PlanLeitungen.legeNeu) neu und entfernt, die dabei zu einem Punkt werden.
-     * `fest` (Map: Platz → fertige Leitung) sind Leitungen, die schon ihre neue Gestalt haben und nicht neu verlegt werden.
+     * `festeLeitungen` (Map: Platz → fertige Leitung) sind Leitungen, die schon ihre neue Gestalt haben und nicht neu verlegt
+     * werden; dazu kommen die Leitungen der gesperrten Vorgabe.
      * Gibt die Anschlüsse zurück, die eine geänderte Leitung nun berührt und vorher nicht berührt hat: [{ leitung, bauteil }].
      */
-    _legeNeu(bewegung, fest) {
+    _legeNeu(bewegung, festeLeitungen) {
+      // Feste Leitungen behalten ihre Gestalt, was an ihren Enden auch geschieht.
+      const fest = new Map(festeLeitungen);
+      this.leitungen.forEach((l, i) => {
+        if (this._festeLeitung(l) && !fest.has(i)) fest.set(i, l);
+      });
       const vorher = new Map();
       this.leitungen.forEach((l) => vorher.set(l.id, hatLinienzug(l) ? l.punkte : null));
       const rest = [];
@@ -942,7 +1068,7 @@
 
     /** Der Satz, warum die Lage der Bauteile `ids` (und der neu verlegten Leitungen) nicht gelten darf, sonst null. */
     _lageProblem(ids, beruehrt) {
-      const ueberdeckt = this._ueberdeckung(ids);
+      const ueberdeckt = this._ueberdeckung(ids) || this._schnittMitFesterLeitung(ids);
       if (ueberdeckt) return ueberdeckt;
       if (beruehrt.length === 0) return null;
       return 'Eine Leitung müsste über einen Anschluss von „' + bauteilTitel(beruehrt[0].bauteil) + '“ laufen und würde ihn verbinden. Lege das Bauteil an eine andere Stelle.';
@@ -990,7 +1116,7 @@
       while (gewachsen) {
         gewachsen = false;
         this.leitungen.forEach((l, i) => {
-          if (!hatLinienzug(l) || mitgefuehrt.some((m) => m.platz === i)) return;
+          if (!hatLinienzug(l) || this._festeLeitung(l) || mitgefuehrt.some((m) => m.platz === i)) return;
           if (geht(l.punkte[0]) && geht(l.punkte[l.punkte.length - 1])) {
             mitgefuehrt.push({ platz: i, alt: l.punkte.map(kopie), neu: null });
             gewachsen = true;
@@ -1316,5 +1442,6 @@
   }
 
   PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
+  PlanModell.mitFestenTeilen = (schaltung) => markiereFest(schaltung, null, null);
   global.PlanModell = PlanModell;
 })(typeof window !== 'undefined' ? window : globalThis);

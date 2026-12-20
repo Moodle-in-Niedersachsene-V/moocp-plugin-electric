@@ -546,16 +546,32 @@
     return !!r.ok;
   }
 
+  /**
+   * Teilt `ids` in die Teile, die sich ändern lassen, und die der gesperrten Vorgabe. Sind nur feste gewählt, sagt der Satz
+   * dem Modell nach, warum nichts geschieht; sind beide gewählt, bleiben die festen unberührt und der Satz folgt der Änderung.
+   */
+  function ohneFeste(k, ids, tat) {
+    const fest = ids.filter((id) => k.modell.istFest(id));
+    return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat) };
+  }
+
   function loescheAuswahl(k) {
     if (k.lesen || !k.auswahl.ids().length) return;
-    if (!ergebnisAnzeigen(k, k.modell.loesche(k.auswahl.ids()))) return;
+    const t = ohneFeste(k, k.auswahl.ids(), 'löschen');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    if (!ergebnisAnzeigen(k, k.modell.loesche(t.frei))) return;
     k.auswahl.leere();
     k.geaendert();
+    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Sie bleiben stehen.', true);
   }
 
   function dreheAuswahl(k) {
     if (k.lesen) return;
-    if (ergebnisAnzeigen(k, k.modell.drehe(k.auswahl.ids(), 90))) k.geaendert();
+    const t = ohneFeste(k, k.auswahl.ids().filter(k.bauteilMitId), 'drehen');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    if (!ergebnisAnzeigen(k, k.modell.drehe(t.frei, 90))) return;
+    k.geaendert();
+    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
   }
 
   /** Nach einem Schritt im Verlauf: Eine laufende Aktion und ein offenes Streifenfeld enden, der Plan wird neu gezeigt. */
@@ -591,15 +607,21 @@
   /** Verschiebt die Auswahl um (dx, dy); ein Schritt je Tastendruck. */
   function schiebeAuswahl(k, dx, dy) {
     if (k.lesen) return;
-    const ids = k.auswahl.ids().filter((id) => k.bauteilMitId(id));
-    if (!ids.length) return;
+    const alle = k.auswahl.ids().filter((id) => k.bauteilMitId(id));
+    if (!alle.length) return;
+    const t = ohneFeste(k, alle, 'verschieben');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    const ids = t.frei;
     const grenze = untereGrenze(k, ids);
     const r = k.modell.buche(() => {
       const ergebnis = k.modell.verschiebe(ids, Math.max(dx, -grenze.x), Math.max(dy, -grenze.y));
       if (ergebnis.ok) k.modell.legeAb(ids);
       return ergebnis;
     });
-    if (ergebnisAnzeigen(k, r)) k.geaendert();
+    if (ergebnisAnzeigen(k, r)) {
+      k.geaendert();
+      if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+    }
   }
 
   // ==================================================================
@@ -870,8 +892,11 @@
         const ziel = seiteMitId(id);
         const abgelehnt = ziel.modell.ladeFehler(schaltung);
         if (abgelehnt) { k.zeigeMeldung('Nicht geladen: ' + abgelehnt, true); return false; }
+        // Die Vorgabe gilt nur für die eigene Lösung; ein Stand, der sie verändert, wird abgelehnt.
+        const vorgabe = ziel === k.eigen ? ziel.modell.pruefeVorgabe(schaltung) : { schaltung: schaltung };
+        if (vorgabe.fehler) { k.zeigeMeldung('Nicht geladen: ' + vorgabe.fehler, true); return false; }
         wechsleSeite(k, ziel.id);
-        k.modell.lade(schaltung);
+        k.modell.lade(vorgabe.schaltung);
         k.auswahl.leere();
         k.ansicht.zoom = 1;
         k.flaeche.scrollLeft = 0;
@@ -918,7 +943,11 @@
   function erzeugeSeiten(k) {
     const { aufgabe, optionen } = k;
     const satzOptionen = { name: 'PlanEditor', neuesModell: Entwurf.neuesModell, leererAnfang: Entwurf.leererPlan, nurLesen: k.lesen };
-    if (optionen.stand) satzOptionen.anfaenge = { eigen: optionen.stand, muster: aufgabe.musterloesung };
+    // Mit gesperrter Vorgabe beginnt die eigene Lösung mit festen Teilen. Ein gespeicherter Stand bringt sein `fest` mit:
+    // Er wird immer gezeigt, auch wenn die Vorgabe der Aufgabe sich seither geändert hat (siehe `meldeAbweichung`).
+    const sperre = !k.erstellen && aufgabe.vorgabe_gesperrt === true;
+    const vorgabe = sperre && !optionen.stand && aufgabe.ausgangsstellung ? global.PlanModell.mitFestenTeilen(aufgabe.ausgangsstellung) : null;
+    if (optionen.stand || vorgabe) satzOptionen.anfaenge = { eigen: optionen.stand || vorgabe, muster: aufgabe.musterloesung };
     k.satz = k.erstellen ? k.entwurf.seiten : new EditorSeiten(aufgabe, k.mitMuster, satzOptionen);
     k.oberflaeche = (x) => Object.assign(x, { zoom: 1, scroll: { x: 0, y: 0 }, gezeigt: false });
     k.satz.liste.forEach(k.oberflaeche);
@@ -1005,6 +1034,16 @@
     });
   }
 
+  /**
+   * Ein gespeicherter Stand wird immer gezeigt; weicht er von der gesperrten Vorgabe ab (die Lehrkraft hat sie seither geändert),
+   * sagt die Statuszeile, was anders ist. Die festen Teile bleiben so fest, wie der Stand sie hat.
+   */
+  function meldeAbweichung(k) {
+    if (k.erstellen || !k.optionen.stand) return;
+    const abweichung = k.eigen.modell.vorgabeAbweichung(k.optionen.stand);
+    if (abweichung) k.zeigeMeldung(abweichung + ' Dein Stand wird so gezeigt, wie du ihn gespeichert hast.', true);
+  }
+
   function starte(container, aufgabe, optionen) {
     optionen = optionen || {};
     const k = erzeugeKontext(aufgabe, optionen);
@@ -1036,6 +1075,7 @@
     k.rueckmeldung.nachSeitenwechsel();
     if (k.lesen && k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
     if (optionen.startMeldung) k.zeigeMeldung(optionen.startMeldung, false);
+    meldeAbweichung(k);
     if (k.erstellen && typeof optionen.beiStart === 'function') {
       try { optionen.beiStart(k.editor); } catch (fehler) { console.error('PlanEditor: beiStart', fehler); }
     }

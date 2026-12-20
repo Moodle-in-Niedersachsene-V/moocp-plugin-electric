@@ -1,6 +1,6 @@
 # 41 „Vorgabe sperren“ im Logikeditor und im Logikaufgabenformat
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 40
 Merkmale: berührt die Logikaufgabe
@@ -25,3 +25,5 @@ Auch die Logikaufgabe bekommt die Option `vorgabe_gesperrt`, ohne dass sich Scha
 - Alle neuen JS-Dateien halten Architektur, Abschnitt 7.3 ein.
 
 ## Comments
+
+- Stand: Feld `vorgabe_gesperrt` (nur geschrieben, wenn wahr; Dateien ohne die Option bleiben zeichengleich). Gesperrt sind die Bausteine der aufgebauten Vorgabe, ihre belegten Pins und alle ihre Negationen; freie Pins lassen sich verdrahten. Im Editor heißt die Option „Ausgangsstellung sperren“, weil der eingebettete Code der Logikaufgabe das Wort der Planaufgabe nicht führt. Umschalten der Option gilt als geänderte Schaltung. Nicht gesehen: Dateimenü, Simulation und Rückmeldung mit Sperre, ein erzeugtes Element.

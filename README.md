@@ -112,6 +112,10 @@ Eine Tabelle in Worten zeigt nicht, was eine bestimmte Schaltung bekommt. Auf Wu
 - Die Seite beginnt als Kopie der Ausgangsstellung; „Von der Ausgangsstellung beginnen“ und „Von der Musterlösung beginnen“ setzen sie neu (Strg+Z nimmt es zurück). Darauf baut die Lehrkraft eine Lösung wie ein Schüler, etwa einen Fehler, den sie aus dem Unterricht kennt.
 - „Lösung prüfen“ zeigt die Rückmeldung, die Schüler dafür bekämen: Punkte je Anforderung, klickbare Abläufe, bei genau einem Fehler den Kasten „Nur ein Fehler“. Darunter steht dann für die Lehrkraft, warum eine solche Lösung wenige Punkte haben kann (Abschnitt „Wofür die Punkte taugen und wofür nicht“). Ist „Lösung prüfen“ für Schüler nicht freigegeben, sagt eine Zeile über der Rückmeldung, dass Schüler sie nicht sehen.
 - Die Seite gehört nicht zur Aufgabe: „Fertig“ gibt sie nicht weiter, und nach dem Schließen ist sie weg. Die Häkchen unter „Für Schüler freigeben“ lassen sich dabei noch ändern.
+
+#### Ausgangsstellung sperren
+
+Mit dem Häkchen „Ausgangsstellung sperren“ (Gruppe „Sperre“ im Kopf des Editors) können Lernende die vorbereiteten Teile nicht verändern: Die Bausteine, Eingänge und Ausgänge der Ausgangsstellung lassen sich nicht verschieben, löschen, negieren oder umbeschriften, und ihre Leitungen bleiben. Lernende ergänzen eigene Bausteine und schließen freie Anschlüsse an, auch an gesperrten Bausteinen. Jede abgelehnte Handlung sagt in der Statuszeile, warum. Eine geladene Datei oder ein Stand aus der Zwischenablage, der die Ausgangsstellung verändert, wird mit einer Meldung abgelehnt; der gespeicherte Stand einer Frage wird dagegen immer gezeigt, auch wenn Sie die Ausgangsstellung nach dem Speichern geändert haben, mit einem Hinweis, was sich unterscheidet. Im Erstellmodus bleibt alles änderbar. Die Punkte hängen nie von der Sperre ab, sie ist nur eine Hilfe für Lernende.
 - Ohne Anforderungen (beim ersten Bauen einer neuen Aufgabe) ist die Seite abgeblendet; sie sagt, dass sie erst geht, wenn die KI die Anforderungen ergänzt hat.
 
 #### Was Lernende tun
@@ -165,6 +169,8 @@ Die Lehrkraft beschreibt der KI die Aufgabe. Der Editor öffnet sich im Browser,
 - **Vorgabe:** womit Lernende beginnen, leer oder mit einem vorbereiteten Hauptstromkreis.
 - **Musterlösung:** der vollständige, richtige Plan. Rechts steht, gegen welche Formregeln er verstößt; ein Klick auf einen Verstoß zeigt die Bauteile. Die Musterlösung darf keinen Formverstoß haben.
 - **Ausprobieren:** ein beliebiger Plan, zum Beispiel ein typischer Fehler von Lernenden. Die Seite gehört nicht zur Aufgabe und geht nicht an die KI.
+
+Das Kästchen „Vorgabe sperren“ im Kopf legt fest, dass Lernende die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften können (neue Leitungen schließen sie daran an); jede abgelehnte Handlung sagt in der Statuszeile, warum. Ein geladener Stand, der die Vorgabe verändert, wird abgelehnt; der gespeicherte Stand einer Frage wird immer gezeigt, auch wenn Sie die Vorgabe danach geändert haben, mit einem Hinweis, was sich unterscheidet. Auf den Seiten des Erstellmodus bleibt alles änderbar. Die Punkte hängen nie von der Sperre ab.
 
 Hat die KI die Anforderungen ergänzt, geben „Lösung prüfen“ auf den Seiten Musterlösung und Ausprobieren die Rückmeldung, die Lernende bekämen: Punkte je Anforderung und je Formregel, bei einer verletzten Anforderung ein Gegenbeispiel. Bekommt die Musterlösung nicht alle Punkte, sagt die Spalte es. Vorher steht neben dem Knopf, warum er noch nicht geht. „Fertig – an die KI geben“ gibt den Entwurf frei; die KI holt ihn ab, sobald die Lehrkraft ihr im Chat Bescheid gibt, leitet Anforderungen ab und prüft die Aufgabe mit dem Plugin (Werkzeuge `elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)). Die Hilfe im Editor erklärt die Seiten, das Setzen, Verdrahten, Beschriften und Simulieren.
 

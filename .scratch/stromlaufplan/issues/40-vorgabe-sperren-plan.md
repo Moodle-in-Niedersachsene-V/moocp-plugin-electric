@@ -1,6 +1,6 @@
 # 40 „Vorgabe sperren“ im Plan-Editor
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 4
 Blocked by: 38, 33
 
@@ -22,3 +22,5 @@ Eine Aufgabe kann Teile der Vorgabe gegen Verschieben, Löschen und Umbeschrifte
 - Alle neuen JS-Dateien halten Architektur, Abschnitt 7.3 ein.
 
 ## Comments
+
+- Stand: Gesperrte Teile lassen sich nicht verschieben, drehen, löschen oder umbeschriften; anschließen geht; Beschriftungen bleiben verschiebbar. Ein geladener Stand (Datei, Zwischenablage) muss die Vorgabe unverändert enthalten. Die gespeicherte Antwort einer Frage wird immer gezeigt, auch wenn die Vorgabe inzwischen geändert wurde; die Statuszeile nennt den Unterschied. Im Erstellmodus ist alles frei. Das Kästchen steht in der Zeile der Beschriftungsstufen. Nicht gesehen: Öffnen und Speichern über das Dateimenü, Leitung an einen gesperrten Anschluss mit dem Zeiger.

@@ -44,6 +44,7 @@ Map<String, Object?> editorAufgabe(Logikaufgabe a) => {
       a.anzeige.feedback == true ? x.alsJson() : (x.alsJson()..remove('text')),
   ],
   'anzeige': a.anzeige.alsJson(),
+  if (a.vorgabeGesperrt) 'vorgabe_gesperrt': true,
   'ausgangsstellung': ?a.ausgangsstellung?.alsJson(),
   if (a.anzeige.musterloesung == true)
     'musterloesung': ?a.musterloesung?.alsJson(),

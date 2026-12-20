@@ -94,7 +94,7 @@
       const ids = k.auswahl.ids();
       if (ids.length !== 1) return [];
       const b = k.bauteilMitId(ids[0]);
-      if (!b || b.typ !== 'schiene') return [];
+      if (!b || b.typ !== 'schiene' || modell().istFest(b.id)) return [];
       const li = Bib.schienenLinie(b);
       if (li.y1 !== li.y2) return [];
       return [{ id: b.id, ende: 'anfang', x: li.x1, y: li.y1 }, { id: b.id, ende: 'ende', x: li.x2, y: li.y2 }];
@@ -121,6 +121,11 @@
         const bez = b && b.anschluesse ? b.anschluesse[t.anschluss.key] : '';
         return k.bauteilName(b) + ', Anschluss ' + (bez ? bez : t.anschluss.key) + ': Ziehen zeichnet eine Leitung von hier.';
       }
+      const fest = (t.art === 'bauteil' || t.art === 'schiene' || t.art === 'leitung' || t.art === 'marke') && k.modell.istFest(t.id);
+      if (fest && t.art !== 'marke') {
+        const wer = t.art === 'leitung' ? 'Leitung' : k.bauteilName(k.bauteilMitId(t.id));
+        return wer + ' gehört zur gesperrten Vorgabe und lässt sich nicht ändern. Leitungen lassen sich daran anschließen: von hier oder zu hier ziehen.';
+      }
       if (t.art === 'bauteil') return k.bauteilName(k.bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
       if (t.art === 'strompfad') return 'Strompfadnummer: Ziehen verschiebt sie seitwärts, Doppelklick ändert sie (leer löscht sie).';
@@ -137,7 +142,8 @@
       const frei = e && !k.lesen && !k.platzEintrag;
       const mitGriff = frei && griffBei(k.punkt(e));
       const neu = frei && !mitGriff && e.pointerType !== 'touch' ? trefferBei(k.punkt(e)) : null;
-      svg.style.cursor = mitGriff ? 'ew-resize' : neu ? CURSOR[neu.art] || 'crosshair' : '';
+      const fest = neu && (neu.art === 'bauteil' || neu.art === 'schiene') && k.modell.istFest(neu.id);
+      svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : neu ? CURSOR[neu.art] || 'crosshair' : '';
       const aenderung = JSON.stringify(neu) !== JSON.stringify(k.hover);
       k.hover = neu;
       if (neu && neu.art === 'anschluss') {
@@ -186,6 +192,7 @@
       ziehen: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
+          if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
           let dx = Math.max(p.x - a.px, -a.grenze.x);
           const dy = Math.max(p.y - a.py, -a.grenze.y);
           k.fuehrung = null;
@@ -203,6 +210,7 @@
             modell().legeAb(a.ids);
             modell().verbuche(a.vorher);
             k.geaendert();
+            if (a.festSatz) k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true);
           } else if (a.bewegt) {
             modell().stelleWieder(a.vorher);
             k.geaendert();
@@ -211,6 +219,16 @@
             k.zeichne();
           }
         },
+      },
+
+      // Ein Druck auf Teile der gesperrten Vorgabe: Zieht der Zeiger, sagt die Statuszeile, warum nichts geschieht.
+      gesperrt: {
+        bewege(a, e, p, weit) {
+          if (!startet(a, weit) || a.gemeldet) return;
+          a.gemeldet = true;
+          k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
+        },
+        beende() { k.zeichne(); },
       },
 
       marke: {
@@ -343,9 +361,16 @@
     function beginneZiehen(e, p, id) {
       const neu = k.auswahl.klick(id, e.shiftKey);
       if (neu.includes(id)) {
-        const ids = neu.filter((x) => k.bauteilMitId(x));
+        const alle = neu.filter((x) => k.bauteilMitId(x));
+        const ids = alle.filter((x) => !modell().istFest(x));
+        if (ids.length === 0) {
+          beginne(e, 'gesperrt', { ids: alle });
+          k.zeichne();
+          return;
+        }
         const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
         beginne(e, 'ziehen', {
+          festSatz: modell().festSatz(alle, 'verschieben'),
           ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
           start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
         });
@@ -380,7 +405,8 @@
       const l = k.leitungMitId(t.id);
       const index = t.treffer.abschnitt;
       const innen = index >= 1 && index <= l.punkte.length - 3;
-      if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
+      if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey && modell().istFest(t.id)) beginne(e, 'gesperrt', { ids: [t.id] });
+      else if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
       else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
     }
 

@@ -324,6 +324,12 @@
       const b = k.bauteilMitId(id);
       const e = b ? Bib.eintrag(b.typ) : null;
       if (k.lesen || k.sim || !e || e.typ === 'schiene') return;
+      if (k.modell.istFest(id)) {
+        k.waehle([id]);
+        k.zeichne();
+        k.zeigeMeldung(k.modell.festSatz([id], 'umbeschriften'), true);
+        return;
+      }
       schliesse(true);
       k.streifen.schliesse(true);
       k.schliesseMenue();

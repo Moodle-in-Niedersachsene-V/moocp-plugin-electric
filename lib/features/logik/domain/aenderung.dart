@@ -28,8 +28,9 @@ final class NurForm extends Aenderung {
   const NurForm();
 }
 
-/// Musterlösung oder Ausgangsstellung (ohne Lage der Bausteine), Anlaufschutz,
-/// Anforderungen oder Gegenproben haben sich geändert; Ein- und Ausgänge sind
+/// Musterlösung oder Ausgangsstellung (ohne Lage der Bausteine), die Sperre der
+/// Ausgangsstellung, Anlaufschutz, Anforderungen oder Gegenproben haben sich
+/// geändert; Ein- und Ausgänge sind
 /// gleich. Die Prüfung gegen die Anforderungen entscheidet, ob es passt.
 final class SchaltungGeaendert extends Aenderung {
   const SchaltungGeaendert({
@@ -87,6 +88,7 @@ Aenderung ordneAenderungEin(Logikaufgabe alt, Logikaufgabe neu) {
   final schaltung =
       musterloesung ||
       _ohneLage(alt.ausgangsstellung) != _ohneLage(neu.ausgangsstellung) ||
+      alt.vorgabeGesperrt != neu.vorgabeGesperrt ||
       !_gleicherAnlaufschutz(alt, neu);
   if (schaltung || anforderungen || gegenproben) {
     return SchaltungGeaendert(

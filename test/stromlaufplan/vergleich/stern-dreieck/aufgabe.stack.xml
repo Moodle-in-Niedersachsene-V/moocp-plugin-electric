@@ -5849,6 +5849,22 @@
   function istSchiene(b) {
     return b.typ === 'schiene';
   }
+  function markiereFest(schaltung, bauteilIds, leitungIds) {
+    const aus = klon(schaltung);
+    const setze = (liste, ids) => (Array.isArray(liste) ? liste : []).forEach((x) => {
+      if (ids === null || ids.indexOf(x.id) >= 0) x.fest = true;
+      else delete x.fest;
+    });
+    setze(aus.bauteile, bauteilIds);
+    setze(aus.leitungen, leitungIds);
+    return aus;
+  }
+  function festeGestalt(b) {
+    const o = ausgabeBauteil(b);
+    delete o.lage;
+    delete o.fest;
+    return JSON.stringify(o);
+  }
   function istText(b) {
     const e = PlanBibliothek.eintrag(b.typ);
     return !!e && e.rolle === 'text';
@@ -5932,6 +5948,7 @@
     constructor(aufgabe, optionen) {
       const o = optionen || {};
       this.aufgabe = aufgabe;
+      this.vorgabeGesperrt = !!aufgabe && aufgabe.vorgabe_gesperrt === true;
       if (!global.PlanSymbole || !global.PlanSim) throw new Error(KEIN_KOERPER);
       this._koerperFunktion = typeof o.koerper === 'function' ? o.koerper : global.PlanSymbole.begrenzung;
       this.bauteile = [];
@@ -6062,6 +6079,67 @@
       }
       return null;
     }
+    istFest(id) {
+      if (!this.vorgabeGesperrt) return false;
+      const x = this._bauteil(id) || this._leitung(id);
+      return !!x && x.fest === true;
+    }
+    _festeLeitung(l) {
+      return this.vorgabeGesperrt && l.fest === true;
+    }
+    festSatz(ids, tat) {
+      const liste = typeof ids === 'string' ? [ids] : Array.isArray(ids) ? ids : [];
+      const fest = liste.filter((id) => this.istFest(id));
+      if (fest.length === 0) return '';
+      const b = this._bauteil(fest[0]);
+      const erster = b ? '„' + bauteilTitel(b) + '“' : 'Die Leitung';
+      const rest = fest.length - 1;
+      if (rest === 0) return erster + ' gehört zur gesperrten Vorgabe und lässt sich nicht ' + tat + '.';
+      return (b ? erster : 'Eine Leitung') + ' und ' + rest + ' weitere Teile gehören zur gesperrten Vorgabe und lassen sich nicht ' + tat + '.';
+    }
+    _vorgabe() {
+      const v = this.aufgabe.ausgangsstellung;
+      if (!this.vorgabeGesperrt || !istObjekt(v) || this.ladeFehler(v) !== null) return null;
+      return this._leseSchaltung(v);
+    }
+    vorgabeAbweichung(schaltung) {
+      const soll = this._vorgabe();
+      if (soll === null || this.ladeFehler(schaltung) !== null) return null;
+      const ist = this._leseSchaltung(schaltung);
+      const probleme = [];
+      let leitungen = 0;
+      soll.bauteile.forEach((b) => {
+        const c = ist.bauteile.find((x) => x.id === b.id);
+        if (!c) probleme.push('„' + bauteilTitel(b) + '“ fehlt');
+        else if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
+      });
+      soll.leitungen.forEach((l) => {
+        const c = ist.leitungen.find((x) => x.id === l.id);
+        if (!c || JSON.stringify(c.punkte) !== JSON.stringify(l.punkte)) leitungen++;
+      });
+      const genannt = probleme.slice(0, 3);
+      if (probleme.length > 3) genannt.push(probleme.length - 3 + ' weitere Bauteile');
+      if (leitungen > 0) genannt.push(leitungen === 1 ? 'eine Leitung fehlt oder verläuft anders' : leitungen + ' Leitungen fehlen oder verlaufen anders');
+      return genannt.length === 0 ? null : 'Die gesperrte Vorgabe der Aufgabe ist darin verändert: ' + genannt.join(', ') + '.';
+    }
+    pruefeVorgabe(schaltung) {
+      const soll = this._vorgabe();
+      if (soll === null) return { schaltung: schaltung };
+      const fehler = this.vorgabeAbweichung(schaltung);
+      if (fehler) return { fehler: fehler };
+      return { schaltung: markiereFest(schaltung, soll.bauteile.map((b) => b.id), soll.leitungen.map((l) => l.id)) };
+    }
+    _schnittMitFesterLeitung(ids) {
+      if (!this.vorgabeGesperrt) return null;
+      const schneidet = ids.some((id) => {
+        const b = this._bauteil(id);
+        const e = b ? PlanBibliothek.eintrag(b.typ) : null;
+        if (!e || e.rolle === 'quelle' || e.anschluesse.length === 0) return false;
+        const lagen = PlanBibliothek.anschlussLagen(b).map((a) => [a.x, a.y]);
+        return this.leitungen.some((l) => this._festeLeitung(l) && hatLinienzug(l) && PlanLeitungen.schneideLeitung(l.punkte, lagen) !== null);
+      });
+      return schneidet ? 'Das Bauteil läge auf einer Leitung der gesperrten Vorgabe und würde sie aufschneiden. Lege es an eine freie Stelle.' : null;
+    }
     kennzeichenFehler(bmk, typ, ausser) {
       const schluessel = kennzeichenSchluessel(bmk);
       const e = PlanBibliothek.eintrag(typ);
@@ -6152,7 +6230,7 @@
         const ausgang = this.momentaufnahme();
         b.id = this._neueId('B');
         this.bauteile.push(b);
-        const problem = this._ueberdeckung([b.id]);
+        const problem = this._ueberdeckung([b.id]) || this._schnittMitFesterLeitung([b.id]);
         if (problem) {
           this.stelleWieder(ausgang);
           return { ok: false, fehler: problem };
@@ -6165,6 +6243,8 @@
       if (this.nurLesen) return { ok: false };
       if (typeof dx !== 'number' || typeof dy !== 'number' || !isFinite(dx) || !isFinite(dy)) return { ok: false };
       const ziehen = typeof von === 'string';
+      const gesperrt = this.festSatz(this._bauteilKennungen(ids), 'verschieben');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const kennungen = this._bauteilKennungen(ids);
         if (kennungen.length === 0) return { ok: false };
@@ -6196,6 +6276,8 @@
           return e && e.rolle !== 'quelle' && e.anschluesse.length > 0;
         });
         if (kennungen.length === 0) return { ok: false };
+        const gesperrt = this.festSatz(kennungen, 'drehen');
+        if (gesperrt !== '') return { ok: false, fehler: gesperrt };
         const ausgang = this.momentaufnahme();
         const anschluesse = [];
         const neueDrehung = {};
@@ -6228,6 +6310,8 @@
     loesche(ids) {
       if (this.nurLesen) return { ok: false };
       const liste = typeof ids === 'string' ? [ids] : Array.isArray(ids) ? ids : [];
+      const gesperrt = this.festSatz(liste, 'löschen');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(null, () => {
         const bauteilWeg = this.bauteile.filter((b) => liste.indexOf(b.id) >= 0);
         const leitungWeg = this.leitungen.filter((l) => liste.indexOf(l.id) >= 0);
@@ -6242,6 +6326,7 @@
         });
         const amBauteil = (l) =>
           hatLinienzug(l) &&
+          !this._festeLeitung(l) &&
           (anschlussPunkte[punktSchluessel(l.punkte[0])] === true ||
             anschlussPunkte[punktSchluessel(l.punkte[l.punkte.length - 1])] === true);
         this.leitungen = this.leitungen.filter((l) => liste.indexOf(l.id) < 0 && !amBauteil(l));
@@ -6254,6 +6339,7 @@
       if (!istObjekt(felder)) return { ok: false };
       const vorhanden = this._bauteil(id);
       if (!vorhanden) return { ok: false };
+      if (this.istFest(id)) return { ok: false, fehler: this.festSatz([id], 'umbeschriften') };
       const b = klon(vorhanden);
       const fehler = this._wendeFelderAn(b, felder);
       if (fehler) return { ok: false, fehler: fehler };
@@ -6325,6 +6411,8 @@
       if (this.nurLesen) return { ok: false };
       if (!Array.isArray(ziel) || ziel.length !== 2 || !isFinite(ziel[0]) || !isFinite(ziel[1])) return { ok: false };
       const ziehen = typeof von === 'string';
+      const gesperrt = this.festSatz([id], 'verschieben');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const l = this._leitung(id);
         if (!l || !hatLinienzug(l)) return { ok: false };
@@ -6346,6 +6434,8 @@
     verlaengereSchiene(id, ende, x, von) {
       if (this.nurLesen) return { ok: false };
       if (typeof x !== 'number' || !isFinite(x) || (ende !== 'anfang' && ende !== 'ende')) return { ok: false };
+      const gesperrt = this.festSatz([id], 'verlängern');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const b = this._bauteil(id);
         if (!b || !istSchiene(b)) return { ok: false };
@@ -6460,7 +6550,11 @@
       if (!frei) return { fehler: 'Das Ende der Leitung ist nicht lesbar.' };
       return { punkt: [aufRaster(ende.punkt[0]), aufRaster(ende.punkt[1])] };
     }
-    _legeNeu(bewegung, fest) {
+    _legeNeu(bewegung, festeLeitungen) {
+      const fest = new Map(festeLeitungen);
+      this.leitungen.forEach((l, i) => {
+        if (this._festeLeitung(l) && !fest.has(i)) fest.set(i, l);
+      });
       const vorher = new Map();
       this.leitungen.forEach((l) => vorher.set(l.id, hatLinienzug(l) ? l.punkte : null));
       const rest = [];
@@ -6495,7 +6589,7 @@
       return aus;
     }
     _lageProblem(ids, beruehrt) {
-      const ueberdeckt = this._ueberdeckung(ids);
+      const ueberdeckt = this._ueberdeckung(ids) || this._schnittMitFesterLeitung(ids);
       if (ueberdeckt) return ueberdeckt;
       if (beruehrt.length === 0) return null;
       return 'Eine Leitung müsste über einen Anschluss von „' + bauteilTitel(beruehrt[0].bauteil) + '“ laufen und würde ihn verbinden. Lege das Bauteil an eine andere Stelle.';
@@ -6539,7 +6633,7 @@
       while (gewachsen) {
         gewachsen = false;
         this.leitungen.forEach((l, i) => {
-          if (!hatLinienzug(l) || mitgefuehrt.some((m) => m.platz === i)) return;
+          if (!hatLinienzug(l) || this._festeLeitung(l) || mitgefuehrt.some((m) => m.platz === i)) return;
           if (geht(l.punkte[0]) && geht(l.punkte[l.punkte.length - 1])) {
             mitgefuehrt.push({ platz: i, alt: l.punkte.map(kopie), neu: null });
             gewachsen = true;
@@ -6838,6 +6932,7 @@
     }
   }
   PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
+  PlanModell.mitFestenTeilen = (schaltung) => markiereFest(schaltung, null, null);
   global.PlanModell = PlanModell;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -6895,7 +6990,7 @@
   function leererPlan() {
     return { bauteile: [], leitungen: [] };
   }
-  const neuesModell = () => new PlanModell({});
+  const neuesModell = (aufgabe) => new PlanModell(aufgabe || {});
   function standErzeugen(aufgabe, schaltung) {
     return { plan_stand: 1, titel: aufgabe && typeof aufgabe.titel === 'string' ? aufgabe.titel : '', schaltung: klon(schaltung) };
   }
@@ -7590,7 +7685,7 @@
       const ids = k.auswahl.ids();
       if (ids.length !== 1) return [];
       const b = k.bauteilMitId(ids[0]);
-      if (!b || b.typ !== 'schiene') return [];
+      if (!b || b.typ !== 'schiene' || modell().istFest(b.id)) return [];
       const li = Bib.schienenLinie(b);
       if (li.y1 !== li.y2) return [];
       return [{ id: b.id, ende: 'anfang', x: li.x1, y: li.y1 }, { id: b.id, ende: 'ende', x: li.x2, y: li.y2 }];
@@ -7612,6 +7707,11 @@
         const bez = b && b.anschluesse ? b.anschluesse[t.anschluss.key] : '';
         return k.bauteilName(b) + ', Anschluss ' + (bez ? bez : t.anschluss.key) + ': Ziehen zeichnet eine Leitung von hier.';
       }
+      const fest = (t.art === 'bauteil' || t.art === 'schiene' || t.art === 'leitung' || t.art === 'marke') && k.modell.istFest(t.id);
+      if (fest && t.art !== 'marke') {
+        const wer = t.art === 'leitung' ? 'Leitung' : k.bauteilName(k.bauteilMitId(t.id));
+        return wer + ' gehört zur gesperrten Vorgabe und lässt sich nicht ändern. Leitungen lassen sich daran anschließen: von hier oder zu hier ziehen.';
+      }
       if (t.art === 'bauteil') return k.bauteilName(k.bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
       if (t.art === 'strompfad') return 'Strompfadnummer: Ziehen verschiebt sie seitwärts, Doppelklick ändert sie (leer löscht sie).';
@@ -7626,7 +7726,8 @@
       const frei = e && !k.lesen && !k.platzEintrag;
       const mitGriff = frei && griffBei(k.punkt(e));
       const neu = frei && !mitGriff && e.pointerType !== 'touch' ? trefferBei(k.punkt(e)) : null;
-      svg.style.cursor = mitGriff ? 'ew-resize' : neu ? CURSOR[neu.art] || 'crosshair' : '';
+      const fest = neu && (neu.art === 'bauteil' || neu.art === 'schiene') && k.modell.istFest(neu.id);
+      svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : neu ? CURSOR[neu.art] || 'crosshair' : '';
       const aenderung = JSON.stringify(neu) !== JSON.stringify(k.hover);
       k.hover = neu;
       if (neu && neu.art === 'anschluss') {
@@ -7666,6 +7767,7 @@
       ziehen: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
+          if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
           let dx = Math.max(p.x - a.px, -a.grenze.x);
           const dy = Math.max(p.y - a.py, -a.grenze.y);
           k.fuehrung = null;
@@ -7683,6 +7785,7 @@
             modell().legeAb(a.ids);
             modell().verbuche(a.vorher);
             k.geaendert();
+            if (a.festSatz) k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true);
           } else if (a.bewegt) {
             modell().stelleWieder(a.vorher);
             k.geaendert();
@@ -7691,6 +7794,14 @@
             k.zeichne();
           }
         },
+      },
+      gesperrt: {
+        bewege(a, e, p, weit) {
+          if (!startet(a, weit) || a.gemeldet) return;
+          a.gemeldet = true;
+          k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
+        },
+        beende() { k.zeichne(); },
       },
       marke: {
         bewege(a, e, p, weit) {
@@ -7803,9 +7914,16 @@
     function beginneZiehen(e, p, id) {
       const neu = k.auswahl.klick(id, e.shiftKey);
       if (neu.includes(id)) {
-        const ids = neu.filter((x) => k.bauteilMitId(x));
+        const alle = neu.filter((x) => k.bauteilMitId(x));
+        const ids = alle.filter((x) => !modell().istFest(x));
+        if (ids.length === 0) {
+          beginne(e, 'gesperrt', { ids: alle });
+          k.zeichne();
+          return;
+        }
         const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
         beginne(e, 'ziehen', {
+          festSatz: modell().festSatz(alle, 'verschieben'),
           ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
           start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
         });
@@ -7833,7 +7951,8 @@
       const l = k.leitungMitId(t.id);
       const index = t.treffer.abschnitt;
       const innen = index >= 1 && index <= l.punkte.length - 3;
-      if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
+      if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey && modell().istFest(t.id)) beginne(e, 'gesperrt', { ids: [t.id] });
+      else if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
       else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
     }
     function beginneRahmen(e, p) {
@@ -8347,6 +8466,12 @@
       const b = k.bauteilMitId(id);
       const e = b ? Bib.eintrag(b.typ) : null;
       if (k.lesen || k.sim || !e || e.typ === 'schiene') return;
+      if (k.modell.istFest(id)) {
+        k.waehle([id]);
+        k.zeichne();
+        k.zeigeMeldung(k.modell.festSatz([id], 'umbeschriften'), true);
+        return;
+      }
       schliesse(true);
       k.streifen.schliesse(true);
       k.schliesseMenue();
@@ -9113,6 +9238,8 @@
     ['zwischenablage', 'Zwischenablage',
       'Lernende bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'],
   ];
+  const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
+    + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
   const GRUPPEN = [
     ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
     ['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen. Im Erstellmodus siehst du die Auswahlliste.'],
@@ -9139,6 +9266,10 @@
         schalterFelder[name] = feld;
         return h('div', { class: 'sp-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }), info(erklaerung));
       }));
+    const sperre = h('input', { type: 'checkbox', id: fid('sperre') });
+    const sperreGruppe = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('vorgabe') },
+      h('span', { class: 'sp-ek-schalter-titel', id: fid('vorgabe'), text: 'Vorgabe:' }),
+      h('div', { class: 'sp-ek-pruef' }, sperre, h('label', { for: fid('sperre'), text: 'Vorgabe sperren' }), info(SPERRE_ERKLAERUNG)));
     const stufenFelder = {};
     const stufen = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('stufen') },
       h('span', { class: 'sp-ek-schalter-titel', id: fid('stufen'), text: 'Beschriftung der Lernenden:' }),
@@ -9155,7 +9286,7 @@
     const rahmen = h('div', { class: 'sp-erstellkopf' },
       h('div', { class: 'sp-ek-zeile' }, feldMit('Titel', titel, 'titel', 'sp-ek-breit'), schalter),
       h('div', { class: 'sp-ek-zeile sp-ek-textzeile' }, feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', text, 'text', 'sp-ek-breit'), textMehr),
-      h('div', { class: 'sp-ek-zeile' }, stufen),
+      h('div', { class: 'sp-ek-zeile' }, stufen, sperreGruppe),
       betriebsmittel);
     function zeileKnoten(bm, index) {
       const eingabe = h('input', {
@@ -9183,6 +9314,7 @@
       titel.value = entwurf.titel;
       text.value = entwurf.aufgabentext;
       SCHALTER.forEach(([name]) => { schalterFelder[name].checked = entwurf.anzeige[name] === true; });
+      sperre.checked = entwurf.vorgabeGesperrt === true;
       const aktuell = Bib.beschriftungsstufen(entwurf.beschriftung);
       GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
       zeigeBetriebsmittel();
@@ -9200,6 +9332,10 @@
       k.aktualisiereAnzeige();
       k.rueckmeldung.zeige();
     }));
+    sperre.addEventListener('change', () => {
+      entwurf.vorgabeGesperrt = sperre.checked;
+      k.aktualisiereAnzeige();
+    });
     GRUPPEN.forEach(([name]) => stufenFelder[name].addEventListener('change', () => {
       entwurf.setzeStufe(name, stufenFelder[name].value);
       k.zeichne();
@@ -9264,7 +9400,13 @@
         k.zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      k.editor.lade(r.schaltung);
+      const vorgabe = k.eigen.modell.pruefeVorgabe(r.schaltung);
+      if (vorgabe.fehler) {
+        const f = wer + ' wurde nicht geladen: ' + vorgabe.fehler;
+        k.zeigeMeldung(f, true);
+        return { ok: false, meldung: f };
+      }
+      k.editor.lade(vorgabe.schaltung);
       const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
       k.zeigeMeldung(m, false);
       return { ok: true, meldung: m };
@@ -9808,15 +9950,26 @@
     if (r.fehler) k.zeigeMeldung(r.fehler, true);
     return !!r.ok;
   }
+  function ohneFeste(k, ids, tat) {
+    const fest = ids.filter((id) => k.modell.istFest(id));
+    return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat) };
+  }
   function loescheAuswahl(k) {
     if (k.lesen || !k.auswahl.ids().length) return;
-    if (!ergebnisAnzeigen(k, k.modell.loesche(k.auswahl.ids()))) return;
+    const t = ohneFeste(k, k.auswahl.ids(), 'löschen');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    if (!ergebnisAnzeigen(k, k.modell.loesche(t.frei))) return;
     k.auswahl.leere();
     k.geaendert();
+    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Sie bleiben stehen.', true);
   }
   function dreheAuswahl(k) {
     if (k.lesen) return;
-    if (ergebnisAnzeigen(k, k.modell.drehe(k.auswahl.ids(), 90))) k.geaendert();
+    const t = ohneFeste(k, k.auswahl.ids().filter(k.bauteilMitId), 'drehen');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    if (!ergebnisAnzeigen(k, k.modell.drehe(t.frei, 90))) return;
+    k.geaendert();
+    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
   }
   function nachSchritt(k, gelungen) {
     if (!gelungen) return;
@@ -9844,15 +9997,21 @@
   }
   function schiebeAuswahl(k, dx, dy) {
     if (k.lesen) return;
-    const ids = k.auswahl.ids().filter((id) => k.bauteilMitId(id));
-    if (!ids.length) return;
+    const alle = k.auswahl.ids().filter((id) => k.bauteilMitId(id));
+    if (!alle.length) return;
+    const t = ohneFeste(k, alle, 'verschieben');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    const ids = t.frei;
     const grenze = untereGrenze(k, ids);
     const r = k.modell.buche(() => {
       const ergebnis = k.modell.verschiebe(ids, Math.max(dx, -grenze.x), Math.max(dy, -grenze.y));
       if (ergebnis.ok) k.modell.legeAb(ids);
       return ergebnis;
     });
-    if (ergebnisAnzeigen(k, r)) k.geaendert();
+    if (ergebnisAnzeigen(k, r)) {
+      k.geaendert();
+      if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+    }
   }
   function dateiTaste(k, e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || k.dialoge.offen || k.menues.offen || e.defaultPrevented) return false;
@@ -10080,8 +10239,10 @@
         const ziel = seiteMitId(id);
         const abgelehnt = ziel.modell.ladeFehler(schaltung);
         if (abgelehnt) { k.zeigeMeldung('Nicht geladen: ' + abgelehnt, true); return false; }
+        const vorgabe = ziel === k.eigen ? ziel.modell.pruefeVorgabe(schaltung) : { schaltung: schaltung };
+        if (vorgabe.fehler) { k.zeigeMeldung('Nicht geladen: ' + vorgabe.fehler, true); return false; }
         wechsleSeite(k, ziel.id);
-        k.modell.lade(schaltung);
+        k.modell.lade(vorgabe.schaltung);
         k.auswahl.leere();
         k.ansicht.zoom = 1;
         k.flaeche.scrollLeft = 0;
@@ -10122,7 +10283,9 @@
   function erzeugeSeiten(k) {
     const { aufgabe, optionen } = k;
     const satzOptionen = { name: 'PlanEditor', neuesModell: Entwurf.neuesModell, leererAnfang: Entwurf.leererPlan, nurLesen: k.lesen };
-    if (optionen.stand) satzOptionen.anfaenge = { eigen: optionen.stand, muster: aufgabe.musterloesung };
+    const sperre = !k.erstellen && aufgabe.vorgabe_gesperrt === true;
+    const vorgabe = sperre && !optionen.stand && aufgabe.ausgangsstellung ? global.PlanModell.mitFestenTeilen(aufgabe.ausgangsstellung) : null;
+    if (optionen.stand || vorgabe) satzOptionen.anfaenge = { eigen: optionen.stand || vorgabe, muster: aufgabe.musterloesung };
     k.satz = k.erstellen ? k.entwurf.seiten : new EditorSeiten(aufgabe, k.mitMuster, satzOptionen);
     k.oberflaeche = (x) => Object.assign(x, { zoom: 1, scroll: { x: 0, y: 0 }, gezeigt: false });
     k.satz.liste.forEach(k.oberflaeche);
@@ -10199,6 +10362,11 @@
       loescheAuswahl: () => loescheAuswahl(k),
     });
   }
+  function meldeAbweichung(k) {
+    if (k.erstellen || !k.optionen.stand) return;
+    const abweichung = k.eigen.modell.vorgabeAbweichung(k.optionen.stand);
+    if (abweichung) k.zeigeMeldung(abweichung + ' Dein Stand wird so gezeigt, wie du ihn gespeichert hast.', true);
+  }
   function starte(container, aufgabe, optionen) {
     optionen = optionen || {};
     const k = erzeugeKontext(aufgabe, optionen);
@@ -10229,6 +10397,7 @@
     k.rueckmeldung.nachSeitenwechsel();
     if (k.lesen && k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
     if (optionen.startMeldung) k.zeigeMeldung(optionen.startMeldung, false);
+    meldeAbweichung(k);
     if (k.erstellen && typeof optionen.beiStart === 'function') {
       try { optionen.beiStart(k.editor); } catch (fehler) { console.error('PlanEditor: beiStart', fehler); }
     }
@@ -14193,6 +14362,22 @@
   function istSchiene(b) {
     return b.typ === 'schiene';
   }
+  function markiereFest(schaltung, bauteilIds, leitungIds) {
+    const aus = klon(schaltung);
+    const setze = (liste, ids) => (Array.isArray(liste) ? liste : []).forEach((x) => {
+      if (ids === null || ids.indexOf(x.id) >= 0) x.fest = true;
+      else delete x.fest;
+    });
+    setze(aus.bauteile, bauteilIds);
+    setze(aus.leitungen, leitungIds);
+    return aus;
+  }
+  function festeGestalt(b) {
+    const o = ausgabeBauteil(b);
+    delete o.lage;
+    delete o.fest;
+    return JSON.stringify(o);
+  }
   function istText(b) {
     const e = PlanBibliothek.eintrag(b.typ);
     return !!e && e.rolle === 'text';
@@ -14276,6 +14461,7 @@
     constructor(aufgabe, optionen) {
       const o = optionen || {};
       this.aufgabe = aufgabe;
+      this.vorgabeGesperrt = !!aufgabe && aufgabe.vorgabe_gesperrt === true;
       if (!global.PlanSymbole || !global.PlanSim) throw new Error(KEIN_KOERPER);
       this._koerperFunktion = typeof o.koerper === 'function' ? o.koerper : global.PlanSymbole.begrenzung;
       this.bauteile = [];
@@ -14406,6 +14592,67 @@
       }
       return null;
     }
+    istFest(id) {
+      if (!this.vorgabeGesperrt) return false;
+      const x = this._bauteil(id) || this._leitung(id);
+      return !!x && x.fest === true;
+    }
+    _festeLeitung(l) {
+      return this.vorgabeGesperrt && l.fest === true;
+    }
+    festSatz(ids, tat) {
+      const liste = typeof ids === 'string' ? [ids] : Array.isArray(ids) ? ids : [];
+      const fest = liste.filter((id) => this.istFest(id));
+      if (fest.length === 0) return '';
+      const b = this._bauteil(fest[0]);
+      const erster = b ? '„' + bauteilTitel(b) + '“' : 'Die Leitung';
+      const rest = fest.length - 1;
+      if (rest === 0) return erster + ' gehört zur gesperrten Vorgabe und lässt sich nicht ' + tat + '.';
+      return (b ? erster : 'Eine Leitung') + ' und ' + rest + ' weitere Teile gehören zur gesperrten Vorgabe und lassen sich nicht ' + tat + '.';
+    }
+    _vorgabe() {
+      const v = this.aufgabe.ausgangsstellung;
+      if (!this.vorgabeGesperrt || !istObjekt(v) || this.ladeFehler(v) !== null) return null;
+      return this._leseSchaltung(v);
+    }
+    vorgabeAbweichung(schaltung) {
+      const soll = this._vorgabe();
+      if (soll === null || this.ladeFehler(schaltung) !== null) return null;
+      const ist = this._leseSchaltung(schaltung);
+      const probleme = [];
+      let leitungen = 0;
+      soll.bauteile.forEach((b) => {
+        const c = ist.bauteile.find((x) => x.id === b.id);
+        if (!c) probleme.push('„' + bauteilTitel(b) + '“ fehlt');
+        else if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
+      });
+      soll.leitungen.forEach((l) => {
+        const c = ist.leitungen.find((x) => x.id === l.id);
+        if (!c || JSON.stringify(c.punkte) !== JSON.stringify(l.punkte)) leitungen++;
+      });
+      const genannt = probleme.slice(0, 3);
+      if (probleme.length > 3) genannt.push(probleme.length - 3 + ' weitere Bauteile');
+      if (leitungen > 0) genannt.push(leitungen === 1 ? 'eine Leitung fehlt oder verläuft anders' : leitungen + ' Leitungen fehlen oder verlaufen anders');
+      return genannt.length === 0 ? null : 'Die gesperrte Vorgabe der Aufgabe ist darin verändert: ' + genannt.join(', ') + '.';
+    }
+    pruefeVorgabe(schaltung) {
+      const soll = this._vorgabe();
+      if (soll === null) return { schaltung: schaltung };
+      const fehler = this.vorgabeAbweichung(schaltung);
+      if (fehler) return { fehler: fehler };
+      return { schaltung: markiereFest(schaltung, soll.bauteile.map((b) => b.id), soll.leitungen.map((l) => l.id)) };
+    }
+    _schnittMitFesterLeitung(ids) {
+      if (!this.vorgabeGesperrt) return null;
+      const schneidet = ids.some((id) => {
+        const b = this._bauteil(id);
+        const e = b ? PlanBibliothek.eintrag(b.typ) : null;
+        if (!e || e.rolle === 'quelle' || e.anschluesse.length === 0) return false;
+        const lagen = PlanBibliothek.anschlussLagen(b).map((a) => [a.x, a.y]);
+        return this.leitungen.some((l) => this._festeLeitung(l) && hatLinienzug(l) && PlanLeitungen.schneideLeitung(l.punkte, lagen) !== null);
+      });
+      return schneidet ? 'Das Bauteil läge auf einer Leitung der gesperrten Vorgabe und würde sie aufschneiden. Lege es an eine freie Stelle.' : null;
+    }
     kennzeichenFehler(bmk, typ, ausser) {
       const schluessel = kennzeichenSchluessel(bmk);
       const e = PlanBibliothek.eintrag(typ);
@@ -14496,7 +14743,7 @@
         const ausgang = this.momentaufnahme();
         b.id = this._neueId('B');
         this.bauteile.push(b);
-        const problem = this._ueberdeckung([b.id]);
+        const problem = this._ueberdeckung([b.id]) || this._schnittMitFesterLeitung([b.id]);
         if (problem) {
           this.stelleWieder(ausgang);
           return { ok: false, fehler: problem };
@@ -14509,6 +14756,8 @@
       if (this.nurLesen) return { ok: false };
       if (typeof dx !== 'number' || typeof dy !== 'number' || !isFinite(dx) || !isFinite(dy)) return { ok: false };
       const ziehen = typeof von === 'string';
+      const gesperrt = this.festSatz(this._bauteilKennungen(ids), 'verschieben');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const kennungen = this._bauteilKennungen(ids);
         if (kennungen.length === 0) return { ok: false };
@@ -14540,6 +14789,8 @@
           return e && e.rolle !== 'quelle' && e.anschluesse.length > 0;
         });
         if (kennungen.length === 0) return { ok: false };
+        const gesperrt = this.festSatz(kennungen, 'drehen');
+        if (gesperrt !== '') return { ok: false, fehler: gesperrt };
         const ausgang = this.momentaufnahme();
         const anschluesse = [];
         const neueDrehung = {};
@@ -14572,6 +14823,8 @@
     loesche(ids) {
       if (this.nurLesen) return { ok: false };
       const liste = typeof ids === 'string' ? [ids] : Array.isArray(ids) ? ids : [];
+      const gesperrt = this.festSatz(liste, 'löschen');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(null, () => {
         const bauteilWeg = this.bauteile.filter((b) => liste.indexOf(b.id) >= 0);
         const leitungWeg = this.leitungen.filter((l) => liste.indexOf(l.id) >= 0);
@@ -14586,6 +14839,7 @@
         });
         const amBauteil = (l) =>
           hatLinienzug(l) &&
+          !this._festeLeitung(l) &&
           (anschlussPunkte[punktSchluessel(l.punkte[0])] === true ||
             anschlussPunkte[punktSchluessel(l.punkte[l.punkte.length - 1])] === true);
         this.leitungen = this.leitungen.filter((l) => liste.indexOf(l.id) < 0 && !amBauteil(l));
@@ -14598,6 +14852,7 @@
       if (!istObjekt(felder)) return { ok: false };
       const vorhanden = this._bauteil(id);
       if (!vorhanden) return { ok: false };
+      if (this.istFest(id)) return { ok: false, fehler: this.festSatz([id], 'umbeschriften') };
       const b = klon(vorhanden);
       const fehler = this._wendeFelderAn(b, felder);
       if (fehler) return { ok: false, fehler: fehler };
@@ -14669,6 +14924,8 @@
       if (this.nurLesen) return { ok: false };
       if (!Array.isArray(ziel) || ziel.length !== 2 || !isFinite(ziel[0]) || !isFinite(ziel[1])) return { ok: false };
       const ziehen = typeof von === 'string';
+      const gesperrt = this.festSatz([id], 'verschieben');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const l = this._leitung(id);
         if (!l || !hatLinienzug(l)) return { ok: false };
@@ -14690,6 +14947,8 @@
     verlaengereSchiene(id, ende, x, von) {
       if (this.nurLesen) return { ok: false };
       if (typeof x !== 'number' || !isFinite(x) || (ende !== 'anfang' && ende !== 'ende')) return { ok: false };
+      const gesperrt = this.festSatz([id], 'verlängern');
+      if (gesperrt !== '') return { ok: false, fehler: gesperrt };
       return this._bearbeite(von, () => {
         const b = this._bauteil(id);
         if (!b || !istSchiene(b)) return { ok: false };
@@ -14804,7 +15063,11 @@
       if (!frei) return { fehler: 'Das Ende der Leitung ist nicht lesbar.' };
       return { punkt: [aufRaster(ende.punkt[0]), aufRaster(ende.punkt[1])] };
     }
-    _legeNeu(bewegung, fest) {
+    _legeNeu(bewegung, festeLeitungen) {
+      const fest = new Map(festeLeitungen);
+      this.leitungen.forEach((l, i) => {
+        if (this._festeLeitung(l) && !fest.has(i)) fest.set(i, l);
+      });
       const vorher = new Map();
       this.leitungen.forEach((l) => vorher.set(l.id, hatLinienzug(l) ? l.punkte : null));
       const rest = [];
@@ -14839,7 +15102,7 @@
       return aus;
     }
     _lageProblem(ids, beruehrt) {
-      const ueberdeckt = this._ueberdeckung(ids);
+      const ueberdeckt = this._ueberdeckung(ids) || this._schnittMitFesterLeitung(ids);
       if (ueberdeckt) return ueberdeckt;
       if (beruehrt.length === 0) return null;
       return 'Eine Leitung müsste über einen Anschluss von „' + bauteilTitel(beruehrt[0].bauteil) + '“ laufen und würde ihn verbinden. Lege das Bauteil an eine andere Stelle.';
@@ -14883,7 +15146,7 @@
       while (gewachsen) {
         gewachsen = false;
         this.leitungen.forEach((l, i) => {
-          if (!hatLinienzug(l) || mitgefuehrt.some((m) => m.platz === i)) return;
+          if (!hatLinienzug(l) || this._festeLeitung(l) || mitgefuehrt.some((m) => m.platz === i)) return;
           if (geht(l.punkte[0]) && geht(l.punkte[l.punkte.length - 1])) {
             mitgefuehrt.push({ platz: i, alt: l.punkte.map(kopie), neu: null });
             gewachsen = true;
@@ -15182,6 +15445,7 @@
     }
   }
   PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
+  PlanModell.mitFestenTeilen = (schaltung) => markiereFest(schaltung, null, null);
   global.PlanModell = PlanModell;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -15239,7 +15503,7 @@
   function leererPlan() {
     return { bauteile: [], leitungen: [] };
   }
-  const neuesModell = () => new PlanModell({});
+  const neuesModell = (aufgabe) => new PlanModell(aufgabe || {});
   function standErzeugen(aufgabe, schaltung) {
     return { plan_stand: 1, titel: aufgabe && typeof aufgabe.titel === 'string' ? aufgabe.titel : '', schaltung: klon(schaltung) };
   }
@@ -15934,7 +16198,7 @@
       const ids = k.auswahl.ids();
       if (ids.length !== 1) return [];
       const b = k.bauteilMitId(ids[0]);
-      if (!b || b.typ !== 'schiene') return [];
+      if (!b || b.typ !== 'schiene' || modell().istFest(b.id)) return [];
       const li = Bib.schienenLinie(b);
       if (li.y1 !== li.y2) return [];
       return [{ id: b.id, ende: 'anfang', x: li.x1, y: li.y1 }, { id: b.id, ende: 'ende', x: li.x2, y: li.y2 }];
@@ -15956,6 +16220,11 @@
         const bez = b && b.anschluesse ? b.anschluesse[t.anschluss.key] : '';
         return k.bauteilName(b) + ', Anschluss ' + (bez ? bez : t.anschluss.key) + ': Ziehen zeichnet eine Leitung von hier.';
       }
+      const fest = (t.art === 'bauteil' || t.art === 'schiene' || t.art === 'leitung' || t.art === 'marke') && k.modell.istFest(t.id);
+      if (fest && t.art !== 'marke') {
+        const wer = t.art === 'leitung' ? 'Leitung' : k.bauteilName(k.bauteilMitId(t.id));
+        return wer + ' gehört zur gesperrten Vorgabe und lässt sich nicht ändern. Leitungen lassen sich daran anschließen: von hier oder zu hier ziehen.';
+      }
       if (t.art === 'bauteil') return k.bauteilName(k.bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
       if (t.art === 'strompfad') return 'Strompfadnummer: Ziehen verschiebt sie seitwärts, Doppelklick ändert sie (leer löscht sie).';
@@ -15970,7 +16239,8 @@
       const frei = e && !k.lesen && !k.platzEintrag;
       const mitGriff = frei && griffBei(k.punkt(e));
       const neu = frei && !mitGriff && e.pointerType !== 'touch' ? trefferBei(k.punkt(e)) : null;
-      svg.style.cursor = mitGriff ? 'ew-resize' : neu ? CURSOR[neu.art] || 'crosshair' : '';
+      const fest = neu && (neu.art === 'bauteil' || neu.art === 'schiene') && k.modell.istFest(neu.id);
+      svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : neu ? CURSOR[neu.art] || 'crosshair' : '';
       const aenderung = JSON.stringify(neu) !== JSON.stringify(k.hover);
       k.hover = neu;
       if (neu && neu.art === 'anschluss') {
@@ -16010,6 +16280,7 @@
       ziehen: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
+          if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
           let dx = Math.max(p.x - a.px, -a.grenze.x);
           const dy = Math.max(p.y - a.py, -a.grenze.y);
           k.fuehrung = null;
@@ -16027,6 +16298,7 @@
             modell().legeAb(a.ids);
             modell().verbuche(a.vorher);
             k.geaendert();
+            if (a.festSatz) k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true);
           } else if (a.bewegt) {
             modell().stelleWieder(a.vorher);
             k.geaendert();
@@ -16035,6 +16307,14 @@
             k.zeichne();
           }
         },
+      },
+      gesperrt: {
+        bewege(a, e, p, weit) {
+          if (!startet(a, weit) || a.gemeldet) return;
+          a.gemeldet = true;
+          k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
+        },
+        beende() { k.zeichne(); },
       },
       marke: {
         bewege(a, e, p, weit) {
@@ -16147,9 +16427,16 @@
     function beginneZiehen(e, p, id) {
       const neu = k.auswahl.klick(id, e.shiftKey);
       if (neu.includes(id)) {
-        const ids = neu.filter((x) => k.bauteilMitId(x));
+        const alle = neu.filter((x) => k.bauteilMitId(x));
+        const ids = alle.filter((x) => !modell().istFest(x));
+        if (ids.length === 0) {
+          beginne(e, 'gesperrt', { ids: alle });
+          k.zeichne();
+          return;
+        }
         const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
         beginne(e, 'ziehen', {
+          festSatz: modell().festSatz(alle, 'verschieben'),
           ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
           start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
         });
@@ -16177,7 +16464,8 @@
       const l = k.leitungMitId(t.id);
       const index = t.treffer.abschnitt;
       const innen = index >= 1 && index <= l.punkte.length - 3;
-      if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
+      if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey && modell().istFest(t.id)) beginne(e, 'gesperrt', { ids: [t.id] });
+      else if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
       else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
     }
     function beginneRahmen(e, p) {
@@ -16691,6 +16979,12 @@
       const b = k.bauteilMitId(id);
       const e = b ? Bib.eintrag(b.typ) : null;
       if (k.lesen || k.sim || !e || e.typ === 'schiene') return;
+      if (k.modell.istFest(id)) {
+        k.waehle([id]);
+        k.zeichne();
+        k.zeigeMeldung(k.modell.festSatz([id], 'umbeschriften'), true);
+        return;
+      }
       schliesse(true);
       k.streifen.schliesse(true);
       k.schliesseMenue();
@@ -17457,6 +17751,8 @@
     ['zwischenablage', 'Zwischenablage',
       'Lernende bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'],
   ];
+  const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
+    + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
   const GRUPPEN = [
     ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
     ['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen. Im Erstellmodus siehst du die Auswahlliste.'],
@@ -17483,6 +17779,10 @@
         schalterFelder[name] = feld;
         return h('div', { class: 'sp-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }), info(erklaerung));
       }));
+    const sperre = h('input', { type: 'checkbox', id: fid('sperre') });
+    const sperreGruppe = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('vorgabe') },
+      h('span', { class: 'sp-ek-schalter-titel', id: fid('vorgabe'), text: 'Vorgabe:' }),
+      h('div', { class: 'sp-ek-pruef' }, sperre, h('label', { for: fid('sperre'), text: 'Vorgabe sperren' }), info(SPERRE_ERKLAERUNG)));
     const stufenFelder = {};
     const stufen = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('stufen') },
       h('span', { class: 'sp-ek-schalter-titel', id: fid('stufen'), text: 'Beschriftung der Lernenden:' }),
@@ -17499,7 +17799,7 @@
     const rahmen = h('div', { class: 'sp-erstellkopf' },
       h('div', { class: 'sp-ek-zeile' }, feldMit('Titel', titel, 'titel', 'sp-ek-breit'), schalter),
       h('div', { class: 'sp-ek-zeile sp-ek-textzeile' }, feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', text, 'text', 'sp-ek-breit'), textMehr),
-      h('div', { class: 'sp-ek-zeile' }, stufen),
+      h('div', { class: 'sp-ek-zeile' }, stufen, sperreGruppe),
       betriebsmittel);
     function zeileKnoten(bm, index) {
       const eingabe = h('input', {
@@ -17527,6 +17827,7 @@
       titel.value = entwurf.titel;
       text.value = entwurf.aufgabentext;
       SCHALTER.forEach(([name]) => { schalterFelder[name].checked = entwurf.anzeige[name] === true; });
+      sperre.checked = entwurf.vorgabeGesperrt === true;
       const aktuell = Bib.beschriftungsstufen(entwurf.beschriftung);
       GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
       zeigeBetriebsmittel();
@@ -17544,6 +17845,10 @@
       k.aktualisiereAnzeige();
       k.rueckmeldung.zeige();
     }));
+    sperre.addEventListener('change', () => {
+      entwurf.vorgabeGesperrt = sperre.checked;
+      k.aktualisiereAnzeige();
+    });
     GRUPPEN.forEach(([name]) => stufenFelder[name].addEventListener('change', () => {
       entwurf.setzeStufe(name, stufenFelder[name].value);
       k.zeichne();
@@ -17608,7 +17913,13 @@
         k.zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      k.editor.lade(r.schaltung);
+      const vorgabe = k.eigen.modell.pruefeVorgabe(r.schaltung);
+      if (vorgabe.fehler) {
+        const f = wer + ' wurde nicht geladen: ' + vorgabe.fehler;
+        k.zeigeMeldung(f, true);
+        return { ok: false, meldung: f };
+      }
+      k.editor.lade(vorgabe.schaltung);
       const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
       k.zeigeMeldung(m, false);
       return { ok: true, meldung: m };
@@ -18152,15 +18463,26 @@
     if (r.fehler) k.zeigeMeldung(r.fehler, true);
     return !!r.ok;
   }
+  function ohneFeste(k, ids, tat) {
+    const fest = ids.filter((id) => k.modell.istFest(id));
+    return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat) };
+  }
   function loescheAuswahl(k) {
     if (k.lesen || !k.auswahl.ids().length) return;
-    if (!ergebnisAnzeigen(k, k.modell.loesche(k.auswahl.ids()))) return;
+    const t = ohneFeste(k, k.auswahl.ids(), 'löschen');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    if (!ergebnisAnzeigen(k, k.modell.loesche(t.frei))) return;
     k.auswahl.leere();
     k.geaendert();
+    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Sie bleiben stehen.', true);
   }
   function dreheAuswahl(k) {
     if (k.lesen) return;
-    if (ergebnisAnzeigen(k, k.modell.drehe(k.auswahl.ids(), 90))) k.geaendert();
+    const t = ohneFeste(k, k.auswahl.ids().filter(k.bauteilMitId), 'drehen');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    if (!ergebnisAnzeigen(k, k.modell.drehe(t.frei, 90))) return;
+    k.geaendert();
+    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
   }
   function nachSchritt(k, gelungen) {
     if (!gelungen) return;
@@ -18188,15 +18510,21 @@
   }
   function schiebeAuswahl(k, dx, dy) {
     if (k.lesen) return;
-    const ids = k.auswahl.ids().filter((id) => k.bauteilMitId(id));
-    if (!ids.length) return;
+    const alle = k.auswahl.ids().filter((id) => k.bauteilMitId(id));
+    if (!alle.length) return;
+    const t = ohneFeste(k, alle, 'verschieben');
+    if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
+    const ids = t.frei;
     const grenze = untereGrenze(k, ids);
     const r = k.modell.buche(() => {
       const ergebnis = k.modell.verschiebe(ids, Math.max(dx, -grenze.x), Math.max(dy, -grenze.y));
       if (ergebnis.ok) k.modell.legeAb(ids);
       return ergebnis;
     });
-    if (ergebnisAnzeigen(k, r)) k.geaendert();
+    if (ergebnisAnzeigen(k, r)) {
+      k.geaendert();
+      if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+    }
   }
   function dateiTaste(k, e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || k.dialoge.offen || k.menues.offen || e.defaultPrevented) return false;
@@ -18424,8 +18752,10 @@
         const ziel = seiteMitId(id);
         const abgelehnt = ziel.modell.ladeFehler(schaltung);
         if (abgelehnt) { k.zeigeMeldung('Nicht geladen: ' + abgelehnt, true); return false; }
+        const vorgabe = ziel === k.eigen ? ziel.modell.pruefeVorgabe(schaltung) : { schaltung: schaltung };
+        if (vorgabe.fehler) { k.zeigeMeldung('Nicht geladen: ' + vorgabe.fehler, true); return false; }
         wechsleSeite(k, ziel.id);
-        k.modell.lade(schaltung);
+        k.modell.lade(vorgabe.schaltung);
         k.auswahl.leere();
         k.ansicht.zoom = 1;
         k.flaeche.scrollLeft = 0;
@@ -18466,7 +18796,9 @@
   function erzeugeSeiten(k) {
     const { aufgabe, optionen } = k;
     const satzOptionen = { name: 'PlanEditor', neuesModell: Entwurf.neuesModell, leererAnfang: Entwurf.leererPlan, nurLesen: k.lesen };
-    if (optionen.stand) satzOptionen.anfaenge = { eigen: optionen.stand, muster: aufgabe.musterloesung };
+    const sperre = !k.erstellen && aufgabe.vorgabe_gesperrt === true;
+    const vorgabe = sperre && !optionen.stand && aufgabe.ausgangsstellung ? global.PlanModell.mitFestenTeilen(aufgabe.ausgangsstellung) : null;
+    if (optionen.stand || vorgabe) satzOptionen.anfaenge = { eigen: optionen.stand || vorgabe, muster: aufgabe.musterloesung };
     k.satz = k.erstellen ? k.entwurf.seiten : new EditorSeiten(aufgabe, k.mitMuster, satzOptionen);
     k.oberflaeche = (x) => Object.assign(x, { zoom: 1, scroll: { x: 0, y: 0 }, gezeigt: false });
     k.satz.liste.forEach(k.oberflaeche);
@@ -18543,6 +18875,11 @@
       loescheAuswahl: () => loescheAuswahl(k),
     });
   }
+  function meldeAbweichung(k) {
+    if (k.erstellen || !k.optionen.stand) return;
+    const abweichung = k.eigen.modell.vorgabeAbweichung(k.optionen.stand);
+    if (abweichung) k.zeigeMeldung(abweichung + ' Dein Stand wird so gezeigt, wie du ihn gespeichert hast.', true);
+  }
   function starte(container, aufgabe, optionen) {
     optionen = optionen || {};
     const k = erzeugeKontext(aufgabe, optionen);
@@ -18573,6 +18910,7 @@
     k.rueckmeldung.nachSeitenwechsel();
     if (k.lesen && k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
     if (optionen.startMeldung) k.zeigeMeldung(optionen.startMeldung, false);
+    meldeAbweichung(k);
     if (k.erstellen && typeof optionen.beiStart === 'function') {
       try { optionen.beiStart(k.editor); } catch (fehler) { console.error('PlanEditor: beiStart', fehler); }
     }

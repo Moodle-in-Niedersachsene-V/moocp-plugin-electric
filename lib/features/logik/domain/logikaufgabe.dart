@@ -193,6 +193,13 @@ class Logikaufgabe {
   final Schaltung? musterloesung;
   final List<Gegenprobe> gegenproben;
 
+  /// Ob Lernende die Ausgangsstellung nicht ändern können: Bausteine, Eingänge
+  /// und Ausgänge der Ausgangsstellung lassen sich nicht verschieben, löschen
+  /// oder umbeschriften, ihre Leitungen und Negationen nicht ändern. Der
+  /// Editor leitet die gesperrten Teile aus der Ausgangsstellung ab; in der
+  /// Schaltung steht nichts davon, und die Bewertung kennt die Option nicht.
+  final bool vorgabeGesperrt;
+
   const Logikaufgabe({
     this.titel,
     this.aufgabentext,
@@ -203,6 +210,7 @@ class Logikaufgabe {
     this.ausgangsstellung,
     this.musterloesung,
     this.gegenproben = const [],
+    this.vorgabeGesperrt = false,
   });
 
   /// Liest eine Aufgabe aus dem Text einer `aufgabe.json`. Wirft
@@ -221,6 +229,7 @@ class Logikaufgabe {
     ausgangsstellung: j.objektOderNull('ausgangsstellung', Schaltung.ausJson),
     musterloesung: j.objektOderNull('musterloesung', Schaltung.ausJson),
     gegenproben: j.objekte('gegenproben', Gegenprobe.ausJson),
+    vorgabeGesperrt: j.wahrheitswertOderNull('vorgabe_gesperrt') ?? false,
   );
 
   Map<String, Object?> alsJson() => {
@@ -230,6 +239,9 @@ class Logikaufgabe {
     'ausgaenge': [for (final a in ausgaenge) a.alsJson()],
     'anforderungen': [for (final a in anforderungen) a.alsJson()],
     'anzeige': anzeige.alsJson(),
+    // Nur eine gesetzte Option steht in der Datei: Ältere Aufgaben bleiben, wie
+    // sie waren.
+    if (vorgabeGesperrt) 'vorgabe_gesperrt': true,
     'ausgangsstellung': ?ausgangsstellung?.alsJson(),
     'musterloesung': ?musterloesung?.alsJson(),
     if (gegenproben.isNotEmpty)

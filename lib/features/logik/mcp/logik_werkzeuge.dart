@@ -35,7 +35,7 @@ const _aufgabeBeschreibung =
     'art, text}], ausgaenge[{id, name, text, anlaufschutz?}], '
     'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, text?}], '
     'anzeige{feedback, musterloesung, export, zwischenablage, vollbild?}, '
-    'ausgangsstellung{bloecke}, musterloesung{bloecke}, gegenproben[{name, '
+    'vorgabe_gesperrt?, ausgangsstellung{bloecke}, musterloesung{bloecke}, gegenproben[{name, '
     'schaltung}].';
 
 /// Die Werkzeuge der Logikaufgaben (`elektro_logik_…`). Die Logikaufgabe geht
