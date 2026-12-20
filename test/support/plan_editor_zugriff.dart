@@ -24,6 +24,7 @@ class PlanEditorZugriff {
     'stromlaufplan/editor/leitungen.js',
     'stromlaufplan/editor/beschriftung.js',
     'stromlaufplan/editor/modell.js',
+    'stromlaufplan/editor/sim-steuerung.js',
   ];
 
   static Future<PlanEditorZugriff> laden() async {

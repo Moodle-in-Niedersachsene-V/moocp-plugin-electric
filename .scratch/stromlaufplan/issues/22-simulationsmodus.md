@@ -1,6 +1,6 @@
 # 22 Simulationsmodus mit SimSteuerung
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 21, 09
 

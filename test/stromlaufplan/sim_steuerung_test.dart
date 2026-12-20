@@ -1,0 +1,423 @@
+import 'dart:convert';
+
+import 'package:test/test.dart';
+
+import '../support/plan_editor_zugriff.dart';
+import '../support/plan_kern_zugriff.dart';
+import 'schaltungen.dart';
+
+/// Die Steuerung der Simulation (`editor/sim-steuerung.js`) ohne DOM, mit einer
+/// Uhr und einem Takt, die der Test von Hand weiterstellt. Der Zustand lebt in
+/// der Engine; die Hilfen dort sprechen die Betriebsmittel mit ihrem Namen an.
+void main() {
+  late PlanEditorZugriff js;
+
+  setUpAll(() async {
+    js = await PlanEditorZugriff.laden();
+    js.ausfuehren('''
+globalThis.uhr = 0;
+globalThis.taktFunktion = null;
+globalThis.taktGestartet = 0;
+globalThis.taktGestoppt = 0;
+globalThis.meldungen = [];
+globalThis.anlage = null;
+globalThis.st = null;
+globalThis.bm = function (name) {
+  return anlage.betriebsmittel.find(function (b) { return (b.kennzeichen || b.anonymId) === name; });
+};
+globalThis.setzeEin = function (name) { const b = bm(name); return st.setze(b.liste, b.platz, 1); };
+globalThis.setzeAus = function (name) { const b = bm(name); return st.setze(b.liste, b.platz, 0); };
+globalThis.kippe = function (name) { const b = bm(name); return st.kippe(b.liste, b.platz); };
+globalThis.stelle = function (ms) { uhr = ms; taktFunktion(); return true; };
+globalThis.eintrag = function (name) {
+  return st.anzeige().betriebsmittel.find(function (b) { return b.name === name; });
+};
+globalThis.an = function (name) { return eintrag(name).angezogen; };
+globalThis.rest = function (name) { return st.anzeige().restzeiten[bm(name).platz]; };
+globalThis.restzeiten = function () { return st.anzeige().restzeiten; };
+globalThis.schaltung = function (name) { return eintrag(name).motor.schaltung; };
+globalThis.neu = function (aufgabe, plan, optionen) {
+  uhr = 0; taktFunktion = null; taktGestartet = 0; taktGestoppt = 0; meldungen = [];
+  anlage = PlanSim.uebersetze(aufgabe, plan);
+  const o = {
+    jetzt: function () { return uhr; },
+    takt: {
+      starte: function (f, ms) { taktFunktion = f; taktGestartet += 1; return ms; },
+      stoppe: function (kennung) { taktGestoppt += 1; },
+    },
+    beiAenderung: function (art) { meldungen.push(art); },
+  };
+  Object.keys(optionen || {}).forEach(function (k) { o[k] = optionen[k]; });
+  st = new SimSteuerung(anlage, o);
+  return true;
+};
+''');
+  });
+  tearDownAll(() => js.freigeben());
+
+  /// Startet eine Steuerung für [plan]; [zeiten] setzt `zeit` an Bauteilen
+  /// (Kennung → Sekunden).
+  void starte(
+    Map<String, Object?> plan, {
+    Map<String, num> zeiten = const {},
+    Object? aufgabe,
+  }) {
+    final kopie = (jsonDecode(jsonEncode(plan)) as Map).cast<String, Object?>();
+    for (final b in (kopie['bauteile'] as List).cast<Map>()) {
+      final z = zeiten[b['id']];
+      if (z != null) b['zeit'] = z;
+    }
+    js.rufe('neu', [aufgabe, kopie]);
+  }
+
+  bool an(String name) => js.rufe('an', [name]) == true;
+  double? rest(String name) => (js.rufe('rest', [name]) as num?)?.toDouble();
+  Map<String, Object?> restzeiten() =>
+      (js.rufe('restzeiten') as Map).cast<String, Object?>();
+  void stelle(int ms) => js.rufe('stelle', [ms]);
+  void setzeUhr(int ms) => js.ausfuehren('uhr = $ms;');
+  Object? meldungen() => js.rufe('(function () { return meldungen; })');
+
+  group('Frist und Restzeit', () {
+    test('die Frist ist Jetzt plus Zeit, ein früher Takt tut nichts', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      setzeUhr(1000);
+      expect(js.rufe('kippe', ['S1']), isNull);
+      expect(an('K1'), isFalse);
+      expect(rest('K1'), 3.0);
+
+      stelle(3999);
+      expect(an('K1'), isFalse);
+      expect(rest('K1'), closeTo(0.001, 1e-9));
+
+      stelle(4000);
+      expect(an('K1'), isTrue);
+      expect(restzeiten(), isEmpty);
+    });
+
+    test('die Restzeit zählt mit der Uhr herunter und bleibt nie negativ', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 4});
+      js.rufe('kippe', ['S1']);
+      stelle(1500);
+      expect(rest('K1'), 2.5);
+      stelle(3900);
+      expect(rest('K1'), closeTo(0.1, 1e-9));
+    });
+
+    test(
+      'ein Takt ohne Ablauf meldet nur die Restzeit, nicht einen Schritt',
+      () {
+        starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+        js.rufe('kippe', ['S1']);
+        js.ausfuehren('meldungen = [];');
+        stelle(1000);
+        stelle(2000);
+        expect(meldungen(), ['takt', 'takt']);
+        stelle(3000);
+        expect(meldungen(), ['takt', 'takt', 'schritt']);
+      },
+    );
+
+    test('ohne ausstehenden Ablauf meldet der Takt nichts', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      stelle(5000);
+      expect(meldungen(), isEmpty);
+    });
+
+    test('ohne Zeit im Plan gilt die Standardzeit und wird gemeldet', () {
+      starte(zeitrelais('anzug').plan);
+      js.rufe('kippe', ['S1']);
+      expect(rest('K1'), 5.0);
+      expect(js.rufe('(function () { return st.anzeige().standardZeit; })'), [
+        0,
+      ]);
+      stelle(4999);
+      expect(an('K1'), isFalse);
+      stelle(5000);
+      expect(an('K1'), isTrue);
+    });
+
+    test('die Zeit der Aufgabe gilt, wenn der Plan keine nennt', () {
+      starte(
+        zeitrelais('anzug').plan,
+        aufgabe: {
+          'betriebsmittel': [
+            {'kennzeichen': 'S1', 'art': 'schalter'},
+            {'kennzeichen': 'K1', 'art': 'zeitrelais_anzug', 'zeit': 2},
+            {'kennzeichen': 'P1', 'art': 'leuchte'},
+          ],
+        },
+      );
+      js.rufe('kippe', ['S1']);
+      expect(rest('K1'), 2.0);
+    });
+  });
+
+  group('Verwerfen', () {
+    test('ein Ablauf, der nicht mehr aussteht, verfällt', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      setzeUhr(0);
+      js.rufe('kippe', ['S1']);
+      expect(restzeiten(), isNotEmpty);
+
+      setzeUhr(2000);
+      js.rufe('kippe', ['S1']);
+      expect(restzeiten(), isEmpty);
+
+      stelle(10000);
+      expect(an('K1'), isFalse);
+    });
+
+    test('ein neues Einschalten beginnt die Zeit von vorn', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      js.rufe('kippe', ['S1']);
+      setzeUhr(2000);
+      js.rufe('kippe', ['S1']);
+      js.rufe('kippe', ['S1']);
+      expect(rest('K1'), 3.0);
+      stelle(4999);
+      expect(an('K1'), isFalse);
+      stelle(5000);
+      expect(an('K1'), isTrue);
+    });
+
+    test('abfallverzögert: Die Frist beginnt beim Abschalten', () {
+      starte(zeitrelais('abfall').plan, zeiten: {'A': 2});
+      js.rufe('kippe', ['S1']);
+      expect(an('K1'), isTrue);
+      expect(restzeiten(), isEmpty);
+
+      setzeUhr(1000);
+      js.rufe('kippe', ['S1']);
+      expect(an('K1'), isTrue);
+      expect(rest('K1'), 2.0);
+      stelle(2999);
+      expect(an('K1'), isTrue);
+      stelle(3000);
+      expect(an('K1'), isFalse);
+    });
+
+    test('abfallverzögert: Erneutes Einschalten vor Ablauf verwirft ihn', () {
+      starte(zeitrelais('abfall').plan, zeiten: {'A': 2});
+      js.rufe('kippe', ['S1']);
+      js.rufe('kippe', ['S1']);
+      expect(restzeiten(), isNotEmpty);
+      setzeUhr(500);
+      js.rufe('kippe', ['S1']);
+      expect(restzeiten(), isEmpty);
+      stelle(9000);
+      expect(an('K1'), isTrue);
+    });
+  });
+
+  group('mehrere Relais', () {
+    /// K1 und K2 liegen hinter demselben Schalter S1, jedes mit eigener Zeit.
+    PlanSkizze zwei() => PlanSkizze()
+      ..alleSchienen()
+      ..bauteil('W', 'schalter_s', 'S1')
+      ..bauteil('A1', 'spule_anzug', 'K1')
+      ..bauteil('A2', 'spule_anzug', 'K2')
+      ..kette(['L1', 'W.o'])
+      ..kette(['W.u', 'A1.o'])
+      ..kette(['A1.u', 'N'])
+      ..kette(['W.u', 'A2.o'])
+      ..kette(['A2.u', 'N']);
+
+    test('jedes läuft zu seiner Zeit ab, das kürzere zuerst', () {
+      starte(zwei().plan, zeiten: {'A1': 5, 'A2': 3});
+      js.rufe('kippe', ['S1']);
+      expect(rest('K1'), 5.0);
+      expect(rest('K2'), 3.0);
+
+      stelle(3000);
+      expect(an('K2'), isTrue);
+      expect(an('K1'), isFalse);
+      expect(rest('K1'), 2.0);
+
+      stelle(5000);
+      expect(an('K1'), isTrue);
+      expect(restzeiten(), isEmpty);
+    });
+
+    test('ein später Takt führt beide Abläufe aus', () {
+      starte(zwei().plan, zeiten: {'A1': 5, 'A2': 3});
+      js.rufe('kippe', ['S1']);
+      stelle(60000);
+      expect(an('K1'), isTrue);
+      expect(an('K2'), isTrue);
+    });
+
+    test('die Zeit eines Folgerelais läuft ab dem Ablauf des ersten', () {
+      // K2 wird von einem Schließer von K1 eingeschaltet: Er schließt nach
+      // 2 s, K2 braucht 3 s. Kommt der Takt erst bei 2,5 s, endet K2 bei 5 s.
+      final s = PlanSkizze()
+        ..alleSchienen()
+        ..bauteil('W', 'schalter_s', 'S1')
+        ..bauteil('A1', 'spule_anzug', 'K1')
+        ..bauteil('K', 'schliesser', 'K1')
+        ..bauteil('A2', 'spule_anzug', 'K2')
+        ..kette(['L1', 'W.o'])
+        ..kette(['W.u', 'A1.o'])
+        ..kette(['A1.u', 'N'])
+        ..kette(['L1', 'K.o'])
+        ..kette(['K.u', 'A2.o'])
+        ..kette(['A2.u', 'N']);
+      starte(s.plan, zeiten: {'A1': 2, 'A2': 3});
+      js.rufe('kippe', ['S1']);
+      stelle(2500);
+      expect(an('K1'), isTrue);
+      expect(an('K2'), isFalse);
+      expect(rest('K2'), 2.5);
+      stelle(4999);
+      expect(an('K2'), isFalse);
+      stelle(5000);
+      expect(an('K2'), isTrue);
+    });
+  });
+
+  group('Stern-Dreieck', () {
+    test('schaltet nach der Zeit von Stern auf Dreieck um', () {
+      starte(sternDreieck().plan, zeiten: {'A4': 5});
+      js.rufe('kippe', ['S1']);
+      expect(an('Q1'), isTrue);
+      expect(an('Q2'), isTrue);
+      expect(an('Q3'), isFalse);
+      expect(js.rufe('schaltung', ['M1']), 'stern');
+      expect(rest('K4'), 5.0);
+
+      stelle(4900);
+      expect(js.rufe('schaltung', ['M1']), 'stern');
+      expect(rest('K4'), closeTo(0.1, 1e-9));
+
+      stelle(5000);
+      expect(an('Q1'), isTrue);
+      expect(an('Q2'), isFalse);
+      expect(an('Q3'), isTrue);
+      expect(js.rufe('schaltung', ['M1']), 'dreieck');
+      expect(restzeiten(), isEmpty);
+      expect(
+        js.rufe('(function () { return st.anzeige().ks; })'),
+        isFalse,
+        reason: 'Die verriegelte Schaltung hat keinen Kurzschluss',
+      );
+    });
+
+    test('Ausschalten vor Ablauf bleibt in Stern und verwirft die Zeit', () {
+      starte(sternDreieck().plan, zeiten: {'A4': 5});
+      js.rufe('kippe', ['S1']);
+      setzeUhr(2000);
+      js.rufe('kippe', ['S1']);
+      expect(an('Q1'), isFalse);
+      expect(restzeiten(), isEmpty);
+      stelle(9000);
+      expect(an('Q3'), isFalse);
+    });
+  });
+
+  group('Bedienung', () {
+    test('setze stellt nur, wenn sich etwas ändert', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      js.ausfuehren('meldungen = [];');
+      expect(js.rufe('setzeEin', ['S1']), isNull);
+      expect(js.rufe('setzeEin', ['S1']), isNull);
+      expect(meldungen(), ['schritt']);
+      expect(js.rufe('setzeAus', ['S1']), isNull);
+      expect(meldungen(), ['schritt', 'schritt']);
+    });
+
+    test('ein unzulässiger Schritt gibt den Fehler zurück', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      final r = js.rufe('(function () { return st.kippe("bet", 99); })') as Map;
+      expect(r['fehler'], isA<String>());
+    });
+
+    test('zuruecksetze schaltet neu ein und verwirft die Fristen', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      js.rufe('kippe', ['S1']);
+      expect(restzeiten(), isNotEmpty);
+      expect(js.rufe('(function () { return st.zuruecksetze(); })'), isNull);
+      expect(restzeiten(), isEmpty);
+      expect(
+        js.rufe('(function () { return eintrag("S1").betaetigt; })'),
+        false,
+      );
+      stelle(9000);
+      expect(an('K1'), isFalse);
+    });
+
+    test('eine schwingende Schaltung steht, bis sie zurückgesetzt wird', () {
+      starte(
+        beispielLoesung('selbsthaltung', 'flattert'),
+        aufgabe: beispielAufgabe('selbsthaltung'),
+      );
+      expect(js.rufe('(function () { return st.schwingt(); })'), false);
+      expect(js.rufe('setzeEin', ['S1']), isNull);
+      expect(js.rufe('(function () { return st.schwingt(); })'), true);
+      final r = js.rufe('setzeAus', ['S1']) as Map;
+      expect(r['fehler'], contains('schwingt'));
+      stelle(60000);
+      expect(js.rufe('(function () { return st.zuruecksetze(); })'), isNull);
+      expect(js.rufe('(function () { return st.schwingt(); })'), false);
+    });
+  });
+
+  group('Ende', () {
+    test('der Takt läuft beim Erzeugen an und hört bei stoppe auf', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      expect(js.rufe('(function () { return taktGestartet; })'), 1);
+      expect(js.rufe('(function () { return taktGestoppt; })'), 0);
+      js.ausfuehren('st.stoppe(); st.stoppe();');
+      expect(js.rufe('(function () { return taktGestoppt; })'), 1);
+    });
+
+    test('stoppe verwirft alle Fristen, danach tut nichts mehr etwas', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      js.rufe('kippe', ['S1']);
+      expect(restzeiten(), isNotEmpty);
+      js.ausfuehren('st.stoppe();');
+      expect(restzeiten(), isEmpty);
+      js.ausfuehren('meldungen = [];');
+      stelle(60000);
+      expect(an('K1'), isFalse);
+      expect(meldungen(), isEmpty);
+      final r = js.rufe('kippe', ['S1']) as Map;
+      expect(r['fehler'], isA<String>());
+      final z = js.rufe('(function () { return st.zuruecksetze(); })') as Map;
+      expect(z['fehler'], isA<String>());
+    });
+
+    test('zwei Steuerungen haben zwei unabhängige Uhren', () {
+      starte(zeitrelais('anzug').plan, zeiten: {'A': 3});
+      js.ausfuehren('''
+globalThis.zweite = new SimSteuerung(anlage, { jetzt: function () { return 100000; }, takt: null });
+const b = bm('S1');
+zweite.setze(b.liste, b.platz, 1);
+''');
+      js.rufe('kippe', ['S1']);
+      expect(rest('K1'), 3.0);
+      expect(
+        js.rufe(
+          '(function () { return zweite.anzeige().restzeiten[bm("K1").platz]; })',
+        ),
+        3.0,
+      );
+      stelle(3000);
+      expect(an('K1'), isTrue);
+      expect(
+        js.rufe(
+          '(function () { return zweite.anzeige().betriebsmittel.find(function (b) { return b.name === "K1"; }).angezogen; })',
+        ),
+        false,
+      );
+    });
+
+    test('eine Anlage mit Fehlern startet nicht', () {
+      expect(
+        () => js.ausfuehren(
+          'new SimSteuerung({ fehler: ["Ein Fehler."] }, { takt: null });',
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+  });
+}

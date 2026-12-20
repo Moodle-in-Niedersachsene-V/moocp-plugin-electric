@@ -2,13 +2,14 @@
  * Stromlaufplan-Editor (global PlanEditor): Lernende zeichnen einen Stromlaufplan aus Bauteilen der Bibliothek, Lehrkräfte
  * bauen im Erstellmodus die Vorgabe und die Musterlösung einer Aufgabe. Der Editor kann Bauteile setzen, verschieben,
  * drehen, löschen, Leitungen ziehen, auswählen, zoomen, Rückgängig, Datei und Seiten, und er beschriftet: Kennzeichen,
- * freier Text, Anschlussbezeichnungen und Strompfadnummern. Die Simulation, das Prüfen und die Formulare der Lehrkraft
- * folgen in eigenen Paketen.
+ * freier Text, Anschlussbezeichnungen und Strompfadnummern, und er simuliert den Plan (Simulationsmodus, siehe unten). Das
+ * Prüfen und die Formulare der Lehrkraft folgen in eigenen Paketen.
  *
  * Abhängigkeiten, in dieser Reihenfolge zu laden: kern/plan-bibliothek.js, gemeinsam/editor/*.js, editor/leitungen.js,
- * editor/beschriftung.js, editor/modell.js, editor/symbole.js; kern/plan-sim.js ist freiwillig (Prüfung geladener Pläne,
- * Netze, automatische Strompfadnummern), Stile in gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen
- * beginnen mit „sp-“.
+ * editor/beschriftung.js, editor/modell.js, editor/sim-steuerung.js, editor/symbole.js; kern/plan-sim.js ist freiwillig
+ * (Prüfung geladener Pläne, Netze, automatische Strompfadnummern); ohne kern/plan-sim.js und editor/sim-steuerung.js gibt
+ * es keinen Simulationsmodus und keinen Knopf dafür. Stile in gemeinsam/editor/teile.css und editor/plan.css. Alle
+ * eigenen Klassen beginnen mit „sp-“.
  *
  * Schnittstelle:
  *   const editor = PlanEditor.starte(container, aufgabe, { beiAenderung(editor, seite) { … } });
@@ -22,7 +23,9 @@
  *                          PlanSim.lies sie ablehnt
  *   editor.seite(id)       'eigen' | 'muster' (im Erstellmodus 'eigen' = Vorgabe, 'muster' = Musterlösung, dazu 'probe' =
  *                          Ausprobieren) zeigen; ohne Argument die angezeigte Seite lesen
- *   editor.modus(m)        nur 'bearbeiten' (die Simulation kommt später; 'simulation' wirft); ohne Argument den Modus lesen
+ *   editor.modus(m)        'bearbeiten' | 'simulation' einschalten; ohne Argument den Modus lesen. 'simulation' übersetzt den
+ *                          Plan der angezeigten Seite mit der Aufgabe; lässt er sich nicht übersetzen, bleibt der Modus
+ *                          'bearbeiten' und die Statuszeile nennt den Grund. Ohne PlanSim wirft 'simulation'.
  *   editor.zoom(z)         Zoomstufe setzen (1 = 100 %); ohne Argument lesen
  *   editor.einpassen()     Zoom und Ausschnitt so wählen, dass der ganze Plan sichtbar ist
  *   editor.pruefe()        Platzhalter: meldet in der Statuszeile, dass das Prüfen noch fehlt, und gibt null zurück
@@ -60,7 +63,18 @@
  * dem Zweig, gespeichert in `strompfade`; die Nummer lässt sich seitwärts ziehen). Im Erstellmodus gilt für Kennzeichen
  * und Anschlüsse immer „Auswahlliste, vorbelegt“. Links vom Plan bleibt Platz (LINKS) für Texte links der ersten Spalte.
  *
- * Aufbau der Datei: 1. Maße, 2. Stand (Datei), 3. Entwurf (Erstellmodus), 4. Beschriftung zeichnen, 5. Editor.
+ * Simulationsmodus: Der Knopf „Simulation starten“ übersetzt den Plan (PlanSim.uebersetze mit der Aufgabe) und schaltet ihn
+ * ein. Bearbeiten ist dann gesperrt (der Plan und die Auswahl bleiben, wie sie waren); „Simulation beenden“ zeigt wieder
+ * die Bearbeitung. Die Zeichnung zeigt PlanSim.anzeige: Leitungen nach Potential gefärbt (die Legende steht im Band
+ * darüber), Kontakte nach Stellung, erregte Spulen, leuchtende Leuchten, Motor mit Drehrichtung und Y oder Δ, ausgelöste
+ * Schutzorgane, die Restzeit an laufenden Zeitrelais und ein Band für Kurzschluss und Hinweise. Bedienung: Ein Taster ist
+ * betätigt, solange der Zeiger auf ihm gedrückt ist (oder Leertaste oder Enter auf dem fokussierten Taster); Schalter,
+ * Not-Halt, Grenztaster und Näherungsschalter schalten bei jedem Klick um, Schutzorgane lösen bei jedem Klick aus oder
+ * werden zurückgesetzt. Alle Kontakte eines Betriebsmittels (gleiches Kennzeichen) bewegen sich gemeinsam. Die Uhr gehört
+ * der SimSteuerung dieses Editors (editor/sim-steuerung.js); jeder Editor hat seine eigene.
+ *
+ * Aufbau der Datei: 1. Maße, 2. Stand (Datei), 3. Entwurf (Erstellmodus), 4. Beschriftung zeichnen, 5. Simulation
+ * (Hilfen ohne Zustand), 6. Editor.
  */
 (function (global) {
   'use strict';
@@ -254,7 +268,80 @@
   }
 
   // ==================================================================
-  // 5. Editor
+  // 5. Simulation (Hilfen ohne Zustand)
+  // ==================================================================
+  const PHASEN = ['L1', 'L2', 'L3'];
+  const MAX_HINWEISE = 5;
+
+  /** Ob ein Knoten mit diesen Potentialen ein Kurzschluss ist: zwei Potentiale, außer N und PE allein. Wie im Kern. */
+  function istKurzschlussKnoten(potentiale) {
+    if (potentiale.length < 2) return false;
+    return !(potentiale.length === 2 && potentiale.indexOf('N') >= 0 && potentiale.indexOf('PE') >= 0);
+  }
+
+  /** „L1, L2 und N“ aus einer Liste von Namen. */
+  function namenListe(namen) {
+    if (namen.length < 2) return namen.join('');
+    return namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
+  }
+
+  /** Klasse (Farbe der Leitung) und Text (Hinweis beim Zeigen) für einen Knoten mit diesen Potentialen. */
+  function potentialArt(potentiale) {
+    if (istKurzschlussKnoten(potentiale)) return { klasse: 'sp-pot-kurz', text: 'Kurzschluss, hier sind ' + namenListe(potentiale) + ' verbunden' };
+    if (!potentiale.length) return { klasse: '', text: 'ohne Spannung' };
+    if (potentiale.length === 1 && PHASEN.indexOf(potentiale[0]) >= 0) return { klasse: 'sp-pot-phase', text: 'Außenleiter ' + potentiale[0] };
+    if (potentiale.length === 1 && potentiale[0] === 'PE') return { klasse: 'sp-pot-pe', text: 'Schutzleiter PE' };
+    return { klasse: 'sp-pot-n', text: potentiale.length === 1 ? 'Neutralleiter N' : 'Neutralleiter N, mit PE verbunden' };
+  }
+
+  /** Die Leiter der Knoten, in denen die Anzeige a einen Kurzschluss zeigt, je Knoten als „L1 und N“. */
+  function kurzschlussKnoten(a) {
+    const knoten = [];
+    a.netze.forEach((potentiale) => {
+      const text = namenListe(potentiale);
+      if (istKurzschlussKnoten(potentiale) && knoten.indexOf(text) < 0) knoten.push(text);
+    });
+    return knoten;
+  }
+
+  /**
+   * Der Satz des Kurzschlussbandes; leer, wenn es keinen gibt. Ein Kurzschluss, der in einem früheren Schritt Schutzorgane
+   * ausgelöst hat, bleibt im Band, solange sie ausgelöst sind: `frueher` ist, zwischen welchen Leitern er war (oder ''),
+   * null, wenn es keinen gab.
+   */
+  function kurzschlussText(a, frueher) {
+    const jetzt = a.ks || a.kurzschlussBleibt;
+    if (!jetzt && !(frueher !== null && a.ausgeloest.length)) return '';
+    const knoten = kurzschlussKnoten(a);
+    const zwischen = knoten.length ? knoten[0] : jetzt ? '' : frueher;
+    const text = 'Kurzschluss' + (zwischen !== '' ? ' zwischen ' + zwischen : '');
+    if (a.ungeschuetzt) return text + ': Kein Schutzorgan löst aus, die Verbindung bleibt bestehen.';
+    if (a.ausgeloest.length) return text + ': ' + namenListe(a.ausgeloest) + (a.ausgeloest.length === 1 ? ' hat' : ' haben') + ' ausgelöst. Anklicken setzt zurück.';
+    return text + '.';
+  }
+
+  /** Die Restzeit eines laufenden Zeitrelais, mit einer Nachkommastelle: Ob es anzieht oder abfällt, zeigen Symbol und Verhalten. */
+  function restText(sekunden) {
+    return 'noch ' + (Math.round(sekunden * 10) / 10).toFixed(1).replace('.', ',') + ' s';
+  }
+
+  /** Was ein Klick oder Druck auf das Betriebsmittel `info` bewirkt, mit seinem Stand in der Anzeige `a`. */
+  function bedienText(info, a) {
+    const bm = a.betriebsmittel[info.bm];
+    const wer = info.kennzeichen !== '' ? info.typName + ' ' + info.kennzeichen : info.typName;
+    if (info.liste === 'ausg') return wer + ': ' + (bm.ausgeloest ? 'ausgelöst. Anklicken setzt es zurück.' : 'Anklicken löst es aus.');
+    const ein = bm.betaetigt;
+    switch (info.art) {
+      case 'taster': return wer + ': Gedrückt halten betätigt ihn, beim Loslassen springt er zurück.';
+      case 'schalter': return wer + (ein ? ': eingeschaltet. Anklicken schaltet aus.' : ': ausgeschaltet. Anklicken schaltet ein.');
+      case 'not_halt': return wer + (ein ? ': betätigt. Anklicken gibt ihn frei.' : ': Anklicken betätigt ihn.');
+      case 'grenztaster': return wer + (ein ? ': betätigt. Anklicken gibt ihn frei.' : ': Anklicken betätigt ihn, als führe etwas dagegen.');
+      default: return wer + (ein ? ': schaltet, Metall ist nah. Anklicken nimmt es weg.' : ': schaltet nicht. Anklicken bringt Metall in die Nähe.');
+    }
+  }
+
+  // ==================================================================
+  // 6. Editor
   // ==================================================================
   function starte(container, aufgabe, optionen) {
     optionen = optionen || {};
@@ -271,6 +358,7 @@
     const mitZwischenablage = !erstellen && anzeige.zwischenablage === true;
     const mitVollbild = !erstellen && optionen.vollbild === true && typeof document !== 'undefined' && document.fullscreenEnabled === true;
     let lesen = !erstellen && optionen.nurLesen === true;
+    const mitSim = !!global.PlanSim && typeof global.SimSteuerung === 'function';
     if (mitMuster && !aufgabe.musterloesung) throw new Error('PlanEditor: anzeige.musterloesung ist true, aber die Aufgabe hat keine musterloesung.');
 
     // ---------------- Seiten ----------------
@@ -303,6 +391,9 @@
     let groesse = { x: 0, y: 0 };
     let basis = erstellen ? entwurf.schluessel() : '';
     let abgebaut = false;
+    // Die laufende Simulation { steuerung, anlage, eintrag, bedienbar, reihenfolge, halten, zaehler, fokus, hover, hinweis, letzte,
+    // countdown } oder null im Bearbeitungsmodus.
+    let sim = null;
     const veraendert = () => erstellen && entwurf.schluessel() !== basis;
 
     // ---------------- Oberfläche aufbauen ----------------
@@ -322,6 +413,8 @@
       probeVonMuster: erstellen ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Seite mit einer Kopie der Musterlösung neu beginnen (Strg+Z nimmt es zurück)', text: 'Von der Musterlösung beginnen' }) : null,
       abbrechen: erstellen && typeof optionen.beiAbbruch === 'function' ? h('button', { type: 'button', class: 'le-knopf', title: 'Schließt den Editor, ohne der KI einen Entwurf zu geben', text: 'Abbrechen' }) : null,
       fertig: anKi ? h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Gibt den Entwurf an die KI und beendet den Editor (Strg+S)', text: 'Fertig – an die KI geben' }) : null,
+      simulation: mitSim ? h('button', { type: 'button', class: 'le-knopf sp-knopf-sim', title: 'Den Plan ausprobieren: Taster drücken, Schalter umlegen, Schutzorgane auslösen', text: 'Simulation starten' }) : null,
+      zuruecksetzen: mitSim ? h('button', { type: 'button', class: 'le-knopf', title: 'Wie Neueinschalten: alle Taster und Schalter in Ruhelage, nichts ausgelöst', text: 'Zurücksetzen' }) : null,
     };
     const dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
     const werkzeugleiste = baueWerkzeugleiste(
@@ -331,7 +424,7 @@
       erstellen ? h('span', { class: 'le-leistengruppe sp-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'sp-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteVorgabe, knoepfe.seiteMuster, knoepfe.seiteProbe) : null,
       knoepfe.muster ? gruppe('Prüfen', knoepfe.muster) : null,
       h('span', { class: 'le-abstand' }),
-      knoepfe.abbrechen, knoepfe.fertig);
+      knoepfe.simulation, knoepfe.abbrechen, knoepfe.fertig);
 
     const musterText = h('span', { class: 'le-seitenband-text' });
     const musterBand = mitMuster ? seitenband('', { hidden: true }, musterText, knoepfe.musterZurueck) : null;
@@ -341,6 +434,23 @@
       ? seitenband('sp-erstellband', null, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.vorgabeInMuster, knoepfe.musterAlsVorgabe, knoepfe.probeVonVorgabe, knoepfe.probeVonMuster)
       : null;
     const lesenBand = seitenband('sp-lesenband', { role: 'status', hidden: !lesen }, h('strong', { text: optionen.lesenHinweis || 'Abgegeben – nur Ansicht' }));
+    // Band der Simulation: Legende der Leitungsfarben, Zurücksetzen, darunter der Kurzschluss und die Hinweise.
+    const legendeEintrag = (klasse, text, titel) => h('span', { class: 'sp-legende-eintrag', title: titel }, h('span', { class: 'sp-legende-farbe ' + klasse }), text);
+    const simKurz = mitSim ? h('div', { class: 'sp-sim-kurz', hidden: true }) : null;
+    const simInfo = mitSim ? h('div', { class: 'sp-sim-info', hidden: true }) : null;
+    const simBand = mitSim
+      ? h('div', { class: 'sp-simband', hidden: true },
+        h('div', { class: 'sp-sim-zeile' },
+          h('strong', { text: 'Simulation' }),
+          h('span', { class: 'sp-legende', role: 'group', 'aria-label': 'Farben der Leitungen' },
+            legendeEintrag('sp-pot-phase', 'Außenleiter', 'Die Leitung führt einen Außenleiter (L1, L2 oder L3)'),
+            legendeEintrag('sp-pot-n', 'N', 'Die Leitung führt den Neutralleiter N'),
+            legendeEintrag('sp-pot-pe', 'PE', 'Die Leitung führt den Schutzleiter PE'),
+            legendeEintrag('sp-pot-aus', 'ohne Spannung', 'Die Leitung ist mit keiner Schiene verbunden'),
+            legendeEintrag('sp-pot-kurz', 'Kurzschluss', 'Zwei verschiedene Leiter sind verbunden')),
+          h('span', { class: 'le-abstand' }), knoepfe.zuruecksetzen),
+        simKurz, simInfo)
+      : null;
 
     // Leiste: die Bauteile der Bibliothek nach Gruppen. Eine Schiene gibt es je Leiter; sie unterscheiden sich nur im Feld `leiter`.
     const leiste = h('div', { class: 'sp-bausteine-innen' });
@@ -398,7 +508,7 @@
     const status = new Statuszeile(statusZeile, () => aktualisiereAnzeige());
     const zeigeMeldung = (text, fehler) => status.zeige(text, fehler);
     const wurzel = h('div', { class: 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : ''), tabindex: '0' },
-      lesenBand, werkzeugleiste, erstellBand, musterBand, haupt, statusleiste(statusZeile, null), entwurfWahl, dateiWahl);
+      lesenBand, werkzeugleiste, erstellBand, musterBand, simBand, haupt, statusleiste(statusZeile, null), entwurfWahl, dateiWahl);
     container.textContent = '';
     container.appendChild(wurzel);
 
@@ -476,12 +586,17 @@
     }
 
     function zeichne() {
-      const gewaehlt = new Set(auswahl.ids());
+      // In der Simulation zeigt die Zeichnung den Zustand der Anlage; die Auswahl bleibt erhalten, wird aber nicht gezeigt.
+      const a = sim ? sim.steuerung.anzeige() : null;
+      if (sim) sim.letzte = a;
+      const gewaehlt = new Set(sim ? [] : auswahl.ids());
       // Leitungen
       const leitungen = [];
       modell.leitungen.forEach((l) => {
         if (!Array.isArray(l.punkte) || l.punkte.length < 2) return;
-        leitungen.push(s('path', { class: 'sp-leitung' + (gewaehlt.has(l.id) ? ' sp-gewaehlt' : ''), d: leitungsPfad(l.punkte), 'data-id': l.id }));
+        const art = a ? potentialDerLeitung(l.id, a) : null;
+        const klasse = 'sp-leitung' + (gewaehlt.has(l.id) ? ' sp-gewaehlt' : '') + (art && art.klasse ? ' ' + art.klasse : '');
+        leitungen.push(s('path', { class: klasse, d: leitungsPfad(l.punkte), 'data-id': l.id }, art ? s('title', { text: 'Leitung: ' + art.text }) : null));
       });
       leitungsEbene.replaceChildren(...leitungen);
 
@@ -507,7 +622,8 @@
         hoch = ausdehnung.y2;
       }
       modell.bauteile.forEach((b) => {
-        const g = Symbole.zeichne(b, {});
+        const g = Symbole.zeichne(b, a ? simZustand(b, a) : {});
+        if (a) simMarkiere(g, b, a);
         const gewaehltB = gewaehlt.has(b.id);
         if (gewaehltB) {
           g.classList.add('sp-ausgewaehlt');
@@ -523,8 +639,10 @@
           hoch = Math.max(hoch, m.y2);
         });
       });
+      if (a) countdownKnoten(a).forEach((n) => texte.push(n));
       bauteilEbene.replaceChildren(...koerper);
       textEbene.replaceChildren(...texte);
+      if (sim) simStelleFokusWieder();
       zeichneStrompfade();
 
       groesse = { x: LINKS + breit + RAND, y: hoch + STREIFEN + RAND };
@@ -572,7 +690,15 @@
     /** Vorschau beim Ziehen einer Leitung, Auswahlrahmen und Markierung unter dem Zeiger (billig, ohne alles neu zu zeichnen). */
     function zeichneVorschau() {
       const teile = [];
-      if (aktion && aktion.art === 'leitung' && aktion.bewegt) {
+      if (sim) {
+        // Unter dem Zeiger: ein Rahmen um alle Teile des Betriebsmittels, das sich bedienen lässt.
+        (sim.hover ? sim.hover.ids : []).forEach((id) => {
+          const b = bauteilMitId(id);
+          if (!b) return;
+          const k = Symbole.begrenzung(b);
+          teile.push(s('rect', { class: 'sp-halo sp-bedienhalo', x: k.x1 - 4, y: k.y1 - 4, width: k.x2 - k.x1 + 8, height: k.y2 - k.y1 + 8 }));
+        });
+      } else if (aktion && aktion.art === 'leitung' && aktion.bewegt) {
         // Mögliche Ziele: alle Anschlüsse; das Ziel unter dem Zeiger stärker, dazu die Schiene oder Leitung, auf der es liegt.
         modell.bauteile.forEach((b) => {
           const e = Bib.eintrag(b.typ);
@@ -630,7 +756,11 @@
 
     function statusText() {
       if (status.meldung) return status.meldung;
-      if (lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt.';
+      if (sim) {
+        return sim.hinweis || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
+          + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
+      }
+      if (lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
       if (platzEintrag) return platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
       if (aktion && aktion.art === 'leitung' && aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
       const hinweis = hoverText();
@@ -659,11 +789,20 @@
 
     /** Knöpfe und Statuszeile dem Zustand anpassen. */
     function aktualisiereAnzeige() {
-      knoepfe.rueckgaengig.disabled = !modell.kannRueckgaengig() || lesen;
-      knoepfe.wiederholen.disabled = !modell.kannWiederholen() || lesen;
-      knoepfe.loeschen.disabled = !auswahlLoeschbar() || lesen;
-      knoepfe.drehen.disabled = !auswahlDrehbar() || lesen;
-      knoepfe.eigenschaften.disabled = auswahlEigenschaften() === null || lesen;
+      const simuliert = sim !== null;
+      knoepfe.rueckgaengig.disabled = !modell.kannRueckgaengig() || lesen || simuliert;
+      knoepfe.wiederholen.disabled = !modell.kannWiederholen() || lesen || simuliert;
+      knoepfe.loeschen.disabled = !auswahlLoeschbar() || lesen || simuliert;
+      knoepfe.drehen.disabled = !auswahlDrehbar() || lesen || simuliert;
+      knoepfe.eigenschaften.disabled = auswahlEigenschaften() === null || lesen || simuliert;
+      if (mitSim) {
+        knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
+        knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
+        simBand.hidden = !simuliert;
+        if (simuliert) aktualisiereSimBand();
+      }
+      wurzel.classList.toggle('sp-simulation', simuliert);
+      leistenEintraege.forEach((x) => { x.knopf.disabled = simuliert; });
       knoepfe.kleiner.disabled = ansicht.zoom <= Ansicht.ZOOM_MIN + 1e-6;
       knoepfe.groesser.disabled = ansicht.zoom >= Ansicht.ZOOM_MAX - 1e-6;
       knoepfe.stufe.textContent = Math.round(ansicht.zoom * 100) + ' %';
@@ -683,7 +822,7 @@
         musterBand.hidden = !istMuster();
         musterText.textContent = verandert ? 'Musterlösung – verändert' : 'Musterlösung – Original';
         musterBand.classList.toggle('sp-veraendert', verandert);
-        knoepfe.musterZurueck.hidden = !verandert || lesen;
+        knoepfe.musterZurueck.hidden = !verandert || lesen || simuliert;
       }
       if (erstellen) {
         const id = seite.id;
@@ -704,6 +843,7 @@
         knoepfe.musterAlsVorgabe.hidden = id === 'probe';
         knoepfe.probeVonVorgabe.hidden = id !== 'probe';
         knoepfe.probeVonMuster.hidden = id !== 'probe';
+        [knoepfe.vorgabeInMuster, knoepfe.musterAlsVorgabe, knoepfe.probeVonVorgabe, knoepfe.probeVonMuster].forEach((k) => { k.disabled = simuliert; });
       }
       statusZeile.textContent = statusText();
     }
@@ -715,11 +855,15 @@
 
     /** Nach jeder Änderung des Plans: Auswahl bereinigen, neu zeichnen, beiAenderung aufrufen. */
     function geaendert() {
+      // Eine Simulation gilt nur für den Plan, mit dem sie begann: Ändert er sich, endet sie.
+      const warSim = sim !== null;
+      if (warSim) stoppeSimulation();
       status.meldung = '';
       hover = null;
       pruefeAuswahl();
       if (panel && !bauteilMitId(panel.id)) schliessePanel(false);
       zeichne();
+      if (warSim) zeigeMeldung('Der Plan hat sich geändert, die Simulation ist beendet.', false);
       if (typeof optionen.beiAenderung === 'function') {
         try { optionen.beiAenderung(editor, seite.id); } catch (fehler) { console.error('PlanEditor: beiAenderung', fehler); }
       }
@@ -832,6 +976,7 @@
 
     // ---------------- Zeigerereignisse der Fläche ----------------
     function setzeHover(e) {
+      if (sim) { simHover(e); return; }
       let neu = null;
       let art = '';
       if (e && !lesen && !platzEintrag && e.pointerType !== 'touch') neu = trefferBei(punkt(e));
@@ -860,6 +1005,7 @@
     function beiZeigerRunter(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       wurzel.focus({ preventScroll: true });
+      if (sim) { simZeigerRunter(e); return; }
       if (lesen) { beginneSchieben(e); return; }
       if (aktion) return;
       if (status.meldung) { status.meldung = ''; aktualisiereAnzeige(); }
@@ -937,6 +1083,7 @@
     }
 
     function beiZeigerBewegt(e) {
+      if (sim && sim.halten.has('z' + e.pointerId)) simPruefeHalten(e);
       if (!aktion) { setzeHover(e); return; }
       if (aktion.zeiger !== e.pointerId) return;
       if (aktion.art === 'schieben') {
@@ -1044,9 +1191,9 @@
     svg.addEventListener('pointerdown', beiZeigerRunter);
     svg.addEventListener('pointermove', beiZeigerBewegt);
     svg.addEventListener('pointerleave', () => { if (!aktion) setzeHover(null); });
-    svg.addEventListener('pointerup', (e) => beendeAktion(e, false));
-    svg.addEventListener('pointercancel', (e) => beendeAktion(e, true));
-    svg.addEventListener('lostpointercapture', (e) => beendeAktion(e, true));
+    svg.addEventListener('pointerup', (e) => { simLasse('z' + e.pointerId); beendeAktion(e, false); });
+    svg.addEventListener('pointercancel', (e) => { simLasse('z' + e.pointerId); beendeAktion(e, true); });
+    svg.addEventListener('lostpointercapture', (e) => { simLasse('z' + e.pointerId); beendeAktion(e, true); });
 
     // ---------------- Leiste (Ziehen oder Klick) ----------------
     function geistFuer(eintrag) {
@@ -1073,7 +1220,7 @@
 
     leiste.addEventListener('pointerdown', (e) => {
       const eintrag = eintragVon(e.target);
-      if (!eintrag || lesen || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (!eintrag || lesen || sim || (e.pointerType === 'mouse' && e.button !== 0)) return;
       e.preventDefault();
       wurzel.focus({ preventScroll: true });
       schliesseMenue();
@@ -1107,7 +1254,7 @@
     leiste.addEventListener('pointercancel', (e) => leistenEnde(e, true));
     leiste.addEventListener('keydown', (e) => {
       const eintrag = eintragVon(e.target);
-      if (eintrag && !lesen && (e.key === 'Enter' || e.key === ' ')) {
+      if (eintrag && !lesen && !sim && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         status.meldung = '';
         waehlePlatzEintrag(eintrag);
@@ -1119,7 +1266,7 @@
     function kontextmenue(e) {
       e.preventDefault();
       schliesseMenue();
-      if (lesen || aktion || dialoge.offen) return;
+      if (lesen || sim || aktion || dialoge.offen) return;
       status.meldung = '';
       const t = trefferBei(punkt(e));
       const id = t ? (t.art === 'anschluss' ? t.anschluss.bauteil : t.id) : null;
@@ -1154,7 +1301,7 @@
       const id = t ? (t.art === 'anschluss' ? t.anschluss.bauteil : t.art === 'bauteil' || t.art === 'marke' ? t.id : null) : null;
       if (id) oeffneEigenschaften(id);
     }
-    wurzel.addEventListener('contextmenu', (e) => { if (lesen) e.preventDefault(); });
+    wurzel.addEventListener('contextmenu', (e) => { if (lesen || sim) e.preventDefault(); });
 
     // ---------------- Eigenschaften ----------------
     const feld = (name, ...kinder) => h('label', { class: 'sp-feld' }, h('span', { class: 'sp-feld-name', text: name }), ...kinder);
@@ -1373,7 +1520,7 @@
     function oeffneEigenschaften(id) {
       const b = bauteilMitId(id);
       const e = b ? Bib.eintrag(b.typ) : null;
-      if (lesen || !e || e.typ === 'schiene') return;
+      if (lesen || sim || !e || e.typ === 'schiene') return;
       schliessePanel(true);
       schliesseStreifenFeld(true);
       schliesseMenue();
@@ -1558,6 +1705,9 @@
       const neu = findeSeite(id);
       if (!neu) throw new Error('Unbekannte Seite „' + id + '“ (' + seiten.map((x) => x.id).join(', ') + ').');
       if (neu === seite) return;
+      // Eine laufende Simulation beginnt auf der neuen Seite von vorn.
+      const warSim = sim !== null;
+      if (warSim) stoppeSimulation();
       schliesseMenue();
       dialoge.schliesse();
       schliessePanel(true);
@@ -1577,6 +1727,7 @@
       flaeche.scrollLeft = seite.scroll.x;
       flaeche.scrollTop = seite.scroll.y;
       if (!seite.gezeigt) { seite.gezeigt = true; ansicht.einpassen(true); }
+      if (warSim) starteSimulation();
     }
 
     /** Führt `tu` aus; gibt es Ungespeichertes, fragt vorher ein Fenster. */
@@ -1657,6 +1808,7 @@
     function ladeStand(text, name, herkunft) {
       if (erstellen) return { ok: false, meldung: 'Im Erstellmodus öffnet „Datei – Öffnen“ einen Entwurf.' };
       if (lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
+      if (sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
       const r = standLesen(text);
       if (r.fehler) { zeigeMeldung(r.fehler, true); return { ok: false, meldung: r.fehler }; }
       const wer = name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '');
@@ -1673,7 +1825,7 @@
     }
 
     function waehleDatei() {
-      if (lesen) return;
+      if (lesen || sim) return;
       ablageUi.waehleDatei(dateiWahl, () => {
         zeigeMeldung('Die Dateiauswahl lässt sich hier nicht öffnen.' + (mitZwischenablage ? ' „Aus Zwischenablage laden“ im Menü „Datei“ nimmt den gespeicherten Stand an.' : ''), true);
       });
@@ -1684,7 +1836,7 @@
     }
 
     function ladeAusZwischenablage() {
-      if (lesen) return;
+      if (lesen || sim) return;
       ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'));
     }
 
@@ -1755,7 +1907,7 @@
         ];
       }
       return ablage.dateiEintraegeLoesung({
-        mitExport: mitExport, mitZwischenablage: mitZwischenablage, lesen: lesen, sim: false, speichernMoeglich: optionen.dateiErzeugen !== null,
+        mitExport: mitExport, mitZwischenablage: mitZwischenablage, lesen: lesen, sim: sim !== null, speichernMoeglich: optionen.dateiErzeugen !== null,
         oeffnen: waehleDatei, speichern: ladeStandHerunter, kopieren: kopiereStand, laden: ladeAusZwischenablage,
       });
     }
@@ -1819,6 +1971,10 @@
         }
         if (kuerzel === 'Strg+S') { e.preventDefault(); return; }
       }
+      if (sim) {
+        if (!dialoge.offen && !menues.offen && !e.defaultPrevented) simTaste(e);
+        return;
+      }
       if (dialoge.offen || menues.offen || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       const strg = e.ctrlKey || e.metaKey;
@@ -1856,6 +2012,309 @@
     });
     knoepfe.loeschen.addEventListener('click', loescheAuswahl);
 
+    // ---------------- Simulationsmodus ----------------
+    /** Die Teile der Anlage, die sich bedienen lassen: Kennung eines Bauteils → Eintrag seines Betriebsmittels (alle seine Teile teilen ihn). */
+    function simBedienbar(anlage, eintraege) {
+      const karte = new Map();
+      anlage.betriebsmittel.forEach((bm, index) => {
+        if (bm.abwesend || (bm.liste !== 'bet' && bm.liste !== 'ausg') || !bm.haupt.length) return;
+        const hauptEintrag = eintraege.get(bm.haupt[0]);
+        const info = {
+          bm: index, liste: bm.liste, platz: bm.platz, art: bm.art, kennzeichen: bm.kennzeichen, haupt: bm.haupt[0],
+          typName: Bib.eintrag(hauptEintrag.typ).name, ids: bm.haupt.concat(bm.abhaengige),
+        };
+        info.ids.forEach((id) => karte.set(id, info));
+      });
+      return karte;
+    }
+
+    /** Die bedienbaren Betriebsmittel in der Reihenfolge, in der Tab und die Pfeiltasten sie durchlaufen: von links nach rechts, in einer Spalte von oben nach unten. */
+    function simReihenfolge(bedienbar) {
+      const lage = (id) => bauteilMitId(id) || { x: 0, y: 0 };
+      const infos = Array.from(new Set(bedienbar.values()));
+      infos.sort((p, q) => (lage(p.haupt).x - lage(q.haupt).x) || (lage(p.haupt).y - lage(q.haupt).y));
+      return infos;
+    }
+
+    function potentialDerLeitung(id, a) {
+      const netz = sim.anlage.netze.leitung[id];
+      return potentialArt(netz === undefined ? [] : a.netze[netz]);
+    }
+
+    /** Der Zustand für das Symbol des Bauteils b aus der Anzeige a (siehe symbole.js). */
+    function simZustand(b, a) {
+      const z = {};
+      const eintrag = sim.eintrag.get(b.id);
+      if (!eintrag) return z;
+      const kontakt = a.kontakte[b.id];
+      if (kontakt) z.geschlossen = kontakt[0] === true;
+      if (eintrag.bm >= 0) {
+        const bm = a.betriebsmittel[eintrag.bm];
+        z.betaetigt = bm.betaetigt || bm.angezogen;
+        z.erregt = bm.erregt;
+        z.leuchtet = bm.leuchtet;
+        z.ausgeloest = bm.ausgeloest;
+        if (bm.motor) z.motor = bm.motor;
+      }
+      const netze = Object.keys(eintrag.netze).map((k) => {
+        const knoten = eintrag.netze[k];
+        return a.netze[knoten] || [];
+      });
+      if (netze.some(istKurzschlussKnoten)) z.kurzschluss = true;
+      return z;
+    }
+
+    /** Rahmt das gezeichnete Bauteil für die Bedienung: Farbe der Schiene, Hinweis beim Zeigen, Platz in der Tab-Reihenfolge. */
+    function simMarkiere(g, b, a) {
+      if (b.typ === 'schiene' && !g.classList.contains('sp-kurzschluss')) {
+        const art = potentialArt(typeof b.leiter === 'string' ? [b.leiter] : []);
+        if (art.klasse) g.classList.add(art.klasse);
+      }
+      const info = sim.bedienbar.get(b.id);
+      if (!info) return;
+      g.classList.add('sp-bedienbar');
+      g.appendChild(s('title', { text: bedienText(info, a) }));
+      if (b.id === info.haupt) {
+        const aktuell = sim.fokus !== null ? sim.fokus : sim.reihenfolge[0].haupt;
+        g.setAttribute('tabindex', b.id === aktuell ? '0' : '-1');
+      }
+    }
+
+    /** Die Restzeiten an den laufenden Zeitrelais als Textknoten; merkt sie für den Takt. */
+    function countdownKnoten(a) {
+      sim.countdown = [];
+      const knoten = [];
+      a.ereignisse.forEach((ev) => {
+        const bmIndex = sim.anlage.an[ev.k];
+        const haupt = bauteilMitId(sim.anlage.betriebsmittel[bmIndex].haupt[0]);
+        if (!haupt) return;
+        const k = Symbole.begrenzung(haupt);
+        const n = s('text', { class: 'sp-countdown', x: k.x2 + 6, y: (k.y1 + k.y2) / 2 + 4, 'text-anchor': 'start', text: restText(a.restzeiten[ev.k]) });
+        sim.countdown.push({ k: ev.k, knoten: n });
+        knoten.push(n);
+      });
+      return knoten;
+    }
+
+    /** Ein Takt der Uhr ohne Schritt: nur die Zahlen an den Zeitrelais ändern sich. */
+    function aktualisiereCountdown() {
+      const z = sim.steuerung.restzeiten();
+      sim.countdown.forEach((c) => {
+        if (z.rest[c.k] !== undefined) c.knoten.textContent = restText(z.rest[c.k]);
+      });
+    }
+
+    /** Nach dem Zeichnen: Der Fokus gehört wieder dem Bauteil, das ihn vor dem Zeichnen hatte (die Knoten sind neu). */
+    function simStelleFokusWieder() {
+      if (sim.fokus === null) return;
+      const n = bauteilEbene.querySelector('[data-id="' + sim.fokus + '"]');
+      if (n && global.document && global.document.activeElement !== n) n.focus({ preventScroll: true });
+    }
+
+    /** Kurzschluss, Auslösungen, Diagnosen und Hinweise der Anlage im Band über der Fläche. */
+    function aktualisiereSimBand() {
+      const a = sim.letzte;
+      if (a.ks || a.kurzschlussBleibt) sim.kurzschlussFrueher = kurzschlussKnoten(a)[0] || '';
+      else if (!a.ausgeloest.length) sim.kurzschlussFrueher = null;
+      let kurz = kurzschlussText(a, sim.kurzschlussFrueher);
+      if (sim.steuerung.schwingt()) {
+        const namen = sim.steuerung.schwingendeNamen();
+        kurz = 'Die Schaltung schwingt' + (namen.length ? ': ' + namenListe(namen) + ' schalten ständig um' : '') + ' und steht still. „Zurücksetzen“ beginnt von vorn.';
+      }
+      simKurz.textContent = kurz;
+      simKurz.hidden = kurz === '';
+      const infos = [];
+      if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
+      a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
+      a.standardZeit.forEach((k) => {
+        const ev = a.ereignisse.find((e) => e.k === k);
+        if (ev) infos.push(ev.kennzeichen + ': Für dieses Zeitrelais ist keine Zeit eingetragen, die Simulation rechnet mit 5 Sekunden.');
+      });
+      sim.anlage.hinweise.forEach((t) => infos.push(t));
+      const gezeigt = infos.slice(0, MAX_HINWEISE).map((t) => h('div', { text: t }));
+      if (infos.length > MAX_HINWEISE) gezeigt.push(h('div', { text: '… und ' + (infos.length - MAX_HINWEISE) + ' weitere Hinweise.' }));
+      simInfo.replaceChildren(...gezeigt);
+      simInfo.hidden = !gezeigt.length;
+    }
+
+    function simGeaendert(art) {
+      if (!sim) return;
+      if (art === 'schritt') zeichne();
+      else aktualisiereCountdown();
+    }
+
+    /** Übersetzt den Plan der angezeigten Seite und beginnt die Simulation; gibt zurück, ob sie läuft (sonst steht der Grund in der Statuszeile). */
+    function starteSimulation() {
+      if (!mitSim) return false;
+      if (sim) return true;
+      const anlage = global.PlanSim.uebersetze(aufgabe, modell.schaltung());
+      if (anlage.fehler.length) {
+        const zeigen = anlage.fehler.slice(0, 3);
+        const rest = anlage.fehler.length - zeigen.length;
+        zeigeMeldung('Die Simulation startet nicht: ' + zeigen.join(' ') + (rest > 0 ? ' … und ' + rest + ' weitere Fehler.' : ''), true);
+        return false;
+      }
+      let steuerung;
+      try {
+        steuerung = new global.SimSteuerung(anlage, { beiAenderung: simGeaendert });
+      } catch (fehler) {
+        zeigeMeldung('Die Simulation startet nicht: ' + (fehler && fehler.message ? fehler.message : fehler), true);
+        return false;
+      }
+      aktion = null;
+      platzEintrag = null;
+      leistenZug = null;
+      hover = null;
+      schliesseMenue();
+      dialoge.schliesse();
+      schliessePanel(false);
+      schliesseStreifenFeld(false);
+      status.meldung = '';
+      svg.style.cursor = '';
+      pinMarke.setAttribute('display', 'none');
+      const eintrag = new Map(anlage.bauteile.map((b) => [b.id, b]));
+      const bedienbar = simBedienbar(anlage, eintrag);
+      sim = {
+        steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar, reihenfolge: simReihenfolge(bedienbar),
+        halten: new Map(), zaehler: {}, fokus: null, hover: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null,
+      };
+      if (!sim.reihenfolge.length) sim.reihenfolge.push({ haupt: '' });
+      zeichne();
+      return true;
+    }
+
+    /** Hält die Uhr an und verwirft die Simulation, ohne neu zu zeichnen. */
+    function stoppeSimulation() {
+      if (!sim) return;
+      const alt = sim;
+      sim = null;
+      alt.steuerung.stoppe();
+      alt.halten.clear();
+      svg.style.cursor = '';
+      if (global.document && wurzel.contains(global.document.activeElement) && global.document.activeElement !== wurzel) wurzel.focus({ preventScroll: true });
+    }
+
+    /** Zurück zur Bearbeitung: Plan, Auswahl, Zoom und Ausschnitt sind, wie sie waren. */
+    function beendeSimulation() {
+      if (!sim) return;
+      stoppeSimulation();
+      status.meldung = '';
+      zeichne();
+    }
+    aufraeumer.push(stoppeSimulation);
+
+    /** Das Betriebsmittel unter dem Zeiger, das sich bedienen lässt, sonst null. */
+    function simInfoBei(e) {
+      const t = trefferBei(punkt(e));
+      const id = !t ? null : t.art === 'anschluss' ? t.anschluss.bauteil : (t.art === 'bauteil' || t.art === 'marke') ? t.id : null;
+      return id ? sim.bedienbar.get(id) || null : null;
+    }
+
+    function simHover(e) {
+      const info = e && e.pointerType !== 'touch' ? simInfoBei(e) : null;
+      svg.style.cursor = info ? 'pointer' : '';
+      const hinweis = info ? bedienText(info, sim.letzte) : '';
+      if (hinweis === sim.hinweis && info === sim.hover) return;
+      sim.hover = info;
+      sim.hinweis = hinweis;
+      zeichneVorschau();
+      statusZeile.textContent = statusText();
+    }
+
+    function simMeldeFehler(f) {
+      if (f) zeigeMeldung(f.fehler, true);
+    }
+
+    /** Ein Taster ist betätigt, solange mindestens ein Zeiger oder eine Taste ihn hält (`schluessel` nennt den Halter). */
+    function simHalte(schluessel, info) {
+      if (sim.halten.has(schluessel)) return;
+      sim.halten.set(schluessel, info);
+      sim.zaehler[info.platz] = (sim.zaehler[info.platz] || 0) + 1;
+      if (sim.zaehler[info.platz] === 1) simMeldeFehler(sim.steuerung.setze('bet', info.platz, 1));
+    }
+
+    function simLasse(schluessel) {
+      if (!sim || !sim.halten.has(schluessel)) return;
+      const info = sim.halten.get(schluessel);
+      sim.halten.delete(schluessel);
+      sim.zaehler[info.platz] -= 1;
+      if (sim.zaehler[info.platz] === 0) simMeldeFehler(sim.steuerung.setze('bet', info.platz, 0));
+    }
+
+    /** Ein Taster, der gehalten wird, springt zurück, sobald der Zeiger sein Betriebsmittel verlässt. */
+    function simPruefeHalten(e) {
+      const schluessel = 'z' + e.pointerId;
+      const info = sim.halten.get(schluessel);
+      const unter = simInfoBei(e);
+      if (!unter || unter.bm !== info.bm) simLasse(schluessel);
+    }
+
+    function simBedienung(info) {
+      sim.fokus = info.haupt;
+      if (info.liste === 'bet' && info.art === 'taster') return false;
+      simMeldeFehler(sim.steuerung.kippe(info.liste, info.platz));
+      return true;
+    }
+
+    function simZeigerRunter(e) {
+      if (status.meldung) { status.meldung = ''; aktualisiereAnzeige(); }
+      const info = simInfoBei(e);
+      if (!info) {
+        sim.fokus = null;
+        beginneSchieben(e);
+        return;
+      }
+      if (simBedienung(info)) return;
+      fange(svg, e);
+      simHalte('z' + e.pointerId, info);
+    }
+
+    /** Leertaste und Enter bedienen das fokussierte Betriebsmittel, die Pfeiltasten wechseln zum nächsten oder vorigen. */
+    function simTaste(e) {
+      const id = e.target && e.target.getAttribute ? e.target.getAttribute('data-id') : null;
+      const info = id ? sim.bedienbar.get(id) : null;
+      if (!info) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (!simBedienung(info)) simHalte('t' + info.haupt, info);
+        return;
+      }
+      const schritte = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+      if (!schritte[e.key]) return;
+      e.preventDefault();
+      const n = sim.reihenfolge.length;
+      const weiter = sim.reihenfolge[(sim.reihenfolge.indexOf(info) + schritte[e.key] + n) % n];
+      sim.fokus = weiter.haupt;
+      zeichne();
+    }
+
+    wurzel.addEventListener('keyup', (e) => {
+      if (!sim || (e.key !== 'Enter' && e.key !== ' ')) return;
+      Array.from(sim.halten.keys()).filter((k) => k.charAt(0) === 't').forEach(simLasse);
+    });
+    wurzel.addEventListener('focusout', (e) => {
+      // Ein Zeichnen ersetzt die Knoten und nimmt dem alten den Fokus ohne Ziel; wer wirklich woanders hin wechselt, gibt die Tasten frei.
+      if (!sim || !e.relatedTarget || svg.contains(e.relatedTarget)) return;
+      sim.fokus = null;
+      Array.from(sim.halten.keys()).filter((k) => k.charAt(0) === 't').forEach(simLasse);
+    });
+
+    if (mitSim) {
+      knoepfe.simulation.addEventListener('click', () => {
+        if (sim) { beendeSimulation(); return; }
+        status.meldung = '';
+        starteSimulation();
+        aktualisiereAnzeige();
+      });
+      knoepfe.zuruecksetzen.addEventListener('click', () => {
+        if (!sim) return;
+        sim.halten.clear();
+        sim.zaehler = {};
+        simMeldeFehler(sim.steuerung.zuruecksetze());
+      });
+    }
+
     // ---------------- Lesemodus nachträglich einschalten ----------------
     function sperreEditor() {
       if (lesen || erstellen) return;
@@ -1876,6 +2335,7 @@
     /** Baut den Editor ab: alle Hörer an Dokument und Fenster, offenes Menü und Fenster. */
     function beende() {
       abgebaut = true;
+      stoppeSimulation();
       schliessePanel(false);
       schliesseStreifenFeld(false);
       aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
@@ -1915,8 +2375,17 @@
         return true;
       },
       modus(neu) {
-        if (neu !== undefined && neu !== 'bearbeiten') throw new Error('Unbekannter Modus „' + neu + '“: Es gibt nur „bearbeiten“, die Simulation fehlt noch.');
-        return 'bearbeiten';
+        if (neu !== undefined) {
+          if (neu !== 'bearbeiten' && neu !== 'simulation') throw new Error('Unbekannter Modus „' + neu + '“ (bearbeiten, simulation).');
+          if (neu === 'simulation') {
+            if (!mitSim) throw new Error('PlanEditor: Ohne kern/plan-sim.js und editor/sim-steuerung.js gibt es keine Simulation.');
+            status.meldung = '';
+            starteSimulation();
+          } else {
+            beendeSimulation();
+          }
+        }
+        return sim ? 'simulation' : 'bearbeiten';
       },
       /** Die angezeigte Seite: 'eigen', 'muster' oder im Erstellmodus 'probe'; mit Argument umschalten. */
       seite(neu) {

@@ -14,6 +14,9 @@
   --sp-kurzschluss: var(--le-markiert-stark, #E65100);
   --sp-betaetigt: var(--le-auswahl, #1976D2);
   --sp-ausgewaehlt: var(--le-auswahl, #1976D2);
+  --sp-phase: #D32F2F;
+  --sp-neutral: #1565C0;
+  --sp-schutzleiter: #2E7D32;
 }
 
 /* --- Linien und Flächen --- */
@@ -153,3 +156,37 @@
 .sp-erstellen.sp-seite-vorgabe .sp-flaeche { box-shadow: inset 0 0 0 4px var(--sp-e-vorgabe); }
 .sp-erstellen.sp-seite-muster .sp-flaeche { box-shadow: inset 0 0 0 4px var(--sp-e-muster); }
 .sp-erstellen.sp-seite-probe .sp-flaeche { box-shadow: inset 0 0 0 4px var(--sp-e-probe); }
+
+/* --- Simulation: Band, Legende, Farben der Leitungen, Restzeit --- */
+.sp-simband { padding: 5px 10px; background: #E6F2E7; border-bottom: 2px solid var(--sp-muster, #2E7D32); color: #14501A; }
+.sp-sim-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.sp-simband .le-knopf { font-weight: 400; }
+.sp-legende { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; font-weight: 400; color: #1B1B1B; }
+.sp-legende-eintrag { display: inline-flex; align-items: center; gap: 5px; cursor: help; }
+.sp-legende-farbe { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--sp-strich); }
+.sp-legende-farbe.sp-pot-phase { border-top-color: var(--sp-phase); }
+.sp-legende-farbe.sp-pot-n { border-top-color: var(--sp-neutral); }
+.sp-legende-farbe.sp-pot-pe { border-top-color: var(--sp-schutzleiter); }
+.sp-legende-farbe.sp-pot-kurz { border-top: 3px dashed var(--sp-kurzschluss); }
+.sp-sim-kurz { margin-top: 4px; padding: 4px 8px; border-radius: 4px; background: #BF360C; color: #fff; font-weight: 700; }
+.sp-sim-info { margin-top: 4px; font-size: 12px; font-weight: 400; color: #1B1B1B; }
+.sp-knopf-sim { padding: 5px 14px; font-weight: 700; color: #fff; background: #2E7D32; border-color: #1B5E20; }
+.sp-knopf-sim:hover:not(:disabled) { background: #388E3C; border-color: #1B5E20; }
+.sp-knopf-sim.sp-knopf-sim-an { background: #C62828; border-color: #8E0000; }
+.sp-knopf-sim.sp-knopf-sim-an:hover:not(:disabled) { background: #D32F2F; border-color: #8E0000; }
+
+/* In der Simulation weichen die Knöpfe des Bearbeitens (wie im Editor der Logikaufgabe), die Leiste ist gesperrt. */
+.sp-simulation .le-nur-bearbeiten, .sp-simulation .sp-seitenwahl-titel { display: none; }
+.sp-simulation .sp-bausteine { opacity: .45; pointer-events: none; }
+.sp-simulation .sp-leitung { stroke-width: 2.2; }
+.sp-leitung.sp-pot-phase { stroke: var(--sp-phase); }
+.sp-leitung.sp-pot-n { stroke: var(--sp-neutral); }
+.sp-leitung.sp-pot-pe { stroke: var(--sp-schutzleiter); }
+.sp-leitung.sp-pot-kurz { stroke: var(--sp-kurzschluss); stroke-width: 3; stroke-dasharray: 7 3; }
+.sp-pot-phase .sp-l.sp-schiene { stroke: var(--sp-phase); }
+.sp-pot-n .sp-l.sp-schiene { stroke: var(--sp-neutral); }
+.sp-pot-pe .sp-l.sp-schiene { stroke: var(--sp-schutzleiter); }
+.sp-bedienbar { cursor: pointer; outline: none; }
+.sp-bedienbar:focus-visible .sp-l, .sp-bedienbar:focus-visible .sp-k, .sp-bedienbar:focus-visible .sp-wirk { stroke: var(--sp-betaetigt); }
+.sp-bedienhalo { fill: rgba(25, 118, 210, .12); stroke-dasharray: none; }
+.sp-countdown { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
