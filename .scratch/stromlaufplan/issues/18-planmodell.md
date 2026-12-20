@@ -1,6 +1,6 @@
 # 18 PlanModell
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 02, 12
 Merkmale: parallel möglich

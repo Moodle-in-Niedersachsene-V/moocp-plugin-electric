@@ -1,0 +1,2035 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../support/plan_editor_zugriff.dart';
+
+/// Das Modell des Stromlaufplan-Editors (`editor/modell.js`): Bearbeiten mit
+/// Rückgängig, Abfragen, Format und Strukturschlüssel. Das Modell lebt in der
+/// Engine; die Hilfe `T` dort ruft eine Methode über ihren Pfad auf.
+void main() {
+  late PlanEditorZugriff js;
+
+  setUpAll(() async {
+    js = await PlanEditorZugriff.laden();
+    js.ausfuehren('''
+globalThis.T = {
+  m: null,
+  sei: null,
+  neu: function (optionen) { T.m = new PlanModell({}, optionen); return true; },
+  ruf: function (pfad, args) {
+    const teile = pfad.split('.');
+    let ziel = T;
+    for (let i = 0; i < teile.length - 1; i++) ziel = ziel[teile[i]];
+    return ziel[teile[teile.length - 1]].apply(ziel, args);
+  },
+  seitenNeu: function (anfaenge) {
+    T.sei = new EditorTeile.Seiten({}, true, {
+      name: 'Plan',
+      neuesModell: function () { return new PlanModell({}); },
+      anfaenge: anfaenge,
+    });
+    return T.sei.liste.map(function (s) { return s.id; });
+  },
+  veraendert: function (id) { return T.sei.veraendert(T.sei.finde(id)); },
+  seiteDazu: function (id, titel, plan) { T.sei.fuegeHinzu(id, titel, plan); return true; },
+};
+''');
+  });
+
+  tearDownAll(() => js.freigeben());
+
+  setUp(() => js.rufe('T.neu'));
+
+  // ---------------- Zugriff ----------------
+  Object? ruf(String methode, [List<Object?> argumente = const []]) =>
+      js.rufe('T.ruf', ['m.$methode', argumente]);
+
+  Map<String, Object?> erg(
+    String methode, [
+    List<Object?> argumente = const [],
+  ]) => (ruf(methode, argumente) as Map).cast();
+
+  Map<String, Object?> plan() => (ruf('schaltung') as Map).cast();
+
+  String text(Object? wert) => jsonEncode(wert);
+
+  void lade(Map<String, Object?> schaltung) {
+    expect(ruf('lade', [schaltung]), isTrue);
+    ruf('vergissVerlauf');
+  }
+
+  List<Map<String, Object?>> bauteile() =>
+      (plan()['bauteile'] as List).cast<Map<String, Object?>>();
+
+  List<Map<String, Object?>> leitungen() =>
+      (plan()['leitungen'] as List).cast<Map<String, Object?>>();
+
+  Map<String, Object?> bauteil(String id) =>
+      bauteile().singleWhere((b) => b['id'] == id);
+
+  Object? punkte(String id) =>
+      leitungen().singleWhere((l) => l['id'] == id)['punkte'];
+
+  Map<String, Object?> b(
+    String id,
+    String typ,
+    int x,
+    int y, [
+    Map<String, Object?> mehr = const {},
+  ]) => {'id': id, 'typ': typ, 'x': x, 'y': y, ...mehr};
+
+  Map<String, Object?> v(String id, List<List<int>> punkte) => {
+    'id': id,
+    'punkte': punkte,
+  };
+
+  Map<String, Object?> schaltung(
+    List<Map<String, Object?>> bauteile, [
+    List<Map<String, Object?>> leitungen = const [],
+    List<Map<String, Object?>>? strompfade,
+  ]) => {
+    'bauteile': bauteile,
+    'leitungen': leitungen,
+    'strompfade': ?strompfade,
+  };
+
+  /// Prüft die Bearbeitung: gebucht (ein Schritt), Rückgängig stellt den Plan
+  /// exakt wieder her, Wiederholen ebenso.
+  void gebuchtUndUmkehrbar(void Function() bearbeitung) {
+    final vorher = text(plan());
+    final schritteVorher = ruf('kannRueckgaengig');
+    bearbeitung();
+    final nachher = text(plan());
+    expect(nachher, isNot(vorher));
+    expect(ruf('kannRueckgaengig'), isTrue);
+    expect(ruf('rueckgaengig'), isTrue);
+    expect(text(plan()), vorher);
+    expect(ruf('kannRueckgaengig'), schritteVorher);
+    expect(ruf('wiederholen'), isTrue);
+    expect(text(plan()), nachher);
+  }
+
+  Map<String, Object?> netze(Map<String, Object?> s) =>
+      (js.rufe('PlanSim.netze', [s]) as Map).cast();
+
+  List<Object?> fehlerVon(Map<String, Object?> s) =>
+      ((js.rufe('PlanSim.lies', [s]) as Map)['fehler'] as List);
+
+  // Ein senkrechter Zweig: Schließer S1 mit o (100,100) und u (100,140), Spule
+  // K1 mit o (100,200) und u (100,240), dazwischen die Leitung V1.
+  Map<String, Object?> zweig() => schaltung(
+    [
+      b('B1', 'schliesser', 100, 100, {'bmk': 'K1'}),
+      b('B2', 'spule', 100, 200, {'bmk': 'Q1'}),
+    ],
+    [
+      v('V1', [
+        [100, 140],
+        [100, 200],
+      ]),
+    ],
+  );
+
+  group('legeAn', () {
+    test('setzt das Bauteil aufs Raster und lässt Vorgabewerte weg', () {
+      final r = erg('legeAn', ['spule', 103, 207]);
+      expect(r, {'ok': true, 'id': 'B1'});
+      expect(plan(), {
+        'bauteile': [
+          {'id': 'B1', 'typ': 'spule', 'x': 100, 'y': 210},
+        ],
+        'leitungen': [],
+      });
+    });
+
+    test('ist ein Rückgängig-Schritt', () {
+      gebuchtUndUmkehrbar(() => ruf('legeAn', ['spule', 100, 200]));
+      ruf('rueckgaengig');
+      expect(bauteile(), isEmpty);
+    });
+
+    test('eine Schiene bekommt Leiter und Länge, Felder überschreiben', () {
+      ruf('legeAn', ['schiene', 40, 40]);
+      ruf('legeAn', [
+        'schiene',
+        40,
+        80,
+        {'leiter': 'N', 'laenge': 300},
+      ]);
+      expect(bauteile(), [
+        {
+          'id': 'B1',
+          'typ': 'schiene',
+          'x': 40,
+          'y': 40,
+          'leiter': 'L1',
+          'laenge': 200,
+        },
+        {
+          'id': 'B2',
+          'typ': 'schiene',
+          'x': 40,
+          'y': 80,
+          'leiter': 'N',
+          'laenge': 300,
+        },
+      ]);
+      expect(fehlerVon(plan()), isEmpty);
+    });
+
+    test('Anfangswerte: Kennzeichen, Text, Anschlüsse, Zeit, Drehung', () {
+      ruf('legeAn', [
+        'spule_anzug',
+        100,
+        100,
+        {
+          'bmk': 'K1',
+          'text': 'Zeitrelais',
+          'zeit': 5,
+          'dreh': 90,
+          'anschluesse': {'o': 'A1', 'u': 'A2'},
+        },
+      ]);
+      expect(bauteile().single, {
+        'id': 'B1',
+        'typ': 'spule_anzug',
+        'x': 100,
+        'y': 100,
+        'dreh': 90,
+        'bmk': 'K1',
+        'text': 'Zeitrelais',
+        'zeit': 5,
+        'anschluesse': {'o': 'A1', 'u': 'A2'},
+      });
+    });
+
+    test('unbekannter Typ und ungültige Felder werden mit Satz abgelehnt', () {
+      final r = erg('legeAn', ['gibtsnicht', 0, 0]);
+      expect(r['ok'], isFalse);
+      expect(r['fehler'], contains('gibtsnicht'));
+      expect(
+        erg('legeAn', [
+          'spule',
+          0,
+          0,
+          {'zeit': 5},
+        ])['fehler'],
+        contains('Zeit'),
+      );
+      expect(
+        erg('legeAn', [
+          'schiene',
+          0,
+          0,
+          {'dreh': 90},
+        ])['fehler'],
+        contains('drehen'),
+      );
+      expect(bauteile(), isEmpty);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+
+    test('Kennungen sind frisch, gültig und werden nicht wiederverwendet', () {
+      lade(
+        schaltung(
+          [b('B5', 'spule', 0, 0), b('Q_1', 'schliesser', 100, 0)],
+          [
+            v('V3', [
+              [100, 40],
+              [100, 100],
+            ]),
+          ],
+        ),
+      );
+      final a = erg('legeAn', ['spule', 200, 0])['id'];
+      final c = erg('legeAn', ['spule', 300, 0])['id'];
+      expect(a, 'B6');
+      expect(c, 'B7');
+      ruf('loesche', [c]);
+      expect(erg('legeAn', ['spule', 300, 0])['id'], 'B8');
+      expect(fehlerVon(plan()), isEmpty);
+      for (final bt in bauteile()) {
+        expect(bt['id'], matches(RegExp(r'^[A-Za-z0-9_-]+$')));
+      }
+    });
+
+    test('auf eine Leitung gelegt schneidet es sie auf', () {
+      lade(
+        schaltung(
+          [b('B1', 'spule', 300, 0)],
+          [
+            v('V1', [
+              [100, 0],
+              [100, 200],
+            ]),
+          ],
+        ),
+      );
+      final vorher = text(plan());
+      final r = erg('legeAn', ['schliesser', 100, 60]);
+      expect(r['id'], 'B2');
+      expect(leitungen(), [
+        v('V1', [
+          [100, 0],
+          [100, 60],
+        ]),
+        v('V2', [
+          [100, 100],
+          [100, 200],
+        ]),
+      ]);
+      expect(ruf('rueckgaengig'), isTrue);
+      expect(text(plan()), vorher);
+    });
+
+    test('mit nur einem Anschluss auf der Leitung wird nichts geschnitten', () {
+      lade(
+        schaltung([], [
+          v('V1', [
+            [100, 0],
+            [100, 200],
+          ]),
+        ]),
+      );
+      ruf('legeAn', ['schliesser', 100, 180]);
+      expect(leitungen(), hasLength(1));
+    });
+
+    test('ein Stück ohne Länge fällt weg: das Bauteil ersetzt die Leitung', () {
+      lade(
+        schaltung([], [
+          v('V1', [
+            [100, 100],
+            [100, 140],
+          ]),
+        ]),
+      );
+      ruf('legeAn', ['schliesser', 100, 100]);
+      expect(leitungen(), isEmpty);
+    });
+  });
+
+  group('Hauptsymbol unter einem Kennzeichen', () {
+    test('die zweite Spule unter Q1 wird abgelehnt, nichts ändert sich', () {
+      ruf('legeAn', [
+        'spule',
+        100,
+        100,
+        {'bmk': 'Q1'},
+      ]);
+      final vorher = text(plan());
+      final r = erg('legeAn', [
+        'spule',
+        200,
+        100,
+        {'bmk': 'Q1'},
+      ]);
+      expect(r['ok'], isFalse);
+      expect(
+        r['fehler'],
+        allOf(contains('Q1'), contains('B1'), contains('Spule')),
+      );
+      expect(text(plan()), vorher);
+
+      ruf('legeAn', [
+        'spule',
+        200,
+        100,
+        {'bmk': 'Q2'},
+      ]);
+      final schritte = text(plan());
+      final s = erg('beschrifte', [
+        'B2',
+        {'bmk': 'Q1'},
+      ]);
+      expect(s['ok'], isFalse);
+      expect(s['fehler'], contains('Q1'));
+      expect(text(plan()), schritte);
+      expect(ruf('rueckgaengig'), isTrue);
+      expect(bauteile().map((e) => e['id']), ['B1']);
+    });
+
+    test('Leerraum und führendes Minus zählen nicht', () {
+      ruf('legeAn', [
+        'spule',
+        100,
+        100,
+        {'bmk': 'Q1'},
+      ]);
+      expect(
+        erg('legeAn', [
+          'spule',
+          200,
+          100,
+          {'bmk': ' -Q1 '},
+        ])['fehler'],
+        isNotNull,
+      );
+    });
+
+    test(
+      'mehrere Taster-Kontakte mit Hauptsymbol derselben Art sind erlaubt',
+      () {
+        expect(
+          erg('legeAn', [
+            'taster_s',
+            100,
+            100,
+            {'bmk': 'S1'},
+          ])['ok'],
+          isTrue,
+        );
+        expect(
+          erg('legeAn', [
+            'taster_oe',
+            200,
+            100,
+            {'bmk': 'S1'},
+          ])['ok'],
+          isTrue,
+        );
+        expect(
+          erg('legeAn', [
+            'taster_s',
+            300,
+            100,
+            {'bmk': 'S1'},
+          ])['ok'],
+          isTrue,
+        );
+        expect(fehlerVon(plan()), isEmpty);
+      },
+    );
+
+    test('Taster und Schalter unter einem Kennzeichen werden abgelehnt', () {
+      ruf('legeAn', [
+        'taster_s',
+        100,
+        100,
+        {'bmk': 'S1'},
+      ]);
+      final r = erg('legeAn', [
+        'schalter_s',
+        200,
+        100,
+        {'bmk': 'S1'},
+      ]);
+      expect(r['ok'], isFalse);
+      expect(r['fehler'], isNotNull);
+    });
+
+    test('Spule und Taster unter einem Kennzeichen werden abgelehnt', () {
+      ruf('legeAn', [
+        'spule',
+        100,
+        100,
+        {'bmk': 'K1'},
+      ]);
+      expect(
+        erg('legeAn', [
+          'taster_s',
+          200,
+          100,
+          {'bmk': 'K1'},
+        ])['ok'],
+        isFalse,
+      );
+    });
+
+    test('Kontakte ohne eigenen Antrieb tragen jedes Kennzeichen', () {
+      ruf('legeAn', [
+        'spule',
+        100,
+        100,
+        {'bmk': 'Q1'},
+      ]);
+      expect(
+        erg('legeAn', [
+          'schliesser',
+          200,
+          100,
+          {'bmk': 'Q1'},
+        ])['ok'],
+        isTrue,
+      );
+      expect(
+        erg('legeAn', [
+          'hauptkontakt3',
+          300,
+          100,
+          {'bmk': 'Q1'},
+        ])['ok'],
+        isTrue,
+      );
+    });
+
+    test('kennzeichenFehler fragt ab, ohne etwas zu ändern', () {
+      ruf('legeAn', [
+        'spule',
+        100,
+        100,
+        {'bmk': 'Q1'},
+      ]);
+      expect(ruf('kennzeichenFehler', ['Q1', 'spule', null]), isA<String>());
+      expect(ruf('kennzeichenFehler', ['Q1', 'spule', 'B1']), isNull);
+      expect(ruf('kennzeichenFehler', ['Q1', 'schliesser', null]), isNull);
+      expect(ruf('kennzeichenFehler', ['', 'spule', null]), isNull);
+    });
+
+    test('eine geladene Schaltung mit Konflikt wird nicht abgelehnt', () {
+      lade(
+        schaltung([
+          b('B1', 'spule', 100, 100, {'bmk': 'Q1'}),
+          b('B2', 'spule', 200, 100, {'bmk': 'Q1'}),
+        ]),
+      );
+      expect(bauteile(), hasLength(2));
+      // Andere Felder bleiben dann änderbar.
+      expect(
+        erg('beschrifte', [
+          'B2',
+          {'text': 'zweite'},
+        ])['ok'],
+        isTrue,
+      );
+    });
+  });
+
+  group('beschrifte und verschiebeMarke', () {
+    setUp(() {
+      lade(
+        schaltung([
+          b('B1', 'spule_anzug', 100, 100),
+          b('B2', 'schliesser', 200, 100),
+        ]),
+      );
+    });
+
+    test('Kennzeichen, Text, Anschlüsse und Zeit in einem Schritt', () {
+      gebuchtUndUmkehrbar(
+        () => expect(
+          erg('beschrifte', [
+            'B1',
+            {
+              'bmk': 'K1',
+              'text': 'Verzögerung',
+              'zeit': 5,
+              'anschluesse': {'u': 'A2', 'o': 'A1'},
+            },
+          ])['ok'],
+          isTrue,
+        ),
+      );
+      expect(
+        jsonEncode(bauteil('B1')),
+        '{"id":"B1","typ":"spule_anzug","x":100,"y":100,"bmk":"K1","text":"Verzögerung","zeit":5,"anschluesse":{"o":"A1","u":"A2"}}',
+      );
+    });
+
+    test('leere Werte entfernen, Gleiches bucht nichts', () {
+      ruf('beschrifte', [
+        'B1',
+        {
+          'bmk': 'K1',
+          'text': 'x',
+          'zeit': 5,
+          'anschluesse': {'o': 'A1', 'u': 'A2'},
+        },
+      ]);
+      ruf('vergissVerlauf');
+      expect(
+        erg('beschrifte', [
+          'B1',
+          {'bmk': 'K1'},
+        ])['ok'],
+        isFalse,
+      );
+      expect(ruf('kannRueckgaengig'), isFalse);
+      ruf('beschrifte', [
+        'B1',
+        {
+          'bmk': '',
+          'text': '',
+          'zeit': null,
+          'anschluesse': {'o': ''},
+        },
+      ]);
+      expect(bauteil('B1'), {
+        'id': 'B1',
+        'typ': 'spule_anzug',
+        'x': 100,
+        'y': 100,
+        'anschluesse': {'u': 'A2'},
+      });
+    });
+
+    test(
+      'Zeit nur bei verzögerten Spulen, nur positiv; Anschluss muss es geben',
+      () {
+        expect(
+          erg('beschrifte', [
+            'B2',
+            {'zeit': 3},
+          ])['fehler'],
+          contains('Zeit'),
+        );
+        expect(
+          erg('beschrifte', [
+            'B1',
+            {'zeit': 0},
+          ])['fehler'],
+          contains('Zeit'),
+        );
+        expect(
+          erg('beschrifte', [
+            'B1',
+            {
+              'anschluesse': {'x': '1'},
+            },
+          ])['fehler'],
+          contains('Anschluss'),
+        );
+        expect(
+          erg('beschrifte', [
+            'B9',
+            {'text': 'a'},
+          ]),
+          {'ok': false},
+        );
+        expect(ruf('kannRueckgaengig'), isFalse);
+      },
+    );
+
+    test('verschiebeMarke setzt und löscht den Versatz', () {
+      gebuchtUndUmkehrbar(
+        () => expect(
+          erg('verschiebeMarke', [
+            'B1',
+            'bmk',
+            [-30.4, 0],
+          ])['ok'],
+          isTrue,
+        ),
+      );
+      expect(bauteil('B1')['lage'], {
+        'bmk': [-30, 0],
+      });
+      ruf('verschiebeMarke', [
+        'B1',
+        'o',
+        [10, 20],
+      ]);
+      expect(bauteil('B1')['lage'], {
+        'bmk': [-30, 0],
+        'o': [10, 20],
+      });
+      ruf('verschiebeMarke', [
+        'B1',
+        'bmk',
+        [0, 0],
+      ]);
+      expect(bauteil('B1')['lage'], {
+        'o': [10, 20],
+      });
+      ruf('verschiebeMarke', ['B1', 'o', null]);
+      expect(bauteil('B1').containsKey('lage'), isFalse);
+    });
+
+    test(
+      'verschiebeMarke: unbekannte Beschriftung oder Bauteil ändern nichts',
+      () {
+        expect(
+          erg('verschiebeMarke', [
+            'B1',
+            'zz',
+            [10, 10],
+          ]),
+          {'ok': false},
+        );
+        expect(
+          erg('verschiebeMarke', [
+            'B9',
+            'bmk',
+            [10, 10],
+          ]),
+          {'ok': false},
+        );
+        expect(ruf('kannRueckgaengig'), isFalse);
+      },
+    );
+
+    test(
+      'eine Ziehbewegung der Marke mit merke und verbuche ist ein Schritt',
+      () {
+        final vorher = ruf('merke');
+        ruf('verschiebeMarke', [
+          'B1',
+          'text',
+          [5, 5],
+          vorher,
+        ]);
+        ruf('verschiebeMarke', [
+          'B1',
+          'text',
+          [10, 15],
+          vorher,
+        ]);
+        expect(ruf('verbuche', [vorher]), isTrue);
+        expect(bauteil('B1')['lage'], {
+          'text': [10, 15],
+        });
+        expect(ruf('rueckgaengig'), isTrue);
+        expect(ruf('kannRueckgaengig'), isFalse);
+        expect(bauteil('B1').containsKey('lage'), isFalse);
+      },
+    );
+  });
+
+  group('verschiebe', () {
+    test('mehrere Bauteile zusammen: die Leitung dazwischen wandert mit', () {
+      lade(zweig());
+      gebuchtUndUmkehrbar(
+        () => expect(
+          erg('verschiebe', [
+            ['B1', 'B2'],
+            50,
+            20,
+          ])['ok'],
+          isTrue,
+        ),
+      );
+      expect(bauteil('B1')['x'], 150);
+      expect(bauteil('B1')['y'], 120);
+      expect(bauteil('B2')['y'], 220);
+      expect(punkte('V1'), [
+        [150, 160],
+        [150, 220],
+      ]);
+    });
+
+    test('ein Bauteil allein: die Leitung wird neu verlegt', () {
+      lade(zweig());
+      ruf('verschiebe', [
+        ['B2'],
+        50,
+        0,
+      ]);
+      expect(bauteil('B2')['x'], 150);
+      expect(punkte('V1'), [
+        [100, 140],
+        [100, 200],
+        [150, 200],
+      ]);
+    });
+
+    test(
+      'Betrag wird aufs Raster gerundet und in der Zeichenfläche gehalten',
+      () {
+        lade(zweig());
+        ruf('verschiebe', [
+          ['B1'],
+          13,
+          -4,
+        ]);
+        expect(bauteil('B1')['x'], 110);
+        expect(bauteil('B1')['y'], 100);
+        ruf('verschiebe', [
+          ['B1'],
+          1000000,
+          0,
+        ]);
+        expect(bauteil('B1')['x'], 100000);
+      },
+    );
+
+    test('eine verschobene Schiene behält die Enden, die auf ihr sitzen', () {
+      lade(
+        schaltung(
+          [
+            b('B1', 'schiene', 40, 40, {'leiter': 'L1', 'laenge': 200}),
+            b('B2', 'schliesser', 100, 100),
+          ],
+          [
+            v('V1', [
+              [100, 100],
+              [100, 40],
+            ]),
+          ],
+        ),
+      );
+      final vorher = netze(plan());
+      ruf('verschiebe', [
+        ['B1'],
+        100,
+        0,
+      ]);
+      expect(bauteil('B1')['x'], 140);
+      expect(punkte('V1'), [
+        [100, 100],
+        [100, 40],
+        [140, 40],
+      ]);
+      expect(netze(plan())['anschluss'], vorher['anschluss']);
+      // Senkrecht verschoben: das Ende rutscht mit.
+      ruf('verschiebe', [
+        ['B1'],
+        -100,
+        -20,
+      ]);
+      expect(punkte('V1'), [
+        [100, 100],
+        [100, 40],
+        [140, 40],
+        [140, 20],
+      ]);
+    });
+
+    test(
+      'Schiene und Bauteil zusammen: die Leitung dazwischen wandert mit',
+      () {
+        lade(
+          schaltung(
+            [
+              b('B1', 'schiene', 40, 40, {'leiter': 'L1', 'laenge': 200}),
+              b('B2', 'schliesser', 100, 100),
+            ],
+            [
+              v('V1', [
+                [100, 100],
+                [100, 40],
+              ]),
+            ],
+          ),
+        );
+        ruf('verschiebe', [
+          ['B1', 'B2'],
+          0,
+          30,
+        ]);
+        expect(punkte('V1'), [
+          [100, 130],
+          [100, 70],
+        ]);
+      },
+    );
+
+    test('Kette: Leitung auf mitwandernder Leitung wandert ebenfalls mit', () {
+      lade(
+        schaltung(
+          [b('B1', 'schliesser', 100, 100), b('B2', 'spule', 100, 200)],
+          [
+            v('V1', [
+              [100, 140],
+              [100, 200],
+            ]),
+            v('V2', [
+              [100, 170],
+              [160, 170],
+              [160, 250],
+            ]),
+          ],
+        ),
+      );
+      ruf('verschiebe', [
+        ['B1', 'B2'],
+        30,
+        0,
+      ]);
+      // V2 hat nur ein Ende auf V1; das andere hängt in der Luft: V2 bleibt
+      // dabei, sein Ende auf V1 folgt der Leitung.
+      expect(punkte('V1'), [
+        [130, 140],
+        [130, 200],
+      ]);
+      final v2 = punkte('V2') as List;
+      expect(v2.first, [130, 170]);
+      expect(v2.last, [160, 250]);
+    });
+
+    test('eine Ziehbewegung mit von: kein Schritt, wenn sie dort endet, wo sie begann', () {
+      lade(zweig());
+      final vorher = text(plan());
+      final anfang = ruf('merke');
+      ruf('verschiebe', [
+        ['B2'],
+        50,
+        30,
+        anfang,
+      ]);
+      expect(bauteil('B2')['x'], 150);
+      ruf('verschiebe', [
+        ['B2'],
+        0,
+        0,
+        anfang,
+      ]);
+      expect(text(plan()), vorher);
+      expect(ruf('verbuche', [anfang]), isFalse);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+
+    test('eine Ziehbewegung mit von ist ein einziger Schritt', () {
+      lade(zweig());
+      final vorher = text(plan());
+      final anfang = ruf('merke');
+      for (final dx in [10, 30, 60]) {
+        ruf('verschiebe', [
+          ['B2'],
+          dx,
+          0,
+          anfang,
+        ]);
+      }
+      expect(ruf('verbuche', [anfang]), isTrue);
+      expect(bauteil('B2')['x'], 160);
+      expect(ruf('rueckgaengig'), isTrue);
+      expect(text(plan()), vorher);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+
+    test('Nullbewegung und unbekannte Kennung buchen nichts', () {
+      lade(zweig());
+      expect(
+        erg('verschiebe', [
+          ['B1'],
+          3,
+          4,
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('verschiebe', [
+          ['B9'],
+          30,
+          0,
+        ]),
+        {'ok': false},
+      );
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+
+    test('auf eine Leitung fallen gelassen schneidet es sie auf', () {
+      lade(
+        schaltung(
+          [b('B1', 'schliesser', 300, 300)],
+          [
+            v('V1', [
+              [100, 0],
+              [100, 200],
+            ]),
+          ],
+        ),
+      );
+      gebuchtUndUmkehrbar(
+        () => ruf('verschiebe', [
+          ['B1'],
+          -200,
+          -240,
+        ]),
+      );
+      expect(leitungen(), [
+        v('V1', [
+          [100, 0],
+          [100, 60],
+        ]),
+        v('V2', [
+          [100, 100],
+          [100, 200],
+        ]),
+      ]);
+    });
+
+    test('mit von wird erst beim Loslassen geschnitten (legeAb)', () {
+      lade(
+        schaltung(
+          [b('B1', 'schliesser', 300, 300)],
+          [
+            v('V1', [
+              [100, 0],
+              [100, 200],
+            ]),
+          ],
+        ),
+      );
+      final anfang = ruf('merke');
+      ruf('verschiebe', [
+        ['B1'],
+        -200,
+        -240,
+        anfang,
+      ]);
+      expect(leitungen(), hasLength(1));
+      expect(
+        erg('legeAb', [
+          ['B1'],
+        ])['ok'],
+        isTrue,
+      );
+      expect(leitungen(), hasLength(2));
+      expect(ruf('verbuche', [anfang]), isTrue);
+    });
+  });
+
+  group('drehe', () {
+    test('dreht um den Ursprung und legt Leitungen neu', () {
+      lade(zweig());
+      gebuchtUndUmkehrbar(
+        () => ruf('drehe', [
+          ['B1'],
+        ]),
+      );
+      expect(bauteil('B1')['dreh'], 90);
+      // Anschluss u wandert von (100,140) nach (60,100).
+      expect((punkte('V1') as List).first, [60, 100]);
+      expect((punkte('V1') as List).last, [100, 200]);
+    });
+
+    test('viermal 90 Grad ergibt wieder keine Drehung', () {
+      lade(zweig());
+      for (var i = 0; i < 4; i++) {
+        ruf('drehe', [
+          ['B1'],
+        ]);
+      }
+      expect(bauteil('B1').containsKey('dreh'), isFalse);
+      expect(
+        erg('drehe', [
+          ['B1'],
+          180,
+        ])['ok'],
+        isTrue,
+      );
+      expect(bauteil('B1')['dreh'], 180);
+    });
+
+    test('Schienen, Texte und Unbekanntes drehen sich nicht', () {
+      lade(
+        schaltung([
+          b('B1', 'schiene', 0, 0, {'leiter': 'L1', 'laenge': 100}),
+          b('B2', 'text', 100, 0, {'text': 'Hinweis'}),
+        ]),
+      );
+      expect(
+        erg('drehe', [
+          ['B1', 'B2'],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('drehe', [
+          ['B9'],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('drehe', [
+          ['B1'],
+          45,
+        ]),
+        {'ok': false},
+      );
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+  });
+
+  group('loesche', () {
+    test('ein Bauteil nimmt die Leitungen an seinen Anschlüssen mit', () {
+      lade(
+        schaltung(
+          [
+            b('B1', 'schliesser', 100, 100),
+            b('B2', 'spule', 100, 200),
+            b('B3', 'spule', 300, 200),
+          ],
+          [
+            v('V1', [
+              [100, 140],
+              [100, 200],
+            ]),
+            v('V2', [
+              [300, 200],
+              [300, 160],
+            ]),
+          ],
+        ),
+      );
+      gebuchtUndUmkehrbar(
+        () => ruf('loesche', [
+          ['B2'],
+        ]),
+      );
+      expect(bauteile().map((e) => e['id']), ['B1', 'B3']);
+      expect(leitungen().map((e) => e['id']), ['V2']);
+    });
+
+    test('eine unbeteiligte Leitung bleibt', () {
+      lade(
+        schaltung(
+          [b('B1', 'schliesser', 100, 100)],
+          [
+            v('V1', [
+              [100, 140],
+              [100, 200],
+            ]),
+            v('V2', [
+              [300, 0],
+              [300, 100],
+            ]),
+          ],
+        ),
+      );
+      ruf('loesche', [
+        ['B1'],
+      ]);
+      expect(leitungen().map((e) => e['id']), ['V2']);
+    });
+
+    test('eine Leitung löschen lässt Enden anderer Leitungen frei', () {
+      lade(
+        schaltung([], [
+          v('V1', [
+            [0, 0],
+            [0, 100],
+          ]),
+          v('V2', [
+            [0, 50],
+            [50, 50],
+          ]),
+        ]),
+      );
+      gebuchtUndUmkehrbar(
+        () => ruf('loesche', [
+          ['V1'],
+        ]),
+      );
+      expect(leitungen().map((e) => e['id']), ['V2']);
+    });
+
+    test(
+      'mehrere Bauteile und Leitungen in einem Schritt, Nichts bucht nichts',
+      () {
+        lade(zweig());
+        expect(
+          erg('loesche', [
+            ['B7'],
+          ]),
+          {'ok': false},
+        );
+        expect(ruf('kannRueckgaengig'), isFalse);
+        expect(
+          erg('loesche', [
+            ['B1', 'B2', 'V1'],
+          ])['ok'],
+          isTrue,
+        );
+        expect(bauteile(), isEmpty);
+        expect(leitungen(), isEmpty);
+        expect(ruf('rueckgaengig'), isTrue);
+        expect(ruf('kannRueckgaengig'), isFalse);
+      },
+    );
+  });
+
+  group('zieheLeitung', () {
+    setUp(() {
+      lade(
+        schaltung([
+          b('B1', 'schliesser', 100, 100),
+          b('B2', 'spule', 200, 200),
+          b('B3', 'schiene', 0, 40, {'leiter': 'L1', 'laenge': 400}),
+        ]),
+      );
+    });
+
+    test('von Anschluss zu Anschluss, rechtwinklig verlegt', () {
+      gebuchtUndUmkehrbar(
+        () => expect(
+          erg('zieheLeitung', [
+            {'bauteil': 'B1', 'key': 'u'},
+            {'bauteil': 'B2', 'key': 'o'},
+          ]),
+          {'ok': true, 'id': 'V1'},
+        ),
+      );
+      expect(punkte('V1'), [
+        [100, 140],
+        [100, 200],
+        [200, 200],
+      ]);
+      final n = (netze(plan())['anschluss'] as Map);
+      expect(n['B1.u'], n['B2.o']);
+      expect(n['B1.o'], isNot(n['B1.u']));
+    });
+
+    test('auf eine Schiene wird das Ende projiziert und verbindet', () {
+      ruf('zieheLeitung', [
+        {'bauteil': 'B1', 'key': 'o'},
+        {
+          'schiene': 'B3',
+          'punkt': [102, 50],
+        },
+      ]);
+      expect(punkte('V1'), [
+        [100, 100],
+        [100, 40],
+      ]);
+      final n = netze(plan());
+      expect((n['anschluss'] as Map)['B1.o'], (n['schiene'] as Map)['B3']);
+    });
+
+    test('auf eine Leitung endet sie auf deren Linie und ist verbunden', () {
+      ruf('zieheLeitung', [
+        {'bauteil': 'B1', 'key': 'u'},
+        {'bauteil': 'B2', 'key': 'o'},
+      ]);
+      final r = erg('zieheLeitung', [
+        {'bauteil': 'B2', 'key': 'u'},
+        {
+          'leitung': 'V1',
+          'punkt': [150, 190],
+        },
+      ]);
+      expect(r['id'], 'V2');
+      expect((punkte('V2') as List).last, [150, 200]);
+      final n = netze(plan());
+      expect((n['anschluss'] as Map)['B2.u'], (n['leitung'] as Map)['V1']);
+    });
+
+    test('Ergebnisse von anschlussBei und leitungBei sind gültige Enden', () {
+      final a = ruf('anschlussBei', [102, 141, 8]);
+      final z = ruf('anschlussBei', [198, 202, 8]);
+      expect(erg('zieheLeitung', [a, z])['ok'], isTrue);
+      final auf = ruf('leitungBei', [150, 201, 6]);
+      expect(auf, isNotNull);
+      expect(
+        erg('zieheLeitung', [
+          {'bauteil': 'B1', 'key': 'o'},
+          auf,
+        ])['ok'],
+        isTrue,
+      );
+    });
+
+    test('freies Ende auf dem Raster', () {
+      ruf('zieheLeitung', [
+        {'bauteil': 'B1', 'key': 'o'},
+        {
+          'punkt': [153, 100],
+        },
+      ]);
+      expect(punkte('V1'), [
+        [100, 100],
+        [150, 100],
+      ]);
+    });
+
+    test(
+      'unbekannte Enden werden mit Satz abgelehnt, gleiche Enden sind nichts',
+      () {
+        expect(
+          erg('zieheLeitung', [
+            {'bauteil': 'B9', 'key': 'o'},
+            {'bauteil': 'B2', 'key': 'o'},
+          ])['fehler'],
+          contains('B9'),
+        );
+        expect(
+          erg('zieheLeitung', [
+            {'bauteil': 'B1', 'key': 'zz'},
+            {'bauteil': 'B2', 'key': 'o'},
+          ])['fehler'],
+          contains('zz'),
+        );
+        expect(
+          erg('zieheLeitung', [
+            {'bauteil': 'B1', 'key': 'o'},
+            {'bauteil': 'B1', 'key': 'o'},
+          ]),
+          {'ok': false},
+        );
+        expect(leitungen(), isEmpty);
+        expect(ruf('kannRueckgaengig'), isFalse);
+      },
+    );
+  });
+
+  group('verschiebeAbschnitt', () {
+    Map<String, Object?> zWeg() => schaltung([], [
+      v('V1', [
+        [0, 0],
+        [0, 40],
+        [100, 40],
+        [100, 80],
+      ]),
+      v('V2', [
+        [50, 0],
+        [50, 40],
+      ]),
+    ]);
+
+    test('der innere Abschnitt rückt quer, Enden anderer Leitungen folgen', () {
+      lade(zWeg());
+      gebuchtUndUmkehrbar(
+        () => expect(
+          erg('verschiebeAbschnitt', [
+            'V1',
+            1,
+            [30, 60],
+          ])['ok'],
+          isTrue,
+        ),
+      );
+      expect(punkte('V1'), [
+        [0, 0],
+        [0, 60],
+        [100, 60],
+        [100, 80],
+      ]);
+      expect(punkte('V2'), [
+        [50, 0],
+        [50, 60],
+      ]);
+    });
+
+    test('Endabschnitte, falsche Kennung oder gleiche Lage ändern nichts', () {
+      lade(zWeg());
+      expect(
+        erg('verschiebeAbschnitt', [
+          'V1',
+          0,
+          [30, 60],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('verschiebeAbschnitt', [
+          'V9',
+          1,
+          [30, 60],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('verschiebeAbschnitt', [
+          'V1',
+          1,
+          [30, 40],
+        ]),
+        {'ok': false},
+      );
+      expect(ruf('kannRueckgaengig'), isFalse);
+    });
+  });
+
+  group('Abfragen', () {
+    setUp(() {
+      lade(
+        schaltung(
+          [
+            b('B1', 'schliesser', 100, 100),
+            b('B2', 'spule', 100, 200),
+            b('B3', 'schiene', 0, 40, {'leiter': 'L1', 'laenge': 400}),
+          ],
+          [
+            v('V1', [
+              [100, 140],
+              [100, 200],
+            ]),
+          ],
+        ),
+      );
+    });
+
+    test('anschlussBei: nächster Anschluss innerhalb der Toleranz', () {
+      expect(ruf('anschlussBei', [103, 98, 6]), {
+        'bauteil': 'B1',
+        'key': 'o',
+        'punkt': [100, 100],
+      });
+      expect(ruf('anschlussBei', [100, 138, 6]), {
+        'bauteil': 'B1',
+        'key': 'u',
+        'punkt': [100, 140],
+      });
+      expect(ruf('anschlussBei', [115, 100, 6]), isNull);
+      expect(ruf('anschlussBei', [100, 100]), isNotNull);
+    });
+
+    test('leitungBei: Leitung, Punkt auf der Leitung und Abschnitt', () {
+      expect(ruf('leitungBei', [103, 170, 5]), {
+        'leitung': 'V1',
+        'punkt': [100, 170],
+        'abschnitt': 0,
+      });
+      expect(ruf('leitungBei', [120, 170, 5]), isNull);
+    });
+
+    test('bauteilBei: Körper, Schiene, Toleranz', () {
+      expect(ruf('bauteilBei', [104, 120, 0]), 'B1');
+      expect(ruf('bauteilBei', [108, 220, 0]), 'B2');
+      expect(ruf('bauteilBei', [200, 43, 4]), 'B3');
+      expect(ruf('bauteilBei', [200, 80, 4]), isNull);
+      expect(ruf('bauteilBei', [125, 120, 4]), isNull);
+      expect(ruf('bauteilBei', [112, 120, 4]), 'B1');
+    });
+
+    test('imRahmen: berührende Bauteile und ganz enthaltene Leitungen', () {
+      expect(ruf('imRahmen', [80, 90, 120, 160]), {
+        'bauteile': ['B1'],
+        'leitungen': [],
+      });
+      expect(ruf('imRahmen', [90, 130, 120, 250]), {
+        'bauteile': ['B1', 'B2'],
+        'leitungen': ['V1'],
+      });
+      expect(ruf('imRahmen', [-20, 0, 500, 60]), {
+        'bauteile': ['B3'],
+        'leitungen': [],
+      });
+      // Rahmen mit vertauschten Ecken.
+      expect(ruf('imRahmen', [120, 160, 80, 90]), {
+        'bauteile': ['B1'],
+        'leitungen': [],
+      });
+    });
+
+    test('ausdehnung umfasst alles; leerer Plan hat keine', () {
+      expect(ruf('ausdehnung'), {'x1': 0, 'y1': 40, 'x2': 400, 'y2': 240});
+      js.rufe('T.neu');
+      expect(ruf('ausdehnung'), isNull);
+    });
+
+    test('der Körper ist eine austauschbare Funktion', () {
+      js.ausfuehren('''
+T.neu({ koerper: function (b) {
+  return b.typ === 'spule' ? { x1: b.x - 50, y1: b.y, x2: b.x + 50, y2: b.y + 40 } : null;
+} });
+''');
+      lade(
+        schaltung([
+          b('B1', 'spule', 100, 200),
+          b('B2', 'schliesser', 100, 100),
+        ]),
+      );
+      expect(ruf('bauteilBei', [145, 220, 0]), 'B1');
+      expect(ruf('bauteilBei', [145, 120, 0]), isNull);
+      // null aus der Funktion: Standardkörper.
+      expect(ruf('bauteilBei', [100, 120, 0]), 'B2');
+      expect(ruf('ausdehnung'), {'x1': 50, 'y1': 100, 'x2': 150, 'y2': 240});
+    });
+  });
+
+  group('Format', () {
+    test(
+      'Vorgabewerte fehlen in der Ausgabe, feste Reihenfolge der Felder',
+      () {
+        lade(
+          schaltung([
+            {
+              'lage': {
+                'u': [0, 0],
+                'text': [4, 5],
+                'bmk': [-30, 0],
+              },
+              'anschluesse': {'u': '2', 'o': '1', 'zz': 'x'},
+              'zeit': 3,
+              'text': 'Beschreibung',
+              'bmk': 'F1',
+              'dreh': 90,
+              'y': 20,
+              'x': 10,
+              'typ': 'spule_anzug',
+              'id': 'B1',
+              'unbekannt': {'a': 1},
+            },
+            {
+              'id': 'B2',
+              'typ': 'schliesser',
+              'x': 0,
+              'y': 0,
+              'dreh': 0,
+              'bmk': '',
+              'text': '',
+              'anschluesse': {'o': ''},
+              'lage': {},
+            },
+          ]),
+        );
+        final s = plan();
+        expect(
+          jsonEncode((s['bauteile'] as List)[0]),
+          '{"id":"B1","typ":"spule_anzug","x":10,"y":20,"dreh":90,"bmk":"F1","text":"Beschreibung","zeit":3,'
+          '"anschluesse":{"o":"1","u":"2","zz":"x"},"lage":{"bmk":[-30,0],"text":[4,5]},"unbekannt":{"a":1}}',
+        );
+        expect((s['bauteile'] as List)[1], {
+          'id': 'B2',
+          'typ': 'schliesser',
+          'x': 0,
+          'y': 0,
+        });
+        expect(s.containsKey('strompfade'), isFalse);
+      },
+    );
+
+    test(
+      'unbekannte Felder von Bauteilen, Leitungen und Strompfaden bleiben',
+      () {
+        final eingabe = schaltung(
+          [
+            b('B1', 'schliesser', 100, 100, {
+              'fest': true,
+              'zusatz': {
+                'liste': [1, 2],
+              },
+            }),
+          ],
+          [
+            {
+              'id': 'V1',
+              'punkte': [
+                [100, 140],
+                [100, 200],
+              ],
+              'name': 'Steuerleitung',
+            },
+          ],
+          [
+            {'x': 100, 'nr': '1', 'markiert': true},
+          ],
+        );
+        lade(eingabe);
+        expect(plan(), eingabe);
+        expect(text(plan()), text(eingabe));
+      },
+    );
+
+    test('lade und schaltung sind deterministisch', () {
+      final eingabe = zweig();
+      lade(eingabe);
+      final a = text(plan());
+      js.rufe('T.neu');
+      lade(eingabe);
+      expect(text(plan()), a);
+      expect(text(plan()), text(plan()));
+    });
+
+    test(
+      'schaltung liefert Kopien: Änderungen daran ändern das Modell nicht',
+      () {
+        js.ausfuehren('''
+T.neu();
+T.m.lade({ bauteile: [{ id: 'B1', typ: 'spule', x: 0, y: 0 }], leitungen: [] });
+T.m.schaltung().bauteile[0].x = 500;
+T.m.schaltung().bauteile.push({});
+''');
+        expect(bauteil('B1')['x'], 0);
+        expect(bauteile(), hasLength(1));
+      },
+    );
+
+    test('ladeFehler nennt die Fehler von PlanSim.lies, lade lehnt ab und ändert nichts', () {
+      lade(zweig());
+      final vorher = text(plan());
+      final kaputt = schaltung([
+        b('B1', 'gibtsnicht', 5, 5),
+        b('B1', 'spule', 0, 0),
+      ]);
+      final fehler = ruf('ladeFehler', [kaputt]);
+      expect(fehler, isA<String>());
+      expect(fehler, contains('gibtsnicht'));
+      expect(ruf('ladeFehler', [zweig()]), isNull);
+      expect(ruf('lade', [kaputt]), isFalse);
+      expect(text(plan()), vorher);
+      expect(ruf('ladeFehler', ['kein Objekt']), isA<String>());
+    });
+
+    test('lade ist rückgängig zu machen', () {
+      lade(zweig());
+      final vorher = text(plan());
+      expect(
+        ruf('lade', [
+          schaltung([b('B1', 'spule', 0, 0)]),
+        ]),
+        isTrue,
+      );
+      expect(ruf('rueckgaengig'), isTrue);
+      expect(text(plan()), vorher);
+    });
+
+    test('Strompfade bleiben erhalten', () {
+      final s = schaltung(
+        [b('B1', 'spule', 100, 100)],
+        [],
+        [
+          {'x': 100, 'nr': '1'},
+          {'x': 200, 'nr': '2'},
+        ],
+      );
+      lade(s);
+      expect(plan()['strompfade'], s['strompfade']);
+    });
+
+    final beispiele =
+        Directory(p.join('test', 'stromlaufplan', 'beispiele'))
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where(
+              (f) =>
+                  f.path.endsWith('.json') &&
+                  p.basename(p.dirname(f.path)) == 'loesungen',
+            )
+            .toList()
+          ..sort((a, c) => a.path.compareTo(c.path));
+
+    test('es gibt Beispielpläne', () => expect(beispiele, isNotEmpty));
+
+    for (final datei in beispiele) {
+      final name = p.relative(
+        datei.path,
+        from: p.join('test', 'stromlaufplan', 'beispiele'),
+      );
+      test('Hin und zurück: $name', () {
+        final original = (jsonDecode(datei.readAsStringSync()) as Map)
+            .cast<String, Object?>();
+        js.rufe('T.neu');
+        expect(
+          ruf('ladeFehler', [original]),
+          isNull,
+          reason: 'Beispiel ist gültig',
+        );
+        expect(ruf('lade', [original]), isTrue);
+        final aus = plan();
+        expect(fehlerVon(aus), isEmpty);
+        expect(netze(aus), netze(original));
+        expect(
+          aus['bauteile'],
+          hasLength((original['bauteile'] as List).length),
+        );
+        expect(
+          aus['leitungen'],
+          hasLength((original['leitungen'] as List).length),
+        );
+        // Ein zweiter Durchgang ändert nichts mehr.
+        js.rufe('T.neu');
+        expect(ruf('lade', [aus]), isTrue);
+        expect(text(plan()), text(aus));
+        // Alles, was nicht Vorgabewert ist, steht noch darin.
+        expect(
+          text(aus).length,
+          lessThanOrEqualTo(jsonEncode(original).length),
+        );
+      });
+    }
+  });
+
+  group('strukturSchluessel', () {
+    String schluessel() => ruf('strukturSchluessel') as String;
+
+    test('ändert sich bei Aufbau, Kennzeichen, Anschlüssen und Zeit', () {
+      lade(zweig());
+      final a = schluessel();
+      ruf('beschrifte', [
+        'B1',
+        {'bmk': 'K2'},
+      ]);
+      final k = schluessel();
+      expect(k, isNot(a));
+      ruf('rueckgaengig');
+      expect(schluessel(), a);
+      ruf('beschrifte', [
+        'B1',
+        {
+          'anschluesse': {'o': '13'},
+        },
+      ]);
+      expect(schluessel(), isNot(a));
+      ruf('rueckgaengig');
+      ruf('legeAn', ['spule_anzug', 300, 300]);
+      final mitRelais = schluessel();
+      expect(mitRelais, isNot(a));
+      ruf('beschrifte', [
+        'B3',
+        {'zeit': 5},
+      ]);
+      expect(schluessel(), isNot(mitRelais));
+      ruf('rueckgaengig');
+      ruf('rueckgaengig');
+      expect(schluessel(), a);
+    });
+
+    test('ändert sich, wenn Anschlüsse verbunden oder getrennt werden', () {
+      lade(zweig());
+      final a = schluessel();
+      ruf('zieheLeitung', [
+        {'bauteil': 'B1', 'key': 'o'},
+        {'bauteil': 'B2', 'key': 'u'},
+      ]);
+      expect(schluessel(), isNot(a));
+      ruf('rueckgaengig');
+      expect(schluessel(), a);
+      ruf('loesche', [
+        ['V1'],
+      ]);
+      expect(schluessel(), isNot(a));
+      ruf('rueckgaengig');
+      expect(schluessel(), a);
+    });
+
+    test(
+      'Lage, Drehung, Verlauf der Leitung, Texte und Versatz ändern ihn nicht',
+      () {
+        lade(zweig());
+        final a = schluessel();
+        ruf('verschiebe', [
+          ['B1', 'B2'],
+          50,
+          20,
+        ]);
+        expect(schluessel(), a);
+        ruf('verschiebe', [
+          ['B2'],
+          80,
+          0,
+        ]);
+        expect(schluessel(), a);
+        ruf('drehe', [
+          ['B1'],
+        ]);
+        expect(schluessel(), a);
+        ruf('beschrifte', [
+          'B1',
+          {'text': 'freier Text'},
+        ]);
+        expect(schluessel(), a);
+        ruf('verschiebeMarke', [
+          'B1',
+          'bmk',
+          [10, 10],
+        ]);
+        expect(schluessel(), a);
+        ruf('legeAn', [
+          'text',
+          500,
+          500,
+          {'text': 'Hinweis'},
+        ]);
+        expect(schluessel(), a);
+        ruf('verschiebeAbschnitt', [
+          'V1',
+          1,
+          [0, 0],
+        ]);
+        expect(schluessel(), a);
+      },
+    );
+
+    test(
+      'ist unabhängig von der Reihenfolge der Listen und der Kennungsvergabe',
+      () {
+        final s = zweig();
+        lade(s);
+        final a = schluessel();
+        final umgekehrt = {
+          'bauteile': (s['bauteile'] as List).reversed.toList(),
+          'leitungen': s['leitungen'],
+        };
+        js.rufe('T.neu');
+        lade(umgekehrt);
+        expect(schluessel(), a);
+      },
+    );
+
+    test('die Reihenfolge der Strompfadnummern zählt, ihre Lage nicht', () {
+      Map<String, Object?> mit(int x1, String n1, int x2, String n2) =>
+          schaltung(
+            [b('B1', 'spule', 100, 100)],
+            [],
+            [
+              {'x': x1, 'nr': n1},
+              {'x': x2, 'nr': n2},
+            ],
+          );
+      lade(mit(100, '1', 200, '2'));
+      final a = schluessel();
+      lade(mit(110, '1', 300, '2'));
+      expect(schluessel(), a);
+      lade(mit(100, '2', 200, '1'));
+      expect(schluessel(), isNot(a));
+      lade(mit(200, '2', 100, '1'));
+      expect(schluessel(), a);
+    });
+
+    test('Seiten.veraendert folgt dem Schlüssel', () {
+      js.rufe('T.seitenNeu', [
+        {'eigen': zweig(), 'muster': zweig()},
+      ]);
+      Object? sei(String pfad, [List<Object?> a = const []]) =>
+          js.rufe('T.ruf', ['sei.$pfad', a]);
+      expect(js.rufe('T.veraendert', ['eigen']), isFalse);
+      sei('aktuell.modell.verschiebe', [
+        ['B1'],
+        30,
+        0,
+      ]);
+      expect(js.rufe('T.veraendert', ['eigen']), isFalse);
+      sei('aktuell.modell.beschrifte', [
+        'B1',
+        {'bmk': 'K9'},
+      ]);
+      expect(js.rufe('T.veraendert', ['eigen']), isTrue);
+    });
+  });
+
+  group('Lesemodus', () {
+    test('alle Bearbeitungen tun nichts, Abfragen gehen', () {
+      lade(zweig());
+      final vorher = text(plan());
+      final schluessel = ruf('strukturSchluessel');
+      ruf('sperre');
+      expect(erg('legeAn', ['spule', 0, 0]), {'ok': false});
+      expect(
+        erg('verschiebe', [
+          ['B1'],
+          10,
+          0,
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('legeAb', [
+          ['B1'],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('drehe', [
+          ['B1'],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('loesche', [
+          ['B1'],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('beschrifte', [
+          'B1',
+          {'bmk': 'X'},
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('verschiebeMarke', [
+          'B1',
+          'bmk',
+          [1, 1],
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('zieheLeitung', [
+          {'bauteil': 'B1', 'key': 'o'},
+          {'bauteil': 'B2', 'key': 'o'},
+        ]),
+        {'ok': false},
+      );
+      expect(
+        erg('verschiebeAbschnitt', [
+          'V1',
+          1,
+          [0, 0],
+        ]),
+        {'ok': false},
+      );
+      expect(ruf('lade', [schaltung([])]), isFalse);
+      expect(ruf('rueckgaengig'), isFalse);
+      expect(ruf('wiederholen'), isFalse);
+      expect(text(plan()), vorher);
+      expect(ruf('strukturSchluessel'), schluessel);
+      expect(ruf('anschlussBei', [100, 100, 3]), isNotNull);
+    });
+
+    test('Rückgängig geht im Lesemodus nicht, auch mit Verlauf', () {
+      ruf('legeAn', ['spule', 0, 0]);
+      ruf('sperre');
+      expect(ruf('kannRueckgaengig'), isTrue);
+      expect(ruf('rueckgaengig'), isFalse);
+      expect(bauteile(), hasLength(1));
+    });
+  });
+
+  group('Seiten mit PlanModell', () {
+    Object? sei(String pfad, [List<Object?> a = const []]) =>
+        js.rufe('T.ruf', ['sei.$pfad', a]);
+
+    test('drei Seiten wechseln, behalten ihre Pläne und Verläufe', () {
+      final eigen = schaltung([b('B1', 'spule', 100, 100)]);
+      final muster = zweig();
+      final probe = schaltung([b('B1', 'schliesser', 0, 0)]);
+      expect(
+        js.rufe('T.seitenNeu', [
+          {'eigen': eigen, 'muster': muster},
+        ]),
+        ['eigen', 'muster'],
+      );
+      js.rufe('T.seiteDazu', ['probe', 'Ausprobieren', probe]);
+
+      Map<String, Object?> aktuell() =>
+          (sei('aktuell.modell.schaltung') as Map).cast();
+
+      expect(aktuell(), eigen);
+      sei('aktuell.modell.legeAn', ['spule', 300, 100]);
+      expect(sei('wechsle', ['muster']), isTrue);
+      expect(aktuell(), muster);
+      sei('aktuell.modell.loesche', [
+        ['V1'],
+      ]);
+      expect(sei('wechsle', ['probe']), isTrue);
+      expect(aktuell(), probe);
+      expect(sei('aktuell.modell.kannRueckgaengig'), isFalse);
+
+      expect(sei('wechsle', ['eigen']), isTrue);
+      expect((aktuell()['bauteile'] as List), hasLength(2));
+      expect(sei('aktuell.modell.rueckgaengig'), isTrue);
+      expect(aktuell(), eigen);
+
+      expect(sei('wechsle', ['muster']), isTrue);
+      expect(aktuell()['leitungen'], isEmpty);
+      expect(js.rufe('T.veraendert', ['muster']), isTrue);
+      expect(sei('zuruecksetzen', ['muster']), isTrue);
+      expect(aktuell(), muster);
+      expect(js.rufe('T.veraendert', ['muster']), isFalse);
+      expect(sei('wechsle', ['gibtsnicht']), isFalse);
+    });
+
+    test(
+      'uebernimm kopiert den Plan samt Lage, ein Schritt auf der Zielseite',
+      () {
+        final eigen = schaltung([b('B1', 'spule', 100, 100)]);
+        final muster = zweig();
+        js.rufe('T.seitenNeu', [
+          {'eigen': eigen, 'muster': muster},
+        ]);
+        expect(sei('uebernimm', ['muster', 'eigen']), isTrue);
+        sei('wechsle', ['eigen']);
+        expect(sei('aktuell.modell.schaltung'), muster);
+        expect(sei('aktuell.modell.rueckgaengig'), isTrue);
+        expect(sei('aktuell.modell.schaltung'), eigen);
+      },
+    );
+
+    test('eine ungültige Seite lässt den Editor nicht starten', () {
+      expect(
+        () => js.rufe('T.seitenNeu', [
+          {
+            'eigen': schaltung([b('B1', 'gibtsnicht', 0, 0)]),
+            'muster': zweig(),
+          },
+        ]),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('mit nurLesen sind alle Seiten gesperrt', () {
+      js.ausfuehren('''
+T.sei = new EditorTeile.Seiten({}, true, {
+  name: 'Plan',
+  nurLesen: true,
+  neuesModell: function () { return new PlanModell({}); },
+  anfaenge: { eigen: { bauteile: [], leitungen: [] }, muster: { bauteile: [], leitungen: [] } },
+});
+''');
+      expect(sei('aktuell.modell.legeAn', ['spule', 0, 0]), {'ok': false});
+      sei('wechsle', ['muster']);
+      expect(sei('aktuell.modell.legeAn', ['spule', 0, 0]), {'ok': false});
+    });
+  });
+
+  group('Ergebnisse sind reproduzierbar', () {
+    List<String> ablauf() {
+      js.rufe('T.neu');
+      final zeugen = <String>[];
+      void merke() =>
+          zeugen.add('${text(plan())}|${ruf('strukturSchluessel')}');
+      ruf('legeAn', [
+        'schiene',
+        40,
+        40,
+        {'leiter': 'L1', 'laenge': 300},
+      ]);
+      merke();
+      ruf('legeAn', [
+        'schliesser',
+        100,
+        100,
+        {'bmk': 'S1'},
+      ]);
+      merke();
+      ruf('legeAn', [
+        'spule',
+        100,
+        200,
+        {'bmk': 'Q1'},
+      ]);
+      merke();
+      ruf('zieheLeitung', [
+        {'bauteil': 'B2', 'key': 'o'},
+        {
+          'schiene': 'B1',
+          'punkt': [100, 40],
+        },
+      ]);
+      ruf('zieheLeitung', [
+        {'bauteil': 'B2', 'key': 'u'},
+        {'bauteil': 'B3', 'key': 'o'},
+      ]);
+      merke();
+      ruf('verschiebe', [
+        ['B2', 'B3'],
+        60,
+        10,
+      ]);
+      ruf('drehe', [
+        ['B3'],
+      ]);
+      ruf('legeAn', ['schliesser', 160, 80]);
+      merke();
+      ruf('loesche', [
+        ['B2'],
+      ]);
+      merke();
+      return zeugen;
+    }
+
+    test('dieselbe Folge von Bearbeitungen ergibt dasselbe', () {
+      final a = ablauf();
+      final c = ablauf();
+      expect(c, a);
+      expect(a.toSet().length, greaterThan(3));
+    });
+
+    test('der ganze Ablauf lässt sich Schritt für Schritt zurücknehmen', () {
+      final zeugen = ablauf();
+      final schritte = <String>[];
+      while (ruf('kannRueckgaengig') as bool) {
+        ruf('rueckgaengig');
+        schritte.add(text(plan()));
+      }
+      expect(schritte.last, text(schaltung([])));
+      while (ruf('kannWiederholen') as bool) {
+        ruf('wiederholen');
+      }
+      expect('${text(plan())}|${ruf('strukturSchluessel')}', zeugen.last);
+    });
+
+    test('jeder Plan, den das Modell ausgibt, ist gültig', () {
+      ablauf();
+      expect(fehlerVon(plan()), isEmpty);
+    });
+  });
+}

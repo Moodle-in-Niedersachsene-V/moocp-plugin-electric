@@ -6,16 +6,24 @@ import 'package:elektro/features/logik/data/web_ordner.dart';
 import 'package:path/path.dart' as p;
 
 /// Roher Zugriff auf die reinen Dateien des Stromlaufplan-Editors in QuickJS
-/// (`editor/leitungen.js` und was später dazukommt) samt der Kerndatei, von der
+/// (`editor/leitungen.js`, `editor/modell.js` und was später dazukommt) samt der Kerndateien, von denen
 /// sie abhängen. Aufgerufen wird mit JSON, zurück kommt JSON.
 class PlanEditorZugriff {
   final JsEngine _engine;
 
   PlanEditorZugriff._(this._engine);
 
-  /// Die Dateien unter `web/stromlaufplan/` in Ladereihenfolge; neue Dateien
-  /// des Editors werden hier angehängt.
-  static const _dateien = ['kern/plan-bibliothek.js', 'editor/leitungen.js'];
+  /// Die Dateien unter `web/` in Ladereihenfolge; neue Dateien des Editors
+  /// werden hier angehängt.
+  static const _dateien = [
+    'stromlaufplan/kern/plan-bibliothek.js',
+    'stromlaufplan/kern/plan-sim.js',
+    'gemeinsam/editor/grund.js',
+    'gemeinsam/editor/verlauf.js',
+    'gemeinsam/editor/seiten.js',
+    'stromlaufplan/editor/leitungen.js',
+    'stromlaufplan/editor/modell.js',
+  ];
 
   static Future<PlanEditorZugriff> laden() async {
     final web = await findeWebOrdner();
@@ -23,7 +31,7 @@ class PlanEditorZugriff {
     try {
       for (final datei in _dateien) {
         final ergebnis = engine.auswerten(
-          File(p.join(web.path, 'stromlaufplan', datei)).readAsStringSync(),
+          File(p.join(web.path, datei)).readAsStringSync(),
         );
         if (ergebnis.istFehler) {
           throw StateError(
@@ -39,6 +47,15 @@ class PlanEditorZugriff {
   }
 
   void freigeben() => _engine.freigeben();
+
+  /// Führt [code] aus (Anweisungen; der Zustand bleibt in der Engine) und wirft
+  /// [StateError], wenn er eine Ausnahme wirft.
+  void ausfuehren(String code) {
+    final ergebnis = _engine.auswerten(code);
+    if (ergebnis.istFehler) {
+      throw StateError('ausfuehren: ${ergebnis.text}');
+    }
+  }
 
   /// Ruft die JavaScript-Funktion [funktion] (etwa `PlanLeitungen.verlege`)
   /// mit [argumente] (JSON) auf und gibt ihr Ergebnis als JSON-Wert zurück.

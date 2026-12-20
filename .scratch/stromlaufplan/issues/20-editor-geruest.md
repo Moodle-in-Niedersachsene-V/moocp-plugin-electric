@@ -26,3 +26,5 @@ Der Stromlaufplan-Editor läuft in einer lokalen Entwicklerszene: Bauteile setze
 - Kein automatischer Beweis für den Editor selbst: Checkliste ist die Abnahme.
 
 ## Comments
+
+- Aus dem Bau des Planmodells (Ticket 18), im Editor zu beachten: (1) `EditorTeile.Seiten` nimmt für eine Seite ohne Anfang die Form des Logikeditors (`{ bloecke: [] }`), die das Planmodell ablehnt. (2) Den Körper eines Bauteils für Treffer und Hindernisse liefert das Modell über eine austauschbare Funktion; der Editor übergibt `PlanSymbole.begrenzung`. (3) Schneidet ein Bauteil eine Leitung auf, bleiben Enden anderer Leitungen, die auf dem entfernten Stück saßen, frei im Bauteil stehen; im Editor ansehen, ob das beim Zeichnen vorkommt und stört.

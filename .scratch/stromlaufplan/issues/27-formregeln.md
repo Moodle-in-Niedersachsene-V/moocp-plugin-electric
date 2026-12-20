@@ -26,3 +26,5 @@ Die fünf Formregeln (Kennzeichen, Anschlüsse, Strompfade, Absicherung, Zeitrel
 - Alle neuen JS-Dateien halten Architektur, Abschnitt 7.3 ein.
 
 ## Comments
+
+- Aus dem Bau des Planmodells (Ticket 18): `strukturSchluessel()` des Modells enthält keine Lagen (wie beim Logikeditor und nach Architektur, Abschnitt 8.4). Die Formregel `strompfade` liest aber Lagen: Wer ein Bauteil in einen anderen Zweig schiebt, ändert das Ergebnis dieser Regel, ohne dass sich der Schlüssel ändert. Beim Bau der Formregeln und der Einordnung von Änderungen (`NurForm`) entscheiden, ob das so bleiben darf oder ob die Zweigfolge in den Schlüssel gehört.
