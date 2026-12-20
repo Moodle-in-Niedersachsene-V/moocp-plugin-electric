@@ -1,6 +1,6 @@
 # 17 Symbole und Druck
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 02, 11
 Merkmale: parallel möglich

@@ -20,3 +20,5 @@ Der Entwickler geht den Editor und die Simulation in der Entwicklerszene gemeins
 - Review durch den Entwickler; kein Agent setzt den Status auf erledigt.
 
 ## Comments
+
+- Schaltzeichen (Ticket 17), anzusehen auf `docs/images/quelle/symbole.html`: Die Zeichen sind nach der Konvention „Schaltstück unten angelenkt, Betätigung von links nach rechts“ gezeichnet, aber nicht gegen ein Normblatt abgeglichen. Vom Entwickler zu beurteilen: thermischer und magnetischer Auslöser an Leitungsschutzschalter und Motorschutzschalter (Kästen links an der Wirklinie, Kreuz am festen Kontakt), Motorschutzrelais (je Pol ein Kasten mit Bimetallzeichen), Grenztaster (Rolle an der Wirklinie statt Zeichen am Schaltstück), Näherungsschalter (Raute), Raste (offenes V), Größe und Lage des Verzögerungszeichens (die Doppellinie läuft leicht schräg zum Schaltstück), Maße allgemein.

@@ -1,0 +1,70 @@
+/*
+ * Stile der Schaltzeichen des Stromlaufplans (symbole.js). Alle Klassen beginnen mit „sp-“. Die Farben des Zustands
+ * stehen als Variablen an der Wurzel des Editors, damit sie sich an einer Stelle ändern lassen; wo teile.css eine
+ * passende Farbe hat, wird sie verwendet. Die Papierfassung bringt ihre eigenen Stile mit (PlanSymbole.DRUCK_STIL).
+ */
+
+.le-wurzel, .sp-wurzel {
+  --sp-strich: #1B1B1B;
+  --sp-flaeche: #FFFFFF;
+  --sp-erregt: #FFD7D7;
+  --sp-erregt-strich: var(--le-sig1, #E00000);
+  --sp-leuchtet: #FFE066;
+  --sp-ausgeloest: var(--le-sig1, #E00000);
+  --sp-kurzschluss: var(--le-markiert-stark, #E65100);
+  --sp-betaetigt: var(--le-auswahl, #1976D2);
+  --sp-ausgewaehlt: var(--le-auswahl, #1976D2);
+}
+
+/* --- Linien und Flächen --- */
+.sp-l, .sp-wirk {
+  fill: none;
+  stroke: var(--sp-strich);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }
+.sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }
+.sp-k {
+  fill: var(--sp-flaeche);
+  stroke: var(--sp-strich);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.sp-k.sp-ohnefuell { fill: none; }
+.sp-voll {
+  fill: var(--sp-strich);
+  stroke: var(--sp-strich);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+/* --- Schrift im Symbol --- */
+.sp-text { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); stroke: none; pointer-events: none; user-select: none; }
+.sp-fett { font-weight: 700; }
+.sp-platzhalter { fill: #999; }
+
+/* --- Zustand: erregte Spule, leuchtende Lampe, laufender Motor --- */
+.sp-erregt .sp-spule { fill: var(--sp-erregt); stroke: var(--sp-erregt-strich); }
+.sp-leuchtet .sp-lampe { fill: var(--sp-leuchtet); }
+.sp-laeuft .sp-motor { fill: var(--sp-erregt); }
+.sp-pfeil { stroke: var(--sp-erregt-strich); }
+
+/* --- Zustand: ausgelöst, Kurzschluss, betätigt --- */
+.sp-ausgeloest .sp-sicherung,
+.sp-ausgeloest .sp-ausloeser { stroke: var(--sp-ausgeloest); }
+.sp-ausgeloest .sp-bimetall { stroke: var(--sp-ausgeloest); }
+.sp-kurzschluss .sp-l,
+.sp-kurzschluss .sp-k { stroke: var(--sp-kurzschluss); }
+.sp-betaetigt .sp-wirk { stroke: var(--sp-betaetigt); }
+
+/* --- Auswahl: hervorgehobene Bauteile --- */
+.sp-ausgewaehlt .sp-l,
+.sp-ausgewaehlt .sp-wirk,
+.sp-ausgewaehlt .sp-k { stroke: var(--sp-ausgewaehlt); }
+.sp-ausgewaehlt .sp-voll { fill: var(--sp-ausgewaehlt); stroke: var(--sp-ausgewaehlt); }
+.sp-ausgewaehlt .sp-text { fill: var(--sp-ausgewaehlt); }
+
+/* --- Leiste --- */
+.sp-palette .sp-text { fill: var(--sp-strich); }

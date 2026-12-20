@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Schaltzeichen des Stromlaufplans</title>
+  <link rel="stylesheet" href="../../../web/gemeinsam/editor/teile.css">
+  <link rel="stylesheet" href="../../../web/stromlaufplan/editor/plan.css">
+  <style>
+    body { margin: 16px; font: 13px "Segoe UI", Arial, sans-serif; background: #fff; }
+    h2 { margin: 18px 0 6px; font-size: 15px; }
+    .raster { display: flex; flex-wrap: wrap; gap: 10px; }
+    .zelle { border: 1px solid #ccc; padding: 4px; text-align: center; background: #fff; }
+    .zelle svg { display: block; margin: 0 auto; background: #fff; }
+    .name { font-size: 11px; margin-top: 2px; color: #333; }
+    .reihe { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+    .reihe .zelle { border: none; padding: 2px; }
+  </style>
+</head>
+<body class="sp-wurzel">
+  <h1 style="font-size:18px">Schaltzeichen des Stromlaufplans</h1>
+  <div id="seite"></div>
+  <script src="../../../web/gemeinsam/editor/dom.js"></script>
+  <script src="../../../web/stromlaufplan/kern/plan-bibliothek.js"></script>
+  <script src="../../../web/stromlaufplan/editor/symbole.js"></script>
+  <script src="symbole.js"></script>
+</body>
+</html>
