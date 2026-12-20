@@ -23,8 +23,13 @@
  *       Das Ergebnis wird je Stellung im Zwischenspeicher der Anlage gehalten und darf nicht verändert werden.
  *   einschalten(anlage, start) → { zustand, stabil, schwingend, durchlaeufe }
  *   schritt(anlage, zustand, ereignis) → { zustand, stabil, schwingend, durchlaeufe } oder { fehler }
- *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }]
+ *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }, { art: 'innen', bauteil, ereignis }]
  *   anzeige(anlage, zustand) → was eine Anzeige braucht
+ *   zustandsSchluessel(anlage, zustand) → Text
+ *       Der Zustand als Schlüssel für die Suche der Bewertung (ohne `ks`); die Form steht an der Funktion.
+ *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse })
+ *       Meldet das Verhalten eines Bauteils mit Innenleben an (Architektur 2.5); die Verträge stehen an der Funktion.
+ *       Die Bibliothek erklärt zu einem Typ mit `inneres: '<name>'` die Klemmen (siehe plan-bibliothek.js).
  *       Die Formen stehen an den Funktionen. Der Zustand:
  *         zustand = { bet[], ausg[], an[], ks, inneres{} }
  *           bet   je Hand- oder Sensorbetätigung der Anlage (Reihenfolge von `anlage.bet`) 1 = betätigt
@@ -34,9 +39,29 @@
  *                 (auch einer, den ein Schutzorgan im selben Schritt beendet hat, und der in der Überlappungsprobe
  *                 gefundene) oder ein ungeschützter im Endzustand besteht; sonst 0. Anforderungen lesen „Kurzschluss“
  *                 genau so.
- *           inneres  leer; Platz für das Innenleben von Bauteilen (kommt mit der Naht)
+ *           inneres  je Bauteil mit Innenleben (Schlüssel: seine Kennung) { zustand, aus }: `zustand` ist der undurchsichtige
+ *                 JSON-Wert des Innenlebens, `aus` seine Ausgänge 0/1 in der Reihenfolge der Bibliothek. Ohne solche
+ *                 Bauteile ist es leer.
  *       Alle Spulen werden aus derselben Stellung beurteilt und schalten gemeinsam; eine Reihenfolge in Plan oder
  *       Kennungen gibt es nicht. Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`.
+ *
+ * Bauteile mit Innenleben (Naht nach Architektur 2.5; die Verträge stehen an `registriereInneres`):
+ *   - `uebersetze` ruft `erzeuge` einmal je Bauteil auf; dessen Fehler und ein Name, den niemand angemeldet hat, sind
+ *     Gültigkeitsfehler mit dem Namen des Bauteils. Der Anfangszustand liegt in `anlage.inneres[i].start`.
+ *   - Elektrisch gilt dieselbe Regel wie bei jedem Verbraucher: Das Bauteil ist versorgt, wenn am Knoten seiner
+ *     Leiterklemme genau ein Außenleiter und am Knoten seiner Neutralklemme genau N liegt. Eingang i ist erregt, wenn
+ *     es versorgt ist und am Knoten der Eingangsklemme genau ein Außenleiter liegt. Versorgungs- und Eingangsklemmen
+ *     leiten nie; ein Ausgangskontakt leitet genau dann, wenn sein Ausgang 1 ist.
+ *   - Die Ausgänge gehören zur Stellung, die `auswerten` beurteilt (Feld `aus`, alle Ausgänge aller Bauteile in der
+ *     Reihenfolge der Kennungen hintereinander) und stehen im Schlüssel des Zwischenspeichers. Im Zustand liegen sie
+ *     mit dem inneren Zustand unter `inneres[bauteilId]`.
+ *   - Im Durchlauf von Architektur 3.4 ruft der Kern `schritt` für jedes versorgte Bauteil aus derselben Auswertung wie
+ *     die Beurteilung der Spulen auf; die neuen Ausgänge gelten zusammen mit AN und AB. Ein Ausgang, der auf 1 geht,
+ *     zählt als AN, einer, der auf 0 geht, als AB, auch für die Überlappungsprobe. Ein Durchlauf „schaltet“ auch, wenn
+ *     sich der Schlüssel des inneren Zustands ändert oder das Bauteil `stabil: false` meldet.
+ *   - Ein Bauteil ohne Versorgung hat alle Ausgänge auf 0 und seinen Zustand wieder so, wie `erzeuge` ihn lieferte;
+ *     kehrt die Versorgung zurück, beginnt es dort.
+ *   - `einschalten` startet jedes Bauteil mit dem Zustand aus `erzeuge` und Ausgängen 0.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik(require('./plan-bibliothek.js'));
@@ -480,6 +505,131 @@
   }
 
   // ------------------------------------------------------------------
+  // Bauteile mit Innenleben
+  // ------------------------------------------------------------------
+  const INNERES = new Map();
+
+  /** Innere Zustände sind JSON-Werte; eine Kopie hält sie von dem Wert fern, den die Komponente später ändert. */
+  function kopiereJson(wert) {
+    return wert === undefined ? undefined : JSON.parse(JSON.stringify(wert));
+  }
+
+  function nullen(n) {
+    const liste = [];
+    for (let i = 0; i < n; i++) liste.push(0);
+    return liste;
+  }
+
+  /**
+   * Meldet das Verhalten eines Bauteils mit Innenleben an (Architektur 2.5). Die Bibliothek nennt es mit dem Feld
+   * `inneres` einer Zeile. Alle vier Funktionen sind rein und sehen nie etwas anderes als ihre Argumente: keine Uhr,
+   * kein Zufall. Zustände sind undurchsichtige JSON-Werte; der Kern gibt der Komponente immer eine Kopie.
+   *
+   *   erzeuge(daten)         daten ist `bauteil.inneres` des Plans (zum Beispiel die Schaltung eines Logikprogramms).
+   *                          → { fehler: [Sätze], zustand }. Einmal je Bauteil beim Übersetzen. Fehler werden
+   *                          Gültigkeitsfehler des Plans; der Kern setzt den Namen des Bauteils davor.
+   *   schritt(zustand, ein)  ein[i] = 0 oder 1: „Eingangsklemme i ist erregt“. → { zustand, aus: [0 oder 1 je
+   *                          Ausgang], stabil }. Der Kern ruft es in jedem Durchlauf, solange das Bauteil versorgt ist,
+   *                          auch wenn sich nichts geändert hat: Dieselben Eingänge im selben Zustand müssen
+   *                          denselben Zustand und dieselben Ausgänge ergeben (was die Komponente sich merken muss,
+   *                          etwa die letzten Eingänge für Flankenerkennung, liegt in ihrem Zustand), sonst kommt der
+   *                          Plan nie zur Ruhe. `stabil: false` heißt: Das Bauteil rechnet noch; der Durchlauf zählt
+   *                          dann als „etwas hat geschaltet“.
+   *   schluessel(zustand)    → Text; zwei Zustände mit gleichem Schlüssel sind für die Suche der Bewertung gleich.
+   *   ereignisse(zustand)    → Liste ausstehender Zeitereignisse, [] wenn es keine gibt. Innere Bauteile besitzen keine
+   *                          Zeitgeber; die Steuerung des Editors plant ihre Ereignisse wie die der Relais.
+   */
+  function registriereInneres(name, verhalten) {
+    if (typeof name !== 'string' || name === '') throw new Error('PlanSim: Der Name eines Innenlebens muss ein Text sein.');
+    ['erzeuge', 'schritt', 'schluessel', 'ereignisse'].forEach((f) => {
+      if (!verhalten || typeof verhalten[f] !== 'function') {
+        throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
+      }
+    });
+    INNERES.set(name, {
+      erzeuge: verhalten.erzeuge,
+      schritt: verhalten.schritt,
+      schluessel: verhalten.schluessel,
+      ereignisse: verhalten.ereignisse,
+    });
+  }
+
+  /** Das Verhalten zu einem Bauteil der Anlage; fehlt es in dieser Umgebung, ist das ein Fehler des Aufrufers. */
+  function verhaltenVon(c) {
+    const v = INNERES.get(c.verhalten);
+    if (!v) throw new Error('PlanSim: Das Innenleben „' + c.verhalten + '“ ist in dieser Umgebung nicht angemeldet.');
+    return v;
+  }
+
+  function pruefeSchrittErgebnis(c, r) {
+    const gut = istObjekt(r) && r.zustand !== undefined && Array.isArray(r.aus) && r.aus.length === c.ausgaenge.length;
+    if (!gut) {
+      throw new Error(
+        'PlanSim: Das Innenleben von ' + c.bezeichnung + ' muss { zustand, aus } mit ' + c.ausgaenge.length +
+          ' Ausgängen liefern.'
+      );
+    }
+  }
+
+  /**
+   * Die Bauteile mit Innenleben der Anlage, nach Kennung sortiert. Ein unbekannter Name und jeder Fehler von `erzeuge`
+   * ist ein Gültigkeitsfehler.
+   */
+  function uebersetzeInneres(g, anlage, fehler) {
+    let erster = 0;
+    g.bauteile
+      .filter((b) => !keinKennungsText(b.id) && PlanBibliothek.eintrag(b.typ) && PlanBibliothek.eintrag(b.typ).inneres !== null)
+      .sort(nachId)
+      .forEach((b) => {
+        const e = PlanBibliothek.eintrag(b.typ);
+        const name = bauteilName(b, 0);
+        const v = INNERES.get(e.inneres);
+        if (!v) {
+          fehler.push(name + ': Das Innenleben „' + e.inneres + '“ ist nicht bekannt.');
+          return;
+        }
+        let r;
+        try {
+          r = v.erzeuge(kopiereJson(b.inneres));
+        } catch (x) {
+          fehler.push(name + ': ' + (x && x.message ? x.message : String(x)));
+          return;
+        }
+        if (!istObjekt(r) || r.zustand === undefined) {
+          fehler.push(name + ': Das Innenleben liefert keinen Anfangszustand.');
+          return;
+        }
+        const meldungen = Array.isArray(r.fehler) ? r.fehler : [];
+        meldungen.forEach((m) => fehler.push(name + ': ' + m));
+        if (meldungen.length > 0) return;
+        const bt = anlage.bauteile.find((x) => x.id === b.id);
+        const netz = (key) => (bt && bt.netze[key] !== undefined ? bt.netze[key] : -1);
+        anlage.inneres.push({
+          id: b.id,
+          verhalten: e.inneres,
+          bezeichnung: kennzeichenVon(b.bmk) !== '' ? kennzeichenVon(b.bmk) : b.id,
+          start: r.zustand,
+          erster: erster,
+          leiter: netz(e.versorgung.leiter),
+          neutral: netz(e.versorgung.neutral),
+          eingaenge: e.eingaenge.map(netz),
+          ausgaenge: e.ausgaenge.map((p) => [netz(p[0]), netz(p[1])]),
+        });
+        erster += e.ausgaenge.length;
+      });
+  }
+
+  /** Die Ausgänge aller Bauteile mit Innenleben hintereinander, 0/1, wie sie der Zustand z hält. */
+  function ausgaengeFlach(anlage, z) {
+    const aus = [];
+    anlage.inneres.forEach((c) => {
+      const e = z.inneres && z.inneres[c.id];
+      for (let k = 0; k < c.ausgaenge.length; k++) aus.push(e && e.aus && e.aus[k] ? 1 : 0);
+    });
+    return aus;
+  }
+
+  // ------------------------------------------------------------------
   // Übersetzung in eine Anlage
   // ------------------------------------------------------------------
   const HAND_UND_SENSOR = ['taster', 'schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'];
@@ -674,6 +824,10 @@
    *                 (Schütz, Zeitrelais), jeweils nur die wirkenden. Der Zustand hält je Liste einen Wert pro Platz.
    *   anschluesse   Tabelle Anschluss -> Netz: { bauteil, anschluss, netz, bmk, text }, nach Bauteil und Anschluss
    *   netzAnschluesse  Netz -> Liste derselben Einträge (Querverweis, Architektur 2.5)
+   *   inneres       je Bauteil mit Innenleben, nach Kennung sortiert: { id, verhalten (Name bei registriereInneres),
+   *                 bezeichnung (Kennzeichen oder Kennung, für Meldungen), start (Zustand aus erzeuge), erster (Platz
+   *                 des ersten Ausgangs in `aus` der Stellung), leiter, neutral (Netze der Versorgungsklemmen),
+   *                 eingaenge [Netz je Eingang], ausgaenge [je Ausgang ein Paar Netz, Netz] }; ein fehlendes Netz ist -1
    * }
    */
   function uebersetze(aufgabe, schaltung, fremde) {
@@ -697,6 +851,7 @@
       an: [],
       anschluesse: [],
       netzAnschluesse: [],
+      inneres: [],
     };
     for (let n = 0; n < netz.anzahl; n++) anlage.netzAnschluesse.push([]);
 
@@ -746,6 +901,7 @@
         if (typeof b.zeit === 'number') eintrag.zeit = b.zeit;
         anlage.bauteile.push(eintrag);
       });
+    uebersetzeInneres(g, anlage, fehler);
     return anlage;
   }
 
@@ -894,8 +1050,9 @@
    * Wertet eine Stellung aus (Architektur 3.3): rein; die Rechnung steht in `rechne`, `auswerten` merkt sich das
    * Ergebnis je Stellung (siehe dort). Das Ergebnis darf der Aufrufer nicht verändern.
    *
-   * stellung = { bet, ausg, an }   je ein Feld aus 0 und 1, so lang wie die Liste gleichen Namens in der Anlage:
-   *                 bet: Hand- und Sensorbetätigung betätigt, ausg: Schutzorgan ausgelöst, an: Spule angezogen.
+   * stellung = { bet, ausg, an, aus }   je ein Feld aus 0 und 1, so lang wie die Liste gleichen Namens in der Anlage:
+   *                 bet: Hand- und Sensorbetätigung betätigt, ausg: Schutzorgan ausgelöst, an: Spule angezogen,
+   *                 aus: Ausgang eines Bauteils mit Innenleben 1 (alle Ausgänge hintereinander, siehe Dateikopf).
    *                 Ein fehlendes Feld oder Element gilt als 0 (Ruhelage).
    *
    * Ein Kontakt folgt dem „betätigt“ seines Betriebsmittels: Schließer geschlossen bei 1, Öffner bei 0. Ein Kontakt
@@ -905,6 +1062,7 @@
    * Betriebsmittel und löst aus wie jedes andere.
    *
    * Ergebnis = {
+   *   innere        je Eintrag von `inneres` der Anlage { versorgt (0/1), ein [0/1 je Eingang] }
    *   erregt        je Eintrag von `an` der Anlage 0/1: Die Spule liegt zwischen einem Außenleiter und N
    *   leuchtet      je Betriebsmittel der Anlage 0/1 (0 bei allem, was keine Leuchte ist)
    *   motor         je Betriebsmittel der Anlage null oder { laeuft: true/false, richtung: 'rechts' | 'links' | null,
@@ -949,6 +1107,12 @@
         motoren.push(b);
       }
     });
+    anlage.inneres.forEach((c) => {
+      c.ausgaenge.forEach((p, k) => {
+        if (p[0] < 0 || p[1] < 0 || p[0] === p[1]) return;
+        if (st.aus && st.aus[c.erster + k]) kanten.push({ a: p[0], b: p[1], schutz: null });
+      });
+    });
 
     const knoten = bildeKnoten(anzahl, leiter, kanten, null, null);
     const potentiale = [];
@@ -971,7 +1135,17 @@
     });
     const loestAus = Array.from(ausloesend).sort((x, y) => x - y);
 
+    const innere = anlage.inneres.map((c) => {
+      const versorgt = c.leiter >= 0 && c.neutral >= 0 && einePhase(knoten.potentiale(c.leiter)) !== null &&
+        nurN(knoten.potentiale(c.neutral));
+      return {
+        versorgt: versorgt ? 1 : 0,
+        ein: c.eingaenge.map((n) => (versorgt && n >= 0 && einePhase(knoten.potentiale(n)) !== null ? 1 : 0)),
+      };
+    });
+
     const ergebnis = {
+      innere: innere,
       erregt: anlage.an.map(() => 0),
       leuchtet: anlage.betriebsmittel.map(() => 0),
       motor: anlage.betriebsmittel.map(() => null),
@@ -1090,7 +1264,11 @@
       const feld = st[name] || [];
       return anlage[name].map((x, i) => (feld[i] ? '1' : '0')).join('');
     };
-    return teil('bet') + '|' + teil('ausg') + '|' + teil('an');
+    const aus = st.aus || [];
+    const nAus = anlage.inneres.reduce((summe, c) => summe + c.ausgaenge.length, 0);
+    let ausText = '';
+    for (let i = 0; i < nAus; i++) ausText += aus[i] ? '1' : '0';
+    return teil('bet') + '|' + teil('ausg') + '|' + teil('an') + '|' + ausText;
   }
 
   function auswerten(anlage, stellung) {
@@ -1108,12 +1286,24 @@
     return bm.kennzeichen !== '' ? bm.kennzeichen : bm.anonymId;
   }
 
-  function stellungVon(z) {
-    return { bet: z.bet, ausg: z.ausg, an: z.an };
+  /** Der Name des spulengetriebenen Betriebsmittels mit dem Platz k in `an`. */
+  function spulenName(anlage, k) {
+    const bmIndex = anlage.an[k];
+    return nameVon(anlage.betriebsmittel[bmIndex]);
   }
 
+  function stellungVon(anlage, z) {
+    return { bet: z.bet, ausg: z.ausg, an: z.an, aus: ausgaengeFlach(anlage, z) };
+  }
+
+  /** Eine Kopie, tief genug, dass kein Schritt den übergebenen Zustand berührt (innere Zustände sind JSON). */
   function kopiere(z) {
-    return { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: Object.assign({}, z.inneres) };
+    const inneres = {};
+    Object.keys(z.inneres).forEach((id) => {
+      const e = z.inneres[id];
+      inneres[id] = { zustand: kopiereJson(e.zustand), aus: e.aus.slice() };
+    });
+    return { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: inneres };
   }
 
   function sortiert(namen) {
@@ -1121,8 +1311,39 @@
   }
 
   /**
-   * Welche spulengetriebenen Betriebsmittel (Indizes in `an`) in diesem Durchlauf anziehen und abfallen. Alle werden
-   * aus derselben Stellung beurteilt, die Reihenfolge der Liste spielt keine Rolle.
+   * Was die Bauteile mit Innenleben in diesem Durchlauf täten: je Bauteil der neue Zustand, die neuen Ausgänge und ob
+   * sich etwas geändert hat (ein Ausgang, der Schlüssel des Zustands oder `stabil: false`). Ohne Versorgung gilt der
+   * Zustand von `erzeuge` mit allen Ausgängen 0.
+   */
+  function innereSoll(anlage, z, a) {
+    return anlage.inneres.map((c, i) => {
+      const v = verhaltenVon(c);
+      const alt = z.inneres[c.id];
+      const info = a.innere[i];
+      let zustand;
+      let aus;
+      let unruhig = false;
+      if (info.versorgt === 1) {
+        const r = v.schritt(kopiereJson(alt.zustand), info.ein.slice());
+        pruefeSchrittErgebnis(c, r);
+        zustand = r.zustand;
+        aus = r.aus.map((x) => (x ? 1 : 0));
+        unruhig = r.stabil === false;
+      } else {
+        zustand = kopiereJson(c.start);
+        aus = nullen(c.ausgaenge.length);
+      }
+      const geaendert = unruhig || aus.some((x, k) => x !== (alt.aus[k] ? 1 : 0)) ||
+        v.schluessel(zustand) !== v.schluessel(alt.zustand);
+      return { zustand: zustand, aus: aus, geaendert: geaendert };
+    });
+  }
+
+  /**
+   * Welche spulengetriebenen Betriebsmittel (Indizes in `an`) in diesem Durchlauf anziehen und abfallen, und was die
+   * Bauteile mit Innenleben tun (`innere`; `ausAn` und `ausAb` sind die Plätze der Ausgänge in `aus`, die auf 1 und auf
+   * 0 gehen und wie anziehen und abfallen zählen). Alle werden aus derselben Stellung beurteilt, die Reihenfolge der
+   * Liste spielt keine Rolle. `ruhig`: Nichts davon ändert etwas.
    */
   function sollAenderungen(anlage, z, a) {
     const anziehen = [];
@@ -1138,14 +1359,26 @@
       if (soll === 1 && ist === 0) anziehen.push(k);
       if (soll === 0 && ist === 1) abfallen.push(k);
     });
-    return { anziehen: anziehen, abfallen: abfallen };
+    const innere = innereSoll(anlage, z, a);
+    const ausAn = [];
+    const ausAb = [];
+    anlage.inneres.forEach((c, i) => {
+      innere[i].aus.forEach((soll, k) => {
+        const ist = z.inneres[c.id].aus[k] ? 1 : 0;
+        if (soll === 1 && ist === 0) ausAn.push(c.erster + k);
+        if (soll === 0 && ist === 1) ausAb.push(c.erster + k);
+      });
+    });
+    const ruhig = anziehen.length === 0 && abfallen.length === 0 && !innere.some((x) => x.geaendert);
+    return { anziehen: anziehen, abfallen: abfallen, ausAn: ausAn, ausAb: ausAb, innere: innere, ruhig: ruhig };
   }
 
   /** Setzt die auslösenden Schutzorgane auf ausgelöst und meldet ihre Betriebsmittel in `geaendert`. */
   function loeseAus(anlage, z, loestAus, geaendert) {
     loestAus.forEach((platz) => {
       z.ausg[platz] = 1;
-      geaendert.push(anlage.ausg[platz]);
+      const bmIndex = anlage.ausg[platz];
+      geaendert.push(nameVon(anlage.betriebsmittel[bmIndex]));
     });
     z.ks = 1;
   }
@@ -1159,16 +1392,17 @@
    *
    * Ergebnis { stabil, schwingend, durchlaeufe }: `durchlaeufe` zählt die Durchläufe, in denen etwas geschaltet hat.
    * Bei Flattern (mehr als 2·Betriebsmittel + 4 Durchläufe) enthält `schwingend` die Namen der Betriebsmittel, die in
-   * den letzten zwei Durchläufen geschaltet haben.
+   * den letzten zwei Durchläufen geschaltet haben, und die Bezeichnungen der Bauteile mit Innenleben, die sich geändert
+   * haben.
    */
   function einschwingen(anlage, z) {
-    const grenze = 2 * anlage.betriebsmittel.length + 4;
+    const grenze = 2 * (anlage.betriebsmittel.length + anlage.inneres.length) + 4;
     const verlauf = [];
     z.ks = 0;
     for (;;) {
-      const a = auswerten(anlage, stellungVon(z));
+      const a = auswerten(anlage, stellungVon(anlage, z));
       const w = sollAenderungen(anlage, z, a);
-      if (a.loestAus.length === 0 && w.anziehen.length === 0 && w.abfallen.length === 0) {
+      if (a.loestAus.length === 0 && w.ruhig) {
         if (a.ungeschuetzt) z.ks = 1;
         return { stabil: true, schwingend: [], durchlaeufe: verlauf.length };
       }
@@ -1176,7 +1410,7 @@
         const letzte = verlauf.slice(-2).reduce((summe, liste) => summe.concat(liste), []);
         return {
           stabil: false,
-          schwingend: sortiert(letzte.map((i) => nameVon(anlage.betriebsmittel[i]))),
+          schwingend: sortiert(letzte),
           durchlaeufe: verlauf.length,
         };
       }
@@ -1188,23 +1422,32 @@
         continue;
       }
       if (a.ungeschuetzt) z.ks = 1;
-      if (w.anziehen.length > 0 && w.abfallen.length > 0) {
-        // Überlappungsprobe: Der Augenblick, in dem das neue Schütz schon zu und das alte noch nicht auf ist.
-        const probe = { bet: z.bet, ausg: z.ausg, an: z.an.slice() };
+      if (w.anziehen.length + w.ausAn.length > 0 && w.abfallen.length + w.ausAb.length > 0) {
+        // Überlappungsprobe: Der Augenblick, in dem das neue Schütz schon zu und das alte noch nicht auf ist; ebenso
+        // bei den Ausgängen eines Bauteils mit Innenleben.
+        const probe = { bet: z.bet, ausg: z.ausg, an: z.an.slice(), aus: ausgaengeFlach(anlage, z) };
         w.anziehen.forEach((k) => {
           probe.an[k] = 1;
         });
-        const p = auswerten(anlage, stellungVon(probe));
+        w.ausAn.forEach((i) => {
+          probe.aus[i] = 1;
+        });
+        const p = auswerten(anlage, probe);
         if (p.loestAus.length > 0) loeseAus(anlage, z, p.loestAus, geaendert);
         else if (p.ungeschuetzt) z.ks = 1;
       }
       w.anziehen.forEach((k) => {
         z.an[k] = 1;
-        geaendert.push(anlage.an[k]);
+        geaendert.push(spulenName(anlage, k));
       });
       w.abfallen.forEach((k) => {
         z.an[k] = 0;
-        geaendert.push(anlage.an[k]);
+        geaendert.push(spulenName(anlage, k));
+      });
+      anlage.inneres.forEach((c, i) => {
+        if (!w.innere[i].geaendert) return;
+        z.inneres[c.id] = { zustand: w.innere[i].zustand, aus: w.innere[i].aus };
+        geaendert.push(c.bezeichnung);
       });
     }
   }
@@ -1217,16 +1460,20 @@
   /**
    * Der Zustand nach dem Einschalten: alle Spulen abgefallen, nichts ausgelöst, Hand- und Sensorbetätigungen wie in
    * start.bet (Feld aus 0 und 1 je Platz in `bet`; fehlt es, ist alles in Ruhelage), dann eingeschwungen.
-   * Ergebnis wie bei `schritt`.
+   * Jedes Bauteil mit Innenleben beginnt mit dem Zustand aus `erzeuge` und Ausgängen 0. Ergebnis wie bei `schritt`.
    */
   function einschalten(anlage, start) {
     const bet = start && Array.isArray(start.bet) ? start.bet : [];
+    const inneres = {};
+    anlage.inneres.forEach((c) => {
+      inneres[c.id] = { zustand: kopiereJson(c.start), aus: nullen(c.ausgaenge.length) };
+    });
     const z = {
       bet: anlage.bet.map((x, i) => (bet[i] ? 1 : 0)),
       ausg: anlage.ausg.map(() => 0),
       an: anlage.an.map(() => 0),
       ks: 0,
-      inneres: {},
+      inneres: inneres,
     };
     return abschluss(anlage, z);
   }
@@ -1236,13 +1483,17 @@
     const gleichLang = ['bet', 'ausg', 'an'].every((n) => Array.isArray(z[n]) && z[n].length === anlage[n].length);
     if (!gleichLang) return 'Der Zustand passt nicht zur Anlage: bet, ausg und an müssen so lang sein wie in der Anlage.';
     if (!istObjekt(z.inneres)) return 'Dem Zustand fehlt das Feld inneres.';
+    const fehlt = anlage.inneres.find((c) => {
+      const e = z.inneres[c.id];
+      return !istObjekt(e) || e.zustand === undefined || !Array.isArray(e.aus) || e.aus.length !== c.ausgaenge.length;
+    });
+    if (fehlt) return 'Dem Zustand fehlt das Innenleben von ' + fehlt.bezeichnung + '.';
     return null;
   }
 
   function eingeschwungen(anlage, z) {
-    const a = auswerten(anlage, stellungVon(z));
-    const w = sollAenderungen(anlage, z, a);
-    return a.loestAus.length === 0 && w.anziehen.length === 0 && w.abfallen.length === 0;
+    const a = auswerten(anlage, stellungVon(anlage, z));
+    return a.loestAus.length === 0 && sollAenderungen(anlage, z, a).ruhig;
   }
 
   /** Die Zeit in Sekunden, die im Plan am Hauptsymbol der Spule steht, sonst die der Aufgabe, sonst null. */
@@ -1256,9 +1507,11 @@
    * Die Zeitabläufe, die gerade ausstehen, nach k sortiert: anzugverzögert, wenn erregt und nicht angezogen,
    * abfallverzögert, wenn nicht erregt und angezogen. „Erregt“ ist, was `auswerten` für den Zustand sagt. Jeder
    * Eintrag lässt sich unverändert an `schritt` geben: { art: 'zeit', k, kennzeichen, verzoegerung, zeit }.
+   * Danach folgen die Ereignisse der versorgten Bauteile mit Innenleben, nach Kennung: { art: 'innen', bauteil,
+   * ereignis }, `ereignis` so, wie das Bauteil es liefert. Ein Bauteil ohne Versorgung hat keine.
    */
   function ereignisse(anlage, zustand) {
-    const a = auswerten(anlage, stellungVon(zustand));
+    const a = auswerten(anlage, stellungVon(anlage, zustand));
     const liste = [];
     anlage.an.forEach((bmIndex, k) => {
       const bm = anlage.betriebsmittel[bmIndex];
@@ -1270,6 +1523,12 @@
       if (verzoegerung !== null) {
         liste.push({ art: 'zeit', k: k, kennzeichen: nameVon(bm), verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
       }
+    });
+    anlage.inneres.forEach((c, i) => {
+      if (a.innere[i].versorgt !== 1) return;
+      const offen = verhaltenVon(c).ereignisse(kopiereJson(zustand.inneres[c.id].zustand));
+      if (!Array.isArray(offen)) throw new Error('PlanSim: Das Innenleben von ' + c.bezeichnung + ' muss eine Liste liefern.');
+      offen.forEach((e) => liste.push({ art: 'innen', bauteil: c.id, ereignis: e }));
     });
     return liste;
   }
@@ -1304,9 +1563,12 @@
       }
       z[ereignis.liste][i] = z[ereignis.liste][i] ? 0 : 1;
     } else if (ereignis.art === 'zeit') {
-      const offen = ereignisse(anlage, zustand).find((e) => e.k === ereignis.k);
+      const offen = ereignisse(anlage, zustand).find((e) => e.art === 'zeit' && e.k === ereignis.k);
       if (!offen) return { fehler: 'Für ' + ereignis.k + ' steht kein Zeitablauf aus.' };
       z.an[offen.k] = offen.verzoegerung === 'anzug' ? 1 : 0;
+    } else if (ereignis.art === 'innen') {
+      // Hier kommen später die Zeitereignisse einer Logikeinheit an; bis dahin kennt der Kern keine Wirkung.
+      return { fehler: 'Ein Zeitereignis eines Bauteils mit Innenleben kann der Kern noch nicht ausführen.' };
     } else {
       return { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
     }
@@ -1329,10 +1591,12 @@
    *   ungeschuetzt     true: Er besteht und kein Schutzorgan löst aus
    *   diagnosen        wie bei `auswerten`
    *   inneres          `zustand.inneres`, unverändert
+   *   innenleben       je Bauteil mit Innenleben (Schlüssel: Kennung) { versorgt (true/false), ein [0/1 je Eingang],
+   *                    aus [0/1 je Ausgang] }
    * }
    */
   function anzeige(anlage, zustand) {
-    const st = stellungVon(zustand);
+    const st = stellungVon(anlage, zustand);
     const a = auswerten(anlage, st);
     const kontakte = {};
     anlage.bauteile.forEach((b) => {
@@ -1354,6 +1618,14 @@
       leuchtet: a.leuchtet[i] === 1,
       motor: a.motor[i],
     }));
+    const innenleben = {};
+    anlage.inneres.forEach((c, i) => {
+      innenleben[c.id] = {
+        versorgt: a.innere[i].versorgt === 1,
+        ein: a.innere[i].ein.slice(),
+        aus: st.aus.slice(c.erster, c.erster + c.ausgaenge.length),
+      };
+    });
     return {
       netze: a.potentiale,
       kontakte: kontakte,
@@ -1365,8 +1637,25 @@
       ungeschuetzt: a.ungeschuetzt,
       diagnosen: a.diagnosen,
       inneres: zustand.inneres,
+      innenleben: innenleben,
     };
   }
 
-  return { lies, netze, uebersetze, auswerten, einschalten, schritt, ereignisse, anzeige };
+  /**
+   * Der Zustand als Schlüssel für die Suche der Bewertung: Zwei Zustände mit gleichem Schlüssel verhalten sich gleich.
+   * Er enthält `bet`, `ausg`, `an`, die Ausgänge aller Bauteile mit Innenleben und je Bauteil dessen `schluessel`; `ks`
+   * gehört nicht dazu (es beschreibt den Schritt, nicht den Zustand).
+   */
+  function zustandsSchluessel(anlage, zustand) {
+    const teile = [stellungsSchluessel(anlage, stellungVon(anlage, zustand))];
+    anlage.inneres.forEach((c) => {
+      const e = zustand.inneres && zustand.inneres[c.id];
+      teile.push(JSON.stringify(verhaltenVon(c).schluessel(kopiereJson(e ? e.zustand : c.start))));
+    });
+    return teile.join('|');
+  }
+
+  return {
+    lies, netze, uebersetze, auswerten, einschalten, schritt, ereignisse, anzeige, zustandsSchluessel, registriereInneres,
+  };
 });

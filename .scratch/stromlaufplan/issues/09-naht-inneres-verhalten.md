@@ -1,6 +1,6 @@
 # 09 Naht für Bauteile mit innerem Verhalten
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Blocked by: 08
 Merkmale: parallel möglich

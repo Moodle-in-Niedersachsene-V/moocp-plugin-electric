@@ -14,11 +14,16 @@
  *   schienenLinie(bauteil)        die Linie {x1, y1, x2, y2} einer Schiene
  *   drehe(x, y, dreh)             Punkt um den Ursprung im Uhrzeigersinn drehen
  *   paarRichtig(typ, paar, kontext)  ob eine Anschlussbezeichnung der Regel entspricht (Regeln in ANSCHLUSSREGELN)
+ *   ergaenze(typ, eintrag)        nimmt zur Laufzeit eine weitere Zeile in die Tabelle auf (eine Datei, die ein Bauteil
+ *                                 mit Innenleben mitbringt, trägt es so ein); eintrag trägt die Felder des Eintrags
+ *                                 ohne `typ`, `gruppe` (eine bekannte) und `name` sind Pflicht.
+ *                                 Ein vorhandener Typ oder eine unvollständige Erklärung der Anschlüsse eines
+ *                                 Innenlebens (siehe unten) wirft einen Fehler.
  *
  * Eintrag: { typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb,
- *            buchstaben, anschlussregel, auswahl }
+ *            buchstaben, anschlussregel, auswahl, inneres, versorgung, eingaenge, ausgaenge }
  *   pole           1 oder 3 bei Schutzorganen und Kontakten, sonst null
- *   rolle          quelle, schutz, kontakt, spule, verbraucher oder text
+ *   rolle          quelle, schutz, kontakt, spule, verbraucher, inneres oder text
  *   ruhe           bei Kontakten 's' (Schließer) oder 'oe' (Öffner), sonst null
  *   verzoegerung   'anzug' oder 'abfall' bei verzögerten Kontakten und Spulen, sonst null
  *   antrieb        die Art des Betriebsmittels, das der Hauptsymbol ist (gleiche Namen wie `art` in der Aufgabe);
@@ -27,7 +32,17 @@
  *   anschlussregel haupt, hilfs, hilfs_verzoegert, spule, fest oder null (wird nicht geprüft)
  *   auswahl        feste Liste für die Stufe „Auswahlliste“, richtig und falsch gemischt, je Eintrag ein Paar
  *                  „a-b“ für die Anschlüsse eines Pols; null ohne Anschlussregel
- *   inneres        nur für Bauteile mit eigenem Verhalten (Architektur 2.5); noch kein Typ benutzt es
+ *   inneres        nur bei Bauteilen mit eigenem Verhalten (Architektur 2.5): der Name, unter dem `PlanSim.
+ *                  registriereInneres` das Verhalten kennt; sonst null. Die Tabelle dieser Datei enthält in v1 kein
+ *                  solches Bauteil; eines kommt über `ergaenze` dazu. Seine Rolle ist `inneres`. Die Klemmen erklärt
+ *                  es mit den Schlüsseln seiner `anschluesse`:
+ *     versorgung   { leiter, neutral }  die zwei Versorgungsklemmen; das Bauteil ist versorgt, wenn am Knoten von
+ *                  `leiter` genau ein Außenleiter und am Knoten von `neutral` genau N liegt (wie bei jedem Verbraucher)
+ *     eingaenge    Klemmen in der Reihenfolge der Eingänge 0, 1, …; Eingang i ist erregt, wenn das Bauteil versorgt ist
+ *                  und am Knoten der Klemme genau ein Außenleiter liegt
+ *     ausgaenge    Klemmenpaare [a, z] in der Reihenfolge der Ausgänge 0, 1, …; das Paar leitet, solange der
+ *                  Ausgang 1 ist. Versorgungs- und Eingangsklemmen leiten nie.
+ *                  Ohne Innenleben sind `inneres`, `versorgung`, `eingaenge` und `ausgaenge` null.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik();
@@ -190,6 +205,10 @@
       buchstaben: [],
       anschlussregel: null,
       auswahl: null,
+      inneres: null,
+      versorgung: null,
+      eingaenge: null,
+      ausgaenge: null,
     };
     Object.assign(e, felder);
     if (AUSWAHL[e.anschlussregel] && e.auswahl === null) e.auswahl = AUSWAHL[e.anschlussregel].slice();
@@ -285,6 +304,52 @@
     return typeof typ === 'string' && Object.prototype.hasOwnProperty.call(EINTRAEGE, typ) ? EINTRAEGE[typ] : null;
   }
 
+  function hatAnschluss(e, key) {
+    return typeof key === 'string' && e.anschluesse.some((a) => a.key === key);
+  }
+
+  /** Prüft die Erklärung der Klemmen eines Bauteils mit Innenleben gegen seine Anschlüsse; wirft bei einem Fehler. */
+  function pruefeInneres(e) {
+    const wo = 'PlanBibliothek: ' + e.typ + ': ';
+    if (typeof e.inneres !== 'string' || e.inneres === '') throw new Error(wo + 'inneres muss der Name des Verhaltens sein.');
+    const v = e.versorgung;
+    if (!v || !hatAnschluss(e, v.leiter) || !hatAnschluss(e, v.neutral) || v.leiter === v.neutral) {
+      throw new Error(wo + 'versorgung braucht zwei verschiedene Anschlüsse als leiter und neutral.');
+    }
+    if (!Array.isArray(e.eingaenge) || !e.eingaenge.every((k) => hatAnschluss(e, k))) {
+      throw new Error(wo + 'eingaenge muss eine Liste vorhandener Anschlüsse sein.');
+    }
+    const paarFehlt = (p) => !Array.isArray(p) || p.length !== 2 || !hatAnschluss(e, p[0]) || !hatAnschluss(e, p[1]);
+    if (!Array.isArray(e.ausgaenge) || e.ausgaenge.some(paarFehlt)) {
+      throw new Error(wo + 'ausgaenge muss eine Liste von Paaren vorhandener Anschlüsse sein.');
+    }
+  }
+
+  function ergaenze(typ, eintragFelder) {
+    if (typeof typ !== 'string' || typ === '' || Object.prototype.hasOwnProperty.call(EINTRAEGE, typ)) {
+      throw new Error('PlanBibliothek: Den Typ „' + typ + '“ gibt es schon oder er ist kein Name.');
+    }
+    const f = Object.assign({}, eintragFelder);
+    if (typeof f.name !== 'string' || GRUPPEN.indexOf(f.gruppe) < 0) {
+      throw new Error('PlanBibliothek: ' + typ + ': Es fehlen name und eine bekannte gruppe.');
+    }
+    const gruppe = f.gruppe;
+    const name = f.name;
+    delete f.gruppe;
+    delete f.name;
+    delete f.typ;
+    neu(typ, gruppe, name, f);
+    if (EINTRAEGE[typ].inneres !== null) {
+      try {
+        pruefeInneres(EINTRAEGE[typ]);
+      } catch (fehler) {
+        delete EINTRAEGE[typ];
+        REIHENFOLGE.pop();
+        throw fehler;
+      }
+    }
+  }
+
   function typen() {
     return REIHENFOLGE.map((t) => EINTRAEGE[t]);
   }
@@ -325,6 +390,6 @@
 
   return {
     RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, ANSCHLUSSREGELN,
-    eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig,
+    eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze,
   };
 });

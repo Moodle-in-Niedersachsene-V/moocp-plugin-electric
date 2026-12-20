@@ -16,7 +16,9 @@ class PlanKernZugriff {
   /// Die Kerndateien in Ladereihenfolge; Dateien späterer Pakete kommen dazu.
   static const _dateien = ['plan-bibliothek.js', 'plan-sim.js'];
 
-  static Future<PlanKernZugriff> laden() async {
+  /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die
+  /// Anmeldung einer Testattrappe für ein Bauteil mit Innenleben).
+  static Future<PlanKernZugriff> laden({String? zusatz}) async {
     final web = await findeWebOrdner();
     final engine = JsEngine();
     try {
@@ -28,6 +30,14 @@ class PlanKernZugriff {
         if (ergebnis.istFehler) {
           throw StateError(
             'Der Kern $datei lässt sich nicht laden: ${ergebnis.text}',
+          );
+        }
+      }
+      if (zusatz != null) {
+        final ergebnis = engine.auswerten(zusatz);
+        if (ergebnis.istFehler) {
+          throw StateError(
+            'Der Zusatz lässt sich nicht laden: ${ergebnis.text}',
           );
         }
       }
