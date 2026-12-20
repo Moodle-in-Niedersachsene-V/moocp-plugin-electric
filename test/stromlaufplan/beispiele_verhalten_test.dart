@@ -11,15 +11,11 @@ void main() {
   setUpAll(() async => kern = await PlanKernZugriff.laden());
   tearDownAll(() => kern.freigeben());
 
-  Map<String, Object?> anlage(
-    String beispiel,
-    String loesung, {
-    bool fremde = true,
-  }) => kern.uebersetze(
-    beispielAufgabe(beispiel),
-    beispielLoesung(beispiel, loesung),
-    fremde: fremde,
-  );
+  Map<String, Object?> anlage(String beispiel, String loesung) =>
+      kern.uebersetze(
+        beispielAufgabe(beispiel),
+        beispielLoesung(beispiel, loesung),
+      );
 
   Lauf lauf(String beispiel, String loesung) =>
       kern.einschalten(anlage(beispiel, loesung));

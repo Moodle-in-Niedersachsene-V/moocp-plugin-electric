@@ -10,23 +10,30 @@
  *   netze(schaltung) → { anzahl, anschluss, leitung, schiene, leiter }
  *       Die elektrischen Netze nach der einen Verbindungsregel (Architektur 1.1). Netznummern 0 bis anzahl-1, vergeben
  *       in der Reihenfolge der sortierten Schlüssel, also unabhängig von der Reihenfolge der Eingabe.
- *         anschluss  { '<bauteilId>.<anschluss>': Netz }
- *         leitung    { '<leitungsId>': Netz }
+ *         anschluss  { '<bauteilId>.<anschluss>': Netz }   (anschluss, leitung und schiene haben keinen Prototyp:
+ *         leitung    { '<leitungsId>': Netz }               Jede Kennung ist ein gültiger Schlüssel)
  *         schiene    { '<schienenId>': Netz }
  *         leiter     je Netz die Leiter der Schienen darin, sortiert (zum Beispiel ['L1'], oder ['L1', 'N'] im Kurzschluss)
- *   uebersetze(aufgabe, schaltung, fremde) → anlage
+ *   uebersetze(aufgabe, schaltung) → anlage
  *       Betriebsmittel (Symbole mit gleichem Kennzeichen), Abgleich mit der Aufgabe und Netze je Anschluss; die
- *       Form der Anlage steht an der Funktion.
- *   auswerten(anlage, stellung) → ergebnis
- *       Wertet eine Stellung aus: erregte Spulen, Leuchten, Motoren, Kurzschluss, auslösende Schutzorgane,
- *       Diagnosen und Potentiale je Netz. Die Form von Stellung und Ergebnis steht an der Funktion.
- *       Das Ergebnis wird je Stellung im Zwischenspeicher der Anlage gehalten und darf nicht verändert werden.
- *   einschalten(anlage, start) → { zustand, stabil, schwingend, durchlaeufe }
+ *       Form der Anlage steht an der Funktion. Betriebsmittel, die die Aufgabe nicht nennt, sind fremd und nie ein
+ *       Fehler. Die Anlage darf danach nicht mehr verändert werden.
+ *   auswerten(anlage, stellung) → ergebnis oder { fehler }
+ *       Wertet eine Stellung aus: erregte Spulen, Leuchten, Motoren, Kurzschluss, auslösende Schutzorgane und Potentiale
+ *       je Netz. Die Form von Stellung und Ergebnis steht an der Funktion. Das Ergebnis wird je Anlage und Stellung
+ *       gehalten und ist eingefroren; ein Ergebnis hat kein Feld `fehler`.
+ *   diagnosen(anlage, stellung) → [{ kennzeichen, text }] oder { fehler }
+ *       Hinweise zu nicht erregten Verbrauchern, nur für die Anzeige und den Bericht. Eine Liste ist ein Array, der
+ *       Fehlerwert nicht.
+ *   einschalten(anlage, start) → { zustand, stabil, schwingend, durchlaeufe } oder { fehler }
  *   schritt(anlage, zustand, ereignis) → { zustand, stabil, schwingend, durchlaeufe } oder { fehler }
- *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }, { art: 'innen', bauteil, ereignis }]
- *   anzeige(anlage, zustand) → was eine Anzeige braucht
- *   zustandsSchluessel(anlage, zustand) → Text
+ *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }] oder { fehler }
+ *   anzeige(anlage, zustand) → was eine Anzeige braucht, oder { fehler }; alles darin sind Kopien
+ *   zustandsSchluessel(anlage, zustand) → Text oder { fehler }
  *       Der Zustand als Schlüssel für die Suche der Bewertung (ohne `ks`); die Form steht an der Funktion.
+ *       Alle Funktionen, die eine Anlage, einen Zustand oder eine Stellung nehmen, prüfen sie gleich und antworten auf
+ *       eine fehlerhafte mit { fehler: 'Satz' }, ohne etwas zu werfen. `fehler` ist ein Text; kein Ergebnis hat dieses
+ *       Feld, ein Array oder ein Text ist nie ein Fehlerwert.
  *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse })
  *       Meldet das Verhalten eines Bauteils mit Innenleben an (Architektur 2.5); die Verträge stehen an der Funktion.
  *       Die Bibliothek erklärt zu einem Typ mit `inneres: '<name>'` die Klemmen (siehe plan-bibliothek.js).
@@ -39,9 +46,10 @@
  *                 (auch einer, den ein Schutzorgan im selben Schritt beendet hat, und der in der Überlappungsprobe
  *                 gefundene) oder ein ungeschützter im Endzustand besteht; sonst 0. Anforderungen lesen „Kurzschluss“
  *                 genau so.
- *           inneres  je Bauteil mit Innenleben (Schlüssel: seine Kennung) { zustand, aus }: `zustand` ist der undurchsichtige
- *                 JSON-Wert des Innenlebens, `aus` seine Ausgänge 0/1 in der Reihenfolge der Bibliothek. Ohne solche
- *                 Bauteile ist es leer.
+ *           inneres  je Bauteil mit Innenleben (Schlüssel: seine Kennung, ohne Prototyp) { zustand, aus }: `zustand` ist
+ *                 der undurchsichtige JSON-Wert des Innenlebens, `aus` seine Ausgänge 0/1 in der Reihenfolge der
+ *                 Bibliothek. Ohne solche Bauteile ist es leer. Für jedes Bauteil der Anlage muss es einen Eintrag geben.
+ *         bet, ausg, an und aus der Stellung bestehen nur aus 0 und 1 (kein Text, kein Wahrheitswert).
  *       Alle Spulen werden aus derselben Stellung beurteilt und schalten gemeinsam; eine Reihenfolge in Plan oder
  *       Kennungen gibt es nicht. Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`.
  *
@@ -72,16 +80,33 @@
   if (!PlanBibliothek) throw new Error('PlanSim: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
 
   const RASTER = PlanBibliothek.RASTER;
+  /** Größter Betrag einer Koordinate oder Länge: Bei größeren Zahlen rechnet JavaScript Anschlüsse in einen Punkt zusammen. */
+  const GRENZE = 100000;
+  const KENNUNG_SYNTAX = /^[A-Za-z0-9_-]+$/;
+  const RASTER_TEXT = 'auf dem Raster von ' + RASTER + ' Pixeln liegen (Beträge bis ' + GRENZE + ')';
 
   // ------------------------------------------------------------------
   // Lesen und Prüfen
   // ------------------------------------------------------------------
+  /**
+   * Ein Objekt, dessen Schlüssel Kennungen aus dem Plan sind. Ohne Prototyp: Eine Kennung wie `__proto__` oder
+   * `constructor` ist ein Schlüssel wie jeder andere.
+   */
+  function ohnePrototyp() {
+    return Object.create(null);
+  }
+
+  /** Ob `objekt` den Schlüssel selbst hat; die einzige Art, Schlüssel aus dem Plan in einem fremden Objekt zu suchen. */
+  function hat(objekt, schluessel) {
+    return Object.prototype.hasOwnProperty.call(objekt, schluessel);
+  }
+
   function istObjekt(v) {
     return v !== null && typeof v === 'object' && !Array.isArray(v);
   }
 
   function aufRaster(v) {
-    return Number.isInteger(v) && v % RASTER === 0;
+    return Number.isInteger(v) && v % RASTER === 0 && Math.abs(v) <= GRENZE;
   }
 
   function keinKennungsText(id) {
@@ -106,35 +131,42 @@
     return '(' + p[0] + ', ' + p[1] + ')';
   }
 
+  function pruefeKennung(id, name, fehler) {
+    if (!KENNUNG_SYNTAX.test(id)) {
+      fehler.push(name + ': Die Kennung „' + id + '“ darf nur Buchstaben, Ziffern, „_“ und „-“ enthalten.');
+    }
+  }
+
   function pruefeBauteil(b, nr, fehler) {
     const name = bauteilName(b, nr);
     const e = PlanBibliothek.eintrag(b.typ);
     if (!e) fehler.push(name + ': Den Bauteiltyp „' + b.typ + '“ gibt es nicht.');
     if (!aufRaster(b.x) || !aufRaster(b.y)) {
-      fehler.push(name + ': Die Lage muss aus ganzen Zahlen auf dem Raster von ' + RASTER + ' Pixeln bestehen.');
+      fehler.push(name + ': Die Lage muss aus ganzen Zahlen bestehen, die ' + RASTER_TEXT + '.');
     }
     if (b.dreh !== undefined && PlanBibliothek.DREHUNGEN.indexOf(b.dreh) < 0) {
       fehler.push(name + ': Die Drehung muss 0, 90, 180 oder 270 Grad betragen.');
     }
     if (b.bmk !== undefined && typeof b.bmk !== 'string') fehler.push(name + ': Das Kennzeichen muss ein Text sein.');
-    if (b.text !== undefined && typeof b.text !== 'string') fehler.push(name + ': Der Text muss ein Text sein.');
+    if (b.text !== undefined && typeof b.text !== 'string') fehler.push(name + ': Das Feld „text“ enthält keinen Text.');
     if (b.anschluesse !== undefined) {
       if (!istObjekt(b.anschluesse)) {
-        fehler.push(name + ': Die Anschlussbezeichnungen müssen als Liste von Anschluss und Bezeichnung angegeben werden.');
+        fehler.push(name + ': Die Anschlussbezeichnungen müssen als Objekt mit Anschluss und Bezeichnung angegeben werden.');
       } else if (Object.keys(b.anschluesse).some((k) => typeof b.anschluesse[k] !== 'string')) {
         fehler.push(name + ': Jede Anschlussbezeichnung muss ein Text sein.');
       }
     }
     if (b.lage !== undefined && !istObjekt(b.lage)) {
-      fehler.push(name + ': Die Verschiebung der Beschriftungen muss als Liste angegeben werden.');
+      fehler.push(name + ': Die Verschiebung der Beschriftungen muss als Objekt angegeben werden.');
     }
     if (e && e.typ === 'schiene') {
       if (PlanBibliothek.LEITER.indexOf(b.leiter) < 0) {
         fehler.push(name + ': Der Leiter muss L1, L2, L3, N oder PE sein.');
       }
       if (!aufRaster(b.laenge) || b.laenge <= 0) {
-        fehler.push(name + ': Die Länge muss eine positive ganze Zahl auf dem Raster von ' + RASTER + ' Pixeln sein.');
+        fehler.push(name + ': Die Länge muss eine positive ganze Zahl auf dem Raster von ' + RASTER + ' Pixeln sein (höchstens ' + GRENZE + ').');
       }
+      if (b.dreh !== 0) fehler.push(name + ': Eine Schiene liegt waagerecht und lässt sich nicht drehen.');
     }
     if (b.zeit !== undefined && e) {
       if (e.rolle !== 'spule' || e.verzoegerung === null) {
@@ -156,7 +188,7 @@
         fehler.push(name + ': Punkt Nr. ' + (i + 1) + ' muss aus zwei ganzen Zahlen bestehen.');
         heil = false;
       } else if (!aufRaster(p[0]) || !aufRaster(p[1])) {
-        fehler.push(name + ': Der Punkt ' + punktText(p) + ' liegt nicht auf dem Raster von ' + RASTER + ' Pixeln.');
+        fehler.push(name + ': Der Punkt ' + punktText(p) + ' liegt nicht ' + RASTER_TEXT + '.');
       }
     });
     if (!heil) return;
@@ -176,9 +208,10 @@
 
   /** Prüft ein Ende `von` oder `nach` einer Leitung: Bauteil.Anschluss, eine Schiene oder eine Leitung. */
   function pruefeEnde(wert, seite, name, bauteileNachId, leitungenNachId, fehler) {
+    const das = seite === 'Ende' ? 'Das Ende' : 'Der Anfang';
     if (typeof wert !== 'string' || !ENDE_SYNTAX.test(wert)) {
       fehler.push(
-        name + ': Der ' + seite + ' der Leitung ist nicht lesbar. Erwartet wird „Bauteil.Anschluss“, der Name einer ' +
+        name + ': ' + das + ' der Leitung ist nicht lesbar. Erwartet wird „Bauteil.Anschluss“, der Name einer ' +
           'Schiene oder der Name einer Leitung.'
       );
       return;
@@ -189,12 +222,12 @@
       if (b) {
         if (b.typ !== 'schiene') {
           fehler.push(
-            name + ': Der ' + seite + ' „' + wert + '“ ist keine Schiene; ein Bauteil wird mit seinem Anschluss ' +
+            name + ': ' + das + ' „' + wert + '“ ist keine Schiene; ein Bauteil wird mit seinem Anschluss ' +
               'angegeben, zum Beispiel „' + wert + '.o“.'
           );
         }
       } else if (!leitungenNachId.has(wert)) {
-        fehler.push(name + ': Der ' + seite + ' „' + wert + '“ ist weder ein Bauteil noch eine Leitung des Plans.');
+        fehler.push(name + ': ' + das + ' „' + wert + '“ ist weder ein Bauteil noch eine Leitung des Plans.');
       }
       return;
     }
@@ -202,7 +235,7 @@
     const anschluss = wert.slice(punkt + 1);
     const b = bauteileNachId.get(id);
     if (!b) {
-      fehler.push(name + ': Der ' + seite + ' „' + wert + '“ nennt das Bauteil „' + id + '“, das es im Plan nicht gibt.');
+      fehler.push(name + ': ' + das + ' „' + wert + '“ nennt das Bauteil „' + id + '“, das es im Plan nicht gibt.');
       return;
     }
     const e = PlanBibliothek.eintrag(b.typ);
@@ -223,8 +256,10 @@
         fehler.push('Strompfadnummer Nr. ' + (i + 1) + ': Es fehlen die Lage x und die Nummer.');
         return;
       }
-      if (typeof s.x !== 'number' || !isFinite(s.x) || typeof s.nr !== 'string') {
-        fehler.push('Strompfadnummer Nr. ' + (i + 1) + ': Die Lage x muss eine Zahl und die Nummer ein Text sein.');
+      if (typeof s.x !== 'number' || !isFinite(s.x) || Math.abs(s.x) > GRENZE || typeof s.nr !== 'string') {
+        fehler.push(
+          'Strompfadnummer Nr. ' + (i + 1) + ': Die Lage x muss eine Zahl bis ' + GRENZE + ' und die Nummer ein Text sein.'
+        );
       }
       aus.push(Object.assign({}, s));
     });
@@ -274,6 +309,7 @@
       ergebnis.bauteile.push(n);
       if (keinKennungsText(b.id)) fehler.push(bauteilName(b, nr) + ': Es fehlt die Kennung (id).');
       else {
+        pruefeKennung(b.id, bauteilName(b, nr), fehler);
         merke(b.id);
         if (!bauteileNachId.has(b.id)) bauteileNachId.set(b.id, n);
       }
@@ -290,6 +326,7 @@
       ergebnis.leitungen.push(n);
       if (keinKennungsText(l.id)) fehler.push(leitungName(l, nr) + ': Es fehlt die Kennung (id).');
       else {
+        pruefeKennung(l.id, leitungName(l, nr), fehler);
         merke(l.id);
         if (!leitungenNachId.has(l.id)) leitungenNachId.set(l.id, n);
       }
@@ -481,7 +518,7 @@
       if (!nummer.has(w)) nummer.set(w, nummer.size);
       return nummer.get(w);
     };
-    const ergebnis = { anzahl: 0, anschluss: {}, leitung: {}, schiene: {}, leiter: [] };
+    const ergebnis = { anzahl: 0, anschluss: ohnePrototyp(), leitung: ohnePrototyp(), schiene: ohnePrototyp(), leiter: [] };
     alle.forEach((k) => {
       const n = zahl(k);
       const name = k.slice(2);
@@ -526,18 +563,26 @@
    * kein Zufall. Zustände sind undurchsichtige JSON-Werte; der Kern gibt der Komponente immer eine Kopie.
    *
    *   erzeuge(daten)         daten ist `bauteil.inneres` des Plans (zum Beispiel die Schaltung eines Logikprogramms).
-   *                          → { fehler: [Sätze], zustand }. Einmal je Bauteil beim Übersetzen. Fehler werden
-   *                          Gültigkeitsfehler des Plans; der Kern setzt den Namen des Bauteils davor.
+   *                          → { fehler: [Sätze], zustand }. Einmal je Bauteil beim Übersetzen. Die Einträge von
+   *                          `fehler` werden Gültigkeitsfehler des Plans; der Kern setzt den Namen des Bauteils davor
+   *                          und liest `fehler` vor `zustand`. Eine Ausnahme ist ein Programmierfehler der Komponente
+   *                          und wird nicht abgefangen.
    *   schritt(zustand, ein)  ein[i] = 0 oder 1: „Eingangsklemme i ist erregt“. → { zustand, aus: [0 oder 1 je
    *                          Ausgang], stabil }. Der Kern ruft es in jedem Durchlauf, solange das Bauteil versorgt ist,
    *                          auch wenn sich nichts geändert hat: Dieselben Eingänge im selben Zustand müssen
    *                          denselben Zustand und dieselben Ausgänge ergeben (was die Komponente sich merken muss,
    *                          etwa die letzten Eingänge für Flankenerkennung, liegt in ihrem Zustand), sonst kommt der
    *                          Plan nie zur Ruhe. `stabil: false` heißt: Das Bauteil rechnet noch; der Durchlauf zählt
-   *                          dann als „etwas hat geschaltet“.
+   *                          dann als „etwas hat geschaltet“. Ein Bauteil, das `stabil: false` meldet, muss dabei seinen
+   *                          `schluessel` ändern: Der Kern erkennt Schwingen daran, dass ein Zustand der Anlage (mit
+   *                          den Schlüsseln aller Bauteile) wiederkehrt; bleibt der Schlüssel gleich, meldet er
+   *                          Schwingen.
    *   schluessel(zustand)    → Text; zwei Zustände mit gleichem Schlüssel sind für die Suche der Bewertung gleich.
-   *   ereignisse(zustand)    → Liste ausstehender Zeitereignisse, [] wenn es keine gibt. Innere Bauteile besitzen keine
-   *                          Zeitgeber; die Steuerung des Editors plant ihre Ereignisse wie die der Relais.
+   *   ereignisse(zustand)    → Liste ausstehender Zeitereignisse, [] wenn es keine gibt. Der Kern ruft sie nicht auf und
+   *                          führt keine Zeitereignisse eines Bauteils mit Innenleben aus: `ereignisse` und `schritt` des
+   *                          Kerns kennen nur die Zeitabläufe der Relais.
+   *
+   * Ein Name, der schon angemeldet ist, wirft einen Fehler.
    */
   function registriereInneres(name, verhalten) {
     if (typeof name !== 'string' || name === '') throw new Error('PlanSim: Der Name eines Innenlebens muss ein Text sein.');
@@ -546,6 +591,7 @@
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
+    if (INNERES.has(name)) throw new Error('PlanSim: Das Innenleben „' + name + '“ ist schon angemeldet.');
     INNERES.set(name, {
       erzeuge: verhalten.erzeuge,
       schritt: verhalten.schritt,
@@ -572,8 +618,8 @@
   }
 
   /**
-   * Die Bauteile mit Innenleben der Anlage, nach Kennung sortiert. Ein unbekannter Name und jeder Fehler von `erzeuge`
-   * ist ein Gültigkeitsfehler.
+   * Die Bauteile mit Innenleben der Anlage, nach Kennung sortiert. Ein unbekannter Name und jeder Eintrag von `fehler`
+   * aus `erzeuge` ist ein Gültigkeitsfehler.
    */
   function uebersetzeInneres(g, anlage, fehler) {
     let erster = 0;
@@ -588,20 +634,18 @@
           fehler.push(name + ': Das Innenleben „' + e.inneres + '“ ist nicht bekannt.');
           return;
         }
-        let r;
-        try {
-          r = v.erzeuge(kopiereJson(b.inneres));
-        } catch (x) {
-          fehler.push(name + ': ' + (x && x.message ? x.message : String(x)));
-          return;
-        }
-        if (!istObjekt(r) || r.zustand === undefined) {
-          fehler.push(name + ': Das Innenleben liefert keinen Anfangszustand.');
+        const r = v.erzeuge(kopiereJson(b.inneres));
+        if (!istObjekt(r)) {
+          fehler.push(name + ': Das Innenleben liefert kein Ergebnis mit fehler und zustand.');
           return;
         }
         const meldungen = Array.isArray(r.fehler) ? r.fehler : [];
         meldungen.forEach((m) => fehler.push(name + ': ' + m));
         if (meldungen.length > 0) return;
+        if (r.zustand === undefined) {
+          fehler.push(name + ': Das Innenleben liefert keinen Anfangszustand.');
+          return;
+        }
         const bt = anlage.bauteile.find((x) => x.id === b.id);
         const netz = (key) => (bt && bt.netze[key] !== undefined ? bt.netze[key] : -1);
         anlage.inneres.push({
@@ -619,12 +663,12 @@
       });
   }
 
-  /** Die Ausgänge aller Bauteile mit Innenleben hintereinander, 0/1, wie sie der Zustand z hält. */
+  /** Die Ausgänge aller Bauteile mit Innenleben hintereinander, 0/1, wie sie der (geprüfte) Zustand z hält. */
   function ausgaengeFlach(anlage, z) {
     const aus = [];
     anlage.inneres.forEach((c) => {
-      const e = z.inneres && z.inneres[c.id];
-      for (let k = 0; k < c.ausgaenge.length; k++) aus.push(e && e.aus && e.aus[k] ? 1 : 0);
+      const e = z.inneres[c.id];
+      for (let k = 0; k < c.ausgaenge.length; k++) aus.push(e.aus[k]);
     });
     return aus;
   }
@@ -731,6 +775,7 @@
       abhaengige: g.abhaengige.map((b) => b.id),
       abwesend: abwesend,
       fremd: fremd,
+      hilfskontakte: erster ? erster.hilfskontakte : null,
       liste: null,
       platz: -1,
     };
@@ -743,9 +788,11 @@
 
   /**
    * Gleicht den Plan mit der Aufgabe ab. Das Ergebnis `bm` ist die Liste der Betriebsmittel in fester Reihenfolge,
-   * `hinweise` und `fehler` sind Sätze für Lehrkräfte und Lernende.
+   * `hinweise` sind Sätze für Lehrkräfte und Lernende. Betriebsmittel, die die Aufgabe nicht nennt, und Hauptsymbole
+   * ohne Kennzeichen sind fremd (kein Fehler): Eine Aufgabe nennt eine Sicherung nur, wenn eine Anforderung von ihr
+   * spricht.
    */
-  function gleicheAb(aufgabe, gruppen, anonym, fremde, fehler, hinweise) {
+  function gleicheAb(aufgabe, gruppen, anonym, hinweise) {
     const liste = [];
     const beruehrt = new Set();
     const eintraege = aufgabe ? (Array.isArray(aufgabe.betriebsmittel) ? aufgabe.betriebsmittel : []) : null;
@@ -775,28 +822,12 @@
       // Kontakte allein, deren Kennzeichen niemand bezeichnet, bleiben in Ruhelage und sind kein Betriebsmittel.
       if (g.haupt.length === 0) return;
       const art = PlanBibliothek.eintrag(g.haupt[0].typ).antrieb;
-      if (eintraege) {
-        if (fremde !== true) {
-          fehler.push(k + ' (' + g.haupt.map(symbolName).join(', ') + '): Dieses Betriebsmittel gibt es in der Aufgabe nicht.');
-          return;
-        }
-        liste.push(betriebsmittelVon(g, art, null, true, false));
-      } else {
-        liste.push(betriebsmittelVon(g, art, null, false, false));
-      }
+      liste.push(betriebsmittelVon(g, art, null, eintraege !== null, false));
     });
     // Namenlose Betriebsmittel stehen hinter den benannten fremden und gelten wie diese als fremd.
     anonym.forEach((g) => {
       const art = PlanBibliothek.eintrag(g.haupt[0].typ).antrieb;
-      if (eintraege) {
-        if (fremde !== true) {
-          fehler.push(symbolName(g.haupt[0]) + ' hat kein Betriebsmittelkennzeichen.');
-          return;
-        }
-        liste.push(betriebsmittelVon(g, art, null, true, false));
-      } else {
-        liste.push(betriebsmittelVon(g, art, null, false, false));
-      }
+      liste.push(betriebsmittelVon(g, art, null, eintraege !== null, false));
     });
     return liste;
   }
@@ -805,10 +836,12 @@
    * Übersetzt einen Plan in die Anlage, mit der Auswertung und Schritt später arbeiten.
    * aufgabe darf null sein: Dann gilt alles im Plan, nichts ist fremd oder fehlt. Ein Betriebsmittel der Aufgabe gilt
    * nur, wenn der Plan ein Hauptsymbol mit seinem Kennzeichen und derselben Art hat. Fremde Betriebsmittel (der Plan
-   * hat mehr als die Aufgabe) werden mitsimuliert und sind markiert; ist `fremde` nicht true, sind sie ein Fehler.
+   * hat mehr als die Aufgabe, auch Hauptsymbole ohne Kennzeichen) werden mitsimuliert und sind markiert; sie sind nie
+   * ein Fehler. Eine Anlage darf nach der Übersetzung nicht mehr verändert werden: Auswertungen werden je Anlage
+   * gemerkt.
    *
    * anlage = {
-   *   fehler        Sätze: Fehler aus lies, Kennzeichenkonflikte, fremde Betriebsmittel ohne Erlaubnis
+   *   fehler        Sätze: Fehler aus lies, Kennzeichenkonflikte, Fehler der Bauteile mit Innenleben
    *   hinweise      Sätze zu fehlenden oder falschen Betriebsmitteln der Aufgabe (keine Fehler)
    *   netze         Ergebnis von bildeNetze, siehe oben
    *   bauteile      je Bauteil mit Bibliothekseintrag außer Text, nach id sortiert:
@@ -817,7 +850,8 @@
    *   betriebsmittel  Reihenfolge der Aufgabe, dann fremde nach Kennzeichen, dann namenlose nach id; je Eintrag
    *                 { kennzeichen ('' bei einem namenlosen), anonymId (id des Hauptsymbols eines namenlosen
    *                   Betriebsmittels, sonst null), art (der Aufgabe, bei fremden die des Plans), planArt (Antrieb des Hauptsymbols
-   *                   im Plan oder null), haupt [ids], abhaengige [ids], abwesend, fremd, liste, platz, text?, zeit? }
+   *                   im Plan oder null), haupt [ids], abhaengige [ids], abwesend, fremd, hilfskontakte (Feld der
+   *                   Bibliothek zum Hauptsymbol, siehe plan-bibliothek.js, sonst null), liste, platz, text?, zeit? }
    *                 abwesend: Der Plan hat kein passendes Hauptsymbol; das Betriebsmittel wirkt nie, seine Kontakte
    *                 bleiben in Ruhelage. liste ist 'bet', 'ausg', 'an' oder null, platz der Index darin.
    *   bet, ausg, an   Indizes in betriebsmittel: Hand- und Sensorbetätigungen, Schutzorgane, spulengetriebene
@@ -830,7 +864,7 @@
    *                 eingaenge [Netz je Eingang], ausgaenge [je Ausgang ein Paar Netz, Netz] }; ein fehlendes Netz ist -1
    * }
    */
-  function uebersetze(aufgabe, schaltung, fremde) {
+  function uebersetze(aufgabe, schaltung) {
     const g = lies(schaltung);
     const fehler = g.fehler.slice();
     const hinweise = [];
@@ -839,7 +873,7 @@
     const gruppen = gruppiert.gruppen;
     gruppen.forEach((gr) => pruefeHauptsymbole(gr, fehler));
 
-    const betriebsmittel = gleicheAb(aufgabe, gruppen, gruppiert.anonym, fremde, fehler, hinweise);
+    const betriebsmittel = gleicheAb(aufgabe, gruppen, gruppiert.anonym, hinweise);
     const anlage = {
       fehler: fehler,
       hinweise: hinweise,
@@ -909,7 +943,6 @@
   // Auswertung einer Stellung
   // ------------------------------------------------------------------
   const PHASEN = ['L1', 'L2', 'L3'];
-  const ZWISCHENSPEICHER = '_auswertungen';
 
   /** Die einzige Phase, wenn die Potentialmenge genau ein Außenleiter ist, sonst null. */
   function einePhase(potentiale) {
@@ -1040,50 +1073,29 @@
     return feld && feld[bm.platz] ? 1 : 0;
   }
 
-  /** Ob ein Pol oder Kontakt des Bibliothekseintrags e bei dem „betätigt“-Wert leitet. */
-  function leitetPol(e, wert) {
-    if (e.rolle === 'kontakt') return e.ruhe === 's' ? wert === 1 : wert === 0;
-    return e.antrieb === 'motorschutzrelais' || wert === 0;
+  /** Ob ein Pol eines Schutzorgans oder ein Kontakt in der Stellung st leitet (b: Bauteil der Anlage, e: sein Eintrag). */
+  function polLeitet(anlage, st, b, e) {
+    const wert = betaetigtIn(anlage, st, b.bm);
+    if (e.rolle !== 'kontakt') return !e.kurzschlussschutz || wert === 0;
+    const bm = b.bm >= 0 ? anlage.betriebsmittel[b.bm] : null;
+    // Die Hilfskontakte eines Schutzorgans, das den Hauptpolen folgt, sind „betätigt“, solange es eingeschaltet ist.
+    const folgtHauptpolen = bm !== null && !bm.abwesend && bm.liste === 'ausg' && bm.hilfskontakte === 'hauptpole';
+    const betaetigt = folgtHauptpolen ? 1 - wert : wert;
+    return e.ruhe === 's' ? betaetigt === 1 : betaetigt === 0;
+  }
+
+  /** Ob der Verbraucher b zwischen einem Außenleiter und N liegt. */
+  function istErregt(knoten, b) {
+    const pa = knoten.potentiale(b.netze.o);
+    const pb = knoten.potentiale(b.netze.u);
+    return (einePhase(pa) !== null && nurN(pb)) || (einePhase(pb) !== null && nurN(pa));
   }
 
   /**
-   * Wertet eine Stellung aus (Architektur 3.3): rein; die Rechnung steht in `rechne`, `auswerten` merkt sich das
-   * Ergebnis je Stellung (siehe dort). Das Ergebnis darf der Aufrufer nicht verändern.
-   *
-   * stellung = { bet, ausg, an, aus }   je ein Feld aus 0 und 1, so lang wie die Liste gleichen Namens in der Anlage:
-   *                 bet: Hand- und Sensorbetätigung betätigt, ausg: Schutzorgan ausgelöst, an: Spule angezogen,
-   *                 aus: Ausgang eines Bauteils mit Innenleben 1 (alle Ausgänge hintereinander, siehe Dateikopf).
-   *                 Ein fehlendes Feld oder Element gilt als 0 (Ruhelage).
-   *
-   * Ein Kontakt folgt dem „betätigt“ seines Betriebsmittels: Schließer geschlossen bei 1, Öffner bei 0. Ein Kontakt
-   * ohne Betriebsmittel oder zu einem abwesenden bleibt in Ruhelage. Die Pole von Sicherung, Leitungsschutz- und
-   * Motorschutzschalter leiten, solange sie nicht ausgelöst sind; die des Motorschutzrelais leiten immer. Ein
-   * abwesendes Schutzorgan kann nicht auslösen und leitet immer; ein Schutzorgan ohne Kennzeichen ist ein namenloses
-   * Betriebsmittel und löst aus wie jedes andere.
-   *
-   * Ergebnis = {
-   *   innere        je Eintrag von `inneres` der Anlage { versorgt (0/1), ein [0/1 je Eingang] }
-   *   erregt        je Eintrag von `an` der Anlage 0/1: Die Spule liegt zwischen einem Außenleiter und N
-   *   leuchtet      je Betriebsmittel der Anlage 0/1 (0 bei allem, was keine Leuchte ist)
-   *   motor         je Betriebsmittel der Anlage null oder { laeuft: true/false, richtung: 'rechts' | 'links' | null,
-   *                 schaltung: 'stern' | 'dreieck' | null }; schaltung nur beim Motor mit sechs Klemmen
-   *   kurzschluss   true, wenn irgendwo zwei verschiedene Potentiale (außer N und PE) in einem Knoten liegen
-   *   loestAus      Indizes in `ausg` der Schutzorgane, die jetzt auslösen, aufsteigend
-   *   ungeschuetzt  true bei Kurzschluss, wenn kein Schutzorgan auslöst
-   *   diagnosen     [{ kennzeichen, text }] zu nicht erregten Verbrauchern (Spule, Leuchte), die nach ihrem Anschluss
-   *                 eigentlich Spannung haben könnten; nur zur Anzeige und für den Bericht, ohne Wirkung. Das
-   *                 Kennzeichen ist bei einem Verbraucher ohne Kennzeichen seine id. Sortiert.
-   *   potentiale    je Netz die Leiter (L1, L2, L3, N, PE, sortiert), die im Knoten des Netzes liegen
-   * }
-   *
-   * Hat ein Betriebsmittel mehrere Hauptsymbole (nur bei Hand- und Sensorbetätigung erlaubt), gilt für Spule,
-   * Leuchte und Motor das erste nach id; die übrigen werden nicht ausgewertet.
+   * Was die Stellung st im Netz bewirkt: die leitenden Kanten (Pole, Kontakte, Ausgänge von Bauteilen mit Innenleben),
+   * die Verbraucher (Spulen, Leuchten), die Motoren und die Knoten, die die Kanten bilden.
    */
-  function rechne(anlage, st) {
-    const anzahl = anlage.netze.anzahl;
-    const leiter = anlage.netze.leiter;
-    const betaetigt = (bmIndex) => betaetigtIn(anlage, st, bmIndex);
-
+  function netzDerStellung(anlage, st) {
     const kanten = [];
     const verbraucher = [];
     const motoren = [];
@@ -1091,7 +1103,7 @@
       const e = PlanBibliothek.eintrag(b.typ);
       if (!e) return;
       if (e.rolle === 'kontakt' || e.rolle === 'schutz') {
-        const wert = betaetigt(b.bm);
+        const leitet = polLeitet(anlage, st, b, e);
         for (let k = 1; k <= e.pole; k++) {
           const keys = polSchluessel(e, k);
           const oben = keys[0];
@@ -1099,7 +1111,7 @@
           const a = b.netze[oben];
           const z = b.netze[unten];
           if (a === undefined || z === undefined || a === z) continue;
-          if (leitetPol(e, wert)) kanten.push({ a: a, b: z, schutz: e.rolle === 'schutz' ? b : null });
+          if (leitet) kanten.push({ a: a, b: z, schutz: e.rolle === 'schutz' ? b : null });
         }
       } else if (e.rolle === 'spule' || e.typ === 'leuchte') {
         verbraucher.push(b);
@@ -1110,11 +1122,52 @@
     anlage.inneres.forEach((c) => {
       c.ausgaenge.forEach((p, k) => {
         if (p[0] < 0 || p[1] < 0 || p[0] === p[1]) return;
-        if (st.aus && st.aus[c.erster + k]) kanten.push({ a: p[0], b: p[1], schutz: null });
+        if (st.aus[c.erster + k]) kanten.push({ a: p[0], b: p[1], schutz: null });
       });
     });
+    const knoten = bildeKnoten(anlage.netze.anzahl, anlage.netze.leiter, kanten, null, null);
+    return { kanten: kanten, verbraucher: verbraucher, motoren: motoren, knoten: knoten };
+  }
 
-    const knoten = bildeKnoten(anzahl, leiter, kanten, null, null);
+  /**
+   * Wertet eine Stellung aus (Architektur 3.3): rein; die Rechnung steht in `rechne`, `auswerten` merkt sich das
+   * Ergebnis je Stellung (siehe dort). Das Ergebnis ist eingefroren.
+   *
+   * stellung = { bet, ausg, an, aus }   je ein Feld aus 0 und 1, so lang wie die Liste gleichen Namens in der Anlage:
+   *                 bet: Hand- und Sensorbetätigung betätigt, ausg: Schutzorgan ausgelöst, an: Spule angezogen,
+   *                 aus: Ausgang eines Bauteils mit Innenleben 1 (alle Ausgänge hintereinander, siehe Dateikopf).
+   *
+   * Ein Kontakt folgt dem „betätigt“ seines Betriebsmittels: Schließer geschlossen bei 1, Öffner bei 0. Ein Kontakt
+   * ohne Betriebsmittel oder zu einem abwesenden bleibt in Ruhelage. Die Hilfskontakte eines Schutzorgans folgen
+   * dem Feld `hilfskontakte` seiner Zeile in der Bibliothek: Bei 'hauptpole' ist „betätigt“ eingeschaltet (nicht
+   * ausgelöst), bei 'ausloesung' ausgelöst. Die Pole eines Schutzorgans leiten, solange es nicht ausgelöst ist,
+   * außer bei einem ohne `kurzschlussschutz` (Motorschutzrelais): Dessen Pole leiten immer. Ein abwesendes
+   * Schutzorgan kann nicht auslösen und leitet immer; ein Schutzorgan ohne Kennzeichen ist ein namenloses
+   * Betriebsmittel und löst aus wie jedes andere.
+   *
+   * Ergebnis = {
+   *   innere        je Eintrag von `inneres` der Anlage { versorgt (0/1), ein [0/1 je Eingang] }
+   *   erregt        je Eintrag von `an` der Anlage 0/1: Die Spule liegt zwischen einem Außenleiter und N
+   *   leuchtet      je Betriebsmittel der Anlage 0/1 (0 bei allem, was keine Leuchte ist)
+   *   motor         je Betriebsmittel der Anlage null oder { laeuft: true/false, richtung: 'rechts' | 'links' | null,
+   *                 schaltung: 'stern' | 'dreieck' | null }; schaltung nur beim Motor mit sechs Klemmen
+   *   kurzschluss   true, wenn irgendwo zwei verschiedene Potentiale (außer N und PE) in einem Knoten liegen
+   *   loestAus      Indizes in `ausg` der Schutzorgane mit Kurzschlussschutz, die jetzt auslösen, aufsteigend
+   *   ungeschuetzt  true bei Kurzschluss, wenn kein Schutzorgan auslöst
+   *   potentiale    je Netz die Leiter (L1, L2, L3, N, PE, sortiert), die im Knoten des Netzes liegen
+   * }
+   * Die Diagnosen zu nicht erregten Verbrauchern gehören nicht dazu (siehe `diagnosen`).
+   *
+   * Hat ein Betriebsmittel mehrere Hauptsymbole (nur bei Hand- und Sensorbetätigung erlaubt), gilt für Spule,
+   * Leuchte und Motor das erste nach id; die übrigen werden nicht ausgewertet.
+   */
+  function rechne(anlage, st) {
+    const anzahl = anlage.netze.anzahl;
+    const leiter = anlage.netze.leiter;
+    const netz = netzDerStellung(anlage, st);
+    const kanten = netz.kanten;
+    const knoten = netz.knoten;
+
     const potentiale = [];
     let kurzschluss = false;
     for (let n = 0; n < anzahl; n++) {
@@ -1123,16 +1176,18 @@
     }
 
     // Welche Schutzorgane auslösen: Ein Pol führt Kurzschlussstrom, wenn seine beiden Enden ohne ihn verschiedene
-    // Potentiale erreichen.
+    // Potentiale erreichen. Ohne Kurzschluss im Knoten gibt es keinen solchen Pol.
     const ausloesend = new Set();
-    kanten.forEach((kante) => {
-      const g = kante.schutz;
-      if (!g || PlanBibliothek.eintrag(g.typ).antrieb === 'motorschutzrelais') return;
-      const bm = g.bm >= 0 ? anlage.betriebsmittel[g.bm] : null;
-      if (!bm || bm.abwesend || bm.liste !== 'ausg') return;
-      const ohne = bildeKnoten(anzahl, leiter, kanten, kante, null);
-      if (treibtKurzschluss(ohne.potentiale(kante.a), ohne.potentiale(kante.b))) ausloesend.add(bm.platz);
-    });
+    if (kurzschluss) {
+      kanten.forEach((kante) => {
+        const g = kante.schutz;
+        if (!g || !PlanBibliothek.eintrag(g.typ).kurzschlussschutz) return;
+        const bm = g.bm >= 0 ? anlage.betriebsmittel[g.bm] : null;
+        if (!bm || bm.abwesend || bm.liste !== 'ausg') return;
+        const ohne = bildeKnoten(anzahl, leiter, kanten, kante, null);
+        if (treibtKurzschluss(ohne.potentiale(kante.a), ohne.potentiale(kante.b))) ausloesend.add(bm.platz);
+      });
+    }
     const loestAus = Array.from(ausloesend).sort((x, y) => x - y);
 
     const innere = anlage.inneres.map((c) => {
@@ -1152,7 +1207,6 @@
       kurzschluss: kurzschluss,
       loestAus: loestAus,
       ungeschuetzt: kurzschluss && loestAus.length === 0,
-      diagnosen: [],
       potentiale: potentiale,
     };
 
@@ -1162,26 +1216,19 @@
       return bm && !bm.abwesend && bm.haupt[0] === b.id ? bm : null;
     };
 
-    const erregtVon = (b) => {
-      const pa = knoten.potentiale(b.netze.o);
-      const pb = knoten.potentiale(b.netze.u);
-      return (einePhase(pa) !== null && nurN(pb)) || (einePhase(pb) !== null && nurN(pa));
-    };
-
-    const erregteIds = new Set();
-    verbraucher.forEach((b) => {
-      if (erregtVon(b)) erregteIds.add(b.id);
+    netz.verbraucher.forEach((b) => {
       const bm = massgeblich(b);
       if (!bm) return;
       const index = anlage.betriebsmittel.indexOf(bm);
+      const erregt = istErregt(knoten, b) ? 1 : 0;
       if (PlanBibliothek.eintrag(b.typ).rolle === 'spule') {
-        if (bm.liste === 'an') ergebnis.erregt[bm.platz] = erregteIds.has(b.id) ? 1 : 0;
+        if (bm.liste === 'an') ergebnis.erregt[bm.platz] = erregt;
       } else {
-        ergebnis.leuchtet[index] = erregteIds.has(b.id) ? 1 : 0;
+        ergebnis.leuchtet[index] = erregt;
       }
     });
 
-    motoren.forEach((b) => {
+    netz.motoren.forEach((b) => {
       const bm = massgeblich(b);
       if (!bm) return;
       const index = anlage.betriebsmittel.indexOf(bm);
@@ -1210,13 +1257,29 @@
       }
       ergebnis.motor[index] = aus;
     });
+    return ergebnis;
+  }
 
-    // Diagnose: Jeder nicht erregte Verbraucher wird einzeln betrachtet, die anderen Verbraucher leiten dabei.
+  /** Ob die Potentialmenge genau N und PE enthält. */
+  function nUndPe(potentiale) {
+    return potentiale.length === 2 && potentiale.indexOf('N') >= 0 && potentiale.indexOf('PE') >= 0;
+  }
+
+  /**
+   * Die Diagnosen der Stellung st: Jeder nicht erregte Verbraucher wird einzeln betrachtet, die anderen Verbraucher
+   * leiten dabei. [{ kennzeichen, text }], sortiert; das Kennzeichen ist bei einem Verbraucher ohne Kennzeichen seine id.
+   */
+  function diagnosenVon(anlage, st) {
+    const netz = netzDerStellung(anlage, st);
+    const anzahl = anlage.netze.anzahl;
+    const leiter = anlage.netze.leiter;
+    const verbraucher = netz.verbraucher;
+    const diagnosen = [];
     verbraucher.forEach((c) => {
-      if (erregteIds.has(c.id) || c.netze.o === undefined || c.netze.u === undefined) return;
+      if (istErregt(netz.knoten, c) || c.netze.o === undefined || c.netze.u === undefined) return;
       const andere = verbraucher.filter((d) => d !== c && d.netze.o !== undefined && d.netze.u !== undefined);
       const extra = andere.map((d) => ({ a: d.netze.o, b: d.netze.u }));
-      const mit = bildeKnoten(anzahl, leiter, kanten, null, extra);
+      const mit = bildeKnoten(anzahl, leiter, netz.kanten, null, extra);
       const pa = mit.potentiale(c.netze.o);
       const pb = mit.potentiale(c.netze.u);
       if (istKurzschluss(pa) || istKurzschluss(pb)) return;
@@ -1225,7 +1288,7 @@
       const phaseB = einePhase(pb);
       let text = null;
       if ((phaseA !== null && nurN(pb)) || (phaseB !== null && nurN(pa))) {
-        const namen = reihenPartner(c, verbraucher, knoten);
+        const namen = reihenPartner(c, verbraucher, netz.knoten);
         if (namen.length > 0) {
           text = 'Liegt in Reihe mit ' + namen.join(', ') + ': Die Spannung teilt sich auf, keiner bekommt die volle.';
         }
@@ -1236,47 +1299,115 @@
         }
       } else if ((phaseA !== null && pb.length === 0) || (phaseB !== null && pa.length === 0)) {
         text = 'Rückleiter fehlt: Auf der anderen Seite ist kein Neutralleiter N angeschlossen.';
+      } else if ((phaseA !== null && nUndPe(pb)) || (phaseB !== null && nUndPe(pa))) {
+        text = 'Der Rückleiter N ist mit PE verbunden.';
       } else if ((phaseA !== null && pb[0] === 'PE' && pb.length === 1) || (phaseB !== null && pa[0] === 'PE' && pa.length === 1)) {
         text = 'PE ist kein Rückleiter: Der Rückleiter gehört an N, nicht an PE.';
       }
-      if (text !== null) ergebnis.diagnosen.push({ kennzeichen: kennungVon(c), text: text });
+      if (text !== null) diagnosen.push({ kennzeichen: kennungVon(c), text: text });
     });
-    ergebnis.diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
-    return ergebnis;
+    diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
+    return diagnosen;
   }
 
   /**
-   * Das Ergebnis je Stellung wird im Zwischenspeicher der Anlage gehalten: Die Suche der Bewertung besucht dieselben
-   * Stellungen sehr oft. Der Speicher hängt als nicht aufzählbares Feld an der Anlage und nicht in einer Closure aus
-   * `uebersetze`: Die Anlage wird als Datenwert weitergereicht (JSON-Umweg, Kopien), eine Closure ginge dabei
-   * verloren, ein aufzählbares Feld würde mitserialisiert. Fehlt der Speicher, wird er hier neu angelegt.
+   * Das Ergebnis je Stellung wird je Anlage gemerkt: Die Suche der Bewertung besucht dieselben Stellungen sehr oft. Der
+   * Speicher liegt neben der Anlage und nicht an ihr: Eine eingefrorene Anlage nimmt kein Feld an, und mit der Anlage
+   * verschwindet auch ihr Speicher. Wird dieselbe Anlage verändert, stimmt er nicht mehr (siehe `uebersetze`).
    */
+  const ZWISCHENSPEICHER = new WeakMap();
+
   function zwischenspeicher(anlage) {
-    if (!Object.prototype.hasOwnProperty.call(anlage, ZWISCHENSPEICHER)) {
-      Object.defineProperty(anlage, ZWISCHENSPEICHER, { value: new Map(), enumerable: false });
-    }
-    return anlage[ZWISCHENSPEICHER];
+    if (!ZWISCHENSPEICHER.has(anlage)) ZWISCHENSPEICHER.set(anlage, new Map());
+    return ZWISCHENSPEICHER.get(anlage);
   }
 
-  /** Die Stellung auf die Längen der Listen der Anlage normiert (fehlend gilt 0) und als Text. */
-  function stellungsSchluessel(anlage, st) {
-    const teil = (name) => {
-      const feld = st[name] || [];
-      return anlage[name].map((x, i) => (feld[i] ? '1' : '0')).join('');
-    };
-    const aus = st.aus || [];
-    const nAus = anlage.inneres.reduce((summe, c) => summe + c.ausgaenge.length, 0);
-    let ausText = '';
-    for (let i = 0; i < nAus; i++) ausText += aus[i] ? '1' : '0';
-    return teil('bet') + '|' + teil('ausg') + '|' + teil('an') + '|' + ausText;
+  /** Friert den Wert und alles darin ein. */
+  function friere(wert) {
+    if (wert === null || typeof wert !== 'object' || Object.isFrozen(wert)) return wert;
+    Object.freeze(wert);
+    Object.keys(wert).forEach((k) => friere(wert[k]));
+    return wert;
+  }
+
+  /** Die Stellung als Text; ihre Felder sind geprüft oder stammen aus einem geprüften Zustand. */
+  function stellungsSchluessel(st) {
+    return st.bet.join('') + '|' + st.ausg.join('') + '|' + st.an.join('') + '|' + st.aus.join('');
+  }
+
+  /** `auswerten` ohne Prüfung der Eingaben, für den Kern selbst. */
+  function auswertenRoh(anlage, st) {
+    const speicher = zwischenspeicher(anlage);
+    const schluessel = stellungsSchluessel(st);
+    if (!speicher.has(schluessel)) speicher.set(schluessel, friere(rechne(anlage, st)));
+    return speicher.get(schluessel);
+  }
+
+  // ------------------------------------------------------------------
+  // Prüfung der Eingaben der öffentlichen Funktionen
+  // ------------------------------------------------------------------
+  function istNullEins(feld, laenge) {
+    return Array.isArray(feld) && feld.length === laenge && feld.every((x) => x === 0 || x === 1);
+  }
+
+  function ausgangsAnzahl(anlage) {
+    return anlage.inneres.reduce((summe, c) => summe + c.ausgaenge.length, 0);
+  }
+
+  /** Ein Satz, wenn `anlage` keine Anlage aus `uebersetze` sein kann, sonst null. */
+  function anlageFehler(anlage) {
+    const satz = 'Die Anlage stammt nicht aus „uebersetze“ oder wurde verändert.';
+    if (!istObjekt(anlage)) return satz;
+    const listen = ['bet', 'ausg', 'an', 'betriebsmittel', 'bauteile', 'inneres'];
+    if (!listen.every((n) => Array.isArray(anlage[n]))) return satz;
+    const netz = anlage.netze;
+    if (!istObjekt(netz) || !Number.isInteger(netz.anzahl) || netz.anzahl < 0) return satz;
+    if (!Array.isArray(netz.leiter) || netz.leiter.length !== netz.anzahl) return satz;
+    if (!anlage.betriebsmittel.every(istObjekt)) return satz;
+    const index = (i) => Number.isInteger(i) && i >= 0 && i < anlage.betriebsmittel.length;
+    if (!['bet', 'ausg', 'an'].every((n) => anlage[n].every(index))) return satz;
+    const inneresGanz = (c) => istObjekt(c) && typeof c.id === 'string' && Array.isArray(c.ausgaenge) &&
+      Array.isArray(c.eingaenge);
+    if (!anlage.inneres.every(inneresGanz)) return satz;
+    return null;
+  }
+
+  function stellungFehler(anlage, st) {
+    if (!istObjekt(st)) return 'Die Stellung ist kein Objekt.';
+    const gut = istNullEins(st.bet, anlage.bet.length) && istNullEins(st.ausg, anlage.ausg.length) &&
+      istNullEins(st.an, anlage.an.length) && istNullEins(st.aus, ausgangsAnzahl(anlage));
+    if (gut) return null;
+    return 'Die Stellung passt nicht zur Anlage: bet, ausg, an und aus müssen Listen aus 0 und 1 sein, so lang wie in der Anlage.';
+  }
+
+  /** Ein Satz, wenn `z` kein vollständiger Zustand der Anlage ist, sonst null. */
+  function zustandFehler(anlage, z) {
+    if (!istObjekt(z)) return 'Der Zustand ist kein Objekt.';
+    const gut = istNullEins(z.bet, anlage.bet.length) && istNullEins(z.ausg, anlage.ausg.length) &&
+      istNullEins(z.an, anlage.an.length) && (z.ks === 0 || z.ks === 1);
+    if (!gut) {
+      return 'Der Zustand passt nicht zur Anlage: bet, ausg und an müssen Listen aus 0 und 1 sein, so lang wie in der Anlage, ks 0 oder 1.';
+    }
+    if (!istObjekt(z.inneres)) return 'Dem Zustand fehlt das Feld inneres.';
+    const fehlt = anlage.inneres.find((c) => {
+      if (!hat(z.inneres, c.id)) return true;
+      const e = z.inneres[c.id];
+      return !istObjekt(e) || e.zustand === undefined || !istNullEins(e.aus, c.ausgaenge.length);
+    });
+    if (fehlt) return 'Dem Zustand fehlt das Innenleben von ' + fehlt.bezeichnung + '.';
+    return null;
   }
 
   function auswerten(anlage, stellung) {
-    const st = stellung || {};
-    const speicher = zwischenspeicher(anlage);
-    const schluessel = stellungsSchluessel(anlage, st);
-    if (!speicher.has(schluessel)) speicher.set(schluessel, rechne(anlage, st));
-    return speicher.get(schluessel);
+    const f = anlageFehler(anlage) || stellungFehler(anlage, stellung);
+    if (f !== null) return { fehler: f };
+    return auswertenRoh(anlage, stellung);
+  }
+
+  function diagnosen(anlage, stellung) {
+    const f = anlageFehler(anlage) || stellungFehler(anlage, stellung);
+    if (f !== null) return { fehler: f };
+    return diagnosenVon(anlage, stellung);
   }
 
   // ------------------------------------------------------------------
@@ -1296,14 +1427,19 @@
     return { bet: z.bet, ausg: z.ausg, an: z.an, aus: ausgaengeFlach(anlage, z) };
   }
 
-  /** Eine Kopie, tief genug, dass kein Schritt den übergebenen Zustand berührt (innere Zustände sind JSON). */
-  function kopiere(z) {
-    const inneres = {};
-    Object.keys(z.inneres).forEach((id) => {
-      const e = z.inneres[id];
-      inneres[id] = { zustand: kopiereJson(e.zustand), aus: e.aus.slice() };
+  /** Eine Kopie der inneren Zustände, die nur die Bauteile der Anlage enthält; ohne Prototyp wegen der Kennungen. */
+  function kopiereInneres(anlage, z) {
+    const inneres = ohnePrototyp();
+    anlage.inneres.forEach((c) => {
+      const e = z.inneres[c.id];
+      inneres[c.id] = { zustand: kopiereJson(e.zustand), aus: e.aus.slice() };
     });
-    return { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: inneres };
+    return inneres;
+  }
+
+  /** Eine Kopie, tief genug, dass kein Schritt den übergebenen Zustand berührt (innere Zustände sind JSON). */
+  function kopiere(anlage, z) {
+    return { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: kopiereInneres(anlage, z) };
   }
 
   function sortiert(namen) {
@@ -1384,6 +1520,17 @@
   }
 
   /**
+   * Die Namen, die in den Durchläufen ab dem Durchlauf `ab` geschaltet haben, sortiert (so wird Schwingen gemeldet).
+   */
+  function schwingt(verlauf, ab) {
+    const namen = verlauf.slice(ab).reduce((summe, liste) => summe.concat(liste), []);
+    return { stabil: false, schwingend: sortiert(namen), durchlaeufe: verlauf.length };
+  }
+
+  /** Obergrenze der Durchläufe; erreicht sie nur ein Bauteil mit Innenleben, dessen Schlüssel sich nie wiederholt. */
+  const MAX_DURCHLAEUFE = 10000;
+
+  /**
    * Schaltet den Zustand z (wird verändert) bis nichts mehr schaltet (Architektur 3.4).
    *
    * `z.ks` heißt danach genau: In diesem Aufruf trat ein Kurzschluss auf (ungeschützt, auslösend oder in der
@@ -1391,29 +1538,27 @@
    * beendet hat, zählt; im Folgeschritt ist `ks` wieder 0.
    *
    * Ergebnis { stabil, schwingend, durchlaeufe }: `durchlaeufe` zählt die Durchläufe, in denen etwas geschaltet hat.
-   * Bei Flattern (mehr als 2·Betriebsmittel + 4 Durchläufe) enthält `schwingend` die Namen der Betriebsmittel, die in
-   * den letzten zwei Durchläufen geschaltet haben, und die Bezeichnungen der Bauteile mit Innenleben, die sich geändert
-   * haben.
+   * Der Ablauf ist deterministisch: Wiederholt sich der Zustand (zustandsSchluessel, am Anfang eines Durchlaufs), geht
+   * es ewig so weiter. Dann ist `stabil` false und `schwingend` nennt, was zwischen dem ersten Auftreten und der
+   * Wiederholung geschaltet hat: Kennzeichen der Betriebsmittel und Bezeichnungen der Bauteile mit Innenleben,
+   * sortiert. Ebenso, wenn die Obergrenze von 10000 Durchläufen erreicht ist; dann sind es die Namen der letzten
+   * zwei Durchläufe.
    */
   function einschwingen(anlage, z) {
-    const grenze = 2 * (anlage.betriebsmittel.length + anlage.inneres.length) + 4;
     const verlauf = [];
+    const gesehen = new Map();
     z.ks = 0;
     for (;;) {
-      const a = auswerten(anlage, stellungVon(anlage, z));
+      const a = auswertenRoh(anlage, stellungVon(anlage, z));
       const w = sollAenderungen(anlage, z, a);
       if (a.loestAus.length === 0 && w.ruhig) {
         if (a.ungeschuetzt) z.ks = 1;
         return { stabil: true, schwingend: [], durchlaeufe: verlauf.length };
       }
-      if (verlauf.length >= grenze) {
-        const letzte = verlauf.slice(-2).reduce((summe, liste) => summe.concat(liste), []);
-        return {
-          stabil: false,
-          schwingend: sortiert(letzte),
-          durchlaeufe: verlauf.length,
-        };
-      }
+      const schluessel = schluesselVon(anlage, z);
+      if (gesehen.has(schluessel)) return schwingt(verlauf, gesehen.get(schluessel));
+      if (verlauf.length >= MAX_DURCHLAEUFE) return schwingt(verlauf, verlauf.length - 2);
+      gesehen.set(schluessel, verlauf.length);
       const geaendert = [];
       verlauf.push(geaendert);
       if (a.loestAus.length > 0) {
@@ -1432,7 +1577,7 @@
         w.ausAn.forEach((i) => {
           probe.aus[i] = 1;
         });
-        const p = auswerten(anlage, probe);
+        const p = auswertenRoh(anlage, probe);
         if (p.loestAus.length > 0) loeseAus(anlage, z, p.loestAus, geaendert);
         else if (p.ungeschuetzt) z.ks = 1;
       }
@@ -1459,17 +1604,29 @@
 
   /**
    * Der Zustand nach dem Einschalten: alle Spulen abgefallen, nichts ausgelöst, Hand- und Sensorbetätigungen wie in
-   * start.bet (Feld aus 0 und 1 je Platz in `bet`; fehlt es, ist alles in Ruhelage), dann eingeschwungen.
-   * Jedes Bauteil mit Innenleben beginnt mit dem Zustand aus `erzeuge` und Ausgängen 0. Ergebnis wie bei `schritt`.
+   * start.bet (Liste aus 0 und 1, so lang wie `bet` der Anlage; fehlt `start` oder `bet`, ist alles in Ruhelage),
+   * dann eingeschwungen. Jedes Bauteil mit Innenleben beginnt mit dem Zustand aus `erzeuge` und Ausgängen 0.
+   * Ergebnis wie bei `schritt`, bei einer fehlerhaften Anlage oder einem fehlerhaften `start` { fehler: 'Satz' }.
    */
   function einschalten(anlage, start) {
-    const bet = start && Array.isArray(start.bet) ? start.bet : [];
-    const inneres = {};
+    const f = anlageFehler(anlage);
+    if (f !== null) return { fehler: f };
+    let bet = anlage.bet.map(() => 0);
+    if (start !== undefined && start !== null) {
+      if (!istObjekt(start)) return { fehler: 'Der Start muss ein Objekt sein.' };
+      if (start.bet !== undefined) {
+        if (!istNullEins(start.bet, anlage.bet.length)) {
+          return { fehler: 'Der Start passt nicht zur Anlage: bet muss eine Liste aus 0 und 1 sein, so lang wie in der Anlage.' };
+        }
+        bet = start.bet.slice();
+      }
+    }
+    const inneres = ohnePrototyp();
     anlage.inneres.forEach((c) => {
       inneres[c.id] = { zustand: kopiereJson(c.start), aus: nullen(c.ausgaenge.length) };
     });
     const z = {
-      bet: anlage.bet.map((x, i) => (bet[i] ? 1 : 0)),
+      bet: bet,
       ausg: anlage.ausg.map(() => 0),
       an: anlage.an.map(() => 0),
       ks: 0,
@@ -1478,21 +1635,8 @@
     return abschluss(anlage, z);
   }
 
-  function zustandFehler(anlage, z) {
-    if (!istObjekt(z)) return 'Der Zustand ist kein Objekt.';
-    const gleichLang = ['bet', 'ausg', 'an'].every((n) => Array.isArray(z[n]) && z[n].length === anlage[n].length);
-    if (!gleichLang) return 'Der Zustand passt nicht zur Anlage: bet, ausg und an müssen so lang sein wie in der Anlage.';
-    if (!istObjekt(z.inneres)) return 'Dem Zustand fehlt das Feld inneres.';
-    const fehlt = anlage.inneres.find((c) => {
-      const e = z.inneres[c.id];
-      return !istObjekt(e) || e.zustand === undefined || !Array.isArray(e.aus) || e.aus.length !== c.ausgaenge.length;
-    });
-    if (fehlt) return 'Dem Zustand fehlt das Innenleben von ' + fehlt.bezeichnung + '.';
-    return null;
-  }
-
   function eingeschwungen(anlage, z) {
-    const a = auswerten(anlage, stellungVon(anlage, z));
+    const a = auswertenRoh(anlage, stellungVon(anlage, z));
     return a.loestAus.length === 0 && sollAenderungen(anlage, z, a).ruhig;
   }
 
@@ -1503,15 +1647,9 @@
     return typeof bm.zeit === 'number' ? bm.zeit : null;
   }
 
-  /**
-   * Die Zeitabläufe, die gerade ausstehen, nach k sortiert: anzugverzögert, wenn erregt und nicht angezogen,
-   * abfallverzögert, wenn nicht erregt und angezogen. „Erregt“ ist, was `auswerten` für den Zustand sagt. Jeder
-   * Eintrag lässt sich unverändert an `schritt` geben: { art: 'zeit', k, kennzeichen, verzoegerung, zeit }.
-   * Danach folgen die Ereignisse der versorgten Bauteile mit Innenleben, nach Kennung: { art: 'innen', bauteil,
-   * ereignis }, `ereignis` so, wie das Bauteil es liefert. Ein Bauteil ohne Versorgung hat keine.
-   */
-  function ereignisse(anlage, zustand) {
-    const a = auswerten(anlage, stellungVon(anlage, zustand));
+  /** `ereignisse` für einen geprüften Zustand. */
+  function zeitEreignisse(anlage, zustand) {
+    const a = auswertenRoh(anlage, stellungVon(anlage, zustand));
     const liste = [];
     anlage.an.forEach((bmIndex, k) => {
       const bm = anlage.betriebsmittel[bmIndex];
@@ -1524,13 +1662,22 @@
         liste.push({ art: 'zeit', k: k, kennzeichen: nameVon(bm), verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
       }
     });
-    anlage.inneres.forEach((c, i) => {
-      if (a.innere[i].versorgt !== 1) return;
-      const offen = verhaltenVon(c).ereignisse(kopiereJson(zustand.inneres[c.id].zustand));
-      if (!Array.isArray(offen)) throw new Error('PlanSim: Das Innenleben von ' + c.bezeichnung + ' muss eine Liste liefern.');
-      offen.forEach((e) => liste.push({ art: 'innen', bauteil: c.id, ereignis: e }));
-    });
     return liste;
+  }
+
+  /**
+   * Die Zeitabläufe der Relais, die gerade ausstehen, nach k sortiert: anzugverzögert, wenn erregt und nicht
+   * angezogen, abfallverzögert, wenn nicht erregt und angezogen. „Erregt“ ist, was `auswerten` für den Zustand sagt.
+   * Jeder Eintrag lässt sich unverändert an `schritt` geben: { art: 'zeit', k, kennzeichen, verzoegerung, zeit }.
+   * Zeitereignisse von Bauteilen mit Innenleben gibt es nicht.
+   *
+   * Bei einer fehlerhaften Anlage oder einem fehlerhaften Zustand kommt statt der Liste { fehler: 'Satz' }: Eine
+   * Liste ist ein Array, der Fehlerwert nicht.
+   */
+  function ereignisse(anlage, zustand) {
+    const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
+    if (f !== null) return { fehler: f };
+    return zeitEreignisse(anlage, zustand);
   }
 
   /**
@@ -1542,33 +1689,37 @@
    *                 (anzugverzögert) oder 0 (abfallverzögert)
    *
    * Ergebnis { zustand, stabil, schwingend, durchlaeufe } (Zustand siehe Dateikopf). Ein Schritt aus einem nicht
-   * eingeschwungenen Zustand oder mit einem unzulässigen Ereignis ist ein Fehler des Aufrufers und liefert
-   * { fehler: 'Satz' } ohne Zustand.
+   * eingeschwungenen Zustand, mit einer fehlerhaften Anlage oder einem fehlerhaften Zustand oder mit einem
+   * unzulässigen Ereignis ist ein Fehler des Aufrufers und liefert { fehler: 'Satz' } ohne Zustand.
    */
   function schritt(anlage, zustand, ereignis) {
-    const f = zustandFehler(anlage, zustand);
+    const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
     if (f !== null) return { fehler: f };
     if (!eingeschwungen(anlage, zustand)) {
       return { fehler: 'Der Zustand ist nicht eingeschwungen; ein Schritt geht nur von einem stabilen Zustand aus.' };
     }
     if (!istObjekt(ereignis)) return { fehler: 'Das Ereignis muss ein Objekt mit art sein.' };
-    const z = kopiere(zustand);
+    const z = kopiere(anlage, zustand);
     if (ereignis.art === 'eingang') {
       if (ereignis.liste !== 'bet' && ereignis.liste !== 'ausg') {
-        return { fehler: 'Ein Eingang liegt in der Liste „bet“ oder „ausg“.' };
+        return { fehler: 'Ein Eingang gehört zu einer Betätigung oder zu einem Schutzorgan.' };
       }
       const i = ereignis.i;
       if (!Number.isInteger(i) || i < 0 || i >= z[ereignis.liste].length) {
-        return { fehler: 'Der Eingang ' + i + ' gibt es in der Liste „' + ereignis.liste + '“ nicht.' };
+        const was = ereignis.liste === 'bet' ? 'Betätigungen' : 'Schutzorgane';
+        return { fehler: 'Den Eingang ' + i + ' gibt es bei den ' + was + ' nicht.' };
       }
       z[ereignis.liste][i] = z[ereignis.liste][i] ? 0 : 1;
     } else if (ereignis.art === 'zeit') {
-      const offen = ereignisse(anlage, zustand).find((e) => e.art === 'zeit' && e.k === ereignis.k);
-      if (!offen) return { fehler: 'Für ' + ereignis.k + ' steht kein Zeitablauf aus.' };
+      const offen = zeitEreignisse(anlage, zustand).find((e) => e.k === ereignis.k);
+      if (!offen) {
+        const k = ereignis.k;
+        if (Number.isInteger(k) && k >= 0 && k < anlage.an.length) {
+          return { fehler: 'Für ' + spulenName(anlage, k) + ' steht kein Zeitablauf aus.' };
+        }
+        return { fehler: 'Ein Zeitablauf mit der Nummer ' + k + ' gibt es nicht.' };
+      }
       z.an[offen.k] = offen.verzoegerung === 'anzug' ? 1 : 0;
-    } else if (ereignis.art === 'innen') {
-      // Hier kommen später die Zeitereignisse einer Logikeinheit an; bis dahin kennt der Kern keine Wirkung.
-      return { fehler: 'Ein Zeitereignis eines Bauteils mit Innenleben kann der Kern noch nicht ausführen.' };
     } else {
       return { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
     }
@@ -1577,7 +1728,7 @@
 
   /**
    * Was eine Anzeige braucht, abgeleitet aus `auswerten` und dem Zustand; ohne Uhr, ohne Sekunden (der Ablauf der Zeit
-   * gehört zum Editor). Nur lesen, nichts davon verändern.
+   * gehört zum Editor). Alles darin gehört dem Aufrufer: Es sind Kopien, ihre Veränderung ändert kein späteres Ergebnis.
    *
    * anzeige = {
    *   netze            je Netz die Leiter im Knoten (Potentiale, wie bei `auswerten`)
@@ -1589,22 +1740,28 @@
    *   ks               true: In diesem Schritt trat ein Kurzschluss auf oder er besteht (wie `zustand.ks`)
    *   kurzschlussBleibt  true: In der Stellung des Zustands besteht ein Kurzschluss
    *   ungeschuetzt     true: Er besteht und kein Schutzorgan löst aus
-   *   diagnosen        wie bei `auswerten`
-   *   inneres          `zustand.inneres`, unverändert
+   *   diagnosen        wie `diagnosen`
+   *   inneres          Kopie von `zustand.inneres`
    *   innenleben       je Bauteil mit Innenleben (Schlüssel: Kennung) { versorgt (true/false), ein [0/1 je Eingang],
    *                    aus [0/1 je Ausgang] }
    * }
+   * `kontakte`, `inneres` und `innenleben` haben keinen Prototyp: Jede Kennung ist ein gültiger Schlüssel.
+   *
+   * Bei einer fehlerhaften Anlage oder einem fehlerhaften Zustand kommt { fehler: 'Satz' } statt der Anzeige; eine
+   * Anzeige hat kein Feld `fehler`.
    */
   function anzeige(anlage, zustand) {
+    const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
+    if (f !== null) return { fehler: f };
     const st = stellungVon(anlage, zustand);
-    const a = auswerten(anlage, st);
-    const kontakte = {};
+    const a = auswertenRoh(anlage, st);
+    const kontakte = ohnePrototyp();
     anlage.bauteile.forEach((b) => {
       const e = PlanBibliothek.eintrag(b.typ);
       if (!e || (e.rolle !== 'kontakt' && e.rolle !== 'schutz')) return;
-      const wert = betaetigtIn(anlage, st, b.bm);
       const poleListe = [];
-      for (let k = 0; k < e.pole; k++) poleListe.push(leitetPol(e, wert));
+      const leitet = polLeitet(anlage, st, b, e);
+      for (let k = 0; k < e.pole; k++) poleListe.push(leitet);
       kontakte[b.id] = poleListe;
     });
     const betriebsmittel = anlage.betriebsmittel.map((bm, i) => ({
@@ -1616,9 +1773,9 @@
       angezogen: bm.liste === 'an' && betaetigtIn(anlage, st, i) === 1,
       erregt: bm.liste === 'an' && a.erregt[bm.platz] === 1,
       leuchtet: a.leuchtet[i] === 1,
-      motor: a.motor[i],
+      motor: a.motor[i] === null ? null : Object.assign({}, a.motor[i]),
     }));
-    const innenleben = {};
+    const innenleben = ohnePrototyp();
     anlage.inneres.forEach((c, i) => {
       innenleben[c.id] = {
         versorgt: a.innere[i].versorgt === 1,
@@ -1627,35 +1784,43 @@
       };
     });
     return {
-      netze: a.potentiale,
+      netze: a.potentiale.map((liste) => liste.slice()),
       kontakte: kontakte,
       betriebsmittel: betriebsmittel,
       ausgeloest: sortiert(betriebsmittel.filter((b) => b.ausgeloest).map((b) => b.name)),
-      ereignisse: ereignisse(anlage, zustand),
+      ereignisse: zeitEreignisse(anlage, zustand),
       ks: zustand.ks === 1,
       kurzschlussBleibt: a.kurzschluss,
       ungeschuetzt: a.ungeschuetzt,
-      diagnosen: a.diagnosen,
-      inneres: zustand.inneres,
+      diagnosen: diagnosenVon(anlage, st),
+      inneres: kopiereInneres(anlage, zustand),
       innenleben: innenleben,
     };
+  }
+
+  /** Der Schlüssel eines geprüften Zustands, siehe `zustandsSchluessel`. */
+  function schluesselVon(anlage, z) {
+    const teile = [stellungsSchluessel(stellungVon(anlage, z))];
+    anlage.inneres.forEach((c) => {
+      teile.push(JSON.stringify(verhaltenVon(c).schluessel(kopiereJson(z.inneres[c.id].zustand))));
+    });
+    return teile.join('|');
   }
 
   /**
    * Der Zustand als Schlüssel für die Suche der Bewertung: Zwei Zustände mit gleichem Schlüssel verhalten sich gleich.
    * Er enthält `bet`, `ausg`, `an`, die Ausgänge aller Bauteile mit Innenleben und je Bauteil dessen `schluessel`; `ks`
-   * gehört nicht dazu (es beschreibt den Schritt, nicht den Zustand).
+   * gehört nicht dazu (es beschreibt den Schritt, nicht den Zustand). Das Ergebnis ist ein Text; bei einer fehlerhaften
+   * Anlage oder einem fehlerhaften Zustand ist es { fehler: 'Satz' }, ein Objekt statt eines Textes.
    */
   function zustandsSchluessel(anlage, zustand) {
-    const teile = [stellungsSchluessel(anlage, stellungVon(anlage, zustand))];
-    anlage.inneres.forEach((c) => {
-      const e = zustand.inneres && zustand.inneres[c.id];
-      teile.push(JSON.stringify(verhaltenVon(c).schluessel(kopiereJson(e ? e.zustand : c.start))));
-    });
-    return teile.join('|');
+    const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
+    if (f !== null) return { fehler: f };
+    return schluesselVon(anlage, zustand);
   }
 
   return {
-    lies, netze, uebersetze, auswerten, einschalten, schritt, ereignisse, anzeige, zustandsSchluessel, registriereInneres,
+    lies, netze, uebersetze, auswerten, diagnosen, einschalten, schritt, ereignisse, anzeige, zustandsSchluessel,
+    registriereInneres,
   };
 });

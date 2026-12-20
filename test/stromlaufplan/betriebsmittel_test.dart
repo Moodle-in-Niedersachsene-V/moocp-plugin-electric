@@ -267,7 +267,7 @@ void main() {
         _b('B3', 'spule_anzug', 'K2', 100),
         _b('B4', 'schliesser', 'Q9', 150),
       ]);
-      final a = kern.uebersetze(aufgabe, plan, fremde: true);
+      final a = kern.uebersetze(aufgabe, plan);
       expect(texte(a, 'fehler'), isEmpty);
       final bm = liste(a, 'betriebsmittel');
       expect([for (final b in bm) b['kennzeichen']], ['Q1', 'K2', 'Q9']);
@@ -276,17 +276,18 @@ void main() {
       expect(texte(a, 'hinweise'), isEmpty);
     });
 
-    test('ohne Erlaubnis sind fremde Betriebsmittel ein Fehler', () {
+    test('fremde Betriebsmittel sind nie ein Fehler, auch eine Sicherung', () {
       final aufgabe = _aufgabe([('Q1', 'schuetz')]);
       final plan = _plan([
         _b('B1', 'spule', 'Q1'),
-        _b('B2', 'spule', 'Q9', 50),
+        _b('B2', 'sicherung1', 'F7', 50),
       ]);
       final a = kern.uebersetze(aufgabe, plan);
-      final fehler = texte(a, 'fehler');
-      expect(fehler, hasLength(1));
-      expect(fehler.single, allOf(contains('Q9'), contains('Aufgabe')));
-      expect(liste(a, 'betriebsmittel').map((b) => b['kennzeichen']), ['Q1']);
+      expect(texte(a, 'fehler'), isEmpty);
+      final bm = liste(a, 'betriebsmittel');
+      expect([for (final b in bm) b['kennzeichen']], ['Q1', 'F7']);
+      expect([for (final b in bm) b['fremd']], [false, true]);
+      expect(a['ausg'], [1]);
     });
 
     test('ohne Aufgabe gilt alles im Plan, nichts ist fremd oder fehlt', () {
@@ -333,7 +334,6 @@ void main() {
             _b('B3', 'spule', '', 100),
             _b('B5', 'schliesser', '', 150),
           ]),
-          fremde: true,
         );
         expect(texte(a, 'fehler'), isEmpty);
         final bm = liste(a, 'betriebsmittel');
@@ -348,15 +348,20 @@ void main() {
       },
     );
 
-    test('ohne Erlaubnis ist ein namenloses Betriebsmittel ein Fehler', () {
-      final a = kern.uebersetze(
-        _aufgabe([('S1', 'taster')]),
-        _plan([_b('B1', 'taster_s', 'S1'), _b('B7', 'spule', '', 50)]),
-      );
-      expect(texte(a, 'fehler'), [
-        'Spule B7 hat kein Betriebsmittelkennzeichen.',
-      ]);
-    });
+    test(
+      'mit Aufgabe ist ein namenloses Betriebsmittel fremd, kein Fehler',
+      () {
+        final a = kern.uebersetze(
+          _aufgabe([('S1', 'taster')]),
+          _plan([_b('B1', 'taster_s', 'S1'), _b('B7', 'spule', '', 50)]),
+        );
+        expect(texte(a, 'fehler'), isEmpty);
+        final bm = liste(a, 'betriebsmittel');
+        expect(bm.last['anonymId'], 'B7');
+        expect(bm.last['fremd'], isTrue);
+        expect(bm.last['liste'], 'an');
+      },
+    );
 
     test('ohne Aufgabe wirkt es, ist aber nicht fremd', () {
       final a = kern.uebersetze(null, _plan([_b('B7', 'taster_s', '')]));

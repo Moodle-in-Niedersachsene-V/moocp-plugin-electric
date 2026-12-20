@@ -74,12 +74,8 @@ class PlanKernZugriff {
       (rufe('PlanSim.netze', [schaltung]) as Map).cast();
 
   /// `PlanSim.uebersetze`: die Anlage; [aufgabe] darf null sein.
-  Map<String, Object?> uebersetze(
-    Object? aufgabe,
-    Object? schaltung, {
-    bool fremde = false,
-  }) =>
-      (rufe('PlanSim.uebersetze', [aufgabe, schaltung, fremde]) as Map).cast();
+  Map<String, Object?> uebersetze(Object? aufgabe, Object? schaltung) =>
+      (rufe('PlanSim.uebersetze', [aufgabe, schaltung]) as Map).cast();
 
   /// Nur die Fehlermeldungen von `PlanSim.lies`.
   List<String> fehler(Object? schaltung) => [
@@ -99,10 +95,14 @@ class PlanKernZugriff {
       'bet': _feld(anlage, 'bet', betaetigt),
       'ausg': _feld(anlage, 'ausg', ausgeloest),
       'an': _feld(anlage, 'an', angezogen),
+      'aus': [
+        for (final c in anlage['inneres'] as List)
+          for (var k = 0; k < ((c as Map)['ausgaenge'] as List).length; k++) 0,
+      ],
     };
     final roh = (rufe('PlanSim.auswerten', [anlage, stellung]) as Map)
         .cast<String, Object?>();
-    return Auswertung._(anlage, roh);
+    return Auswertung._(this, anlage, stellung, roh);
   }
 
   /// Ein Lauf über [anlage]: einschalten und Ereignisse nach Kennzeichen.
@@ -133,10 +133,12 @@ String _name(Map bm) => bm['kennzeichen'] == ''
 /// Ergebnis von `PlanSim.auswerten`, mit Kennzeichen statt Listenindizes
 /// abfragbar.
 class Auswertung {
+  final PlanKernZugriff _kern;
   final Map<String, Object?> _anlage;
+  final Map<String, Object?> _stellung;
   final Map<String, Object?> roh;
 
-  Auswertung._(this._anlage, this.roh);
+  Auswertung._(this._kern, this._anlage, this._stellung, this.roh);
 
   List<Map<String, Object?>> get _betriebsmittel => [
     for (final b in _anlage['betriebsmittel'] as List)
@@ -174,9 +176,10 @@ class Auswertung {
     ]..sort();
   }
 
-  /// Die Diagnosetexte zum Verbraucher mit [kennzeichen].
+  /// Die Diagnosetexte zum Verbraucher mit [kennzeichen] (`PlanSim.diagnosen`).
   List<String> diagnosen(String kennzeichen) => [
-    for (final d in roh['diagnosen'] as List)
+    for (final d
+        in _kern.rufe('PlanSim.diagnosen', [_anlage, _stellung]) as List)
       if ((d as Map)['kennzeichen'] == kennzeichen) d['text'] as String,
   ];
 }

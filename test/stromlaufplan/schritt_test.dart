@@ -136,7 +136,11 @@ void main() {
       final l = lauf(selbstOeffner());
       expect(l.stabil, isFalse);
       expect(l.schwingend, ['K1']);
-      expect(l.durchlaeufe, 2 * 1 + 4);
+      expect(
+        l.durchlaeufe,
+        2,
+        reason: 'der Zustand kehrt nach zwei Durchläufen wieder',
+      );
     });
 
     test(

@@ -21,7 +21,8 @@
  *                                 Innenlebens (siehe unten) wirft einen Fehler.
  *
  * Eintrag: { typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb,
- *            buchstaben, anschlussregel, auswahl, inneres, versorgung, eingaenge, ausgaenge }
+ *            buchstaben, anschlussregel, auswahl, hilfskontakte, kurzschlussschutz, inneres, versorgung, eingaenge,
+ *            ausgaenge }
  *   pole           1 oder 3 bei Schutzorganen und Kontakten, sonst null
  *   rolle          quelle, schutz, kontakt, spule, verbraucher, inneres oder text
  *   ruhe           bei Kontakten 's' (Schließer) oder 'oe' (Öffner), sonst null
@@ -32,6 +33,14 @@
  *   anschlussregel haupt, hilfs, hilfs_verzoegert, spule, fest oder null (wird nicht geprüft)
  *   auswahl        feste Liste für die Stufe „Auswahlliste“, richtig und falsch gemischt, je Eintrag ein Paar
  *                  „a-b“ für die Anschlüsse eines Pols; null ohne Anschlussregel
+ *   hilfskontakte  nur bei Schutzorganen: wem die Hilfskontakte mit demselben Kennzeichen folgen. 'hauptpole': den
+ *                  Hauptpolen, „betätigt“ heißt eingeschaltet, also nicht ausgelöst (Sicherung, Leitungsschutz- und
+ *                  Motorschutzschalter: ein Schließer 13-14 ist geschlossen, solange das Gerät eingeschaltet ist, und
+ *                  öffnet beim Auslösen). 'ausloesung': dem Auslösen, „betätigt“ heißt ausgelöst (Motorschutzrelais:
+ *                  95-96 öffnet, 97-98 schließt beim Auslösen). Sonst null.
+ *   kurzschlussschutz  nur bei Schutzorganen: true, wenn das Gerät einen Kurzschluss selbst abschaltet. Dann löst es
+ *                  aus, wenn ein Pol Kurzschlussstrom führt, und seine Hauptpole öffnen beim Auslösen. false: Die
+ *                  Hauptpole leiten immer (Motorschutzrelais). Bei allen anderen Zeilen false.
  *   inneres        nur bei Bauteilen mit eigenem Verhalten (Architektur 2.5): der Name, unter dem `PlanSim.
  *                  registriereInneres` das Verhalten kennt; sonst null. Die Tabelle dieser Datei enthält in v1 kein
  *                  solches Bauteil; eines kommt über `ergaenze` dazu. Seine Rolle ist `inneres`. Die Klemmen erklärt
@@ -130,7 +139,7 @@
     },
     hilfs_verzoegert: {
       funktion: { oe: ['5', '6'], s: ['7', '8'] },
-      besonders: { motorschutzrelais: { oe: ['95', '96'], s: ['97', '98'] } },
+      besonders: {},
     },
     fest: {},
   };
@@ -171,7 +180,7 @@
       return soll !== undefined && gleicheMenge(p, zerlegePaar(soll));
     }
     if (e.anschlussregel === 'hilfs' || e.anschlussregel === 'hilfs_verzoegert') {
-      const besonders = regel.besonders[k.antrieb];
+      const besonders = Object.prototype.hasOwnProperty.call(regel.besonders, k.antrieb) ? regel.besonders[k.antrieb] : null;
       if (besonders) return gleicheMenge(p, besonders[e.ruhe]);
       const funktion = regel.funktion[e.ruhe];
       const a = /^([1-9])([0-9])$/.exec(p[0]);
@@ -205,6 +214,8 @@
       buchstaben: [],
       anschlussregel: null,
       auswahl: null,
+      hilfskontakte: null,
+      kurzschlussschutz: false,
       inneres: null,
       versorgung: null,
       eingaenge: null,
@@ -218,8 +229,10 @@
 
   neu('schiene', 'Versorgung', 'Schiene', { rolle: 'quelle', anschluesse: [] });
 
-  function schutz(typ, name, symbol, pole, antrieb, buchstaben) {
+  function schutz(typ, name, symbol, pole, antrieb, buchstaben, hilfskontakte, kurzschlussschutz) {
     neu(typ, 'Schutz', name, {
+      hilfskontakte: hilfskontakte,
+      kurzschlussschutz: kurzschlussschutz,
       symbol: symbol,
       pole: pole,
       anschluesse: polAnschluesse(pole),
@@ -229,12 +242,12 @@
       anschlussregel: 'haupt',
     });
   }
-  schutz('sicherung1', 'Schmelzsicherung, einpolig', 'sicherung', 1, 'sicherung', ['F']);
-  schutz('sicherung3', 'Schmelzsicherung, dreipolig', 'sicherung', 3, 'sicherung', ['F']);
-  schutz('ls1', 'Leitungsschutzschalter, einpolig', 'ls', 1, 'leitungsschutzschalter', ['F']);
-  schutz('ls3', 'Leitungsschutzschalter, dreipolig', 'ls', 3, 'leitungsschutzschalter', ['F']);
-  schutz('motorschutzschalter', 'Motorschutzschalter', 'motorschutzschalter', 3, 'motorschutzschalter', ['Q', 'F']);
-  schutz('motorschutzrelais', 'Motorschutzrelais', 'motorschutzrelais', 3, 'motorschutzrelais', ['F']);
+  schutz('sicherung1', 'Schmelzsicherung, einpolig', 'sicherung', 1, 'sicherung', ['F'], 'hauptpole', true);
+  schutz('sicherung3', 'Schmelzsicherung, dreipolig', 'sicherung', 3, 'sicherung', ['F'], 'hauptpole', true);
+  schutz('ls1', 'Leitungsschutzschalter, einpolig', 'ls', 1, 'leitungsschutzschalter', ['F'], 'hauptpole', true);
+  schutz('ls3', 'Leitungsschutzschalter, dreipolig', 'ls', 3, 'leitungsschutzschalter', ['F'], 'hauptpole', true);
+  schutz('motorschutzschalter', 'Motorschutzschalter', 'motorschutzschalter', 3, 'motorschutzschalter', ['Q', 'F'], 'hauptpole', true);
+  schutz('motorschutzrelais', 'Motorschutzrelais', 'motorschutzrelais', 3, 'motorschutzrelais', ['F'], 'ausloesung', false);
 
   function kontakt(typ, name, ruhe, felder) {
     neu(typ, felder.gruppe, name, Object.assign({ pole: 1, rolle: 'kontakt', ruhe: ruhe }, felder));

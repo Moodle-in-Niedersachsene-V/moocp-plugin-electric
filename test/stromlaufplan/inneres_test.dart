@@ -385,7 +385,7 @@ void main() {
       );
     });
 
-    test('ein Zeitereignis eines Bauteils wird noch abgelehnt', () {
+    test('der Kern kennt keine Zeitereignisse eines Bauteils', () {
       final l = lauf(stromstossplan());
       l.ereignis({
         'art': 'innen',
@@ -393,7 +393,7 @@ void main() {
         'ereignis': <String, Object?>{},
       });
       expect(l.fehlerhaft, isTrue);
-      expect(l.fehler, contains('Innenleben'));
+      expect(l.fehler, contains('Art des Ereignisses'));
       expect(l.ausstehend, isEmpty);
     });
   });
