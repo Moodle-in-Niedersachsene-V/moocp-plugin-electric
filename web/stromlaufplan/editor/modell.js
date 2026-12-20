@@ -58,6 +58,8 @@
  *                                      `punkt` wird auf sie projiziert), { leitung, punkt } (auf einer Leitung) oder
  *                                      { punkt } (freies Ende auf dem Raster). Die Ergebnisse von anschlussBei und
  *                                      leitungBei sind ohne Umbau solche Enden.
+ *   vorschauLeitung(von, nach)         der Linienzug, den zieheLeitung mit denselben Enden legen würde, oder null; ändert
+ *                                      nichts (auch im Lesemodus; für die Vorschau beim Ziehen einer Leitung)
  *   verschiebeAbschnitt(id, index, ziel, von)  verschiebt den inneren Abschnitt `index` einer Leitung quer auf die
  *                                      Koordinate von `ziel` ([x, y]); Enden anderer Leitungen auf ihm folgen (legeNeu).
  *   kennzeichenFehler(bmk, typ, ausser)  Satz, warum das Kennzeichen unter dem Typ nicht geht (schon ein anderes
@@ -672,13 +674,25 @@
       if (z.fehler) return { ok: false, fehler: z.fehler };
       if (gleichePunkte(a.punkt, z.punkt)) return { ok: false };
       return this._bearbeite(null, () => {
-        const fremde = this.leitungen.filter(hatLinienzug).map((l) => l.punkte);
-        const weg = PlanLeitungen.verlege(a.punkt, z.punkt, { koerper: this._hindernisse(), leitungen: fremde });
+        const weg = this._weg(a.punkt, z.punkt);
         if (weg === null) return { ok: false };
         const id = this._neueId('V');
         this.leitungen.push({ id: id, punkte: weg });
         return { ok: true, id: id };
       });
+    }
+
+    /** Der Linienzug, den zieheLeitung(von, nach) legen würde, ohne etwas zu ändern; null, wenn es keinen gäbe. */
+    vorschauLeitung(von, nach) {
+      const a = this._ende(von);
+      const z = this._ende(nach);
+      if (a.fehler || z.fehler || gleichePunkte(a.punkt, z.punkt)) return null;
+      return this._weg(a.punkt, z.punkt);
+    }
+
+    _weg(von, nach) {
+      const fremde = this.leitungen.filter(hatLinienzug).map((l) => l.punkte);
+      return PlanLeitungen.verlege(von, nach, { koerper: this._hindernisse(), leitungen: fremde });
     }
 
     verschiebeAbschnitt(id, index, ziel, von) {

@@ -25,10 +25,11 @@ globalThis.T = {
     for (let i = 0; i < teile.length - 1; i++) ziel = ziel[teile[i]];
     return ziel[teile[teile.length - 1]].apply(ziel, args);
   },
-  seitenNeu: function (anfaenge) {
+  seitenNeu: function (anfaenge, leer) {
     T.sei = new EditorTeile.Seiten({}, true, {
       name: 'Plan',
       neuesModell: function () { return new PlanModell({}); },
+      leererAnfang: leer ? function () { return { bauteile: [], leitungen: [] }; } : undefined,
       anfaenge: anfaenge,
     });
     return T.sei.liste.map(function (s) { return s.id; });
@@ -1144,6 +1145,39 @@ globalThis.T = {
       );
     });
 
+    test(
+      'die Vorschau ist der Weg, den das Ziehen legt, und ändert nichts',
+      () {
+        final enden = [
+          {'bauteil': 'B1', 'key': 'u'},
+          {'bauteil': 'B2', 'key': 'o'},
+        ];
+        final vorher = text(plan());
+        final vorschau = ruf('vorschauLeitung', enden);
+        expect(text(plan()), vorher);
+        expect(ruf('kannRueckgaengig'), isFalse);
+        ruf('zieheLeitung', enden);
+        expect(vorschau, punkte('V1'));
+      },
+    );
+
+    test('die Vorschau ist null ohne Weg und bei unbekanntem Ende', () {
+      expect(
+        ruf('vorschauLeitung', [
+          {'bauteil': 'B1', 'key': 'u'},
+          {'bauteil': 'B1', 'key': 'u'},
+        ]),
+        isNull,
+      );
+      expect(
+        ruf('vorschauLeitung', [
+          {'bauteil': 'B1', 'key': 'u'},
+          {'bauteil': 'B9', 'key': 'o'},
+        ]),
+        isNull,
+      );
+    });
+
     test('von Anschluss zu Anschluss, rechtwinklig verlegt', () {
       gebuchtUndUmkehrbar(
         () => expect(
@@ -1780,6 +1814,22 @@ T.m.schaltung().bauteile.push({});
         {'bmk': 'K9'},
       ]);
       expect(js.rufe('T.veraendert', ['eigen']), isTrue);
+    });
+  });
+
+  group('Seiten ohne Anfang', () {
+    test('beginnen mit der leeren Schaltung, die der Editor nennt', () {
+      expect(js.rufe('T.seitenNeu', [<String, Object?>{}, true]), [
+        'eigen',
+        'muster',
+      ]);
+    });
+
+    test('ohne diese Angabe gilt der leere Anfang des Logikeditors', () {
+      expect(
+        () => js.rufe('T.seitenNeu', [<String, Object?>{}]),
+        throwsA(anything),
+      );
     });
   });
 

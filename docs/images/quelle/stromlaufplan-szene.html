@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Stromlaufplan-Editor (Entwicklerseite)</title>
+  <link rel="stylesheet" href="../../../web/gemeinsam/editor/teile.css">
+  <link rel="stylesheet" href="../../../web/stromlaufplan/editor/plan.css">
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body { display: flex; flex-direction: column; font: 14px/1.35 "Segoe UI", Arial, sans-serif; }
+    #leiste { padding: 4px 10px; background: #263238; color: #fff; }
+    #leiste a { color: #9CCBFF; margin-right: 8px; }
+    #leiste a.aktiv { color: #fff; font-weight: 700; text-decoration: none; }
+    #leiste div { margin: 2px 0; }
+    #editor { flex: 1 1 auto; min-height: 0; }
+  </style>
+</head>
+<body>
+  <div id="leiste"></div>
+  <div id="editor"></div>
+  <script src="../../../web/stromlaufplan/kern/plan-bibliothek.js"></script>
+  <script src="../../../web/stromlaufplan/kern/plan-sim.js"></script>
+  <script src="../../../web/gemeinsam/editor/grund.js"></script>
+  <script src="../../../web/gemeinsam/editor/dom.js"></script>
+  <script src="../../../web/gemeinsam/editor/verlauf.js"></script>
+  <script src="../../../web/gemeinsam/editor/seiten.js"></script>
+  <script src="../../../web/gemeinsam/editor/ablage.js"></script>
+  <script src="../../../web/gemeinsam/editor/menue.js"></script>
+  <script src="../../../web/gemeinsam/editor/dialog.js"></script>
+  <script src="../../../web/gemeinsam/editor/ansicht.js"></script>
+  <script src="../../../web/gemeinsam/editor/auswahl.js"></script>
+  <script src="../../../web/gemeinsam/editor/leiste.js"></script>
+  <script src="../../../web/stromlaufplan/editor/leitungen.js"></script>
+  <script src="../../../web/stromlaufplan/editor/modell.js"></script>
+  <script src="../../../web/stromlaufplan/editor/symbole.js"></script>
+  <script src="../../../web/stromlaufplan/editor/editor.js"></script>
+  <script src="stromlaufplan-szene.js"></script>
+</body>
+</html>

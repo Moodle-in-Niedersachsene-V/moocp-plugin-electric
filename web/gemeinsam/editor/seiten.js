@@ -17,6 +17,8 @@
    * ist dort die Ausgangsstellung, 'muster' die Musterlösung; über `optionen` gibt er eigene Modelle (neuesModell),
    * Titel und Anfänge (anfaenge: {eigen, muster}) mit. Die Seite „Ausprobieren“ des Erstellmodus kommt mit
    * `fuegeHinzu` dazu. `optionen.neuesModell(aufgabe)` ist Pflicht; `optionen.name` steht in der Fehlermeldung.
+   * Eine Seite ohne Anfang beginnt mit `optionen.leererAnfang()` (Vorgabe: { bloecke: [] }, die leere Schaltung des
+   * Logikeditors); ein Editor mit anderem Schaltungsformat nennt hier dessen leere Schaltung.
    */
   class Seiten {
     constructor(aufgabe, mitMuster, optionen) {
@@ -26,6 +28,7 @@
       this.aufgabe = aufgabe;
       this._name = o.name || 'Editor';
       this._neuesModell = o.neuesModell;
+      this._leererAnfang = o.leererAnfang || (() => ({ bloecke: [] }));
       this.liste = [this._neu('eigen', titel.eigen || 'Eigene Lösung', anfang.eigen)];
       if (mitMuster) this.liste.push(this._neu('muster', titel.muster || 'Musterlösung', anfang.muster));
       this.aktuell = this.liste[0];
@@ -37,11 +40,12 @@
       const modell = eigenesModell || this._neuesModell(this.aufgabe);
       // Die Aufgabe selbst bringt eine Schaltung mit, die der Editor nie halten darf: Der Fehler liegt bei ihr, nicht bei
       // den Lernenden, und der Editor startet nicht.
-      const fehler = modell.ladeFehler(anfang || { bloecke: [] });
+      const start = anfang || this._leererAnfang();
+      const fehler = modell.ladeFehler(start);
       if (fehler) throw new Error(`${this._name}: „${titel}“ wird nicht geladen: ${fehler}`);
-      modell.lade(anfang || { bloecke: [] });
+      modell.lade(start);
       modell.vergissVerlauf();
-      return { id, titel, modell, anfang: anfang || { bloecke: [] }, original: modell.strukturSchluessel() };
+      return { id, titel, modell, anfang: start, original: modell.strukturSchluessel() };
     }
     finde(id) { return this.liste.find((s) => s.id === id) || null; }
     /** Legt eine Seite mit der Schaltung `anfang` an (hinten); `modell` ersetzt das Modell, das neuesModell gäbe. */

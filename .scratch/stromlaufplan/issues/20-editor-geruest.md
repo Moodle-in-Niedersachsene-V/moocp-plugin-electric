@@ -1,6 +1,6 @@
 # 20 Editor-Gerüst (PlanEditor) mit Entwicklerszene
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 16, 17, 18, 19
 
