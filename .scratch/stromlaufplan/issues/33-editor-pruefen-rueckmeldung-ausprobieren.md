@@ -1,6 +1,6 @@
 # 33 Editor: Lösung prüfen, Rückmeldung, Ausprobieren, Formverstöße auf der Musterlösung-Seite
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 22, 28, 31
 
@@ -24,3 +24,5 @@ Lernende können ihre Lösung prüfen lassen und sehen die Rückmeldung nach Kat
 ## Comments
 
 - Aus Ticket 28: `PlanPruef.auswertungText` schreibt als Rückmeldungstext bisher nur „Nicht erfüllt: …“ und die Sätze zu „kann nicht geprüft werden“ und „schwingt“. Hier entscheiden, was Lernende im Test lesen sollen (Formverstöße mit Bauteil, Gegenbeispiel), in den 900 Zeichen, die `bereinigeText` lässt.
+
+- Stand: Die Rückmeldung im Test nennt bis zu vier Sätze in 900 Zeichen (nicht erfüllt, fehlende Betriebsmittel, Formfehler mit Bauteil, ein Gegenbeispiel). Der Fortschritt zeigt verstrichene Sekunden, weil der Kern keine Zustandszahl während der Suche herausgibt. Nicht in der Seite gesehen: sehr große Pläne, schwingender Plan, Beschriftungsänderung mit der Maus auf der Seite Musterlösung.

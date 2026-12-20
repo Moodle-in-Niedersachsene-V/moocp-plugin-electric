@@ -57,6 +57,14 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 44. Seitenknopf. Den gewählten Knopf „Vorgabe“ mit dem Zeiger berühren. Erwartet: weiße Schrift bleibt lesbar (Farbe der Seite bleibt).
 45. Anschlüsse im Erstellmodus (Punkt 11). Eine Spule und einen Schließer setzen. Erwartet: Kennzeichen und Anschlüsse stehen als Auswahlliste schon auf dem Vorschlag; wählt man im Feld das Kennzeichen einer Spule für den Schließer, springt die Anschlussauswahl auf die nächsten freien Paare.
 46. Verschieben ohne Verbinden (Punkte 2 bis 5, Bauteile). Zwei Bauteile über Leitungen verbinden und gemeinsam verschieben; ein Bauteil drehen; ein Bauteil so verschieben, dass eine Leitung über einen fremden Anschluss laufen müsste. Erwartet: Leitungsenden bleiben dran, keine Spule wird überbrückt, ein Zug in eine Lage ohne Weg wird rot gezeigt und springt zurück, mit Satz in der Statuszeile.
+47. Lösung prüfen (Ticket 33). `muster` der Aufgabe `selbsthaltung`, „Lösung prüfen“ klicken. Erwartet: rechts die Spalte „Rückmeldung“ mit „Punkte: 22 von 22“, Gruppen Funktion, Sicherheit, Absicherung, Kennzeichen, Anschlüsse, alle Zeilen ✓; der Knopf „◂/▸“ klappt die Spalte ein und aus.
+48. Gegenbeispiel lesen. `ohne-selbsthaltung` prüfen. Erwartet: „Punkte: 19 von 22“; die Zeile „Q1 bleibt eingeschaltet …“ ist ✗ mit „0/3“ und eingeklapptem „Gegenbeispiel: So wird die Anforderung verletzt“; aufgeklappt stehen drei nummerierte Schritte („Einschalten → alles aus“, „S1 betätigen → …“, „S1 loslassen → Q1 fällt ab …“).
+49. Formverstoß anklicken. `beschriftung-falsch` prüfen, unten in der Spalte einen Verstoß („Q1, Schließer: Die Ordnungsziffer 1 …“) anklicken. Erwartet: das Bauteil ist im Plan gewählt (Rahmen), liegt im sichtbaren Ausschnitt (der Plan scrollt dorthin), der Verstoß in der Spalte ist hervorgehoben; ein Klick auf einen anderen Verstoß wechselt die Wahl.
+50. Leerer Plan, Plan mit Fehlern, schwingender Plan. `leer`, `flattert` prüfen; bei einem Plan mit Fehlern (zwei gleiche Kennungen über `editor.lade`) den Satz des Kerns. Erwartet: `leer` 0 Punkte, „Im Plan fehlen …“ an den Zeilen, Formzeilen mit „Im Plan gibt es nichts, was diese Regel beurteilen könnte.“; `flattert` Kasten „Die Schaltung schwingt“ ohne Punkte; ein Plan mit Fehlern „Die Lösung kann nicht geprüft werden:“ mit den Sätzen des Kerns.
+51. Rückmeldung aus, nur lesen, gesperrt. `&feedback=aus`: kein Knopf „Lösung prüfen“, keine Spalte, `editor.pruefe()` gibt null. `&lesen=1` mit Rückmeldung: Spalte sofort da, kein Knopf, nichts lässt sich ändern. `&feedback=aus&gesperrt=1` (Nachbewerten): Spalte sofort da, obwohl der Schalter aus ist.
+52. Geändert nach der Prüfung. Prüfen, dann ein Kennzeichen ändern. Erwartet: „Lösung geändert – neu prüfen“, die Zeilen blass; eine Änderung der Lage einer Beschriftung ändert nichts daran.
+53. Lange Prüfung. Die Suche künstlich verlangsamen. Erwartet: nach der ersten Scheibe „Wird bewertet …“, nach 0,4 s „Wird geprüft … n s“ mit Balken und „Prüfung abbrechen“; der Plan bleibt bedienbar; „Prüfung abbrechen“ zeigt „Die Prüfung wurde abgebrochen …“ und die Suche läuft nicht weiter; eine Änderung des Plans beendet sie ebenfalls.
+54. Erstellmodus (`modus=erstellen`). Seite „Musterlösung“: Spalte „Formverstöße“ mit einer Zeile je Regel; ein Kennzeichen ändern (z. B. P1 zu H1). Erwartet: nach etwa einer Viertelsekunde „Ein Formverstoß“ mit dem Satz, ein Klick darauf wählt das Bauteil. Seiten „Vorgabe“ und „Ausprobieren“: keine Spalte, kein Knopf „Lösung prüfen“.
 
 ## Lauf
 
@@ -108,3 +116,11 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 | 44 | nicht gesehen (Zeigen mit dem Zeiger wurde nicht gespielt; nur CSS geändert) |
 | 45 | gesehen: Anschlüsse „13“ und „14“ beim Setzen eines Schließers schon vorbelegt; Wechsel des Kennzeichens im Feld nicht gesehen |
 | 46 | nicht in der Seite gesehen: nur in den Modelltests (`modell_test.dart`, `leitungen_test.dart`) |
+| 47 | gesehen, ok (echter Klick, 1024 × 768) |
+| 48 | gesehen, ok (echter Klick; Gegenbeispiel aufgeklappt, drei Schritte lesbar) |
+| 49 | gesehen, ok (echter Klick auf den Verstoß „Q1, Schließer“: Kontakt gewählt, Plan nach rechts gescrollt, Verstoß hervorgehoben) |
+| 50 | `leer` gesehen, ok (echter Klick); `flattert` und Plan mit Fehlern nur im Modelltest (`rueckmeldung_test.dart`), nicht in der Seite gesehen |
+| 51 | gesehen, ok: `feedback=aus` (kein Knopf, keine Spalte, `pruefe()` null), `lesen=1` (Spalte, kein Knopf), `feedback=aus&gesperrt=1` (Spalte); „Lösung prüfen“ nach `sperre()` ohne Schalter nicht gespielt |
+| 52 | gesehen, ok (Kennzeichen über `editor.lade` geändert, nicht mit der Maus); Änderung nur der Lage nicht in der Seite gesehen (Modelltest) |
+| 53 | gesehen, ok mit künstlich verlangsamter Suche (`PlanPruef.starteBewertung` umhüllt): „Wird bewertet …“, dann Fortschritt mit Balken, echter Klick auf „Prüfung abbrechen“ beendet die Suche; Bedienbarkeit des Plans während der Suche nicht eigens gespielt |
+| 54 | gesehen, ok: Musterlösung zeigt „Keine Formverstöße“, nach der Änderung (über `editor.lade`) „Ein Formverstoß“, echter Klick wählt das Bauteil; Vorgabe nicht eigens, Ausprobieren ohne Spalte und ohne Knopf gesehen |

@@ -4,7 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
-- Neu: Stromlaufplanaufgaben: Editor (Bauteile setzen und verdrahten, beschriften in drei Stufen, Strompfadnummern, Simulation) und Prüfkern, der einen Plan nach seinem Verhalten und nach fünf Formregeln (Kennzeichen, Anschlüsse, Strompfade, Absicherung, Zeitrelais) bewertet, dazu Werkzeuge `elektro_stromlaufplan_…` (Editor öffnen, lesen, ändern; Aufgabe prüfen, Plan bewerten)
+- Neu: Stromlaufplanaufgaben: Editor (Bauteile setzen und verdrahten, beschriften in drei Stufen, Strompfadnummern, Simulation, „Lösung prüfen“ mit Rückmeldung nach Kategorien) und Prüfkern, der einen Plan nach seinem Verhalten und nach fünf Formregeln (Kennzeichen, Anschlüsse, Strompfade, Absicherung, Zeitrelais) bewertet, dazu Werkzeuge `elektro_stromlaufplan_…` (Editor öffnen, lesen, ändern; Aufgabe prüfen, Plan bewerten)
 
 - Stromlaufplan-Editor: Code in Teile mit je einer Aufgabe gegliedert, Hilfe zum Erstellmodus, Einrasten auf die Achse eines Nachbarn, Tests für Entwurf und Simulationsanzeige
 - Neu: Logikaufgaben als Element: Lernende können ihren Stand als Datei speichern und den Editor im Vollbild öffnen, wenn Sie es freischalten.

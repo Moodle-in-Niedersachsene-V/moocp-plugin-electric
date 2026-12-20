@@ -52,7 +52,9 @@
  *       ist ein Eingabefehler. Ein Plan mit Fehlern in seinen Werten bekommt trotzdem einen Fingerabdruck.
  *   auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) → "punkte;z;text"
  *       Das Antwortfeld ans3, mit z über die Zahlen des Fingerabdrucks. Ohne anzeige.feedback der Aufgabe bleibt der
- *       Text leer.
+ *       Text leer. Der Text sagt, was Punkte kostet, in 900 Zeichen: die nicht erfüllten Anforderungen mit ihrem Text, die
+ *       Betriebsmittel, die im Plan fehlen, die Verstöße gegen die Formregeln mit dem Bauteil, das sie nennen, und ein
+ *       Gegenbeispiel; bei einem Plan mit Fehlern deren Sätze, bei einem schwingenden Plan, was schwingt.
  *   auswerter(aufgabe, kennung, schluessel) → { fehler } oder { aendere(schaltung, schreibe) }
  *       Bewertet zu jeder Änderung des Plans in einem Zug und ruft schreibe(fingerabdruck, auswertung); bei einem
  *       Eingabefehler liefert aendere { fehler } und schreibt nichts, sonst null.
@@ -1562,13 +1564,63 @@
     ];
   }
 
-  /** Die Rückmeldung als Text: was nicht erfüllt ist, soweit es Punkte kostet (die Punkte zeigt Maxima selbst). */
-  function rueckmeldungsText(b) {
-    if (!b.gueltig) return 'Die Lösung kann nicht geprüft werden.';
-    if (b.schwingt) return 'Die Schaltung schwingt, deshalb gibt es keine Punkte.';
+  /** So viele Zeichen lässt `bereinigeText` übrig. */
+  const TEXT_PLATZ = 900;
+
+  /**
+   * Ein Satz aus `anfang`, den `teile` (durch `trenner` verbunden) und `ende`; passt nicht alles in `platz` Zeichen, bleiben die
+   * ersten Teile und der Satz nennt, wie viele fehlen.
+   */
+  function satzMitListe(anfang, teile, trenner, ende, platz) {
+    for (let n = teile.length; n >= 1; n--) {
+      const rest = n < teile.length ? ' (und ' + (teile.length - n) + ' weitere)' : '';
+      const satz = anfang + teile.slice(0, n).join(trenner) + rest + ende;
+      if (satz.length <= platz) return satz;
+    }
+    return (anfang + teile[0]).slice(0, Math.max(0, platz - 1)) + '…';
+  }
+
+  const mitPunkt = (satz) => (/[.!?]$/.test(satz) ? satz : satz + '.');
+  /** Der Text einer Zeile ohne den Punkt am Ende, damit er in Anführungszeichen mitten im Satz stehen kann. */
+  const ohnePunkt = (r) => anfName(r).replace(/\.$/, '');
+
+  /** Die Sätze der Rückmeldung als { anfang, teile, trenner, ende }, in der Reihenfolge ihrer Wichtigkeit; leere fehlen. */
+  function rueckmeldungsSaetze(b) {
     const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && r.punkte > 0);
-    if (verletzt.length === 0) return '';
-    return 'Nicht erfüllt: ' + verletzt.map((r) => '„' + anfName(r) + '“').join(', ') + '.';
+    const mitVerstoss = (r) => r.art === 'form' && r.verstoesse.length > 0;
+    const fehlend = [];
+    verletzt.forEach((r) => (r.fehlt || []).forEach((name) => {
+      if (fehlend.indexOf(name) < 0) fehlend.push(name);
+    }));
+    // Ein Gegenbeispiel zu einer Anforderung, die ein fehlendes Betriebsmittel nennt, sagt nichts: Es fehlt ja das Bauteil.
+    const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !(r.fehlt && r.fehlt.length > 0))[0];
+    const saetze = [
+      { anfang: 'Nicht erfüllt: ', teile: verletzt.filter((r) => !mitVerstoss(r)).map((r) => '„' + ohnePunkt(r) + '“'), trenner: ', ', ende: '.' },
+      { anfang: fehlend.length === 1 ? 'Im Plan fehlt ' : 'Im Plan fehlen ', teile: fehlend, trenner: ', ', ende: '.' },
+      { anfang: 'Formfehler: ', teile: [].concat(...verletzt.filter(mitVerstoss).map((r) => r.verstoesse.map((v) => mitPunkt(v.text)))), trenner: ' ', ende: '' },
+    ];
+    if (beispiel) saetze.push({ anfang: 'Gegenbeispiel zu „' + ohnePunkt(beispiel) + '“: ', teile: beispiel.gegenbeispiel, trenner: '; ', ende: '.' });
+    return saetze.filter((x) => x.teile.length > 0);
+  }
+
+  /**
+   * Die Rückmeldung als Text: was nicht erfüllt ist, soweit es Punkte kostet (die Punkte zeigt Maxima selbst), die Betriebsmittel,
+   * die im Plan fehlen, die Verstöße gegen die Formregeln mit dem Bauteil, das sie nennen, und ein Gegenbeispiel. Es sind höchstens
+   * TEXT_PLATZ Zeichen; jeder Satz bekommt gleich viel vom Rest, was ein Satz nicht braucht, bleibt für die folgenden.
+   */
+  function rueckmeldungsText(b) {
+    if (!b.gueltig) return 'Die Lösung kann nicht geprüft werden: ' + b.fehler.join(' ');
+    if (b.schwingt) return b.ergebnisse[0].text;
+    const saetze = rueckmeldungsSaetze(b);
+    const texte = [];
+    let rest = TEXT_PLATZ;
+    saetze.forEach((x, i) => {
+      const platz = Math.floor(rest / (saetze.length - i));
+      const satz = satzMitListe(x.anfang, x.teile, x.trenner, x.ende, platz);
+      texte.push(satz);
+      rest -= satz.length + 1;
+    });
+    return texte.join(' ');
   }
 
   function auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) {

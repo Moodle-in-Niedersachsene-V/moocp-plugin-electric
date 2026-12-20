@@ -9,8 +9,12 @@ class PlanEditorZugriff extends JsZugriff {
   /// Die Dateien unter `web/` in Ladereihenfolge, wie sie `erstellen.html`
   /// nennt (ohne die Dateien, die ein DOM brauchen).
   static const _dateien = [
+    ['gemeinsam', 'kern', 'ausdruck.js'],
+    ['gemeinsam', 'kern', 'auswertung.js'],
+    ['gemeinsam', 'kern', 'erkundung.js'],
     ['stromlaufplan', 'kern', 'plan-bibliothek.js'],
     ['stromlaufplan', 'kern', 'plan-sim.js'],
+    ['stromlaufplan', 'kern', 'plan-pruef.js'],
     ['gemeinsam', 'editor', 'grund.js'],
     ['gemeinsam', 'editor', 'dom.js'],
     ['gemeinsam', 'editor', 'verlauf.js'],
@@ -23,6 +27,8 @@ class PlanEditorZugriff extends JsZugriff {
     ['stromlaufplan', 'editor', 'entwurf.js'],
     ['stromlaufplan', 'editor', 'sim-steuerung.js'],
     ['stromlaufplan', 'editor', 'sim-anzeige.js'],
+    ['stromlaufplan', 'editor', 'rueckmeldung.js'],
+    ['stromlaufplan', 'editor', 'pruefung.js'],
   ];
 
   static Future<PlanEditorZugriff> laden() async =>

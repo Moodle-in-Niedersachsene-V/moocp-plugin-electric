@@ -87,18 +87,24 @@ var ElektroPlanKern = (function () {
     const p2 = auswertung.indexOf(';', p1 + 1);
     if (p1 < 0 || p2 < 0) return { fehler: 'Die Auswertung hat nicht die Form punkte;z;text.' };
     const punkte = Number(auswertung.slice(0, p1));
-    const rest = maxBytes - utf8Laenge(auswertung.slice(0, p2 + 1)) - utf8Laenge('…');
-    if (!(rest >= 0)) return { fehler: 'Die Auswertung lässt sich nicht kürzen.' };
-    const text = auswertung.slice(p2 + 1);
-    let ende = 0;
-    for (let bytes = 0; ende < text.length; ende++) {
-      bytes += utf8Laenge(text[ende]);
-      if (bytes > rest) break;
-    }
-    const gekuerzt = text.slice(0, ende).trimEnd() + '…';
     const zahlen = JSON.parse(antwortText).flat(Infinity);
-    const z = ElektroAuswertung.kennzeichen(schluessel, kennung, zahlen, punkte, gekuerzt);
-    return { auswertung: ElektroAuswertung.formatiere(punkte, z, gekuerzt) };
+    const text = auswertung.slice(p2 + 1);
+    // Das neue Kennzeichen kann mehr Ziffern haben als das alte; ist das Ergebnis dann zu lang, wird mit dem Überschuss weniger Text noch einmal gekürzt.
+    let rest = maxBytes - utf8Laenge(auswertung.slice(0, p2 + 1)) - utf8Laenge('…');
+    for (;;) {
+      if (!(rest >= 0)) return { fehler: 'Die Auswertung lässt sich nicht kürzen.' };
+      let ende = 0;
+      for (let bytes = 0; ende < text.length; ende++) {
+        bytes += utf8Laenge(text[ende]);
+        if (bytes > rest) break;
+      }
+      const gekuerzt = text.slice(0, ende).trimEnd() + '…';
+      const z = ElektroAuswertung.kennzeichen(schluessel, kennung, zahlen, punkte, gekuerzt);
+      const ergebnis = ElektroAuswertung.formatiere(punkte, z, gekuerzt);
+      const zuviel = utf8Laenge(ergebnis) - maxBytes;
+      if (zuviel <= 0) return { auswertung: ergebnis };
+      rest -= zuviel;
+    }
   }
   function kennzeichen(schluessel, kennung, zahlen, punkte, text) {
     return ElektroAuswertung.kennzeichen(schluessel, kennung, zahlen, punkte, text);

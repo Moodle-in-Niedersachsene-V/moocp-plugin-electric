@@ -330,6 +330,103 @@ void main() {
     );
   });
 
+  group('Text der Auswertung', () {
+    final aufgabe = beispielAufgabe('selbsthaltung');
+
+    /// Nur der Text (dritter Teil) der Auswertung von [p].
+    String text(Object? p, [Map<String, Object?>? a]) {
+      final ziel = kopie(a ?? aufgabe)..['anzeige'] = {'feedback': true};
+      final b = kern.bericht(ziel, p);
+      final r = kern.rufe('PlanPruef.auswertungText', [
+        ziel,
+        b,
+        abdruck(p),
+        1,
+        2,
+      ]) as String;
+      return r.split(';').skip(2).join(';');
+    }
+
+    test('ein Verhaltensfehler: Anforderung mit Text und Gegenbeispiel', () {
+      final t = text(beispielLoesung('selbsthaltung', 'ohne-selbsthaltung'));
+      expect(
+        t,
+        startsWith(
+          'Nicht erfüllt: „Q1 bleibt eingeschaltet, wenn S1 losgelassen wird“.',
+        ),
+      );
+      expect(t, contains('Gegenbeispiel zu „Q1 bleibt eingeschaltet'));
+      expect(t, contains('S1 betätigen → Q1 zieht an'));
+      expect(t, isNot(contains('Formfehler')));
+    });
+
+    test('Formfehler nennen das Bauteil, ein fehlendes Betriebsmittel wird genannt', () {
+      final t = text(beispielLoesung('selbsthaltung', 'beschriftung-falsch'));
+      expect(t, contains('Im Plan fehlt P1.'));
+      expect(
+        t,
+        contains(
+          'Formfehler: H1: Eine Leuchte trägt den Kennbuchstaben P oder E.',
+        ),
+      );
+      expect(t, contains('Q1, Schließer: Die Ordnungsziffer 1'));
+      // Zeilen mit Verstößen stehen nicht noch einmal bei „Nicht erfüllt“.
+      expect(t, isNot(contains('Betriebsmittelkennzeichen entsprechen')));
+    });
+
+    test(
+      'eine fehlende Sicherung steht als Formfehler, ohne Gegenbeispiel',
+      () {
+        final t = text(beispielLoesung('selbsthaltung', 'ohne-sicherung'));
+        expect(t, startsWith('Formfehler: Q1, Spule ist nicht abgesichert'));
+        expect(t, isNot(contains('Gegenbeispiel')));
+      },
+    );
+
+    test('ein Plan mit Fehlern nennt die Sätze des Kerns', () {
+      final plan = kopie(beispielLoesung('selbsthaltung', 'muster'));
+      (plan['bauteile'] as List).add((plan['bauteile'] as List).first);
+      final b = kern.bericht(aufgabe, plan);
+      expect(
+        text(plan),
+        'Die Lösung kann nicht geprüft werden: ${(b['fehler'] as List).join(' ')}',
+      );
+    });
+
+    test('ein schwingender Plan nennt, was schwingt', () {
+      expect(
+        text(beispielLoesung('selbsthaltung', 'flattert')),
+        'Keine Bewertung möglich: Die Schaltung schwingt. Q1 schaltet ständig hin und her.',
+      );
+    });
+
+    test('die Musterlösung hat keinen Text', () {
+      expect(text(plan('selbsthaltung')), isEmpty);
+    });
+
+    test('höchstens 900 Zeichen; was nicht passt, wird gezählt', () {
+      final leer = text(beispielLoesung('selbsthaltung', 'leer'));
+      expect(leer.length, lessThanOrEqualTo(900));
+      expect(leer, contains(' weitere)'));
+      expect(leer, contains('Im Plan fehlen '));
+      for (final b in beispiele) {
+        final a = beispielAufgabe(b);
+        for (final n in [
+          'leer',
+          'muster',
+          'ohne-sicherung',
+          'beschriftung-falsch',
+        ]) {
+          expect(
+            text(beispielLoesung(b, n), a).length,
+            lessThanOrEqualTo(900),
+            reason: '$b/$n',
+          );
+        }
+      }
+    });
+  });
+
   test('LogoPruef.kennzeichen und die Hilfen sind die der gemeinsamen Datei', () async {
     final logik = await KernZugriff.laden();
     addTearDown(logik.freigeben);

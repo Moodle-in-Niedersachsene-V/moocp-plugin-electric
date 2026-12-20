@@ -3,11 +3,12 @@
  * bauen im Erstellmodus die Vorgabe und die Musterlösung einer Aufgabe. Diese Datei setzt den Editor zusammen (Werkzeugleiste,
  * Zeichnung, Tastatur, Seiten, Schnittstelle); die Teile stehen in eigenen Dateien (docs/design.md, „Stromlaufplan-Editor“).
  *
- * Zu laden, in dieser Reihenfolge: kern/plan-bibliothek.js, kern/plan-sim.js, gemeinsam/editor/*.js, editor/leitungen.js,
+ * Zu laden, in dieser Reihenfolge: gemeinsam/kern/ausdruck.js, auswertung.js, erkundung.js, kern/plan-bibliothek.js,
+ * kern/plan-sim.js, kern/plan-pruef.js (nur für die Rückmeldung nötig), gemeinsam/editor/*.js, editor/leitungen.js,
  * editor/beschriftung.js, editor/symbole.js, editor/modell.js, editor/einrasten.js, editor/entwurf.js, editor/sim-steuerung.js,
- * editor/sim-anzeige.js, dann die Teile mit Oberfläche (zeiger.js, palette.js, eigenschaften.js, strompfadstreifen.js,
- * sim-modus.js, datei.js) und zuletzt diese Datei. Stile: gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen
- * Klassen beginnen mit „sp-“.
+ * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
+ * eigenschaften.js, strompfadstreifen.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Stile:
+ * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
  *
  * Schnittstelle:
  *   const editor = PlanEditor.starte(container, aufgabe, optionen);
@@ -23,7 +24,13 @@
  *                          übersetzen, bleibt der Modus 'bearbeiten' und die Statuszeile nennt den Grund.
  *   editor.zoom(z)         Zoomstufe setzen (1 = 100 %); ohne Argument lesen
  *   editor.einpassen()     Zoom und Ausschnitt so wählen, dass der ganze Plan sichtbar ist
- *   editor.nurLesen()      Lesemodus aktiv?   editor.sperre()  schaltet in den Lesemodus (nicht umkehrbar)
+ *   editor.nurLesen()      Lesemodus aktiv?   editor.sperre()  schaltet in den Lesemodus (nicht umkehrbar); mit anzeige.feedback
+ *                          öffnet sich die Rückmeldung
+ *   editor.antwort()       der Fingerabdruck der eigenen Lösung als Text, z. B. "[1,12,14,123,456]" (ans1 der STACK-Frage);
+ *                          wirft bei einem Plan, der sich nicht lesen lässt. Die Auswertung dazu rechnet PlanPruef.auswerter.
+ *   editor.pruefe()        wie der Knopf „Lösung prüfen“ (nur mit anzeige.feedback, im Lesemodus auch ohne ihn, wenn die Aufgabe
+ *                          Anforderungen hat); gibt den Bericht zurück, oder null, wenn es nichts zu prüfen gibt oder die Suche
+ *                          länger als 100 ms dauert (sie rechnet dann in Scheiben weiter und zeigt das Ergebnis, wenn sie fertig ist)
  *   editor.beende()        baut den Editor ab: nimmt alle Hörer an Dokument und Fenster ab
  * Nur im Erstellmodus: editor.entwurf() (die Entwurfsdatei als Objekt), editor.veraendert() (Ungespeichertes?),
  *   editor.zieht() (läuft gerade ein Ziehen?), editor.uebernimmEntwurf(quelle) (ersetzt Felder und beide Seiten, je Seite ein
@@ -48,7 +55,7 @@
  * Der Kontext `k` verbindet die Teile: Er hält den Zustand, den mehrere Teile lesen und ändern (`modell`, `seite`, `aktion`,
  * `sim`, `lesen` …), die Elemente der Oberfläche und die Dienste, die ein Teil vom anderen braucht (`zeichne`, `geaendert`,
  * `zeigeMeldung` …). Jeder Teil wird mit ihm gebaut und gibt sein eigenes Objekt zurück, das unter seinem Namen am Kontext
- * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.streifen`, `k.simModus`, `k.datei`).
+ * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.streifen`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
  */
 (function (global) {
   'use strict';
@@ -65,6 +72,7 @@
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
     PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
     PlanStrompfadstreifen: global.PlanStrompfadstreifen, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
+    PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
   };
   const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
   if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
@@ -129,6 +137,7 @@
       hilfe: nur(erstellen, () => textKnopf('', 'Was die Seiten Vorgabe, Musterlösung und Ausprobieren sind und wie man setzt, verdrahtet, beschriftet und simuliert', 'Hilfe')),
       abbrechen: nur(erstellen && typeof optionen.beiAbbruch === 'function', () => textKnopf('', 'Schließt den Editor, ohne der KI einen Entwurf zu geben', 'Abbrechen')),
       fertig: nur(anKi, () => textKnopf('le-knopf-ok', 'Gibt den Entwurf an die KI und beendet den Editor (Strg+S)', 'Fertig – an die KI geben')),
+      pruefen: nur(k.mitFeedback, () => textKnopf('sp-knopf-pruefen', 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', 'Lösung prüfen')),
       simulation: textKnopf('sp-knopf-sim', 'Den Plan ausprobieren: Taster drücken, Schalter umlegen, Schutzorgane auslösen', 'Simulation starten'),
       zuruecksetzen: textKnopf('', 'Wie Neueinschalten: alle Taster und Schalter in Ruhelage, nichts ausgelöst', 'Zurücksetzen'),
     };
@@ -144,7 +153,7 @@
       gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       seitenwahl,
-      knoepfe.muster ? gruppe('Prüfen', knoepfe.muster) : null,
+      knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
       h('span', { class: 'le-abstand' }),
       knoepfe.hilfe, knoepfe.simulation, knoepfe.abbrechen, knoepfe.fertig);
   }
@@ -197,7 +206,7 @@
     const { knoepfe, erstellen, lesen, optionen } = k;
     k.dateiWahl = k.mitExport ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     k.entwurfWahl = erstellen ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
-    k.haupt = h('div', { class: 'sp-haupt' }, k.palette.rahmen, k.flaeche);
+    k.haupt = h('div', { class: 'sp-haupt' }, k.palette.rahmen, k.flaeche, k.rueckmeldung.rahmen);
     k.statusZeile = h('div', { class: 'le-status', role: 'status' });
     k.status = new Statuszeile(k.statusZeile, () => k.aktualisiereAnzeige());
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
@@ -400,6 +409,7 @@
     knoepfe.loeschen.disabled = !k.auswahl.ids().some(k.gibtEs) || gesperrt;
     knoepfe.drehen.disabled = !auswahlDrehbar(k) || gesperrt;
     knoepfe.eigenschaften.disabled = auswahlEigenschaften(k) === null || gesperrt;
+    if (knoepfe.pruefen) knoepfe.pruefen.disabled = simuliert;
     knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
     knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
     k.simBand.element.hidden = !simuliert;
@@ -481,6 +491,7 @@
     if (offen !== null && !k.bauteilMitId(offen)) k.eigenschaften.schliesse(false);
     k.zeichne();
     if (warSim) k.zeigeMeldung('Der Plan hat sich geändert, die Simulation ist beendet.', false);
+    k.rueckmeldung.nachAenderung();
     if (typeof k.optionen.beiAenderung === 'function') {
       try { k.optionen.beiAenderung(k.editor, k.seite.id); } catch (fehler) { console.error('PlanEditor: beiAenderung', fehler); }
     }
@@ -667,6 +678,7 @@
     k.flaeche.scrollLeft = k.seite.scroll.x;
     k.flaeche.scrollTop = k.seite.scroll.y;
     if (!k.seite.gezeigt) { k.seite.gezeigt = true; passeEin(k); }
+    k.rueckmeldung.nachSeitenwechsel();
     if (warSim) k.simModus.starte();
   }
 
@@ -781,6 +793,7 @@
     k.eigenschaften.schliesse(false);
     k.streifen.schliesse(false);
     k.zeichne();
+    if (k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
   }
 
   /** Baut den Editor ab: alle Hörer an Dokument und Fenster, offenes Menü und Fenster. */
@@ -806,6 +819,10 @@
       ladeStand: k.datei.ladeStand,
       nurLesen: () => k.lesen,
       sperre: () => sperreEditor(k),
+      /** Der Fingerabdruck der eigenen Lösung als Text (nie der der Musterlösung); wirft bei einem Plan, der sich nicht lesen lässt. */
+      antwort: () => global.PlanPruefung.antwort(k.eigen.modell.schaltung()),
+      /** Wie der Knopf „Lösung prüfen“; gibt den Bericht zurück, null wenn es nichts zu prüfen gibt oder die Suche noch läuft. */
+      pruefe: () => k.rueckmeldung.pruefe(),
       /** Lädt eine Schaltung in die eigene Lösung (mit `id` in eine andere Seite) und zeigt sie; false mit Meldung, wenn sie abgelehnt wird. */
       lade(schaltung, id) {
         if (k.lesen) return false;
@@ -886,6 +903,11 @@
       mitZwischenablage: !erstellen && anzeige.zwischenablage === true,
       mitVollbild: !erstellen && optionen.vollbild === true && document.fullscreenEnabled === true,
       lesen: !erstellen && optionen.nurLesen === true,
+      // Die Rückmeldung: „Lösung prüfen“ mit dem Schalter feedback; ohne ihn rechnet nur der Lesemodus einer abgegebenen Lösung
+      // (Nachbewerten durch die Lehrkraft); im Erstellmodus zeigt die Musterlösung ihre Formverstöße live.
+      mitFeedback: !erstellen && anzeige.feedback === true,
+      mitNachbewertung: !erstellen && anzeige.feedback !== true && !!global.PlanPruef && Array.isArray(eigentlich.anforderungen) && eigentlich.anforderungen.length > 0,
+      mitFormLive: erstellen && !!global.PlanPruef,
       // Der Zustand der Oberfläche:
       aktion: null,          // laufende Mausaktion (siehe zeiger.js)
       platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
@@ -898,6 +920,7 @@
       auswahl: new Auswahl(), // Kennungen: Bauteile (B…) und Leitungen (V…) gemischt
     };
     if (k.mitMuster && !k.aufgabe.musterloesung) throw new Error('PlanEditor: anzeige.musterloesung ist true, aber die Aufgabe hat keine musterloesung.');
+    if (k.mitFeedback && !global.PlanPruef) throw new Error('PlanEditor: Für anzeige.feedback muss PlanPruef (kern/plan-pruef.js) vorher geladen sein.');
     erzeugeSeiten(k);
     return k;
   }
@@ -949,6 +972,7 @@
     Object.assign(k, baueBaender(k));
     baueFlaeche(k);
     k.palette = global.PlanPalette.baue(k);
+    k.rueckmeldung = global.PlanRueckmeldungAnsicht.baue(k);
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
@@ -956,11 +980,14 @@
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
     verdrahteKnoepfe(k);
+    if (k.knoepfe.pruefen) k.knoepfe.pruefen.addEventListener('click', () => k.rueckmeldung.pruefe());
     k.editor = baueSchnittstelle(k);
 
     k.zeichne();
     passeEin(k);
     k.seite.gezeigt = true;
+    k.rueckmeldung.nachSeitenwechsel();
+    if (k.lesen && k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
     if (optionen.startMeldung) k.zeigeMeldung(optionen.startMeldung, false);
     if (k.erstellen && typeof optionen.beiStart === 'function') {
       try { optionen.beiStart(k.editor); } catch (fehler) { console.error('PlanEditor: beiStart', fehler); }

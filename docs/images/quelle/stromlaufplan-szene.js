@@ -1,5 +1,7 @@
 // Entwicklerseite des Stromlaufplan-Editors. Lädt ein Beispiel aus test/stromlaufplan/beispiele/ und, wenn gewählt, eine
 // Lösung daraus. Aufruf: stromlaufplan-szene.html?aufgabe=selbsthaltung&loesung=muster&modus=loesen|erstellen (im Lösungsmodus mit &lesen=1 im Lesemodus)
+// Rückmeldung und Zustand (Lösungsmodus): &feedback=an|aus ersetzt anzeige.feedback der Aufgabe, &lesen=1 startet im Lesemodus,
+// &gesperrt=1 ruft nach dem Start editor.sperre() auf (Abgabe: Nachbewerten).
 // Die Stufen der Beschriftung (die Beispielaufgaben tragen teils eigene): &kennzeichen=automatisch|auswahlliste|freitext,
 // &anschluesse=automatisch|auswahlliste|freitext, &strompfade=automatisch|von_hand; sie ersetzen aufgabe.beschriftung.
 // Die Seite muss von einem Server am Wurzelordner des Projekts kommen (etwa python -m http.server 8123).
@@ -78,7 +80,32 @@
       });
       z3.append(' | ');
     });
-    l.append(z1, z2, z3);
+    const z4 = document.createElement('div');
+    z4.append('Lösungsmodus: Rückmeldung (feedback): ');
+    [['an', 'an'], ['aus', 'aus'], [null, 'wie die Aufgabe']].forEach((w) => {
+      const a = document.createElement('a');
+      a.textContent = w[1];
+      a.href = adresse({ feedback: w[0] });
+      if ((q.get('feedback') || null) === w[0]) a.className = 'aktiv';
+      z4.append(a);
+    });
+    z4.append(' | nurLesen: ');
+    [['1', 'an'], [null, 'aus']].forEach((w) => {
+      const a = document.createElement('a');
+      a.textContent = w[1];
+      a.href = adresse({ lesen: w[0] });
+      if ((q.get('lesen') || null) === w[0]) a.className = 'aktiv';
+      z4.append(a);
+    });
+    z4.append(' | gesperrt (sperre()): ');
+    [['1', 'an'], [null, 'aus']].forEach((w) => {
+      const a = document.createElement('a');
+      a.textContent = w[1];
+      a.href = adresse({ gesperrt: w[0] });
+      if ((q.get('gesperrt') || null) === w[0]) a.className = 'aktiv';
+      z4.append(a);
+    });
+    l.append(z1, z2, z3, z4);
   }
 
   const behaelter = document.getElementById('editor');
@@ -96,6 +123,8 @@
       aufgabe.anzeige.export = true;
       aufgabe.anzeige.zwischenablage = true;
       if (aufgabe.musterloesung) aufgabe.anzeige.musterloesung = true;
+      if (q.get('feedback') === 'an') aufgabe.anzeige.feedback = true;
+      if (q.get('feedback') === 'aus') aufgabe.anzeige.feedback = false;
       if (q.get('lesen') === '1') optionen.nurLesen = true;
       if (teile[1]) optionen.stand = teile[1];
     }
@@ -104,5 +133,6 @@
       if (teile[1]) aufgabe.ausgangsstellung = teile[1];
     }
     window.editor = window.PlanEditor.starte(behaelter, aufgabe, optionen);
+    if (modus === 'loesen' && q.get('gesperrt') === '1') window.editor.sperre();
   }).catch((f) => { leiste(window.PlanBeschriftung.stufen(null, false)); behaelter.textContent = 'Fehler: ' + f.message; console.error(f); });
 }());
