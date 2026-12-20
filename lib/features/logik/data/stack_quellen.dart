@@ -10,6 +10,8 @@ import 'web_ordner.dart';
 /// Blöcke baut. Sie sind austauschbar, damit sich eine Frage auch mit anderen
 /// Fassungen erzeugen lässt (etwa in Tests).
 class StackQuellen {
+  /// `ausdruck.js` aus `web/gemeinsam/kern/` und danach `logo-sim.js`, so wie
+  /// beide hintereinander geladen werden.
   final String logoSim;
   final String logoPruef;
   final String hilfe;
@@ -66,7 +68,10 @@ class StackQuellen {
     ];
 
     return StackQuellen(
-      logoSim: lies('kern/logo-sim.js'),
+      logoSim: [
+        liesAus(web, 'gemeinsam/kern/ausdruck.js'),
+        lies('kern/logo-sim.js'),
+      ].join('\n'),
       logoPruef: lies('kern/logo-pruef.js'),
       hilfe: lies('editor/hilfe.js'),
       editor: [...gemeinsam, lies('editor/editor.js')].join('\n'),

@@ -14,7 +14,7 @@ import '../domain/teilloesung.dart';
 import 'kern_klebstoff.dart';
 import 'web_ordner.dart';
 
-/// Der Prüfkern des Baukastens (`logo-sim.js`, `logo-pruef.js`, `logo-teil.js`),
+/// Der Prüfkern des Baukastens (`ausdruck.js`, `logo-sim.js`, `logo-pruef.js`, `logo-teil.js`),
 /// ausgeführt in einer eigenen [JsEngine].
 ///
 /// Eine Instanz besitzt ihre Engine; wer sie anlegt, ruft [freigeben]. Die
@@ -34,11 +34,17 @@ class JsPruefkern implements Pruefkern {
     final web = webOrdner ?? await findeWebOrdner();
     final engine = JsEngine();
     try {
-      for (final datei in ['logo-sim.js', 'logo-pruef.js', 'logo-teil.js']) {
-        _auswerten(
-          engine,
+      // Erst lesen, dann auswerten: Fehlt der ganze Ordner, nennt die Meldung
+      // die Datei des Prüfkerns und nicht die gemeinsame.
+      final kern = [
+        for (final datei in ['logo-sim.js', 'logo-pruef.js', 'logo-teil.js'])
           _dateiLesen(p.join(web.path, 'logik', 'kern', datei)),
-        );
+      ];
+      final gemeinsam = _dateiLesen(
+        p.join(web.path, 'gemeinsam', 'kern', 'ausdruck.js'),
+      );
+      for (final code in [gemeinsam, ...kern]) {
+        _auswerten(engine, code);
       }
       _auswerten(engine, kernKlebstoff);
       return JsPruefkern._(engine);

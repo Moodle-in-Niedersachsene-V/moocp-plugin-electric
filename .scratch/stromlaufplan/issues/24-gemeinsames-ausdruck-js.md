@@ -1,6 +1,6 @@
 # 24 Gemeinsames ausdruck.js
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 16
 Merkmale: berührt die Logikaufgabe, riskant

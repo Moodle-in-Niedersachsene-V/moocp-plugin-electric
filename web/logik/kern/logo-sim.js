@@ -1,7 +1,8 @@
 /*
  * LOGO-Simulation und Anforderungsausdrücke in JavaScript.
  *
- * Läuft unverändert in Node (require) und im Browser (window.LogoSim).
+ * Läuft unverändert in Node (require) und im Browser (window.LogoSim); die gemeinsame Datei
+ * gemeinsam/kern/ausdruck.js muss davor geladen sein.
  * Der Editor simuliert damit, die Werkzeuge übersetzen damit Schaltungen und
  * Anforderungen für den Prüfkern und spielen dessen Gegenbeispiele nach.
  * Bewertet wird im Maxima-Prüfkern (kern/logo-kern.mac, maßgeblich für STACK)
@@ -10,10 +11,12 @@
  * test/orakel.test.js prüft das.
  */
 (function (wurzel, fabrik) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrik();
-  else wurzel.LogoSim = fabrik();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = fabrik(require('../../gemeinsam/kern/ausdruck.js'));
+  else wurzel.LogoSim = fabrik(wurzel.ElektroAusdruck);
+})(typeof self !== 'undefined' ? self : this, function (ElektroAusdruck) {
   'use strict';
+
+  if (!ElektroAusdruck) throw new Error('LogoSim: ElektroAusdruck (gemeinsam/kern/ausdruck.js) muss vorher geladen sein.');
 
   // ------------------------------------------------------------------
   // Bausteine
@@ -316,31 +319,9 @@
   // ------------------------------------------------------------------
   // Anforderungsausdrücke
   // ------------------------------------------------------------------
-  // Grammatik (schwächste Bindung zuerst):
-  //   folge := oder ['->' folge]
-  //   oder  := und {'oder' und}
-  //   und   := nicht {'und' nicht}
-  //   nicht := 'nicht' nicht | atom
-  //   atom  := '(' folge ')' | ('vorher'|'steigt'|'faellt') '(' NAME ')' | NAME | 0 | 1 | wahr | falsch
-  // NAME ist ein Eingang (Id oder Gerät, Wert „betätigt“/„eingeschaltet“) oder
-  // ein Ausgang (Id oder Gerät, Wert nach dem Schritt).
-  const SCHLUESSELWORTE = new Set(['und', 'oder', 'nicht', 'vorher', 'steigt', 'faellt', 'fällt', 'wahr', 'falsch']);
-
-  function zerlege(text) {
-    const tokens = [];
-    const re = /\s*(->|\(|\)|[A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*|[01])/y;
-    let pos = 0;
-    text = text.trim();
-    while (pos < text.length) {
-      re.lastIndex = pos;
-      const m = re.exec(text);
-      if (!m) throw new Error(`Unerwartetes Zeichen bei „${text.slice(pos)}“`);
-      tokens.push(m[1]);
-      pos = re.lastIndex;
-      while (pos < text.length && /\s/.test(text[pos])) pos++;
-    }
-    return tokens;
-  }
+  // Grammatik, Parser und Auswertung stehen in gemeinsam/kern/ausdruck.js. Hier kommt nur der Namensraum einer
+  // Logikaufgabe dazu; NAME ist ein Eingang (Id oder Gerät, Wert „betätigt“/„eingeschaltet“) oder ein Ausgang
+  // (Id oder Gerät, Wert nach dem Schritt).
 
   /** Namen der Aufgabe → {art:'e', i} (Eingang) bzw. {art:'a', k} (Ausgang), jeweils ab 0. */
   function namensraum(aufgabe) {
@@ -351,77 +332,8 @@
     return namen;
   }
 
-  function parse(text, namen) {
-    const t = zerlege(text);
-    let p = 0;
-    const sieh = () => t[p];
-    const nimm = (erwartet) => {
-      if (erwartet !== undefined && t[p] !== erwartet) throw new Error(`„${erwartet}“ erwartet in „${text}“`);
-      return t[p++];
-    };
-    const name = () => {
-      const n = nimm();
-      if (n === undefined || SCHLUESSELWORTE.has(n) || !namen.has(n)) throw new Error(`Unbekannter Name „${n}“ in „${text}“`);
-      return namen.get(n);
-    };
-    function folge() {
-      const l = oder();
-      if (sieh() === '->') { nimm(); return { op: '->', l, r: folge() }; }
-      return l;
-    }
-    function oder() {
-      let l = und();
-      while (sieh() === 'oder') { nimm(); l = { op: 'oder', l, r: und() }; }
-      return l;
-    }
-    function und() {
-      let l = nicht();
-      while (sieh() === 'und') { nimm(); l = { op: 'und', l, r: nicht() }; }
-      return l;
-    }
-    function nicht() {
-      if (sieh() === 'nicht') { nimm(); return { op: 'nicht', x: nicht() }; }
-      return atom();
-    }
-    function atom() {
-      const s = sieh();
-      if (s === '(') { nimm(); const x = folge(); nimm(')'); return x; }
-      if (s === '1' || s === 'wahr') { nimm(); return { op: 'konst', w: 1 }; }
-      if (s === '0' || s === 'falsch') { nimm(); return { op: 'konst', w: 0 }; }
-      if (s === 'vorher' || s === 'steigt' || s === 'faellt' || s === 'fällt') {
-        nimm(); nimm('('); const v = name(); nimm(')');
-        return { op: s === 'fällt' ? 'faellt' : s, v };
-      }
-      return { op: 'var', v: name() };
-    }
-    const baum = folge();
-    if (p !== t.length) throw new Error(`Überzähliges „${t[p]}“ in „${text}“`);
-    return baum;
-  }
-
-  /** Wert einer Größe in einem Zustand: Eingang = betätigt, Ausgang = Wert. */
-  function wert(v, z) {
-    return v.art === 'e' ? (z.maske >> v.i) & 1 : z.aus[v.k];
-  }
-
-  /** Wertet einen Ausdrucksbaum für den Schritt vor → nach aus (1/0). */
-  function werte(baum, vor, nach) {
-    switch (baum.op) {
-      case 'konst': return baum.w;
-      case 'var': return wert(baum.v, nach);
-      case 'vorher': return wert(baum.v, vor);
-      case 'steigt': return wert(baum.v, vor) === 0 && wert(baum.v, nach) === 1 ? 1 : 0;
-      case 'faellt': return wert(baum.v, vor) === 1 && wert(baum.v, nach) === 0 ? 1 : 0;
-      case 'nicht': return werte(baum.x, vor, nach) ? 0 : 1;
-      case 'und': return werte(baum.l, vor, nach) && werte(baum.r, vor, nach) ? 1 : 0;
-      case 'oder': return werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
-      case '->': return !werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
-    }
-    throw new Error('Unbekannter Knoten ' + baum.op);
-  }
-
   return {
     TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
-    startMasken, namensraum, parse, werte,
+    startMasken, namensraum, parse: ElektroAusdruck.parse, werte: ElektroAusdruck.werte,
   };
 });

@@ -7,9 +7,115 @@
   'use strict';
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik();
-  else wurzel.LogoSim = fabrik();
+  else wurzel.ElektroAusdruck = fabrik();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  const SCHLUESSELWORTE = new Set(['und', 'oder', 'nicht', 'vorher', 'steigt', 'faellt', 'fällt', 'wahr', 'falsch']);
+  const NAMENMUSTER = '[A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*';
+  const SYMBOLE = new Set(['->', '(', ')']);
+  function zerlege(text, muster) {
+    const tokens = [];
+    const re = new RegExp('\\s*(->|\\(|\\)|' + (muster || NAMENMUSTER) + '|[01])', 'y');
+    let pos = 0;
+    text = text.trim();
+    while (pos < text.length) {
+      re.lastIndex = pos;
+      const m = re.exec(text);
+      if (!m) throw new Error('Unerwartetes Zeichen bei „' + text.slice(pos) + '“');
+      tokens.push(m[1]);
+      pos = re.lastIndex;
+      while (pos < text.length && /\s/.test(text[pos])) pos++;
+    }
+    return tokens;
+  }
+  function parse(text, namen, optionen) {
+    const funktionen = optionen && optionen.funktionen;
+    const t = zerlege(text, optionen && optionen.muster);
+    let p = 0;
+    const sieh = () => t[p];
+    const nimm = (erwartet) => {
+      if (erwartet !== undefined && t[p] !== erwartet) throw new Error('„' + erwartet + '“ erwartet in „' + text + '“');
+      return t[p++];
+    };
+    const istFunktion = (n) => !!funktionen && Object.prototype.hasOwnProperty.call(funktionen, n);
+    const aufruf = (n) => {
+      nimm('(');
+      const arg = nimm();
+      const eintrag = arg === undefined || SYMBOLE.has(arg) || SCHLUESSELWORTE.has(arg) ? null : funktionen[n](arg);
+      if (!eintrag) throw new Error('Falsches Argument „' + arg + '“ für „' + n + '“ in „' + text + '“');
+      nimm(')');
+      return eintrag;
+    };
+    const name = () => {
+      const n = nimm();
+      if (istFunktion(n)) return aufruf(n);
+      if (n === undefined || SCHLUESSELWORTE.has(n) || !namen.has(n)) {
+        if (funktionen && n !== undefined && !SCHLUESSELWORTE.has(n) && !SYMBOLE.has(n) && sieh() === '(') {
+          throw new Error('Unbekannte Funktion „' + n + '“ in „' + text + '“');
+        }
+        throw new Error('Unbekannter Name „' + n + '“ in „' + text + '“');
+      }
+      return namen.get(n);
+    };
+    function folge() {
+      const l = oder();
+      if (sieh() === '->') { nimm(); return { op: '->', l, r: folge() }; }
+      return l;
+    }
+    function oder() {
+      let l = und();
+      while (sieh() === 'oder') { nimm(); l = { op: 'oder', l, r: und() }; }
+      return l;
+    }
+    function und() {
+      let l = nicht();
+      while (sieh() === 'und') { nimm(); l = { op: 'und', l, r: nicht() }; }
+      return l;
+    }
+    function nicht() {
+      if (sieh() === 'nicht') { nimm(); return { op: 'nicht', x: nicht() }; }
+      return atom();
+    }
+    function atom() {
+      const s = sieh();
+      if (s === '(') { nimm(); const x = folge(); nimm(')'); return x; }
+      if (s === '1' || s === 'wahr') { nimm(); return { op: 'konst', w: 1 }; }
+      if (s === '0' || s === 'falsch') { nimm(); return { op: 'konst', w: 0 }; }
+      if (s === 'vorher' || s === 'steigt' || s === 'faellt' || s === 'fällt') {
+        nimm(); nimm('('); const v = name(); nimm(')');
+        return { op: s === 'fällt' ? 'faellt' : s, v };
+      }
+      return { op: 'var', v: name() };
+    }
+    const baum = folge();
+    if (p !== t.length) throw new Error('Überzähliges „' + t[p] + '“ in „' + text + '“');
+    return baum;
+  }
+  function wert(v, z) {
+    return v.art === 'e' ? (z.maske >> v.i) & 1 : z.aus[v.k];
+  }
+  function werte(baum, vor, nach) {
+    switch (baum.op) {
+      case 'konst': return baum.w;
+      case 'var': return wert(baum.v, nach);
+      case 'vorher': return wert(baum.v, vor);
+      case 'steigt': return wert(baum.v, vor) === 0 && wert(baum.v, nach) === 1 ? 1 : 0;
+      case 'faellt': return wert(baum.v, vor) === 1 && wert(baum.v, nach) === 0 ? 1 : 0;
+      case 'nicht': return werte(baum.x, vor, nach) ? 0 : 1;
+      case 'und': return werte(baum.l, vor, nach) && werte(baum.r, vor, nach) ? 1 : 0;
+      case 'oder': return werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
+      case '->': return !werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
+    }
+    throw new Error('Unbekannter Knoten ' + baum.op);
+  }
+  return { zerlege, parse, wert, werte };
+});
+(function (wurzel, fabrik) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrik(require('../../gemeinsam/kern/ausdruck.js'));
+  else wurzel.LogoSim = fabrik(wurzel.ElektroAusdruck);
+})(typeof self !== 'undefined' ? self : this, function (ElektroAusdruck) {
+  'use strict';
+  if (!ElektroAusdruck) throw new Error('LogoSim: ElektroAusdruck (gemeinsam/kern/ausdruck.js) muss vorher geladen sein.');
   const TYPEN = {
     AND:  { code: 1, eingaenge: 4, offen: 1, f: (e) => e.every((x) => x === 1) },
     NAND: { code: 2, eingaenge: 4, offen: 1, f: (e) => !e.every((x) => x === 1) },
@@ -186,22 +292,6 @@
     for (let k = 0; k < 1 << pos.length; k++) masken.push(pos.reduce((m, p, j) => m | (((k >> j) & 1) << p), 0));
     return masken;
   }
-  const SCHLUESSELWORTE = new Set(['und', 'oder', 'nicht', 'vorher', 'steigt', 'faellt', 'fällt', 'wahr', 'falsch']);
-  function zerlege(text) {
-    const tokens = [];
-    const re = /\s*(->|\(|\)|[A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*|[01])/y;
-    let pos = 0;
-    text = text.trim();
-    while (pos < text.length) {
-      re.lastIndex = pos;
-      const m = re.exec(text);
-      if (!m) throw new Error(`Unerwartetes Zeichen bei „${text.slice(pos)}“`);
-      tokens.push(m[1]);
-      pos = re.lastIndex;
-      while (pos < text.length && /\s/.test(text[pos])) pos++;
-    }
-    return tokens;
-  }
   function namensraum(aufgabe) {
     const namen = new Map();
     const setze = (n, v) => { if (n) namen.set(n, v); };
@@ -209,73 +299,9 @@
     (aufgabe.ausgaenge || []).forEach((a, k) => { setze(a.id, { art: 'a', k }); setze(a.name, { art: 'a', k }); });
     return namen;
   }
-  function parse(text, namen) {
-    const t = zerlege(text);
-    let p = 0;
-    const sieh = () => t[p];
-    const nimm = (erwartet) => {
-      if (erwartet !== undefined && t[p] !== erwartet) throw new Error(`„${erwartet}“ erwartet in „${text}“`);
-      return t[p++];
-    };
-    const name = () => {
-      const n = nimm();
-      if (n === undefined || SCHLUESSELWORTE.has(n) || !namen.has(n)) throw new Error(`Unbekannter Name „${n}“ in „${text}“`);
-      return namen.get(n);
-    };
-    function folge() {
-      const l = oder();
-      if (sieh() === '->') { nimm(); return { op: '->', l, r: folge() }; }
-      return l;
-    }
-    function oder() {
-      let l = und();
-      while (sieh() === 'oder') { nimm(); l = { op: 'oder', l, r: und() }; }
-      return l;
-    }
-    function und() {
-      let l = nicht();
-      while (sieh() === 'und') { nimm(); l = { op: 'und', l, r: nicht() }; }
-      return l;
-    }
-    function nicht() {
-      if (sieh() === 'nicht') { nimm(); return { op: 'nicht', x: nicht() }; }
-      return atom();
-    }
-    function atom() {
-      const s = sieh();
-      if (s === '(') { nimm(); const x = folge(); nimm(')'); return x; }
-      if (s === '1' || s === 'wahr') { nimm(); return { op: 'konst', w: 1 }; }
-      if (s === '0' || s === 'falsch') { nimm(); return { op: 'konst', w: 0 }; }
-      if (s === 'vorher' || s === 'steigt' || s === 'faellt' || s === 'fällt') {
-        nimm(); nimm('('); const v = name(); nimm(')');
-        return { op: s === 'fällt' ? 'faellt' : s, v };
-      }
-      return { op: 'var', v: name() };
-    }
-    const baum = folge();
-    if (p !== t.length) throw new Error(`Überzähliges „${t[p]}“ in „${text}“`);
-    return baum;
-  }
-  function wert(v, z) {
-    return v.art === 'e' ? (z.maske >> v.i) & 1 : z.aus[v.k];
-  }
-  function werte(baum, vor, nach) {
-    switch (baum.op) {
-      case 'konst': return baum.w;
-      case 'var': return wert(baum.v, nach);
-      case 'vorher': return wert(baum.v, vor);
-      case 'steigt': return wert(baum.v, vor) === 0 && wert(baum.v, nach) === 1 ? 1 : 0;
-      case 'faellt': return wert(baum.v, vor) === 1 && wert(baum.v, nach) === 0 ? 1 : 0;
-      case 'nicht': return werte(baum.x, vor, nach) ? 0 : 1;
-      case 'und': return werte(baum.l, vor, nach) && werte(baum.r, vor, nach) ? 1 : 0;
-      case 'oder': return werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
-      case '->': return !werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
-    }
-    throw new Error('Unbekannter Knoten ' + baum.op);
-  }
   return {
     TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
-    startMasken, namensraum, parse, werte,
+    startMasken, namensraum, parse: ElektroAusdruck.parse, werte: ElektroAusdruck.werte,
   };
 });
 ;
@@ -4019,9 +4045,115 @@
   'use strict';
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik();
-  else wurzel.LogoSim = fabrik();
+  else wurzel.ElektroAusdruck = fabrik();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  const SCHLUESSELWORTE = new Set(['und', 'oder', 'nicht', 'vorher', 'steigt', 'faellt', 'fällt', 'wahr', 'falsch']);
+  const NAMENMUSTER = '[A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*';
+  const SYMBOLE = new Set(['->', '(', ')']);
+  function zerlege(text, muster) {
+    const tokens = [];
+    const re = new RegExp('\\s*(->|\\(|\\)|' + (muster || NAMENMUSTER) + '|[01])', 'y');
+    let pos = 0;
+    text = text.trim();
+    while (pos < text.length) {
+      re.lastIndex = pos;
+      const m = re.exec(text);
+      if (!m) throw new Error('Unerwartetes Zeichen bei „' + text.slice(pos) + '“');
+      tokens.push(m[1]);
+      pos = re.lastIndex;
+      while (pos < text.length && /\s/.test(text[pos])) pos++;
+    }
+    return tokens;
+  }
+  function parse(text, namen, optionen) {
+    const funktionen = optionen && optionen.funktionen;
+    const t = zerlege(text, optionen && optionen.muster);
+    let p = 0;
+    const sieh = () => t[p];
+    const nimm = (erwartet) => {
+      if (erwartet !== undefined && t[p] !== erwartet) throw new Error('„' + erwartet + '“ erwartet in „' + text + '“');
+      return t[p++];
+    };
+    const istFunktion = (n) => !!funktionen && Object.prototype.hasOwnProperty.call(funktionen, n);
+    const aufruf = (n) => {
+      nimm('(');
+      const arg = nimm();
+      const eintrag = arg === undefined || SYMBOLE.has(arg) || SCHLUESSELWORTE.has(arg) ? null : funktionen[n](arg);
+      if (!eintrag) throw new Error('Falsches Argument „' + arg + '“ für „' + n + '“ in „' + text + '“');
+      nimm(')');
+      return eintrag;
+    };
+    const name = () => {
+      const n = nimm();
+      if (istFunktion(n)) return aufruf(n);
+      if (n === undefined || SCHLUESSELWORTE.has(n) || !namen.has(n)) {
+        if (funktionen && n !== undefined && !SCHLUESSELWORTE.has(n) && !SYMBOLE.has(n) && sieh() === '(') {
+          throw new Error('Unbekannte Funktion „' + n + '“ in „' + text + '“');
+        }
+        throw new Error('Unbekannter Name „' + n + '“ in „' + text + '“');
+      }
+      return namen.get(n);
+    };
+    function folge() {
+      const l = oder();
+      if (sieh() === '->') { nimm(); return { op: '->', l, r: folge() }; }
+      return l;
+    }
+    function oder() {
+      let l = und();
+      while (sieh() === 'oder') { nimm(); l = { op: 'oder', l, r: und() }; }
+      return l;
+    }
+    function und() {
+      let l = nicht();
+      while (sieh() === 'und') { nimm(); l = { op: 'und', l, r: nicht() }; }
+      return l;
+    }
+    function nicht() {
+      if (sieh() === 'nicht') { nimm(); return { op: 'nicht', x: nicht() }; }
+      return atom();
+    }
+    function atom() {
+      const s = sieh();
+      if (s === '(') { nimm(); const x = folge(); nimm(')'); return x; }
+      if (s === '1' || s === 'wahr') { nimm(); return { op: 'konst', w: 1 }; }
+      if (s === '0' || s === 'falsch') { nimm(); return { op: 'konst', w: 0 }; }
+      if (s === 'vorher' || s === 'steigt' || s === 'faellt' || s === 'fällt') {
+        nimm(); nimm('('); const v = name(); nimm(')');
+        return { op: s === 'fällt' ? 'faellt' : s, v };
+      }
+      return { op: 'var', v: name() };
+    }
+    const baum = folge();
+    if (p !== t.length) throw new Error('Überzähliges „' + t[p] + '“ in „' + text + '“');
+    return baum;
+  }
+  function wert(v, z) {
+    return v.art === 'e' ? (z.maske >> v.i) & 1 : z.aus[v.k];
+  }
+  function werte(baum, vor, nach) {
+    switch (baum.op) {
+      case 'konst': return baum.w;
+      case 'var': return wert(baum.v, nach);
+      case 'vorher': return wert(baum.v, vor);
+      case 'steigt': return wert(baum.v, vor) === 0 && wert(baum.v, nach) === 1 ? 1 : 0;
+      case 'faellt': return wert(baum.v, vor) === 1 && wert(baum.v, nach) === 0 ? 1 : 0;
+      case 'nicht': return werte(baum.x, vor, nach) ? 0 : 1;
+      case 'und': return werte(baum.l, vor, nach) && werte(baum.r, vor, nach) ? 1 : 0;
+      case 'oder': return werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
+      case '->': return !werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
+    }
+    throw new Error('Unbekannter Knoten ' + baum.op);
+  }
+  return { zerlege, parse, wert, werte };
+});
+(function (wurzel, fabrik) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrik(require('../../gemeinsam/kern/ausdruck.js'));
+  else wurzel.LogoSim = fabrik(wurzel.ElektroAusdruck);
+})(typeof self !== 'undefined' ? self : this, function (ElektroAusdruck) {
+  'use strict';
+  if (!ElektroAusdruck) throw new Error('LogoSim: ElektroAusdruck (gemeinsam/kern/ausdruck.js) muss vorher geladen sein.');
   const TYPEN = {
     AND:  { code: 1, eingaenge: 4, offen: 1, f: (e) => e.every((x) => x === 1) },
     NAND: { code: 2, eingaenge: 4, offen: 1, f: (e) => !e.every((x) => x === 1) },
@@ -4198,22 +4330,6 @@
     for (let k = 0; k < 1 << pos.length; k++) masken.push(pos.reduce((m, p, j) => m | (((k >> j) & 1) << p), 0));
     return masken;
   }
-  const SCHLUESSELWORTE = new Set(['und', 'oder', 'nicht', 'vorher', 'steigt', 'faellt', 'fällt', 'wahr', 'falsch']);
-  function zerlege(text) {
-    const tokens = [];
-    const re = /\s*(->|\(|\)|[A-Za-zÄÖÜäöüß_][A-Za-z0-9ÄÖÜäöüß_]*|[01])/y;
-    let pos = 0;
-    text = text.trim();
-    while (pos < text.length) {
-      re.lastIndex = pos;
-      const m = re.exec(text);
-      if (!m) throw new Error(`Unerwartetes Zeichen bei „${text.slice(pos)}“`);
-      tokens.push(m[1]);
-      pos = re.lastIndex;
-      while (pos < text.length && /\s/.test(text[pos])) pos++;
-    }
-    return tokens;
-  }
   function namensraum(aufgabe) {
     const namen = new Map();
     const setze = (n, v) => { if (n) namen.set(n, v); };
@@ -4221,73 +4337,9 @@
     (aufgabe.ausgaenge || []).forEach((a, k) => { setze(a.id, { art: 'a', k }); setze(a.name, { art: 'a', k }); });
     return namen;
   }
-  function parse(text, namen) {
-    const t = zerlege(text);
-    let p = 0;
-    const sieh = () => t[p];
-    const nimm = (erwartet) => {
-      if (erwartet !== undefined && t[p] !== erwartet) throw new Error(`„${erwartet}“ erwartet in „${text}“`);
-      return t[p++];
-    };
-    const name = () => {
-      const n = nimm();
-      if (n === undefined || SCHLUESSELWORTE.has(n) || !namen.has(n)) throw new Error(`Unbekannter Name „${n}“ in „${text}“`);
-      return namen.get(n);
-    };
-    function folge() {
-      const l = oder();
-      if (sieh() === '->') { nimm(); return { op: '->', l, r: folge() }; }
-      return l;
-    }
-    function oder() {
-      let l = und();
-      while (sieh() === 'oder') { nimm(); l = { op: 'oder', l, r: und() }; }
-      return l;
-    }
-    function und() {
-      let l = nicht();
-      while (sieh() === 'und') { nimm(); l = { op: 'und', l, r: nicht() }; }
-      return l;
-    }
-    function nicht() {
-      if (sieh() === 'nicht') { nimm(); return { op: 'nicht', x: nicht() }; }
-      return atom();
-    }
-    function atom() {
-      const s = sieh();
-      if (s === '(') { nimm(); const x = folge(); nimm(')'); return x; }
-      if (s === '1' || s === 'wahr') { nimm(); return { op: 'konst', w: 1 }; }
-      if (s === '0' || s === 'falsch') { nimm(); return { op: 'konst', w: 0 }; }
-      if (s === 'vorher' || s === 'steigt' || s === 'faellt' || s === 'fällt') {
-        nimm(); nimm('('); const v = name(); nimm(')');
-        return { op: s === 'fällt' ? 'faellt' : s, v };
-      }
-      return { op: 'var', v: name() };
-    }
-    const baum = folge();
-    if (p !== t.length) throw new Error(`Überzähliges „${t[p]}“ in „${text}“`);
-    return baum;
-  }
-  function wert(v, z) {
-    return v.art === 'e' ? (z.maske >> v.i) & 1 : z.aus[v.k];
-  }
-  function werte(baum, vor, nach) {
-    switch (baum.op) {
-      case 'konst': return baum.w;
-      case 'var': return wert(baum.v, nach);
-      case 'vorher': return wert(baum.v, vor);
-      case 'steigt': return wert(baum.v, vor) === 0 && wert(baum.v, nach) === 1 ? 1 : 0;
-      case 'faellt': return wert(baum.v, vor) === 1 && wert(baum.v, nach) === 0 ? 1 : 0;
-      case 'nicht': return werte(baum.x, vor, nach) ? 0 : 1;
-      case 'und': return werte(baum.l, vor, nach) && werte(baum.r, vor, nach) ? 1 : 0;
-      case 'oder': return werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
-      case '->': return !werte(baum.l, vor, nach) || werte(baum.r, vor, nach) ? 1 : 0;
-    }
-    throw new Error('Unbekannter Knoten ' + baum.op);
-  }
   return {
     TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
-    startMasken, namensraum, parse, werte,
+    startMasken, namensraum, parse: ElektroAusdruck.parse, werte: ElektroAusdruck.werte,
   };
 });
 ;

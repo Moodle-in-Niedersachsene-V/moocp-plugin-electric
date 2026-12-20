@@ -13,8 +13,12 @@ class PlanKernZugriff {
 
   PlanKernZugriff._(this._engine);
 
-  /// Die Kerndateien in Ladereihenfolge.
-  static const _dateien = ['plan-bibliothek.js', 'plan-sim.js'];
+  /// Die Kerndateien unter `web/` in Ladereihenfolge, die gemeinsamen zuerst.
+  static final _dateien = [
+    p.join('gemeinsam', 'kern', 'ausdruck.js'),
+    p.join('stromlaufplan', 'kern', 'plan-bibliothek.js'),
+    p.join('stromlaufplan', 'kern', 'plan-sim.js'),
+  ];
 
   /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die
   /// Anmeldung einer Testattrappe für ein Bauteil mit Innenleben).
@@ -24,8 +28,7 @@ class PlanKernZugriff {
     try {
       for (final datei in _dateien) {
         final ergebnis = engine.auswerten(
-          File(p.join(web.path, 'stromlaufplan', 'kern', datei))
-              .readAsStringSync(),
+          File(p.join(web.path, datei)).readAsStringSync(),
         );
         if (ergebnis.istFehler) {
           throw StateError(
