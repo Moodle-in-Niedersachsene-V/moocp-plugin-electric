@@ -1,6 +1,6 @@
 # 15 Editor-Herauslösung E6: Ansicht, Auswahl, Leiste, Ablage (Oberfläche), teile.css
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 14
 Merkmale: berührt die Logikaufgabe, riskant

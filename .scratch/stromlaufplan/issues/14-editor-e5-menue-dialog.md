@@ -1,6 +1,6 @@
 # 14 Editor-Herauslösung E5: menue.js und dialog.js
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 2
 Blocked by: 13
 Merkmale: berührt die Logikaufgabe, riskant

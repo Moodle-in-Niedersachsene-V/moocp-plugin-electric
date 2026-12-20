@@ -2,13 +2,18 @@
  * Reine Umwandlungen des gespeicherten Stands in Text, Skriptzeile und eigenständige HTML-Seite
  * (global EditorTeile.ablage). Welche Markierungen den Stand in der Seite einrahmen, wie die Skriptvariable heißt und wie
  * der Behälter der Seite heißt, gibt der Editor als `form` mit: { variable, anfang, ende, behaelterId }. Das Erzeugen
- * und Lesen eines Stands bleibt beim Editor, denn es hängt vom Format seiner Aufgabe ab. Wird nach grund.js geladen
+ * und Lesen eines Stands bleibt beim Editor, denn es hängt vom Format seiner Aufgabe ab.
+ *
+ * Dazu der Oberflächenteil (global EditorTeile.AblageOberflaeche): Herunterladen, Dateiauswahl, Kopieren in die
+ * Zwischenablage mit seinen Rückwegen, das Fenster zum Einfügen und der Hinweis bei gesperrtem Herunterladen, außerdem
+ * die Einträge des Menüs „Datei“ für Lösungen (`ablage.dateiEintraegeLoesung`). Wird nach dom.js geladen
  * (Reihenfolge: lib/core/web/gemeinsame_quellen.dart).
  */
 (function (global) {
   'use strict';
 
   const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+  const { h } = EditorTeile.dom;
 
   /** Der Stand als Text für die Zwischenablage. */
   function standAlsText(stand) {
@@ -42,5 +47,158 @@
       + skriptAuf + '\n' + skript + '\n' + skriptZu + '\n</body>\n</html>\n';
   }
 
-  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml };
+  /**
+   * Die Einträge des Menüs „Datei“ für eine Lösung (siehe Menue.baue): Öffnen und Speichern (`mitExport`), Kopieren in und
+   * Laden aus der Zwischenablage (`mitZwischenablage`). `lesen` und `sim` sperren, was die Lösung ändert; Wo Speichern nie
+   * gehen kann, ist `speichernMoeglich` falsch. `oeffnen`, `speichern`, `kopieren` und `laden` sind die Aktionen.
+   */
+  function dateiEintraegeLoesung(o) {
+    const eintraege = [];
+    if (o.mitExport) {
+      if (!o.lesen) {
+        eintraege.push({
+          text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Lädt eine gespeicherte Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung',
+          aus: !!o.sim, grund: 'Während der Simulation lässt sich nichts öffnen.', tu: o.oeffnen,
+        });
+      }
+      // Wo Speichern nie gehen kann (STACK-Frage ohne lesbaren Quelltext), fehlt der Eintrag: Ein
+      // ausgegrauter Punkt mit Begründung verwirrt Schüler mehr, als er hilft.
+      if (o.speichernMoeglich) {
+        eintraege.push({
+          text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',
+          tu: o.speichern,
+        });
+      }
+    }
+    if (o.mitZwischenablage) {
+      if (eintraege.length) eintraege.push({ trenner: true });
+      eintraege.push({ text: 'In Zwischenablage kopieren', titel: 'Kopiert deine Lösung als Text in die Zwischenablage', tu: o.kopieren });
+      if (!o.lesen) {
+        eintraege.push({
+          text: 'Aus Zwischenablage laden', titel: 'Lädt eine kopierte Lösung aus der Zwischenablage in deine Lösung',
+          aus: !!o.sim, grund: 'Während der Simulation lässt sich nichts laden.', tu: o.laden,
+        });
+      }
+    }
+    return eintraege;
+  }
+
+  /**
+   * Der Oberflächenteil der Ablage für einen Editor: `wurzel` ist seine Wurzel, `dialoge` sein `EditorTeile.Dialog`.
+   * In einem abgeschotteten Rahmen (Moodle) sperrt Chrome navigator.clipboard; dort ist der Rückweg über das markierte
+   * Textfeld und zuletzt das Fenster der Normalfall und darf deshalb keine Fehlermeldung zeigen.
+   */
+  class AblageOberflaeche {
+    constructor(wurzel, dialoge) {
+      this.wurzel = wurzel;
+      this.dialoge = dialoge;
+      this.speichernSeit = 0;
+    }
+
+    /** Lädt `text` als Datei `name` herunter (Blob und Verweis mit download; geht auch bei file://). */
+    herunterladen(name, text, mime) {
+      const blob = new global.Blob([text], { type: mime || 'application/json' });
+      const adresse = global.URL.createObjectURL(blob);
+      const verweis = h('a', { href: adresse, download: name, hidden: true });
+      document.body.append(verweis);
+      verweis.click();
+      verweis.remove();
+      global.setTimeout(() => global.URL.revokeObjectURL(adresse), 4000);
+    }
+
+    /** Merkt, dass gerade ein Herunterladen begonnen hat; nur dann gilt ein gemeldeter Verstoß als dessen Folge. */
+    merkeSpeichern() { this.speichernSeit = Date.now(); }
+
+    // Unter der Inhaltsrichtlinie von moocp (default-src 'none', kein frame-src) blockiert Firefox vermutlich die blob:-Adresse
+    // des Verweises mit download (Mozilla-Fehler 1862553: im Rahmen wird sie gegen frame-src geprüft); gemessen ist das nicht.
+    // Meldet der Browser kurz nach dem Herunterladen einen solchen Verstoß, ruft `beiVerstoss(ereignis)` der Editor auf, der
+    // dann einen Fehler statt „wird heruntergeladen“ zeigt. Ohne gemeldeten Verstoß ändert sich nichts.
+    beobachteVerstoss(beiVerstoss) {
+      const nachVerstoss = (ereignis) => {
+        if (!this.wurzel.isConnected) { document.removeEventListener('securitypolicyviolation', nachVerstoss); return; }
+        if (!this.speichernSeit || Date.now() - this.speichernSeit > 5000) return;
+        if (String((ereignis && ereignis.blockedURI) || '').indexOf('blob') !== 0) return;
+        this.speichernSeit = 0;
+        beiVerstoss(ereignis);
+      };
+      document.addEventListener('securitypolicyviolation', nachVerstoss);
+    }
+
+    /** Öffnet die Dateiauswahl `dateiWahl` (ein verstecktes Eingabefeld); geht das nicht, ruft sie `beiFehler()`. */
+    waehleDatei(dateiWahl, beiFehler) {
+      try { dateiWahl.click(); } catch (fehler) { beiFehler(); }
+    }
+
+    /** Kopiert `text` über ein verstecktes, markiertes Textfeld (execCommand); gibt zurück, ob der Browser es erlaubt hat. */
+    kopiereMitMarkierung(text) {
+      const wurzel = this.wurzel;
+      const feld = h('textarea', { class: 'le-zwischenfeld', readonly: true, 'aria-hidden': 'true', tabindex: '-1' });
+      feld.value = text;
+      wurzel.append(feld);
+      let ok = false;
+      try {
+        feld.focus({ preventScroll: true });
+        feld.select();
+        feld.setSelectionRange(0, text.length);
+        ok = document.execCommand('copy') === true;
+      } catch (fehler) { ok = false; }
+      feld.remove();
+      wurzel.focus({ preventScroll: true });
+      return ok;
+    }
+
+    /** Letzter Rückweg beim Kopieren: ein Fenster mit dem markierten Stand für Strg+C. */
+    oeffneKopierDialog(text, titel, beiKopiert) {
+      const dialoge = this.dialoge;
+      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', readonly: true, spellcheck: 'false', 'aria-label': 'Text zum Kopieren' });
+      feld.value = text;
+      feld.addEventListener('focus', () => feld.select());
+      // Erst nach dem Kopieren schließen: sonst verschwindet die Markierung, bevor der Browser sie liest.
+      feld.addEventListener('copy', () => global.setTimeout(() => { dialoge.schliesse(); beiKopiert(); }, 0));
+      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Schließen' });
+      zu.addEventListener('click', () => dialoge.schliesse());
+      dialoge.oeffne(titel, h('div', { class: 'le-dialog-inhalt' },
+        h('p', { class: 'le-frage-text', text: 'Der Browser erlaubt das Kopieren hier nicht von selbst. Der Text ist markiert: mit Strg+C kopieren.' }),
+        feld, h('div', { class: 'le-form-knoepfe' }, zu)), true);
+      feld.focus({ preventScroll: true });
+      feld.select();
+    }
+
+    /** Kopiert `text`: clipboard.writeText, sonst execCommand über ein verstecktes Feld, zuletzt das Fenster `titel`. */
+    kopiereText(text, titel, fertig) {
+      const ohneSchnittstelle = () => { if (this.kopiereMitMarkierung(text)) fertig(); else this.oeffneKopierDialog(text, titel, fertig); };
+      const ablage = global.navigator && global.navigator.clipboard;
+      if (!ablage || typeof ablage.writeText !== 'function') { ohneSchnittstelle(); return; }
+      let versprechen;
+      try { versprechen = ablage.writeText(text); } catch (fehler) { ohneSchnittstelle(); return; }
+      Promise.resolve(versprechen).then(fertig, ohneSchnittstelle);
+    }
+
+    /**
+     * Rückweg beim Laden: ein Fenster mit einem Feld, in das Strg+V den Stand einfügt. `lade(text)` lädt ihn und gibt
+     * { ok, meldung } zurück; bei einem Misserfolg steht die Meldung im Fenster.
+     */
+    oeffneEinfuegeDialog(lade) {
+      const dialoge = this.dialoge;
+      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', spellcheck: 'false', 'aria-label': 'Stand zum Einfügen', placeholder: 'Hier mit Strg+V einfügen' });
+      const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
+      const laden = () => {
+        const r = lade(feld.value);
+        if (r.ok) dialoge.schliesse(); else meldungZeile.textContent = r.meldung;
+      };
+      // Eingefügt wird gleich geladen: Es ist der einzige Schritt, den die Person hier noch tun muss.
+      feld.addEventListener('paste', () => global.setTimeout(laden, 0));
+      const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Laden' });
+      ok.addEventListener('click', laden);
+      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
+      zu.addEventListener('click', () => dialoge.schliesse());
+      dialoge.oeffne('Aus Zwischenablage laden', h('div', { class: 'le-dialog-inhalt' },
+        h('p', { class: 'le-frage-text', text: 'Drücke Strg+V. Deine kopierte Lösung wird dann geladen.' }),
+        feld, meldungZeile, h('div', { class: 'le-form-knoepfe' }, ok, zu)), true);
+      feld.focus({ preventScroll: true });
+    }
+  }
+
+  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml, dateiEintraegeLoesung };
+  EditorTeile.AblageOberflaeche = AblageOberflaeche;
 })(typeof window !== 'undefined' ? window : globalThis);

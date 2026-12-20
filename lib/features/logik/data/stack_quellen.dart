@@ -17,6 +17,8 @@ class StackQuellen {
   /// Die gemeinsamen Editor-Dateien ([gemeinsameEditorDateien]) und danach
   /// `editor.js`, so wie sie hintereinander geladen werden.
   final String editor;
+
+  /// Die gemeinsamen Stile ([gemeinsameEditorStile]) und danach `editor.css`.
   final String editorCss;
 
   /// `logo-kern.mac` unverändert. Der Maxima-Kern ist nicht im Bewertungsweg der
@@ -59,13 +61,16 @@ class StackQuellen {
     final gemeinsam = [
       for (final datei in gemeinsameEditorDateien) liesAus(web, datei),
     ];
+    final gemeinsamCss = [
+      for (final datei in gemeinsameEditorStile) liesAus(web, datei),
+    ];
 
     return StackQuellen(
       logoSim: lies('kern/logo-sim.js'),
       logoPruef: lies('kern/logo-pruef.js'),
       hilfe: lies('editor/hilfe.js'),
       editor: [...gemeinsam, lies('editor/editor.js')].join('\n'),
-      editorCss: lies('editor/editor.css'),
+      editorCss: [...gemeinsamCss, lies('editor/editor.css')].join('\n'),
       kernMac: lies('kern/logo-kern.mac'),
       abnahmeMac: lies('kern/logo-abnahme.mac'),
     );

@@ -82,13 +82,14 @@
 
   const EditorTeile = global.EditorTeile;
   if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug } = EditorTeile;
+  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
-  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug) {
+  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
     throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, fange, pfad, ohneBrowser } = dom;
+  const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
   const { letzteFehler, schwaerzeSchluessel, debugJson, versuche, debugKnopfSichtbar, DEBUG_KLICKS, DEBUG_FENSTER_MS } = debug;
 
   const LogoSim = global.LogoSim;
@@ -105,9 +106,7 @@
   const PIN = 10;           // Länge der Pin-Linien links und rechts am Baustein
   const NEG_R = 4;          // Radius des Negationskreises
   const PIN_TREFFER = 12;   // Trefferradius um einen Pin in Bildschirmpixeln (in jeder Zoomstufe)
-  const ZOOM_MIN = 0.4;
-  const ZOOM_MAX = 3;
-  const ZOOM_EINPASSEN_MAX = 1.5;   // „Einpassen“ vergrößert höchstens so weit
+  const { ZOOM_MIN, ZOOM_MAX } = Ansicht;     // die Grenzen des Zooms stehen in gemeinsam/editor/ansicht.js
   const DOPPELKLICK_MS = 500;       // Zeit für den zweiten Klick der Pin-Negation
   const SCHNELL_AB_MS = 40;         // dauert die Wegfindung länger, wird sie beim Verschieben vereinfacht
 
@@ -2168,18 +2167,13 @@
 
     // Zustand der Oberfläche
     let modusName = 'bearbeiten';
-    let zoom = 1;
-    let auswahl = null;      // {art:'knoten', ids:[…]} | {art:'leitung', ziel, pin} | null
+    const auswahl = new Auswahl();      // wert: {art:'knoten', ids:[…]} | {art:'leitung', ziel, pin} | null
     let platzTyp = null;     // in der Leiste angeklickter Typ, wartet auf Klick in die Fläche
     let aktion = null;       // laufende Mausaktion: {art:'ziehen'|'verbinden'|'rahmen', zeiger, …}
     let leistenZug = null;   // laufendes Ziehen aus der Bausteinleiste
     let sim = null;          // Simulation: {netz, planIndex, zustand, gehalten: Map(Zeiger → Eingang), halteZahl[], replay}
     let letzterPinKlick = null;   // für den Doppelklick auf einen Pin: {art, id, pin, zeit, cx, cy}
     let letzterKnotenKlick = null;   // Erstellmodus, Doppelklick auf einen Ein- oder Ausgang: {id, zeit, cx, cy}
-    let menue = null;        // offenes Kontextmenü {element, ausserhalb}
-    let dialog = null;       // offenes Fenster {huelle}
-    let meldung = '';        // kurze Meldung in der Statuszeile, bis zur nächsten Eingabe
-    let meldungFehler = false;   // die Meldung ist eine Fehlermeldung (rot)
     let rueckmeldungZu = false;   // Rückmeldungsleiste eingeklappt
     // Erstellmodus: Stand beim Laden bzw. Speichern (daran erkennt `veraendert`, ob es Ungespeichertes gibt) und Meldung im Kopfbereich
     let basis = erstellen ? entwurf.schluessel() : '';
@@ -2191,18 +2185,9 @@
     const veraendert = () => erstellen && entwurf.schluessel() !== basis;
 
     // ---------------- Oberfläche aufbauen ----------------
-    // Bearbeiten und Ansicht: Beschriftung und Symbol; in einem schmalen Rahmen zeigt das CSS nur das Symbol (der Tooltip bleibt).
-    const symbolKnopf = (klasse, titel, text, symbol) => h('button', { type: 'button', class: 'le-knopf le-symbolknopf ' + klasse, title: titel, 'aria-label': text },
-      h('span', { class: 'le-knopf-text', text }), h('span', { class: 'le-knopf-symbol', 'aria-hidden': 'true', text: symbol }));
     const knoepfe = {
-      rueckgaengig: symbolKnopf('le-nur-bearbeiten', 'Rückgängig (Strg+Z)', 'Rückgängig', '↶'),
-      wiederholen: symbolKnopf('le-nur-bearbeiten', 'Wiederholen (Strg+Y)', 'Wiederholen', '↷'),
-      loeschen: symbolKnopf('le-nur-bearbeiten', 'Auswahl löschen (Entf)', 'Löschen', '✕'),
-      kleiner: h('button', { type: 'button', class: 'le-knopf le-knopf-zoom', title: 'Verkleinern (Strg+Mausrad)', 'aria-label': 'Verkleinern', text: '−' }),
-      stufe: h('button', { type: 'button', class: 'le-knopf le-knopf-stufe', title: 'Auf 100 % zurücksetzen', text: '100 %' }),
-      groesser: h('button', { type: 'button', class: 'le-knopf le-knopf-zoom', title: 'Vergrößern (Strg+Mausrad)', 'aria-label': 'Vergrößern', text: '+' }),
-      einpassen: symbolKnopf('', 'Alles sichtbar machen', 'Einpassen', '⤢'),
-      vollbild: mitVollbild ? symbolKnopf('le-knopf-vollbild', 'Editor im Vollbild zeigen (Esc beendet es)', 'Vollbild', '⛶') : null,
+      ...bearbeitenKnoepfe(),
+      ...ansichtKnoepfe(mitVollbild),
       pruefen: mitFeedback ? h('button', { type: 'button', class: 'le-knopf le-knopf-pruefen', title: 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', text: 'Lösung prüfen' }) : null,
       muster: mitMuster ? h('button', { type: 'button', class: 'le-knopf le-knopf-muster', 'aria-pressed': 'false', title: 'Zwischen deiner Lösung und der Musterlösung umschalten', text: 'Musterlösung' }) : null,
       simulation: h('button', { type: 'button', class: 'le-knopf le-knopf-sim', text: 'Simulation starten' }),
@@ -2237,8 +2222,7 @@
       type: 'button', class: 'le-knopf le-debugknopf', hidden: true, text: 'Debug-Informationen kopieren',
       title: 'Kopiert den ganzen Stand des Werkzeugs (Aufgabe, Schaltung, Bewertung, Simulation) als Text, zum Einfügen in ein Gespräch mit der KI, wenn etwas seltsam läuft',
     });
-    const gruppe = (name, ...kinder) => h('span', { class: 'le-leistengruppe', role: 'group', 'aria-label': name }, ...kinder);
-    const werkzeugleiste = h('div', { class: 'le-werkzeugleiste', role: 'toolbar', 'aria-label': 'Werkzeuge' },
+    const werkzeugleiste = baueWerkzeugleiste(
       dateiKnopf,
       gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.loeschen),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
@@ -2255,12 +2239,12 @@
 
     // Band unter der Werkzeugleiste: auf der Musterlösung die deutliche Kennzeichnung samt Zurücksetzen
     const musterText = h('span', { class: 'le-seitenband-text' });
-    const musterBand = mitMuster ? h('div', { class: 'le-seitenband', hidden: true }, musterText, knoepfe.musterZurueck) : null;
+    const musterBand = mitMuster ? seitenband('', { hidden: true }, musterText, knoepfe.musterZurueck) : null;
     // Erstellmodus: Band mit der bearbeiteten Seite (je Seite eine Farbe) und den Übernehmen-Knöpfen
     const erstellBandName = erstellen ? h('strong', { class: 'le-seitenband-name' }) : null;
     const erstellBandText = erstellen ? h('span', { class: 'le-seitenband-text' }) : null;
     const erstellBand = erstellen
-      ? h('div', { class: 'le-seitenband le-erstellband' }, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.uebernehmeAM, knoepfe.uebernehmeMA, knoepfe.probeVonAusgang, knoepfe.probeVonMuster)
+      ? seitenband('le-erstellband', null, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.uebernehmeAM, knoepfe.uebernehmeMA, knoepfe.probeVonAusgang, knoepfe.probeVonMuster)
       : null;
     // Erstellmodus: Kopfbereich mit Titel, Aufgabentext und den Schaltern für die Schüler (Neu, Öffnen, Beispiel und Speichern stehen im Menü „Datei“)
     const ek = {};
@@ -2314,7 +2298,7 @@
         ek.meldung);
     }
     // Band ganz oben im Lesemodus (nach der Abgabe, Musterlösung im Feedback)
-    const lesenBand = h('div', { class: 'le-seitenband le-lesenband', role: 'status', hidden: !lesen },
+    const lesenBand = seitenband('le-lesenband', { role: 'status', hidden: !lesen },
       h('strong', { text: optionen.lesenHinweis || 'Abgegeben – nur Ansicht und Simulation' }));
     // Band der Ablaufwiedergabe
     const wdTitel = h('strong', { class: 'le-wd-titel' });
@@ -2352,6 +2336,10 @@
       s('rect', { class: 'le-hintergrund', width: '100%', height: '100%', fill: `url(#${rasterId})` }),
       welt);
     const flaeche = h('div', { class: 'le-flaeche' }, svg);
+    const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => modell.inhalt(), rand: RAND });
+    const punkt = (e) => ansicht.punkt(e);
+    const setzeZoom = (neu, ankerX, ankerY) => ansicht.setzeZoom(neu, ankerX, ankerY);
+    const einpassen = (nurBreite) => ansicht.einpassen(nurBreite);
 
     // Rückmeldung rechts: die Fläche wird schmaler, nichts wird überdeckt
     const fbZu = h('button', { type: 'button', class: 'le-fb-zu', title: 'Rückmeldung einklappen', 'aria-label': 'Rückmeldung einklappen', text: '▸' });
@@ -2364,16 +2352,28 @@
     const haupt = h('div', { class: 'le-haupt' }, leisteRahmen, flaeche, feedbackSpalte);
     // Auf Seiten für Lernende fokussierbar, damit der versteckte Debug-Knopf auch mit der Tastatur erscheint; ohne Hinweis.
     const statusZeile = h('div', { class: 'le-status', tabindex: erstellen ? null : '0' });
+    const status = new Statuszeile(statusZeile, () => aktualisiereAnzeige());
+    const zeigeMeldung = (text, fehler) => status.zeige(text, fehler);
     const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : ''), tabindex: '0' },
-      lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, h('div', { class: 'le-statusleiste' }, statusZeile, debugKnopf), erstellen ? ek.datei : null, dateiWahl);
+      lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, statusleiste(statusZeile, debugKnopf), erstellen ? ek.datei : null, dateiWahl);
     container.textContent = '';
     container.appendChild(wurzel);
+
+    // Menü und Fenster sind gemeinsame Bausteine (gemeinsam/editor/menue.js, dialog.js); die Namen unten bleiben die der Aufrufer.
+    const menues = new Menue(wurzel, kennung, null);
+    const dialoge = new Dialog(wurzel, () => menues.schliesse());
+    const ablageUi = new AblageOberflaeche(wurzel, dialoge);
+    const schliesseMenue = (fokus) => menues.schliesse(fokus);
+    const oeffneMenue = (e, eintraege, anker) => menues.oeffne(e, eintraege, anker);
+    const schliesseDialog = () => dialoge.schliesse();
+    const oeffneDialog = (titel, inhalt, breit) => dialoge.oeffne(titel, inhalt, breit);
+    const frage = (titel, absatz, jaText, tu, extra, neinText) => dialoge.frage(titel, absatz, jaText, tu, extra, neinText);
 
     // ---------------- Zeichnen ----------------
     const signaleDerEingaenge = () => LogoSim.signale(sim.netz.eingaenge, sim.zustand.maske);
 
-    const auswahlIds = () => (auswahl && auswahl.art === 'knoten' ? auswahl.ids : []);
-    function auswahlIstKnoten(id) { return auswahlIds().includes(id); }
+    const auswahlIds = () => auswahl.ids();
+    const auswahlIstKnoten = (id) => auswahl.enthaelt(id);
 
     /** Ids der Knoten, die die gewählte Zeile der Rückmeldung hervorhebt (leer, wenn die Lösung inzwischen geändert wurde). */
     function markierteIds() {
@@ -2396,10 +2396,10 @@
       const leitungen = modell.leitungen(schnell);
 
       const groesse = modell.ausdehnung(leitungen);
-      svg.setAttribute('width', Math.ceil(groesse.x * zoom));
-      svg.setAttribute('height', Math.ceil(groesse.y * zoom));
-      welt.setAttribute('transform', `scale(${zoom})`);
-      const rasterSchritt = (zoom >= 0.6 ? RASTER : 2 * RASTER) * zoom;
+      svg.setAttribute('width', Math.ceil(groesse.x * ansicht.zoom));
+      svg.setAttribute('height', Math.ceil(groesse.y * ansicht.zoom));
+      welt.setAttribute('transform', `scale(${ansicht.zoom})`);
+      const rasterSchritt = (ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * ansicht.zoom;
       rasterMuster.setAttribute('width', rasterSchritt);
       rasterMuster.setAttribute('height', rasterSchritt);
 
@@ -2419,12 +2419,12 @@
       const teile = [];
       const aufgenommen = aktion && aktion.art === 'verbinden' && aktion.quelle && aktion.bewegt ? aktion.ursprung : null;
       const nachQuelle = new Map();
-      const trefferBreite = Math.max(10, 12 / zoom);
+      const trefferBreite = Math.max(10, 12 / ansicht.zoom);
       for (const l of leitungen) {
         if (aufgenommen && aufgenommen.ziel === l.ziel && aufgenommen.pin === l.pin) continue;
         if (!nachQuelle.has(l.quelle)) nachQuelle.set(l.quelle, []);
         nachQuelle.get(l.quelle).push(l.weg);
-        const gewaehlt = auswahl && auswahl.art === 'leitung' && auswahl.ziel === l.ziel && auswahl.pin === l.pin;
+        const gewaehlt = auswahl.wert && auswahl.wert.art === 'leitung' && auswahl.wert.ziel === l.ziel && auswahl.wert.pin === l.pin;
         const d = pfad(l.weg);
         teile.push(s('path', { class: 'le-leitung ' + sigKlasse(signal(l.quelle)) + (gewaehlt ? ' le-gewaehlt' : ''), d }));
         if (!sim && !lesen) {
@@ -2539,9 +2539,9 @@
     }
 
     function auswahlLoeschbar() {
-      if (!auswahl) return false;
-      if (auswahl.art === 'leitung') return true;
-      return auswahl.ids.some((id) => modell.knoten(id));
+      if (!auswahl.wert) return false;
+      if (auswahl.wert.art === 'leitung') return true;
+      return auswahl.wert.ids.some((id) => modell.knoten(id));
     }
 
     const istMuster = () => seite.id === 'muster';
@@ -2554,9 +2554,9 @@
       knoepfe.rueckgaengig.disabled = laeuft || !modell.kannRueckgaengig();
       knoepfe.wiederholen.disabled = laeuft || !modell.kannWiederholen();
       knoepfe.loeschen.disabled = laeuft || !auswahlLoeschbar();
-      knoepfe.kleiner.disabled = zoom <= ZOOM_MIN + 1e-6;
-      knoepfe.groesser.disabled = zoom >= ZOOM_MAX - 1e-6;
-      knoepfe.stufe.textContent = Math.round(zoom * 100) + ' %';
+      knoepfe.kleiner.disabled = ansicht.zoom <= ZOOM_MIN + 1e-6;
+      knoepfe.groesser.disabled = ansicht.zoom >= ZOOM_MAX - 1e-6;
+      knoepfe.stufe.textContent = Math.round(ansicht.zoom * 100) + ' %';
       knoepfe.simulation.textContent = laeuft ? 'Simulation beenden' : 'Simulation starten';
       knoepfe.simulation.classList.toggle('le-laeuft', laeuft);
       knoepfe.zuruecksetzen.hidden = !laeuft || !!wd;
@@ -2571,8 +2571,7 @@
       const schwingt = laeuft && !sim.zustand.stabil;
       schwingtHinweis.hidden = !schwingt;
       wurzel.classList.toggle('le-schwingt', schwingt);
-      statusZeile.classList.toggle('le-status-fehler', schwingt || (!!meldung && meldungFehler));
-      statusZeile.classList.toggle('le-status-hinweis', !!meldung && !schwingt && !meldungFehler);
+      status.klassen(schwingt);
       for (const [typ, eintrag] of leistenEintraege) eintrag.classList.toggle('le-aktiv', typ === platzTyp);
       leistenEintraege.get('I').classList.toggle('le-erschoepft', !modell.freierEingang());
       leistenEintraege.get('Q').classList.toggle('le-erschoepft', !modell.freierAusgang());
@@ -2637,8 +2636,8 @@
       }
 
       let text;
-      if (meldung) {
-        text = meldung;
+      if (status.meldung) {
+        text = status.meldung;
       } else if (schwingt) {
         text = wd
           ? 'Die Schaltung schwingt: Hier endet der Ablauf.'
@@ -2665,16 +2664,15 @@
 
     // ---------------- Änderungen melden ----------------
     function pruefeAuswahl() {
-      if (!auswahl) return;
-      if (auswahl.art === 'knoten') {
-        const ids = auswahl.ids.filter((id) => modell.geometrie(id));
-        auswahl = ids.length ? { art: 'knoten', ids } : null;
-      } else if (auswahl.art === 'leitung' && !modell.quelleVon(auswahl.ziel, auswahl.pin)) auswahl = null;
+      if (!auswahl.wert) return;
+      if (auswahl.wert.art === 'knoten') {
+        auswahl.behalteKnoten((id) => modell.geometrie(id));
+      } else if (auswahl.wert.art === 'leitung' && !modell.quelleVon(auswahl.wert.ziel, auswahl.wert.pin)) auswahl.leere();
     }
 
     /** Nach jeder Änderung der Schaltung: neu zeichnen, Rückmeldung als veraltet kennzeichnen, beiAenderung aufrufen. */
     function geaendert() {
-      meldung = '';
+      status.meldung = '';
       pruefeAuswahl();
       // Im Erstellmodus gelten Ein- und Ausgänge für beide Seiten: Die Rückmeldung der anderen Seite kann auch veralten.
       for (const x of erstellen ? seiten : [seite]) {
@@ -2693,114 +2691,12 @@
     }
 
     // ---------------- Kontextmenü ----------------
-    /** Schließt das Menü; mit `fokus` geht der Fokus zurück auf den Knopf, der es geöffnet hat. */
-    function schliesseMenue(fokus) {
-      if (!menue) return;
-      const { anker } = menue;
-      document.removeEventListener('pointerdown', menue.ausserhalb, true);
-      menue.element.remove();
-      menue = null;
-      if (anker) {
-        anker.setAttribute('aria-expanded', 'false');
-        anker.removeAttribute('aria-controls');
-        if (fokus) anker.focus({ preventScroll: true });
-      }
-    }
-
-    /**
-     * Ein Menü mit seinen Einträgen. Eintrag: { text, tu, kuerzel?, titel?, aus?, grund?, unter? } oder { trenner: true }.
-     * `aus` macht den Eintrag ausgegraut (er bleibt mit der Tastatur erreichbar, damit der `grund` vorgelesen wird);
-     * `unter` ist eine Liste von Einträgen für ein Untermenü.
-     */
-    function baueMenue(eintraege, uebermenue) {
-      const element = h('div', { class: 'le-menue' + (uebermenue ? ' le-untermenue' : ''), role: 'menu', tabindex: '-1' });
-      let unter = null;       // das offene Untermenü { knopf, element }
-      const schliesseUnter = () => {
-        if (!unter) return;
-        unter.knopf.setAttribute('aria-expanded', 'false');
-        unter.element.remove();
-        unter = null;
-      };
-      const oeffneUnter = (knopf, liste, mitFokus) => {
-        schliesseUnter();
-        const u = baueMenue(liste, { element, knopf });
-        element.append(u);
-        u.style.top = knopf.offsetTop + 'px';
-        // Passt das Untermenü rechts nicht mehr in den Editor, steht es links vom Menü.
-        if (u.getBoundingClientRect().right > wurzel.getBoundingClientRect().right) u.classList.add('le-links');
-        knopf.setAttribute('aria-expanded', 'true');
-        unter = { knopf, element: u };
-        if (mitFokus) u.querySelector('.le-menue-eintrag').focus({ preventScroll: true });
-      };
-      for (const e of eintraege) {
-        if (e.trenner) { element.append(h('div', { class: 'le-menue-trenner', role: 'separator' })); continue; }
-        const attribute = { type: 'button', class: 'le-menue-eintrag' + (e.aus ? ' le-aus' : ''), role: 'menuitem' };
-        if (e.aus) attribute['aria-disabled'] = 'true';
-        if (e.grund || e.titel) attribute.title = e.aus && e.grund ? e.grund : (e.titel || '');
-        if (e.unter) { attribute['aria-haspopup'] = 'menu'; attribute['aria-expanded'] = 'false'; }
-        const zeile = h('span', { class: 'le-menue-zeile' }, h('span', { class: 'le-menue-text', text: e.text }),
-          e.kuerzel ? h('span', { class: 'le-menue-kuerzel', text: e.kuerzel }) : null,
-          e.unter ? h('span', { class: 'le-menue-pfeil', 'aria-hidden': 'true', text: '▸' }) : null);
-        const knopf = h('button', attribute, zeile, e.aus && e.grund ? h('span', { class: 'le-menue-grund', text: e.grund }) : null);
-        knopf.addEventListener('click', () => {
-          if (e.aus) return;
-          if (e.unter) { if (unter && unter.knopf === knopf) schliesseUnter(); else oeffneUnter(knopf, e.unter, true); return; }
-          schliesseMenue(true);
-          e.tu();
-        });
-        element.append(knopf);
-      }
-      element.addEventListener('keydown', (ev) => {
-        const liste = [...element.children].filter((k) => k.classList.contains('le-menue-eintrag'));
-        const i = liste.indexOf(document.activeElement);
-        const geh = (j) => { ev.preventDefault(); ev.stopPropagation(); liste[(j + liste.length) % liste.length].focus({ preventScroll: true }); };
-        if (ev.key === 'ArrowDown') geh(i + 1);
-        else if (ev.key === 'ArrowUp') geh(i < 0 ? -1 : i - 1);
-        else if (ev.key === 'Home') geh(0);
-        else if (ev.key === 'End') geh(-1);
-        else if (ev.key === 'ArrowRight' && i >= 0 && eintraege.filter((e) => !e.trenner)[i].unter) {
-          ev.preventDefault(); ev.stopPropagation();
-          oeffneUnter(liste[i], eintraege.filter((e) => !e.trenner)[i].unter, true);
-        } else if ((ev.key === 'ArrowLeft' || ev.key === 'Escape') && uebermenue) {
-          ev.preventDefault(); ev.stopPropagation();
-          uebermenue.knopf.focus({ preventScroll: true });
-          uebermenue.element.dispatchEvent(new global.CustomEvent('le-unter-zu'));
-        } else if (ev.key === 'Tab') {
-          schliesseMenue(true);
-        }
-      });
-      element.addEventListener('le-unter-zu', (ev) => { ev.stopPropagation(); schliesseUnter(); });
-      return element;
-    }
-
-    /**
-     * Öffnet ein Menü: an der Mausposition von `e` (Kontextmenü) oder, mit `anker`, unter dem Knopf.
-     * Eintraege: siehe baueMenue; ein Eintrag der Form [Text, Funktion] genügt für einfache Menüs.
-     */
-    function oeffneMenue(e, eintraege, anker) {
-      schliesseMenue();
-      const element = baueMenue(eintraege.map((x) => (Array.isArray(x) ? { text: x[0], tu: x[1] } : x)), null);
-      element.id = `le-menue-${kennung}`;
-      wurzel.append(element);
-      const r = wurzel.getBoundingClientRect();
-      const von = anker ? anker.getBoundingClientRect() : null;
-      const x = von ? von.left - r.left : e.clientX - r.left;
-      const y = von ? von.bottom - r.top : e.clientY - r.top;
-      element.style.left = Math.max(0, Math.min(x, wurzel.clientWidth - element.offsetWidth - 4)) + 'px';
-      element.style.top = Math.max(0, Math.min(y, wurzel.clientHeight - element.offsetHeight - 4)) + 'px';
-      const ausserhalb = (ev) => { if (!element.contains(ev.target) && !(anker && anker.contains(ev.target))) schliesseMenue(); };
-      document.addEventListener('pointerdown', ausserhalb, true);
-      menue = { element, ausserhalb, anker: anker || null };
-      if (anker) { anker.setAttribute('aria-expanded', 'true'); anker.setAttribute('aria-controls', element.id); }
-      element.querySelector('.le-menue-eintrag').focus({ preventScroll: true });
-    }
-
     /** Rechtsklick auf der Fläche (nur im Bearbeitungsmodus): Menü je nach Ziel. */
     function kontextmenue(e) {
       e.preventDefault();                      // auf der Fläche nie das Menü des Browsers
       schliesseMenue();
-      if (lesen || sim || aktion || dialog) return;
-      meldung = '';
+      if (lesen || sim || aktion || dialoge.offen) return;
+      status.meldung = '';
       const p = punkt(e);
       const knotenId = modell.knotenBei(p.x, p.y);
       let eintraege = null;
@@ -2817,7 +2713,7 @@
       } else {
         const ziel = e.target.closest ? e.target.closest('[data-art="leitung"]') : null;
         if (ziel) {
-          auswahl = { art: 'leitung', ziel: ziel.getAttribute('data-ziel'), pin: Number(ziel.getAttribute('data-pin')) };
+          auswahl.setze({ art: 'leitung', ziel: ziel.getAttribute('data-ziel'), pin: Number(ziel.getAttribute('data-pin')) });
           eintraege = [['Löschen', loescheAuswahl]];
         }
       }
@@ -2826,28 +2722,6 @@
     }
 
     // ---------------- Fenster (Hilfe, Eigenschaften) ----------------
-    function schliesseDialog() {
-      if (!dialog) return;
-      dialog.huelle.remove();
-      dialog = null;
-      wurzel.focus({ preventScroll: true });
-    }
-
-    /** Öffnet ein Fenster über dem Editor. Schließen: Knopf, Esc oder Klick neben das Fenster. Gibt das Element zurück, das den Fokus bekommen soll. */
-    function oeffneDialog(titel, inhalt, breit) {
-      schliesseDialog();
-      schliesseMenue();
-      const zu = h('button', { type: 'button', class: 'le-dialog-zu', 'aria-label': 'Schließen', title: 'Schließen (Esc)', text: '×' });
-      zu.addEventListener('click', schliesseDialog);
-      const kasten = h('div', { class: 'le-dialog' + (breit ? ' le-dialog-breit' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': titel, tabindex: '-1' },
-        h('div', { class: 'le-dialog-kopf' }, h('h2', { class: 'le-dialog-titel', text: titel }), zu), inhalt);
-      const huelle = h('div', { class: 'le-dialog-huelle' }, kasten);
-      huelle.addEventListener('pointerdown', (ev) => { if (ev.target === huelle) schliesseDialog(); });
-      wurzel.append(huelle);
-      dialog = { huelle };
-      return zu;
-    }
-
     /** Hilfe zu einem Baustein, Eingang oder Ausgang aus window.LOGO_HILFE (editor/hilfe.js). */
     function zeigeHilfe(typ) {
       const hilfe = (global.LOGO_HILFE || {})[typ];
@@ -3003,7 +2877,7 @@
       const rm = { bericht: berichtMit(fertig && such ? such.hinweis() : null), schluessel, veraltet: false, aktiv: null, markiert: [] };
       s.rueckmeldung = rm;
       rueckmeldungZu = false;
-      meldung = '';
+      status.meldung = '';
       zeichne();
       zeichneRueckmeldung();
       // Die Leiste hat die Fläche schmaler gemacht: Passt die Schaltung nicht mehr in die Breite, wird verkleinert.
@@ -3135,13 +3009,13 @@
       schliesseMenue();
       schliesseDialog();
       setzeModus('bearbeiten');
-      seite.zoom = zoom;
+      seite.zoom = ansicht.zoom;
       seite.scroll = { x: flaeche.scrollLeft, y: flaeche.scrollTop };
       satz.wechsle(id);
       seite = satz.aktuell;
       modell = seite.modell;
-      auswahl = null; platzTyp = null; aktion = null; meldung = '';
-      zoom = seite.zoom;
+      auswahl.leere(); platzTyp = null; aktion = null; status.meldung = '';
+      ansicht.zoom = seite.zoom;
       zeichne();
       flaeche.scrollLeft = seite.scroll.x; flaeche.scrollTop = seite.scroll.y;
       if (!seite.gezeigt) { seite.gezeigt = true; einpassen(true); }
@@ -3152,7 +3026,7 @@
     function probeVon(von) {
       if (sim) return;
       satz.uebernimm(von, 'probe');
-      auswahl = null;
+      auswahl.leere();
       geaendert();
       einpassen(true);
       zeigeMeldung(`Die ${SEITENNAME[von]} ist geladen. Strg+Z nimmt es zurück.`);
@@ -3177,23 +3051,12 @@
       knoepfe.musterZurueck.addEventListener('click', () => {
         if (sim || !istMuster()) return;
         satz.zuruecksetzen('muster');
-        auswahl = null;
+        auswahl.leere();
         geaendert();
       });
     }
 
     // ---------------- Erstellmodus: Übernehmen, Neu, Laden, Speichern ----------------
-    /** Fenster mit Frage: `tu` läuft nur nach „ja“. `extra` ist ein Element zwischen Text und Knöpfen. Der Fokus liegt auf dem Abbrechen-Knopf. */
-    function frage(titel, absatz, jaText, tu, extra, neinText) {
-      const ja = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: jaText });
-      const nein = h('button', { type: 'button', class: 'le-knopf', text: neinText || 'Abbrechen' });
-      nein.addEventListener('click', schliesseDialog);
-      ja.addEventListener('click', () => { schliesseDialog(); tu(); });
-      oeffneDialog(titel, h('div', { class: 'le-dialog-inhalt' },
-        h('p', { class: 'le-frage-text', text: absatz }), extra, h('div', { class: 'le-form-knoepfe' }, ja, nein)), false);
-      nein.focus({ preventScroll: true });
-    }
-
     /** Führt `tu` aus; gibt es Ungespeichertes, fragt vorher ein Fenster. */
     function frageWennVeraendert(tu) {
       if (!veraendert()) { tu(); return; }
@@ -3262,7 +3125,7 @@
       const tu = () => {
         if (!satz.uebernimm(von, nach)) return;
         wechsleSeite(nach);
-        auswahl = null;
+        auswahl.leere();
         geaendert();
         einpassen(true);
         setzeKopfMeldung(UEBERNOMMEN[von + '>' + nach] + ' Strg+Z nimmt es zurück.', false);
@@ -3313,17 +3176,6 @@
       leser.readAsText(datei, 'utf-8');
     }
 
-    /** Lädt `text` als Datei `name` herunter (Blob und Verweis mit download; geht auch bei file://). */
-    function herunterladen(name, text, mime) {
-      const blob = new global.Blob([text], { type: mime || 'application/json' });
-      const adresse = global.URL.createObjectURL(blob);
-      const verweis = h('a', { href: adresse, download: name, hidden: true });
-      document.body.append(verweis);
-      verweis.click();
-      verweis.remove();
-      global.setTimeout(() => global.URL.revokeObjectURL(adresse), 4000);
-    }
-
     /** „Fertig – an die KI geben“: schickt den Entwurf an beiFertig; bei einem Fehler bleibt er stehen und nichts geht verloren. */
     function gibAnKi() {
       const stand = entwurf.exportiere();
@@ -3344,7 +3196,7 @@
 
     function schreibeDatei() {
       const name = dateiname(entwurf.titel);
-      herunterladen(name, formatiereJson(entwurf.exportiere()) + '\n');
+      ablageUi.herunterladen(name, formatiereJson(entwurf.exportiere()) + '\n');
       basis = entwurf.schluessel();
       setzeKopfMeldung(`Gespeichert als ${name} im Download-Ordner. Sag der KI: Entwurf liegt im Download-Ordner.`, false);
     }
@@ -3380,30 +3232,14 @@
     // ---------------- Datei: Speichern, Öffnen, Zwischenablage ----------------
     const standObjekt = () => standErzeugen(aufgabe, eigen.modell.schaltung());
 
-    /** Zeigt eine Meldung in der Statuszeile (bis zur nächsten Eingabe). */
-    function zeigeMeldung(text, fehler) {
-      meldung = text;
-      meldungFehler = !!fehler;
-      aktualisiereAnzeige();
-    }
 
-    // Unter der Inhaltsrichtlinie von moocp (default-src 'none', kein frame-src) blockiert Firefox vermutlich die blob:-Adresse
-    // des Verweises mit download (Mozilla-Fehler 1862553: im Rahmen wird sie gegen frame-src geprüft); gemessen ist das nicht.
-    // Meldet der Browser kurz nach „Speichern“ einen solchen Verstoß, steht in der Statuszeile ein Fehler statt „wird
-    // heruntergeladen“. Ohne gemeldeten Verstoß ändert sich nichts.
-    let speichernSeit = 0;
     if (mitExport) {
-      const nachVerstoss = (ereignis) => {
-        if (!wurzel.isConnected) { document.removeEventListener('securitypolicyviolation', nachVerstoss); return; }
-        if (!speichernSeit || Date.now() - speichernSeit > 5000) return;
-        if (String((ereignis && ereignis.blockedURI) || '').indexOf('blob') !== 0) return;
-        speichernSeit = 0;
+      ablageUi.beobachteVerstoss((ereignis) => {
         zeigeMeldung('Speichern ist in diesem Browser hier nicht möglich.' + (mitZwischenablage ? ' Kopiere deine Lösung über die Zwischenablage.' : ''), true);
         if (typeof optionen.beiDownload === 'function') {
           try { optionen.beiDownload({ ok: false, fehler: 'Verstoß gegen die Inhaltsrichtlinie: ' + ereignis.blockedURI }); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
         }
-      };
-      document.addEventListener('securitypolicyviolation', nachVerstoss);
+      });
     }
 
     /** Speichert den Stand als Datei: HTML-Seite mit dem Editor (optionen.dateiErzeugen) oder JSON. Meldet das Ergebnis an beiDownload. */
@@ -3414,8 +3250,8 @@
         const d = typeof optionen.dateiErzeugen === 'function'
           ? optionen.dateiErzeugen(stand)
           : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(stand, null, 1) + '\n', mime: 'application/json' };
-        speichernSeit = Date.now();
-        herunterladen(d.name, d.text, d.mime);
+        ablageUi.merkeSpeichern();
+        ablageUi.herunterladen(d.name, d.text, d.mime);
         ergebnis.ok = true;
         zeigeMeldung('„' + d.name + '“ wird heruntergeladen.', false);
       } catch (fehler) {
@@ -3453,88 +3289,24 @@
     /** Öffnet die Dateiauswahl für „Öffnen …“ (Lösungsmodus). */
     function waehleDatei() {
       if (lesen || sim) return;
-      try { dateiWahl.click(); } catch (fehler) {
+      ablageUi.waehleDatei(dateiWahl, () => {
         zeigeMeldung('Die Dateiauswahl lässt sich hier nicht öffnen.' + (mitZwischenablage ? ' „Aus Zwischenablage laden“ im Menü „Datei“ nimmt den gespeicherten Stand an.' : ''), true);
-      }
-    }
-
-    // Zwischenablage. In einem abgeschotteten Rahmen (Moodle) sperrt Chrome navigator.clipboard; dort ist der Rückweg der
-    // Normalfall und darf deshalb keine Fehlermeldung zeigen.
-
-    /** Kopiert `text` über ein verstecktes, markiertes Textfeld (execCommand); gibt zurück, ob der Browser es erlaubt hat. */
-    function kopiereMitMarkierung(text) {
-      const feld = h('textarea', { class: 'le-zwischenfeld', readonly: true, 'aria-hidden': 'true', tabindex: '-1' });
-      feld.value = text;
-      wurzel.append(feld);
-      let ok = false;
-      try {
-        feld.focus({ preventScroll: true });
-        feld.select();
-        feld.setSelectionRange(0, text.length);
-        ok = document.execCommand('copy') === true;
-      } catch (fehler) { ok = false; }
-      feld.remove();
-      wurzel.focus({ preventScroll: true });
-      return ok;
-    }
-
-    /** Letzter Rückweg beim Kopieren: ein Fenster mit dem markierten Stand für Strg+C. */
-    function oeffneKopierDialog(text, titel, beiKopiert) {
-      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', readonly: true, spellcheck: 'false', 'aria-label': 'Text zum Kopieren' });
-      feld.value = text;
-      feld.addEventListener('focus', () => feld.select());
-      // Erst nach dem Kopieren schließen: sonst verschwindet die Markierung, bevor der Browser sie liest.
-      feld.addEventListener('copy', () => global.setTimeout(() => { schliesseDialog(); beiKopiert(); }, 0));
-      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Schließen' });
-      zu.addEventListener('click', schliesseDialog);
-      oeffneDialog(titel, h('div', { class: 'le-dialog-inhalt' },
-        h('p', { class: 'le-frage-text', text: 'Der Browser erlaubt das Kopieren hier nicht von selbst. Der Text ist markiert: mit Strg+C kopieren.' }),
-        feld, h('div', { class: 'le-form-knoepfe' }, zu)), true);
-      feld.focus({ preventScroll: true });
-      feld.select();
-    }
-
-    /** Kopiert `text`: clipboard.writeText, sonst execCommand über ein verstecktes Feld, zuletzt das Fenster `titel`. */
-    function kopiereText(text, titel, fertig) {
-      const ohneSchnittstelle = () => { if (kopiereMitMarkierung(text)) fertig(); else oeffneKopierDialog(text, titel, fertig); };
-      const ablage = global.navigator && global.navigator.clipboard;
-      if (!ablage || typeof ablage.writeText !== 'function') { ohneSchnittstelle(); return; }
-      let versprechen;
-      try { versprechen = ablage.writeText(text); } catch (fehler) { ohneSchnittstelle(); return; }
-      Promise.resolve(versprechen).then(fertig, ohneSchnittstelle);
+      });
     }
 
     /** „In Zwischenablage kopieren“ im Menü „Datei“. */
     function kopiereStand() {
-      kopiereText(standAlsText(standObjekt()), 'In Zwischenablage kopieren', () => zeigeMeldung('In die Zwischenablage kopiert.', false));
-    }
-
-    /** Rückweg beim Laden: ein Fenster mit einem Feld, in das Strg+V den Stand einfügt. */
-    function oeffneEinfuegeDialog() {
-      if (lesen || sim) return;
-      const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', spellcheck: 'false', 'aria-label': 'Stand zum Einfügen', placeholder: 'Hier mit Strg+V einfügen' });
-      const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
-      const laden = () => {
-        const r = ladeStand(feld.value, null, 'aus der Zwischenablage');
-        if (r.ok) schliesseDialog(); else meldungZeile.textContent = r.meldung;
-      };
-      // Eingefügt wird gleich geladen: Es ist der einzige Schritt, den die Person hier noch tun muss.
-      feld.addEventListener('paste', () => global.setTimeout(laden, 0));
-      const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Laden' });
-      ok.addEventListener('click', laden);
-      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
-      zu.addEventListener('click', schliesseDialog);
-      oeffneDialog('Aus Zwischenablage laden', h('div', { class: 'le-dialog-inhalt' },
-        h('p', { class: 'le-frage-text', text: 'Drücke Strg+V. Deine kopierte Lösung wird dann geladen.' }),
-        feld, meldungZeile, h('div', { class: 'le-form-knoepfe' }, ok, zu)), true);
-      feld.focus({ preventScroll: true });
+      ablageUi.kopiereText(standAlsText(standObjekt()), 'In Zwischenablage kopieren', () => zeigeMeldung('In die Zwischenablage kopiert.', false));
     }
 
     /**
      * „Aus Zwischenablage laden“: immer das Fenster mit dem Feld für Strg+V. clipboard.readText ist im Moodle-Rahmen
      * in Chrome und Edge gesperrt und öffnet in Firefox ein zusätzliches Menü „Einfügen“; ein Weg für alle ist einfacher.
      */
-    const ladeAusZwischenablage = oeffneEinfuegeDialog;
+    function ladeAusZwischenablage() {
+      if (lesen || sim) return;
+      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'));
+    }
 
     /** Die Einträge des Menüs „Datei“ im aktuellen Zustand (siehe baueMenue); leer: es gibt kein Menü. */
     function dateiEintraege() {
@@ -3556,44 +3328,20 @@
           : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter, die die KI liest', tu: speichern });
         return eintraege;
       }
-      const eintraege = [];
-      if (mitExport) {
-        if (!lesen) {
-          eintraege.push({
-            text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Lädt eine gespeicherte Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung',
-            aus: !!sim, grund: 'Während der Simulation lässt sich nichts öffnen.', tu: waehleDatei,
-          });
-        }
-        // Wo Speichern nie gehen kann (STACK-Frage ohne lesbaren Quelltext: dateiErzeugen null), fehlt der Eintrag: Ein
-        // ausgegrauter Punkt mit Begründung verwirrt Schüler mehr, als er hilft.
-        if (optionen.dateiErzeugen !== null) {
-          eintraege.push({
-            text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',
-            tu: ladeStandHerunter,
-          });
-        }
-      }
-      if (mitZwischenablage) {
-        if (eintraege.length) eintraege.push({ trenner: true });
-        eintraege.push({ text: 'In Zwischenablage kopieren', titel: 'Kopiert deine Lösung als Text in die Zwischenablage', tu: kopiereStand });
-        if (!lesen) {
-          eintraege.push({
-            text: 'Aus Zwischenablage laden', titel: 'Lädt eine kopierte Lösung aus der Zwischenablage in deine Lösung',
-            aus: !!sim, grund: 'Während der Simulation lässt sich nichts laden.', tu: ladeAusZwischenablage,
-          });
-        }
-      }
-      return eintraege;
+      return ablage.dateiEintraegeLoesung({
+        mitExport, mitZwischenablage, lesen, sim, speichernMoeglich: optionen.dateiErzeugen !== null,
+        oeffnen: waehleDatei, speichern: ladeStandHerunter, kopieren: kopiereStand, laden: ladeAusZwischenablage,
+      });
     }
 
     function oeffneDateiMenue() {
       const eintraege = dateiEintraege();
-      if (dialog || !eintraege.length) return;
+      if (dialoge.offen || !eintraege.length) return;
       oeffneMenue(null, eintraege, dateiKnopf);
     }
-    dateiKnopf.addEventListener('click', () => { if (menue && menue.anker === dateiKnopf) schliesseMenue(true); else oeffneDateiMenue(); });
+    dateiKnopf.addEventListener('click', () => { if (menues.offen && menues.offen.anker === dateiKnopf) schliesseMenue(true); else oeffneDateiMenue(); });
     dateiKnopf.addEventListener('keydown', (ev) => {
-      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!(menue && menue.anker === dateiKnopf)) oeffneDateiMenue(); }
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!(menues.offen && menues.offen.anker === dateiKnopf)) oeffneDateiMenue(); }
     });
 
     if (mitExport) {
@@ -3638,57 +3386,9 @@
     }
 
     // ---------------- Zoom ----------------
-    /** Bildschirmposition → Modellkoordinaten (berücksichtigt Scrollen und Zoom). */
-    function punkt(e) {
-      const r = svg.getBoundingClientRect();
-      return { x: (e.clientX - r.left) / zoom, y: (e.clientY - r.top) / zoom };
-    }
-
-    /** Setzt den Zoom so, dass der Modellpunkt unter dem Anker (Bildschirmposition) stehen bleibt. */
-    function setzeZoom(neu, ankerX, ankerY) {
-      neu = klemme(neu, ZOOM_MIN, ZOOM_MAX);
-      if (Math.abs(neu - zoom) < 1e-6) return;
-      const r = flaeche.getBoundingClientRect();
-      const ox = ankerX === undefined ? flaeche.clientWidth / 2 : ankerX - r.left;
-      const oy = ankerY === undefined ? flaeche.clientHeight / 2 : ankerY - r.top;
-      const mx = (flaeche.scrollLeft + ox) / zoom, my = (flaeche.scrollTop + oy) / zoom;
-      zoom = neu;
-      zeichne();
-      flaeche.scrollLeft = mx * zoom - ox;
-      flaeche.scrollTop = my * zoom - oy;
-    }
-
-    /**
-     * Wählt Zoom und Ausschnitt so, dass die ganze Schaltung sichtbar ist. Mit `nurBreite` zählt nur
-     * die Breite und es wird höchstens verkleinert (beim Laden: kein waagerechtes Scrollen).
-     */
-    function einpassen(nurBreite) {
-      if (!flaeche.clientWidth || !flaeche.clientHeight) return;     // Editor ist nicht sichtbar
-      const inhalt = modell.inhalt();
-      const breite = inhalt.x + RAND, hoehe = inhalt.y + RAND;
-      const rechne = () => {
-        let z = flaeche.clientWidth / breite;
-        if (!nurBreite) z = Math.min(z, flaeche.clientHeight / hoehe);
-        return klemme(Math.min(z, nurBreite ? 1 : ZOOM_EINPASSEN_MAX), ZOOM_MIN, ZOOM_MAX);
-      };
-      zoom = rechne();
-      zeichne();
-      // Erscheint durch das Verkleinern eine senkrechte Bildlaufleiste, ist die Fläche schmaler geworden.
-      for (let i = 0; i < 2 && flaeche.scrollWidth > flaeche.clientWidth + 1 && zoom > ZOOM_MIN; i++) {
-        zoom = klemme(Math.min(zoom, rechne()) * 0.97, ZOOM_MIN, ZOOM_MAX);
-        zeichne();
-      }
-      flaeche.scrollLeft = 0; flaeche.scrollTop = 0;
-    }
-
-    flaeche.addEventListener('wheel', (e) => {
-      if (!e.ctrlKey) return;                      // ohne Strg scrollt die Fläche wie gewohnt
-      e.preventDefault();
-      const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-      setzeZoom(zoom * Math.exp(-delta * 0.0015), e.clientX, e.clientY);
-    }, { passive: false });
-    knoepfe.groesser.addEventListener('click', () => setzeZoom(zoom * 1.25));
-    knoepfe.kleiner.addEventListener('click', () => setzeZoom(zoom / 1.25));
+    flaeche.addEventListener('wheel', (e) => ansicht.rad(e), { passive: false });
+    knoepfe.groesser.addEventListener('click', () => setzeZoom(ansicht.zoom * 1.25));
+    knoepfe.kleiner.addEventListener('click', () => setzeZoom(ansicht.zoom / 1.25));
     knoepfe.stufe.addEventListener('click', () => setzeZoom(1));
     knoepfe.einpassen.addEventListener('click', () => einpassen(false));
 
@@ -3718,9 +3418,7 @@
     }
 
     // ---------------- Bearbeiten ----------------
-    function waehleKnoten(ids) {
-      auswahl = ids.length ? { art: 'knoten', ids } : null;
-    }
+    const waehleKnoten = (ids) => auswahl.waehleKnoten(ids);
 
     /** Gibt es zum Typ noch etwas zu legen? Sonst erscheint eine Meldung in der Statuszeile. */
     function platzierbar(typ) {
@@ -3728,7 +3426,7 @@
       if (typ === 'I' && !modell.freierEingang()) grund = 'Alle Eingänge I1–I8 liegen schon auf der Fläche.';
       if (typ === 'Q' && !modell.freierAusgang()) grund = 'Alle Ausgänge Q1–Q4 liegen schon auf der Fläche.';
       if (typ === 'M' && !modell.freierMerker()) grund = 'Alle Merker M1–M7 liegen schon auf der Fläche.';
-      if (grund) { meldung = grund; meldungFehler = false; platzTyp = null; aktualisiereAnzeige(); }
+      if (grund) { status.meldung = grund; status.fehler = false; platzTyp = null; aktualisiereAnzeige(); }
       return !grund;
     }
 
@@ -3742,10 +3440,10 @@
     }
 
     function loescheAuswahl() {
-      if (sim || !auswahl) return;
-      const ok = auswahl.art === 'leitung' ? modell.trenne(auswahl.ziel, auswahl.pin) : modell.loescheMehrere(auswahl.ids) > 0;
+      if (sim || !auswahl.wert) return;
+      const ok = auswahl.wert.art === 'leitung' ? modell.trenne(auswahl.wert.ziel, auswahl.wert.pin) : modell.loescheMehrere(auswahl.wert.ids) > 0;
       if (!ok) return;
-      auswahl = null;
+      auswahl.leere();
       geaendert();
     }
 
@@ -3763,12 +3461,12 @@
       if (e && !sim && !platzTyp && !lesen && e.pointerType !== 'touch') {
         const p = punkt(e);
         if (modell.knotenBei(p.x, p.y)) art = 'move';
-        else if ((pin = modell.pinBei(p.x, p.y, PIN_TREFFER / zoom))) art = 'crosshair';
+        else if ((pin = modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom))) art = 'crosshair';
       }
       svg.style.cursor = art;
       if (pin) {
         pinMarke.setAttribute('cx', pin.punkt.x); pinMarke.setAttribute('cy', pin.punkt.y);
-        pinMarke.setAttribute('r', 7 / zoom + 1);
+        pinMarke.setAttribute('r', 7 / ansicht.zoom + 1);
         pinMarke.removeAttribute('display');
       } else {
         pinMarke.setAttribute('display', 'none');
@@ -3789,13 +3487,13 @@
       if (sim) { if (!simZeigerRunter(e) && lesen) beginneSchieben(e); return; }
       if (aktion) return;                       // ein Zeiger zur Zeit
       if (lesen) { beginneSchieben(e); return; }
-      if (meldung) { meldung = ''; aktualisiereAnzeige(); }
+      if (status.meldung) { status.meldung = ''; aktualisiereAnzeige(); }
       const p = punkt(e);
       if (platzTyp) { platziere(platzTyp, p); return; }
 
       // Vorrang: Kasten eines Knotens, dann Pin (in der Nähe der Pin-Linie), dann Leitung, sonst leere Fläche.
       const knotenId = modell.knotenBei(p.x, p.y);
-      const pin = knotenId ? null : modell.pinBei(p.x, p.y, PIN_TREFFER / zoom);
+      const pin = knotenId ? null : modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom);
       if (pin) {
         pinGedrueckt(e, p, pin);
       } else if (knotenId) {
@@ -3803,13 +3501,13 @@
       } else {
         const ziel = e.target.closest ? e.target.closest('[data-art="leitung"]') : null;
         if (ziel) {
-          auswahl = { art: 'leitung', ziel: ziel.getAttribute('data-ziel'), pin: Number(ziel.getAttribute('data-pin')) };
+          auswahl.setze({ art: 'leitung', ziel: ziel.getAttribute('data-ziel'), pin: Number(ziel.getAttribute('data-pin')) });
           zeichne();
         } else {
           fange(svg, e);
           aktion = {
             art: 'rahmen', zeiger: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, cx: e.clientX, cy: e.clientY,
-            bewegt: false, additiv: e.shiftKey, basis: e.shiftKey ? auswahlIds().slice() : [],
+            bewegt: false, additiv: e.shiftKey, basis: auswahl.rahmenBasis(e.shiftKey),
           };
         }
       }
@@ -3850,15 +3548,11 @@
           waehleKnoten([id]);
           zeichne();
           // Erst nach dem Druck öffnen: Der Browser setzt den Fokus sonst nach dem Öffnen wieder zurück.
-          global.setTimeout(() => { if (!sim && !dialog && modell.knoten(id)) oeffneEigenschaften(id); }, 0);
+          global.setTimeout(() => { if (!sim && !dialoge.offen && modell.knoten(id)) oeffneEigenschaften(id); }, 0);
           return;
         }
       }
-      const ids = auswahlIds();
-      let neu;
-      if (e.shiftKey) neu = ids.includes(id) ? ids.filter((x) => x !== id) : ids.concat(id);
-      else neu = ids.includes(id) ? ids : [id];
-      waehleKnoten(neu);
+      const neu = auswahl.klick(id, e.shiftKey);
       if (neu.includes(id)) {
         fange(svg, e);
         const ursprung = {};
@@ -3887,7 +3581,7 @@
         if (!aktion.bewegt && Math.hypot(e.clientX - aktion.cx, e.clientY - aktion.cy) > 3) aktion.bewegt = true;
         if (aktion.bewegt) {
           const treffer = modell.knotenImRahmen(aktion.x0, aktion.y0, aktion.x1, aktion.y1);
-          waehleKnoten(aktion.basis.concat(treffer.filter((id) => !aktion.basis.includes(id))));
+          auswahl.rahmenAuswahl(aktion.basis, treffer);
           zeichne();
         }
       } else {
@@ -3895,9 +3589,9 @@
         const neuBewegt = aktion.bewegt || Math.hypot(e.clientX - aktion.cx, e.clientY - aktion.cy) > 4;
         // Ein aufgenommenes Leitungsende kann nur an einem Eingang abgelegt werden; sonst verbinden Ausgang und Eingang.
         const zielArt = aktion.quelle ? 'ein' : aktion.von.art === 'aus' ? 'ein' : 'aus';
-        aktion.ziel = modell.pinBei(p.x, p.y, PIN_TREFFER / zoom, zielArt);
+        aktion.ziel = modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom, zielArt);
         aktion.verboten = verbotenFuer(aktion);
-        aktion.leer = !modell.pinBei(p.x, p.y, PIN_TREFFER / zoom) && !modell.knotenBei(p.x, p.y);
+        aktion.leer = !modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom) && !modell.knotenBei(p.x, p.y);
         // Wer vom Pin weggezogen hat, hat nicht geklickt: Dieser Druck darf nicht
         // der erste Klick eines Doppelklicks sein, sonst negieren zwei schnelle
         // Ziehvorgänge am selben Pin ihn ungewollt.
@@ -3924,8 +3618,8 @@
 
     /** Meldung in der Statuszeile, wenn eine Leitung abgelehnt wurde, weil sie eine Schleife ohne Merker schlösse. */
     function meldeVerboteneSchleife(ids) {
-      meldung = 'Nicht verbunden: ' + LogoSim.rueckfuehrungText(ids);
-      meldungFehler = true;
+      status.meldung = 'Nicht verbunden: ' + LogoSim.rueckfuehrungText(ids);
+      status.fehler = true;
       aktualisiereAnzeige();
     }
 
@@ -3943,7 +3637,7 @@
           zeichne();
         }
       } else if (a.art === 'rahmen') {
-        if (!a.bewegt && !abbruch && !a.additiv) auswahl = null;       // Klick auf leere Fläche hebt die Auswahl auf
+        if (!a.bewegt && !abbruch && !a.additiv) auswahl.leere();       // Klick auf leere Fläche hebt die Auswahl auf
         zeichne();
       } else if (a.quelle) {
         // Aufgenommenes Leitungsende: auf anderem Eingang umhängen, auf leerer Fläche löschen, sonst nichts.
@@ -3994,7 +3688,7 @@
       e.preventDefault();                       // kein Textmarkieren, kein Bildziehen
       wurzel.focus({ preventScroll: true });
       schliesseMenue();
-      meldung = '';
+      status.meldung = '';
       fange(eintrag, e);
       leistenZug = { typ: eintrag.getAttribute('data-typ'), zeiger: e.pointerId, x0: e.clientX, y0: e.clientY, geist: null };
     });
@@ -4026,20 +3720,20 @@
       const eintrag = e.target.closest('.le-eintrag');
       if (eintrag && !sim && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
-        meldung = '';
+        status.meldung = '';
         waehlePlatzTyp(eintrag.getAttribute('data-typ'));
       }
     });
 
     // ---------------- Tastatur ----------------
     wurzel.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && (menue || dialog)) {          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
+      if (e.key === 'Escape' && (menues.offen || dialoge.offen)) {          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
         e.preventDefault();
-        if (menue) { const hatAnker = !!menue.anker; schliesseMenue(true); if (!hatAnker) wurzel.focus({ preventScroll: true }); } else { schliesseDialog(); }
+        if (menues.offen) { const hatAnker = !!menues.offen.anker; schliesseMenue(true); if (!hatAnker) wurzel.focus({ preventScroll: true }); } else { schliesseDialog(); }
         return;
       }
       // Strg+O und Strg+S stehen im Menü „Datei“; sie gelten nur, solange der Fokus im Editor ist (auch in dessen Eingabefeldern).
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !dialog && !menue && !e.defaultPrevented) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !dialoge.offen && !menues.offen && !e.defaultPrevented) {
         const kuerzel = 'Strg+' + e.key.toUpperCase();
         const eintrag = (kuerzel === 'Strg+O' || kuerzel === 'Strg+S') ? dateiEintraege().find((x) => x.kuerzel === kuerzel) : null;
         if (eintrag) {
@@ -4050,7 +3744,7 @@
         // Ohne eigenes Speichern hielte sonst der Browser „Seite speichern“ bereit: eine Moodle-Seite statt der Lösung.
         if (kuerzel === 'Strg+S') { e.preventDefault(); return; }
       }
-      if (dialog || menue || sim || lesen || e.defaultPrevented) return;
+      if (dialoge.offen || menues.offen || sim || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
       const strg = e.ctrlKey || e.metaKey;
       const taste = e.key.toLowerCase();
@@ -4062,9 +3756,9 @@
           platzTyp = null;
           if (aktion && (aktion.art === 'verbinden' || aktion.art === 'rahmen')) aktion = null;
         } else {
-          auswahl = null;
+          auswahl.leere();
         }
-        meldung = '';
+        status.meldung = '';
         zeichne();
       }
     });
@@ -4139,7 +3833,7 @@
       if (neu === modusName && !replay) return;
       schliesseMenue();
       if (neu === 'simulation') {
-        aktion = null; platzTyp = null; auswahl = null; meldung = '';
+        aktion = null; platzTyp = null; auswahl.leere(); status.meldung = '';
         svg.style.cursor = ''; pinMarke.setAttribute('display', 'none');
         if (replay && sim && !sim.replay) satz.merkeSchalter(seite.id, sim.netz, sim.zustand.maske);   // läuft schon eine Simulation, wird sie ersetzt
         if (!simStarten(replay)) return;
@@ -4193,7 +3887,7 @@
       if (lesen || erstellen) return;
       lesen = true;
       satz.sperre();
-      aktion = null; platzTyp = null; auswahl = null; leistenZug = null; meldung = '';
+      aktion = null; platzTyp = null; auswahl.leere(); leistenZug = null; status.meldung = '';
       schliesseMenue();
       schliesseDialog();
       if (sim) setzeModus('bearbeiten');
@@ -4243,8 +3937,8 @@
           editorModus: modusName,
           angezeigteSeite: seite.id,
           nurLesen: lesen,
-          zoom,
-          statusmeldung: meldung || null,
+          zoom: ansicht.zoom,
+          statusmeldung: status.meldung || null,
           ...(erstellen ? { kopfmeldung: kopfMeldung || null, veraendertSeitSpeichern: veraendert(), anKiLaeuft } : {}),
         })],
         ['Aufgabe', () => (erstellen ? entwurf.exportiere() : debugAufgabe(aufgabe))],
@@ -4266,7 +3960,7 @@
       debugTimer = global.setTimeout(() => { debugKnopf.textContent = debugKnopfText; }, 2500);
     }
     debugKnopf.addEventListener('click', () => {
-      kopiereText(debugText(debugAbschnitte()), 'Debug-Informationen kopieren', debugKopiert);
+      ablageUi.kopiereText(debugText(debugAbschnitte()), 'Debug-Informationen kopieren', debugKopiert);
     });
     // Seiten für Lernende: fünfmal die Statuszeile (Klick, oder Enter/Leertaste mit Fokus darauf) in drei Sekunden.
     function statusBetaetigt() {
@@ -4317,8 +4011,8 @@
         wechsleSeite(seiteMitId(id).id);
         setzeModus('bearbeiten');
         modell.lade(schaltung);
-        auswahl = null;
-        zoom = 1;
+        auswahl.leere();
+        ansicht.zoom = 1;
         flaeche.scrollLeft = 0; flaeche.scrollTop = 0;
         geaendert();
         einpassen(true);          // sonst müsste man waagerecht scrollen
@@ -4335,7 +4029,7 @@
       },
       zoom(neu) {
         if (neu !== undefined) setzeZoom(neu);
-        return zoom;
+        return ansicht.zoom;
       },
       einpassen: () => einpassen(false),
       /** Wie der Knopf „Lösung prüfen“ (nur mit anzeige.feedback); gibt den Bericht zurück. */
