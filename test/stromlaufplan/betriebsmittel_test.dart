@@ -152,10 +152,11 @@ void main() {
       },
     );
 
-    test('ohne Kennzeichen gehört ein Symbol zu keinem Betriebsmittel', () {
-      final a = kern.uebersetze(null, _plan([_b('B1', 'spule', '  ')]));
+    test('ein Kontakt ohne Kennzeichen gehört zu keinem Betriebsmittel', () {
+      final a = kern.uebersetze(null, _plan([_b('B1', 'schliesser', '  ')]));
       expect(liste(a, 'betriebsmittel'), isEmpty);
       expect(texte(a, 'fehler'), isEmpty);
+      expect(bauteil(a, 'B1')['bm'], -1);
     });
 
     test('die Tabellen Anschluss und Netz kennen Kennzeichen und Text', () {
@@ -317,6 +318,53 @@ void main() {
       final bm = liste(a, 'betriebsmittel').single;
       expect(bm['zeit'], 5);
       expect(bm['text'], 'Anlauf');
+    });
+  });
+
+  group('Betriebsmittel ohne Kennzeichen', () {
+    test(
+      'zwei namenlose Spulen sind zwei Betriebsmittel, nach id sortiert',
+      () {
+        final a = kern.uebersetze(
+          _aufgabe([('S1', 'taster')]),
+          _plan([
+            _b('B9', 'spule', ''),
+            _b('B1', 'taster_s', 'S1', 50),
+            _b('B3', 'spule', '', 100),
+            _b('B5', 'schliesser', '', 150),
+          ]),
+          fremde: true,
+        );
+        expect(texte(a, 'fehler'), isEmpty);
+        final bm = liste(a, 'betriebsmittel');
+        expect([for (final b in bm) b['kennzeichen']], ['S1', '', '']);
+        expect([for (final b in bm) b['anonymId']], [null, 'B3', 'B9']);
+        expect(bm[1]['fremd'], isTrue);
+        expect(bm[1]['liste'], 'an');
+        expect(a['an'], [1, 2]);
+        // Ein Kontakt ohne Kennzeichen gehört zu keinem Betriebsmittel.
+        expect(bauteil(a, 'B5')['bm'], -1);
+        expect(bauteil(a, 'B3')['bm'], 1);
+      },
+    );
+
+    test('ohne Erlaubnis ist ein namenloses Betriebsmittel ein Fehler', () {
+      final a = kern.uebersetze(
+        _aufgabe([('S1', 'taster')]),
+        _plan([_b('B1', 'taster_s', 'S1'), _b('B7', 'spule', '', 50)]),
+      );
+      expect(texte(a, 'fehler'), [
+        'Spule B7 hat kein Betriebsmittelkennzeichen.',
+      ]);
+    });
+
+    test('ohne Aufgabe wirkt es, ist aber nicht fremd', () {
+      final a = kern.uebersetze(null, _plan([_b('B7', 'taster_s', '')]));
+      expect(texte(a, 'fehler'), isEmpty);
+      final bm = liste(a, 'betriebsmittel').single;
+      expect(bm['fremd'], isFalse);
+      expect(bm['liste'], 'bet');
+      expect(a['bet'], [0]);
     });
   });
 }

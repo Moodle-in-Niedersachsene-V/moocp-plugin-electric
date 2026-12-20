@@ -1,7 +1,5 @@
 /*
  * Simulation des Stromlaufplans: liest eine Schaltung, bildet Netze, wertet Stellungen aus und schwingt ein.
- * Dieser Stand kann lesen, Netze bilden, den Plan in eine Anlage übersetzen und eine Stellung auswerten.
- *
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanSim; dort muss
  * kern/plan-bibliothek.js vorher geladen sein). Rein und deterministisch: keine Uhr, kein Zufall, kein DOM.
  *
@@ -22,6 +20,23 @@
  *   auswerten(anlage, stellung) → ergebnis
  *       Wertet eine Stellung aus: erregte Spulen, Leuchten, Motoren, Kurzschluss, auslösende Schutzorgane,
  *       Diagnosen und Potentiale je Netz. Die Form von Stellung und Ergebnis steht an der Funktion.
+ *       Das Ergebnis wird je Stellung im Zwischenspeicher der Anlage gehalten und darf nicht verändert werden.
+ *   einschalten(anlage, start) → { zustand, stabil, schwingend, durchlaeufe }
+ *   schritt(anlage, zustand, ereignis) → { zustand, stabil, schwingend, durchlaeufe } oder { fehler }
+ *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }]
+ *   anzeige(anlage, zustand) → was eine Anzeige braucht
+ *       Die Formen stehen an den Funktionen. Der Zustand:
+ *         zustand = { bet[], ausg[], an[], ks, inneres{} }
+ *           bet   je Hand- oder Sensorbetätigung der Anlage (Reihenfolge von `anlage.bet`) 1 = betätigt
+ *           ausg  je Schutzorgan (`anlage.ausg`) 1 = ausgelöst
+ *           an    je spulengetriebenes Betriebsmittel (`anlage.an`) 1 = angezogen
+ *           ks    1, wenn in dem Schritt (oder beim Einschalten), der den Zustand erzeugt hat, ein Kurzschluss auftrat
+ *                 (auch einer, den ein Schutzorgan im selben Schritt beendet hat, und der in der Überlappungsprobe
+ *                 gefundene) oder ein ungeschützter im Endzustand besteht; sonst 0. Anforderungen lesen „Kurzschluss“
+ *                 genau so.
+ *           inneres  leer; Platz für das Innenleben von Bauteilen (kommt mit der Naht)
+ *       Alle Spulen werden aus derselben Stellung beurteilt und schalten gemeinsam; eine Reihenfolge in Plan oder
+ *       Kennungen gibt es nicht. Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik(require('./plan-bibliothek.js'));
@@ -511,20 +526,28 @@
     return (e ? e.name : 'Bauteil') + ' ' + b.id;
   }
 
-  /** Ordnet die Symbole der Plan-Bauteile ihren Kennzeichen zu; Symbole ohne Kennzeichen gehören zu keinem Betriebsmittel. */
+  /**
+   * Ordnet die Symbole der Plan-Bauteile ihren Kennzeichen zu. Ein Kontakt ohne Kennzeichen gehört zu keinem
+   * Betriebsmittel. Ein Hauptsymbol ohne Kennzeichen ist ein Betriebsmittel für sich (`anonym`, nach id sortiert):
+   * Was gezeichnet und verdrahtet ist, muss wirken, bevor es beschriftet ist.
+   */
   function gruppiere(bauteile) {
     const gruppen = new Map();
+    const anonym = [];
     bauteile.slice().sort(nachId).forEach((b) => {
       const e = PlanBibliothek.eintrag(b.typ);
       if (!e || e.rolle === 'quelle' || e.rolle === 'text') return;
       const k = kennzeichenVon(b.bmk);
-      if (k === '') return;
+      if (k === '') {
+        if (e.antrieb !== null) anonym.push({ kennzeichen: '', anonymId: b.id, haupt: [b], abhaengige: [] });
+        return;
+      }
       if (!gruppen.has(k)) gruppen.set(k, { kennzeichen: k, haupt: [], abhaengige: [] });
       const g = gruppen.get(k);
       if (e.antrieb !== null) g.haupt.push(b);
       else g.abhaengige.push(b);
     });
-    return gruppen;
+    return { gruppen: gruppen, anonym: anonym };
   }
 
   /** Mehrere Hauptsymbole unter einem Kennzeichen sind nur bei gleicher Hand- oder Sensorbetätigung erlaubt. */
@@ -551,6 +574,7 @@
     const erster = g.haupt.length > 0 ? PlanBibliothek.eintrag(g.haupt[0].typ) : null;
     const bm = {
       kennzeichen: g.kennzeichen,
+      anonymId: g.anonymId === undefined ? null : g.anonymId,
       art: art,
       planArt: erster ? erster.antrieb : null,
       haupt: g.haupt.map((b) => b.id),
@@ -571,7 +595,7 @@
    * Gleicht den Plan mit der Aufgabe ab. Das Ergebnis `bm` ist die Liste der Betriebsmittel in fester Reihenfolge,
    * `hinweise` und `fehler` sind Sätze für Lehrkräfte und Lernende.
    */
-  function gleicheAb(aufgabe, gruppen, fremde, fehler, hinweise) {
+  function gleicheAb(aufgabe, gruppen, anonym, fremde, fehler, hinweise) {
     const liste = [];
     const beruehrt = new Set();
     const eintraege = aufgabe ? (Array.isArray(aufgabe.betriebsmittel) ? aufgabe.betriebsmittel : []) : null;
@@ -611,6 +635,19 @@
         liste.push(betriebsmittelVon(g, art, null, false, false));
       }
     });
+    // Namenlose Betriebsmittel stehen hinter den benannten fremden und gelten wie diese als fremd.
+    anonym.forEach((g) => {
+      const art = PlanBibliothek.eintrag(g.haupt[0].typ).antrieb;
+      if (eintraege) {
+        if (fremde !== true) {
+          fehler.push(symbolName(g.haupt[0]) + ' hat kein Betriebsmittelkennzeichen.');
+          return;
+        }
+        liste.push(betriebsmittelVon(g, art, null, true, false));
+      } else {
+        liste.push(betriebsmittelVon(g, art, null, false, false));
+      }
+    });
     return liste;
   }
 
@@ -627,8 +664,9 @@
    *   bauteile      je Bauteil mit Bibliothekseintrag außer Text, nach id sortiert:
    *                 { id, typ, bmk (Kennzeichen ohne Leerraum und führendes -), bm (Index in betriebsmittel oder -1),
    *                   netze { Anschluss: Netz } (bei einer Schiene { s: Netz }), leiter, zeit }
-   *   betriebsmittel  Reihenfolge der Aufgabe, dann fremde nach Kennzeichen; je Eintrag
-   *                 { kennzeichen, art (der Aufgabe, bei fremden die des Plans), planArt (Antrieb des Hauptsymbols
+   *   betriebsmittel  Reihenfolge der Aufgabe, dann fremde nach Kennzeichen, dann namenlose nach id; je Eintrag
+   *                 { kennzeichen ('' bei einem namenlosen), anonymId (id des Hauptsymbols eines namenlosen
+   *                   Betriebsmittels, sonst null), art (der Aufgabe, bei fremden die des Plans), planArt (Antrieb des Hauptsymbols
    *                   im Plan oder null), haupt [ids], abhaengige [ids], abwesend, fremd, liste, platz, text?, zeit? }
    *                 abwesend: Der Plan hat kein passendes Hauptsymbol; das Betriebsmittel wirkt nie, seine Kontakte
    *                 bleiben in Ruhelage. liste ist 'bet', 'ausg', 'an' oder null, platz der Index darin.
@@ -643,10 +681,11 @@
     const fehler = g.fehler.slice();
     const hinweise = [];
     const netz = bildeNetze(g);
-    const gruppen = gruppiere(g.bauteile.filter((b) => !keinKennungsText(b.id)));
+    const gruppiert = gruppiere(g.bauteile.filter((b) => !keinKennungsText(b.id)));
+    const gruppen = gruppiert.gruppen;
     gruppen.forEach((gr) => pruefeHauptsymbole(gr, fehler));
 
-    const betriebsmittel = gleicheAb(aufgabe, gruppen, fremde, fehler, hinweise);
+    const betriebsmittel = gleicheAb(aufgabe, gruppen, gruppiert.anonym, fremde, fehler, hinweise);
     const anlage = {
       fehler: fehler,
       hinweise: hinweise,
@@ -661,9 +700,12 @@
     };
     for (let n = 0; n < netz.anzahl; n++) anlage.netzAnschluesse.push([]);
 
+    // Ein namenloses Betriebsmittel wird nur über die id seines Hauptsymbols gefunden, nie über ein leeres Kennzeichen.
     const indexVon = new Map();
+    const anonymIndexVon = new Map();
     betriebsmittel.forEach((bm, i) => {
-      indexVon.set(bm.kennzeichen, i);
+      if (bm.anonymId !== null) anonymIndexVon.set(bm.anonymId, i);
+      else indexVon.set(bm.kennzeichen, i);
       const liste = bm.abwesend || bm.haupt.length === 0 ? null : listeFuer(bm.art);
       if (liste !== null) {
         bm.liste = liste;
@@ -678,7 +720,10 @@
       .forEach((b) => {
         const e = PlanBibliothek.eintrag(b.typ);
         const k = kennzeichenVon(b.bmk);
-        const eintrag = { id: b.id, typ: b.typ, bmk: k, bm: indexVon.has(k) ? indexVon.get(k) : -1, netze: {} };
+        let bmIndex = -1;
+        if (anonymIndexVon.has(b.id)) bmIndex = anonymIndexVon.get(b.id);
+        else if (k !== '' && indexVon.has(k)) bmIndex = indexVon.get(k);
+        const eintrag = { id: b.id, typ: b.typ, bmk: k, bm: bmIndex, netze: {} };
         if (e.typ === 'schiene') {
           eintrag.netze.s = netz.schiene[b.id];
           eintrag.leiter = b.leiter;
@@ -708,6 +753,7 @@
   // Auswertung einer Stellung
   // ------------------------------------------------------------------
   const PHASEN = ['L1', 'L2', 'L3'];
+  const ZWISCHENSPEICHER = '_auswertungen';
 
   /** Die einzige Phase, wenn die Potentialmenge genau ein Außenleiter ist, sonst null. */
   function einePhase(potentiale) {
@@ -830,9 +876,23 @@
     return namen.filter((x, i) => namen.indexOf(x) === i).sort(vergleiche);
   }
 
+  /** Der „betätigt“-Wert (0/1) des Betriebsmittels mit Index bmIndex in der Stellung st; bmIndex -1 gibt 0. */
+  function betaetigtIn(anlage, st, bmIndex) {
+    const bm = bmIndex >= 0 ? anlage.betriebsmittel[bmIndex] : null;
+    if (!bm || bm.abwesend || bm.liste === null) return 0;
+    const feld = st[bm.liste];
+    return feld && feld[bm.platz] ? 1 : 0;
+  }
+
+  /** Ob ein Pol oder Kontakt des Bibliothekseintrags e bei dem „betätigt“-Wert leitet. */
+  function leitetPol(e, wert) {
+    if (e.rolle === 'kontakt') return e.ruhe === 's' ? wert === 1 : wert === 0;
+    return e.antrieb === 'motorschutzrelais' || wert === 0;
+  }
+
   /**
-   * Wertet eine Stellung aus (Architektur 3.3): rein, ohne Gedächtnis; das Zwischenspeichern nach Stellung gehört zum
-   * Aufrufer.
+   * Wertet eine Stellung aus (Architektur 3.3): rein; die Rechnung steht in `rechne`, `auswerten` merkt sich das
+   * Ergebnis je Stellung (siehe dort). Das Ergebnis darf der Aufrufer nicht verändern.
    *
    * stellung = { bet, ausg, an }   je ein Feld aus 0 und 1, so lang wie die Liste gleichen Namens in der Anlage:
    *                 bet: Hand- und Sensorbetätigung betätigt, ausg: Schutzorgan ausgelöst, an: Spule angezogen.
@@ -841,7 +901,8 @@
    * Ein Kontakt folgt dem „betätigt“ seines Betriebsmittels: Schließer geschlossen bei 1, Öffner bei 0. Ein Kontakt
    * ohne Betriebsmittel oder zu einem abwesenden bleibt in Ruhelage. Die Pole von Sicherung, Leitungsschutz- und
    * Motorschutzschalter leiten, solange sie nicht ausgelöst sind; die des Motorschutzrelais leiten immer. Ein
-   * Schutzorgan ohne Kennzeichen oder ein abwesendes kann nicht auslösen und leitet immer.
+   * abwesendes Schutzorgan kann nicht auslösen und leitet immer; ein Schutzorgan ohne Kennzeichen ist ein namenloses
+   * Betriebsmittel und löst aus wie jedes andere.
    *
    * Ergebnis = {
    *   erregt        je Eintrag von `an` der Anlage 0/1: Die Spule liegt zwischen einem Außenleiter und N
@@ -860,17 +921,10 @@
    * Hat ein Betriebsmittel mehrere Hauptsymbole (nur bei Hand- und Sensorbetätigung erlaubt), gilt für Spule,
    * Leuchte und Motor das erste nach id; die übrigen werden nicht ausgewertet.
    */
-  function auswerten(anlage, stellung) {
-    const st = stellung || {};
+  function rechne(anlage, st) {
     const anzahl = anlage.netze.anzahl;
     const leiter = anlage.netze.leiter;
-
-    const betaetigt = (bmIndex) => {
-      const bm = bmIndex >= 0 ? anlage.betriebsmittel[bmIndex] : null;
-      if (!bm || bm.abwesend || bm.liste === null) return 0;
-      const feld = st[bm.liste];
-      return feld && feld[bm.platz] ? 1 : 0;
-    };
+    const betaetigt = (bmIndex) => betaetigtIn(anlage, st, bmIndex);
 
     const kanten = [];
     const verbraucher = [];
@@ -887,10 +941,7 @@
           const a = b.netze[oben];
           const z = b.netze[unten];
           if (a === undefined || z === undefined || a === z) continue;
-          let leitet;
-          if (e.rolle === 'kontakt') leitet = e.ruhe === 's' ? wert === 1 : wert === 0;
-          else leitet = e.antrieb === 'motorschutzrelais' || wert === 0;
-          if (leitet) kanten.push({ a: a, b: z, schutz: e.rolle === 'schutz' ? b : null });
+          if (leitetPol(e, wert)) kanten.push({ a: a, b: z, schutz: e.rolle === 'schutz' ? b : null });
         }
       } else if (e.rolle === 'spule' || e.typ === 'leuchte') {
         verbraucher.push(b);
@@ -1020,5 +1071,302 @@
     return ergebnis;
   }
 
-  return { lies, netze, uebersetze, auswerten };
+  /**
+   * Das Ergebnis je Stellung wird im Zwischenspeicher der Anlage gehalten: Die Suche der Bewertung besucht dieselben
+   * Stellungen sehr oft. Der Speicher hängt als nicht aufzählbares Feld an der Anlage und nicht in einer Closure aus
+   * `uebersetze`: Die Anlage wird als Datenwert weitergereicht (JSON-Umweg, Kopien), eine Closure ginge dabei
+   * verloren, ein aufzählbares Feld würde mitserialisiert. Fehlt der Speicher, wird er hier neu angelegt.
+   */
+  function zwischenspeicher(anlage) {
+    if (!Object.prototype.hasOwnProperty.call(anlage, ZWISCHENSPEICHER)) {
+      Object.defineProperty(anlage, ZWISCHENSPEICHER, { value: new Map(), enumerable: false });
+    }
+    return anlage[ZWISCHENSPEICHER];
+  }
+
+  /** Die Stellung auf die Längen der Listen der Anlage normiert (fehlend gilt 0) und als Text. */
+  function stellungsSchluessel(anlage, st) {
+    const teil = (name) => {
+      const feld = st[name] || [];
+      return anlage[name].map((x, i) => (feld[i] ? '1' : '0')).join('');
+    };
+    return teil('bet') + '|' + teil('ausg') + '|' + teil('an');
+  }
+
+  function auswerten(anlage, stellung) {
+    const st = stellung || {};
+    const speicher = zwischenspeicher(anlage);
+    const schluessel = stellungsSchluessel(anlage, st);
+    if (!speicher.has(schluessel)) speicher.set(schluessel, rechne(anlage, st));
+    return speicher.get(schluessel);
+  }
+
+  // ------------------------------------------------------------------
+  // Einschwingen, Schritt, Ereignisse, Anzeige
+  // ------------------------------------------------------------------
+  function nameVon(bm) {
+    return bm.kennzeichen !== '' ? bm.kennzeichen : bm.anonymId;
+  }
+
+  function stellungVon(z) {
+    return { bet: z.bet, ausg: z.ausg, an: z.an };
+  }
+
+  function kopiere(z) {
+    return { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: Object.assign({}, z.inneres) };
+  }
+
+  function sortiert(namen) {
+    return namen.filter((x, i) => namen.indexOf(x) === i).sort(vergleiche);
+  }
+
+  /**
+   * Welche spulengetriebenen Betriebsmittel (Indizes in `an`) in diesem Durchlauf anziehen und abfallen. Alle werden
+   * aus derselben Stellung beurteilt, die Reihenfolge der Liste spielt keine Rolle.
+   */
+  function sollAenderungen(anlage, z, a) {
+    const anziehen = [];
+    const abfallen = [];
+    anlage.an.forEach((bmIndex, k) => {
+      const art = anlage.betriebsmittel[bmIndex].art;
+      const erregt = a.erregt[k] === 1;
+      const ist = z.an[k] ? 1 : 0;
+      let soll;
+      if (art === 'zeitrelais_anzug') soll = erregt ? ist : 0;
+      else if (art === 'zeitrelais_abfall') soll = erregt ? 1 : ist;
+      else soll = erregt ? 1 : 0;
+      if (soll === 1 && ist === 0) anziehen.push(k);
+      if (soll === 0 && ist === 1) abfallen.push(k);
+    });
+    return { anziehen: anziehen, abfallen: abfallen };
+  }
+
+  /** Setzt die auslösenden Schutzorgane auf ausgelöst und meldet ihre Betriebsmittel in `geaendert`. */
+  function loeseAus(anlage, z, loestAus, geaendert) {
+    loestAus.forEach((platz) => {
+      z.ausg[platz] = 1;
+      geaendert.push(anlage.ausg[platz]);
+    });
+    z.ks = 1;
+  }
+
+  /**
+   * Schaltet den Zustand z (wird verändert) bis nichts mehr schaltet (Architektur 3.4).
+   *
+   * `z.ks` heißt danach genau: In diesem Aufruf trat ein Kurzschluss auf (ungeschützt, auslösend oder in der
+   * Überlappung) oder ein ungeschützter besteht im Endzustand. Ein Kurzschluss, den ein Schutzorgan im selben Schritt
+   * beendet hat, zählt; im Folgeschritt ist `ks` wieder 0.
+   *
+   * Ergebnis { stabil, schwingend, durchlaeufe }: `durchlaeufe` zählt die Durchläufe, in denen etwas geschaltet hat.
+   * Bei Flattern (mehr als 2·Betriebsmittel + 4 Durchläufe) enthält `schwingend` die Namen der Betriebsmittel, die in
+   * den letzten zwei Durchläufen geschaltet haben.
+   */
+  function einschwingen(anlage, z) {
+    const grenze = 2 * anlage.betriebsmittel.length + 4;
+    const verlauf = [];
+    z.ks = 0;
+    for (;;) {
+      const a = auswerten(anlage, stellungVon(z));
+      const w = sollAenderungen(anlage, z, a);
+      if (a.loestAus.length === 0 && w.anziehen.length === 0 && w.abfallen.length === 0) {
+        if (a.ungeschuetzt) z.ks = 1;
+        return { stabil: true, schwingend: [], durchlaeufe: verlauf.length };
+      }
+      if (verlauf.length >= grenze) {
+        const letzte = verlauf.slice(-2).reduce((summe, liste) => summe.concat(liste), []);
+        return {
+          stabil: false,
+          schwingend: sortiert(letzte.map((i) => nameVon(anlage.betriebsmittel[i]))),
+          durchlaeufe: verlauf.length,
+        };
+      }
+      const geaendert = [];
+      verlauf.push(geaendert);
+      if (a.loestAus.length > 0) {
+        // Der Schutz greift zuerst; danach wird neu beurteilt.
+        loeseAus(anlage, z, a.loestAus, geaendert);
+        continue;
+      }
+      if (a.ungeschuetzt) z.ks = 1;
+      if (w.anziehen.length > 0 && w.abfallen.length > 0) {
+        // Überlappungsprobe: Der Augenblick, in dem das neue Schütz schon zu und das alte noch nicht auf ist.
+        const probe = { bet: z.bet, ausg: z.ausg, an: z.an.slice() };
+        w.anziehen.forEach((k) => {
+          probe.an[k] = 1;
+        });
+        const p = auswerten(anlage, stellungVon(probe));
+        if (p.loestAus.length > 0) loeseAus(anlage, z, p.loestAus, geaendert);
+        else if (p.ungeschuetzt) z.ks = 1;
+      }
+      w.anziehen.forEach((k) => {
+        z.an[k] = 1;
+        geaendert.push(anlage.an[k]);
+      });
+      w.abfallen.forEach((k) => {
+        z.an[k] = 0;
+        geaendert.push(anlage.an[k]);
+      });
+    }
+  }
+
+  function abschluss(anlage, z) {
+    const r = einschwingen(anlage, z);
+    return { zustand: z, stabil: r.stabil, schwingend: r.schwingend, durchlaeufe: r.durchlaeufe };
+  }
+
+  /**
+   * Der Zustand nach dem Einschalten: alle Spulen abgefallen, nichts ausgelöst, Hand- und Sensorbetätigungen wie in
+   * start.bet (Feld aus 0 und 1 je Platz in `bet`; fehlt es, ist alles in Ruhelage), dann eingeschwungen.
+   * Ergebnis wie bei `schritt`.
+   */
+  function einschalten(anlage, start) {
+    const bet = start && Array.isArray(start.bet) ? start.bet : [];
+    const z = {
+      bet: anlage.bet.map((x, i) => (bet[i] ? 1 : 0)),
+      ausg: anlage.ausg.map(() => 0),
+      an: anlage.an.map(() => 0),
+      ks: 0,
+      inneres: {},
+    };
+    return abschluss(anlage, z);
+  }
+
+  function zustandFehler(anlage, z) {
+    if (!istObjekt(z)) return 'Der Zustand ist kein Objekt.';
+    const gleichLang = ['bet', 'ausg', 'an'].every((n) => Array.isArray(z[n]) && z[n].length === anlage[n].length);
+    if (!gleichLang) return 'Der Zustand passt nicht zur Anlage: bet, ausg und an müssen so lang sein wie in der Anlage.';
+    if (!istObjekt(z.inneres)) return 'Dem Zustand fehlt das Feld inneres.';
+    return null;
+  }
+
+  function eingeschwungen(anlage, z) {
+    const a = auswerten(anlage, stellungVon(z));
+    const w = sollAenderungen(anlage, z, a);
+    return a.loestAus.length === 0 && w.anziehen.length === 0 && w.abfallen.length === 0;
+  }
+
+  /** Die Zeit in Sekunden, die im Plan am Hauptsymbol der Spule steht, sonst die der Aufgabe, sonst null. */
+  function zeitVon(anlage, bm) {
+    const haupt = anlage.bauteile.find((b) => b.id === bm.haupt[0]);
+    if (haupt && typeof haupt.zeit === 'number') return haupt.zeit;
+    return typeof bm.zeit === 'number' ? bm.zeit : null;
+  }
+
+  /**
+   * Die Zeitabläufe, die gerade ausstehen, nach k sortiert: anzugverzögert, wenn erregt und nicht angezogen,
+   * abfallverzögert, wenn nicht erregt und angezogen. „Erregt“ ist, was `auswerten` für den Zustand sagt. Jeder
+   * Eintrag lässt sich unverändert an `schritt` geben: { art: 'zeit', k, kennzeichen, verzoegerung, zeit }.
+   */
+  function ereignisse(anlage, zustand) {
+    const a = auswerten(anlage, stellungVon(zustand));
+    const liste = [];
+    anlage.an.forEach((bmIndex, k) => {
+      const bm = anlage.betriebsmittel[bmIndex];
+      const erregt = a.erregt[k] === 1;
+      const ist = zustand.an[k] ? 1 : 0;
+      let verzoegerung = null;
+      if (bm.art === 'zeitrelais_anzug' && erregt && ist === 0) verzoegerung = 'anzug';
+      if (bm.art === 'zeitrelais_abfall' && !erregt && ist === 1) verzoegerung = 'abfall';
+      if (verzoegerung !== null) {
+        liste.push({ art: 'zeit', k: k, kennzeichen: nameVon(bm), verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
+      }
+    });
+    return liste;
+  }
+
+  /**
+   * Genau ein Ereignis, dann einschwingen. Der übergebene Zustand bleibt unverändert.
+   *
+   *   ereignis { art: 'eingang', liste: 'bet' | 'ausg', i }   kippt eine Hand- oder Sensorbetätigung oder löst ein
+   *                 Schutzorgan aus beziehungsweise setzt es zurück; ein ausgelöstes bleibt es, bis es zurückgesetzt wird
+   *   ereignis { art: 'zeit', k }   nur solange der Ablauf aussteht (siehe `ereignisse`): setzt an[k] auf 1
+   *                 (anzugverzögert) oder 0 (abfallverzögert)
+   *
+   * Ergebnis { zustand, stabil, schwingend, durchlaeufe } (Zustand siehe Dateikopf). Ein Schritt aus einem nicht
+   * eingeschwungenen Zustand oder mit einem unzulässigen Ereignis ist ein Fehler des Aufrufers und liefert
+   * { fehler: 'Satz' } ohne Zustand.
+   */
+  function schritt(anlage, zustand, ereignis) {
+    const f = zustandFehler(anlage, zustand);
+    if (f !== null) return { fehler: f };
+    if (!eingeschwungen(anlage, zustand)) {
+      return { fehler: 'Der Zustand ist nicht eingeschwungen; ein Schritt geht nur von einem stabilen Zustand aus.' };
+    }
+    if (!istObjekt(ereignis)) return { fehler: 'Das Ereignis muss ein Objekt mit art sein.' };
+    const z = kopiere(zustand);
+    if (ereignis.art === 'eingang') {
+      if (ereignis.liste !== 'bet' && ereignis.liste !== 'ausg') {
+        return { fehler: 'Ein Eingang liegt in der Liste „bet“ oder „ausg“.' };
+      }
+      const i = ereignis.i;
+      if (!Number.isInteger(i) || i < 0 || i >= z[ereignis.liste].length) {
+        return { fehler: 'Der Eingang ' + i + ' gibt es in der Liste „' + ereignis.liste + '“ nicht.' };
+      }
+      z[ereignis.liste][i] = z[ereignis.liste][i] ? 0 : 1;
+    } else if (ereignis.art === 'zeit') {
+      const offen = ereignisse(anlage, zustand).find((e) => e.k === ereignis.k);
+      if (!offen) return { fehler: 'Für ' + ereignis.k + ' steht kein Zeitablauf aus.' };
+      z.an[offen.k] = offen.verzoegerung === 'anzug' ? 1 : 0;
+    } else {
+      return { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
+    }
+    return abschluss(anlage, z);
+  }
+
+  /**
+   * Was eine Anzeige braucht, abgeleitet aus `auswerten` und dem Zustand; ohne Uhr, ohne Sekunden (der Ablauf der Zeit
+   * gehört zum Editor). Nur lesen, nichts davon verändern.
+   *
+   * anzeige = {
+   *   netze            je Netz die Leiter im Knoten (Potentiale, wie bei `auswerten`)
+   *   kontakte         { '<bauteilId>': [geschlossen je Pol] } für Kontakte, Schutzorgane (Pole) und Hilfskontakte
+   *   betriebsmittel   je Eintrag der Anlage: { name (Kennzeichen oder id), art, anwesend, betaetigt, ausgeloest,
+   *                    angezogen, erregt, leuchtet (alles true/false), motor (null oder { laeuft, richtung, schaltung }) }
+   *   ausgeloest       Namen der ausgelösten Schutzorgane, sortiert
+   *   ereignisse       die ausstehenden Zeitabläufe (siehe `ereignisse`)
+   *   ks               true: In diesem Schritt trat ein Kurzschluss auf oder er besteht (wie `zustand.ks`)
+   *   kurzschlussBleibt  true: In der Stellung des Zustands besteht ein Kurzschluss
+   *   ungeschuetzt     true: Er besteht und kein Schutzorgan löst aus
+   *   diagnosen        wie bei `auswerten`
+   *   inneres          `zustand.inneres`, unverändert
+   * }
+   */
+  function anzeige(anlage, zustand) {
+    const st = stellungVon(zustand);
+    const a = auswerten(anlage, st);
+    const kontakte = {};
+    anlage.bauteile.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (!e || (e.rolle !== 'kontakt' && e.rolle !== 'schutz')) return;
+      const wert = betaetigtIn(anlage, st, b.bm);
+      const poleListe = [];
+      for (let k = 0; k < e.pole; k++) poleListe.push(leitetPol(e, wert));
+      kontakte[b.id] = poleListe;
+    });
+    const betriebsmittel = anlage.betriebsmittel.map((bm, i) => ({
+      name: nameVon(bm),
+      art: bm.art,
+      anwesend: !bm.abwesend,
+      betaetigt: bm.liste === 'bet' && betaetigtIn(anlage, st, i) === 1,
+      ausgeloest: bm.liste === 'ausg' && betaetigtIn(anlage, st, i) === 1,
+      angezogen: bm.liste === 'an' && betaetigtIn(anlage, st, i) === 1,
+      erregt: bm.liste === 'an' && a.erregt[bm.platz] === 1,
+      leuchtet: a.leuchtet[i] === 1,
+      motor: a.motor[i],
+    }));
+    return {
+      netze: a.potentiale,
+      kontakte: kontakte,
+      betriebsmittel: betriebsmittel,
+      ausgeloest: sortiert(betriebsmittel.filter((b) => b.ausgeloest).map((b) => b.name)),
+      ereignisse: ereignisse(anlage, zustand),
+      ks: zustand.ks === 1,
+      kurzschlussBleibt: a.kurzschluss,
+      ungeschuetzt: a.ungeschuetzt,
+      diagnosen: a.diagnosen,
+      inneres: zustand.inneres,
+    };
+  }
+
+  return { lies, netze, uebersetze, auswerten, einschalten, schritt, ereignisse, anzeige };
 });

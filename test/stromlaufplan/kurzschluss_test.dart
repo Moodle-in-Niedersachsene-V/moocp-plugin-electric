@@ -147,4 +147,15 @@ void main() {
       expect(a.loestAus, isEmpty);
     });
   });
+
+  test('eine Sicherung ohne Kennzeichen löst aus', () {
+    final s = skizze()
+      ..bauteil('F', 'sicherung1')
+      ..kette(['L1', 'F.o1'])
+      ..kette(['F.u1', 'N']);
+    final a = auswerten(s);
+    expect(a.loestAus, ['F']);
+    expect(a.ungeschuetzt, isFalse);
+    expect(auswerten(s, ausgeloest: {'F'}).kurzschluss, isFalse);
+  });
 }

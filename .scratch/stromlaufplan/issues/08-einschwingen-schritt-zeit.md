@@ -1,6 +1,6 @@
 # 08 Einschwingen, Schritt, Ereignisse, Zeit, Überlappungsprobe
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 1
 Blocked by: 07
 Merkmale: riskant

@@ -201,4 +201,27 @@ void main() {
       expect(roh(plan), roh(umgekehrt));
     });
   });
+
+  group('Verbraucher ohne Kennzeichen', () {
+    test('eine Leuchte ohne Kennzeichen leuchtet', () {
+      final s = PlanSkizze()
+        ..alleSchienen()
+        ..bauteil('P', 'leuchte')
+        ..kette(['L1', 'P.o'])
+        ..kette(['P.u', 'N']);
+      expect(auswerten(s).leuchtet('P'), isTrue);
+    });
+
+    test('zwei Spulen ohne Kennzeichen ziehen unabhängig an', () {
+      final s = PlanSkizze()
+        ..alleSchienen()
+        ..bauteil('A', 'spule')
+        ..bauteil('B', 'spule')
+        ..kette(['L1', 'A.o'])
+        ..kette(['A.u', 'N']);
+      final a = auswerten(s);
+      expect(a.erregt('A'), isTrue);
+      expect(a.erregt('B'), isFalse);
+    });
+  });
 }

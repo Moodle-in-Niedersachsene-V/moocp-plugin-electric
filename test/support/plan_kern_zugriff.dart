@@ -95,6 +95,12 @@ class PlanKernZugriff {
     return Auswertung._(anlage, roh);
   }
 
+  /// Ein Lauf über [anlage]: einschalten und Ereignisse nach Kennzeichen.
+  Lauf einschalten(
+    Map<String, Object?> anlage, {
+    Set<String> betaetigt = const {},
+  }) => Lauf._(this, anlage, betaetigt);
+
   static List<int> _feld(
     Map<String, Object?> anlage,
     String liste,
@@ -103,10 +109,16 @@ class PlanKernZugriff {
     final bm = (anlage['betriebsmittel'] as List).cast<Map>();
     return [
       for (final i in (anlage[liste] as List).cast<int>())
-        gesetzt.contains(bm[i]['kennzeichen']) ? 1 : 0,
+        gesetzt.contains(_name(bm[i])) ? 1 : 0,
     ];
   }
 }
+
+/// Der Name eines Betriebsmittels der Anlage: sein Kennzeichen, bei einem
+/// namenlosen die Kennung seines Hauptsymbols.
+String _name(Map bm) => bm['kennzeichen'] == ''
+    ? bm['anonymId'] as String
+    : bm['kennzeichen'] as String;
 
 /// Ergebnis von `PlanSim.auswerten`, mit Kennzeichen statt Listenindizes
 /// abfragbar.
@@ -122,9 +134,7 @@ class Auswertung {
   ];
 
   int _index(String kennzeichen) {
-    final i = _betriebsmittel.indexWhere(
-      (b) => b['kennzeichen'] == kennzeichen,
-    );
+    final i = _betriebsmittel.indexWhere((b) => _name(b) == kennzeichen);
     if (i < 0) throw StateError('Kein Betriebsmittel $kennzeichen');
     return i;
   }
@@ -150,8 +160,7 @@ class Auswertung {
     final ausg = (_anlage['ausg'] as List).cast<int>();
     final bm = _betriebsmittel;
     return [
-      for (final p in (roh['loestAus'] as List).cast<int>())
-        bm[ausg[p]]['kennzeichen'] as String,
+      for (final p in (roh['loestAus'] as List).cast<int>()) _name(bm[ausg[p]]),
     ]..sort();
   }
 
@@ -215,4 +224,111 @@ class PlanSkizze {
     'bauteile': _bauteile,
     'leitungen': _leitungen,
   };
+}
+
+/// Ein Lauf eines Plans: `einschalten` und `schritt` mit dem Zustand im
+/// Gedächtnis, Ereignisse und Abfragen nach Kennzeichen.
+class Lauf {
+  final PlanKernZugriff _kern;
+  final Map<String, Object?> anlage;
+  late Map<String, Object?> zustand;
+  late Map<String, Object?> letztes;
+
+  Lauf._(this._kern, this.anlage, Set<String> betaetigt) {
+    final bm = _betriebsmittel;
+    final bet = [
+      for (final i in (anlage['bet'] as List).cast<int>())
+        betaetigt.contains(_name(bm[i])) ? 1 : 0,
+    ];
+    _uebernimm(
+      _kern.rufe('PlanSim.einschalten', [
+        anlage,
+        {'bet': bet},
+      ]),
+    );
+  }
+
+  List<Map> get _betriebsmittel => (anlage['betriebsmittel'] as List).cast();
+
+  void _uebernimm(Object? roh) {
+    letztes = (roh as Map).cast();
+    final z = letztes['zustand'];
+    if (z != null) zustand = (z as Map).cast();
+  }
+
+  /// Das Ergebnis des letzten Schritts ist ein Fehlerwert.
+  bool get fehlerhaft => letztes.containsKey('fehler');
+  String? get fehler => letztes['fehler'] as String?;
+  bool get stabil => letztes['stabil'] as bool;
+  int get durchlaeufe => letztes['durchlaeufe'] as int;
+  List<String> get schwingend => (letztes['schwingend'] as List).cast();
+  bool get ks => zustand['ks'] == 1;
+
+  int _platz(String name, String liste) {
+    final bm = _betriebsmittel.singleWhere((b) => _name(b) == name);
+    if (bm['liste'] != liste) {
+      throw StateError('$name steht nicht in der Liste $liste');
+    }
+    return bm['platz'] as int;
+  }
+
+  Map<String, Object?> get anzeige =>
+      (_kern.rufe('PlanSim.anzeige', [anlage, zustand]) as Map).cast();
+
+  Map<String, Object?> _bm(String name) => [
+    for (final b in anzeige['betriebsmittel'] as List)
+      (b as Map).cast<String, Object?>(),
+  ].singleWhere((b) => b['name'] == name);
+
+  bool angezogen(String name) => _bm(name)['angezogen'] as bool;
+  bool erregt(String name) => _bm(name)['erregt'] as bool;
+  bool leuchtet(String name) => _bm(name)['leuchtet'] as bool;
+  bool ausgeloest(String name) => _bm(name)['ausgeloest'] as bool;
+  bool betaetigt(String name) => _bm(name)['betaetigt'] as bool;
+  Map<String, Object?> motor(String name) => (_bm(name)['motor'] as Map).cast();
+
+  /// Die Zeitabläufe, die ausstehen, als Kennzeichen.
+  List<String> get ausstehend => [
+    for (final e in _kern.rufe('PlanSim.ereignisse', [anlage, zustand]) as List)
+      (e as Map)['kennzeichen'] as String,
+  ];
+
+  /// Ein Eingang oder ein Schutzorgan kippt (`bet` oder `ausg`).
+  Map<String, Object?> kippe(String name, {bool schutz = false}) {
+    final liste = schutz ? 'ausg' : 'bet';
+    return ereignis({
+      'art': 'eingang',
+      'liste': liste,
+      'i': _platz(name, liste),
+    });
+  }
+
+  /// Der Zeitablauf des Relais [name].
+  Map<String, Object?> zeit(String name) =>
+      ereignis({'art': 'zeit', 'k': _platz(name, 'an')});
+
+  /// Ein Ereignis in der Form der Kerns.
+  Map<String, Object?> ereignis(Map<String, Object?> e) {
+    _uebernimm(_kern.rufe('PlanSim.schritt', [anlage, zustand, e]));
+    return letztes;
+  }
+
+  /// Alles, was ein Beobachter sieht, als Text; unabhängig von
+  /// Listenreihenfolgen der Anlage.
+  String beobachtung() {
+    final a = anzeige;
+    final teile = <String>[];
+    for (final b in (a['betriebsmittel'] as List).cast<Map>()) {
+      final merk = [
+        if (b['angezogen'] == true) 'an',
+        if (b['ausgeloest'] == true) 'ausg',
+        if (b['betaetigt'] == true) 'bet',
+        if (b['leuchtet'] == true) 'licht',
+        if (b['motor'] != null) '${b['motor']}',
+      ];
+      teile.add('${b['name']}:${merk.join(',')}');
+    }
+    teile.sort();
+    return '${teile.join(' ')} ks=${a['ks']} stabil=$stabil';
+  }
 }
