@@ -1,6 +1,6 @@
 # 26 Verhaltensbewertung
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 3
 Blocked by: 09, 24, 25
 
@@ -24,3 +24,5 @@ Eine Stromlaufplanaufgabe wird nach Verhalten bewertet: Anforderungen, Gegenbeis
 - Alle neuen JS-Dateien halten Architektur, Abschnitt 7.3 ein.
 
 ## Comments
+
+- Messung der Suche (`test/stromlaufplan/messung_suche_test.dart`, Tag `messung`, 2026-12-20, ein Rechner, Schätzwerte): Die drei Beispiele haben 9 bis 38 Zustände und brauchen in QuickJS 8 bis 34 ms, in Node unter 10 ms. Der ungünstigste Plan mit 10 Quellen (je 5 Setz- und Rücksetzschalter, dazu Haltekreise) hat bei 5, 7, 10, 12 Haltekreisen 3125, 5825, 15125, 31317 Zustände und braucht in QuickJS 4,1 s, 9,8 s, 36 s, 87 s (1,3 bis 2,8 ms je Zustand), in Node 0,25 s, 0,5 s, 1,9 s, 4,4 s; mit 15 Haltekreisen sind es 90245 Zustände und in Node 16 s, in QuickJS hochgerechnet über 4 Minuten. Fazit: Die Grenze von 10 Quellen hält die Zustandszahl bei Aufgaben dieser Art im Rahmen, aber die Quellenzahl allein schützt nicht, denn die Zustände wachsen auch mit den Speichergliedern des Plans, und 100000 Zustände sind in QuickJS rund fünf Minuten; GRENZE und Quellenzahl sind deshalb nicht geändert, die Lehrkraft-Seite sollte die weiterlaufende Suche (`laufe`) nutzen und die synchrone Prüfung nur für kleine Pläne.

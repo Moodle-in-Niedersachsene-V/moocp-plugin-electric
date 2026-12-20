@@ -6,7 +6,7 @@ import 'package:elektro/features/logik/data/web_ordner.dart';
 import 'package:path/path.dart' as p;
 
 /// Roher Zugriff auf die Kerndateien des Stromlaufplans (`plan-bibliothek.js`,
-/// `plan-sim.js`) in QuickJS für die Kerntests. Wie `KernZugriff` für die
+/// `plan-sim.js`, `plan-pruef.js`) in QuickJS für die Kerntests. Wie `KernZugriff` für die
 /// Logikaufgabe: Aufgerufen wird mit JSON, zurück kommt JSON.
 class PlanKernZugriff {
   final JsEngine _engine;
@@ -16,8 +16,10 @@ class PlanKernZugriff {
   /// Die Kerndateien unter `web/` in Ladereihenfolge, die gemeinsamen zuerst.
   static final _dateien = [
     p.join('gemeinsam', 'kern', 'ausdruck.js'),
+    p.join('gemeinsam', 'kern', 'erkundung.js'),
     p.join('stromlaufplan', 'kern', 'plan-bibliothek.js'),
     p.join('stromlaufplan', 'kern', 'plan-sim.js'),
+    p.join('stromlaufplan', 'kern', 'plan-pruef.js'),
   ];
 
   /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die
@@ -79,6 +81,29 @@ class PlanKernZugriff {
   /// `PlanSim.uebersetze`: die Anlage; [aufgabe] darf null sein.
   Map<String, Object?> uebersetze(Object? aufgabe, Object? schaltung) =>
       (rufe('PlanSim.uebersetze', [aufgabe, schaltung]) as Map).cast();
+
+  /// `PlanPruef.bericht`: der Bericht über [schaltung] zur [aufgabe], bei einer
+  /// Aufgabe, die sich nicht bewerten lässt, `{fehler: 'Satz'}`. [optionen]
+  /// kann `grenze` nennen.
+  Map<String, Object?> bericht(
+    Object? aufgabe,
+    Object? schaltung, [
+    Map<String, Object?>? optionen,
+  ]) =>
+      (rufe('PlanPruef.bericht', [aufgabe, schaltung, optionen]) as Map).cast();
+
+  /// `PlanPruef.pruefeAufgabe`: die Sätze, die die Bewertung an der Aufgabe
+  /// nicht lesen kann.
+  List<String> pruefeAufgabe(Object? aufgabe) => [
+    for (final f in rufe('PlanPruef.pruefeAufgabe', [aufgabe]) as List) '$f',
+  ];
+
+  /// `PlanPruef.quellen`: die Ereignisquellen der Aufgabe in der Reihenfolge
+  /// ihrer Nummern (ab 1).
+  List<Map<String, Object?>> quellen(Object? aufgabe) => [
+    for (final q in rufe('PlanPruef.quellen', [aufgabe]) as List)
+      (q as Map).cast<String, Object?>(),
+  ];
 
   /// Nur die Fehlermeldungen von `PlanSim.lies`.
   List<String> fehler(Object? schaltung) => [

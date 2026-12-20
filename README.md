@@ -230,7 +230,7 @@ powershell -ExecutionPolicy Bypass -File docs\images\quelle\bilder.ps1 [-Chrome 
 
 erzeugt `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png` und `editor-ausprobieren.png` mit Chrome ohne Fenster. `docs/images/quelle/szene.html` lädt den Editor aus `web/`, `szene.js` bringt ihn mit der Aufgabe aus `test/logik/beispiele/muehle-band` in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
 
-Den Stromlaufplan-Editor zeigt die Entwicklerseite `docs/images/quelle/stromlaufplan-szene.html` (Aufruf mit `?aufgabe=selbsthaltung&loesung=muster&modus=loesen`, Beispiele und Lösungen als Links in der Leiste oben; sie braucht einen statischen Server am Wurzelordner des Projekts). `docs/images/quelle/plan-und-logik.html` zeigt einen Plan- und einen Logikeditor nebeneinander.
+Den Stromlaufplan-Editor zeigt die Entwicklerseite `docs/images/quelle/stromlaufplan-szene.html` (Aufruf mit `?aufgabe=selbsthaltung&loesung=muster&modus=loesen`, Beispiele und Lösungen als Links in der Leiste oben; sie braucht einen statischen Server am Wurzelordner des Projekts). `docs/images/quelle/plan-und-logik.html` zeigt einen Plan- und einen Logikeditor nebeneinander. Im Stromlaufplan-Editor startet „Simulation starten“ die Simulation: Taster hält man mit gedrückter Maustaste (oder Leertaste), Schalter und Schutzorgane klickt man an.
 
 ## Weitere Dokumentation
 
