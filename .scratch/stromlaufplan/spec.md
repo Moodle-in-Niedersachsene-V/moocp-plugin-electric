@@ -73,11 +73,12 @@ Die Logikaufgabe deckt die speicherprogrammierte Steuerung ab. Für die verbindu
 ### LOGO! im Plan (nach dem Gleichstand mit der Logikaufgabe)
 
 23. Eine LOGO! 230RC (acht Eingänge oben, vier Relaisausgänge unten, Display als festes Bild) wird als Bauteil in den Plan gezogen und verdrahtet. Ein Knopf öffnet den Logikeditor für ihr Programm; „Fertig“ lädt das Programm in die LOGO! und führt zum Plan zurück. Ein Programm lässt sich auch aus einer Exportdatei laden. Plan und Programm werden zusammen simuliert. Die LOGO! kann, was der Logikeditor kann (keine Zeitbausteine).
-24. Ob und wie das gebaut wird, wird erst bewertet, wenn der Stromlaufplan-Editor den Stand der Logikaufgabe hat. Einzige Vorleistung: Ein Bauteil kann ein eigenes inneres Verhalten mitbringen.
+24. **Geteilte Ansicht:** Plan und Programm sind gleichzeitig sichtbar, umschaltbar zwischen „Plan“, „Plan + Programm“ und „Programm“. In der Simulation treibt eine Uhr beide Teile; Signale leuchten im Plan und im Programm zugleich. Beim Bearbeiten des Programms bleibt der Plan daneben sichtbar; bearbeitet wird der Teil, der den Fokus hat. Die Ein- und Ausgänge im Programm zeigen, was im Plan an ihnen hängt („I1 S1 Start“). Das Display der LOGO! im Plan zeigt den Zustand der Ein- und Ausgänge, auch ohne geteilte Ansicht. Die Teilung muss im festen Rahmen einer STACK-Frage funktionieren (dort gibt es kein Vollbild): übereinander oder nebeneinander, Trennlinie verschiebbar, jeder Teil mit eigenem Zoom. Vorleistung dafür: Beide Editoren lassen sich mehrfach in eine Seite setzen, ohne gemeinsamen Zustand.
+25. Ob und wie das gebaut wird, wird erst bewertet, wenn der Stromlaufplan-Editor den Stand der Logikaufgabe hat. Einzige Vorleistung: Ein Bauteil kann ein eigenes inneres Verhalten mitbringen.
 
 ### Proben
 
-25. **Trocken, ohne Moodle:** Editor, Simulation und Bewertung werden über den lokalen Erstellmodus im Browser angesehen. **Mit Moodle** erst, wenn Frage und Element erzeugt werden, in dem Testkurs, den der Entwickler genannt hat, nur mit erfundenen Daten.
+26. **Trocken, ohne Moodle:** Editor, Simulation und Bewertung werden über den lokalen Erstellmodus im Browser angesehen. **Mit Moodle** erst, wenn Frage und Element erzeugt werden, in dem Testkurs, den der Entwickler genannt hat, nur mit erfundenen Daten.
 
 ## Offen für die Architektur
 
