@@ -278,6 +278,19 @@ class Lauf {
   bool betaetigt(String name) => _bm(name)['betaetigt'] as bool;
   Map<String, Object?> motor(String name) => (_bm(name)['motor'] as Map).cast();
 
+  /// An mindestens einer Klemme des Motors [name] liegt ein Außenleiter
+  /// (gleich ob er läuft), gelesen aus den Netzen der Anzeige und den Klemmen
+  /// des Hauptsymbols in der Anlage.
+  bool spannung(String name) {
+    final bm = _betriebsmittel.singleWhere((b) => _name(b) == name);
+    final haupt = (anlage['bauteile'] as List).cast<Map>().singleWhere(
+      (b) => b['id'] == (bm['haupt'] as List).first,
+    );
+    final netze = (anzeige['netze'] as List).cast<List>();
+    return [for (final n in (haupt['netze'] as Map).values) ...netze[n as int]]
+        .any(const ['L1', 'L2', 'L3'].contains);
+  }
+
   /// Die Zeitabläufe, die ausstehen, als Kennzeichen.
   List<String> get ausstehend => [
     for (final e in _kern.rufe('PlanSim.ereignisse', [anlage, zustand]) as List)

@@ -26,10 +26,13 @@
  *       { verstoesse: [{ bauteile: [Kennungen], text }], beurteilt }. Die Aufgabe liefert nur die Stufe der
  *       Strompfadnummern und die geforderten Zeiten. Ein Plan mit Fehlern hat gueltig false und keine Regeln.
  *   quellen(aufgabe) → [{ kennzeichen, art, ort }]
- *       Die Ereignisquellen in der Reihenfolge der Betriebsmittel der Aufgabe. `ort` ist 'bet' (Taster, Schalter,
+ *       Die Ereignisquellen der Aufgabe in der Reihenfolge ihrer Betriebsmittel. `ort` ist 'bet' (Taster, Schalter,
  *       Not-Halt, Grenztaster, Näherungsschalter: umschalten), 'ausg' (Schutzorgan: auslösen oder zurücksetzen) oder
- *       'zeit' (Zeitrelais: Ablauf der Zeit). Die Nummern in Start und Ablauf eines Gegenbeispiels zählen ab 1 in dieser
- *       Liste. Bei einer Aufgabe mit Fehlern ist die Liste leer.
+ *       'zeit' (Zeitrelais: Ablauf der Zeit). Bei einer Aufgabe mit Fehlern ist die Liste leer. Die Suche über einen Plan
+ *       hängt an diese Quellen die fremden des Plans an (siehe Bericht, `quellen`).
+ *   steigende(aufgabe, ausdruck) → [Kennzeichen]
+ *       Die Betriebsmittel, deren Ausdruck `steigt(X)` liest, für die Anlaufregel der Leuchte und des Motors im Editor;
+ *       leer, wenn sich Aufgabe oder Ausdruck nicht lesen lassen.
  *   aufgabeDaten(aufgabe) → daten oder { fehler }
  *       Die gelesene Aufgabe; sie darf für mehrere Pläne derselben Aufgabe wiederverwendet werden.
  *   bericht(aufgabe, schaltung, optionen) → bericht oder { fehler }
@@ -44,11 +47,12 @@
  *       `antrieb` die Art des Betriebsmittels ist und dessen Kennzeichen es trägt) die Musterlösung hat: die Musterlösung ohne
  *       dieses Hauptsymbol. Leitungen, abhängige Kontakte und alles andere bleiben, wie sie sind. Bei einer Aufgabe mit Fehlern
  *       oder ohne Musterlösung ist die Liste leer. Die Pläne bewertet der Aufrufer wie eine Abgabe.
- *   maschine(daten, anlage) → Maschine für ElektroErkundung über PlanSim (zum Beispiel für den Vergleich zweier Pläne)
- *   fingerabdruck(schaltung) → [1, Zahl der Bauteile, Zahl der Leitungen, h1, h2] oder { fehler: 'Satz' }
+ *   fingerabdruck(schaltung) → [2, Zahl der Bauteile, Zahl der Leitungen, h1, h2] oder { fehler: 'Satz' }
  *       Das Antwortfeld ans1 der STACK-Frage: die Formatversion, zwei Zahlen und zwei 31-Bit-Prüfsummen über die
- *       Prüfform des Plans (alles, was die Bewertung liest; ohne freie Texte, Lage der Beschriftungen, `fest` und
- *       Textbauteile). Eine Schaltung, die sich nicht lesen lässt (kein Objekt, Listen fehlen, Einträge keine Objekte),
+ *       Prüfform des Plans (alles, was die Bewertung liest: auch `text`, `lage` und `zeit` nach ihrem Typ, denn ein
+ *       Feld mit falschem Typ liest die Bewertung anders als ein fehlendes, und Textbauteile mit Kennung und Lage; ohne
+ *       den Inhalt freier Texte und Beschriftungslagen und ohne `fest`; die Zahl der Bauteile zählt Textbauteile nicht).
+ *       Eine Schaltung, die sich nicht lesen lässt (kein Objekt, Listen fehlen, Einträge keine Objekte),
  *       ist ein Eingabefehler. Ein Plan mit Fehlern in seinen Werten bekommt trotzdem einen Fingerabdruck.
  *   auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) → "punkte;z;text"
  *       Das Antwortfeld ans3, mit z über die Zahlen des Fingerabdrucks. Ohne anzeige.feedback der Aufgabe bleibt der
@@ -64,21 +68,34 @@
  *   sicherung, leitungsschutzschalter, motorschutzschalter, motorschutzrelais   ausgelöst
  *   schuetz, zeitrelais_anzug, zeitrelais_abfall                  angezogen (Kontakte umgeschaltet)
  *   leuchte                                                       leuchtet
- *   motor3                                                        läuft; rechts(X), links(X)
- *   motor6                                                        läuft; rechts(X), links(X), stern(X), dreieck(X)
+ *   motor3                                                        läuft; rechts(X), links(X), spannung(X)
+ *   motor6                                                        läuft; rechts(X), links(X), stern(X), dreieck(X), spannung(X)
  *   kurzschluss (reserviert)                                      im Schritt trat ein Kurzschluss auf oder er besteht
  * oeffner(X) und schliesser(X) sind je Plan konstant: X hat mindestens ein Kontaktsymbol, dessen Anschlüsse alle
- * angeschlossen sind, und alle solchen Symbole sind Öffner (Schließer). Ein Betriebsmittel der Aufgabe, das der Plan
- * nicht hat (oder mit anderer Art hat), liefert immer 0. Betriebsmittel, die der Plan zusätzlich hat, betätigt die
- * Suche nie und die Anforderungen sehen sie nicht. Eine Anforderung, die ein solches fehlendes Betriebsmittel nennt,
- * ist nie erfüllt (Bericht: `fehlt`): Was es nicht gibt, hält nichts ein, auch nicht, weil es immer 0 bleibt.
+ * angeschlossen sind, und alle solchen Symbole sind Öffner (Schließer). spannung(X) ist 1, wenn an mindestens einer
+ * Klemme des Motors ein Außenleiter liegt (L1, L2 oder L3, auch nur einer); N und PE allein zählen nicht. So fällt auf,
+ * wenn ein Pol an einem abgefallenen Schütz überbrückt ist. Ein Betriebsmittel der Aufgabe, das der Plan nicht hat (oder
+ * mit anderer Art hat), liefert immer 0. Eine Anforderung, die ein solches fehlendes Betriebsmittel nennt, ist nie
+ * erfüllt (Bericht: `fehlt`): Was es nicht gibt, hält nichts ein, auch nicht, weil es immer 0 bleibt.
  *
- * Bericht: { gueltig, fehler, punkte, hoechstpunkte, schwingt, zustaende, ms (immer 0: der Kern liest keine Uhr),
- *            hinweise [Satz], ergebnisse: [{ id, text, punkte, art, kategorie?, regel?, erfuellt, erreicht,
+ * Betriebsmittel, die der Plan zusätzlich hat (fremde), sehen die Anforderungen nicht, aber ein fremder Taster,
+ * Schalter, Not-Halt, Grenztaster, Näherungsschalter oder ein fremdes Zeitrelais mit einem Kontakt, der zwei verschiedene
+ * Netze trennt, die beide etwas anderes anschließen (mindestens zwei Anschlüsse oder eine Schiene), ist eine Quelle der
+ * Suche wie die der Aufgabe: Sonst ließe sich eine Lösung mit einem Schalter am Ausgang, den keine Anforderung nennt,
+ * nicht von einer richtigen unterscheiden. Fremde Schutzorgane löst die Suche nicht von Hand aus (viele richtige Pläne
+ * haben eine Sicherung, die die Aufgabe nicht nennt); sie lösen nur bei einem Kurzschluss aus. Alle Quellen zusammen
+ * dürfen höchstens MAX_QUELLEN sein; mehr lassen sich nicht prüfen (0 Punkte, der Satz sagt, was zu entfernen ist).
+ * Ein Gegenbeispiel nennt ein fremdes Betriebsmittel mit seinem Kennzeichen, ohne eines nach Art und Strompfad.
+ *
+ * Bericht: { gueltig, fehler, punkte, hoechstpunkte, schwingt, zustaende, hinweise [Satz],
+ *            quellen: [{ name, kennzeichen, bauteil, art, ort, fremd }],   // in der Zählung von start und ablauf
+ *            ergebnisse: [{ id, text, punkte, art, kategorie?, regel?, erfuellt, erreicht,
  *              nicht_angerechnet, grund, grund_id,        // erfüllt, aber 0 Punkte
  *              start, ablauf, gegenbeispiel,              // nur bei verletzter „immer“-Anforderung
- *              fehlt,                                     // nur wenn die Zeile ein Betriebsmittel nennt, das der Plan nicht hat
+ *              fehlt, fehlt_arten,                        // nur wenn die Zeile ein Betriebsmittel nennt, das der Plan nicht hat
  *              verstoesse }] }                            // nur bei Formregeln: [{ bauteile, text }]
+ *   Eine verletzte „immer“-Anforderung, deren Ausdruck nur oeffner/schliesser liest, hat keinen Ablauf, nur gegenbeispiel mit
+ *   einem Satz je Größe („S0 ist im Plan als Schließer gezeichnet.“).
  *   ergebnisse[0] ist die eingebaute Anforderung „stabil“. start ist die Liste der Quellennummern (ab 1) der Schalter
  *   und Sensoren, die beim Einschalten auf Ein stehen, ablauf die Liste von [Quellennummer, Wert]: Wert 1 betätigt,
  *   eingeschaltet, ausgelöst oder abgelaufen, Wert 0 losgelassen, ausgeschaltet oder zurückgesetzt.
@@ -114,7 +131,11 @@
 
   /** Höchstzahl untersuchter Zustände, wie bei der Logikaufgabe. */
   const GRENZE = 100000;
-  /** Mehr Quellen machen den Zustandsraum zu groß, die Prüfung zu langsam (Messung im Ticket 26). */
+  /**
+   * Mehr Quellen (Betätigungen, Schutzorgane und Zeitrelais, die der Aufgabe und die fremden des Plans zusammen) machen
+   * den Zustandsraum zu groß und die Prüfung zu langsam: Bei 10 Quellen bleiben die ungünstigsten Pläne bei einigen
+   * zehntausend Zuständen.
+   */
   const MAX_QUELLEN = 10;
   /** Der Name der Größe „Kurzschluss“; kein Betriebsmittel darf so heißen. */
   const KURZSCHLUSS = 'kurzschluss';
@@ -128,7 +149,7 @@
   const MAX_DIAGNOSESTELLUNGEN = 200;
   const MELDUNG_ZU_VIELE_QUELLEN = 'Mehr als ' + MAX_QUELLEN + ' Betätigungen und Schutzorgane: Die Prüfung wird zu langsam.';
 
-  const STABIL = { id: 'stabil', text: 'Die Schaltung schwingt nicht (kein Ausgang schaltet ständig hin und her).', punkte: 0 };
+  const STABIL = { id: 'stabil', text: 'Die Schaltung schwingt nicht (kein Schütz und kein Relais schaltet ständig hin und her).', punkte: 0 };
   /** Grund einer „immer“-Anforderung `A -> B`, deren Bedingung A im Plan nie eintritt. */
   const GRUND_NIE = 'Die Situation, die diese Anforderung prüft, kommt in dieser Schaltung nie vor.';
 
@@ -177,6 +198,7 @@
     links: ['motor3', 'motor6'],
     stern: ['motor6'],
     dreieck: ['motor6'],
+    spannung: ['motor3', 'motor6'],
   };
 
   function pruefeBetriebsmittelEintrag(a, nr, arten, fehler) {
@@ -251,6 +273,19 @@
     return { namen: namen, slots: slots, optionen: { funktionen: funktionen, muster: NAMENMUSTER } };
   }
 
+  /**
+   * Liest einen Ausdruck mit dem Parser: { baum } oder { fehler: Satz des Parsers }. Der Parser meldet einen Fehler im
+   * Text mit einem einfachen Error; jede andere Ausnahme ist ein Fehler im Programm und geht weiter.
+   */
+  function parseAusdruck(text, raum) {
+    try {
+      return { baum: ElektroAusdruck.parse(text, raum.namen, raum.optionen) };
+    } catch (e) {
+      if (!(e instanceof Error) || e.constructor !== Error) throw e;
+      return { fehler: e.message };
+    }
+  }
+
   /** Meldet jedes Kennzeichen, das der Parser nicht als genau diesen Namen liest (Stichwort, Funktion, falsche Zeichen). */
   function pruefeKennzeichen(betriebsmittel, raum, fehler) {
     betriebsmittel.forEach((b) => {
@@ -258,13 +293,9 @@
         fehler.push('„' + KURZSCHLUSS + '“ ist ein reservierter Name und darf kein Kennzeichen sein.');
         return;
       }
-      let baum = null;
-      // Ein Kennzeichen, das der Parser ablehnt, ist die Meldung selbst; die Ausnahme sagt nichts Weiteres.
-      try {
-        baum = ElektroAusdruck.parse(b.kennzeichen, raum.namen, raum.optionen);
-      } catch (e) {
-        baum = null;
-      }
+      // Ein Kennzeichen, das der Parser ablehnt, ist die Meldung selbst; sein Satz sagt nichts Weiteres.
+      const gelesen = parseAusdruck(b.kennzeichen, raum);
+      const baum = gelesen.baum === undefined ? null : gelesen.baum;
       if (baum === null || baum.op !== 'var' || baum.v !== raum.namen.get(b.kennzeichen)) {
         fehler.push(
           'Betriebsmittel ' + b.kennzeichen + ': Das Kennzeichen lässt sich in Anforderungen nicht schreiben ' +
@@ -304,12 +335,12 @@
       fehler.push(name + ': Es fehlt der Ausdruck.');
       return null;
     }
-    try {
-      return ElektroAusdruck.parse(a.ausdruck, raum.namen, raum.optionen);
-    } catch (e) {
-      fehler.push(name + ': ' + e.message);
+    const gelesen = parseAusdruck(a.ausdruck, raum);
+    if (gelesen.fehler !== undefined) {
+      fehler.push(name + ': ' + gelesen.fehler);
       return null;
     }
+    return gelesen.baum;
   }
 
   /** Die gelesene Zeile einer Anforderung (ohne die Voraussetzungen, die erst nach allen Zeilen aufgelöst werden). */
@@ -457,6 +488,29 @@
     return g.fehler.length > 0 ? [] : g.daten.quellen.map((q) => ({ kennzeichen: q.kennzeichen, art: q.art, ort: q.ort }));
   }
 
+  /**
+   * Die Kennzeichen der Betriebsmittel, deren Anstieg `steigt(X)` in einem Ausdruck vorkommt, in Leserichtung ohne
+   * Doppelte; [] für einen Ausdruck, den die Aufgabe nicht lesen kann.
+   */
+  function steigende(aufgabe, ausdruck) {
+    if (!istObjekt(aufgabe)) return [];
+    const fehler = [];
+    const raum = baueNamensraum(liesBetriebsmittel(aufgabe, fehler));
+    if (fehler.length > 0) return [];
+    const baum = liesAusdruck({ ausdruck: ausdruck }, 'Ausdruck', raum, fehler);
+    const gefunden = [];
+    const lauf = (n) => {
+      if (n === undefined || n === null) return;
+      if (n.op === 'steigt') {
+        const kennzeichen = raum.slots[n.v.k].kennzeichen;
+        if (gefunden.indexOf(kennzeichen) < 0) gefunden.push(kennzeichen);
+      }
+      [n.l, n.r, n.x].forEach(lauf);
+    };
+    lauf(baum);
+    return gefunden;
+  }
+
   // ------------------------------------------------------------------
   // Beobachten
   // ------------------------------------------------------------------
@@ -503,11 +557,24 @@
     return motorLiest(index, () => true);
   }
 
+  /**
+   * 1, wenn an mindestens einer Klemme des Motors (bei drei Klemmen U1, V1, W1, bei sechs auch U2, V2, W2) irgendein
+   * Außenleiter liegt, gleich ob der Motor läuft: So fällt auf, wenn ein Pol des Schützes überbrückt ist. N und PE
+   * allein sind keine Spannung am Motor.
+   */
+  function spannungLiest(anlage, bm) {
+    const haupt = anlage.bauteile.find((b) => b.id === bm.haupt[0]);
+    const klemmen = Object.keys(haupt.netze).map((k) => haupt.netze[k]);
+    const liegtAn = (a, netz) => a.potentiale[netz].some((leiter) => PlanSim.PHASEN.indexOf(leiter) >= 0);
+    return (z, a) => (klemmen.some((netz) => liegtAn(a, netz)) ? 1 : 0);
+  }
+
   function leserDerFunktion(anlage, slot, index) {
     const bm = anlage.betriebsmittel[index];
     if (bm.abwesend) return () => 0;
     const wert = { oeffner: nurKontakteMit(anlage, index, 'oe'), schliesser: nurKontakteMit(anlage, index, 's') };
     if (slot.wie === 'oeffner' || slot.wie === 'schliesser') return () => wert[slot.wie];
+    if (slot.wie === 'spannung') return spannungLiest(anlage, bm);
     if (slot.wie === 'rechts' || slot.wie === 'links') return motorLiest(index, (m) => m.richtung === slot.wie);
     return motorLiest(index, (m) => m.schaltung === slot.wie);
   }
@@ -544,19 +611,73 @@
   // ------------------------------------------------------------------
   // Die Maschine für die Suche
   // ------------------------------------------------------------------
-  /** Die Quellen der Aufgabe mit ihrem Betriebsmittel im Plan; `vorhanden`: Der Plan hat es mit der Art der Aufgabe. */
-  function quellenDerAnlage(daten, anlage) {
-    return daten.quellen.map((q, i) => {
+  /**
+   * Ob eine Betätigung oder ein Zeitablauf des Betriebsmittels bmIndex irgendein Netz anders verbinden kann: Ein Pol
+   * eines Kontakts tut es nur, wenn seine beiden Anschlüsse in verschiedenen Netzen liegen und an beiden noch etwas
+   * hängt (ein weiterer Anschluss oder eine Schiene). Sonst ändert das Umschalten nichts, was ein anderes Bauteil
+   * sieht, und die Quelle würde die Suche nur vergrößern.
+   */
+  function kannNetzeAendern(anlage, bmIndex) {
+    const hatAnderes = (netz) => anlage.netzAnschluesse[netz].length >= 2 || anlage.netze.leiter[netz].length > 0;
+    return anlage.bauteile.some((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (b.bm !== bmIndex || (e.rolle !== 'kontakt' && e.rolle !== 'schutz')) return false;
+      return PlanBibliothek.polPaare(b.typ).some((p) => {
+        const oben = b.netze[p.o];
+        const unten = b.netze[p.u];
+        return oben !== undefined && unten !== undefined && oben !== unten && hatAnderes(oben) && hatAnderes(unten);
+      });
+    });
+  }
+
+  /** Wie ein fremdes Betriebsmittel in einem Gegenbeispiel heißt: sein Kennzeichen, sonst Art und Strompfad. */
+  function fremderName(bm, zweige) {
+    if (bm.kennzeichen !== '') return bm.kennzeichen;
+    const art = grossAnfang(PlanSim.artName(bm.art).replace(/^eine? /, '').replace(/^(anzug|abfall)verzögertes /, ''));
+    const zweig = zweige.find((z) => z.bauteile.indexOf(bm.haupt[0]) >= 0);
+    return zweig === undefined ? art + ' ohne Kennzeichen' : art + ' in Strompfad ' + zweig.nr;
+  }
+
+  /**
+   * Die Quellen der Suche für diesen Plan, nummeriert ab 1: erst die der Aufgabe in deren Reihenfolge (`vorhanden`: Der
+   * Plan hat das Betriebsmittel mit der Art der Aufgabe), danach die fremden des Plans in der Reihenfolge der Anlage.
+   * Fremd und Quelle sind die Betätigungen und Zeitrelais, die die Aufgabe nicht nennt, wenn sie ein Netz verändern
+   * können. Fremde Schutzorgane sind keine Quellen: Eine Aufgabe nennt nur die, von denen ihre Anforderungen sprechen,
+   * und jeder richtige Plan hat weitere (Sicherung, Motorschutzschalter), die niemand von Hand auslöst; sie lösen
+   * weiter aus, wenn die Simulation einen Kurzschluss findet.
+   */
+  function quellenDerAnlage(daten, anlage, zweige) {
+    const liste = daten.quellen.map((q, i) => {
       const bm = anlage.betriebsmittel[bmIndexDerAufgabe(anlage, q.kennzeichen)];
       return {
         nr: i + 1,
         kennzeichen: q.kennzeichen,
+        name: q.kennzeichen,
+        bauteil: bm.haupt.length > 0 ? bm.haupt[0] : null,
         art: q.art,
         ort: q.ort,
         bm: bm,
         vorhanden: bm.liste === listeDesOrts(q.ort),
+        fremd: false,
       };
     });
+    anlage.betriebsmittel.forEach((bm, index) => {
+      if (!bm.fremd || bm.liste === null) return;
+      const ort = ortDerArt(bm.art);
+      if ((ort !== 'bet' && ort !== 'zeit') || !kannNetzeAendern(anlage, index)) return;
+      liste.push({
+        nr: liste.length + 1,
+        kennzeichen: bm.kennzeichen,
+        name: fremderName(bm, zweige()),
+        bauteil: bm.haupt[0],
+        art: bm.art,
+        ort: ort,
+        bm: bm,
+        vorhanden: true,
+        fremd: true,
+      });
+    });
+    return liste;
   }
 
   /** Die Ereignisse eines Zustands in der Reihenfolge der Quellen: Umschalten, Auslösen, ablaufende Zeit. */
@@ -631,17 +752,23 @@
   /**
    * Die Maschine für ElektroErkundung (Schnittstelle dort beschrieben) über einer Anlage aus `PlanSim.uebersetze`.
    * Zustand der Maschine ist der Zustand von PlanSim; der Schlüssel enthält `ks`, weil `vorher(kurzschluss)` den
-   * Schritt davor sieht. Zusätzlich: `quellenListe` (die Quellen mit Betriebsmittel im Plan), `startQuellen(k)` (die
-   * Quellen, die in der Startstellung k auf Ein stehen), `beobachter` (siehe neuerBeobachter).
+   * Schritt davor sieht. Zusätzlich: `quellenListe` (siehe quellenDerAnlage), `fremdName(index)` (wie ein fremdes
+   * Betriebsmittel der Anlage in Sätzen heißt), `startQuellen(k)` (die Quellen, die in der Startstellung k auf Ein
+   * stehen), `beobachter` (siehe neuerBeobachter).
    */
-  function maschine(daten, anlage) {
-    const quellenListe = quellenDerAnlage(daten, anlage);
+  function maschine(daten, anlage, schaltung) {
+    let zweigeDesPlans = null;
+    const zweige = () => {
+      if (zweigeDesPlans === null) zweigeDesPlans = PlanSim.zweige(schaltung);
+      return zweigeDesPlans;
+    };
+    const quellenListe = quellenDerAnlage(daten, anlage, zweige);
     const schalter = startSchalter(quellenListe);
     const leser = leserDerSlots(daten, anlage);
     const beobachter = neuerBeobachter(daten, anlage);
     return {
-      quellen: daten.quellen.map((q) => ({ kennzeichen: q.kennzeichen, art: q.art })),
       quellenListe: quellenListe,
+      fremdName: (index) => fremderName(anlage.betriebsmittel[index], zweige()),
       beobachter: beobachter,
       startQuellen: (k) => eingeschalteteQuellen(schalter, k),
       starts: () => startZustaende(anlage, schalter),
@@ -668,11 +795,12 @@
   // Gegenbeispiel in Worten
   // ------------------------------------------------------------------
   function ereignisText(q, e) {
-    if (e.art === 'zeit') return 'Die Zeit von ' + q.kennzeichen + ' läuft ab';
-    if (q.ort === 'ausg') return q.kennzeichen + (e.wert === 1 ? ' auslösen' : ' zurücksetzen');
-    if (q.art === 'schalter') return q.kennzeichen + (e.wert === 1 ? ' einschalten' : ' ausschalten');
-    if (q.art === 'not_halt') return q.kennzeichen + (e.wert === 1 ? ' betätigen' : ' entriegeln');
-    return q.kennzeichen + (e.wert === 1 ? ' betätigen' : ' loslassen');
+    if (e.art === 'zeit') return 'Die Zeit von ' + q.name + ' läuft ab';
+    if (q.ort === 'ausg') return q.name + (e.wert === 1 ? ' auslösen' : ' zurücksetzen');
+    if (q.art === 'schalter') return q.name + (e.wert === 1 ? ' einschalten' : ' ausschalten');
+    if (q.art === 'not_halt') return q.name + (e.wert === 1 ? ' betätigen' : ' entriegeln');
+    if (q.art === 'taster') return q.name + (e.wert === 1 ? ' drücken' : ' loslassen');
+    return q.name + (e.wert === 1 ? ' betätigen' : ' loslassen');
   }
 
   function motorText(m) {
@@ -680,19 +808,24 @@
     return 'läuft ' + m.richtung + (m.schaltung === null ? '' : ' (' + (m.schaltung === 'stern' ? 'Stern' : 'Dreieck') + ')');
   }
 
-  /** Die Betriebsmittel der Aufgabe, die der Plan hat, mit ihrer Anzeige (Index in der Anlage). */
-  function sichtbare(anlage, anzeige) {
+  /**
+   * Die Betriebsmittel, die ein Gegenbeispiel nennt, mit ihrer Anzeige: die der Aufgabe, die der Plan hat, und die
+   * Schutzorgane des Plans, die die Aufgabe nicht nennt (Kurzschluss, F3 löst aus).
+   */
+  function sichtbare(anlage, anzeige, m) {
     const liste = [];
     anlage.betriebsmittel.forEach((bm, i) => {
-      if (!bm.fremd && !bm.abwesend) liste.push({ bm: bm, name: bm.kennzeichen, jetzt: anzeige.betriebsmittel[i] });
+      if (bm.abwesend) return;
+      if (!bm.fremd) liste.push({ bm: bm, name: bm.kennzeichen, jetzt: anzeige.betriebsmittel[i] });
+      else if (bm.liste === 'ausg') liste.push({ bm: bm, name: m.fremdName(i), jetzt: anzeige.betriebsmittel[i] });
     });
     return liste;
   }
 
   /** Was in einem Zustand an ist, in Worten: angezogene Schütze, Leuchten, laufende Motoren, ausgelöste Schutzorgane. */
-  function zustandText(anlage, anzeige) {
+  function zustandText(anlage, anzeige, m) {
     const teile = [];
-    sichtbare(anlage, anzeige).forEach((s) => {
+    sichtbare(anlage, anzeige, m).forEach((s) => {
       if (s.jetzt.angezogen) teile.push(s.name + ' angezogen');
       if (s.jetzt.ausgeloest) teile.push(s.name + ' ausgelöst');
       if (s.jetzt.leuchtet) teile.push(s.name + ' leuchtet');
@@ -707,16 +840,18 @@
     if (vorher.angezogen !== nachher.angezogen) teile.push(name + (nachher.angezogen ? ' zieht an' : ' fällt ab'));
     if (vorher.leuchtet !== nachher.leuchtet) teile.push(name + (nachher.leuchtet ? ' leuchtet' : ' erlischt'));
     if (motorText(vorher.motor) !== motorText(nachher.motor)) teile.push(name + ' ' + motorText(nachher.motor));
-    const selbst = e.art === 'eingang' && e.liste === 'ausg' && e.i === bm.platz;
+    const selbst = e !== null && e.art === 'eingang' && e.liste === 'ausg' && e.i === bm.platz;
     if (!vorher.ausgeloest && nachher.ausgeloest && !selbst) teile.push(name + ' löst aus');
+    // Ein ausgelöstes Schutzorgan bleibt es, bis jemand es zurücksetzt: Spätere Schritte sagen es.
+    if (vorher.ausgeloest && nachher.ausgeloest) teile.push(name + ' ist noch ausgelöst');
     return teile;
   }
 
   /** Was sich durch einen Schritt geändert hat, als Satzteil; ein Kurzschluss steht voran. */
-  function aenderungenText(anlage, vorher, nachher, e) {
-    const davor = sichtbare(anlage, vorher);
+  function aenderungenText(anlage, vorher, nachher, e, m) {
+    const davor = sichtbare(anlage, vorher, m);
     const teile = [];
-    sichtbare(anlage, nachher).forEach((s, k) => {
+    sichtbare(anlage, nachher, m).forEach((s, k) => {
       aenderungVon(s.name, davor[k].jetzt, s.jetzt, e, s.bm).forEach((t) => teile.push(t));
     });
     const rest = teile.join(', ');
@@ -725,8 +860,33 @@
   }
 
   function einschaltenText(m, k) {
-    const an = m.startQuellen(k).map((q) => q.kennzeichen);
+    const an = m.startQuellen(k).map((q) => q.name);
     return 'Einschalten' + (an.length > 0 ? ' (' + an.join(', ') + ' steht auf Ein)' : '');
+  }
+
+  /** Ob der Taster der Quelle nach dem Schritt i des Ablaufs noch einmal losgelassen wird. */
+  function wirdLosgelassen(ablauf, i) {
+    return ablauf.some((e, k) => k > i && e.q === ablauf[i].q && e.wert === 0);
+  }
+
+  /**
+   * Der Satzteil eines Schritts: das Ereignis, bei einem Taster, der danach gedrückt bleibt, „und halten“, und die
+   * Taster, die noch gedrückt sind („S1 drücken (S0 ist noch gedrückt)“): So lässt sich der Ablauf in der Simulation
+   * nachspielen.
+   */
+  function schrittText(m, ablauf, i, gedrueckt) {
+    const e = ablauf[i];
+    const q = m.quellenListe[e.q - 1];
+    const taster = q.art === 'taster';
+    const halten = taster && e.wert === 1 && i < ablauf.length - 1 && !wirdLosgelassen(ablauf, i);
+    const andere = Array.from(gedrueckt.keys()).filter((nr) => nr !== q.nr).map((nr) => gedrueckt.get(nr));
+    let text = ereignisText(q, e) + (halten ? ' und halten' : '');
+    if (andere.length > 0) text += ' (' + aufzaehlung(andere) + (andere.length === 1 ? ' ist' : ' sind') + ' noch gedrückt)';
+    if (taster) {
+      if (e.wert === 1) gedrueckt.set(q.nr, q.name);
+      else gedrueckt.delete(q.nr);
+    }
+    return text;
   }
 
   /**
@@ -738,6 +898,7 @@
     const schalter = startSchalter(m.quellenListe);
     let r = ohneFehler(PlanSim.einschalten(anlage, { bet: startBet(anlage, schalter, spur.startNr) }));
     const zeilen = [];
+    const gedrueckt = new Map();
     let davor = null;
     const buche = (text, e) => {
       if (!r.stabil) {
@@ -745,14 +906,14 @@
         return;
       }
       const jetzt = ohneFehler(PlanSim.anzeige(anlage, r.zustand));
-      zeilen.push(text + ' → ' + (davor === null ? zustandText(anlage, jetzt) : aenderungenText(anlage, davor, jetzt, e)));
+      const folge = davor === null ? zustandText(anlage, jetzt, m) : aenderungenText(anlage, davor, jetzt, e, m);
+      zeilen.push(text + ' → ' + folge);
       davor = jetzt;
     };
     buche(einschaltenText(m, spur.startNr), null);
     for (let i = 0; i < spur.ablauf.length && r.stabil; i++) {
-      const e = spur.ablauf[i];
-      r = ohneFehler(PlanSim.schritt(anlage, r.zustand, simEreignis(e)));
-      buche(ereignisText(m.quellenListe[e.q - 1], e), e);
+      r = ohneFehler(PlanSim.schritt(anlage, r.zustand, simEreignis(spur.ablauf[i])));
+      buche(schrittText(m, spur.ablauf, i, gedrueckt), spur.ablauf[i]);
     }
     return { zeilen: zeilen, schwingend: r.stabil ? [] : r.schwingend.slice() };
   }
@@ -772,7 +933,6 @@
   const STUFE_DER_REGEL = { kennzeichen: 'kennzeichen', anschluesse: 'anschluesse', strompfade: 'strompfade' };
   /** Wie weit eine Strompfadnummer seitlich vom Zweig stehen darf und noch zu ihm gehört (Pixel). */
   const MARKEN_SPIELRAUM = 10;
-  const PHASEN = ['L1', 'L2', 'L3'];
   const GRUND_NICHTS_ZU_BEURTEILEN = 'Im Plan gibt es nichts, was diese Regel beurteilen könnte.';
 
   function istFormregel(regel) {
@@ -845,7 +1005,8 @@
     }
     const haupt = e.antrieb !== null ? b : k.haupt.get(name);
     if (haupt === undefined) {
-      return name + ', ' + e.name + ': Zu diesem Kennzeichen gibt es kein Betriebsmittel, zu dem der Kontakt gehört.';
+      return name + ' (' + e.name + '): Im Plan gibt es kein Betriebsmittel ' + name + ', zu dem dieser Kontakt gehört. ' +
+        'Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts.';
     }
     const h = PlanBibliothek.eintrag(haupt.typ);
     if (Array.isArray(h.buchstaben) && h.buchstaben.length > 0 && h.buchstaben.indexOf(teile.buchstabe) < 0) {
@@ -900,7 +1061,8 @@
     }
     const hinweis = hatEigenes(regel.besonders, antrieb)
       ? ' Ein ' + art + ' dieses Betriebsmittels trägt ' + eigene.join('-') + '.'
-      : ' Ein ' + art + ' endet auf ' + eigene.join('-') + ' und trägt davor eine Ordnungsziffer.';
+      : ' Ein ' + art + ' endet auf ' + eigene.join('-') + ' und trägt davor eine Ordnungsziffer (zum Beispiel ' +
+        eigene.map((z) => '1' + z).join('-') + ' oder ' + eigene.map((z) => '2' + z).join('-') + ').';
     return paar + ' passt nicht zu einem ' + art + '.' + hinweis;
   }
 
@@ -935,11 +1097,19 @@
     return m ? m[1] : 'ohne';
   }
 
+  /** Die Bezeichnung desselben Kontakts mit der nächsten Ordnungsziffer (aus 13-14 wird 23-24), als Beispiel für den Satz. */
+  function ordnungsBeispiel(paar) {
+    const teile = paar.split('-');
+    const weiter = (t) => (/^[1-9]/.test(t) ? String(Number(t.charAt(0)) % 9 + 1) + t.slice(1) : t);
+    return weiter(teile[0]) + '-' + weiter(teile[1]);
+  }
+
   function doppelterOrdnungsText(b, ordnung, paar) {
     const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
-    if (ordnung === 'ohne') return symbolName(b) + ': An ' + name + ' darf nur ein Kontakt ohne Ordnungsziffer bezeichnet sein.';
+    if (ordnung === 'ohne') return symbolName(b) + ': An ' + name + ' darf nur ein Kontakt ohne Ordnungsziffer bezeichnet sein; jeder weitere braucht eine eigene, zum Beispiel 13-14, 23-24.';
     if (ordnung.charAt(0) === 'p') return symbolName(b) + ': ' + paar + ' trägt an ' + name + ' schon ein anderer Kontakt.';
-    return symbolName(b) + ': Die Ordnungsziffer ' + ordnung + ' trägt an ' + name + ' schon ein anderer Kontakt.';
+    return symbolName(b) + ': Die Ordnungsziffer ' + ordnung + ' trägt an ' + name + ' schon ein anderer Kontakt. Jeder Kontakt von ' +
+      name + ' braucht eine eigene (zum Beispiel ' + ordnungsBeispiel(paar) + ').';
   }
 
   function istHilfskontakt(e) {
@@ -1098,7 +1268,7 @@
     const phasen = new Map();
     for (let n = 0; n < anlage.netze.anzahl; n++) {
       anlage.netze.leiter[n].forEach((leiter) => {
-        if (PHASEN.indexOf(leiter) < 0) return;
+        if (PlanSim.PHASEN.indexOf(leiter) < 0) return;
         const w = finde(n);
         if (!phasen.has(w)) phasen.set(w, new Set());
         phasen.get(w).add(leiter);
@@ -1132,8 +1302,8 @@
         if (menge !== undefined) menge.forEach((p) => erreicht.add(p));
       });
       if (erreicht.size === 0) return;
-      const text = symbolName(symbolDe.get(b.id)) + ' ist nicht abgesichert: Von ' + aufzaehlung(Array.from(erreicht).sort()) +
-        ' führt ein Weg ohne Schutzorgan dorthin.';
+      const text = symbolName(symbolDe.get(b.id)) + ' ist nicht abgesichert: Zwischen ' + aufzaehlung(Array.from(erreicht).sort()) +
+        ' und ' + PlanBibliothek.kennzeichenSchluessel(symbolDe.get(b.id).bmk) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
       verstoesse.push(verstoss([b.id], text));
     });
     return ergebnisDerRegel(verstoesse, beurteilt);
@@ -1230,6 +1400,11 @@
   // Punkte und Bericht
   // ------------------------------------------------------------------
   /** Die Betriebsmittel, die die Zeile nennt und die der Plan nicht (oder mit anderer Art) hat. */
+  /** Die Art eines Betriebsmittels für einen Satz mit dem Kennzeichen davor („Leuchte“ für P1). */
+  function artOhneArtikel(art) {
+    return grossAnfang(PlanSim.artName(art).replace(/^eine? /, ''));
+  }
+
   function fehlendeBetriebsmittel(zeile, anlage) {
     return zeile.genannt.filter((name) => anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)].abwesend);
   }
@@ -1271,12 +1446,45 @@
   function grundOhnePunkte(daten, k, erfl) {
     const voraus = daten.zeilen.map((z) => z.voraus);
     const fehlend = huelle(k, voraus).filter((v) => erfl[v] !== 1).sort((x, y) => x - y)[0];
-    if (fehlend === undefined) return { grund: erfl[k] === 2 ? GRUND_NIE : 'Voraussetzung fehlt' };
+    if (fehlend === undefined) return { grund: erfl[k] === 2 ? GRUND_NIE : 'Zählt erst, wenn die Voraussetzung erfüllt ist.' };
     const z = daten.zeilen[fehlend];
     const grund = erfl[fehlend] === 2
-      ? 'Die Situation, die „' + anfName(z) + '“ prüft, kommt in dieser Schaltung nie vor.'
-      : '„' + anfName(z) + '“ ist nicht erfüllt.';
+      ? 'Zählt erst, wenn die Situation eintritt, die „' + ohnePunkt(z) + '“ prüft; sie kommt in dieser Schaltung nie vor.'
+      : 'Zählt erst, wenn „' + ohnePunkt(z) + '“ erfüllt ist.';
     return { grund: grund, grund_id: z.id };
+  }
+
+  /**
+   * Die Größen eines Ausdrucks, wenn er nur Größen liest, die für den Plan fest stehen (`oeffner(X)`, `schliesser(X)`);
+   * sonst null. Für so einen Ausdruck gibt es keinen Ablauf, der ihn verletzt: Der Plan ist so, wie er ist.
+   */
+  function festeGroessen(baum, slots) {
+    const feste = [];
+    let andere = false;
+    const lies = (b) => {
+      if (b === undefined || b === null) return;
+      if (b.v !== undefined) {
+        const slot = slots[b.v.k];
+        if (slot.wie !== 'oeffner' && slot.wie !== 'schliesser') andere = true;
+        else if (feste.indexOf(slot) < 0) feste.push(slot);
+      }
+      [b.x, b.l, b.r].forEach(lies);
+    };
+    lies(baum);
+    return andere || feste.length === 0 ? null : feste;
+  }
+
+  /** Der Satz, wie der Plan das Betriebsmittel der festen Größe zeichnet. */
+  function kontaktSatz(anlage, slot) {
+    const index = bmIndexDerAufgabe(anlage, slot.kennzeichen);
+    const name = slot.kennzeichen;
+    if (anlage.betriebsmittel[index].abwesend) return name + ' fehlt im Plan.';
+    const ruhen = wirksameKontakte(anlage, index).map((b) => PlanBibliothek.eintrag(b.typ).ruhe);
+    const oeffner = ruhen.indexOf('oe') >= 0;
+    const schliesser = ruhen.indexOf('s') >= 0;
+    if (!oeffner && !schliesser) return name + ' hat im Plan keinen Kontakt, dessen Anschlüsse angeschlossen sind.';
+    if (oeffner && schliesser) return name + ' ist im Plan teils als Öffner, teils als Schließer gezeichnet.';
+    return name + ' ist im Plan als ' + (oeffner ? 'Öffner' : 'Schließer') + ' gezeichnet.';
   }
 
   function mitGegenbeispiel(r, anlage, m, spur) {
@@ -1292,9 +1500,9 @@
     if (schwingtSpur !== null) {
       const nachgespielt = mitGegenbeispiel(r, anlage, m, schwingtSpur);
       r.schwingend = nachgespielt.schwingend;
-      r.text = 'Keine Bewertung möglich: Die Schaltung schwingt. ' + (r.schwingend.length > 0
+      r.text = 'Die Schaltung schwingt, es gibt 0 Punkte: ' + (r.schwingend.length > 0
         ? r.schwingend.join(', ') + (r.schwingend.length === 1 ? ' schaltet' : ' schalten') + ' ständig hin und her.'
-        : 'Ein Ausgang schaltet ständig hin und her.');
+        : 'Ein Schütz oder Relais schaltet ständig hin und her.');
     }
     return r;
   }
@@ -1306,9 +1514,16 @@
     r.erfuellt = erfl[k] !== 0;
     r.erreicht = urteil.schwingt === null && angerechnet(k, erfl, daten.zeilen) ? zeile.punkte : 0;
     const spur = daten.stelle[k] === null ? null : ergebnis.pruefungen[daten.stelle[k].haupt].spur;
-    if (zeile.art === 'immer' && erfl[k] === 0 && spur !== null) mitGegenbeispiel(r, anlage, m, spur);
+    if (zeile.art === 'immer' && erfl[k] === 0 && spur !== null) {
+      const feste = festeGroessen(zeile.baum, daten.slots);
+      if (feste !== null) r.gegenbeispiel = feste.map((slot) => kontaktSatz(anlage, slot));
+      else mitGegenbeispiel(r, anlage, m, spur);
+    }
     const fehlt = fehlendeBetriebsmittel(zeile, anlage);
-    if (fehlt.length > 0) r.fehlt = fehlt;
+    if (fehlt.length > 0) {
+      r.fehlt = fehlt;
+      r.fehlt_arten = fehlt.map((name) => artOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)].art));
+    }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
       if (urteil.schwingt !== null) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
@@ -1356,7 +1571,12 @@
     return texte;
   }
 
-  function berichtUngueltig(daten, fehler, zustaende) {
+  /** Die Quellen, wie der Bericht sie nennt: Nummer (ab 1) ist die Stelle in der Liste. */
+  function quellenDesBerichts(liste) {
+    return liste.map((q) => ({ name: q.name, kennzeichen: q.kennzeichen, bauteil: q.bauteil, art: q.art, ort: q.ort, fremd: q.fremd }));
+  }
+
+  function berichtUngueltig(daten, fehler, zustaende, quellen) {
     return {
       gueltig: false,
       fehler: fehler,
@@ -1364,8 +1584,8 @@
       hoechstpunkte: daten.hoechstpunkte,
       schwingt: false,
       zustaende: zustaende,
-      ms: 0,
       hinweise: [],
+      quellen: quellen,
       ergebnisse: [],
     };
   }
@@ -1383,15 +1603,24 @@
       hoechstpunkte: daten.hoechstpunkte,
       schwingt: urteil.schwingt !== null,
       zustaende: ergebnis.zustaende,
-      ms: 0,
       hinweise: hinweiseVon(anlage, m),
+      quellen: quellenDesBerichts(m.quellenListe),
       ergebnisse: ergebnisse,
     };
   }
 
-  function berichtZuGrosse(daten, grenze, ergebnis) {
+  function berichtZuGrosse(daten, grenze, ergebnis, m) {
     const satz = 'Prüfkern: Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.';
-    return berichtUngueltig(daten, [satz], ergebnis.zustaende);
+    return berichtUngueltig(daten, [satz], ergebnis.zustaende, quellenDesBerichts(m.quellenListe));
+  }
+
+  /** Der Satz zu einem Plan, dessen Quellen die Obergrenze überschreiten: was zu viel ist und was zu tun ist. */
+  function meldungZuVieleQuellen(quellen) {
+    const fremde = quellen.filter((q) => q.fremd).map((q) => q.name);
+    const gezeigt = fremde.slice(0, 5).join(', ') + (fremde.length > 5 ? ' und ' + (fremde.length - 5) + ' weitere' : '');
+    return 'Die Prüfung müsste ' + quellen.length + ' Betätigungen, Schutzorgane und Zeitrelais durchspielen; mehr als ' +
+      MAX_QUELLEN + ' lassen sich nicht prüfen.' + (fremde.length > 0 ? ' Nicht in der Aufgabe: ' + gezeigt + '.' : '') +
+      ' Betätigungen und Zeitrelais, die die Aufgabe nicht verlangt, müssen entfernt werden.';
   }
 
   // ------------------------------------------------------------------
@@ -1421,7 +1650,7 @@
         if (bericht === null) {
           const ergebnis = s.ergebnis;
           bericht = ergebnis.status === 'grenze'
-            ? berichtZuGrosse(daten, grenze, ergebnis)
+            ? berichtZuGrosse(daten, grenze, ergebnis, m)
             : berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
         }
         return bericht;
@@ -1435,8 +1664,12 @@
     if (daten.fehler !== undefined) return { fehler: daten.fehler };
     const grenze = optionen && Number.isInteger(optionen.grenze) ? optionen.grenze : GRENZE;
     const anlage = PlanSim.uebersetze(aufgabe, schaltung);
-    if (anlage.fehler.length > 0) return fertigeSuche(berichtUngueltig(daten, anlage.fehler, 0));
-    return laufendeSuche(daten, grenze, anlage, maschine(daten, anlage), formenDerAufgabe(daten, schaltung));
+    if (anlage.fehler.length > 0) return fertigeSuche(berichtUngueltig(daten, anlage.fehler, 0, []));
+    const m = maschine(daten, anlage, schaltung);
+    if (m.quellenListe.length > MAX_QUELLEN) {
+      return fertigeSuche(berichtUngueltig(daten, [meldungZuVieleQuellen(m.quellenListe)], 0, quellenDesBerichts(m.quellenListe)));
+    }
+    return laufendeSuche(daten, grenze, anlage, m, formenDerAufgabe(daten, schaltung));
   }
 
   /** Die Ergebnisse der Regeln, die die Zeilen der Aufgabe nennen, für diesen Plan (ohne Fehler). */
@@ -1502,19 +1735,10 @@
   // Fingerabdruck und Auswertung für die STACK-Frage
   // ------------------------------------------------------------------
   /** Version der Prüfform; ändert sich, wenn sich ändert, was in den Fingerabdruck eingeht. */
-  const FINGERABDRUCK_VERSION = 1;
+  const FINGERABDRUCK_VERSION = 2;
   /** Die Multiplikatoren der beiden Prüfsummen; verschieden, damit die Prüfsummen voneinander unabhängig sind. */
   const MULTIPLIKATOR_1 = 1000003;
   const MULTIPLIKATOR_2 = 1299709;
-
-  /** Ein Wert als Text, unabhängig von der Reihenfolge der Felder; fehlende Werte sind null. */
-  function kanonisch(w) {
-    if (Array.isArray(w)) return '[' + w.map(kanonisch).join(',') + ']';
-    if (w !== null && typeof w === 'object') {
-      return '{' + Object.keys(w).filter((k) => w[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + kanonisch(w[k])).join(',') + '}';
-    }
-    return JSON.stringify(w === undefined ? null : w);
-  }
 
   /** Eingabefehler beim Fingerabdruck: ein Satz, wenn die Schaltung sich nicht als Plan lesen lässt, sonst null. */
   function fingerabdruckFehler(schaltung) {
@@ -1537,27 +1761,50 @@
 
   /** Die Zeilen der Prüfform einer Liste, nach Kennung (dann nach Inhalt) sortiert, damit die Listenreihenfolge nichts ändert. */
   function sortiert(liste, kennung, zeile) {
-    return liste.map((e) => ({ id: String(kennung(e)), text: kanonisch(zeile(e)) }))
+    return liste.map((e) => ({ id: String(kennung(e)), text: ElektroErkundung.kanonisch(zeile(e)) }))
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
       .map((e) => e.text);
   }
 
+  /**
+   * Was die Bewertung von einem Feld liest, dessen Inhalt sie nie braucht (freier Text, Lage einer Beschriftung): nur ob
+   * es gültig ist. Ein Feld, das fehlt, und eines mit dem richtigen Typ gelten gleich; null, eine Zahl und alles andere
+   * machen den Plan ungültig (siehe `lies` in plan-sim.js).
+   */
+  function feldGueltig(w, typ) {
+    if (w === undefined) return true;
+    if (typ === 'text') return typeof w === 'string';
+    if (typ === 'objekt') return istObjekt(w);
+    return istObjekt(w) && Object.keys(w).every((k) => typeof w[k] === 'string');
+  }
+
+  /**
+   * Was die Bewertung von einem Bauteil liest. Jedes Bauteil, auch ein Textbauteil, entscheidet mit seiner Kennung (die
+   * Leitungen verweisen darauf, und eine doppelte macht den Plan ungültig), Lage und Drehung und damit, dass `text`, `lage`, `bmk` und `anschluesse` gültig sind, über die Gültigkeit des Plans; auch
+   * eine `zeit` an einem Textbauteil macht ihn ungültig. Alles weitere liest sie nur bei einem Bauteil, das kein Text
+   * ist: Dort gehen `bmk`, `anschluesse` und `zeit` mit ihrem Wert ein, und ein fehlendes Feld unterscheidet sich von
+   * einem mit null.
+   */
   function bauteilZeile(b) {
+    const gemeinsam = [b.id, b.typ, b.x, b.y, b.dreh === undefined ? 0 : b.dreh, feldGueltig(b.text, 'text'), feldGueltig(b.lage, 'objekt')];
+    if (istTextbauteil(b)) {
+      return gemeinsam.concat([feldGueltig(b.bmk, 'text'), feldGueltig(b.anschluesse, 'anschluesse'), b.zeit === undefined]);
+    }
     const bmk = typeof b.bmk === 'string' ? b.bmk.trim() : b.bmk;
-    return [b.typ, b.x, b.y, b.dreh === undefined ? 0 : b.dreh, bmk === undefined ? '' : bmk,
-      b.anschluesse === undefined ? {} : b.anschluesse, b.zeit, b.laenge, b.leiter, b.inneres];
+    return gemeinsam.concat([bmk === undefined ? '' : bmk, b.anschluesse === undefined ? {} : b.anschluesse, b.zeit, b.laenge,
+      b.leiter, b.inneres]);
   }
 
   function fingerabdruck(schaltung) {
     const fehler = fingerabdruckFehler(schaltung);
     if (fehler !== null) return { fehler: fehler };
-    const bauteile = sortiert(schaltung.bauteile.filter((b) => !istTextbauteil(b)), (b) => b.id, bauteilZeile);
+    const bauteile = sortiert(schaltung.bauteile, (b) => b.id, bauteilZeile);
     const leitungen = sortiert(schaltung.leitungen, (l) => l.id, (l) => [l.id, l.punkte, l.von, l.nach]);
-    const strompfade = (schaltung.strompfade || []).map((s) => kanonisch([s.x, s.nr])).sort();
+    const strompfade = (schaltung.strompfade || []).map((s) => ElektroErkundung.kanonisch([s.x, s.nr])).sort();
     const form = 'b' + bauteile.join(';') + '|l' + leitungen.join(';') + '|s' + strompfade.join(';');
     return [
       FINGERABDRUCK_VERSION,
-      bauteile.length,
+      schaltung.bauteile.filter((b) => !istTextbauteil(b)).length,
       leitungen.length,
       ElektroAuswertung.textHash(form, MULTIPLIKATOR_1),
       ElektroAuswertung.textHash(form, MULTIPLIKATOR_2),
@@ -1586,18 +1833,29 @@
 
   /** Die Sätze der Rückmeldung als { anfang, teile, trenner, ende }, in der Reihenfolge ihrer Wichtigkeit; leere fehlen. */
   function rueckmeldungsSaetze(b) {
-    const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && r.punkte > 0);
+    // Eine Zeile ohne Punkte, von der eine andere abhängt, kostet mittelbar Punkte und steht deshalb mit.
+    const gebraucht = new Set(b.ergebnisse.map((r) => r.grund_id).filter((id) => id !== undefined));
+    const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && (r.punkte > 0 || gebraucht.has(r.id)));
     const mitVerstoss = (r) => r.art === 'form' && r.verstoesse.length > 0;
+    const verstoesseDer = (regel) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && (r.regel === 'absicherung') === regel)
+      .map((r) => r.verstoesse.map((v) => mitPunkt(v.text))));
     const fehlend = [];
-    verletzt.forEach((r) => (r.fehlt || []).forEach((name) => {
-      if (fehlend.indexOf(name) < 0) fehlend.push(name);
+    verletzt.forEach((r) => (r.fehlt || []).forEach((name, i) => {
+      const mitArt = r.fehlt_arten[i] + ' ' + name;
+      if (fehlend.indexOf(mitArt) < 0) fehlend.push(mitArt);
     }));
     // Ein Gegenbeispiel zu einer Anforderung, die ein fehlendes Betriebsmittel nennt, sagt nichts: Es fehlt ja das Bauteil.
     const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !(r.fehlt && r.fehlt.length > 0))[0];
     const saetze = [
       { anfang: 'Nicht erfüllt: ', teile: verletzt.filter((r) => !mitVerstoss(r)).map((r) => '„' + ohnePunkt(r) + '“'), trenner: ', ', ende: '.' },
-      { anfang: fehlend.length === 1 ? 'Im Plan fehlt ' : 'Im Plan fehlen ', teile: fehlend, trenner: ', ', ende: '.' },
-      { anfang: 'Formfehler: ', teile: [].concat(...verletzt.filter(mitVerstoss).map((r) => r.verstoesse.map((v) => mitPunkt(v.text)))), trenner: ' ', ende: '' },
+      {
+        anfang: fehlend.length === 1 ? 'Im Plan fehlt: ' : 'Im Plan fehlen: ',
+        teile: fehlend,
+        trenner: ', ',
+        ende: fehlend.length === 1 ? ' (so nennt es die Aufgabe).' : ' (so nennt die Aufgabe sie).',
+      },
+      { anfang: 'Absicherung: ', teile: verstoesseDer(true), trenner: ' ', ende: '' },
+      { anfang: 'Formfehler: ', teile: verstoesseDer(false), trenner: ' ', ende: '' },
     ];
     if (beispiel) saetze.push({ anfang: 'Gegenbeispiel zu „' + ohnePunkt(beispiel) + '“: ', teile: beispiel.gegenbeispiel, trenner: '; ', ende: '.' });
     return saetze.filter((x) => x.teile.length > 0);
@@ -1647,7 +1905,7 @@
   }
 
   return {
-    GRENZE, MAX_QUELLEN, KURZSCHLUSS, STABIL, FORMREGELN, pruefeAufgabe, quellen, aufgabeDaten, maschine, starteBewertung, bericht,
-    teilloesungen, formregeln, fingerabdruck, auswertungText, auswerter,
+    GRENZE, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
+    auswertungText, auswerter,
   };
 });

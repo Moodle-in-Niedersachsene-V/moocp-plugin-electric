@@ -378,7 +378,7 @@ void main() {
       expect(m, hasLength(1));
       expect(
         m.single,
-        startsWith('Die unveränderte Vorgabe bekommt 22 Punkte'),
+        startsWith('Die unveränderte Vorgabe bekommt 24 Punkte'),
       );
     });
 
@@ -393,7 +393,7 @@ void main() {
       expect(m, hasLength(1));
       expect(
         m.single,
-        startsWith('Musterlösung erreicht nur 19/22 (selbsthaltung'),
+        startsWith('Musterlösung erreicht nur 21/24 (selbsthaltung'),
       );
     });
   });
@@ -406,8 +406,8 @@ void main() {
 
     test('Gegenproben mit genau den festgelegten Punkten bestehen', () {
       final m = meldungen('selbsthaltung', (j) {
-        gegenprobe(j, 'ohne Selbsthaltung')['punkte'] = 19;
-        gegenprobe(j, 'Steuerstromkreis ohne Sicherung')['punkte'] = 20;
+        gegenprobe(j, 'ohne Selbsthaltung')['punkte'] = 21;
+        gegenprobe(j, 'Steuerstromkreis ohne Sicherung')['punkte'] = 22;
       });
       expect(m, isEmpty);
     });
@@ -421,7 +421,7 @@ void main() {
       expect(
         m.single,
         startsWith(
-          'Die Gegenprobe „ohne Selbsthaltung“ bekommt 19 Punkte, die Lehrkraft hat 18 Punkte festgelegt.',
+          'Die Gegenprobe „ohne Selbsthaltung“ bekommt 21 Punkte, die Lehrkraft hat 18 Punkte festgelegt.',
         ),
       );
     });
@@ -557,14 +557,14 @@ void main() {
     // Punkte der Musterlösung ohne das Hauptsymbol des Betriebsmittels, als
     // Tatsache festgehalten; die Beispielaufgaben sind die Messlatte.
     const erwartet = {
-      'selbsthaltung': {'Q1': 0, 'P1': 21, 'M1': 0},
-      'wendeschuetz': {'Q1': 0, 'Q2': 6, 'M1': 0},
-      'stern-dreieck': {'Q1': 0, 'Q2': 13, 'Q3': 13, 'M1': 0},
+      'selbsthaltung': {'Q1': 0, 'P1': 23, 'M1': 0},
+      'wendeschuetz': {'Q1': 0, 'Q2': 1, 'M1': 0},
+      'stern-dreieck': {'Q1': 0, 'Q2': 5, 'Q3': 5, 'M1': 0},
     };
     const hoechst = {
-      'selbsthaltung': 22,
-      'wendeschuetz': 27,
-      'stern-dreieck': 28,
+      'selbsthaltung': 24,
+      'wendeschuetz': 29,
+      'stern-dreieck': 29,
     };
 
     for (final MapEntry(key: beispiel, value: punkte) in erwartet.entries) {
@@ -602,7 +602,7 @@ void main() {
         t.angerechnet,
         containsAll(['einschalten', 'selbsthaltung', 'form_kennzeichen']),
       );
-      expect(t.punkte, 21);
+      expect(t.punkte, 23);
     });
 
     test(
@@ -640,7 +640,7 @@ void main() {
       final aufgabe = _aufgabe(_json('selbsthaltung'));
       final bericht = kern.bewerte(aufgabe, [aufgabe.musterloesung!]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('22 von 22 Punkten'));
+      expect(text, startsWith('24 von 24 Punkten'));
       expect(text, contains('✓ Mit S1 wird das Schütz Q1 eingeschaltet'));
       expect(text, isNot(contains('✗')));
     });
@@ -656,7 +656,7 @@ void main() {
         ),
       ]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('19 von 22 Punkten'));
+      expect(text, startsWith('21 von 24 Punkten'));
       expect(
         text,
         contains('✗ Q1 bleibt eingeschaltet, wenn S1 losgelassen wird. (0/3)'),
@@ -675,7 +675,7 @@ void main() {
         ),
       ]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('17 von 22 Punkten'));
+      expect(text, startsWith('19 von 24 Punkten'));
       expect(text, contains('        - '));
     });
 
@@ -687,10 +687,10 @@ void main() {
         ),
       ]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('0 von 22 Punkten'));
+      expect(text, startsWith('0 von 24 Punkten'));
       expect(
         text,
-        contains('✗ Keine Bewertung möglich: Die Schaltung schwingt.'),
+        contains('✗ Die Schaltung schwingt, es gibt 0 Punkte: Q1 schaltet'),
       );
       expect(text, contains('schwingt: Q1'));
       expect(text, isNot(contains('einschalten')));

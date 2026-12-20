@@ -54,7 +54,7 @@ void main() {
         final p = plan(b);
         final a = abdruck(p);
         expect(a, hasLength(5));
-        expect(a[0], 1);
+        expect(a[0], 2);
         final textbauteile = liste(
           p,
           'bauteile',
@@ -70,7 +70,7 @@ void main() {
 
     test('der leere Plan hat einen Fingerabdruck', () {
       final a = abdruck({'bauteile': [], 'leitungen': []});
-      expect(a.sublist(0, 3), [1, 0, 0]);
+      expect(a.sublist(0, 3), [2, 0, 0]);
     });
 
     test(
@@ -94,33 +94,53 @@ void main() {
       }
     });
 
-    test(
-      'gegen Versatz von Beschriftungen, freie Texte, fest und Textbauteile',
-      () {
-        final p = plan('selbsthaltung');
-        final a = abdruck(p);
-        final q = kopie(p);
-        for (final bt in liste(q, 'bauteile')) {
-          bt['lage'] = {
-            'bmk': [7, -3],
-            'text': [1, 1],
-          };
-          bt['text'] = 'anderer Text';
-          bt['fest'] = true;
-          bt['unbekannt'] = 'wird nicht gelesen';
-        }
-        for (final l in liste(q, 'leitungen')) {
-          l['fest'] = true;
-          l['lage'] = {'x': 1};
-        }
-        expect(abdruck(q), a);
-        (q['bauteile'] as List).addAll([
-          {'id': 'T1', 'typ': 'text', 'x': 500, 'y': 60, 'text': 'Rechtslauf'},
-          {'id': 'T2', 'typ': 'text', 'x': 10, 'y': 10, 'text': 'noch einer'},
-        ]);
-        expect(abdruck(q), a);
-      },
-    );
+    test('gegen Versatz von Beschriftungen, freie Texte und fest', () {
+      final p = plan('selbsthaltung');
+      final a = abdruck(p);
+      final q = kopie(p);
+      for (final bt in liste(q, 'bauteile')) {
+        bt['lage'] = {
+          'bmk': [7, -3],
+          'text': [1, 1],
+        };
+        bt['text'] = 'anderer Text';
+        bt['fest'] = true;
+        bt['unbekannt'] = 'wird nicht gelesen';
+      }
+      for (final l in liste(q, 'leitungen')) {
+        l['fest'] = true;
+        l['lage'] = {'x': 1};
+      }
+      expect(abdruck(q), a);
+    });
+
+    test('Textbauteile gehören mit Kennung und Lage dazu, ihr Text nicht', () {
+      final p = plan('selbsthaltung');
+      final a = abdruck(p);
+      final q = kopie(p);
+      (q['bauteile'] as List).add({
+        'id': 'T1',
+        'typ': 'text',
+        'x': 500,
+        'y': 60,
+        'text': 'Rechtslauf',
+      });
+      final mit = abdruck(q);
+      expect(mit, isNot(a));
+      // Die erste Zahl zählt die Bauteile ohne Text.
+      expect(mit.sublist(0, 3), a.sublist(0, 3));
+      final text = liste(q, 'bauteile').last;
+      text['text'] = 'ganz anderer Text';
+      text['lage'] = {
+        'text': [3, 3],
+      };
+      expect(abdruck(q), mit);
+      text['id'] = 'T2';
+      expect(abdruck(q), isNot(mit));
+      text['id'] = 'T1';
+      text['x'] = 510;
+      expect(abdruck(q), isNot(mit));
+    });
 
     test('gegen Leerraum um das Kennzeichen', () {
       final p = plan('selbsthaltung');
@@ -356,13 +376,16 @@ void main() {
         ),
       );
       expect(t, contains('Gegenbeispiel zu „Q1 bleibt eingeschaltet'));
-      expect(t, contains('S1 betätigen → Q1 zieht an'));
+      expect(t, contains('S1 drücken'));
       expect(t, isNot(contains('Formfehler')));
     });
 
     test('Formfehler nennen das Bauteil, ein fehlendes Betriebsmittel wird genannt', () {
       final t = text(beispielLoesung('selbsthaltung', 'beschriftung-falsch'));
-      expect(t, contains('Im Plan fehlt P1.'));
+      expect(
+        t,
+        contains('Im Plan fehlt: Leuchte P1 (so nennt es die Aufgabe).'),
+      );
       expect(
         t,
         contains(
@@ -375,10 +398,10 @@ void main() {
     });
 
     test(
-      'eine fehlende Sicherung steht als Formfehler, ohne Gegenbeispiel',
+      'eine fehlende Sicherung steht unter Absicherung, ohne Gegenbeispiel',
       () {
         final t = text(beispielLoesung('selbsthaltung', 'ohne-sicherung'));
-        expect(t, startsWith('Formfehler: Q1, Spule ist nicht abgesichert'));
+        expect(t, startsWith('Absicherung: Q1, Spule ist nicht abgesichert'));
         expect(t, isNot(contains('Gegenbeispiel')));
       },
     );
@@ -396,7 +419,7 @@ void main() {
     test('ein schwingender Plan nennt, was schwingt', () {
       expect(
         text(beispielLoesung('selbsthaltung', 'flattert')),
-        'Keine Bewertung möglich: Die Schaltung schwingt. Q1 schaltet ständig hin und her.',
+        'Die Schaltung schwingt, es gibt 0 Punkte: Q1 schaltet ständig hin und her.',
       );
     });
 
@@ -408,7 +431,7 @@ void main() {
       final leer = text(beispielLoesung('selbsthaltung', 'leer'));
       expect(leer.length, lessThanOrEqualTo(900));
       expect(leer, contains(' weitere)'));
-      expect(leer, contains('Im Plan fehlen '));
+      expect(leer, contains('Im Plan fehlen: '));
       for (final b in beispiele) {
         final a = beispielAufgabe(b);
         for (final n in [

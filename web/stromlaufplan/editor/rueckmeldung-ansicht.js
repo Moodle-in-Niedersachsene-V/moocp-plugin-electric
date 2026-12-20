@@ -89,8 +89,7 @@
     }
     if (an.schwingt) {
       return [h('div', { class: 'sp-fb-schwingt' },
-        h('strong', { class: 'sp-fb-schwingt-kopf', text: 'Die Schaltung schwingt' }),
-        h('span', { class: 'sp-fb-schwingt-text', text: an.schwingt.text }),
+        h('strong', { class: 'sp-fb-schwingt-kopf', text: an.schwingt.text }),
         an.schwingt.schritte.length ? ablaufKnoten('Ablauf, der zum Schwingen führt', an.schwingt.schritte) : null)];
     }
     const teile = [];

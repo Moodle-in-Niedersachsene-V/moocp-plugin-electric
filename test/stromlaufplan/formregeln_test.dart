@@ -625,7 +625,7 @@ void main() {
         kreis([spule], [('L1', 'Q.o'), ('Q.u', 'N')]),
       );
       expect(texte(r), [
-        'Q1, Spule ist nicht abgesichert: Von L1 führt ein Weg ohne Schutzorgan dorthin.',
+        'Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter.',
       ]);
       expect(ids(r, 0), ['Q']);
     });
@@ -701,7 +701,7 @@ void main() {
         ),
       );
       expect(r.verstoesse, hasLength(1));
-      expect(texte(r).single, contains('Von L2 führt'));
+      expect(texte(r).single, contains('Zwischen L2 und'));
     });
 
     test('ein Motor: ein ungesicherter Außenleiter genügt für den Verstoß', () {
@@ -729,7 +729,7 @@ void main() {
       final schlecht = [...gut.take(5), ('L3', 'M.w1')];
       final r = regel('absicherung', kreis([motor, sicherung], schlecht));
       expect(r.verstoesse, hasLength(1));
-      expect(texte(r).single, contains('Von L3 führt'));
+      expect(texte(r).single, contains('Zwischen L3 und'));
     });
 
     test('mehrere Verbraucher: je einer ein Verstoß', () {
@@ -921,7 +921,7 @@ void main() {
       final z = zeile(bericht, 'form_kennzeichen');
       expect(z['verstoesse'], hasLength(7));
       expect(z['erreicht'], 0);
-      expect(bericht['punkte'], 22 - 3);
+      expect(bericht['punkte'], 24 - 3);
     });
 
     test('mit einem Punkt ist die Zeile alles oder nichts', () {

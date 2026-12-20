@@ -188,7 +188,7 @@ void main() {
       final r = kern.bericht(beispielAufgabe('selbsthaltung'), plan);
       expect(r['gueltig'], isFalse);
       expect(r['punkte'], 0);
-      expect(r['hoechstpunkte'], 22);
+      expect(r['hoechstpunkte'], 24);
       expect(r['fehler'], isNotEmpty);
       expect(r['ergebnisse'], isEmpty);
     });

@@ -18,57 +18,102 @@ _Fall _f(Set<String>? verletzt, int punkte) =>
 
 final _faelle = <String, Map<String, _Fall>>{
   'selbsthaltung': {
-    'muster': _f({}, 22),
+    'muster': _f({}, 24),
     // Ohne F1 sind Q1 und P1 nicht abgesichert: zwei Verstöße, die 2 Punkte
     // der Absicherung kosten.
-    'ohne-sicherung': _f({}, 20),
+    'ohne-sicherung': _f({}, 22),
     // Ein Fehler in der Leuchte kostet nur ihre Anforderung (P1 fehlt) und je
     // zwei Verstöße gegen Kennzeichen und Anschlüsse.
-    'beschriftung-falsch': _f({'meldung'}, 17),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 19),
+    'beschriftung-falsch': _f({'meldung'}, 19),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 21),
     // Der Motor am Netz erfüllt „Q1 -> M1“ trivial, nicht aber „M1 -> Q1“; dazu
     // fehlt ihm die Absicherung (ein Verstoß).
-    'motor-am-netz': _f({'motor_nur_mit_schuetz'}, 20),
+    'motor-am-netz': _f({'motor_nur_mit_schuetz'}, 21),
+    // Ein Pol der Hauptkontakte von Q1 ist überbrückt: Der Motor ist bei
+    // abgefallenem Q1 nicht spannungsfrei, läuft aber nicht.
+    'pol-ueberbrueckt': _f({'motor_nur_mit_schuetz'}, 22),
+    // Ein Zusatztaster legt L1 an L2: Ein Kurzschluss, der mit S9 allein
+    // entsteht und die Funktion stört.
+    'kurzschluss-taster': _f({
+      'einschalten',
+      'selbsthaltung',
+      'kein_kurzschluss',
+    }, 10),
     // Ein dauernd erregtes Schütz erfüllt die einseitigen Anforderungen trivial;
     // „einschalten“ und „selbsthaltung“ zählen nicht ohne „ausschalten“, dazu
     // kommt „nur_auf_befehl“ und die Absicherung von Q1 und P1.
-    'schuetz-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 10),
+    'schuetz-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 5),
     'aus-als-schliesser': _f({
       'einschalten',
       'selbsthaltung',
       'ausschalten',
       'aus_oeffner',
-    }, 13),
+    }, 6),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
   'wendeschuetz': {
-    'muster': _f({}, 27),
-    'ohne-sicherung': _f({}, 25),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 25),
-    'ohne-verriegelung': _f({'richtung', 'kein_kurzschluss'}, 23),
-    'beschriftung-falsch': _f({'richtung', 'kein_kurzschluss'}, 19),
-    'motor-am-netz': _f({'richtung', 'kein_kurzschluss'}, 22),
-    'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 7),
+    'muster': _f({}, 29),
+    'ohne-sicherung': _f({}, 27),
+    'pol-ueberbrueckt': _f({'motor_nur_mit_schuetz'}, 27),
+    'kurzschluss-taster': _f({
+      'einschalten',
+      'einschalten_links',
+      'selbsthaltung',
+      'verriegelt',
+      'kein_kurzschluss',
+    }, 8),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 27),
+    'ohne-verriegelung': _f({'richtung', 'verriegelt', 'kein_kurzschluss'}, 22),
+    'beschriftung-falsch': _f({
+      'richtung',
+      'verriegelt',
+      'kein_kurzschluss',
+    }, 18),
+    'motor-am-netz': _f({
+      'richtung',
+      'verriegelt',
+      'kein_kurzschluss',
+      'motor_nur_mit_schuetz',
+    }, 19),
+    'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 3),
     // „laeuft“ (Rechtslauf erreichbar) ist verletzt, also zählt nichts.
     'schuetz-q2-dauernd-erregt': _f(null, 0),
     // Ohne den Linkslauf sind Richtung, Verriegelung und Kurzschlussfreiheit
     // nur leer erfüllt; sie setzen „einschalten_links“ voraus.
-    'ohne-linkslauf': _f({'einschalten_links'}, 18),
+    'ohne-linkslauf': _f({'einschalten_links'}, 20),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
   'stern-dreieck': {
-    'muster': _f({}, 28),
+    'muster': _f({}, 29),
     // Ohne F1 sind drei Spulen und K1 nicht abgesichert: vier Verstöße, die die
     // 2 Punkte der Absicherung kosten.
-    'ohne-sicherung': _f({}, 26),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 26),
-    'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 14),
+    'ohne-sicherung': _f({}, 27),
+    'pol-ueberbrueckt': _f({'motor_nur_mit_netzschuetz'}, 27),
+    // Der Zusatztaster stört schon den Anlauf; was danach kommt, zählt nicht.
+    'kurzschluss-taster': _f({
+      'anlauf',
+      'selbsthaltung',
+      'verriegelt',
+      'kein_kurzschluss',
+    }, 7),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 27),
+    'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 3),
     // selbsthaltung und umschalten setzen anlauf voraus: erfüllt, aber ohne
     // Punkte.
-    'ohne-verriegelung': _f({'anlauf', 'umschalten', 'kein_kurzschluss'}, 18),
-    'beschriftung-falsch': _f({'anlauf', 'umschalten', 'kein_kurzschluss'}, 14),
+    'ohne-verriegelung': _f({
+      'anlauf',
+      'umschalten',
+      'verriegelt',
+      'kein_kurzschluss',
+    }, 7),
+    'beschriftung-falsch': _f({
+      'anlauf',
+      'umschalten',
+      'verriegelt',
+      'kein_kurzschluss',
+    }, 7),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
@@ -126,7 +171,7 @@ void main() {
         final stabil = zeile(bericht, 'stabil');
         expect(stabil['erfuellt'], isFalse);
         expect(stabil['schwingend'], isNotEmpty);
-        final nach = spieleNach(kern, aufgabe, plan, stabil);
+        final nach = spieleNach(kern, aufgabe, plan, bericht, stabil);
         expect(nach.schwingt, isTrue);
         expect(nach.lauf.schwingend, stabil['schwingend']);
         // Was nicht prüfbar ist, zählt nicht, und der Bericht sagt es.
@@ -168,9 +213,10 @@ void main() {
           .cast<String>();
       expect(text, [
         'Einschalten → alles aus',
-        'S1 betätigen → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)',
-        'Die Zeit von K1 läuft ab → Kurzschluss: Q2 fällt ab, Q3 zieht an, '
-            'K1 zieht an, M1 steht',
+        'S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts '
+            '(Stern)',
+        'Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: Q2 '
+            'fällt ab, Q3 zieht an, K1 zieht an, M1 steht, F3 löst aus',
       ]);
       expect(zeile(bericht, 'umschalten')['ablauf'], [
         [2, 1],
@@ -244,7 +290,7 @@ void main() {
       expect(verletzt(bericht), {'meldung'});
       // meldung (1 Punkt) und die Absicherung: Q1 und P1 hängen jetzt ohne
       // Schutzorgan an L1, zwei Verstöße bei 2 Punkten.
-      expect(bericht['punkte'], 22 - 1 - 2);
+      expect(bericht['punkte'], 24 - 1 - 2);
     });
 
     test('ein dauernd erregtes Schütz bekommt höchstens die Hälfte', () {
@@ -294,10 +340,7 @@ void main() {
       final plan = beispielLoesung('selbsthaltung', 'schuetz-dauernd-erregt');
       // Es verliert nur „ausschalten“ (3) und die Absicherung (2).
       expect(kern.bericht(aufgabe, plan)['punkte'], gesamtpunkte(aufgabe) - 5);
-      expect(
-        kern.bericht(beispielAufgabe('selbsthaltung'), plan)['punkte'],
-        10,
-      );
+      expect(kern.bericht(beispielAufgabe('selbsthaltung'), plan)['punkte'], 5);
     });
 
     test(
@@ -329,7 +372,12 @@ void main() {
           beispielAufgabe('wendeschuetz'),
           beispielLoesung('wendeschuetz', 'motor-am-netz'),
         );
-        expect(verletzt(bericht), {'richtung', 'kein_kurzschluss'});
+        expect(verletzt(bericht), {
+          'richtung',
+          'verriegelt',
+          'kein_kurzschluss',
+          'motor_nur_mit_schuetz',
+        });
       },
     );
 

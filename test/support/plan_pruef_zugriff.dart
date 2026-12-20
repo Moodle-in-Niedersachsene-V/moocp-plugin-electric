@@ -18,7 +18,7 @@ var Orakel = {
     var namen = new Map();
     schluessel.forEach(function (n, k) { if (n.indexOf('(') < 0) namen.set(n, { art: 'a', k: k }); });
     var funktionen = {};
-    ['oeffner', 'schliesser', 'rechts', 'links', 'stern', 'dreieck'].forEach(function (f) {
+    ['oeffner', 'schliesser', 'rechts', 'links', 'stern', 'dreieck', 'spannung'].forEach(function (f) {
       funktionen[f] = function (x) {
         var i = schluessel.indexOf(f + '(' + x + ')');
         return i < 0 ? null : { art: 'a', k: i };
@@ -109,6 +109,7 @@ Map<String, int> beobachtung(
         o['links($name)'] = b(laeuft && m['richtung'] == 'links');
         o['stern($name)'] = b(laeuft && m['schaltung'] == 'stern');
         o['dreieck($name)'] = b(laeuft && m['schaltung'] == 'dreieck');
+        o['spannung($name)'] = b(lauf.spannung(name));
     }
   }
   return o;
@@ -137,15 +138,24 @@ class Nachspiel {
 
 /// Spielt `start` und `ablauf` einer Zeile des Berichts mit dem Simulationskern
 /// nach, Schritt für Schritt über seine öffentlichen Funktionen: Die Nummern
-/// der Quellen werden mit [PlanKernZugriff.quellen] in Betätigungen übersetzt.
+/// der Quellen werden mit der Liste `quellen` des Berichts in Betätigungen
+/// übersetzt (die der Aufgabe zuerst, danach die fremden des Plans; ein
+/// Betriebsmittel ohne Kennzeichen heißt wie seine Kennung).
 Nachspiel spieleNach(
   PlanKernZugriff kern,
   Map<String, Object?> aufgabe,
   Map<String, Object?> plan,
+  Map<String, Object?> bericht,
   Map<String, Object?> zeile,
 ) {
-  final quellen = kern.quellen(aufgabe);
-  String name(Object? nr) => quellen[(nr as int) - 1]['kennzeichen'] as String;
+  final quellen = [
+    for (final q in bericht['quellen'] as List)
+      {
+        ...(q as Map).cast<String, Object?>(),
+        'schluessel': q['kennzeichen'] == '' ? q['bauteil'] : q['kennzeichen'],
+      },
+  ];
+  String name(Object? nr) => quellen[(nr as int) - 1]['schluessel'] as String;
   final start = {for (final nr in zeile['start'] as List) name(nr)};
   final lauf = kern.einschalten(
     kern.uebersetze(aufgabe, plan),
@@ -157,7 +167,7 @@ Nachspiel spieleNach(
   for (final paar in (zeile['ablauf'] as List).cast<List>()) {
     if (schwingt) break;
     final q = quellen[(paar[0] as int) - 1];
-    final n = q['kennzeichen'] as String;
+    final n = q['schluessel'] as String;
     final antwort = switch (q['ort']) {
       'ausg' => lauf.kippe(n, schutz: true),
       'zeit' => lauf.zeit(n),
@@ -190,7 +200,13 @@ void pruefeGegenbeispiel(
             (a) => a['id'] == id,
           )['ausdruck']
           as String;
-  final nachgespielt = spieleNach(kern, aufgabe, plan, z);
+  if (!z.containsKey('ablauf')) {
+    // Ein Ausdruck, der für den Plan fest steht, hat keinen Ablauf, nur einen Satz.
+    expect(z['gegenbeispiel'], hasLength(1), reason: id);
+    expect(z.containsKey('start'), isFalse, reason: id);
+    return;
+  }
+  final nachgespielt = spieleNach(kern, aufgabe, plan, bericht, z);
   expect(nachgespielt.schwingt, isFalse, reason: '$id: schwingt im Ablauf');
   final beob = nachgespielt.schritte;
   final nullen = {for (final k in beob.first.keys) k: 0};

@@ -57,7 +57,7 @@ function scheiben(a, p, abbrechenNach) {
     test('die Musterlösung erfüllt alles, in Gruppen nach Kategorie', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'muster');
       expect(an['gueltig'], isTrue);
-      expect(an['summe'], 'Punkte: 22 von 22');
+      expect(an['summe'], 'Punkte: 24 von 24');
       expect(nichtOk(an), isEmpty);
       expect(an['hinweise'], isEmpty);
       expect(
@@ -71,7 +71,7 @@ function scheiben(a, p, abbrechenNach) {
 
     test('ein Verhaltensfehler zeigt das Gegenbeispiel als Schritte', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'ohne-selbsthaltung');
-      expect(an['summe'], 'Punkte: 19 von 22');
+      expect(an['summe'], 'Punkte: 21 von 24');
       final falsch = nichtOk(an).single;
       expect(falsch['id'], 'selbsthaltung');
       expect(falsch['art'], 'falsch');
@@ -91,10 +91,16 @@ function scheiben(a, p, abbrechenNach) {
     test('eine nicht angerechnete Zeile nennt die Zeile, an der es liegt', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'schuetz-dauernd-erregt');
       final offen = zeilen(an).where((z) => z['art'] == 'offen').toList();
-      expect(offen.map((z) => z['id']), ['einschalten', 'selbsthaltung']);
+      expect(offen.map((z) => z['id']), [
+        'einschalten',
+        'selbsthaltung',
+        'kein_kurzschluss',
+        'form_kennzeichen',
+        'form_anschluesse',
+      ]);
       final grund = zeilen(an).singleWhere((z) => z['id'] == 'ausschalten');
       for (final z in offen) {
-        expect(z['grund'], startsWith('nicht angerechnet: '));
+        expect(z['grund'], startsWith('Zählt erst, wenn '));
         expect(z['grundK'], grund['k']);
       }
     });
@@ -126,15 +132,19 @@ function scheiben(a, p, abbrechenNach) {
     test('ein fehlendes Betriebsmittel steht an der Zeile, nicht doppelt bei den Hinweisen', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'beschriftung-falsch');
       final meldung = zeilen(an).singleWhere((z) => z['id'] == 'meldung');
-      expect(meldung['fehlt'], 'Im Plan fehlt P1.');
+      expect(
+        meldung['fehlt'],
+        'Im Plan fehlt: Leuchte P1 (so nennt es die Aufgabe).',
+      );
       expect(meldung['schritte'], isEmpty);
       expect(an['hinweise'], isEmpty);
       final leer = ansicht(aufgabe, 'selbsthaltung', 'leer');
       final einschalten = zeilen(leer)
           .singleWhere((z) => z['id'] == 'einschalten');
-      expect(einschalten['fehlt'], startsWith('Im Plan fehlen '));
+      expect(einschalten['fehlt'], startsWith('Im Plan fehlen: '));
       expect(einschalten['fehlt'], contains(' und '));
-      expect(leer['summe'], 'Punkte: 0 von 22');
+      expect(einschalten['fehlt'], endsWith('(so nennt die Aufgabe sie).'));
+      expect(leer['summe'], 'Punkte: 0 von 24');
     });
 
     test('der leere Plan: Formzeilen, die nichts beurteilen, sagen es', () {

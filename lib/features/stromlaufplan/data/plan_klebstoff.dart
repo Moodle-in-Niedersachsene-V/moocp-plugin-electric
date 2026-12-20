@@ -36,23 +36,8 @@ var ElektroPlanKern = (function () {
   function aufgabeFehler(aufgabe) {
     return PlanPruef.pruefeAufgabe(aufgabe);
   }
-  // Der Kern legt den Namensraum einer Aufgabe nicht offen; der Ausdruck wird deshalb als einzige Anforderung einer
-  // Aufgabe gelesen, die sonst dieselbe ist, und der Baum in der Leserichtung der Betriebsmittel durchsucht.
   function steigende(aufgabe, ausdruck) {
-    const daten = PlanPruef.aufgabeDaten(Object.assign({}, aufgabe, {
-      anforderungen: [{ id: 'ausdruck', art: 'erreichbar', ausdruck }],
-    }));
-    if (daten.fehler !== undefined) return [];
-    const gefunden = [];
-    (function lauf(n) {
-      if (!n) return;
-      if (n.op === 'steigt') {
-        const kennzeichen = daten.slots[n.v.k].kennzeichen;
-        if (gefunden.indexOf(kennzeichen) < 0) gefunden.push(kennzeichen);
-      }
-      for (const t of [n.l, n.r, n.x]) lauf(t);
-    })(daten.zeilen[0].baum);
-    return gefunden;
+    return PlanPruef.steigende(aufgabe, ausdruck);
   }
   function formverstoesse(aufgabe, schaltung) {
     return PlanPruef.formregeln(aufgabe, schaltung);

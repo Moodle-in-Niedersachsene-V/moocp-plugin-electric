@@ -1,9 +1,8 @@
 import '../../../core/json/json_lesen.dart';
 
-/// Ein Schritt eines Gegenbeispiels: Die Quelle [quelle] (ab 1, in der
-/// Reihenfolge der Betätigungen und Schutzorgane der Aufgabe) wechselt auf
-/// [wert] (1 betätigt, ausgelöst oder abgelaufen, 0 losgelassen oder
-/// zurückgesetzt).
+/// Ein Schritt eines Gegenbeispiels: Die Quelle [quelle] (ab 1, die Stelle in
+/// [PlanBericht.quellen]) wechselt auf [wert] (1 betätigt, ausgelöst oder
+/// abgelaufen, 0 losgelassen oder zurückgesetzt).
 class PlanSchritt {
   final int quelle;
   final int wert;
@@ -21,6 +20,45 @@ class PlanVerstoss {
 
   factory PlanVerstoss.ausJson(JsonObjekt j) =>
       PlanVerstoss(bauteile: j.texte('bauteile'), text: j.text('text'));
+}
+
+/// Eine Quelle der Suche, wie der Bericht sie nennt: eine Betätigung, ein
+/// Schutzorgan oder ein Zeitrelais, das die Aufgabe nennt, oder eine Betätigung
+/// oder ein Zeitrelais im Plan, das sie nicht nennt ([fremd]).
+class PlanQuelle {
+  /// Wie Gegenbeispiele sie nennen: das Kennzeichen, ohne Kennzeichen Art und
+  /// Strompfad.
+  final String name;
+
+  /// Das Kennzeichen, leer bei einem Betriebsmittel ohne.
+  final String kennzeichen;
+
+  /// Die Kennung des Hauptsymbols im Plan, `null` bei einem Betriebsmittel der
+  /// Aufgabe, das der Plan nicht hat.
+  final String? bauteil;
+  final String art;
+
+  /// `bet` (Betätigung), `ausg` (Schutzorgan) oder `zeit` (Zeitrelais).
+  final String ort;
+  final bool fremd;
+
+  const PlanQuelle({
+    required this.name,
+    required this.kennzeichen,
+    required this.bauteil,
+    required this.art,
+    required this.ort,
+    required this.fremd,
+  });
+
+  factory PlanQuelle.ausJson(JsonObjekt j) => PlanQuelle(
+    name: j.text('name'),
+    kennzeichen: j.text('kennzeichen'),
+    bauteil: j.textOderNull('bauteil'),
+    art: j.text('art'),
+    ort: j.text('ort'),
+    fremd: j.wahrheitswertOderNull('fremd') ?? false,
+  );
 }
 
 /// Ergebnis einer Zeile des Berichts. Die erste Zeile eines Berichts ist die
@@ -123,13 +161,16 @@ class PlanBericht {
   final bool schwingt;
   final int zustaende;
 
-  /// Rechenzeit in Millisekunden; der Kern liest keine Uhr, sie ist immer 0.
-  final int ms;
-
   /// Was an der Aufgabe oder am Plan auffällt, ohne die Punkte zu ändern: ein
   /// Betriebsmittel der Aufgabe, das der Plan nicht hat, und Diagnosen zu
   /// Verbrauchern, die nie erregt werden.
   final List<String> hinweise;
+
+  /// Die Quellen der Suche für diesen Plan; die Nummern in `start` und
+  /// `ablauf` der Zeilen zählen ab 1 in dieser Liste. Zuerst kommen die der
+  /// Aufgabe in deren Reihenfolge, danach die fremden des Plans. Leer, wenn der
+  /// Plan Fehler hat.
+  final List<PlanQuelle> quellen;
   final List<PlanErgebnis> ergebnisse;
 
   const PlanBericht({
@@ -139,8 +180,8 @@ class PlanBericht {
     required this.hoechstpunkte,
     required this.schwingt,
     required this.zustaende,
-    required this.ms,
     required this.hinweise,
+    required this.quellen,
     required this.ergebnisse,
   });
 
@@ -151,8 +192,8 @@ class PlanBericht {
     hoechstpunkte: j.ganzzahl('hoechstpunkte'),
     schwingt: j.wahrheitswertOderNull('schwingt') ?? false,
     zustaende: j.ganzzahl('zustaende'),
-    ms: j.ganzzahl('ms'),
     hinweise: j.texte('hinweise'),
+    quellen: j.objekte('quellen', PlanQuelle.ausJson),
     ergebnisse: j.objekte('ergebnisse', PlanErgebnis.ausJson),
   );
 }

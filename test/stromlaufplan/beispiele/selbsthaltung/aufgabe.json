@@ -68,11 +68,11 @@
     {
       "id": "motor_nur_mit_schuetz",
       "art": "immer",
-      "ausdruck": "rechts(M1) -> Q1",
-      "punkte": 1,
+      "ausdruck": "spannung(M1) -> Q1",
+      "punkte": 2,
       "kategorie": "sicherheit",
       "setzt_voraus": ["laeuft"],
-      "text": "Der Motor läuft nur bei angezogenem Q1."
+      "text": "Der Motor hat nur bei angezogenem Q1 Spannung."
     },
     {
       "id": "nur_auf_befehl",
@@ -84,11 +84,20 @@
       "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen."
     },
     {
+      "id": "kein_kurzschluss",
+      "art": "immer",
+      "ausdruck": "nicht kurzschluss",
+      "punkte": 1,
+      "kategorie": "sicherheit",
+      "setzt_voraus": ["einschalten"],
+      "text": "Es entsteht kein Kurzschluss."
+    },
+    {
       "id": "form_absicherung",
       "art": "form",
       "regel": "absicherung",
       "punkte": 2,
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["einschalten"],
       "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert."
     },
     {
@@ -96,10 +105,10 @@
       "art": "form",
       "regel": "kennzeichen",
       "punkte": 3,
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["einschalten"],
       "text": "Die Betriebsmittelkennzeichen entsprechen der Norm."
     },
-    { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["laeuft"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." }
+    { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["einschalten"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." }
   ],
   "beschriftung": { "kennzeichen": "auswahlliste", "anschluesse": "auswahlliste", "strompfade": "automatisch" },
   "vorgabe_gesperrt": false,

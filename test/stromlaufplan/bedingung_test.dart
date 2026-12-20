@@ -81,7 +81,7 @@ void main() {
       expect(folge['grund_id'], 'nie');
       expect(
         folge['grund'],
-        'Die Situation, die „nie“ prüft, kommt in dieser Schaltung nie vor.',
+        'Zählt erst, wenn die Situation eintritt, die „nie“ prüft; sie kommt in dieser Schaltung nie vor.',
       );
       // Eine Bedingung, die eintritt, zählt.
       expect(zeile(bericht, 'gut')['erreicht'], 4);
@@ -97,7 +97,7 @@ void main() {
       final folge = zeile(kern.bericht(aufgabe, tasterLeuchte), 'folge');
       expect(
         folge['grund'],
-        'Die Situation, die „Nie“ prüft, kommt in dieser Schaltung nie vor.',
+        'Zählt erst, wenn die Situation eintritt, die „Nie“ prüft; sie kommt in dieser Schaltung nie vor.',
       );
     });
 

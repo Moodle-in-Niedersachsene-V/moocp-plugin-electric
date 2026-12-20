@@ -60,11 +60,11 @@
     {
       "id": "verriegelt",
       "art": "immer",
-      "ausdruck": "nicht (Q1 und Q2)",
+      "ausdruck": "nicht (Q1 und Q2) und nicht kurzschluss",
       "punkte": 3,
       "kategorie": "sicherheit",
       "setzt_voraus": ["laeuft", "einschalten_links"],
-      "text": "Q1 und Q2 sind nie gleichzeitig angezogen."
+      "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist."
     },
     {
       "id": "kein_kurzschluss",
@@ -94,11 +94,20 @@
       "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen."
     },
     {
+      "id": "motor_nur_mit_schuetz",
+      "art": "immer",
+      "ausdruck": "spannung(M1) -> Q1 oder Q2",
+      "punkte": 2,
+      "kategorie": "sicherheit",
+      "setzt_voraus": ["laeuft"],
+      "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung."
+    },
+    {
       "id": "form_absicherung",
       "art": "form",
       "regel": "absicherung",
       "punkte": 2,
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["einschalten"],
       "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert."
     },
     {
@@ -106,10 +115,10 @@
       "art": "form",
       "regel": "kennzeichen",
       "punkte": 3,
-      "setzt_voraus": ["laeuft"],
+      "setzt_voraus": ["einschalten"],
       "text": "Die Betriebsmittelkennzeichen entsprechen der Norm."
     },
-    { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["laeuft"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." }
+    { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["einschalten"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." }
   ],
   "beschriftung": { "kennzeichen": "freitext", "anschluesse": "auswahlliste", "strompfade": "automatisch" },
   "vorgabe_gesperrt": false,

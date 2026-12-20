@@ -35,17 +35,26 @@ const _gemeinsameLoesungen = {
 const _beispiele = {
   'selbsthaltung': {
     'aus-als-schliesser',
+    'kurzschluss-taster',
     'motor-am-netz',
+    'pol-ueberbrueckt',
     'schuetz-dauernd-erregt',
   },
   'wendeschuetz': {
     'ohne-verriegelung',
     'ohne-linkslauf',
+    'kurzschluss-taster',
     'motor-am-netz',
+    'pol-ueberbrueckt',
     'schuetz-q1-dauernd-erregt',
     'schuetz-q2-dauernd-erregt',
   },
-  'stern-dreieck': {'ohne-verriegelung', 'schuetz-q1-dauernd-erregt'},
+  'stern-dreieck': {
+    'ohne-verriegelung',
+    'kurzschluss-taster',
+    'pol-ueberbrueckt',
+    'schuetz-q1-dauernd-erregt',
+  },
 };
 
 const _formregeln = {
@@ -211,7 +220,7 @@ void main() {
         expect(erreichbar, 1);
         expect(
           zeilen.where((z) => z['art'] != 'form').length,
-          inInclusiveRange(5, 10),
+          inInclusiveRange(5, 11),
         );
       });
 
@@ -229,6 +238,19 @@ void main() {
           equals(beispielLoesung(beispiel, 'muster')),
         );
       });
+
+      test(
+        'die Leitungen der Musterlösung sind gezeichnet, nicht nur verbunden',
+        () {
+          // Eine Leitung mit von/nach würde erst beim Laden im Editor verlegt.
+          final muster = (aufgabe['musterloesung'] as Map)
+              .cast<String, Object?>();
+          for (final l in _liste(muster['leitungen'])) {
+            expect(l['punkte'], isNotNull, reason: '${l['id']}');
+            expect(l, isNot(contains('von')), reason: '${l['id']}');
+          }
+        },
+      );
 
       test('die Lösungsdateien sind vollständig und unterscheiden sich', () {
         final erwartet = {..._gemeinsameLoesungen, ...zusaetzliche};

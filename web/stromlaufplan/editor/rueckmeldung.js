@@ -22,10 +22,10 @@
  *   k, id, art, text, form                  k ist der Index in bericht.ergebnisse; art 'ok' | 'falsch' | 'offen' (erfüllt, aber
  *                                           nicht angerechnet); form: Zeile einer Formregel
  *   punkte                                  „2/3“ oder null ohne Punkte
- *   grund, grundK                           bei 'offen' der Satz „nicht angerechnet: …“ und der Index der Zeile, die er nennt
+ *   grund, grundK                           bei 'offen' der Satz des Kerns („Zählt erst, wenn …“) und der Index der Zeile, die er nennt
  *                                           (null, wenn es sie nicht gibt oder sie ausgeblendet ist); bei einer Formzeile, die
  *                                           nichts beurteilt hat, der Satz des Kerns als grund
- *   fehlt                                   Satz „Im Plan fehlt Q1.“ oder null
+ *   fehlt                                   Satz „Im Plan fehlt: Schütz Q1 (so nennt es die Aufgabe).“ oder null
  *   schritte                                das Gegenbeispiel als Schritte „S1 betätigen → Q1 zieht an“ (leer ohne)
  *   verstoesse                              [{ text, bauteile: [Kennungen] }] der Formzeile
  * }
@@ -48,7 +48,7 @@
   };
   const REIHENFOLGE = Object.keys(KATEGORIEN);
   const UNGUELTIG_TEXT = 'Die Lösung kann nicht geprüft werden:';
-  const NICHTS_ZU_BEURTEILEN = 'Im Plan gibt es noch nichts, was diese Regel beurteilt.';
+  const NICHTS_ZU_BEURTEILEN = 'Im Plan gibt es nichts, was diese Regel beurteilen könnte.';
   /** Wie die Regeln in der Anzeige der Lehrkraft heißen; die Reihenfolge ist die der Anzeige. */
   const REGELTEXT = {
     absicherung: 'Absicherung der Stromkreise',
@@ -69,9 +69,14 @@
     return r.art === 'form' && typeof r.regel === 'string' ? r.regel : 'funktion';
   }
 
-  function fehltSatz(namen) {
-    if (!Array.isArray(namen) || namen.length === 0) return null;
-    return (namen.length === 1 ? 'Im Plan fehlt ' : 'Im Plan fehlen ') + Anzeige.namenListe(namen) + '.';
+  function fehltSatz(r) {
+    const namen = Array.isArray(r.fehlt) ? r.fehlt : [];
+    if (namen.length === 0) return null;
+    const arten = Array.isArray(r.fehlt_arten) ? r.fehlt_arten : [];
+    const mitArt = namen.map((name, i) => (arten[i] ? arten[i] + ' ' : '') + name);
+    return namen.length === 1
+      ? 'Im Plan fehlt: ' + mitArt[0] + ' (so nennt es die Aufgabe).'
+      : 'Im Plan fehlen: ' + Anzeige.namenListe(mitArt) + ' (so nennt die Aufgabe sie).';
   }
 
   const verstoesseVon = (liste) => (Array.isArray(liste) ? liste : []).map((v) => ({ text: v.text, bauteile: v.bauteile.slice() }));
@@ -86,13 +91,13 @@
       punkte: r.punkte > 0 ? r.erreicht + '/' + r.punkte : null,
       grund: null,
       grundK: null,
-      fehlt: fehltSatz(r.fehlt),
+      fehlt: fehltSatz(r),
       // Zu einer Anforderung, die ein fehlendes Betriebsmittel nennt, sagt ein Gegenbeispiel nichts: Es fehlt ja das Bauteil.
-      schritte: Array.isArray(r.gegenbeispiel) && !fehltSatz(r.fehlt) ? r.gegenbeispiel.slice() : [],
+      schritte: Array.isArray(r.gegenbeispiel) && !fehltSatz(r) ? r.gegenbeispiel.slice() : [],
       verstoesse: verstoesseVon(r.verstoesse),
     };
     if (art === 'offen') {
-      z.grund = 'nicht angerechnet: ' + r.grund;
+      z.grund = r.grund;
       if (r.grund_id && nachId.has(r.grund_id) && sichtbar(bericht.ergebnisse[nachId.get(r.grund_id)], nachId.get(r.grund_id))) z.grundK = nachId.get(r.grund_id);
     } else if (art === 'falsch' && z.form && z.verstoesse.length === 0 && r.grund) {
       z.grund = r.grund;

@@ -51,3 +51,5 @@ Die Fehler, die die drei Reviews zu Prüfkern, Werkzeugen und „Lösung prüfen
 - Kein Sonderfall für eine Aufgabe, eine Lösung oder ein Kennzeichen im Kern (`.claude/rules/project.md`).
 
 ## Comments
+
+- Umfang A ist umgesetzt; offen ist Umfang B. Abweichungen: (a) Fremde Schutzorgane löst die Suche nicht von Hand aus (sie lösen bei Kurzschluss aus). Sonst scheiterte „einschalten“ an jedem Plan, der eine Sicherung mehr hat als die Aufgabe nennt; dafür bleibt eine Lücke: ein fremdes Schutzorgan, dessen Auslösen etwas einschaltet (Hilfskontakt, oder ein Relais fällt ab und dessen Öffner schaltet), wird nicht gefunden. Steht unter Ticket 34 zur Entscheidung. (b) `TEXT_PLATZ` bleibt doppelt, weil `auswertung.js` in Logikfragen eingebettet ist. (c) Beim Fingerabdruck fehlte die Kennung des Bauteils in der Prüfform; sie ist ergänzt.
