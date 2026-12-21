@@ -278,4 +278,50 @@ void main() {
       skip: maximaFehlt,
     );
   }
+
+  test(
+    'Maxima nimmt Auswertungen mit „=“ und „\$\$“ im Text der Anforderungen an',
+    () async {
+      final j = {
+        ...(jsonDecode(
+          File(p.join(_beispiele, 'selbsthaltung', 'aufgabe.json'))
+              .readAsStringSync(),
+        ) as Map).cast<String, Object?>(),
+        'anzeige': {'feedback': true},
+      };
+      for (final a in (j['anforderungen'] as List).cast<Map>()) {
+        a['text'] = 'Kontakt = Q1 und \$\$ onclick=1 ${a['text']}';
+      }
+      final aufgabe = Stromlaufplanaufgabe.ausJson(
+        JsonObjekt.von(j, 'Aufgabe'),
+      );
+      final frage = PlanStackFrageErzeuger(
+        kern,
+        quellen,
+        zufall: Random(7),
+      ).erzeuge(aufgabe);
+      final faelle = [
+        for (final t in frage.tests)
+          if (!t.beschreibung.startsWith('Auswertung gehört nicht'))
+            (
+              name: t.beschreibung,
+              ans1: t.eingaben['ans1']!,
+              ans3: t.eingaben['ans3']!,
+              vorher: null,
+            ),
+      ];
+      final r = await _abnahme(frage.variablen, faelle);
+      expect(
+        r.map((x) => x.text).join(),
+        contains('Kontakt ＝ Q1 und ＄＄ onclick＝1'),
+      );
+      for (final (i, f) in faelle.indexed) {
+        final t = frage.tests.firstWhere((t) => t.beschreibung == f.name);
+        expect(r[i].punkte, (t.punkte * frage.punkte).round(), reason: f.name);
+        expect(r[i].text, isNot(_unbestaetigt), reason: f.name);
+      }
+    },
+    tags: 'maxima',
+    skip: maximaFehlt,
+  );
 }

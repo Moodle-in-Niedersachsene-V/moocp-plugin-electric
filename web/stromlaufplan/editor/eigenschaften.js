@@ -209,6 +209,7 @@
     const anschluesse = nurText ? null : anschlussFelder(k, b, e);
     const kennzeichenFehlerZeile = h('div', { class: 'sp-feld-fehler' });
     const textFeld = h('textarea', { class: 'le-feld sp-textfeld', rows: nurText ? 3 : 2, 'aria-label': nurText ? 'Text' : 'Freier Text' });
+    textFeld.maxLength = Bib.TEXT_ZEICHEN;
     textFeld.value = typeof b.text === 'string' ? b.text : '';
     const zeitFeld = zeitFeldFuer(b, e);
     const zeitFehlerZeile = h('div', { class: 'sp-feld-fehler' });

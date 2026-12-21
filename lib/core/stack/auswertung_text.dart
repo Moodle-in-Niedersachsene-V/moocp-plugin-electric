@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// Entfernt die umschließenden Anführungszeichen, mit denen Testfälle der Frage
 /// ihre Zeichenkettenwerte tragen.
 String ohneAnfuehrungszeichen(String s) =>
@@ -13,4 +15,26 @@ String ohneAnfuehrungszeichen(String s) =>
       .firstMatch(ohneAnfuehrungszeichen(ans3));
   if (m == null) return null;
   return (punkte: int.parse(m[1]!), kennzeichen: int.parse(m[2]!), text: m[3]!);
+}
+
+/// Ob die Auswertung der Abgabe von der Frage stammt: Sie hat die Form, nennt
+/// höchstens [hoechst] Punkte, und ihr Kennzeichen ist das, das
+/// [kennzeichenVon] für diese Punkte und diesen Text rechnet (der Schlüssel der
+/// Frage steckt darin).
+bool auswertungBestaetigt(
+  ({int punkte, int kennzeichen, String text})? auswertung, {
+  required int hoechst,
+  required int Function(int punkte, String text) kennzeichenVon,
+}) =>
+    auswertung != null &&
+    auswertung.punkte <= hoechst &&
+    auswertung.kennzeichen ==
+        kennzeichenVon(auswertung.punkte, auswertung.text);
+
+/// Kennung und Schlüssel einer neuen Frage: Sie stehen in den Fragenvariablen
+/// und im Code des Editors; eine neue Version bekommt neue.
+({int kennung, int schluessel}) neueKennung(Random zufall) {
+  final kennung = 1 + zufall.nextInt(2147483000);
+  final schluessel = 1 + zufall.nextInt(2147483000);
+  return (kennung: kennung, schluessel: schluessel);
 }

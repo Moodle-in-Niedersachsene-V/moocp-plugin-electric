@@ -43,4 +43,66 @@ void main() {
     expect(objektOderNull([1]), isNull);
     expect(objektOderNull(null), isNull);
   });
+
+  group('Parameter von Werkzeugen', () {
+    test('ein Objekt kommt zurück, ein fehlender Parameter ist null', () {
+      expect(
+        objektParameter({
+          'a': {'x': 1},
+        }, 'a'),
+        {'x': 1},
+      );
+      expect(objektParameter(<String, Object?>{}, 'a'), isNull);
+      expect(objektParameter({'a': null}, 'a'), isNull);
+    });
+
+    test('ein Parameter anderen Typs wird gemeldet, nicht übergangen', () {
+      for (final falsch in [
+        'text',
+        5,
+        true,
+        [1],
+      ]) {
+        expect(
+          () => objektParameter({'aufgabe': falsch}, 'aufgabe'),
+          throwsA(
+            isA<Anleitung>().having(
+              (a) => a.meldung,
+              'Meldung',
+              contains('„aufgabe“ muss ein JSON-Objekt sein'),
+            ),
+          ),
+          reason: '$falsch',
+        );
+      }
+    });
+
+    test('ein Text kommt zurück, leer oder fehlend ist null', () {
+      expect(textParameter({'a': 'x'}, 'a'), 'x');
+      expect(textParameter({'a': ''}, 'a'), isNull);
+      expect(textParameter(<String, Object?>{}, 'a'), isNull);
+      expect(textParameter({'a': null}, 'a'), isNull);
+    });
+
+    test('ein Parameter anderen Typs als Text wird gemeldet', () {
+      for (final falsch in [
+        5,
+        true,
+        [1],
+        {'a': 1},
+      ]) {
+        expect(
+          () => textParameter({'vorlage': falsch}, 'vorlage'),
+          throwsA(
+            isA<Anleitung>().having(
+              (a) => a.meldung,
+              'Meldung',
+              contains('„vorlage“ muss ein Text sein'),
+            ),
+          ),
+          reason: '$falsch',
+        );
+      }
+    });
+  });
 }

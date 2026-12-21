@@ -90,7 +90,7 @@ void main() {
   });
 
   group('Rückgabe an Lernende', () {
-    test('ohne die Option steht nichts davon im Editor-Aufgabe', () {
+    test('ohne die Option steht nichts davon in der Aufgabe des Editors', () {
       expect(
         editorAufgabe(_mit(gesperrt: false)).containsKey('vorgabe_gesperrt'),
         isFalse,

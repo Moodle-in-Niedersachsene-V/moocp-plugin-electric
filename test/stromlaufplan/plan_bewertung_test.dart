@@ -324,6 +324,67 @@ void main() {
       ]);
     });
 
+    group('gesperrte Vorgabe', () {
+      void sperre(Map<String, Object?> j, {void Function(Map)? vorgabe}) {
+        j['vorgabe_gesperrt'] = true;
+        final v = (j['ausgangsstellung'] as Map).cast<String, Object?>();
+        (v['bauteile'] as List).add({
+          'id': 'B99',
+          'typ': 'leuchte',
+          'x': 300,
+          'y': 400,
+          'bmk': 'H1',
+        });
+        vorgabe?.call(v);
+      }
+
+      test(
+        'ein Teil der Vorgabe, das in der Musterlösung fehlt, wird genannt',
+        () {
+          final m = meldungen('selbsthaltung', sperre);
+          expect(m, hasLength(1));
+          expect(m.single, contains('Leuchte H1'));
+          expect(m.single, contains('Musterlösung'));
+        },
+      );
+
+      test(
+        'eine Leitung der Vorgabe, die in der Musterlösung fehlt, wird genannt',
+        () {
+          final m = meldungen(
+            'selbsthaltung',
+            (j) => sperre(
+              j,
+              vorgabe: (v) => (v['leitungen'] as List).add({
+                'id': 'V99',
+                'punkte': [
+                  [300, 400],
+                  [300, 440],
+                ],
+              }),
+            ),
+          );
+          expect(m.single, contains('Leuchte H1'));
+          expect(m.single, contains('Leitung'));
+        },
+      );
+
+      test('ohne Sperre ist dieselbe Vorgabe in Ordnung', () {
+        final m = meldungen('selbsthaltung', (j) {
+          sperre(j);
+          j['vorgabe_gesperrt'] = false;
+        });
+        expect(m, isNot(anyElement(contains('H1'))));
+      });
+
+      test('eine Vorgabe, die in der Musterlösung steckt, ist in Ordnung', () {
+        expect(
+          meldungen('selbsthaltung', (j) => j['vorgabe_gesperrt'] = true),
+          isEmpty,
+        );
+      });
+    });
+
     test('ohne Musterlösung', () {
       final m = meldungen('selbsthaltung', (j) => j.remove('musterloesung'));
       expect(m, ['Keine Musterlösung hinterlegt.']);
@@ -532,6 +593,40 @@ void main() {
         tatsachen.single,
         startsWith('Keine Anforderung der Kategorie „Sicherheit“'),
       );
+    });
+  });
+
+  group('tatsachen: Quellen', () {
+    Stromlaufplanaufgabe mitTastern(int zusaetzlich) =>
+        _mit('selbsthaltung', (j) {
+          (j['betriebsmittel'] as List).addAll([
+            for (var i = 0; i < zusaetzlich; i++)
+              {'kennzeichen': 'T$i', 'art': 'taster', 'text': 'Taster $i'},
+          ]);
+        });
+
+    String? quellenTatsache(Stromlaufplanaufgabe a) =>
+        bewertung.tatsachen(a).where((t) => t.contains('Quellen')).firstOrNull;
+
+    test('ab 8 Quellen nennt die Prüfung Zahl und Reserve', () {
+      final n = kern.quellenZahl(_aufgabe(_json('selbsthaltung'))).belegt;
+      final aufgabe = mitTastern(8 - n);
+      final satz = quellenTatsache(aufgabe);
+      expect(satz, isNotNull);
+      expect(satz, contains('8 von höchstens 10'));
+      expect(satz, contains('Reserve von 2'));
+    });
+
+    test('bei der Obergrenze ist keine Reserve mehr da', () {
+      final n = kern.quellenZahl(_aufgabe(_json('selbsthaltung'))).belegt;
+      final satz = quellenTatsache(mitTastern(10 - n));
+      expect(satz, contains('10 von höchstens 10'));
+      expect(satz, contains('keine Reserve'));
+    });
+
+    test('unter 8 Quellen sagt die Prüfung nichts dazu', () {
+      final n = kern.quellenZahl(_aufgabe(_json('selbsthaltung'))).belegt;
+      expect(quellenTatsache(mitTastern(7 - n)), isNull);
     });
   });
 

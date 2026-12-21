@@ -687,11 +687,21 @@ void main() {
       }
     });
 
-    test('Aufgabe mit Verbotenem im Text ergibt keine Frage', () {
-      final j = _json('selbsthaltung')
-        ..['aufgabentext'] = 'siehe http://beispiel.de';
+    test('Verbotenes im Code der Quellen ergibt keine Frage', () {
+      final mitFetch = PlanStackQuellen(
+        kernGemeinsam: quellen.kernGemeinsam,
+        sim: quellen.sim,
+        pruef: '${quellen.pruef}\nfetch(1);',
+        hilfe: quellen.hilfe,
+        editor: quellen.editor,
+        editorCss: quellen.editorCss,
+        abnahmeMac: quellen.abnahmeMac,
+      );
       expect(
-        () => erzeuger.erzeuge(_ausJson(j)),
+        () => PlanStackFrageErzeuger(
+          kern,
+          mitFetch,
+        ).erzeuge(_aufgabe('selbsthaltung')),
         throwsA(isA<StackFrageFehler>()),
       );
     });

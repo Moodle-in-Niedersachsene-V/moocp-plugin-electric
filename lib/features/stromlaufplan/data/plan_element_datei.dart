@@ -17,7 +17,8 @@ const _blockId = 'elektro-stromlaufplanaufgabe';
 const _behaelterId = 'plan-editor';
 
 /// Start des Editors in der Element-Datei: Die Aufgabe kommt aus dem JSON-Block
-/// der Datei, damit sie nur einmal darin steht. „Öffnen …“ und „Speichern“
+/// der Datei, damit sie nur einmal darin steht. Scheitert der Start, steht im
+/// Rahmen eine Meldung statt einer leeren Fläche. „Öffnen …“ und „Speichern“
 /// hängen im Editor beide an `anzeige.export`: Ohne den Schalter gibt es im
 /// Element keinen Dateieintrag, nur die Zwischenablage. Mit `anzeige.export`
 /// trägt der Rahmen `allow-downloads` (nur mit Codeausnahme), und „Speichern“
@@ -27,8 +28,24 @@ const _behaelterId = 'plan-editor';
 String _start({required bool vollbild}) =>
     '''
 
-  var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
-  window.PlanEditor.starte(document.getElementById('$_behaelterId'), AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });''';
+  var kasten = document.getElementById('$_behaelterId');
+  try {
+    var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
+    window.PlanEditor.starte(kasten, AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });
+  } catch (fehler) {
+    // Statt eines leeren Rahmens sagt das Element, was nicht geht; die Konsole bekommt die Ausnahme auch.
+    if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+    kasten.textContent = '';
+    kasten.style.cssText = 'height:auto;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
+    var hinweis = document.createElement('p');
+    hinweis.style.margin = '0 0 6px';
+    hinweis.textContent = 'Der Schaltungseditor konnte nicht starten. Bitte gib deiner Lehrkraft Bescheid.';
+    var technik = document.createElement('p');
+    technik.style.cssText = 'margin:0;font:12px/1.35 Consolas,monospace;color:#555';
+    technik.textContent = 'Technische Angabe: ' + (fehler && fehler.message ? fehler.message : String(fehler));
+    kasten.appendChild(hinweis);
+    kasten.appendChild(technik);
+  }''';
 
 /// Erzeugt aus einer Stromlaufplanaufgabe die Element-Datei: ein vollständiges
 /// HTML-Dokument ohne eigenen CSP-Kopf (den setzt moocp) mit dem Editor im
@@ -86,6 +103,7 @@ class PlanElementErzeuger {
       ),
       herunterladen: herunterladen,
       vollbild: vollbild,
+      textSicher: true,
     );
   }
 }

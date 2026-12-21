@@ -241,6 +241,35 @@ void main() {
     skip: maximaFehlt,
   );
 
+  List<Object?> flach(List<Object?> l) => [
+    for (final x in l) ...(x is List<Object?> ? flach(x) : [x]),
+  ];
+
+  test(
+    'Maxima nimmt eine Auswertung mit „=“ und „\$\$“ im Text an',
+    () async {
+      final fehler = kern.auswerten('ticket', pruefbeispielFehler).single;
+      final ans1 = jsonDecode(fehler[0] as String) as List<Object?>;
+      final text = kern.rufe('ElektroAuswertung.bereinigeText', [
+        'Kontakt = Q1 und \$\$ onclick=1',
+      ]) as String;
+      expect(text, 'Kontakt ＝ Q1 und ＄＄ onclick＝1');
+      final z = kern.rufe('ElektroAuswertung.kennzeichen', [
+        98765,
+        _kennung,
+        flach(ans1),
+        23,
+        text,
+      ]);
+      final r = await abnahme([
+        (kennung: _kennung, ans1: ans1, ans3: '23;$z;$text'),
+      ]);
+      expect(r.single, (punkte: 23, text: text));
+    },
+    tags: 'maxima',
+    skip: maximaFehlt,
+  );
+
   test('die Datei logo-abnahme.mac gehört zu den Quellen der Frage', () async {
     final web = await findeWebOrdner();
     expect(

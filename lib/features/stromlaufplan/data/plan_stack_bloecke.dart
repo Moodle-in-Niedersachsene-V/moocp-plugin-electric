@@ -91,7 +91,9 @@ Map<String, Object?> planEditorAufgabe(Stromlaufplanaufgabe a) => {
 /// damit und schreibt Fingerabdruck, Plan und Auswertung in die Antwortfelder),
 /// Hilfe und Editor mit der Aufgabe von [planEditorAufgabe]. [kennung] und
 /// [schluessel] sind die Zahlen der Frage, mit denen der Editor die Auswertung
-/// kennzeichnet (siehe `logo-abnahme.mac`). Alles steckt in einer Funktion.
+/// kennzeichnet (siehe `logo-abnahme.mac`). Alles steckt in einer Funktion. Die
+/// Texte der Aufgabe stehen mit [jsonFuerCode] im Code, damit kein Text der
+/// Lehrkraft die Prüfung des Codes auslöst.
 String planEditorCode(
   PlanStackQuellen quellen,
   Stromlaufplanaufgabe aufgabe, {
@@ -107,7 +109,7 @@ String planEditorCode(
   ].map(ohneKommentare);
   final start = einsetzen(editorStart, {
     'CSS': jsonEncode(quellen.editorCss),
-    'AUFGABE': jsonEncode(planEditorAufgabe(aufgabe)),
+    'AUFGABE': jsonFuerCode(planEditorAufgabe(aufgabe)),
     'DIAGNOSE': 'false',
     'KENNUNG': '$kennung',
     'SCHLUESSEL': '$schluessel',
@@ -138,8 +140,8 @@ String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
   };
   final start = einsetzen(musterStart, {
     'CSS': jsonEncode(quellen.editorCss),
-    'AUFGABE': jsonEncode(klein),
-    'MUSTER': jsonEncode(_plan(muster)),
+    'AUFGABE': jsonFuerCode(klein),
+    'MUSTER': jsonFuerCode(_plan(muster)),
     'STARTFEHLER': startFehler,
   });
   return fuerStack(

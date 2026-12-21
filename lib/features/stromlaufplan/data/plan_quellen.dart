@@ -16,6 +16,21 @@ const planBibliothekDatei = 'stromlaufplan/kern/plan-bibliothek.js';
 const planSimDatei = 'stromlaufplan/kern/plan-sim.js';
 const planPruefDatei = 'stromlaufplan/kern/plan-pruef.js';
 
+/// Die Dateien des Modells des Editors (ohne Oberfläche), die der Prüfkern in
+/// Dart zusätzlich lädt: Ob die Musterlösung die gesperrte Vorgabe enthält,
+/// entscheidet dieselbe Rechnung wie die Sperre im Editor
+/// (`PlanModell.vorgabeUnterschiede`). Die Frage und das Element tragen sie
+/// ohnehin mit dem Editor.
+const planModellDateien = <String>[
+  'gemeinsam/editor/grund.js',
+  'gemeinsam/editor/dom.js',
+  'gemeinsam/editor/verlauf.js',
+  'stromlaufplan/editor/leitungen.js',
+  'stromlaufplan/editor/beschriftung.js',
+  'stromlaufplan/editor/symbole.js',
+  'stromlaufplan/editor/modell.js',
+];
+
 /// Findet den Ordner `web/` neben dem Programm und erkennt ihn am Prüfkern des
 /// Stromlaufplans. Wirft [PlanPruefkernFehler], wenn es keinen gibt.
 Future<Directory> findePlanWebOrdner() async {
@@ -42,16 +57,23 @@ class PlanQuellen {
   /// Der Text der Dateien aus [dateien], in derselben Reihenfolge.
   final List<String> kern;
 
-  const PlanQuellen(this.kern);
+  /// Der Text der Dateien aus [planModellDateien], in derselben Reihenfolge.
+  final List<String> modell;
+
+  const PlanQuellen(this.kern, this.modell);
 
   /// Liest die Quellen aus dem Ordner [webOrdner]; ohne Angabe wird der Ordner
   /// neben dem Programm gesucht. Wirft [PlanPruefkernFehler], wenn der Ordner
   /// oder eine Datei fehlt.
   static Future<PlanQuellen> ausWebOrdner([Directory? webOrdner]) async {
     final web = webOrdner ?? await findePlanWebOrdner();
-    return PlanQuellen([
-      for (final datei in dateien) _lesen(p.join(web.path, datei)),
-    ]);
+    return PlanQuellen(
+      [for (final datei in dateien) _lesen(p.join(web.path, datei))],
+      [
+        for (final datei in planModellDateien)
+          _lesen(p.join(web.path, p.normalize(datei))),
+      ],
+    );
   }
 
   static String _lesen(String pfad) {

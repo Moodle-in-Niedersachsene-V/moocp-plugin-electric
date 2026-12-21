@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_xml.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
@@ -71,8 +72,7 @@ class StackFrageErzeuger {
     }
     // Kennung und Schlüssel gehören dieser Frage und stehen in ihren
     // Fragenvariablen und im Code des Editors; eine neue Version bekommt neue.
-    final kennung = 1 + _zufall.nextInt(2147483000);
-    final schluessel = 1 + _zufall.nextInt(2147483000);
+    final (:kennung, :schluessel) = neueKennung(_zufall);
     final code = editorCode(
       _quellen,
       aufgabe,

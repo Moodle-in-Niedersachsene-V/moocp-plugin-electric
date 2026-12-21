@@ -35,7 +35,12 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
     final q = quellen ?? await PlanQuellen.ausWebOrdner(webOrdner);
     final engine = JsEngine();
     try {
-      for (final code in [...q.kern, auswertungKuerzung, planKlebstoff]) {
+      for (final code in [
+        ...q.kern,
+        ...q.modell,
+        auswertungKuerzung,
+        planKlebstoff,
+      ]) {
         final ergebnis = engine.auswerten(code);
         if (ergebnis.istFehler) {
           throw PlanPruefkernFehler(
@@ -133,6 +138,28 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
   @override
   List<String> aufgabeFehler(Stromlaufplanaufgabe aufgabe) =>
       _texte(_rufe('aufgabeFehler', [aufgabe.alsJson()]));
+
+  @override
+  ({int belegt, int hoechstens}) quellenZahl(Stromlaufplanaufgabe aufgabe) {
+    final antwort = _rufe('quellenZahl', [aufgabe.alsJson()]);
+    if (antwort case {'belegt': final int belegt, 'hoechstens': final int h}) {
+      return (belegt: belegt, hoechstens: h);
+    }
+    throw const PlanPruefkernFehler('Der Prüfkern lieferte keine Quellenzahl.');
+  }
+
+  @override
+  String? vorgabeUnterschiede(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan schaltung,
+  ) {
+    final antwort = _rufe('vorgabeUnterschiede', [
+      aufgabe.alsJson(),
+      schaltung.alsJson(),
+    ]);
+    _wirfFehlerDesKerns(antwort);
+    return antwort is String ? antwort : null;
+  }
 
   @override
   Set<String> steigende(Stromlaufplanaufgabe aufgabe, String ausdruck) =>

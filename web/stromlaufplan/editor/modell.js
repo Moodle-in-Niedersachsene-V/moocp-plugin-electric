@@ -135,8 +135,10 @@
  *   istFest(id)                        Ist das Bauteil oder die Leitung fest?
  *   festSatz(ids, tat)                 der Satz für Lernende, warum die festen unter `ids` nicht gehen (`tat`: 'verschieben',
  *                                      'drehen', 'löschen', 'verlängern' oder 'umbeschriften'); '' ohne feste Teile
+ *   vorgabeUnterschiede(schaltung)     Aufzählung dessen, was an den festen Teilen einer Schaltung fehlt oder anders ist (null: nichts);
+ *                                      die Aufgabenprüfung fragt damit, ob die Musterlösung die Vorgabe enthält.
  *   vorgabeAbweichung(schaltung)       Satz, was an den festen Teilen einer Schaltung fehlt oder anders ist (Lage der
- *                                      Beschriftungen zählt nicht), null wenn alles stimmt oder die Option fehlt
+ *                                      Beschriftungen und freier Text zählen nicht), null wenn alles stimmt oder die Option fehlt
  *   pruefeVorgabe(schaltung)           { fehler } oder { schaltung }: die Schaltung mit `fest` genau an den Teilen der Vorgabe
  *                                      (für Datei und Zwischenablage; ein Stand, der die Vorgabe verändert, wird abgelehnt)
  *   PlanModell.mitFestenTeilen(s)      Kopie der Schaltung, in der jedes Bauteil und jede Leitung `fest: true` trägt
@@ -224,10 +226,11 @@
     return aus;
   }
 
-  /** Das Bauteil ohne Beschriftungsversatz und Sperre: das, was an einem festen Teil gleich bleiben muss. */
+  /** Das Bauteil ohne Beschriftungsversatz, freien Text und Sperre: das, was an einem festen Teil gleich bleiben muss. */
   function festeGestalt(b) {
     const o = ausgabeBauteil(b);
     delete o.lage;
+    delete o.text;
     delete o.fest;
     return JSON.stringify(o);
   }
@@ -529,7 +532,8 @@
       return this._leseSchaltung(v);
     }
 
-    vorgabeAbweichung(schaltung) {
+    /** Was an den festen Teilen von `schaltung` fehlt oder anders ist, als Aufzählung („„Spule Q1“ fehlt, …“); null, wenn nichts. */
+    vorgabeUnterschiede(schaltung) {
       const soll = this._vorgabe();
       if (soll === null || this.ladeFehler(schaltung) !== null) return null;
       const ist = this._leseSchaltung(schaltung);
@@ -547,7 +551,12 @@
       const genannt = probleme.slice(0, 3);
       if (probleme.length > 3) genannt.push(probleme.length - 3 + ' weitere Bauteile');
       if (leitungen > 0) genannt.push(leitungen === 1 ? 'eine Leitung fehlt oder verläuft anders' : leitungen + ' Leitungen fehlen oder verlaufen anders');
-      return genannt.length === 0 ? null : 'Die gesperrte Vorgabe der Aufgabe ist darin verändert: ' + genannt.join(', ') + '.';
+      return genannt.length === 0 ? null : genannt.join(', ');
+    }
+
+    vorgabeAbweichung(schaltung) {
+      const unterschiede = this.vorgabeUnterschiede(schaltung);
+      return unterschiede === null ? null : 'Die gesperrte Vorgabe der Aufgabe ist darin verändert: ' + unterschiede + '.';
     }
 
     pruefeVorgabe(schaltung) {
@@ -602,6 +611,7 @@
       }
       if (f.text !== undefined) {
         if (typeof f.text !== 'string') return 'Der Text muss ein Text sein.';
+        if (f.text.length > PlanBibliothek.TEXT_ZEICHEN) return 'Der Text darf höchstens ' + PlanBibliothek.TEXT_ZEICHEN + ' Zeichen lang sein.';
         if (f.text === '') delete b.text;
         else b.text = f.text;
       }

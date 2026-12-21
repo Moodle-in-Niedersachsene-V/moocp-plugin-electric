@@ -163,12 +163,13 @@ final class LogikWerkzeuge implements Lebenszyklus {
       },
     ),
     aufruf: (aufruf) => _melde(() async {
-      final aufgabe = objektOderNull(aufruf.argumente['aufgabe']);
-      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
-      final dateiArgument = aufruf.argumente['datei'];
-      final datei = dateiArgument is String && dateiArgument.isNotEmpty
-          ? dateiArgument
-          : null;
+      final aufgabe = _keineStromlaufplanaufgabe(
+        objektParameter(aufruf.argumente, 'aufgabe'),
+      );
+      final entwurf = _keineStromlaufplanaufgabe(
+        objektParameter(aufruf.argumente, 'entwurf'),
+      );
+      final datei = textParameter(aufruf.argumente, 'datei');
       if ([aufgabe, entwurf, datei].nonNulls.length > 1) {
         return const Antwort.fehler(
           'Gib höchstens eines von „datei“, „aufgabe“ und „entwurf“ an, nicht '
@@ -358,9 +359,11 @@ final class LogikWerkzeuge implements Lebenszyklus {
       required: ['entwurf', 'standnummer'],
     ),
     aufruf: (aufruf) => _melde(() async {
-      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
+      final entwurf = _keineStromlaufplanaufgabe(
+        objektParameter(aufruf.argumente, 'entwurf'),
+      );
       if (entwurf == null) {
-        return const Antwort.fehler('„entwurf“ fehlt oder ist kein Objekt.');
+        return const Antwort.fehler('„entwurf“ fehlt.');
       }
       final nummer = aufruf.argumente['standnummer'];
       if (nummer is! num || nummer != nummer.toInt()) {
@@ -587,9 +590,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
-      final vorlageArgument = aufruf.argumente['vorlage'];
+      final vorlageArgument = textParameter(aufruf.argumente, 'vorlage');
+      final aufgabentext = textParameter(aufruf.argumente, 'aufgabentext');
       final String vorlagePfad;
-      if (vorlageArgument is String && vorlageArgument.isNotEmpty) {
+      if (vorlageArgument != null) {
         vorlagePfad = arbeitsordner.vorhandeneDatei(vorlageArgument);
       } else {
         final xmlDatei = ausEditor ? _sitzung.xmlDatei : null;
@@ -604,16 +608,18 @@ final class LogikWerkzeuge implements Lebenszyklus {
         vorlagePfad = xmlDatei;
       }
       final vorlage = File(vorlagePfad).readAsStringSync();
+      if (vorlage.contains(_planMarke)) {
+        throw const Anleitung(_planHinweis);
+      }
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
       final quellen = await StackQuellen.ausWebOrdner(await _web());
-      final text = aufruf.argumente['aufgabentext'];
       final stackFrage = await _mitKern(
         (kern) => StackFrageErzeuger(
           kern,
           quellen,
-        ).erzeuge(aufgabe, aufgabentextHtml: text is String ? text : null),
+        ).erzeuge(aufgabe, aufgabentextHtml: aufgabentext),
       );
       return legeStackFrageAb(
         frage: stackFrage,
@@ -675,7 +681,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       final quellen = await StackQuellen.ausWebOrdner(await _web());
       return legeElementAb(
         arbeitsordner: arbeitsordner,
-        ordnerArgument: aufruf.argumente['ordner'],
+        ordnerArgument: textParameter(aufruf.argumente, 'ordner'),
         sitzungsOrdner: ausEditor ? _sitzung.elementOrdner : null,
         titel: aufgabe.titel ?? '',
         erzeuge: () => ElementErzeuger(quellen).erzeuge(aufgabe),
@@ -896,9 +902,13 @@ final class LogikWerkzeuge implements Lebenszyklus {
   }
 
   /// Die Logikaufgabe aus dem Parameter `aufgabe`; wirft [LogikFormatFehler].
-  Logikaufgabe _aufgabe(Werkzeugaufruf aufruf) => Logikaufgabe.ausJson(
-    JsonObjekt.von(aufruf.argumente['aufgabe'], 'aufgabe'),
-  );
+  Logikaufgabe _aufgabe(Werkzeugaufruf aufruf) {
+    final angegeben = aufruf.argumente['aufgabe'];
+    if (angegeben is Map) {
+      _keineStromlaufplanaufgabe(angegeben.cast<String, Object?>());
+    }
+    return Logikaufgabe.ausJson(JsonObjekt.von(angegeben, 'aufgabe'));
+  }
 
   String _text(Werkzeugaufruf aufruf, String name) {
     final wert = aufruf.argumente[name];
@@ -953,6 +963,25 @@ final class LogikWerkzeuge implements Lebenszyklus {
   }
 }
 
+const _planHinweis =
+    'Das ist eine Stromlaufplanaufgabe (Hauptstrom- und Steuerstromkreis), '
+    'keine Logikaufgabe. Nimm dafür die Werkzeuge elektro_stromlaufplan_… '
+    '(Skill elektro-stromlaufplanaufgabe).';
+
+/// Kennungen einer Stromlaufplanaufgabe in Frage und Element.
+const _planMarke = 'ELEKTRO_STROMLAUFPLANAUFGABE';
+const _planBlock = 'elektro-stromlaufplanaufgabe';
+
+/// [json], wenn es keine Stromlaufplanaufgabe ist; sonst eine [Anleitung] mit
+/// dem Hinweis auf die richtigen Werkzeuge. Stromlaufplanaufgaben haben
+/// `betriebsmittel`, Logikaufgaben nie.
+Map<String, Object?>? _keineStromlaufplanaufgabe(Map<String, Object?>? json) {
+  if (json != null && json.containsKey('betriebsmittel')) {
+    throw const Anleitung(_planHinweis);
+  }
+  return json;
+}
+
 /// Der Einsatzort, aus dem eine Logikaufgabe gelesen wurde.
 enum _Einsatzort {
   frage('STACK-Frage'),
@@ -967,6 +996,9 @@ enum _Einsatzort {
 /// eines Elements); wirft [LogikFormatFehler].
 (_Einsatzort, Logikaufgabe) _leseAufgabeDatei(String pfad) {
   final inhalt = File(pfad).readAsStringSync();
+  if (inhalt.contains(_planMarke) || inhalt.contains(_planBlock)) {
+    throw const Anleitung(_planHinweis);
+  }
   return switch (p.extension(pfad).toLowerCase()) {
     '.xml' => (_Einsatzort.frage, aufgabeAusStackXml(inhalt)),
     '.html' || '.htm' => (_Einsatzort.element, aufgabeAusElement(inhalt)),

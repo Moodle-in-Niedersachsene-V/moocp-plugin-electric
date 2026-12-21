@@ -7,9 +7,6 @@ import '../domain/stromlaufplanaufgabe.dart';
 import 'plan_stack_bloecke.dart';
 import 'plan_stack_quellen.dart';
 
-/// Raum zum Zeichnen: so viele Karofelder von 2 cm (12 cm).
-const _loesungsplatz = 6;
-
 /// Ein Bild wird auf die Breite der Seite verkleinert (`img-fluid`) und darf
 /// nicht höher werden als eine Seite, auch wenn die Zeichnung hoch ist: Beides
 /// verkleinert, schneidet nie ab.
@@ -43,10 +40,7 @@ class PlanDruckFassungErzeuger {
     String bild(String datei, String alt) =>
         '<p><img src="@@PLUGINFILE@@/${htmlMaskiert(datei)}" '
         'alt="${htmlMaskiert(alt)}" class="img-fluid" style="$_bildStil"></p>';
-    final html = [
-      '<div class="ab-nur-drucken d-none d-print-block">',
-      if (aufgabentextHtml != null && aufgabentextHtml.isNotEmpty)
-        aufgabentextHtml,
+    final html = druckBlock([
       '<p><strong>Bauteile</strong></p>',
       bild(
         bauteileDatei,
@@ -62,10 +56,7 @@ class PlanDruckFassungErzeuger {
           'Der vorgegebene Stromlaufplan, in dem die Lösung weitergezeichnet wird.',
         ),
       ],
-      for (var i = 0; i < _loesungsplatz; i++)
-        '<div class="ab-loesungsplatz-2"></div>',
-      '</div>',
-    ].join('\n');
+    ], aufgabentextHtml: aufgabentextHtml);
     return DruckFassung(
       html: html,
       dateien: {

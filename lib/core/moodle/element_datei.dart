@@ -61,6 +61,8 @@ class ElementDatei {
 /// eigenen CSP-Kopf (den setzt moocp) mit dem Editor im Behälter
 /// `<div id="[behaelterId]">`, dem JSON-Block [blockId] mit [blockJson] und dem
 /// Skript [code]. [papier] zeichnet die Papierfassung zum Dateinamenstamm.
+/// Mit [textSicher] stehen die Texte im Block so, dass kein Text der Lehrkraft
+/// die Prüfregeln auslöst (`jsonFuerCode`).
 /// Wirft [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer
 /// Adresse im Aufgabentext).
 ElementDatei baueElement({
@@ -73,6 +75,7 @@ ElementDatei baueElement({
   required DruckFassung Function(String stamm) papier,
   required bool herunterladen,
   required bool vollbild,
+  bool textSicher = false,
 }) {
   // Ein „</script“ im Code oder „</style“ im Stil beendete das Element
   // vorzeitig; die Quellen enthalten das nicht, ein Austausch könnte es.
@@ -96,7 +99,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
 </head>
 <body>
 <div id="$behaelterId"></div>
-${jsonBlockElement(blockId, blockJson)}
+${jsonBlockElement(blockId, blockJson, textSicher: textSicher)}
 <script>
 $code
 </script>

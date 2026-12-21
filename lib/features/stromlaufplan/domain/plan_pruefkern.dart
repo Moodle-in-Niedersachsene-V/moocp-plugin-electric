@@ -11,7 +11,8 @@ import 'stromlaufplanaufgabe.dart';
 /// lesen kann.
 ///
 /// Die Bewertung und die Werkzeuge rufen `bewerte`, `bewerteBegrenzt`,
-/// `teilloesungsplaene`, `schaltungsfehler`, `aufgabeFehler`, `steigende` und
+/// `teilloesungsplaene`, `schaltungsfehler`, `aufgabeFehler`,
+/// `vorgabeUnterschiede`, `steigende` und
 /// `formverstoesse`; `fingerabdruck`, `auswertung`, `kuerzeAuswertung`,
 /// `kennzeichen` und `netzliste` sind die Schnittstelle für die STACK-Frage
 /// (Testfälle und Abnahme in Dart) und das Zurücklesen.
@@ -55,6 +56,22 @@ abstract interface class StromlaufplanPruefkern {
   /// Voraussetzungen und Formregeln, und eine Musterlösung, die gegen eine der
   /// Formregeln verstößt.
   List<String> aufgabeFehler(Stromlaufplanaufgabe aufgabe);
+
+  /// Was an den gesperrten Teilen der Vorgabe von [aufgabe] in [schaltung]
+  /// fehlt oder anders ist, als Aufzählung mit den Namen der Teile; `null`, wenn
+  /// die Vorgabe nicht gesperrt ist oder in [schaltung] steckt (die Lage der
+  /// Beschriftungen und der freie Text zählen nicht). Die Rechnung ist die der
+  /// Sperre im Editor.
+  String? vorgabeUnterschiede(
+    Stromlaufplanaufgabe aufgabe,
+    Stromlaufplan schaltung,
+  );
+
+  /// Wie viele Ereignisquellen (Betätigungen, Schutzorgane, Zeitrelais) die
+  /// Aufgabe belegt und wie viele die Prüfung höchstens durchspielt, die
+  /// Quellen fremder Bauteile in den Plänen der Lernenden eingerechnet. Null
+  /// belegte, solange die Aufgabe nicht lesbar ist.
+  ({int belegt, int hoechstens}) quellenZahl(Stromlaufplanaufgabe aufgabe);
 
   /// Die Kennzeichen der Betriebsmittel, die in [ausdruck] unter `steigt(...)`
   /// vorkommen (für die Anlaufregel bei Leuchten und Motoren). Ein Ausdruck, der

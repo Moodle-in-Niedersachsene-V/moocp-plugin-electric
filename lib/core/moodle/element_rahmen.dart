@@ -1,9 +1,10 @@
 import 'dart:convert';
 
+import '../stack/stack_text.dart' show jsonFuerCode;
 import 'element_regeln.dart';
 
 /// Höhe des Rahmens in Pixel; der Rahmen passt sich nicht an, und der Editor
-/// füllt ihn ganz aus (gemessen, Ticket 11: 900 reichen).
+/// füllt ihn ganz aus (gemessen: 900 reichen).
 const hoeheElement = 900;
 
 /// Maskiert [s] für den Einsatz in einem HTML-Attribut oder Text.
@@ -33,10 +34,17 @@ String rahmenFuer(
 String jsonFuerSkriptelement(Object? json) =>
     jsonEncode(json).replaceAll('<', '\\u003c');
 
-/// Das Skriptelement mit der Kennung [blockId], das [json] trägt.
-String jsonBlockElement(String blockId, Object? json) =>
+/// Das Skriptelement mit der Kennung [blockId], das [json] trägt. Mit
+/// [textSicher] steht jeder Text darin wie bei [jsonFuerCode]: Ein Text der
+/// Lehrkraft löst keine der Prüfungen von moocp aus (Adressen, `import` und
+/// anderes).
+String jsonBlockElement(
+  String blockId,
+  Object? json, {
+  bool textSicher = false,
+}) =>
     '<script type="application/json" id="$blockId">\n'
-    '${jsonFuerSkriptelement(json)}\n'
+    '${textSicher ? jsonFuerCode(json) : jsonFuerSkriptelement(json)}\n'
     '</script>';
 
 /// Der Text des Skriptelements mit der Kennung [blockId] in [html], mit oder

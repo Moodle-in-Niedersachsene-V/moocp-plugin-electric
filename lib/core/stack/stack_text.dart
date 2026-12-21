@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Die Frage lässt sich nicht erzeugen, etwa weil der Code der Blöcke etwas
 /// enthält, das moocp oder STACK abweisen.
 class StackFrageFehler implements Exception {
@@ -64,6 +66,61 @@ String ohneKommentare(String code) {
 String fuerStack(String code) => code
     .replaceAll(RegExp(r'\[(?=\[)'), '[ ')
     .replaceAll(RegExp(r'\](?=\])'), '] ');
+
+/// Die Wörter, die die Prüfungen von moocp in Code abweisen, auch wenn sie in
+/// einer Zeichenkette stehen: in [jsonFuerCode] ist ihr erster Buchstabe
+/// escaped.
+final _gesperrteWoerter = RegExp(
+  r'\b(?:importScripts|import|fetch|XMLHttpRequest|WebSocket|EventSource|'
+  r'sendBeacon|localStorage|sessionStorage|indexedDB|cookie|parent|top|opener)\b',
+);
+
+/// [wert] als JSON für den Einsatz in Code, den moocp und STACK prüfen: Eine
+/// Zeichenkette enthält nichts davon, was sie als Code oder Befehl
+/// erscheinen ließe, ohne dass sich ihr Wert ändert. Jedes `<` und `/` steht
+/// als `\u003c` und `\/` da (keine Adresse, kein `</script`, `<!--` und kein
+/// `//`), `{@`, `{#`, `[[` und `]]` sind aufgebrochen (STACK deutet sie als
+/// CAS-Ausdruck und Block), und der erste Buchstabe eines Wortes, das moocp in
+/// Code abweist (`import`, `fetch`, …), steht als `\uXXXX`. Ein ordentlicher
+/// Text bleibt sonst, wie [jsonEncode] ihn schreibt.
+String jsonFuerCode(Object? wert) => switch (wert) {
+  String() => _jsonZeichenkette(wert),
+  List() => '[${wert.map(jsonFuerCode).join(',')}]',
+  Map() =>
+    '{${wert.entries.map((e) => '${_jsonZeichenkette('${e.key}')}:${jsonFuerCode(e.value)}').join(',')}}',
+  _ => jsonEncode(wert),
+};
+
+String _jsonZeichenkette(String s) {
+  final wortAnfang = {for (final m in _gesperrteWoerter.allMatches(s)) m.start};
+  final aus = StringBuffer('"');
+  for (var i = 0; i < s.length; i++) {
+    final c = s[i];
+    final naechstes = i + 1 < s.length ? s[i + 1] : '';
+    final escapen =
+        wortAnfang.contains(i) ||
+        c == '<' ||
+        (c == '{' && (naechstes == '@' || naechstes == '#')) ||
+        (c == '[' && naechstes == '[') ||
+        (c == ']' && naechstes == ']');
+    if (escapen) {
+      aus.write('\\u${c.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}');
+    } else if (c == '/') {
+      aus.write(r'\/');
+    } else {
+      final json = jsonEncode(c);
+      aus.write(json.substring(1, json.length - 1));
+    }
+  }
+  return (aus..write('"')).toString();
+}
+
+/// [html] (bereits maskierter Text) so, dass STACK darin weder einen
+/// CAS-Ausdruck (`{@`, `{#`) noch einen Block (`[[`) findet: Die Klammer steht
+/// als Zeichenreferenz da, die der Browser wieder zur Klammer macht.
+String fuerStackText(String html) => html
+    .replaceAllMapped(RegExp(r'\{(?=[@#])'), (_) => '&#123;')
+    .replaceAllMapped(RegExp(r'\[(?=\[)'), (_) => '&#91;');
 
 /// Wirft [StackFrageFehler], wenn der Block-Code etwas enthält, das moocp
 /// abweist, STACK als CAS deutet oder eine HTML-Seite stört. [name] sagt, um

@@ -74,7 +74,8 @@
  *       Betriebsmittel, die im Plan fehlen, die Verstöße gegen die Formregeln mit dem Bauteil, das sie nennen, und ein
  *       Gegenbeispiel; bei einem Plan mit Fehlern deren Sätze, bei einem schwingenden Plan, was schwingt.
  *   auswerter(aufgabe, kennung, schluessel) → { fehler } oder { aendere(schaltung, schreibe) }
- *       Bewertet zu jeder Änderung des Plans in einem Zug und ruft schreibe(fingerabdruck, auswertung); bei einem
+ *       Bewertet zu jeder Änderung des Plans in einem Zug und ruft schreibe(antwort, auswertung) mit dem Fingerabdruck als
+ *       Text („[2,16,…]“, das Antwortfeld ans1, wie bei der Logikaufgabe) und dem Text der Auswertung; bei einem
  *       Eingabefehler liefert aendere { fehler } und schreibt nichts, sonst null.
  *
  * Beobachtungsgrößen: der Name einer Größe ist das Kennzeichen des Betriebsmittels der Aufgabe.
@@ -1925,7 +1926,7 @@
         const abdruck = fingerabdruck(schaltung);
         if (!Array.isArray(abdruck)) return abdruck;
         const b = bericht(aufgabe, schaltung, { daten: daten });
-        schreibe(abdruck, auswertungText(aufgabe, b, abdruck, kennung, schluessel));
+        schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
         return null;
       },
     };
@@ -2113,7 +2114,7 @@
   }
 
   return {
-    GRENZE, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
+    GRENZE, MAX_QUELLEN, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
     auswertungText, auswerter, vergleiche,
   };
 });

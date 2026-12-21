@@ -126,6 +126,14 @@ final class PlanEditor {
         :final seiteAktiv,
         :final seiteHatGemeldet,
       ):
+        // Ein leerer Editor hat noch keinen Stand; was die Seite meldet, aber
+        // kein Objekt ist, soll nicht als leerer Stand durchgehen.
+        if (stand != null && stand is! Map) {
+          throw const FormatFehler(
+            'Der Stand, den der Editor meldet, ist kein JSON-Objekt. Öffne mit '
+            'elektro_stromlaufplan_editor einen neuen Editor.',
+          );
+        }
         return PlanEditorOffen(
           stand is Map ? stand.cast<String, Object?>() : const {},
           nummer: nummer,

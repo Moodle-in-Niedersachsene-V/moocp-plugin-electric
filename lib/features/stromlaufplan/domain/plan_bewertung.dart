@@ -119,6 +119,19 @@ class PlanBewertung {
         }
       }
       meldungen.addAll(_anlaufregel(aufgabe));
+      // Eine gesperrte Vorgabe, die nicht in der Musterlösung steckt, lässt sich
+      // in der Frage nie zusammen mit der Musterlösung abgeben: Die volle
+      // Punktzahl wäre unerreichbar.
+      if (muster != null && aufgabe.vorgabeGesperrt && vorgabe != null) {
+        final unterschiede = _kern.vorgabeUnterschiede(aufgabe, muster);
+        if (unterschiede != null) {
+          meldungen.add(
+            'Die Musterlösung enthält die gesperrte Vorgabe nicht unverändert: '
+            '$unterschiede. Lernende können beides nicht zugleich erfüllen; '
+            'die volle Punktzahl wäre unerreichbar.',
+          );
+        }
+      }
     }
     if (meldungen.isNotEmpty || vorgabe == null || muster == null) {
       return meldungen;
@@ -248,11 +261,28 @@ class PlanBewertung {
   /// Was an der Aufgabe auffällt, ohne sie zu sperren: Tatsachen für die
   /// Lehrkraft, keine Meldungen von [pruefeAufgabe].
   List<String> tatsachen(Stromlaufplanaufgabe aufgabe) => [
+    ..._quellenTatsache(aufgabe),
     if (!aufgabe.anforderungen.any((a) => a.kategorie == 'sicherheit'))
       'Keine Anforderung der Kategorie „Sicherheit“: Die Aufgabe prüft nichts '
           'wie „Aus-Taster als Öffner“, „nicht beide Richtungen zugleich“ oder '
           '„Motor nur mit Schütz“. Die Lehrkraft fragen, ob das so gewollt ist.',
   ];
+
+  /// Ab dieser Zahl belegter Quellen sagt [tatsachen] etwas zur Reserve.
+  static const _quellenSchwelle = 8;
+
+  List<String> _quellenTatsache(Stromlaufplanaufgabe aufgabe) {
+    final zahl = _kern.quellenZahl(aufgabe);
+    if (zahl.belegt < _quellenSchwelle) return const [];
+    final reserve = zahl.hoechstens - zahl.belegt;
+    return [
+      'Die Aufgabe belegt ${zahl.belegt} von höchstens ${zahl.hoechstens} '
+          'Quellen (Betätigungen, Schutzorgane und Zeitrelais). '
+          '${reserve > 0 ? 'Lernende haben eine Reserve von $reserve für weitere Betätigungen in ihrem Plan' : 'Es ist keine Reserve mehr da'}'
+          ': Mehr Quellen lassen sich nicht prüfen, ein Plan darüber bekommt '
+          '0 Punkte. Verzichte auf Betätigungen, die die Aufgabe nicht braucht.',
+    ];
+  }
 
   /// Die Teillösungen: die Musterlösung ohne das Hauptsymbol je eines Schützes,
   /// Zeitrelais, einer Leuchte oder eines Motors der Aufgabe, als Abgabe bewertet. Tatsachen,

@@ -329,6 +329,7 @@
     return text
       .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, '?')
       .replace(/[\u0000-\u001f<>&]/g, ' ')
+      .replace(/[=$]/g, (z) => String.fromCharCode(z.charCodeAt(0) + 0xfee0))
       .replace(/"/g, "'")
       .replace(/\\/g, '/')
       .replace(/\s+/g, ' ')

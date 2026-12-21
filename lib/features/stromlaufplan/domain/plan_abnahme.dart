@@ -75,17 +75,17 @@ Abnahme rechneAbnahmeNach(
   final auswertung = auswertungAusText(ans3);
   return AbnahmeGerechnet(
     antwortPasst: _passt(kern, plan, gegeben),
-    bestaetigt:
-        auswertung != null &&
-        auswertung.punkte <= frage.hoechst &&
-        auswertung.kennzeichen ==
-            kern.kennzeichen(
-              schluessel: frage.schluessel,
-              kennung: frage.kennung,
-              zahlen: gegeben,
-              punkte: auswertung.punkte,
-              text: auswertung.text,
-            ),
+    bestaetigt: auswertungBestaetigt(
+      auswertung,
+      hoechst: frage.hoechst,
+      kennzeichenVon: (punkte, text) => kern.kennzeichen(
+        schluessel: frage.schluessel,
+        kennung: frage.kennung,
+        zahlen: gegeben,
+        punkte: punkte,
+        text: text,
+      ),
+    ),
     auswertung: auswertung == null
         ? null
         : (punkte: auswertung.punkte, text: auswertung.text),

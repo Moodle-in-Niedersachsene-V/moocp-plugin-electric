@@ -11,7 +11,7 @@
  * Präfix `PlanBibliothek:`; Eingaben aus einem Plan prüft `PlanSim.lies`, nicht diese Datei.
  *
  * Konstanten: RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE (Maße in Pixeln), LEITER (L1, L2, L3, N, PE),
- * DREHUNGEN (0, 90, 180, 270), HAND_UND_SENSOR (die Arten der Hand- und Sensorbetätigung, gleiche Namen wie
+ * DREHUNGEN (0, 90, 180, 270), TEXT_ZEICHEN (so viele Zeichen darf der freie Text eines Bauteils haben), HAND_UND_SENSOR (die Arten der Hand- und Sensorbetätigung, gleiche Namen wie
  * `antrieb`) und ANSCHLUSSREGELN (die Regeln der Anschlussbezeichnung als Daten).
  *
  *   eintrag(typ)                  der Tabelleneintrag oder null
@@ -92,6 +92,7 @@
   const MOTOR6_HOEHE = 80;
   const LEITER = ['L1', 'L2', 'L3', 'N', 'PE'];
   const DREHUNGEN = [0, 90, 180, 270];
+  const TEXT_ZEICHEN = 500;
   /** Die Arten der Hand- und Sensorbetätigung; mehrere Kontakte eines Kennzeichens sind nur bei diesen erlaubt. */
   const HAND_UND_SENSOR = ['taster', 'schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'];
 
@@ -475,7 +476,7 @@
 
   return {
     hat, istObjekt, BESCHRIFTUNG_STUFEN,
-    RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
+    RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, TEXT_ZEICHEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
     eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
     kennzeichenSchluessel, zerlegeKennzeichen, beschriftungsstufen,
   };

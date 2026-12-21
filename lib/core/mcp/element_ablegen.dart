@@ -35,7 +35,8 @@ String codeausnahmeHinweis(ElementDatei element) {
 /// Legt das Element im Arbeitsordner ab und antwortet mit den Pfaden, dem
 /// Ausschnitt für den Text der Seite und den Hinweisen für die KI.
 ///
-/// Das Ziel ist der Ordner [ordnerArgument] (muss im Arbeitsordner liegen),
+/// Das Ziel ist der Ordner [ordnerArgument] (muss im Arbeitsordner liegen; ein
+/// genannter Ordner `dateien` steht für seinen Elternordner),
 /// sonst [sitzungsOrdner] (der Ordner, aus dem der Editor geöffnet wurde), sonst
 /// der eigene Ordner des Plugins. [erzeuge] baut das Element erst, wenn das Ziel
 /// feststeht: Ein falscher Ordner wird vor einem Fehler der Datei gemeldet.
@@ -43,7 +44,7 @@ String codeausnahmeHinweis(ElementDatei element) {
 /// `null`, wenn es nichts zu sagen gibt.
 Future<Antwort> legeElementAb({
   required Arbeitsordner arbeitsordner,
-  required Object? ordnerArgument,
+  required String? ordnerArgument,
   required String? sitzungsOrdner,
   required String titel,
   required ElementDatei Function() erzeuge,
@@ -51,8 +52,11 @@ Future<Antwort> legeElementAb({
 }) async {
   final String? ordner;
   final String ziel;
-  if (ordnerArgument is String && ordnerArgument.isNotEmpty) {
-    ziel = arbeitsordner.vorhandenerOrdner(ordnerArgument);
+  if (ordnerArgument != null) {
+    // `<ordner>/dateien` und `<ordner>` meinen denselben Ordner: Die Dateien
+    // kämen sonst nach `dateien/dateien`, wo moocp sie nicht findet.
+    final genannt = arbeitsordner.vorhandenerOrdner(ordnerArgument);
+    ziel = p.basename(genannt) == 'dateien' ? p.dirname(genannt) : genannt;
     ordner = arbeitsordner.fuerAntwort(ziel);
   } else if (sitzungsOrdner != null) {
     ziel = sitzungsOrdner;

@@ -601,6 +601,13 @@ globalThis.T = {
         expect(erg('pruefeVorgabe', [stand]).containsKey('fehler'), isFalse);
       });
 
+      test('der freie Text eines festen Teils gehört nicht zum Vergleich', () {
+        gesperrt();
+        final stand = fest(vorgabe());
+        (stand['bauteile'] as List)[1]['text'] = 'anderer Text';
+        expect(erg('pruefeVorgabe', [stand]).containsKey('fehler'), isFalse);
+      });
+
       test('ohne die Option wird jeder Stand unverändert angenommen', () {
         js.rufe('T.neuGesperrt', [vorgabe(), false]);
         final r = erg('pruefeVorgabe', [schaltung([])]);
@@ -3428,6 +3435,48 @@ T.sei = new EditorTeile.Seiten({}, true, {
         ruf('sperre');
         expect(erg('verlaengereSchiene', ['B1', 'ende', 400]), {'ok': false});
       });
+    });
+  });
+
+  group('Länge des freien Textes', () {
+    final zuLang = 'x' * 501;
+
+    setUp(() => js.rufe('T.neu', const []));
+
+    test('500 Zeichen gehen, 501 nicht: beim Beschriften', () {
+      ruf('legeAn', [
+        'spule',
+        100,
+        100,
+        {'bmk': 'Q1'},
+      ]);
+      final vorher = text(plan());
+      expect(
+        erg('beschrifte', [
+          'B1',
+          {'text': 'x' * 500},
+        ])['ok'],
+        isTrue,
+      );
+      final r = erg('beschrifte', [
+        'B1',
+        {'text': zuLang},
+      ]);
+      expect(r['ok'], isFalse);
+      expect(r['fehler'], contains('500'));
+      expect(vorher, isNot(text(plan())));
+      expect(bauteil('B1')['text'], 'x' * 500);
+    });
+
+    test('eine Schaltung mit zu langem Text lädt nicht', () {
+      final stand = schaltung([
+        b('B1', 'spule', 100, 100, {'text': zuLang}),
+      ]);
+      expect(
+        ruf('ladeFehler', [stand]),
+        allOf(contains('500'), contains('B1')),
+      );
+      expect(ruf('lade', [stand]), isFalse);
     });
   });
 }

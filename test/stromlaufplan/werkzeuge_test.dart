@@ -638,6 +638,27 @@ void main() {
       expect(aufgabeAusStackXml(xml).alsJson(), normiert(aufgabe));
     });
 
+    test(
+      'eine Aufgabe mit Mängeln wird abgelehnt und nichts geschrieben',
+      () async {
+        final aufgabe = _aufgabe('selbsthaltung')..remove('musterloesung');
+        aufgabe['anforderungen'] = [
+          ...(aufgabe['anforderungen'] as List),
+          {'id': 'stabil', 'art': 'immer', 'ausdruck': 'Q1', 'punkte': 1},
+        ];
+        final a = await frage({'aufgabe': aufgabe, 'vorlage': vorlage().path});
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('Die Prüfung meldet'));
+        expect(a.text, contains('stabil'));
+        expect(
+          Directory(p.join(arbeit, 'plugin-elektro'))
+              .listSync()
+              .whereType<File>(),
+          isEmpty,
+        );
+      },
+    );
+
     test('ohne aufgabe: die fertige Aufgabe aus dem Editor', () async {
       await oeffne(_aufgabe('selbsthaltung'));
       await seite.beendet.future;
@@ -736,12 +757,7 @@ void main() {
           'vorlage': vorlage().path,
         });
         expect(a.fehler, isTrue);
-        expect(a.text, contains('musterloesung fehlt'));
-        final verboten = _aufgabe('selbsthaltung')
-          ..['aufgabentext'] = 'siehe http://beispiel.de';
-        final b = await frage({'aufgabe': verboten, 'vorlage': vorlage().path});
-        expect(b.fehler, isTrue);
-        expect(b.text, contains('STACK-Frage lässt sich nicht erzeugen'));
+        expect(a.text, contains('Keine Musterlösung hinterlegt.'));
         expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
       },
     );
@@ -788,6 +804,25 @@ void main() {
 
     String eigener() =>
         Directory(p.join(arbeit, 'plugin-elektro')).resolveSymbolicLinksSync();
+
+    test(
+      'eine Aufgabe mit Mängeln wird abgelehnt und nichts geschrieben',
+      () async {
+        final aufgabe = _aufgabe('selbsthaltung');
+        aufgabe['anforderungen'] = [
+          ...(aufgabe['anforderungen'] as List),
+          {'id': 'stabil', 'art': 'immer', 'ausdruck': 'Q1', 'punkte': 1},
+        ];
+        final a = await element({'aufgabe': aufgabe});
+        expect(a.fehler, isTrue);
+        expect(a.text, contains('Die Prüfung meldet'));
+        expect(a.text, contains('stabil'));
+        expect(
+          Directory(p.join(arbeit, 'plugin-elektro', 'dateien')).existsSync(),
+          isFalse,
+        );
+      },
+    );
 
     test('die Dateien liegen im Ordner des Plugins, der Ausschnitt ist da', () async {
       final a = await element({'aufgabe': _aufgabe('selbsthaltung')});
@@ -868,6 +903,26 @@ void main() {
     );
 
     test(
+      'ein genannter Ordner dateien steht für seinen Elternordner',
+      () async {
+        final ziel = Directory(p.join(arbeit, 'kurs', 'seite'))
+          ..createSync(recursive: true);
+        Directory(p.join(ziel.path, 'dateien')).createSync();
+        final a = await element({
+          'aufgabe': _aufgabe('selbsthaltung'),
+          'ordner': p.join('kurs', 'seite', 'dateien'),
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('Der Ordner ist „${p.join('kurs', 'seite')}“'));
+        expect(dateien(ziel.path), hasLength(3));
+        expect(
+          Directory(p.join(ziel.path, 'dateien', 'dateien')).existsSync(),
+          isFalse,
+        );
+      },
+    );
+
+    test(
       'ein Ordner außerhalb wird abgewiesen, nichts wird geschrieben',
       () async {
         final fremd = Directory(p.join(temp.path, 'fremd'))..createSync();
@@ -927,11 +982,6 @@ void main() {
     test(
       'eine Aufgabe, die kein Element ergibt, wird mit Grund gemeldet',
       () async {
-        final verboten = _aufgabe('selbsthaltung')
-          ..['aufgabentext'] = 'siehe "http://beispiel.de/x"';
-        final a = await element({'aufgabe': verboten});
-        expect(a.fehler, isTrue);
-        expect(a.text, contains('Das Element lässt sich nicht erzeugen'));
         final ohneTitel = _aufgabe('selbsthaltung')..remove('titel');
         final b = await element({'aufgabe': ohneTitel});
         expect(b.fehler, isTrue);
@@ -1132,6 +1182,109 @@ void main() {
         final a = await rufe(werkzeuge.editor, {'datei': 'fehlt.xml'}, true);
         expect(a.fehler, isTrue);
         expect(seite.adresse, isNull);
+      },
+    );
+  });
+
+  group('falsche Eingaben', () {
+    const vorlageText =
+        '<quiz><question type="stack"><stackversion><text>2026101500'
+        '</text></stackversion></question></quiz>';
+
+    test('Parameter vom falschen Typ werden gemeldet', () async {
+      final vorlage = File(p.join(arbeit, 'vorlage.xml'))
+        ..writeAsStringSync(vorlageText);
+      final faelle = <(Werkzeug, Map<String, Object?>, String)>[
+        (werkzeuge.editor, {'aufgabe': 'text'}, 'aufgabe'),
+        (
+          werkzeuge.editor,
+          {
+            'entwurf': [1],
+          },
+          'entwurf',
+        ),
+        (werkzeuge.editor, {'datei': 5}, 'datei'),
+        (
+          werkzeuge.editorAendern,
+          {'entwurf': 'text', 'standnummer': 0},
+          'entwurf',
+        ),
+        (
+          werkzeuge.frage,
+          {'aufgabe': _aufgabe('selbsthaltung'), 'vorlage': 5},
+          'vorlage',
+        ),
+        (
+          werkzeuge.frage,
+          {
+            'aufgabe': _aufgabe('selbsthaltung'),
+            'vorlage': vorlage.path,
+            'aufgabentext': 5,
+          },
+          'aufgabentext',
+        ),
+        (
+          werkzeuge.element,
+          {'aufgabe': _aufgabe('selbsthaltung'), 'ordner': 5},
+          'ordner',
+        ),
+        (werkzeuge.lesen, {'datei': 5}, 'datei'),
+      ];
+      for (final (w, argumente, name) in faelle) {
+        final a = await rufe(w, argumente, true);
+        expect(a.fehler, isTrue, reason: '${w.name} $name: ${a.text}');
+        expect(a.text, contains('„$name“'), reason: '${w.name} $name');
+      }
+      expect(seite.adresse, isNull, reason: 'es wurde nichts geöffnet');
+      expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+    });
+
+    test('ein nicht lesbarer Stand der Seite wird gemeldet', () async {
+      seite.offenLassen = true;
+      await oeffne(_aufgabe('selbsthaltung'));
+      await seite._sende('stand', {'nummer': 1, 'stand': 'kaputt'});
+      final a = await rufe(werkzeuge.editorLesen);
+      expect(a.fehler, isTrue, reason: a.text);
+      expect(a.text, contains('kein JSON-Objekt'));
+    });
+
+    test(
+      'eine Logikaufgabe bekommt den Hinweis auf die Logikwerkzeuge',
+      () async {
+        final logik = _lies('test/logik/beispiele/muehle-band/aufgabe.json');
+        final vorlage = File(p.join(arbeit, 'vorlage.xml'))
+          ..writeAsStringSync(vorlageText);
+        final logikXml = File(p.join(arbeit, 'logik.xml'))
+          ..writeAsStringSync(
+            '<quiz><question><questionvariables><text>/* ELEKTRO_LOGIKAUFGABE {} */'
+            '</text></questionvariables></question></quiz>',
+          );
+        final logikHtml = File(p.join(arbeit, 'logik.html'))
+          ..writeAsStringSync(
+            '<script type="application/json" id="elektro-logikaufgabe">{}</script>',
+          );
+        final faelle = <(Werkzeug, Map<String, Object?>)>[
+          (werkzeuge.editor, {'aufgabe': logik}),
+          (werkzeuge.editor, {'entwurf': logik}),
+          (werkzeuge.editor, {'datei': logikXml.path}),
+          (werkzeuge.pruefen, {'aufgabe': logik}),
+          (werkzeuge.frage, {'aufgabe': logik, 'vorlage': vorlage.path}),
+          (werkzeuge.element, {'aufgabe': logik}),
+          (werkzeuge.lesen, {'datei': logikXml.path}),
+          (werkzeuge.lesen, {'datei': logikHtml.path}),
+        ];
+        for (final (w, argumente) in faelle) {
+          final a = await rufe(w, argumente, true);
+          expect(a.fehler, isTrue, reason: '${w.name}: ${a.text}');
+          expect(a.text, contains('elektro_logik_'), reason: w.name);
+        }
+        final frage = await rufe(werkzeuge.frage, {
+          'aufgabe': _aufgabe('selbsthaltung'),
+          'vorlage': logikXml.path,
+        }, true);
+        expect(frage.fehler, isTrue);
+        expect(frage.text, contains('elektro_logik_'));
+        expect(seite.adresse, isNull, reason: 'es wurde nichts geöffnet');
       },
     );
   });

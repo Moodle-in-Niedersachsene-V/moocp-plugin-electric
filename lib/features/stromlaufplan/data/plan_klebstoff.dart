@@ -36,6 +36,14 @@ var ElektroPlanKern = (function () {
   function aufgabeFehler(aufgabe) {
     return PlanPruef.pruefeAufgabe(aufgabe);
   }
+  // Die Rechnung der Sperre im Editor (PlanModell), nicht eine zweite: null, wenn die Vorgabe nicht gesperrt ist oder
+  // in der Schaltung steckt.
+  function vorgabeUnterschiede(aufgabe, schaltung) {
+    return new PlanModell(aufgabe).vorgabeUnterschiede(schaltung);
+  }
+  function quellenZahl(aufgabe) {
+    return { belegt: PlanPruef.quellen(aufgabe).length, hoechstens: PlanPruef.MAX_QUELLEN };
+  }
   function steigende(aufgabe, ausdruck) {
     return PlanPruef.steigende(aufgabe, ausdruck);
   }
@@ -45,13 +53,13 @@ var ElektroPlanKern = (function () {
   function fingerabdruck(schaltung) {
     return PlanPruef.fingerabdruck(schaltung);
   }
-  // antwort ist der Fingerabdruck als JSON-Text (das Antwortfeld ans1), auswertung das Feld ans3.
+  // antwort ist der Fingerabdruck als Text, wie ihn der Auswerter in das Antwortfeld ans1 schreibt, auswertung das Feld ans3.
   function auswertung(aufgabe, schaltung, kennung, schluessel) {
     const auswerter = PlanPruef.auswerter(aufgabe, kennung, schluessel);
     if (auswerter.fehler !== undefined) return { fehler: auswerter.fehler };
     let ergebnis = null;
-    const fehler = auswerter.aendere(schaltung, (abdruck, text) => {
-      ergebnis = { antwort: JSON.stringify(abdruck), auswertung: text };
+    const fehler = auswerter.aendere(schaltung, (antwort, text) => {
+      ergebnis = { antwort, auswertung: text };
     });
     return fehler === null ? ergebnis : fehler;
   }
@@ -69,7 +77,7 @@ var ElektroPlanKern = (function () {
     return PlanPruef.vergleiche(aufgabe, alt, neu);
   }
   return {
-    bewerte, bewerteBegrenzt, teilloesungen, schaltungsfehler, aufgabeFehler, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
+    bewerte, bewerteBegrenzt, teilloesungen, schaltungsfehler, aufgabeFehler, vorgabeUnterschiede, quellenZahl, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
     kennzeichen, netzliste, vergleiche,
   };
 })();

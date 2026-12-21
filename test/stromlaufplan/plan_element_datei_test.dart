@@ -22,6 +22,8 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart'
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/block_umgebung.dart';
+
 const _beispiele = 'test/stromlaufplan/beispiele';
 const _vergleich = 'test/stromlaufplan/vergleich';
 const _namen = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
@@ -385,11 +387,47 @@ void main() {
       );
     });
 
-    test('Aufgabe mit fremder Adresse ergibt keine Datei', () {
-      final j = _json('selbsthaltung')
-        ..['aufgabentext'] = 'siehe "http://beispiel.de/x"';
+    test('scheitert der Start, steht im Rahmen eine Meldung', () {
+      final datei = erzeuger.erzeuge(_aufgabe('selbsthaltung'));
+      final skripte = RegExp(r'<script[^>]*>\n([\s\S]*?)\n</script>')
+          .allMatches(datei.html)
+          .toList();
+      final block = skripte.first[1]!;
+      final code = skripte.last[1]!;
+      final engine = JsEngine();
+      addTearDown(engine.freigeben);
+      for (final teil in [
+        blockUmgebung,
+        'editorWirft = true;',
+        'document.getElementById = function (id) { return id === "plan-editor" ? kasten : '
+            '{ textContent: ${jsonEncode(block)} }; };',
+        code,
+      ]) {
+        final r = engine.auswerten(teil);
+        expect(r.istFehler, isFalse, reason: r.text);
+      }
+      final text = engine
+          .auswerten(
+            'kasten.children.map(function (k) { return k.textContent; }).join("|")',
+          )
+          .text;
+      expect(text, contains('konnte nicht starten'));
+      expect(text, contains('Technische Angabe: Stand nicht ladbar'));
+    });
+
+    test('Verbotenes im Code der Quellen ergibt keine Datei', () {
+      final j = _json('selbsthaltung');
+      final mitAdresse = PlanStackQuellen(
+        kernGemeinsam: quellen.kernGemeinsam,
+        sim: quellen.sim,
+        pruef: quellen.pruef,
+        hilfe: quellen.hilfe,
+        editor: '${quellen.editor}\nvar a = "http://beispiel.de/x";',
+        editorCss: quellen.editorCss,
+        abnahmeMac: quellen.abnahmeMac,
+      );
       expect(
-        () => erzeuger.erzeuge(_ausJson(j)),
+        () => PlanElementErzeuger(mitAdresse).erzeuge(_ausJson(j)),
         throwsA(isA<ElementFehler>()),
       );
     });

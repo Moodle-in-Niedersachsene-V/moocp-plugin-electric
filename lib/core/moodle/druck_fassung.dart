@@ -26,3 +26,17 @@ class DruckFassung {
 /// Fragen ab); den SVG-Namensraum, den `<img>` braucht, setzt dieser Schritt.
 String svgMitNamensraum(String svg) =>
     svg.replaceFirst('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+
+/// Raum zum Zeichnen: so viele Karofelder von 2 cm (12 cm).
+const _loesungsplatz = 6;
+
+/// Der Rahmen der Papierfassung um [inhalt]: der Aufgabentext (HTML, wenn es
+/// einen gibt) vorweg, der Raum zum Zeichnen am Ende.
+String druckBlock(List<String> inhalt, {String? aufgabentextHtml}) => [
+  '<div class="ab-nur-drucken d-none d-print-block">',
+  if (aufgabentextHtml != null && aufgabentextHtml.isNotEmpty) aufgabentextHtml,
+  ...inhalt,
+  for (var i = 0; i < _loesungsplatz; i++)
+    '<div class="ab-loesungsplatz-2"></div>',
+  '</div>',
+].join('\n');

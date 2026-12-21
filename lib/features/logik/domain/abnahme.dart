@@ -77,17 +77,17 @@ Abnahme rechneAbnahmeNach(
   final zahlen = [for (final b in gegeben.bloecke) ...b, ...gegeben.ausgaenge];
   return AbnahmeGerechnet(
     antwortPasst: _passt(kern, frage, schaltung, gegeben),
-    bestaetigt:
-        auswertung != null &&
-        auswertung.punkte <= frage.hoechst &&
-        auswertung.kennzeichen ==
-            kern.kennzeichen(
-              schluessel: frage.schluessel,
-              kennung: frage.kennung,
-              zahlen: zahlen,
-              punkte: auswertung.punkte,
-              text: auswertung.text,
-            ),
+    bestaetigt: auswertungBestaetigt(
+      auswertung,
+      hoechst: frage.hoechst,
+      kennzeichenVon: (punkte, text) => kern.kennzeichen(
+        schluessel: frage.schluessel,
+        kennung: frage.kennung,
+        zahlen: zahlen,
+        punkte: punkte,
+        text: text,
+      ),
+    ),
     auswertung: auswertung == null
         ? null
         : (punkte: auswertung.punkte, text: auswertung.text),

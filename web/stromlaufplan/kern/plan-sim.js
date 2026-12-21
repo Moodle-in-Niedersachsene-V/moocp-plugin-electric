@@ -254,6 +254,9 @@
     }
     if (b.bmk !== undefined && typeof b.bmk !== 'string') fehler.push(name + ': Das Kennzeichen muss ein Text sein.');
     if (b.text !== undefined && typeof b.text !== 'string') fehler.push(name + ': Das Feld „text“ enthält keinen Text.');
+    else if (b.text !== undefined && b.text.length > PlanBibliothek.TEXT_ZEICHEN) {
+      fehler.push(name + ': Der Text darf höchstens ' + PlanBibliothek.TEXT_ZEICHEN + ' Zeichen lang sein.');
+    }
     if (b.anschluesse !== undefined) {
       if (!istObjekt(b.anschluesse)) {
         fehler.push(name + ': Die Anschlussbezeichnungen müssen als Objekt mit Anschluss und Bezeichnung angegeben werden.');

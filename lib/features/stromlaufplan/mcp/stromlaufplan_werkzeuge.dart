@@ -61,9 +61,19 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
   // dafür den Webordner suchen.
   Future<PlanEditor>? _editorFuture;
 
-  Future<PlanEditor> get _planEditor => _editorFuture ??= _web().then(
-    (web) => PlanEditor(EditorDienst(webOrdner: web, browser: _browser)),
-  );
+  Future<PlanEditor> get _planEditor => _editorFuture ??= _legeEditorAn();
+
+  /// Findet der Aufruf `web/` nicht, bleibt der Fehlschlag nicht bis zum
+  /// Neustart haften: Der nächste Aufruf sucht noch einmal.
+  Future<PlanEditor> _legeEditorAn() async {
+    try {
+      final web = await _web();
+      return PlanEditor(EditorDienst(webOrdner: web, browser: _browser));
+    } catch (_) {
+      _editorFuture = null;
+      rethrow;
+    }
+  }
 
   @override
   Future<void> profilEndet(String profil) async {
@@ -165,12 +175,13 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       },
     ),
     aufruf: (aufruf) => _melde(() async {
-      final aufgabe = objektOderNull(aufruf.argumente['aufgabe']);
-      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
-      final dateiArgument = aufruf.argumente['datei'];
-      final datei = dateiArgument is String && dateiArgument.isNotEmpty
-          ? dateiArgument
-          : null;
+      final aufgabe = _keineLogikaufgabe(
+        objektParameter(aufruf.argumente, 'aufgabe'),
+      );
+      final entwurf = _keineLogikaufgabe(
+        objektParameter(aufruf.argumente, 'entwurf'),
+      );
+      final datei = textParameter(aufruf.argumente, 'datei');
       if ([aufgabe, entwurf, datei].nonNulls.length > 1) {
         return const Antwort.fehler(
           'Gib höchstens eines von „datei“, „aufgabe“ und „entwurf“ an, nicht '
@@ -350,9 +361,11 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       required: ['entwurf', 'standnummer'],
     ),
     aufruf: (aufruf) => _melde(() async {
-      final entwurf = objektOderNull(aufruf.argumente['entwurf']);
+      final entwurf = _keineLogikaufgabe(
+        objektParameter(aufruf.argumente, 'entwurf'),
+      );
       if (entwurf == null) {
-        return const Antwort.fehler('„entwurf“ fehlt oder ist kein Objekt.');
+        return const Antwort.fehler('„entwurf“ fehlt.');
       }
       final nummer = aufruf.argumente['standnummer'];
       if (nummer is! num || nummer != nummer.toInt()) {
@@ -579,10 +592,12 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     aufruf: (aufruf) => _melde(() async {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
+      await _verlangeGepruefte(aufgabe);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
-      final vorlageArgument = aufruf.argumente['vorlage'];
+      final vorlageArgument = textParameter(aufruf.argumente, 'vorlage');
+      final aufgabentext = textParameter(aufruf.argumente, 'aufgabentext');
       final String vorlagePfad;
-      if (vorlageArgument is String && vorlageArgument.isNotEmpty) {
+      if (vorlageArgument != null) {
         vorlagePfad = arbeitsordner.vorhandeneDatei(vorlageArgument);
       } else {
         final xmlDatei = ausEditor ? _sitzung.xmlDatei : null;
@@ -597,16 +612,16 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         vorlagePfad = xmlDatei;
       }
       final vorlage = File(vorlagePfad).readAsStringSync();
+      if (vorlage.contains(_logikMarke)) throw const Anleitung(_logikHinweis);
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
       final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
-      final text = aufruf.argumente['aufgabentext'];
       final stackFrage = await _mitKern(
         (kern) => PlanStackFrageErzeuger(
           kern,
           quellen,
-        ).erzeuge(aufgabe, aufgabentextHtml: text is String ? text : null),
+        ).erzeuge(aufgabe, aufgabentextHtml: aufgabentext),
       );
       return legeStackFrageAb(
         frage: stackFrage,
@@ -668,11 +683,12 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     aufruf: (aufruf) => _melde(() async {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
+      await _verlangeGepruefte(aufgabe);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       return legeElementAb(
         arbeitsordner: arbeitsordner,
-        ordnerArgument: aufruf.argumente['ordner'],
+        ordnerArgument: textParameter(aufruf.argumente, 'ordner'),
         sitzungsOrdner: ausEditor ? _sitzung.elementOrdner : null,
         titel: aufgabe.titel ?? '',
         erzeuge: () => PlanElementErzeuger(quellen).erzeuge(aufgabe),
@@ -709,10 +725,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     ),
     aufruf: (aufruf) => _melde(() async {
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
-      final datei = aufruf.argumente['datei'];
-      if (datei is! String || datei.isEmpty) {
-        throw const FormatFehler('datei fehlt.');
-      }
+      final datei = textParameter(aufruf.argumente, 'datei');
+      if (datei == null) throw const FormatFehler('datei fehlt.');
       final (art, aufgabe) = _leseAufgabeDatei(
         arbeitsordner.vorhandeneDatei(datei),
       );
@@ -734,6 +748,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
   ) async {
     final angegeben = aufruf.argumente['aufgabe'];
     if (angegeben != null) {
+      if (angegeben is Map) {
+        _keineLogikaufgabe(angegeben.cast<String, Object?>());
+      }
       return Stromlaufplanaufgabe.ausJson(JsonObjekt.von(angegeben, 'aufgabe'));
     }
     const ausweg = ' Gib stattdessen „aufgabe“ an.';
@@ -764,6 +781,29 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           'Editor, aber es gibt keine.$ausweg',
         );
     }
+  }
+
+  /// Lehnt eine Aufgabe mit Mängeln ab ([Anleitung] mit den Meldungen der
+  /// Aufgabenprüfung), bevor Frage oder Element aus ihr entstehen: Eine Frage
+  /// aus einer ungeprüften Aufgabe kann Lernenden Punkte verwehren oder
+  /// schenken. Hat das Plugin genau diese Aufgabe nach „Fertig“ schon geprüft,
+  /// entfällt die zweite Prüfung.
+  Future<void> _verlangeGepruefte(Stromlaufplanaufgabe aufgabe) async {
+    if (identical(aufgabe, _sitzung.gepruefteAufgabe)) return;
+    final meldungen = await _mitKern(
+      (kern) => PlanBewertung(kern).pruefeAufgabe(aufgabe),
+    );
+    if (meldungen.isEmpty) return;
+    throw Anleitung(
+      [
+        'Die Prüfung meldet ${meldungen.length} '
+            '${meldungen.length == 1 ? 'Mangel' : 'Mängel'}; aus dieser '
+            'Aufgabe wird nichts erzeugt:',
+        for (final m in meldungen) '- $m',
+        'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
+            'mit elektro_stromlaufplan_pruefen erneut.',
+      ].join('\n'),
+    );
   }
 
   /// Prüft [aufgabe] wie `elektro_stromlaufplan_pruefen`: die Meldungen und die
@@ -934,6 +974,26 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
   }
 }
 
+const _logikHinweis =
+    'Das ist eine Logikaufgabe (Verknüpfungssteuerung im Stil von LOGO!), '
+    'keine Stromlaufplanaufgabe. Nimm dafür die Werkzeuge elektro_logik_… '
+    '(Skill elektro-logikaufgabe).';
+
+/// Kennungen einer Logikaufgabe in Frage und Element.
+const _logikMarke = 'ELEKTRO_LOGIKAUFGABE';
+const _logikBlock = 'elektro-logikaufgabe';
+
+/// [json], wenn es keine Logikaufgabe ist; sonst eine [Anleitung] mit dem
+/// Hinweis auf die richtigen Werkzeuge. Logikaufgaben haben `eingaenge` und
+/// `ausgaenge`, Stromlaufplanaufgaben nie.
+Map<String, Object?>? _keineLogikaufgabe(Map<String, Object?>? json) {
+  if (json != null &&
+      (json.containsKey('eingaenge') || json.containsKey('ausgaenge'))) {
+    throw const Anleitung(_logikHinweis);
+  }
+  return json;
+}
+
 /// Der Einsatzort, aus dem eine Stromlaufplanaufgabe gelesen wurde.
 enum _Einsatzort {
   frage('STACK-Frage'),
@@ -948,6 +1008,9 @@ enum _Einsatzort {
 /// Elements); wirft [FormatFehler].
 (_Einsatzort, Stromlaufplanaufgabe) _leseAufgabeDatei(String pfad) {
   final inhalt = File(pfad).readAsStringSync();
+  if (inhalt.contains(_logikMarke) || inhalt.contains(_logikBlock)) {
+    throw const Anleitung(_logikHinweis);
+  }
   return switch (p.extension(pfad).toLowerCase()) {
     '.xml' => (_Einsatzort.frage, aufgabeAusStackXml(inhalt)),
     '.html' || '.htm' => (_Einsatzort.element, aufgabeAusElement(inhalt)),

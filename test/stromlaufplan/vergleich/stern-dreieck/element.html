@@ -427,7 +427,7 @@
 
 /*
  * Kopf der Aufgabe im Erstellmodus (aufgabenkopf.js). Dieselbe Gestalt wie `.le-erstellkopf` des Logikeditors; die Regeln stehen
- * hier noch einmal, weil sie in editor.css des Logikeditors liegen und dessen Datei in die erzeugten Fragen eingebettet wird.
+ * hier noch einmal, weil die Frage der Stromlaufplanaufgabe nur die gemeinsamen Stile und plan.css einbettet, nicht die Datei des Logikeditors.
  */
 .sp-erstellkopf { padding: 5px 10px 4px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
 .sp-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }
@@ -602,6 +602,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return text
       .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, '?')
       .replace(/[\u0000-\u001f<>&]/g, ' ')
+      .replace(/[=$]/g, (z) => String.fromCharCode(z.charCodeAt(0) + 0xfee0))
       .replace(/"/g, "'")
       .replace(/\\/g, '/')
       .replace(/\s+/g, ' ')
@@ -913,6 +914,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const MOTOR6_HOEHE = 80;
   const LEITER = ['L1', 'L2', 'L3', 'N', 'PE'];
   const DREHUNGEN = [0, 90, 180, 270];
+  const TEXT_ZEICHEN = 500;
   const HAND_UND_SENSOR = ['taster', 'schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'];
   function zweiAnschluesse() {
     return [
@@ -1219,7 +1221,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   return {
     hat, istObjekt, BESCHRIFTUNG_STUFEN,
-    RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
+    RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, TEXT_ZEICHEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
     eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
     kennzeichenSchluessel, zerlegeKennzeichen, beschriftungsstufen,
   };
@@ -1337,6 +1339,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     if (b.bmk !== undefined && typeof b.bmk !== 'string') fehler.push(name + ': Das Kennzeichen muss ein Text sein.');
     if (b.text !== undefined && typeof b.text !== 'string') fehler.push(name + ': Das Feld „text“ enthält keinen Text.');
+    else if (b.text !== undefined && b.text.length > PlanBibliothek.TEXT_ZEICHEN) {
+      fehler.push(name + ': Der Text darf höchstens ' + PlanBibliothek.TEXT_ZEICHEN + ' Zeichen lang sein.');
+    }
     if (b.anschluesse !== undefined) {
       if (!istObjekt(b.anschluesse)) {
         fehler.push(name + ': Die Anschlussbezeichnungen müssen als Objekt mit Anschluss und Bezeichnung angegeben werden.');
@@ -4062,7 +4067,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         const abdruck = fingerabdruck(schaltung);
         if (!Array.isArray(abdruck)) return abdruck;
         const b = bericht(aufgabe, schaltung, { daten: daten });
-        schreibe(abdruck, auswertungText(aufgabe, b, abdruck, kennung, schluessel));
+        schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
         return null;
       },
     };
@@ -4218,7 +4223,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     };
   }
   return {
-    GRENZE, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
+    GRENZE, MAX_QUELLEN, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
     auswertungText, auswerter, vergleiche,
   };
 });
@@ -6252,6 +6257,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function festeGestalt(b) {
     const o = ausgabeBauteil(b);
     delete o.lage;
+    delete o.text;
     delete o.fest;
     return JSON.stringify(o);
   }
@@ -6492,7 +6498,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (!this.vorgabeGesperrt || !istObjekt(v) || this.ladeFehler(v) !== null) return null;
       return this._leseSchaltung(v);
     }
-    vorgabeAbweichung(schaltung) {
+    vorgabeUnterschiede(schaltung) {
       const soll = this._vorgabe();
       if (soll === null || this.ladeFehler(schaltung) !== null) return null;
       const ist = this._leseSchaltung(schaltung);
@@ -6510,7 +6516,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const genannt = probleme.slice(0, 3);
       if (probleme.length > 3) genannt.push(probleme.length - 3 + ' weitere Bauteile');
       if (leitungen > 0) genannt.push(leitungen === 1 ? 'eine Leitung fehlt oder verläuft anders' : leitungen + ' Leitungen fehlen oder verlaufen anders');
-      return genannt.length === 0 ? null : 'Die gesperrte Vorgabe der Aufgabe ist darin verändert: ' + genannt.join(', ') + '.';
+      return genannt.length === 0 ? null : genannt.join(', ');
+    }
+    vorgabeAbweichung(schaltung) {
+      const unterschiede = this.vorgabeUnterschiede(schaltung);
+      return unterschiede === null ? null : 'Die gesperrte Vorgabe der Aufgabe ist darin verändert: ' + unterschiede + '.';
     }
     pruefeVorgabe(schaltung) {
       const soll = this._vorgabe();
@@ -6557,6 +6567,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       }
       if (f.text !== undefined) {
         if (typeof f.text !== 'string') return 'Der Text muss ein Text sein.';
+        if (f.text.length > PlanBibliothek.TEXT_ZEICHEN) return 'Der Text darf höchstens ' + PlanBibliothek.TEXT_ZEICHEN + ' Zeichen lang sein.';
         if (f.text === '') delete b.text;
         else b.text = f.text;
       }
@@ -8756,6 +8767,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const anschluesse = nurText ? null : anschlussFelder(k, b, e);
     const kennzeichenFehlerZeile = h('div', { class: 'sp-feld-fehler' });
     const textFeld = h('textarea', { class: 'le-feld sp-textfeld', rows: nurText ? 3 : 2, 'aria-label': nurText ? 'Text' : 'Freier Text' });
+    textFeld.maxLength = Bib.TEXT_ZEICHEN;
     textFeld.value = typeof b.text === 'string' ? b.text : '';
     const zeitFeld = zeitFeldFuer(b, e);
     const zeitFehlerZeile = h('div', { class: 'sp-feld-fehler' });
@@ -10885,8 +10897,24 @@ body { margin: 0; padding: .5rem; background: transparent; }
 })(typeof window !== 'undefined' ? window : globalThis);
 ;
 
-  var AUFGABE = JSON.parse(document.getElementById('elektro-stromlaufplanaufgabe').textContent);
-  window.PlanEditor.starte(document.getElementById('plan-editor'), AUFGABE, { fuellen: true });
+  var kasten = document.getElementById('plan-editor');
+  try {
+    var AUFGABE = JSON.parse(document.getElementById('elektro-stromlaufplanaufgabe').textContent);
+    window.PlanEditor.starte(kasten, AUFGABE, { fuellen: true });
+  } catch (fehler) {
+    // Statt eines leeren Rahmens sagt das Element, was nicht geht; die Konsole bekommt die Ausnahme auch.
+    if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+    kasten.textContent = '';
+    kasten.style.cssText = 'height:auto;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
+    var hinweis = document.createElement('p');
+    hinweis.style.margin = '0 0 6px';
+    hinweis.textContent = 'Der Schaltungseditor konnte nicht starten. Bitte gib deiner Lehrkraft Bescheid.';
+    var technik = document.createElement('p');
+    technik.style.cssText = 'margin:0;font:12px/1.35 Consolas,monospace;color:#555';
+    technik.textContent = 'Technische Angabe: ' + (fehler && fehler.message ? fehler.message : String(fehler));
+    kasten.appendChild(hinweis);
+    kasten.appendChild(technik);
+  }
 })();
 </script>
 </body>

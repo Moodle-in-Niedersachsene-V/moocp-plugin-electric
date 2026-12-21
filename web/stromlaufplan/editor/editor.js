@@ -31,10 +31,12 @@
  *   editor.pruefe()        wie der Knopf „Lösung prüfen“ (nur mit anzeige.feedback, im Lesemodus auch ohne ihn, wenn die Aufgabe
  *                          Anforderungen hat); gibt den Bericht zurück, oder null, wenn es nichts zu prüfen gibt oder die Suche
  *                          länger als 100 ms dauert (sie rechnet dann in Scheiben weiter und zeigt das Ergebnis, wenn sie fertig ist)
+ *   editor.meldung(text, fehler)  zeigt eine Meldung in der Statuszeile (fehler: true als Fehler); die STACK-Frage sagt damit, wenn die
+ *                          Auswertung scheitert oder eine gespeicherte Lösung nicht lädt
  *   editor.beende()        baut den Editor ab: nimmt alle Hörer an Dokument und Fenster ab
  * Nur im Erstellmodus: editor.entwurf() (die Entwurfsdatei als Objekt), editor.veraendert() (Ungespeichertes?),
  *   editor.zieht() (läuft gerade ein Ziehen?), editor.uebernimmEntwurf(quelle) (ersetzt Felder und beide Seiten, je Seite ein
- *   Rückgängig-Schritt), editor.meldung(text, fehler) (Meldung in der Statuszeile).
+ *   Rückgängig-Schritt).
  * PlanEditor.standErzeugen, PlanEditor.standLesen und PlanEditor.Entwurf sind die von editor/entwurf.js.
  *
  * Optionen von starte (alle freiwillig):

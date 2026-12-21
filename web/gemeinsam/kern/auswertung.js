@@ -46,12 +46,15 @@
 
   /**
    * Text der Rückmeldung für Maxima: eine Zeile ohne Zeichen, die dort stören (Anführungszeichen,
-   * Rückstrich, Umbrüche, spitze Klammern, &) und ohne Zeichen außerhalb der Grundebene.
+   * Rückstrich, Umbrüche, spitze Klammern, &) und ohne Zeichen außerhalb der Grundebene. STACK schreibt Eingaben um
+   * (`$$`, `on…=`, `href=`, `src=`); ein umgeschriebener Text stimmt nicht mehr mit dem Hash überein. Deshalb steht für
+   * jedes `=` und `$` das Zeichen derselben Form in Vollbreite: Es bleibt lesbar, und keine der Regeln trifft es.
    */
   function bereinigeText(text) {
     return text
       .replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, '?')
       .replace(/[\u0000-\u001f<>&]/g, ' ')
+      .replace(/[=$]/g, (z) => String.fromCharCode(z.charCodeAt(0) + 0xfee0))
       .replace(/"/g, "'")
       .replace(/\\/g, '/')
       .replace(/\s+/g, ' ')

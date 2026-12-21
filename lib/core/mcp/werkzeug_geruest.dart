@@ -11,6 +11,36 @@ final class Anleitung implements Exception {
 Map<String, Object?>? objektOderNull(Object? wert) =>
     wert is Map ? wert.cast<String, Object?>() : null;
 
+/// Der Parameter [name] als JSON-Objekt; `null`, wenn er fehlt. Hat er einen
+/// anderen Typ, ist das eine [Anleitung]: Still übergangen bekäme die KI die
+/// Antwort auf eine andere Frage als die, die sie gestellt hat.
+Map<String, Object?>? objektParameter(
+  Map<String, dynamic> argumente,
+  String name,
+) {
+  final wert = argumente[name];
+  if (wert == null) return null;
+  if (wert is Map) return wert.cast<String, Object?>();
+  throw Anleitung('„$name“ muss ein JSON-Objekt sein, nicht ${_art(wert)}.');
+}
+
+/// Der Parameter [name] als Text; `null`, wenn er fehlt oder leer ist. Hat er
+/// einen anderen Typ, ist das eine [Anleitung] (siehe [objektParameter]).
+String? textParameter(Map<String, dynamic> argumente, String name) {
+  final wert = argumente[name];
+  if (wert == null) return null;
+  if (wert is String) return wert.isEmpty ? null : wert;
+  throw Anleitung('„$name“ muss ein Text sein, nicht ${_art(wert)}.');
+}
+
+String _art(Object wert) => switch (wert) {
+  String() => 'ein Text',
+  num() => 'eine Zahl',
+  bool() => 'ein Wahrheitswert',
+  List() => 'eine Liste',
+  _ => 'etwas anderes',
+};
+
 /// Führt [arbeit] aus und macht die Fehler, die die KI beheben kann, zu einer
 /// Antwort mit Meldung: eine [Anleitung] mit ihrer Meldung, jeden anderen
 /// Fehler, den [uebersetze] kennt (mit dem Satz für die KI beantwortet). Jeder

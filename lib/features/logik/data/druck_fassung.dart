@@ -16,9 +16,6 @@ const _schaltverhalten = {
 
 String _html(String s) => const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
 
-/// Raum zum Zeichnen: so viele Karofelder von 2 cm (12 cm).
-const _loesungsplatz = 6;
-
 /// Erzeugt die Papierfassung (Bausteine, Ein- und Ausgänge, Ausgangsstellung,
 /// Platz zum Zeichnen). Die Zeichnungen kommen aus den Figurfunktionen des
 /// Editors, ausgeführt in einer eigenen [JsEngine] ohne Browser; so sehen
@@ -44,10 +41,7 @@ class DruckFassungErzeuger {
     String bild(String datei, String alt) =>
         '<p><img src="@@PLUGINFILE@@/${_html(datei)}" alt="${_html(alt)}" '
         'class="img-fluid"></p>';
-    final html = [
-      '<div class="ab-nur-drucken d-none d-print-block">',
-      if (aufgabentextHtml != null && aufgabentextHtml.isNotEmpty)
-        aufgabentextHtml,
+    final html = druckBlock([
       '<p><strong>Bausteine</strong></p>',
       bild(
         bausteinDatei,
@@ -62,10 +56,7 @@ class DruckFassungErzeuger {
           'Die vorgegebene Schaltung, in der die Lösung weitergezeichnet wird.',
         ),
       ],
-      for (var i = 0; i < _loesungsplatz; i++)
-        '<div class="ab-loesungsplatz-2"></div>',
-      '</div>',
-    ].join('\n');
+    ], aufgabentextHtml: aufgabentextHtml);
     return DruckFassung(
       html: html,
       dateien: {

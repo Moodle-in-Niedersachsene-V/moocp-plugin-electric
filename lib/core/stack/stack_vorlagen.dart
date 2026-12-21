@@ -156,35 +156,35 @@ const _vorlageInDerFrage = r'''  // In der STACK-Frage
         + ', attr=' + attr(e1) + '/' + attr(e2) + ', Modus=' + (editor && editor.nurLesen() ? 'lesen' : 'bearbeiten') + ' (beim Start ' + (lesen ? 'lesen' : 'bearbeiten') + ')'
         + ', Quelle=' + quelleArt + (quelle ? ' (' + quelle.length + ' Zeichen)' : '') + ', Download=' + download;
     };
-    var auswerter = window.@@AUSWERTER@@.auswerter(AUFGABE, FRAGE_NR, FRAGE_ZAHL);
+    var auswerter = window.@@AUSWERTER@@.auswerter(AUFGABE, FRAGE_NR, FRAGE_ZAHL);@@MELDEFUNKTION@@
     var schreibe = function (ed) {
       if (ed.nurLesen()) return;          // abgegeben: nichts mehr in ans1/ans2/ans3 schreiben
       var schaltung = ed.schaltung();
       try {
         // Schaltung und Auswertung gehen immer zusammen ins Antwortfeld: Wer jetzt abgibt, hat zu seiner Schaltung eine passende Auswertung.
-        auswerter.aendere(schaltung, function (antwort, auswertung) {
+        @@ERGEBNIS@@auswerter.aendere(schaltung, function (antwort, auswertung) {
           e1.value = antwort;
           e2.value = JSON.stringify(schaltung);
           e3.value = auswertung;
           e1.dispatchEvent(new Event('change'));
           e2.dispatchEvent(new Event('change'));
           e3.dispatchEvent(new Event('change'));
-        });
+        });@@ABGELEHNT@@
       } catch (fehler) {
-        if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+        if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);@@AUSNAHME@@
       }
     };
-    var o2 = exportOptionen();
+    var o2 = exportOptionen();@@STANDMELDUNG@@
     o2.nurLesen = lesen;
     if (e2.value) {
       try {
         var d = JSON.parse(e2.value);
-        if (d && Array.isArray(d.@@STANDLISTE@@)) o2.stand = d;      // sonst (unlesbarer Stand) mit der Ausgangsstellung beginnen
-      } catch (fehler) { /* unlesbarer Stand */ }
+        if (d && Array.isArray(d.@@STANDLISTE@@)) o2.stand = d;@@STANDLEER@@      // sonst (unlesbarer Stand) mit der Ausgangsstellung beginnen
+      } catch (fehler) {@@STANDUNLESBAR@@ /* unlesbarer Stand */ }
     }
     o2.beiAenderung = function (ed) { schreibe(ed); };
     o2.beiDownload = function (r) { download = r.ok ? 'ok (keine Ausnahme)' : 'Ausnahme: ' + r.fehler; zeigeDiag(); };
-    editor = @@EDITOR@@.starte(platz, AUFGABE, o2);
+    @@STARTE@@
     if (!lesen) schreibe(editor);
     // Sperrt STACK die Felder erst später (Abgabe ohne Neuladen), wechselt der Editor dann in den Lesemodus.
     var pruefeSperre = function () {
@@ -217,6 +217,49 @@ const _musterVorlage = r'''
     window.@@EDITOR@@.starte(kasten, AUFGABE, { nurLesen: true, fuellen: true, stand: MUSTER, lesenHinweis: 'Musterlösung – nur Ansicht und Simulation' });
   } catch (fehler) { zeigeStartFehler(fehler); }''';
 
+const _meldefunktion = r'''
+
+    // Was Lernende wissen müssen, sagt der Editor in seiner Statuszeile; die Konsole bekommt es auch.
+    var sageFehler = function (ed, satz) {
+      if (window.console && window.console.error) window.console.error('Schaltungseditor:', satz);
+      if (ed && typeof ed.meldung === 'function') ed.meldung(satz, true);
+    };''';
+
+const _abgelehnt = r'''
+
+        // Ein Plan, den die Auswertung nicht lesen kann, schreibt nichts: Die Antwortfelder behalten den alten Stand.
+        if (abgelehnt && abgelehnt.fehler) sageFehler(ed, 'Die Auswertung konnte deinen Plan nicht lesen, dein letzter Stand bleibt gespeichert: ' + abgelehnt.fehler);''';
+
+const _ausnahme = r'''
+
+        sageFehler(ed, 'Die Auswertung ist fehlgeschlagen, dein letzter Stand bleibt gespeichert. Bitte gib deiner Lehrkraft Bescheid. Technische Angabe: ' + (fehler && fehler.message ? fehler.message : String(fehler)));''';
+
+const _standMeldung = r'''
+
+    var standMeldung = '';''';
+
+const _standLeer = r'''
+
+        else standMeldung = 'Deine gespeicherte Lösung war nicht lesbar, du beginnst mit der Ausgangsstellung.';''';
+
+const _standUnlesbar = r'''
+
+        standMeldung = 'Deine gespeicherte Lösung war nicht lesbar, du beginnst mit der Ausgangsstellung.';''';
+
+const _starteEinfach = r'''editor = @@EDITOR@@.starte(platz, AUFGABE, o2);''';
+
+// Lehnt der Editor den gespeicherten Stand ab (etwa weil die Aufgabe sich geändert hat), beginnt er mit der Ausgangsstellung.
+const _starteMitRueckfall = r'''try {
+      editor = @@EDITOR@@.starte(platz, AUFGABE, o2);
+    } catch (fehler) {
+      if (!o2.stand) throw fehler;
+      if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+      delete o2.stand;
+      standMeldung = 'Deine gespeicherte Lösung ließ sich nicht laden (' + (fehler && fehler.message ? fehler.message : String(fehler)) + '), du beginnst mit der Ausgangsstellung.';
+      editor = @@EDITOR@@.starte(platz, AUFGABE, o2);
+    }
+    if (standMeldung) sageFehler(editor, standMeldung);''';
+
 /// Ersetzt jeden Platzhalter `@@NAME@@` in [vorlage] durch seinen Wert in
 /// [werte]. Ein Platzhalter ohne Wert ist ein Fehler des Aufrufers.
 String einsetzen(String vorlage, Map<String, String> werte) =>
@@ -228,6 +271,14 @@ String einsetzen(String vorlage, Map<String, String> werte) =>
 /// Liste, an der der Start einen Stand der Lösung erkennt (`bloecke` der
 /// Logikschaltung, `bauteile` des Stromlaufplans).
 ///
+/// Mit [fehlerImEditor] sagt der Editor Lernenden, was sonst nur in der Konsole
+/// stünde: Eine Auswertung, die scheitert oder einen Plan ablehnt, ließe die
+/// Antwortfelder auf dem alten Stand, ohne dass es jemand merkt; und eine
+/// gespeicherte Lösung, die sich nicht laden lässt, startet den Editor mit der
+/// Ausgangsstellung und einer Meldung statt gar nicht. Der Editor braucht dazu
+/// `meldung(text, fehler)`. Ohne [fehlerImEditor] bleibt der Start, wie ihn die
+/// Logikaufgabe kennt.
+///
 /// Mit [eigenstaendig] (Vorgabe) kann die Frage auch als heruntergeladene Seite
 /// laufen: Der Start sichert dann die eigene Quelle und kennt den Betrieb ohne
 /// `divid`. Ein Editor, der keine solche Seite schreibt, setzt es auf `false`;
@@ -238,6 +289,7 @@ String editorStart({
   required String auswerter,
   String standListe = 'bloecke',
   bool eigenstaendig = true,
+  bool fehlerImEditor = false,
 }) =>
     [
           _vorlageKopf,
@@ -249,6 +301,17 @@ String editorStart({
           _vorlageInDerFrage,
         ]
         .join()
+        .replaceAll('@@MELDEFUNKTION@@', fehlerImEditor ? _meldefunktion : '')
+        .replaceAll('@@ABGELEHNT@@', fehlerImEditor ? _abgelehnt : '')
+        .replaceAll('@@AUSNAHME@@', fehlerImEditor ? _ausnahme : '')
+        .replaceAll('@@ERGEBNIS@@', fehlerImEditor ? 'var abgelehnt = ' : '')
+        .replaceAll('@@STANDMELDUNG@@', fehlerImEditor ? _standMeldung : '')
+        .replaceAll('@@STANDLEER@@', fehlerImEditor ? _standLeer : '')
+        .replaceAll('@@STANDUNLESBAR@@', fehlerImEditor ? _standUnlesbar : '')
+        .replaceAll(
+          '@@STARTE@@',
+          fehlerImEditor ? _starteMitRueckfall : _starteEinfach,
+        )
         .replaceAll('@@EDITOR@@', editor)
         .replaceAll('@@AUSWERTER@@', auswerter)
         .replaceAll('@@STANDLISTE@@', standListe);

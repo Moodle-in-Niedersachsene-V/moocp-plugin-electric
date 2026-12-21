@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import '../../../core/json/json_lesen.dart';
+import '../../../core/moodle/element_rahmen.dart' show htmlMaskiert;
+import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_text.dart';
 import '../../../core/stack/stack_xml.dart';
 import '../domain/plan_pruefkern.dart';
@@ -68,8 +70,7 @@ class PlanStackFrageErzeuger {
     }
     // Kennung und Schlüssel gehören dieser Frage und stehen in ihren
     // Fragenvariablen und im Code des Editors; eine neue Version bekommt neue.
-    final kennung = 1 + _zufall.nextInt(2147483000);
-    final schluessel = 1 + _zufall.nextInt(2147483000);
+    final (:kennung, :schluessel) = neueKennung(_zufall);
     final code = planEditorCode(
       _quellen,
       aufgabe,
@@ -134,8 +135,10 @@ class PlanStackFrageErzeuger {
       ),
     ];
 
+    // Der Aufgabentext der Aufgabe ist Text, kein HTML: Wie im Element steht er
+    // maskiert da. Ein angegebener HTML-Text gilt, wie er ist.
     final text = aufgabentextHtml == null || aufgabentextHtml.isEmpty
-        ? '<p>${aufgabe.aufgabentext ?? ''}</p>'
+        ? fuerStackText('<p>${htmlMaskiert(aufgabe.aufgabentext ?? '')}</p>')
         : aufgabentextHtml;
     final papier = _druck.erzeuge(aufgabe, dateinamenStammZu(titel));
     return StackFrage(
@@ -147,7 +150,7 @@ class PlanStackFrageErzeuger {
       // Die Papierfassung steht zwischen Aufgabentext und Editor; der Editor
       // fällt aus dem Druck.
       fragetext:
-          '$text\n${papier.html}\n<div class="ab-nicht-drucken">'
+          '$text\n${fuerStackText(papier.html)}\n<div class="ab-nicht-drucken">'
           '[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" '
           'width="100%" height="${planHoeheEditor}px"]]\n$code\n[[/jsxgraph]]</div>',
       dateien: papier.dateien,
