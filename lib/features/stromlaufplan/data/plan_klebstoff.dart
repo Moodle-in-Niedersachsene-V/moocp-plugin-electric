@@ -71,7 +71,8 @@ var ElektroPlanKern = (function () {
     return ElektroAuswertung.kennzeichen(schluessel, kennung, zahlen, punkte, text);
   }
   function netzliste(schaltung) {
-    return PlanSim.netze(schaltung);
+    // Was `lies` an dem Plan nicht lesen kann, gehört zu den Netzen: Wer sie vergleicht, muss wissen, ob der Plan vollständig gelesen ist.
+    return Object.assign({}, PlanSim.netze(schaltung), { fehler: PlanSim.lies(schaltung).fehler });
   }
   function vergleiche(aufgabe, alt, neu) {
     return PlanPruef.vergleiche(aufgabe, alt, neu);

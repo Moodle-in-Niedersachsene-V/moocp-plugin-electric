@@ -268,6 +268,7 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
       final j = JsonObjekt.von(antwort, 'Netze');
       return PlanNetze(
         anzahl: j.ganzzahl('anzahl'),
+        fehler: j.hat('fehler') ? j.texte('fehler') : const [],
         anschluss: _netzNummern(j, 'anschluss'),
         leitung: _netzNummern(j, 'leitung'),
         schiene: _netzNummern(j, 'schiene'),

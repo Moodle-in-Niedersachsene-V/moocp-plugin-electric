@@ -173,6 +173,12 @@ class PlanBericht {
   final List<PlanQuelle> quellen;
   final List<PlanErgebnis> ergebnisse;
 
+  /// Ob die Suche die Grenze der untersuchten Zustände erreicht hat
+  /// (`PlanPruef.GRENZE`): Der Plan ist dann ungültig, bekommt 0 Punkte, und
+  /// [fehler] nennt den Grund. Das ist nicht „der Plan tut nichts“, sondern „der
+  /// Plan lässt sich nicht prüfen“. Andere ungültige Berichte haben 0 Zustände.
+  bool get zuGrossZumPruefen => !gueltig && zustaende > 0;
+
   const PlanBericht({
     required this.gueltig,
     required this.fehler,

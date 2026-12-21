@@ -312,6 +312,20 @@ Die Ordner und ihre Aufgaben stehen im [Design](docs/design.md#ordner).
 
 Neben dem Plugin gibt es die Bibliothek `package:elektro/logik.dart`: Ein anderes Dart-Programm kann damit aus den Fragenvariablen einer Frage dieses Plugins und den Antwortfeldern einer Abgabe die Tatsachen der Bewertung rechnen (Bericht mit verletzten Anforderungen und Einzelfehler, Abnahme der Auswertung), etwa um daraus einen Punktevorschlag für die Lehrkraft zu bauen. Dazu kommen zwei Funktionen ohne JS-Kern: `netzliste` schreibt eine Schaltung als kurzen Text mit einer Zeile je Baustein (`B004 = RS(S: I1, R: B003)`), ohne Positionen und ohne Freitext der Schaltung, und `vergleicheAufbau` sagt, ob zwei Schaltungen (etwa Abgabe und Musterlösung) im Aufbau gleich sind, und nennt sonst die Unterschiede in Worten. Gleich heißt derselbe Graph aus Bausteinen, unabhängig von Nummern, Reihenfolge und Lage; im Zweifel ist das Ergebnis „verschieden“. Ob zwei verschieden gebaute Lösungen gleichwertig sind, sagt das Verhalten (`Pruefkern.vergleiche`). Die Bibliothek bekommt nur Zeichenketten und lädt den JS-Kern aus einem `web/`-Ordner, den der Aufrufer nennt ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md), Überblick im [Design](docs/design.md#bibliothek)).
 
+Für Stromlaufplanaufgaben gibt es `package:elektro/stromlaufplan.dart` mit denselben Funktionsnamen: `frageDatenAusFragenvariablen` liest Aufgabe, Kennung, Schlüssel und Höchstpunkte aus den Fragenvariablen (und liefert `null` für die Frage einer Logikaufgabe), `rechneAbnahmeNach` rechnet zu `ans1` (Fingerabdruck), `ans2` (Plan) und `ans3` (Auswertung) einer Abgabe nach, ob die Antwort zusammenpasst, ob die Frage die Auswertung annimmt und was der Plan wirklich bekommt, und `netzliste` und `vergleicheAufbau` lesen und vergleichen Pläne im Aufbau. Wer beide Bibliotheken benutzt, importiert sie mit Präfix. Ein Programm, das das Plugin als Paket einbindet (`path:`-Abhängigkeit) oder neben das gebaute Plugin legt, findet den Ordner `web/` selbst; sonst nennt es ihn.
+
+```dart
+import 'package:elektro/stromlaufplan.dart';
+
+final kern = await JsStromlaufplanPruefkern.laden(); // oder webOrdner: Directory('…/web')
+final frage = frageDatenAusFragenvariablen(fragenvariablen)!;
+final abnahme = rechneAbnahmeNach(kern, frage, ans1: ans1, ans2: ans2, ans3: ans3);
+if (abnahme case AbnahmeGerechnet(:final antwortPasst, :final bestaetigt, :final bericht)) {
+  print('${bericht.punkte}/${bericht.hoechstpunkte}, passt: $antwortPasst, bestätigt: $bestaetigt');
+}
+kern.freigeben();
+```
+
 ## Aufgabenformat, Schaltungsformat und Ausdrücke
 
 Das JSON der Logikaufgabe (Felder, Anzeige-Schalter), das Schaltungsformat der Lösungen, die Ausdruckssprache der Anforderungen (`immer`, `erreichbar`, `vorher(…)`, `steigt(…)`) und das Simulationsmodell stehen in [skills/elektro-logikaufgabe/references/format.md](skills/elektro-logikaufgabe/references/format.md), dem Format, das auch die KI liest. Das Ableiten von Anforderungen beschreibt [anforderungen.md](skills/elektro-logikaufgabe/references/anforderungen.md) im selben Ordner. Beispiele mit Musterlösung und Lösungen unterschiedlicher Güte liegen unter `test/logik/beispiele/`.

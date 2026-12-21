@@ -1,6 +1,6 @@
 # 46 Bewertungsnotiz: LOGO! im Plan
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 6
 Blocked by: 44
 
@@ -20,3 +20,5 @@ Eine kurze Bewertungsnotiz liegt vor, ob und wie die LOGO! im Stromlaufplan geba
 - Die Notiz erwähnt keine anderen Projekte oder Programme.
 
 ## Comments
+
+- Die Notiz liegt unter `.scratch/stromlaufplan/bewertung-logo-im-plan.md`.

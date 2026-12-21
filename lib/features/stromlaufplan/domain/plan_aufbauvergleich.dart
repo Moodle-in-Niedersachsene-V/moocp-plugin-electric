@@ -105,6 +105,14 @@ class _Aufbau {
     } on FormatFehler catch (f) {
       return _Aufbau._({}, {}, ['$wer: ${f.meldung}']);
     }
+    if (netze.fehler.isNotEmpty) {
+      // Was der Kern fallen lässt, fehlt in den Netzen; zwei Pläne, die sich nur
+      // darin unterscheiden, dürften sonst „gleich“ heißen.
+      return _Aufbau._({}, {}, [
+        '$wer: Der Plan lässt sich nicht vollständig lesen '
+            '(${netze.fehler.length} Fehler); der Aufbau wäre unvollständig.',
+      ]);
+    }
     final symbole = planSymbole(plan);
     final bauteile = {
       for (final b in plan.bauteile)

@@ -4,7 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
-- Neu: Stromlaufplanaufgaben: Lernende zeichnen, beschriften und simulieren den Stromlaufplan einer Schützsteuerung und bekommen Punkte nach Verhalten und fünf Normregeln; mit Skill `elektro-stromlaufplanaufgabe`, Editor mit Vorgabe, Musterlösung und Ausprobieren, sperrbarer Vorgabe, STACK-Frage, Element und Papierfassung
+- Neu: Stromlaufplanaufgaben: Lernende zeichnen, beschriften und simulieren den Stromlaufplan einer Schützsteuerung und bekommen Punkte nach Verhalten und fünf Normregeln; mit Skill `elektro-stromlaufplanaufgabe`, Editor mit Vorgabe, Musterlösung und Ausprobieren, sperrbarer Vorgabe, STACK-Frage, Element und Papierfassung, dazu die Bibliothek `package:elektro/stromlaufplan.dart` zum Nachrechnen von Abgaben in anderen Dart-Programmen
 - Neu: Logikaufgaben können die Ausgangsstellung sperren („Ausgangsstellung sperren“ im Editor): Lernende können ihre Teile nicht verschieben, löschen oder umbeschriften, aber anschließen; die Punkte ändern sich nie
 - Neu: Logikaufgaben als Element: Lernende können ihren Stand als Datei speichern und den Editor im Vollbild öffnen, wenn Sie es freischalten.
 - Neu: Bibliothek `package:elektro/logik.dart`, mit der andere Dart-Programme aus einer Frage des Plugins und einer Antwort die Tatsachen der Bewertung rechnen, die Abnahme der Auswertung nachprüfen, eine Schaltung als kurzen Text (Netzliste) lesen und zwei Schaltungen im Aufbau vergleichen ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md))

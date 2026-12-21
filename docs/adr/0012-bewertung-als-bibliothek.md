@@ -22,6 +22,8 @@ Status: gilt. Ergänzt [ADR 0009](0009-punkte-nur-nach-verhalten.md): Wer aus de
 
 **Derselbe Bewertungskern.** Die Bibliothek rechnet mit dem JS-Kern, den auch Werkzeuge, Editor und STACK-Frage benutzen. Das Kennzeichen der Auswertung rechnet dieser Kern (`LogoPruef.kennzeichen`), nicht eine zweite Umsetzung in Dart; die Werkzeuge nutzen die Lesefunktionen der Bibliothek.
 
+**Dieselbe Bibliothek für Stromlaufplanaufgaben.** `package:elektro/stromlaufplan.dart` ist das Gegenstück mit denselben Funktionsnamen (`aufgabeAusFragenvariablen`, `frageDatenAusFragenvariablen`, `rechneAbnahmeNach`, `netzliste`, `vergleicheAufbau`), den Domänentypen der Stromlaufplanaufgabe und `JsStromlaufplanPruefkern`; wer beide benutzt, importiert mit Präfix. Es gilt dasselbe wie oben: nur Zeichenketten hinein, derselbe Kern wie Editor und Frage, kein Punktevorschlag. Unterschiede, die aus der Aufgabenart folgen: `ans1` ist der Fingerabdruck des Plans ([ADR 0019](0019-ans1-ist-ein-fingerabdruck.md)), `rechneAbnahmeNach` liefert zusätzlich die frisch gerechnete Auswertung, und `netzliste` und `vergleicheAufbau` brauchen den Prüfkern, weil die Netze aus der Lage der Leitungen entstehen (ADR 0014). Die Leser der Aufgabe geben `null` für die Frage einer Logikaufgabe, damit ein Programm, das beide Bibliotheken benutzt, die Arten unterscheidet. `rechneAbnahmeNach` wirft für keine Zeichenkette der Antwort, auch nicht für leere, riesige oder falsch getypte: Was sich nicht lesen lässt, ist `AbnahmeUnlesbar` mit Grund.
+
 **Was stabil gemeint ist.** Die exportierten Namen. Alles andere unter `lib/` ist Innenleben des Plugins.
 
 ## Gründe

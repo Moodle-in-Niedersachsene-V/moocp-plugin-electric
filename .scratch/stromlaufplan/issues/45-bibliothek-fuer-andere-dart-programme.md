@@ -1,6 +1,6 @@
 # 45 Öffentliche Bibliothek für andere Dart-Programme
 
-Status: ready-for-agent
+Status: resolved
 Meilenstein: 5
 Blocked by: 44, 39
 
@@ -23,3 +23,5 @@ Andere Dart-Programme können Stromlaufplanaufgaben aus Fragenvariablen lesen un
 - Falls Ticket 44 das Format von `ans2` oder des Fragetexts geändert hat, gilt das geänderte Format.
 
 ## Comments
+
+- Stand: `lib/stromlaufplan.dart` mit den Namen der Logikbibliothek; `netzliste` und `vergleicheAufbau` nehmen zusätzlich den Prüfkern, weil die Netze aus der Lage der Leitungen kommen. `AbnahmeGerechnet` trägt zusätzlich `neueAuswertung` (frisch aus `ans2` gerechnet). Ein Plan, den der Kern nicht vollständig lesen kann, gilt im Aufbauvergleich immer als verschieden. Die Testdatei heißt `oeffentliche_bibliothek_test.dart`, weil `bibliothek_test.dart` die Bauteiltabelle prüft. Die Leser der Logikbibliothek bleiben unverändert (nicht null für die andere Art). Nicht geprüft: ein echter Plan an der Zustandsgrenze.

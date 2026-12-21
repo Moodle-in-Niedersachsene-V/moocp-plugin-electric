@@ -227,7 +227,13 @@ class PlanNetze {
   /// `['L1', 'N']`).
   final List<List<String>> leiter;
 
+  /// Was der Kern am Plan nicht lesen kann (ein Eintrag, der kein Objekt ist,
+  /// ein unbekannter Typ, ungültige Felder): Die Netze bilden dann nur den Teil,
+  /// den er lesen konnte. Leer = der Plan ist vollständig gelesen.
+  final List<String> fehler;
+
   const PlanNetze({
+    this.fehler = const [],
     required this.anzahl,
     required this.anschluss,
     required this.leitung,

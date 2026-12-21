@@ -135,6 +135,26 @@ void main() {
   });
 
   group('vergleichePlanAufbau', () {
+    test('ein Plan mit einem Eintrag, den der Kern nicht lesen kann, ist nie gleich', () {
+      final muster = _loesung('selbsthaltung', 'muster');
+      for (final eintrag in <Object?>[
+        {'id': 5},
+        {'id': 'Z9', 'typ': 'gibt_es_nicht'},
+        {'id': 'B99', 'typ': 'schiene'},
+      ]) {
+        final mit = _geaendert(
+          muster,
+          (p) => (p['bauteile'] as List).add(eintrag),
+        );
+        for (final (a, b) in [(mit, muster), (muster, mit), (mit, mit)]) {
+          expect(
+            vergleichePlanAufbau(kern, a, b),
+            isA<PlanAufbauVerschieden>(),
+          );
+        }
+      }
+    });
+
     test('derselbe Plan, anders gezeichnet, ist gleich', () {
       final muster = _loesung('selbsthaltung', 'muster');
       final anders = _geaendert(muster, (p) {
