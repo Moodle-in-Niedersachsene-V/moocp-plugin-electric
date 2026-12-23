@@ -10106,7 +10106,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       });
     }
     function zeichne() {
-      const stufe = k.stufen().strompfade;
+      const stufe = k.seite.id === 'muster' ? 'automatisch' : k.stufen().strompfade;
       const plan = { bauteile: k.modell.bauteile, leitungen: k.modell.leitungen, strompfade: k.modell.strompfade };
       const mitFeldern = stufe === 'von_hand' && !k.lesen && !k.sim;
       k.strompfadEbene.replaceChildren(...(mitFeldern ? [] : nummern(k.masse, stufe, plan).teile));

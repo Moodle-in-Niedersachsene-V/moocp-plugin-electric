@@ -136,7 +136,9 @@
     }
 
     function zeichne() {
-      const stufe = k.stufen().strompfade;
+      // Die Musterlösung trägt keine von Hand gesetzten Nummern: Richtig ist die berechnete Zählung, also zeigt
+      // ihre Seite diese, auch wenn Lernende selbst nummerieren.
+      const stufe = k.seite.id === 'muster' ? 'automatisch' : k.stufen().strompfade;
       const plan = { bauteile: k.modell.bauteile, leitungen: k.modell.leitungen, strompfade: k.modell.strompfade };
       const mitFeldern = stufe === 'von_hand' && !k.lesen && !k.sim;
       k.strompfadEbene.replaceChildren(...(mitFeldern ? [] : nummern(k.masse, stufe, plan).teile));
