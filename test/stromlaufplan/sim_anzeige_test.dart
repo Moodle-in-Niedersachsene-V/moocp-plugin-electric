@@ -44,6 +44,22 @@ void main() {
     );
   });
 
+  test('betaetigteSymbole nennt alle Symbole betätigter und ausgelöster', () {
+    expect(
+      js.wert(
+        '(function () { '
+        'const s2 = {bm: 0, liste: "bet", ids: ["a", "b"]};'
+        'const f1 = {bm: 1, liste: "ausg", ids: ["c", "d"]};'
+        'const s1 = {bm: 2, liste: "bet", ids: ["e"]};'
+        'const karte = new Map([["a", s2], ["b", s2], ["c", f1], ["e", s1]]);'
+        'const bm = [{betaetigt: true}, {ausgeloest: true}, {betaetigt: false}];'
+        'return PlanSimAnzeige.betaetigteSymbole(karte, {betriebsmittel: bm}).join()'
+        ' })()',
+      ),
+      'a,b,c,d',
+    );
+  });
+
   test('restText rundet auf eine Stelle mit Komma', () {
     expect(js.wert('PlanSimAnzeige.restText(2.54)'), 'noch 2,5 s');
     expect(js.wert('PlanSimAnzeige.restText(0)'), 'noch 0,0 s');

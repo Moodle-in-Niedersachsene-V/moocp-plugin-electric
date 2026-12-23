@@ -12,7 +12,8 @@
  *
  * Der Zustand (`zustand`, alles darin ist freiwillig) trägt, was die Simulation zeigt, aus PlanSim.anzeige:
  *   geschlossen  true, wenn der Kontakt oder das Schutzorgan leitet (anzeige.kontakte[id][0]); fehlt es, gilt die
- *                Ruhelage: Schließer offen, Öffner geschlossen, Schutzorgan geschlossen (nicht ausgelöst)
+ *                Ruhelage: Schließer offen, Öffner geschlossen, Schmelzsicherung geschlossen (nicht ausgelöst),
+ *                Leitungsschutz- und Motorschutzschalter offen
  *   betaetigt    die Hand- oder Sensorbetätigung ist betätigt
  *   erregt       die Spule ist erregt
  *   leuchtet     die Leuchte leuchtet
@@ -118,15 +119,18 @@
    * senkrecht daran. Öffner: in Ruhe schräg nach rechts oben, über das rechte Ende des Anschlags hinaus; betätigt weiter
    * nach rechts geschwenkt, frei vom Anschlag.
    */
-  function spitze(ruhe, geschlossen) {
+  function spitze(ruhe, geschlossen, festY) {
     if (ruhe === 'oe') return geschlossen ? { x: 9, y: 9 } : { x: 17, y: 14 };
-    return geschlossen ? { x: 0, y: FEST_Y } : { x: -9, y: FEST_Y };
+    return { x: geschlossen ? 0 : -9, y: festY };
   }
 
-  /** Wo die Klinge mit Spitze sp (Scharnier bei SCHARNIER_Y) die Höhe y kreuzt, als Abstand zur Achse. */
-  function klingeBei(sp, y) {
-    return (sp.x * (SCHARNIER_Y - y)) / (SCHARNIER_Y - sp.y);
+  /** Wo die Klinge mit Spitze sp (Scharnier bei scharnierY) die Höhe y kreuzt, als Abstand zur Achse. */
+  function klingeBei(sp, y, scharnierY) {
+    return (sp.x * (scharnierY - y)) / (scharnierY - sp.y);
   }
+
+  /** Höhen eines Pols: festes Kontaktende, Scharnier und Ende der unteren Anschlussleitung. */
+  const POL_LAGE = { fest: FEST_Y, scharnier: SCHARNIER_Y, ende: 40 };
 
   /** Ob ein Kontakt in diesem Zustand leitet. */
   function leitet(ruhe, zustand) {
@@ -136,20 +140,22 @@
   /**
    * Ein Pol eines Kontakts bei der Achse x0: Anschlussleitungen, Klinge und beim Öffner der Anschlag. `leistung`:
    * kleines Kreuz am festen Kontaktende (Leistungsschalter). `klingeX(y)` gibt an, wo die Klinge die Höhe y kreuzt.
+   * `lage` nur, wo der Pol von den üblichen Höhen abweicht (wie POL_LAGE).
    */
-  function kontaktPol(x0, ruhe, geschlossen, leistung) {
-    const sp = spitze(ruhe, geschlossen);
+  function kontaktPol(x0, ruhe, geschlossen, leistung, lage) {
+    const l = lage || POL_LAGE;
+    const sp = spitze(ruhe, geschlossen, l.fest);
     const kinder = [
-      linie(x0, 0, x0, FEST_Y),
-      linie(x0, 40, x0, SCHARNIER_Y),
-      linie(x0, SCHARNIER_Y, x0 + sp.x, sp.y, 'sp-l sp-klinge'),
+      linie(x0, 0, x0, l.fest),
+      linie(x0, l.ende, x0, l.scharnier),
+      linie(x0, l.scharnier, x0 + sp.x, sp.y, 'sp-l sp-klinge'),
     ];
-    if (ruhe === 'oe') kinder.push(linie(x0, FEST_Y, x0 + ANSCHLAG, FEST_Y));
+    if (ruhe === 'oe') kinder.push(linie(x0, l.fest, x0 + ANSCHLAG, l.fest));
     if (leistung) {
-      kinder.push(linie(x0 - 3, FEST_Y - 3, x0 + 3, FEST_Y + 3));
-      kinder.push(linie(x0 - 3, FEST_Y + 3, x0 + 3, FEST_Y - 3));
+      kinder.push(linie(x0 - 3, l.fest - 3, x0 + 3, l.fest + 3));
+      kinder.push(linie(x0 - 3, l.fest + 3, x0 + 3, l.fest - 3));
     }
-    const klingeX = (y) => x0 + klingeBei(sp, y);
+    const klingeX = (y) => x0 + klingeBei(sp, y, l.scharnier);
     return { kinder: kinder, anker: klingeX(MITTE_Y), klingeX: klingeX };
   }
 
@@ -175,8 +181,9 @@
   // Betätigungen an der Klinge (Wirklinie nach links, endet auf der Klinge)
   // ------------------------------------------------------------------
   /** Raste: ein kleines offenes V aus zwei kurzen Strichen, das an der Wirklinie hängt. */
-  function raste(x) {
-    return linienzug([x - 2.5, MITTE_Y, x, MITTE_Y + 4, x + 2.5, MITTE_Y]);
+  function raste(x, hoehe) {
+    const y = hoehe === undefined ? MITTE_Y : hoehe;
+    return linienzug([x - 2.5, y, x, y + 4, x + 2.5, y]);
   }
 
   /** Betätigung des Kontakts `art`; `anker` ist der Punkt, an dem die Klinge die Höhe der Wirklinie kreuzt. */
@@ -221,11 +228,15 @@
     ];
   }
 
-  /** Elektromagnetischer Auslöser: Kasten mit gefüllter rechter Hälfte. */
+  /** Elektromagnetischer Auslöser: Kasten mit dem Zeichen I>, aus Strichen (auch in der Leiste lesbar). */
   function magnetisch(x, y, breite, hoehe) {
+    const oben = y + 2.5;
+    const unten = y + hoehe - 2.5;
+    const i = x + 2.5;
     return [
-      rechteck(x + breite / 2, y, breite / 2, hoehe, 'sp-voll'),
-      rechteck(x, y, breite, hoehe, 'sp-k sp-ausloeser sp-ohnefuell'),
+      rechteck(x, y, breite, hoehe, 'sp-k sp-ausloeser'),
+      linie(i, oben, i, unten, 'sp-l sp-ausloeser'),
+      linienzug([i + 2, oben, i + 5, (oben + unten) / 2, i + 2, unten], 'sp-l sp-ausloeser'),
     ];
   }
 
@@ -287,10 +298,10 @@
     SYMBOLE[stamm + '_oe'] = bedient('oe', BEDIENUNGEN[stamm]);
   });
 
-  // Schutzorgane: Sie sind eingeschaltet (geschlossen), solange sie nicht ausgelöst haben.
-  function schutzGeschlossen(zustand) {
-    if (zustand.geschlossen !== undefined) return !!zustand.geschlossen;
-    return !zustand.ausgeloest;
+  // Schutzschalter sind Schalter: Der Plan zeigt sie wie jeden Schalter ausgeschaltet. Geschlossen zeichnet sie erst
+  // die Simulation, die jedem Schutzorgan seine Stellung mitgibt.
+  function schalterGeschlossen(zustand) {
+    return !!zustand.geschlossen;
   }
 
   SYMBOLE.sicherung = (bauteil, zustand) => {
@@ -309,26 +320,59 @@
     return gruppe('sp-symbol', ...kinder);
   };
 
-  /** Leitungsschutz- und Motorschutzschalter: Schalter mit Kreuz, Wirklinie und den Auslösern links. */
-  function schalterMitAusloesern(bauteil, zustand, handbetaetigung) {
-    const pole = Bib.eintrag(bauteil.typ).pole;
-    const geschlossen = schutzGeschlossen(zustand);
-    return kontaktSymbol(bauteil, { geschlossen: geschlossen }, 's', pole, (kinder, anker) => {
-      kinder.push(wirklinie(anker[0], MITTE_Y, -12, MITTE_Y));
-      thermisch(-22, 10, 10, 10).forEach((k) => kinder.push(k));
-      magnetisch(-22, 20, 10, 10).forEach((k) => kinder.push(k));
-      if (handbetaetigung) {
-        const x = anker[pole - 1];
-        const ende = (pole - 1) * Bib.POL_ABSTAND + 14;
-        kinder.push(wirklinie(x, MITTE_Y, ende, MITTE_Y));
-        kinder.push(linie(ende, MITTE_Y - 5, ende, MITTE_Y + 5));
-        kinder.push(raste(ende - 6));
-      }
-    }, true);
+  /** Höhen am Leitungsschutzschalter, beide um die Mitte der Klinge: Kopplung der Pole oben, Auslösemarke darunter. */
+  const KOPPEL_Y = 17;
+  const MARKE_Y = 23;
+
+  /** Zeichen der selbsttätigen Auslösung: kurzer Strich von links mit gefüllter Pfeilspitze auf der Klinge. */
+  function ausloesemarke(klingeX) {
+    const x = klingeX(MARKE_Y);
+    const spitzeD = 'M' + r2(x - 4) + ' ' + (MARKE_Y - 2) + ' L' + r2(x) + ' ' + MARKE_Y + ' L' + r2(x - 4) + ' ' + (MARKE_Y + 2) + ' Z';
+    return [linie(x - 9, MARKE_Y, x - 4, MARKE_Y, 'sp-l sp-ausloeser'), pfad(spitzeD, 'sp-voll sp-ausloeser sp-spitze')];
   }
 
-  SYMBOLE.ls = (bauteil, zustand) => schalterMitAusloesern(bauteil, zustand, false);
-  SYMBOLE.motorschutzschalter = (bauteil, zustand) => schalterMitAusloesern(bauteil, zustand, true);
+  // Leitungsschutzschalter: je Pol Kreuz und Auslösemarke, die Pole durch eine dünne durchgezogene Linie gekoppelt.
+  SYMBOLE.ls = (bauteil, zustand) => {
+    const pole = Bib.eintrag(bauteil.typ).pole;
+    const geschlossen = schalterGeschlossen(zustand);
+    const kinder = [];
+    const klingen = [];
+    for (let i = 0; i < pole; i++) {
+      const pol = kontaktPol(i * Bib.POL_ABSTAND, 's', geschlossen, true);
+      pol.kinder.concat(ausloesemarke(pol.klingeX)).forEach((k) => kinder.push(k));
+      klingen.push(pol.klingeX);
+    }
+    if (pole > 1) kinder.push(linie(klingen[0](KOPPEL_Y), KOPPEL_Y, klingen[pole - 1](KOPPEL_Y), KOPPEL_Y, 'sp-l sp-koppel'));
+    return gruppe('sp-symbol', ...kinder);
+  };
+
+  /**
+   * Motorschutzschalter: Der Kontakt sitzt höher und kürzer als sonst, damit darunter je Pol der Auslöserkasten
+   * (oben thermisch, unten magnetisch) zwischen die Anschlüsse passt.
+   */
+  const MOTORSCHUTZ_LAGE = { fest: 6, scharnier: 17, ende: 19 };
+  /** Höhe der Wirklinie, unter dem Kreuz. */
+  const MOTORSCHUTZ_KOPPEL_Y = 11.5;
+
+  SYMBOLE.motorschutzschalter = (bauteil, zustand) => {
+    const pole = Bib.eintrag(bauteil.typ).pole;
+    const geschlossen = schalterGeschlossen(zustand);
+    const y = MOTORSCHUTZ_KOPPEL_Y;
+    const kinder = [];
+    let letzteKlinge = 0;
+    for (let i = 0; i < pole; i++) {
+      const x = i * Bib.POL_ABSTAND;
+      const pol = kontaktPol(x, 's', geschlossen, true, MOTORSCHUTZ_LAGE);
+      pol.kinder.concat(thermisch(x - 5, 19, 10, 10), magnetisch(x - 5, 29, 10, 10)).forEach((k) => kinder.push(k));
+      kinder.push(linie(x, 39, x, 40));
+      letzteKlinge = pol.klingeX(y);
+    }
+    // Handbetätigung mit Raste links, an allen Klingen
+    kinder.push(wirklinie(-22, y, letzteKlinge, y));
+    kinder.push(linie(-22, y - 5, -22, y + 5));
+    kinder.push(raste(-15, y));
+    return gruppe('sp-symbol', ...kinder);
+  };
 
   /** Motorschutzrelais: je Pol ein thermischer Auslöser in der Hauptstrombahn, dazwischen die Wirklinie. */
   SYMBOLE.motorschutzrelais = () => {
@@ -578,6 +622,13 @@
   /** Stellungen, über die das Rechteck gebildet wird: Das Symbol soll in keiner Stellung herausragen. */
   const STELLUNGEN = [{}, { geschlossen: true }, { geschlossen: false }, { ausgeloest: true }];
 
+  /**
+   * Freiraum, den das Rechteck um ein Symbol mindestens umfasst, auch wo nichts gezeichnet ist. Nach ihm richten sich
+   * die Plätze der Beschriftung: Leitungs- und Motorschutzschalter halten so das Kennzeichen im gleichen Abstand, und
+   * rechts am Motorschutzschalter bleibt Luft zu Nachbarn.
+   */
+  const MINDESTRAND = { ls: { x1: -22 }, motorschutzschalter: { x2: 54 } };
+
   function lokalesRechteck(bauteil) {
     const lokal = Object.assign({}, bauteil, { dreh: 0 });
     const f = zeichner(bauteil.typ);
@@ -585,6 +636,9 @@
     dom.ohneBrowser(() => {
       STELLUNGEN.forEach((z) => sammle(box, f(lokal, z)));
     });
+    const rand = MINDESTRAND[Bib.eintrag(bauteil.typ).symbol] || {};
+    if (rand.x1 !== undefined) box.x1 = Math.min(box.x1, rand.x1);
+    if (rand.x2 !== undefined) box.x2 = Math.max(box.x2, rand.x2);
     return box;
   }
 
@@ -647,6 +701,7 @@
     '.sp-l, .sp-wirk { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
     '.sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }',
     '.sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }',
+    '.sp-l.sp-koppel { stroke-width: 1; }',
     '.sp-k { fill: #fff; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }',
     '.sp-k.sp-ohnefuell { fill: none; }',
     '.sp-voll { fill: #000; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }',

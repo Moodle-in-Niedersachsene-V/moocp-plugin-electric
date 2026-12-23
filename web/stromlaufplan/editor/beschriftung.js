@@ -18,6 +18,10 @@
  *                                       führendes „-“ (docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md)
  *   zerlegeKennzeichen(bmk)             { buchstabe, nummer (Text) } für die Form Buchstabe und Zahl, sonst null
  *   hauptsymbolVon(bauteile, bmk)       das Hauptsymbol (Bauteil mit Antrieb) mit diesem Kennzeichen oder null
+ *   betriebsmittelSymbole(bauteile, id) die Kennungen aller Symbole des Betriebsmittels, zu dem das Bauteil `id` gehört
+ *                                       (es selbst eingeschlossen); leer ohne Kennzeichen, bei Schienen und freiem Text
+ *   zugehoerigeSymbole(bauteile, gewaehlt, unterZeiger)  die Symbole, die zu einem gewählten oder dem unter dem Zeiger
+ *                                       liegenden gehören, ohne die gewählten und ohne das unter dem Zeiger selbst
  *   vorschlagKennzeichen(bauteile, typ) bei einem Hauptsymbol der erste erlaubte Buchstabe mit der nächsten freien Zahl
  *                                       („Q1“); bei einem Kontakt und bei allem ohne Kennbuchstaben ''
  *   nummerFrei(bauteile, buchstabe)     die kleinste Zahl ab 1, die kein Kennzeichen mit diesem Buchstaben trägt (eine
@@ -53,13 +57,16 @@
  *                                       { zoom, breite, hoehe, versatz: [x, y], felder: [{ key, x, y, breite, hoehe }] } in
  *                                       Bildschirmpixeln; `versatz` ist die Lage des Ursprungs des Bauteils, die Felder
  *                                       stehen dort, wo die Bezeichnung im Plan steht
- *   strompfadPlatz(bauteile, leitungen, zweig)  { x, y }: rechtes Ende und Grundlinie der Nummer des Zweigs (aus
- *                                       PlanSim.zweige), links neben der Leitung dort, wo der Zweig oben beginnt
+ *   strompfadPlatz(bauteile, leitungen, zweig)  { x, y }: Mitte und Grundlinie der Nummer des Zweigs (aus PlanSim.zweige),
+ *                                       gerade über der Stelle, an der er oben beginnt: über der Schiene oder dem Abknicken,
+ *                                       beim Hauptstromkreis über dem mittleren Leiter und der obersten Schiene
  *   strompfadNummern(plan, stufe, spielraum)  [{ x, y, text, index, zweig, neuX }] von links nach rechts: welche Nummer wo
  *                                       steht. `plan` ist { bauteile, leitungen, strompfade, zweige }. Stufe „automatisch“: je
  *                                       Zweig die berechnete. „von_hand“: je Zweig die gespeicherte oder eine leere (`index` −1,
  *                                       neue Nummern bekommen die Stelle `neuX`); gespeicherte, die zu keinem Zweig oder zu
- *                                       einem schon nummerierten gehören, stehen über dem Plan (`zweig` null)
+ *                                       einem schon nummerierten gehören, stehen über dem Plan (`zweig` null). Eine Nummer,
+ *                                       deren Stelle besetzt ist, rückt nach oben
+ *   NUMMER_FELD                         { breite, hoehe, grund }: die Fläche einer Nummer in Planpixeln
  *
  * Marken: Jede Beschriftung ist ein eigener verschiebbarer Text. `marken` liefert sie in der Reihenfolge Kennzeichen,
  * freier Text, Anschlussbezeichnungen als [{ name, zeilen, klasse, schrift, x, y, anker, abstand, x1, y1, x2, y2 }]:
@@ -118,6 +125,30 @@
       return !!e && e.antrieb !== null && kennzeichenSchluessel(b.bmk) === schluessel;
     });
     return treffer || null;
+  }
+
+  // Dieselbe Zuordnung wie im Simulationskern (kern/plan-sim.js, `gruppiere`): Was dort gemeinsam schaltet, gilt hier als
+  // zusammengehörig. Ein Test vergleicht beide.
+  function betriebsmittelVon(b) {
+    const e = Bib.eintrag(b.typ);
+    return !e || e.rolle === 'quelle' || e.rolle === 'text' ? '' : kennzeichenSchluessel(b.bmk);
+  }
+
+  function betriebsmittelSymbole(bauteile, id) {
+    const bauteil = bauteile.find((b) => b.id === id);
+    const schluessel = bauteil ? betriebsmittelVon(bauteil) : '';
+    if (schluessel === '') return [];
+    return bauteile.filter((b) => betriebsmittelVon(b) === schluessel).map((b) => b.id);
+  }
+
+  function zugehoerigeSymbole(bauteile, gewaehlt, unterZeiger) {
+    const aus = [];
+    gewaehlt.concat(unterZeiger === null ? [] : [unterZeiger]).forEach((quelle) => {
+      betriebsmittelSymbole(bauteile, quelle).forEach((id) => {
+        if (id !== quelle && gewaehlt.indexOf(id) < 0 && aus.indexOf(id) < 0) aus.push(id);
+      });
+    });
+    return aus;
   }
 
   function nummerFrei(bauteile, buchstabe) {
@@ -322,27 +353,26 @@
   // ------------------------------------------------------------------
   // Plätze der Strompfadnummern
   // ------------------------------------------------------------------
-  /** So viel senkrechtes Stück braucht die Nummer unter dem Abknicken, ohne in das Symbol zu ragen. */
-  const NUMMER_PLATZ = 20;
+  /**
+   * Die Fläche jeder Nummer, um ihre Mitte `x` und die Grundlinie `y`: von y - grund bis y - grund + hoehe. So groß ist das
+   * Eingabefeld; der Text steht an derselben Stelle, damit Feld, Druck und Simulation übereinstimmen.
+   */
+  const NUMMER_FELD = { breite: 20, hoehe: 16, grund: 12 };
+  /** Grundlinie über der Schiene oder dem Abknicken: So bleibt unter dem Feld eine sichtbare Lücke. */
+  const NUMMER_ABSTAND = 6;
+  /** Um so viel rückt eine Nummer nach oben, wenn ihre Stelle von einer anderen Nummer besetzt ist. */
+  const NUMMER_ZEILE = NUMMER_FELD.hoehe + 2;
 
-  function strompfadPlatz(bauteile, leitungen, zweig) {
-    // Der oberste Anschluss des Zweigs, bei mehreren Polen der linke.
-    let start = null;
-    bauteile.forEach((b) => {
-      if (zweig.bauteile.indexOf(b.id) < 0) return;
-      Bib.anschlussLagen(b).forEach((a) => {
-        if (!start || a.y < start.y || (a.y === start.y && a.x < start.x)) start = a;
-      });
-    });
+  /** Wie weit senkrecht nach oben die Leitungen vom Anschluss `a` reichen: bis zum Abknicken oder zur Schiene. */
+  function oberesEnde(leitungen, a) {
     const senkrecht = [];
     leitungen.forEach((l) => {
       const z = Array.isArray(l.punkte) ? l.punkte : [];
       for (let i = 1; i < z.length; i++) {
-        if (z[i - 1][0] === start.x && z[i][0] === start.x) senkrecht.push([Math.min(z[i - 1][1], z[i][1]), Math.max(z[i - 1][1], z[i][1])]);
+        if (z[i - 1][0] === a.x && z[i][0] === a.x) senkrecht.push([Math.min(z[i - 1][1], z[i][1]), Math.max(z[i - 1][1], z[i][1])]);
       }
     });
-    // Senkrecht nach oben, so weit die Leitung reicht: bis zum Abknicken oder zur Schiene.
-    let oben = start.y;
+    let oben = a.y;
     let weiter = true;
     while (weiter) {
       weiter = false;
@@ -353,7 +383,57 @@
         }
       });
     }
-    return { x: start.x - 5, y: start.y - oben >= NUMMER_PLATZ ? oben + 15 : oben - 4 };
+    return oben;
+  }
+
+  function strompfadPlatz(bauteile, leitungen, zweig) {
+    // Die obersten Anschlüsse des Zweigs: einer, beim Hauptstromkreis einer je Leiter.
+    let oberste = [];
+    bauteile.forEach((b) => {
+      if (zweig.bauteile.indexOf(b.id) < 0) return;
+      Bib.anschlussLagen(b).forEach((a) => {
+        if (!oberste.length || a.y < oberste[0].y) oberste = [a];
+        else if (a.y === oberste[0].y) oberste.push(a);
+      });
+    });
+    const xs = oberste.map((a) => a.x).sort((p, q) => p - q);
+    // Die Nummer steht über dem mittleren Leiter, aber über allem, wo einer der Leiter beginnt.
+    const oben = Math.min(...oberste.map((a) => oberesEnde(leitungen, a)));
+    return { x: xs[Math.floor((xs.length - 1) / 2)], y: oben - NUMMER_ABSTAND };
+  }
+
+  /** Die waagerechten Linien des Plans (Leitungsstücke und Schienen), auf denen keine Nummer stehen darf. */
+  function waagerechteLinien(bauteile, leitungen) {
+    const aus = bauteile.filter((b) => b.typ === 'schiene').map(Bib.schienenLinie);
+    leitungen.forEach((l) => {
+      const z = Array.isArray(l.punkte) ? l.punkte : [];
+      for (let i = 1; i < z.length; i++) {
+        if (z[i - 1][1] === z[i][1]) aus.push({ x1: Math.min(z[i - 1][0], z[i][0]), x2: Math.max(z[i - 1][0], z[i][0]), y1: z[i][1] });
+      }
+    });
+    return aus;
+  }
+
+  /**
+   * Rückt jede Nummer senkrecht nach oben, bis sie weder auf einer waagerechten Linie noch auf einer früher gesetzten
+   * Nummer steht. Seitlich bleibt sie, damit sie über ihrem Strompfad bleibt. Die Reihenfolge der Liste entscheidet, wer
+   * unten bleibt.
+   */
+  function hebeFrei(nummern, linien) {
+    const halb = NUMMER_FELD.breite / 2;
+    const unter = NUMMER_FELD.hoehe - NUMMER_FELD.grund;
+    const gesetzt = [];
+    nummern.forEach((n) => {
+      let frei = false;
+      while (!frei) {
+        const linie = linien.find((l) => l.x1 < n.x + halb && l.x2 > n.x - halb && l.y1 >= n.y - NUMMER_FELD.grund && l.y1 <= n.y + unter);
+        const andere = gesetzt.find((o) => Math.abs(o.x - n.x) < NUMMER_FELD.breite && Math.abs(o.y - n.y) < NUMMER_FELD.hoehe);
+        if (linie) n.y = linie.y1 - NUMMER_ABSTAND;
+        else if (andere) n.y = andere.y - NUMMER_ZEILE;
+        else frei = true;
+      }
+      gesetzt.push(n);
+    });
   }
 
   /** Grundlinie einer gespeicherten Nummer, die keinen Platz an einem Strompfad hat: über dem Plan. */
@@ -374,23 +454,28 @@
   }
 
   function strompfadNummern(plan, stufe, spielraum) {
+    const linien = waagerechteLinien(plan.bauteile, plan.leitungen);
     const orte = plan.zweige.map((z) => strompfadPlatz(plan.bauteile, plan.leitungen, z));
     if (stufe !== 'von_hand') {
-      return plan.zweige.map((z, i) => ({ x: orte[i].x, y: orte[i].y, text: z.nr, index: -1, zweig: z.nr, neuX: null }));
+      const nummern = plan.zweige.map((z, i) => ({ x: orte[i].x, y: orte[i].y, text: z.nr, index: -1, zweig: z.nr, neuX: null }));
+      hebeFrei(nummern, linien);
+      return nummern;
     }
     const eigene = plan.zweige.map(() => -1);
     const uebrige = [];
     plan.strompfade.forEach((n, index) => {
       const i = zweigBei(plan.zweige, n.x, spielraum);
       if (i >= 0 && eigene[i] < 0) eigene[i] = index;
-      else uebrige.push({ x: n.x + 14, y: OHNE_ZWEIG_Y, text: String(n.nr), index: index, zweig: null, neuX: null });
+      else uebrige.push({ x: n.x, y: OHNE_ZWEIG_Y, text: String(n.nr), index: index, zweig: null, neuX: null });
     });
     const nummerVon = (index) => (index < 0 ? '' : String(plan.strompfade[index].nr));
     const aus = plan.zweige.map((z, i) => ({
       x: orte[i].x, y: orte[i].y, text: nummerVon(eigene[i]), index: eigene[i], zweig: z.nr,
       neuX: Math.round((z.x1 + z.x2) / 2 / Bib.RASTER) * Bib.RASTER,
     }));
-    return aus.concat(uebrige).sort((a, b) => a.x - b.x);
+    const alle = aus.concat(uebrige);
+    hebeFrei(alle, linien);
+    return alle.sort((a, b) => a.x - b.x);
   }
 
   function marken(b, k, breite) {
@@ -432,8 +517,9 @@
   }
 
   global.PlanBeschriftung = {
-    KENNZEICHEN_BUCHSTABEN, erlaubteStufen, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
+    KENNZEICHEN_BUCHSTABEN, erlaubteStufen, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, betriebsmittelSymbole,
+    zugehoerigeSymbole, vorschlagKennzeichen,
     nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, kennzeichenImPlan, artGleich, polPaare, anschlussVorschlag, startwerte,
-    kennzeichenFormFehler, zeitLesen, marken, anschlussPlaetze, anschlussBild, strompfadPlatz, strompfadNummern,
+    kennzeichenFormFehler, zeitLesen, marken, anschlussPlaetze, anschlussBild, strompfadPlatz, strompfadNummern, NUMMER_FELD,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

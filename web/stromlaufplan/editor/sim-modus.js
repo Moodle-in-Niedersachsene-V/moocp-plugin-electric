@@ -12,13 +12,14 @@
  *     stoppe()                   hält die Uhr an und verwirft die Simulation, ohne neu zu zeichnen
  *     beende()                   zurück zur Bearbeitung: Plan, Auswahl, Zoom und Ausschnitt sind, wie sie waren
  *     beginneZeichnen()          null im Bearbeitungsmodus; sonst die Hilfen für ein Zeichnen des Anlagenzustands
- *                                { leitung(id), zustand(b), markiere(g, b), texte(), fokusWieder() }
+ *                                { leitung(id), zustand(b), markiere(g, b), betaetigt(b), texte(), fokusWieder() }
+ *     hervorgehoben()            die Symbole der Betriebsmittel unter dem Zeiger und mit dem Tastaturfokus
  *     aktualisiereBand()         Kurzschluss, Wettlauf, Auslösungen, Diagnosen und Hinweise der Anlage im Band
  *     hover(e), zeigerRunter(e), lasse(schluessel), pruefeHalten(e)   Zeigereingaben (siehe zeiger.js)
  *     taste(e)                   Leertaste und Enter bedienen das fokussierte Betriebsmittel, die Pfeiltasten wechseln es
  *
  * Die laufende Simulation steht in `k.sim`: { steuerung, anlage, eintrag, bedienbar, reihenfolge, halten, zaehler, fokus, hover,
- * hinweis, letzte, countdown, kurzschlussFrueher, kurzNetze } oder null im Bearbeitungsmodus.
+ * ueber, hinweis, letzte, countdown, kurzschlussFrueher, kurzNetze } oder null im Bearbeitungsmodus.
  */
 (function (global) {
   'use strict';
@@ -26,9 +27,10 @@
   const PlanSim = global.PlanSim;
   const Anzeige = global.PlanSimAnzeige;
   const Symbole = global.PlanSymbole;
+  const Beschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
-  if (!PlanSim || !Anzeige || !global.SimSteuerung || !Symbole || !EditorTeile || !EditorTeile.dom) {
-    throw new Error('PlanSimModus: PlanSim, PlanSimAnzeige, SimSteuerung, PlanSymbole und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!PlanSim || !Anzeige || !global.SimSteuerung || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
+    throw new Error('PlanSimModus: PlanSim, PlanSimAnzeige, SimSteuerung, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { h, s, fange } = EditorTeile.dom;
   const SCHRITTE = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
@@ -109,10 +111,12 @@
       const a = sim.steuerung.anzeige();
       sim.letzte = a;
       sim.kurzNetze = Anzeige.kurzNetze(a);
+      const betaetigt = new Set(Anzeige.betaetigteSymbole(sim.bedienbar, a));
       return {
         leitung: (id) => potentialDerLeitung(id, a),
         zustand: (b) => Anzeige.zustandFuer(b, a, sim.eintrag.get(b.id), sim.kurzNetze),
         markiere: (g, b) => markiere(g, b, a),
+        betaetigt: (b) => betaetigt.has(b.id),
         texte: () => countdownKnoten(a),
         fokusWieder: stelleFokusWieder,
       };
@@ -180,7 +184,7 @@
       k.sim = {
         steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar,
         reihenfolge: Anzeige.reihenfolge(bedienbar, (id) => k.bauteilMitId(id) || { x: 0, y: 0 }),
-        halten: new Map(), zaehler: {}, fokus: null, hover: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
+        halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
       };
       // Die gesperrte Leiste ist auch mit Tab nicht erreichbar.
       k.palette.rahmen.inert = true;
@@ -214,22 +218,43 @@
     const { svg } = k;
     const meldeFehler = meldeFehlerFuer(k);
 
+    const bauteilBei = (e) => k.zeiger.bauteilVonTreffer(k.zeiger.trefferBei(k.punkt(e)));
+
     /** Das Betriebsmittel unter dem Zeiger, das sich bedienen lässt, sonst null. */
     function infoBei(e) {
-      const id = k.zeiger.bauteilVonTreffer(k.zeiger.trefferBei(k.punkt(e)));
+      const id = bauteilBei(e);
       return id ? k.sim.bedienbar.get(id) || null : null;
     }
 
     function hover(e) {
       const sim = k.sim;
-      const info = e && e.pointerType !== 'touch' ? infoBei(e) : null;
+      const ueber = e && e.pointerType !== 'touch' ? bauteilBei(e) : null;
+      const info = ueber ? sim.bedienbar.get(ueber) || null : null;
       svg.style.cursor = info ? 'pointer' : '';
       const hinweis = info ? Anzeige.bedienText(info, sim.letzte) : '';
-      if (hinweis === sim.hinweis && info === sim.hover) return;
+      if (hinweis === sim.hinweis && info === sim.hover && ueber === sim.ueber) return;
       sim.hover = info;
+      sim.ueber = ueber;
       sim.hinweis = hinweis;
       k.zeichneVorschau();
       k.statusZeile.textContent = k.statusText();
+    }
+
+    /**
+     * Die Symbole der Betriebsmittel unter dem Zeiger und mit dem Fokus. Der Fokus zählt nur, wenn der Browser ihn sichtbar
+     * macht (Tastatur): Nach einem Klick bliebe die Hervorhebung sonst stehen, obwohl der Zeiger längst woanders ist.
+     */
+    function hervorgehoben() {
+      const n = document.activeElement;
+      const fokus = n && k.bauteilEbene.contains(n) && n.matches(':focus-visible') ? n.getAttribute('data-id') : null;
+      const ids = new Set();
+      [k.sim.ueber, fokus].forEach((id) => {
+        if (!id) return;
+        // Ein bedienbares Betriebsmittel ohne Kennzeichen ist sein eigenes; die Zuordnung nach Kennzeichen kennt es nicht.
+        const info = k.sim.bedienbar.get(id);
+        (info ? info.ids : Beschriftung.betriebsmittelSymbole(k.modell.bauteile, id)).forEach((x) => ids.add(x));
+      });
+      return Array.from(ids);
     }
 
     /** Ein Taster ist betätigt, solange mindestens ein Zeiger oder eine Taste ihn hält (`schluessel` nennt den Halter). */
@@ -296,7 +321,7 @@
       k.zeichne();
     }
 
-    return { hover, zeigerRunter, lasse, pruefeHalten, taste };
+    return { hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
   }
 
   function baue(k, bandTeile) {
@@ -305,7 +330,7 @@
     const zeichnung = zeichnungFuer(k);
     const { aktualisiereBand } = bandFuer(k, bandTeile);
     const { starte, stoppe, beende } = ablaufFuer(k, zeichnung);
-    const { hover, zeigerRunter, lasse, pruefeHalten, taste } = bedienungFuer(k);
+    const { hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste } = bedienungFuer(k);
     const { beginneZeichnen } = zeichnung;
 
 
@@ -319,6 +344,10 @@
       k.sim.fokus = null;
       lasseTasten();
     });
+
+    const zeigeFokus = () => { if (k.sim) k.zeichneVorschau(); };
+    svg.addEventListener('focusin', zeigeFokus);
+    svg.addEventListener('focusout', zeigeFokus);
 
     // Verliert das Fenster den Fokus, während eine Taste gehalten wird, kommt kein keyup an; ohne das hielte der Taster weiter.
     const beiFensterBlur = () => { if (k.sim) lasseTasten(); };
@@ -339,7 +368,7 @@
     });
 
     k.aufraeumer.push(stoppe);
-    return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, hover, zeigerRunter, lasse, pruefeHalten, taste };
+    return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
   }
 
   global.PlanSimModus = { band, baue };

@@ -89,8 +89,9 @@
 
   const MASSE = {
     RASTER: Bib.RASTER,
-    // Freier Raum über dem Plan für Texte und Nummern, die über der obersten Schiene stehen; ein Vielfaches von 2 * RASTER.
-    OBEN: 20,
+    // Freier Raum über dem Plan für Texte und Nummern, die über der obersten Schiene stehen (zwei Zeilen Strompfadnummern);
+    // ein Vielfaches von 2 * RASTER.
+    OBEN: 40,
     // Freier Raum rechts und unten neben dem Plan.
     RAND: 60,
     // Freier Raum links vom Plan: Hier stehen die Texte der ersten Spalte, die links vom Symbol beginnen.
@@ -267,6 +268,7 @@
       const g = Symbole.zeichne(b, sim ? sim.zustand(b) : {});
       const kb = Symbole.begrenzung(b);
       if (sim) sim.markiere(g, b);
+      if (sim && sim.betaetigt(b)) koerper.push(haloUm(b, 'sp-geraet-betaetigt'));
       if (gewaehlt.has(b.id)) {
         g.classList.add('sp-ausgewaehlt');
         koerper.push(s('rect', { class: 'sp-halo', x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 }));
@@ -334,9 +336,17 @@
     return s('rect', { class: klasse, x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 });
   };
 
-  /** Unter dem Zeiger: ein Rahmen um alle Teile des Betriebsmittels, das sich bedienen lässt. */
+  const rahmenUm = (k, ids, klasse) => ids.map((id) => k.bauteilMitId(id)).filter(Boolean).map((b) => haloUm(b, klasse));
+
+  /** Ein Rahmen um alle Symbole der Betriebsmittel unter dem Zeiger und mit dem Tastaturfokus. */
   function vorschauBedienung(k) {
-    return (k.sim.hover ? k.sim.hover.ids : []).map((id) => k.bauteilMitId(id)).filter(Boolean).map((b) => haloUm(b, 'sp-halo sp-bedienhalo'));
+    return rahmenUm(k, k.simModus.hervorgehoben(), 'sp-halo sp-bedienhalo');
+  }
+
+  /** Beim Bearbeiten: ein zurückhaltender Rahmen um die übrigen Symbole der gewählten und gezeigten Betriebsmittel. */
+  function vorschauZugehoerige(k) {
+    const ids = Beschriftung.zugehoerigeSymbole(k.modell.bauteile, k.auswahl.ids(), k.zeiger.bauteilVonTreffer(k.hover));
+    return rahmenUm(k, ids, 'sp-zugehoerig');
   }
 
   /** Mögliche Ziele einer Leitung: alle Anschlüsse; das Ziel unter dem Zeiger stärker, dazu die Schiene oder Leitung, auf der es liegt. */
@@ -376,7 +386,7 @@
     return [griff(a.ende === 'anfang' ? li.x1 : li.x2, li.y1, 'sp-griff sp-griff-aktiv')];
   }
 
-  /** Vorschau beim Ziehen einer Leitung, Auswahlrahmen, Hilfslinie und Griffe (billig, ohne alles neu zu zeichnen). */
+  /** Zusammengehörige Symbole, Vorschau beim Ziehen einer Leitung, Auswahlrahmen, Hilfslinie und Griffe (billig, ohne alles neu zu zeichnen). */
   function zeichneVorschau(k) {
     const a = k.aktion;
     let teile = [];
@@ -386,7 +396,8 @@
       teile = [s('rect', { class: 'sp-rahmen', x: Math.min(a.x0, a.x1), y: Math.min(a.y0, a.y1), width: Math.abs(a.x1 - a.x0), height: Math.abs(a.y1 - a.y0) })];
     }
     if (k.fuehrung) teile.push(s('line', { class: 'sp-fuehrung', x1: k.fuehrung.x, y1: k.fuehrung.y1, x2: k.fuehrung.x, y2: k.fuehrung.y2 }));
-    k.vorschauEbene.replaceChildren(...teile.concat(vorschauGriffe(k)));
+    const zugehoerige = k.sim ? [] : vorschauZugehoerige(k);
+    k.vorschauEbene.replaceChildren(...zugehoerige.concat(teile, vorschauGriffe(k)));
   }
 
   // ==================================================================

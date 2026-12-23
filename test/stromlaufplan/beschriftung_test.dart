@@ -313,38 +313,67 @@ void main() {
           10,
         ]) as List).cast<Map>();
 
-    test('die Nummer steht links neben der Leitung, wo der Zweig oben beginnt: '
+    test('die Nummer steht mittig gerade über dem Zweig, wo er oben beginnt: '
         'an der Schiene oder am Abknicken', () {
       final n = nummern('automatisch', []);
       expect(n.map((p) => p['text']), ['1', '2']);
-      expect([n[0]['x'], n[0]['y']], [95, 55]);
-      expect([n[1]['x'], n[1]['y']], [195, 115]);
+      expect([n[0]['x'], n[0]['y']], [100, 34]);
+      expect([n[1]['x'], n[1]['y']], [200, 94]);
     });
 
-    test('ist das Stück darunter zu kurz oder fehlt die Leitung, steht sie '
-        'darüber', () {
-      List<Object?> platz(List<Object?> leitungen) {
-        final p = ruf('strompfadPlatz', [
-          plan['bauteile'],
-          leitungen,
-          zweige[0],
-        ]) as Map;
-        return [p['x'], p['y']];
-      }
+    test('ohne Leitung steht sie über dem Anschluss', () {
+      final p = ruf('strompfadPlatz', [plan['bauteile'], [], zweige[0]]) as Map;
+      expect([p['x'], p['y']], [100, 194]);
+    });
 
-      expect(platz([]), [95, 196]);
-      expect(
-        platz([
-          {
-            'punkte': [
-              [60, 190],
-              [100, 190],
-              [100, 200],
-            ],
-          },
-        ]),
-        [95, 186],
-      );
+    test('im Hauptstromkreis steht sie über dem mittleren Leiter und der '
+        'obersten Schiene', () {
+      final p = ruf('strompfadPlatz', [
+        [
+          b('K1', 'hauptkontakt3')..addAll({'x': 100, 'y': 200}),
+        ],
+        [
+          for (final (i, x) in [100, 120, 140].indexed)
+            {
+              'punkte': [
+                [x, 40 + 20 * i],
+                [x, 200],
+              ],
+            },
+        ],
+        {
+          'bauteile': ['K1'],
+        },
+      ]) as Map;
+      expect([p['x'], p['y']], [120, 34]);
+    });
+
+    List<Object?> schiene(int y) => [
+      ...plan['bauteile']!,
+      {'id': 'B9', 'typ': 'schiene', 'x': 0, 'y': y, 'laenge': 300},
+    ];
+
+    List<Object?> hoehen(List<Object?> bauteile, List<Object?> zweigliste) => [
+      for (final p in ruf('strompfadNummern', [
+        {
+          'bauteile': bauteile,
+          'leitungen': plan['leitungen'],
+          'zweige': zweigliste,
+          'strompfade': [],
+        },
+        'automatisch',
+        10,
+      ]) as List)
+        (p as Map)['y'],
+    ];
+
+    test('läge sie auf einer Linie, rückt sie darüber', () {
+      // Die Schiene 10 Pixel über dem Abknicken des zweiten Zweigs.
+      expect(hoehen(schiene(90), zweige), [34, 84]);
+    });
+
+    test('über derselben Stelle rückt die zweite Nummer eine Zeile höher', () {
+      expect(hoehen(plan['bauteile']!, [zweige[0], zweige[0]]), [34, 16]);
     });
 
     test(
@@ -521,6 +550,66 @@ globalThis.ueberschneidungen = function (plan) {
         ),
         isEmpty,
       );
+    });
+  });
+
+  group('Symbole eines Betriebsmittels', () {
+    final plan = [
+      b('B1', 'taster_s', 'S2'),
+      b('B2', 'taster_oe', ' -S2 '),
+      b('B3', 'spule', 'Q1'),
+      b('B4', 'schliesser', 'Q1'),
+      b('B5', 'oeffner'),
+      b('B6', 'spule'),
+      b('B7', 'text', 'S2'),
+    ];
+    Object? symbole(String id) => ruf('betriebsmittelSymbole', [plan, id]);
+    Object? zugehoerige(List<String> gewaehlt, [String? unterZeiger]) =>
+        ruf('zugehoerigeSymbole', [plan, gewaehlt, unterZeiger]);
+
+    test('gleiches Kennzeichen gehört zusammen, auch mit führendem „-“', () {
+      expect(symbole('B1'), ['B1', 'B2']);
+      expect(symbole('B4'), ['B3', 'B4']);
+    });
+
+    test('ohne Kennzeichen, freier Text und Unbekanntes gehören zu nichts', () {
+      expect(symbole('B5'), isEmpty);
+      expect(symbole('B6'), isEmpty);
+      expect(symbole('B7'), isEmpty);
+      expect(symbole('B99'), isEmpty);
+    });
+
+    test('markiert werden nur die übrigen', () {
+      expect(zugehoerige([]), isEmpty);
+      expect(zugehoerige([], 'B1'), ['B2']);
+      expect(zugehoerige(['B1']), ['B2']);
+      expect(zugehoerige(['B1', 'B2']), isEmpty);
+      expect(zugehoerige(['B1'], 'B2'), ['B2']);
+      expect(zugehoerige(['B1'], 'B3'), ['B2', 'B4']);
+    });
+
+    test('dieselbe Zuordnung wie im Simulationskern', () {
+      for (final aufgabe in [
+        'selbsthaltung',
+        'wendeschuetz',
+        'stern-dreieck',
+      ]) {
+        final schaltung = File(
+          'test/stromlaufplan/beispiele/$aufgabe/loesungen/muster.json',
+        ).readAsStringSync();
+        final abweichungen = js.wert(
+          '(function () { const s = $schaltung; '
+          'const anlage = PlanSim.uebersetze(null, s); const aus = []; '
+          'anlage.betriebsmittel.forEach(function (bm) { '
+          'if (bm.kennzeichen === "") return; '
+          'const soll = bm.haupt.concat(bm.abhaengige).sort().join(); '
+          'bm.haupt.concat(bm.abhaengige).forEach(function (id) { '
+          'const ist = PlanBeschriftung.betriebsmittelSymbole(s.bauteile, id).sort().join(); '
+          'if (ist !== soll) aus.push(id); }); }); '
+          'return anlage.betriebsmittel.length + "|" + aus.join(); })()',
+        );
+        expect(abweichungen, matches(RegExp(r'^[1-9]\d*\|$')), reason: aufgabe);
+      }
     });
   });
 }

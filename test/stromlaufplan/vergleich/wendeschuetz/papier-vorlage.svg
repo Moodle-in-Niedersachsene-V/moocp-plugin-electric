@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 607 698" width="607" height="698" role="img"><title>Vorgegebener Stromlaufplan</title><style>.sp-l, .sp-wirk { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }
 .sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }
+.sp-l.sp-koppel { stroke-width: 1; }
 .sp-k { fill: #fff; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }
 .sp-k.sp-ohnefuell { fill: none; }
 .sp-voll { fill: #000; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }

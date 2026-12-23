@@ -188,6 +188,7 @@
 }
 .sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }
 .sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }
+.sp-l.sp-koppel { stroke-width: 1; }
 .sp-k {
   fill: var(--sp-flaeche);
   stroke: var(--sp-strich);
@@ -223,8 +224,10 @@
 .sp-ausgeloest .sp-sicherung,
 .sp-ausgeloest .sp-ausloeser { stroke: var(--sp-ausgeloest); }
 .sp-ausgeloest .sp-bimetall { stroke: var(--sp-ausgeloest); }
+.sp-ausgeloest .sp-spitze { fill: var(--sp-ausgeloest); }
 .sp-kurzschluss .sp-l,
 .sp-kurzschluss .sp-k { stroke: var(--sp-kurzschluss); }
+.sp-kurzschluss .sp-spitze { fill: var(--sp-kurzschluss); stroke: var(--sp-kurzschluss); }
 .sp-betaetigt .sp-wirk { stroke: var(--sp-betaetigt); }
 
 /* --- Eine Lage, die nicht gelten darf, während gezogen wird: die Auswahl färbt sich rot --- */
@@ -239,6 +242,10 @@
 .sp-ausgewaehlt .sp-k { stroke: var(--sp-ausgewaehlt); }
 .sp-ausgewaehlt .sp-voll { fill: var(--sp-ausgewaehlt); stroke: var(--sp-ausgewaehlt); }
 .sp-ausgewaehlt .sp-text { fill: var(--sp-ausgewaehlt); }
+
+/* --- Symbole desselben Betriebsmittels: beim Bearbeiten zurückhaltend, in der Simulation kräftig, solange es betätigt ist --- */
+.sp-zugehoerig { fill: none; stroke: #7FB2E5; stroke-width: 1.5; stroke-dasharray: 2 3; pointer-events: none; }
+.sp-geraet-betaetigt { fill: rgba(25, 118, 210, .22); stroke: var(--sp-betaetigt); stroke-width: 2; pointer-events: none; }
 
 /* --- Leiste --- */
 .sp-palette .sp-text { fill: var(--sp-strich); }
@@ -285,7 +292,6 @@
 .sp-strompfad-feld { position: absolute; z-index: 5; box-sizing: border-box; padding: 0; border: 1px solid #8A8F96; border-radius: 3px; background: #fff; font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; text-align: center; }
 /* Leer: noch auszufüllen. Ohne Strompfad: eine gespeicherte Nummer, die an keiner Stelle gilt. */
 .sp-strompfad-feld.sp-leer { border: 1px dashed #C77700; background: #FFF1D0; }
-.sp-strompfad-feld.sp-leer::placeholder { color: #6B4200; font-weight: 400; }
 .sp-strompfad-feld.sp-ohne-zweig { border-color: #C62828; background: #FFE9E9; }
 .sp-strompfad-feld:focus { border-color: var(--sp-ausgewaehlt); outline: 2px solid var(--sp-ausgewaehlt); outline-offset: 0; }
 
@@ -6390,6 +6396,25 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
     return treffer || null;
   }
+  function betriebsmittelVon(b) {
+    const e = Bib.eintrag(b.typ);
+    return !e || e.rolle === 'quelle' || e.rolle === 'text' ? '' : kennzeichenSchluessel(b.bmk);
+  }
+  function betriebsmittelSymbole(bauteile, id) {
+    const bauteil = bauteile.find((b) => b.id === id);
+    const schluessel = bauteil ? betriebsmittelVon(bauteil) : '';
+    if (schluessel === '') return [];
+    return bauteile.filter((b) => betriebsmittelVon(b) === schluessel).map((b) => b.id);
+  }
+  function zugehoerigeSymbole(bauteile, gewaehlt, unterZeiger) {
+    const aus = [];
+    gewaehlt.concat(unterZeiger === null ? [] : [unterZeiger]).forEach((quelle) => {
+      betriebsmittelSymbole(bauteile, quelle).forEach((id) => {
+        if (id !== quelle && gewaehlt.indexOf(id) < 0 && aus.indexOf(id) < 0) aus.push(id);
+      });
+    });
+    return aus;
+  }
   function nummerFrei(bauteile, buchstabe) {
     const belegt = {};
     bauteile.forEach((b) => {
@@ -6562,23 +6587,18 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
     return { zoom: BILD_ZOOM, breite: x2 - x1, hoehe: y2 - y1, versatz: [-x1, -y1], felder: felder };
   }
-  const NUMMER_PLATZ = 20;
-  function strompfadPlatz(bauteile, leitungen, zweig) {
-    let start = null;
-    bauteile.forEach((b) => {
-      if (zweig.bauteile.indexOf(b.id) < 0) return;
-      Bib.anschlussLagen(b).forEach((a) => {
-        if (!start || a.y < start.y || (a.y === start.y && a.x < start.x)) start = a;
-      });
-    });
+  const NUMMER_FELD = { breite: 20, hoehe: 16, grund: 12 };
+  const NUMMER_ABSTAND = 6;
+  const NUMMER_ZEILE = NUMMER_FELD.hoehe + 2;
+  function oberesEnde(leitungen, a) {
     const senkrecht = [];
     leitungen.forEach((l) => {
       const z = Array.isArray(l.punkte) ? l.punkte : [];
       for (let i = 1; i < z.length; i++) {
-        if (z[i - 1][0] === start.x && z[i][0] === start.x) senkrecht.push([Math.min(z[i - 1][1], z[i][1]), Math.max(z[i - 1][1], z[i][1])]);
+        if (z[i - 1][0] === a.x && z[i][0] === a.x) senkrecht.push([Math.min(z[i - 1][1], z[i][1]), Math.max(z[i - 1][1], z[i][1])]);
       }
     });
-    let oben = start.y;
+    let oben = a.y;
     let weiter = true;
     while (weiter) {
       weiter = false;
@@ -6589,7 +6609,46 @@ body { margin: 0; padding: .5rem; background: transparent; }
         }
       });
     }
-    return { x: start.x - 5, y: start.y - oben >= NUMMER_PLATZ ? oben + 15 : oben - 4 };
+    return oben;
+  }
+  function strompfadPlatz(bauteile, leitungen, zweig) {
+    let oberste = [];
+    bauteile.forEach((b) => {
+      if (zweig.bauteile.indexOf(b.id) < 0) return;
+      Bib.anschlussLagen(b).forEach((a) => {
+        if (!oberste.length || a.y < oberste[0].y) oberste = [a];
+        else if (a.y === oberste[0].y) oberste.push(a);
+      });
+    });
+    const xs = oberste.map((a) => a.x).sort((p, q) => p - q);
+    const oben = Math.min(...oberste.map((a) => oberesEnde(leitungen, a)));
+    return { x: xs[Math.floor((xs.length - 1) / 2)], y: oben - NUMMER_ABSTAND };
+  }
+  function waagerechteLinien(bauteile, leitungen) {
+    const aus = bauteile.filter((b) => b.typ === 'schiene').map(Bib.schienenLinie);
+    leitungen.forEach((l) => {
+      const z = Array.isArray(l.punkte) ? l.punkte : [];
+      for (let i = 1; i < z.length; i++) {
+        if (z[i - 1][1] === z[i][1]) aus.push({ x1: Math.min(z[i - 1][0], z[i][0]), x2: Math.max(z[i - 1][0], z[i][0]), y1: z[i][1] });
+      }
+    });
+    return aus;
+  }
+  function hebeFrei(nummern, linien) {
+    const halb = NUMMER_FELD.breite / 2;
+    const unter = NUMMER_FELD.hoehe - NUMMER_FELD.grund;
+    const gesetzt = [];
+    nummern.forEach((n) => {
+      let frei = false;
+      while (!frei) {
+        const linie = linien.find((l) => l.x1 < n.x + halb && l.x2 > n.x - halb && l.y1 >= n.y - NUMMER_FELD.grund && l.y1 <= n.y + unter);
+        const andere = gesetzt.find((o) => Math.abs(o.x - n.x) < NUMMER_FELD.breite && Math.abs(o.y - n.y) < NUMMER_FELD.hoehe);
+        if (linie) n.y = linie.y1 - NUMMER_ABSTAND;
+        else if (andere) n.y = andere.y - NUMMER_ZEILE;
+        else frei = true;
+      }
+      gesetzt.push(n);
+    });
   }
   const OHNE_ZWEIG_Y = -4;
   function zweigBei(zweige, x, spielraum) {
@@ -6605,23 +6664,28 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return beste;
   }
   function strompfadNummern(plan, stufe, spielraum) {
+    const linien = waagerechteLinien(plan.bauteile, plan.leitungen);
     const orte = plan.zweige.map((z) => strompfadPlatz(plan.bauteile, plan.leitungen, z));
     if (stufe !== 'von_hand') {
-      return plan.zweige.map((z, i) => ({ x: orte[i].x, y: orte[i].y, text: z.nr, index: -1, zweig: z.nr, neuX: null }));
+      const nummern = plan.zweige.map((z, i) => ({ x: orte[i].x, y: orte[i].y, text: z.nr, index: -1, zweig: z.nr, neuX: null }));
+      hebeFrei(nummern, linien);
+      return nummern;
     }
     const eigene = plan.zweige.map(() => -1);
     const uebrige = [];
     plan.strompfade.forEach((n, index) => {
       const i = zweigBei(plan.zweige, n.x, spielraum);
       if (i >= 0 && eigene[i] < 0) eigene[i] = index;
-      else uebrige.push({ x: n.x + 14, y: OHNE_ZWEIG_Y, text: String(n.nr), index: index, zweig: null, neuX: null });
+      else uebrige.push({ x: n.x, y: OHNE_ZWEIG_Y, text: String(n.nr), index: index, zweig: null, neuX: null });
     });
     const nummerVon = (index) => (index < 0 ? '' : String(plan.strompfade[index].nr));
     const aus = plan.zweige.map((z, i) => ({
       x: orte[i].x, y: orte[i].y, text: nummerVon(eigene[i]), index: eigene[i], zweig: z.nr,
       neuX: Math.round((z.x1 + z.x2) / 2 / Bib.RASTER) * Bib.RASTER,
     }));
-    return aus.concat(uebrige).sort((a, b) => a.x - b.x);
+    const alle = aus.concat(uebrige);
+    hebeFrei(alle, linien);
+    return alle.sort((a, b) => a.x - b.x);
   }
   function marken(b, k, breite) {
     const e = Bib.eintrag(b.typ);
@@ -6659,9 +6723,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return { wert: z, fehler: '' };
   }
   global.PlanBeschriftung = {
-    KENNZEICHEN_BUCHSTABEN, erlaubteStufen, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
+    KENNZEICHEN_BUCHSTABEN, erlaubteStufen, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, betriebsmittelSymbole,
+    zugehoerigeSymbole, vorschlagKennzeichen,
     nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, kennzeichenImPlan, artGleich, polPaare, anschlussVorschlag, startwerte,
-    kennzeichenFormFehler, zeitLesen, marken, anschlussPlaetze, anschlussBild, strompfadPlatz, strompfadNummern,
+    kennzeichenFormFehler, zeitLesen, marken, anschlussPlaetze, anschlussBild, strompfadPlatz, strompfadNummern, NUMMER_FELD,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -6716,29 +6781,31 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
   }
   const gruppe = (klasse, ...kinder) => s('g', { class: klasse }, ...kinder.filter((k) => k));
-  function spitze(ruhe, geschlossen) {
+  function spitze(ruhe, geschlossen, festY) {
     if (ruhe === 'oe') return geschlossen ? { x: 9, y: 9 } : { x: 17, y: 14 };
-    return geschlossen ? { x: 0, y: FEST_Y } : { x: -9, y: FEST_Y };
+    return { x: geschlossen ? 0 : -9, y: festY };
   }
-  function klingeBei(sp, y) {
-    return (sp.x * (SCHARNIER_Y - y)) / (SCHARNIER_Y - sp.y);
+  function klingeBei(sp, y, scharnierY) {
+    return (sp.x * (scharnierY - y)) / (scharnierY - sp.y);
   }
+  const POL_LAGE = { fest: FEST_Y, scharnier: SCHARNIER_Y, ende: 40 };
   function leitet(ruhe, zustand) {
     return zustand.geschlossen === undefined ? ruhe === 'oe' : !!zustand.geschlossen;
   }
-  function kontaktPol(x0, ruhe, geschlossen, leistung) {
-    const sp = spitze(ruhe, geschlossen);
+  function kontaktPol(x0, ruhe, geschlossen, leistung, lage) {
+    const l = lage || POL_LAGE;
+    const sp = spitze(ruhe, geschlossen, l.fest);
     const kinder = [
-      linie(x0, 0, x0, FEST_Y),
-      linie(x0, 40, x0, SCHARNIER_Y),
-      linie(x0, SCHARNIER_Y, x0 + sp.x, sp.y, 'sp-l sp-klinge'),
+      linie(x0, 0, x0, l.fest),
+      linie(x0, l.ende, x0, l.scharnier),
+      linie(x0, l.scharnier, x0 + sp.x, sp.y, 'sp-l sp-klinge'),
     ];
-    if (ruhe === 'oe') kinder.push(linie(x0, FEST_Y, x0 + ANSCHLAG, FEST_Y));
+    if (ruhe === 'oe') kinder.push(linie(x0, l.fest, x0 + ANSCHLAG, l.fest));
     if (leistung) {
-      kinder.push(linie(x0 - 3, FEST_Y - 3, x0 + 3, FEST_Y + 3));
-      kinder.push(linie(x0 - 3, FEST_Y + 3, x0 + 3, FEST_Y - 3));
+      kinder.push(linie(x0 - 3, l.fest - 3, x0 + 3, l.fest + 3));
+      kinder.push(linie(x0 - 3, l.fest + 3, x0 + 3, l.fest - 3));
     }
-    const klingeX = (y) => x0 + klingeBei(sp, y);
+    const klingeX = (y) => x0 + klingeBei(sp, y, l.scharnier);
     return { kinder: kinder, anker: klingeX(MITTE_Y), klingeX: klingeX };
   }
   function verzoegerung(klingeX, verz) {
@@ -6751,8 +6818,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
       : halbkreis(spitzeX - HALBKREIS, MITTE_Y, HALBKREIS, 'rechts');
     return [linie(spitzeX, hoch, klingeX(hoch), hoch), linie(spitzeX, tief, klingeX(tief), tief), bogen];
   }
-  function raste(x) {
-    return linienzug([x - 2.5, MITTE_Y, x, MITTE_Y + 4, x + 2.5, MITTE_Y]);
+  function raste(x, hoehe) {
+    const y = hoehe === undefined ? MITTE_Y : hoehe;
+    return linienzug([x - 2.5, y, x, y + 4, x + 2.5, y]);
   }
   function betaetigung(art, anker) {
     switch (art) {
@@ -6789,9 +6857,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
     ];
   }
   function magnetisch(x, y, breite, hoehe) {
+    const oben = y + 2.5;
+    const unten = y + hoehe - 2.5;
+    const i = x + 2.5;
     return [
-      rechteck(x + breite / 2, y, breite / 2, hoehe, 'sp-voll'),
-      rechteck(x, y, breite, hoehe, 'sp-k sp-ausloeser sp-ohnefuell'),
+      rechteck(x, y, breite, hoehe, 'sp-k sp-ausloeser'),
+      linie(i, oben, i, unten, 'sp-l sp-ausloeser'),
+      linienzug([i + 2, oben, i + 5, (oben + unten) / 2, i + 2, unten], 'sp-l sp-ausloeser'),
     ];
   }
   const SYMBOLE = {};
@@ -6842,9 +6914,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     SYMBOLE[stamm + '_s'] = bedient('s', BEDIENUNGEN[stamm]);
     SYMBOLE[stamm + '_oe'] = bedient('oe', BEDIENUNGEN[stamm]);
   });
-  function schutzGeschlossen(zustand) {
-    if (zustand.geschlossen !== undefined) return !!zustand.geschlossen;
-    return !zustand.ausgeloest;
+  function schalterGeschlossen(zustand) {
+    return !!zustand.geschlossen;
   }
   SYMBOLE.sicherung = (bauteil, zustand) => {
     const pole = Bib.eintrag(bauteil.typ).pole;
@@ -6861,24 +6932,46 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     return gruppe('sp-symbol', ...kinder);
   };
-  function schalterMitAusloesern(bauteil, zustand, handbetaetigung) {
-    const pole = Bib.eintrag(bauteil.typ).pole;
-    const geschlossen = schutzGeschlossen(zustand);
-    return kontaktSymbol(bauteil, { geschlossen: geschlossen }, 's', pole, (kinder, anker) => {
-      kinder.push(wirklinie(anker[0], MITTE_Y, -12, MITTE_Y));
-      thermisch(-22, 10, 10, 10).forEach((k) => kinder.push(k));
-      magnetisch(-22, 20, 10, 10).forEach((k) => kinder.push(k));
-      if (handbetaetigung) {
-        const x = anker[pole - 1];
-        const ende = (pole - 1) * Bib.POL_ABSTAND + 14;
-        kinder.push(wirklinie(x, MITTE_Y, ende, MITTE_Y));
-        kinder.push(linie(ende, MITTE_Y - 5, ende, MITTE_Y + 5));
-        kinder.push(raste(ende - 6));
-      }
-    }, true);
+  const KOPPEL_Y = 17;
+  const MARKE_Y = 23;
+  function ausloesemarke(klingeX) {
+    const x = klingeX(MARKE_Y);
+    const spitzeD = 'M' + r2(x - 4) + ' ' + (MARKE_Y - 2) + ' L' + r2(x) + ' ' + MARKE_Y + ' L' + r2(x - 4) + ' ' + (MARKE_Y + 2) + ' Z';
+    return [linie(x - 9, MARKE_Y, x - 4, MARKE_Y, 'sp-l sp-ausloeser'), pfad(spitzeD, 'sp-voll sp-ausloeser sp-spitze')];
   }
-  SYMBOLE.ls = (bauteil, zustand) => schalterMitAusloesern(bauteil, zustand, false);
-  SYMBOLE.motorschutzschalter = (bauteil, zustand) => schalterMitAusloesern(bauteil, zustand, true);
+  SYMBOLE.ls = (bauteil, zustand) => {
+    const pole = Bib.eintrag(bauteil.typ).pole;
+    const geschlossen = schalterGeschlossen(zustand);
+    const kinder = [];
+    const klingen = [];
+    for (let i = 0; i < pole; i++) {
+      const pol = kontaktPol(i * Bib.POL_ABSTAND, 's', geschlossen, true);
+      pol.kinder.concat(ausloesemarke(pol.klingeX)).forEach((k) => kinder.push(k));
+      klingen.push(pol.klingeX);
+    }
+    if (pole > 1) kinder.push(linie(klingen[0](KOPPEL_Y), KOPPEL_Y, klingen[pole - 1](KOPPEL_Y), KOPPEL_Y, 'sp-l sp-koppel'));
+    return gruppe('sp-symbol', ...kinder);
+  };
+  const MOTORSCHUTZ_LAGE = { fest: 6, scharnier: 17, ende: 19 };
+  const MOTORSCHUTZ_KOPPEL_Y = 11.5;
+  SYMBOLE.motorschutzschalter = (bauteil, zustand) => {
+    const pole = Bib.eintrag(bauteil.typ).pole;
+    const geschlossen = schalterGeschlossen(zustand);
+    const y = MOTORSCHUTZ_KOPPEL_Y;
+    const kinder = [];
+    let letzteKlinge = 0;
+    for (let i = 0; i < pole; i++) {
+      const x = i * Bib.POL_ABSTAND;
+      const pol = kontaktPol(x, 's', geschlossen, true, MOTORSCHUTZ_LAGE);
+      pol.kinder.concat(thermisch(x - 5, 19, 10, 10), magnetisch(x - 5, 29, 10, 10)).forEach((k) => kinder.push(k));
+      kinder.push(linie(x, 39, x, 40));
+      letzteKlinge = pol.klingeX(y);
+    }
+    kinder.push(wirklinie(-22, y, letzteKlinge, y));
+    kinder.push(linie(-22, y - 5, -22, y + 5));
+    kinder.push(raste(-15, y));
+    return gruppe('sp-symbol', ...kinder);
+  };
   SYMBOLE.motorschutzrelais = () => {
     const kinder = [];
     for (let i = 0; i < 3; i++) {
@@ -7091,6 +7184,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.kinder.forEach((kind) => sammle(box, kind));
   }
   const STELLUNGEN = [{}, { geschlossen: true }, { geschlossen: false }, { ausgeloest: true }];
+  const MINDESTRAND = { ls: { x1: -22 }, motorschutzschalter: { x2: 54 } };
   function lokalesRechteck(bauteil) {
     const lokal = Object.assign({}, bauteil, { dreh: 0 });
     const f = zeichner(bauteil.typ);
@@ -7098,6 +7192,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     dom.ohneBrowser(() => {
       STELLUNGEN.forEach((z) => sammle(box, f(lokal, z)));
     });
+    const rand = MINDESTRAND[Bib.eintrag(bauteil.typ).symbol] || {};
+    if (rand.x1 !== undefined) box.x1 = Math.min(box.x1, rand.x1);
+    if (rand.x2 !== undefined) box.x2 = Math.max(box.x2, rand.x2);
     return box;
   }
   const rechteckVonTyp = {};
@@ -7147,6 +7244,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     '.sp-l, .sp-wirk { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
     '.sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }',
     '.sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }',
+    '.sp-l.sp-koppel { stroke-width: 1; }',
     '.sp-k { fill: #fff; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }',
     '.sp-k.sp-ohnefuell { fill: none; }',
     '.sp-voll { fill: #000; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }',
@@ -8748,6 +8846,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
     return karte;
   }
+  function betaetigteSymbole(karte, a) {
+    const ids = [];
+    new Set(karte.values()).forEach((info) => {
+      const bm = a.betriebsmittel[info.bm];
+      if (info.liste === 'ausg' ? bm.ausgeloest : bm.betaetigt) info.ids.forEach((id) => ids.push(id));
+    });
+    return ids;
+  }
   function reihenfolge(karte, lageVon) {
     const infos = Array.from(new Set(karte.values()));
     infos.sort((p, q) => (lageVon(p.haupt).x - lageVon(q.haupt).x) || (lageVon(p.haupt).y - lageVon(q.haupt).y));
@@ -8814,7 +8920,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   global.PlanSimAnzeige = {
     MAX_HINWEISE, namenListe, potentialArt, kurzschlussKnoten, kurzschlussText, restText, bedienText, bedienbar,
-    reihenfolge, kurzNetze, zustandFuer, bandInhalt, startFehler,
+    betaetigteSymbole, reihenfolge, kurzNetze, zustandFuer, bandInhalt, startFehler,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -9151,7 +9257,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       } else {
         k.pinMarke.setAttribute('display', 'none');
       }
-      if (aenderung) k.statusZeile.textContent = k.statusText();
+      if (aenderung) {
+        k.statusZeile.textContent = k.statusText();
+        k.zeichneVorschau();
+      }
     }
     return { hinweis, setzeHover };
   }
@@ -9912,12 +10021,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const punkte = [];
     plaetze(masse, stufe, plan).forEach((p) => {
       if (p.text === '') return;
-      teile.push(s('text', { class: stufe === 'von_hand' ? 'sp-strompfad sp-strompfad-hand' : 'sp-strompfad', x: p.x, y: p.y, 'text-anchor': 'end', text: p.text }));
-      punkte.push([p.x - textBreite(p.text, masse.SCHRIFT_STROMPFAD, true), p.y - masse.SCHRIFT_STROMPFAD], [p.x, p.y + 4]);
+      teile.push(s('text', { class: stufe === 'von_hand' ? 'sp-strompfad sp-strompfad-hand' : 'sp-strompfad', x: p.x, y: p.y, 'text-anchor': 'middle', text: p.text }));
+      const halb = textBreite(p.text, masse.SCHRIFT_STROMPFAD, true) / 2;
+      punkte.push([p.x - halb, p.y - masse.SCHRIFT_STROMPFAD], [p.x + halb, p.y + 4]);
     });
     return { teile, punkte };
   }
-  const FELD = { breite: 22, hoehe: 18, schrift: 12, grund: 13 };
+  const FELD = Beschriftung.NUMMER_FELD;
+  const FELD_SCHRIFT = 12;
   const MIN_ZOOM = 0.6;
   function baue(k) {
     const { LINKS, OBEN } = k.masse;
@@ -9927,11 +10038,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
     function setzeLage(f) {
       const z = Math.max(k.ansicht.zoom, MIN_ZOOM);
       const st = f.eingabe.style;
-      st.left = ((LINKS + f.platz.x) * k.ansicht.zoom - FELD.breite * z) + 'px';
-      st.top = ((OBEN + f.platz.y) * k.ansicht.zoom - FELD.grund * z) + 'px';
+      st.left = ((LINKS + f.platz.x) * k.ansicht.zoom - FELD.breite * z / 2) + 'px';
+      st.top = ((OBEN + f.platz.y + FELD.hoehe - FELD.grund) * k.ansicht.zoom - FELD.hoehe * z) + 'px';
       st.width = FELD.breite * z + 'px';
       st.height = FELD.hoehe * z + 'px';
-      st.fontSize = FELD.schrift * z + 'px';
+      st.fontSize = FELD_SCHRIFT * z + 'px';
     }
     function uebernimm(f) {
       const wert = f.eingabe.value;
@@ -9954,7 +10065,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     function neuesFeld() {
       const eingabe = h('input', {
-        type: 'text', class: 'sp-strompfad-feld', maxlength: 10, autocomplete: 'off', placeholder: 'Nr.',
+        type: 'text', class: 'sp-strompfad-feld', maxlength: 10, autocomplete: 'off',
         title: 'Strompfadnummer: Enter oder Tab trägt ein, Esc verwirft, leer löscht',
       });
       const f = { eingabe: eingabe, platz: null, stand: '' };
@@ -10018,9 +10129,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const PlanSim = global.PlanSim;
   const Anzeige = global.PlanSimAnzeige;
   const Symbole = global.PlanSymbole;
+  const Beschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
-  if (!PlanSim || !Anzeige || !global.SimSteuerung || !Symbole || !EditorTeile || !EditorTeile.dom) {
-    throw new Error('PlanSimModus: PlanSim, PlanSimAnzeige, SimSteuerung, PlanSymbole und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!PlanSim || !Anzeige || !global.SimSteuerung || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
+    throw new Error('PlanSimModus: PlanSim, PlanSimAnzeige, SimSteuerung, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { h, s, fange } = EditorTeile.dom;
   const SCHRITTE = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
@@ -10089,10 +10201,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const a = sim.steuerung.anzeige();
       sim.letzte = a;
       sim.kurzNetze = Anzeige.kurzNetze(a);
+      const betaetigt = new Set(Anzeige.betaetigteSymbole(sim.bedienbar, a));
       return {
         leitung: (id) => potentialDerLeitung(id, a),
         zustand: (b) => Anzeige.zustandFuer(b, a, sim.eintrag.get(b.id), sim.kurzNetze),
         markiere: (g, b) => markiere(g, b, a),
+        betaetigt: (b) => betaetigt.has(b.id),
         texte: () => countdownKnoten(a),
         fokusWieder: stelleFokusWieder,
       };
@@ -10150,7 +10264,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.sim = {
         steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar,
         reihenfolge: Anzeige.reihenfolge(bedienbar, (id) => k.bauteilMitId(id) || { x: 0, y: 0 }),
-        halten: new Map(), zaehler: {}, fokus: null, hover: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
+        halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
       };
       k.palette.rahmen.inert = true;
       k.zeichne();
@@ -10177,20 +10291,34 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function bedienungFuer(k) {
     const { svg } = k;
     const meldeFehler = meldeFehlerFuer(k);
+    const bauteilBei = (e) => k.zeiger.bauteilVonTreffer(k.zeiger.trefferBei(k.punkt(e)));
     function infoBei(e) {
-      const id = k.zeiger.bauteilVonTreffer(k.zeiger.trefferBei(k.punkt(e)));
+      const id = bauteilBei(e);
       return id ? k.sim.bedienbar.get(id) || null : null;
     }
     function hover(e) {
       const sim = k.sim;
-      const info = e && e.pointerType !== 'touch' ? infoBei(e) : null;
+      const ueber = e && e.pointerType !== 'touch' ? bauteilBei(e) : null;
+      const info = ueber ? sim.bedienbar.get(ueber) || null : null;
       svg.style.cursor = info ? 'pointer' : '';
       const hinweis = info ? Anzeige.bedienText(info, sim.letzte) : '';
-      if (hinweis === sim.hinweis && info === sim.hover) return;
+      if (hinweis === sim.hinweis && info === sim.hover && ueber === sim.ueber) return;
       sim.hover = info;
+      sim.ueber = ueber;
       sim.hinweis = hinweis;
       k.zeichneVorschau();
       k.statusZeile.textContent = k.statusText();
+    }
+    function hervorgehoben() {
+      const n = document.activeElement;
+      const fokus = n && k.bauteilEbene.contains(n) && n.matches(':focus-visible') ? n.getAttribute('data-id') : null;
+      const ids = new Set();
+      [k.sim.ueber, fokus].forEach((id) => {
+        if (!id) return;
+        const info = k.sim.bedienbar.get(id);
+        (info ? info.ids : Beschriftung.betriebsmittelSymbole(k.modell.bauteile, id)).forEach((x) => ids.add(x));
+      });
+      return Array.from(ids);
     }
     function halte(schluessel, info) {
       const sim = k.sim;
@@ -10247,7 +10375,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       sim.fokus = sim.reihenfolge[(sim.reihenfolge.indexOf(info) + SCHRITTE[e.key] + n) % n].haupt;
       k.zeichne();
     }
-    return { hover, zeigerRunter, lasse, pruefeHalten, taste };
+    return { hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
   }
   function baue(k, bandTeile) {
     const { svg } = k;
@@ -10255,7 +10383,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const zeichnung = zeichnungFuer(k);
     const { aktualisiereBand } = bandFuer(k, bandTeile);
     const { starte, stoppe, beende } = ablaufFuer(k, zeichnung);
-    const { hover, zeigerRunter, lasse, pruefeHalten, taste } = bedienungFuer(k);
+    const { hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste } = bedienungFuer(k);
     const { beginneZeichnen } = zeichnung;
     const lasseTasten = () => Array.from(k.sim.halten.keys()).filter((x) => x.charAt(0) === 't').forEach(lasse);
     k.wurzel.addEventListener('keyup', (e) => {
@@ -10266,6 +10394,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.sim.fokus = null;
       lasseTasten();
     });
+    const zeigeFokus = () => { if (k.sim) k.zeichneVorschau(); };
+    svg.addEventListener('focusin', zeigeFokus);
+    svg.addEventListener('focusout', zeigeFokus);
     const beiFensterBlur = () => { if (k.sim) lasseTasten(); };
     global.addEventListener('blur', beiFensterBlur);
     k.aufraeumer.push(() => global.removeEventListener('blur', beiFensterBlur));
@@ -10282,7 +10413,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       meldeFehler(k.sim.steuerung.zuruecksetze());
     });
     k.aufraeumer.push(stoppe);
-    return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, hover, zeigerRunter, lasse, pruefeHalten, taste };
+    return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
   }
   global.PlanSimModus = { band, baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -10978,7 +11109,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
   const MASSE = {
     RASTER: Bib.RASTER,
-    OBEN: 20,
+    OBEN: 40,
     RAND: 60,
     LINKS: 80,
     ZWEIG_SPIELRAUM: 10,
@@ -11120,6 +11251,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const g = Symbole.zeichne(b, sim ? sim.zustand(b) : {});
       const kb = Symbole.begrenzung(b);
       if (sim) sim.markiere(g, b);
+      if (sim && sim.betaetigt(b)) koerper.push(haloUm(b, 'sp-geraet-betaetigt'));
       if (gewaehlt.has(b.id)) {
         g.classList.add('sp-ausgewaehlt');
         koerper.push(s('rect', { class: 'sp-halo', x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 }));
@@ -11177,8 +11309,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const kb = Symbole.begrenzung(b);
     return s('rect', { class: klasse, x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 });
   };
+  const rahmenUm = (k, ids, klasse) => ids.map((id) => k.bauteilMitId(id)).filter(Boolean).map((b) => haloUm(b, klasse));
   function vorschauBedienung(k) {
-    return (k.sim.hover ? k.sim.hover.ids : []).map((id) => k.bauteilMitId(id)).filter(Boolean).map((b) => haloUm(b, 'sp-halo sp-bedienhalo'));
+    return rahmenUm(k, k.simModus.hervorgehoben(), 'sp-halo sp-bedienhalo');
+  }
+  function vorschauZugehoerige(k) {
+    const ids = Beschriftung.zugehoerigeSymbole(k.modell.bauteile, k.auswahl.ids(), k.zeiger.bauteilVonTreffer(k.hover));
+    return rahmenUm(k, ids, 'sp-zugehoerig');
   }
   function vorschauLeitung(k, a) {
     const teile = [];
@@ -11222,7 +11359,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       teile = [s('rect', { class: 'sp-rahmen', x: Math.min(a.x0, a.x1), y: Math.min(a.y0, a.y1), width: Math.abs(a.x1 - a.x0), height: Math.abs(a.y1 - a.y0) })];
     }
     if (k.fuehrung) teile.push(s('line', { class: 'sp-fuehrung', x1: k.fuehrung.x, y1: k.fuehrung.y1, x2: k.fuehrung.x, y2: k.fuehrung.y2 }));
-    k.vorschauEbene.replaceChildren(...teile.concat(vorschauGriffe(k)));
+    const zugehoerige = k.sim ? [] : vorschauZugehoerige(k);
+    k.vorschauEbene.replaceChildren(...zugehoerige.concat(teile, vorschauGriffe(k)));
   }
   function statusText(k) {
     if (k.status.meldung) return k.status.meldung;

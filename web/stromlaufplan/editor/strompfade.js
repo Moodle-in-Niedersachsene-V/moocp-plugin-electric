@@ -35,14 +35,16 @@
     const punkte = [];
     plaetze(masse, stufe, plan).forEach((p) => {
       if (p.text === '') return;
-      teile.push(s('text', { class: stufe === 'von_hand' ? 'sp-strompfad sp-strompfad-hand' : 'sp-strompfad', x: p.x, y: p.y, 'text-anchor': 'end', text: p.text }));
-      punkte.push([p.x - textBreite(p.text, masse.SCHRIFT_STROMPFAD, true), p.y - masse.SCHRIFT_STROMPFAD], [p.x, p.y + 4]);
+      teile.push(s('text', { class: stufe === 'von_hand' ? 'sp-strompfad sp-strompfad-hand' : 'sp-strompfad', x: p.x, y: p.y, 'text-anchor': 'middle', text: p.text }));
+      const halb = textBreite(p.text, masse.SCHRIFT_STROMPFAD, true) / 2;
+      punkte.push([p.x - halb, p.y - masse.SCHRIFT_STROMPFAD], [p.x + halb, p.y + 4]);
     });
     return { teile, punkte };
   }
 
   // Maße eines Feldes in Planpixeln. Unter MIN_ZOOM schrumpft es nicht weiter, damit die Zahl lesbar bleibt.
-  const FELD = { breite: 22, hoehe: 18, schrift: 12, grund: 13 };
+  const FELD = Beschriftung.NUMMER_FELD;
+  const FELD_SCHRIFT = 12;
   const MIN_ZOOM = 0.6;
 
   function baue(k) {
@@ -55,11 +57,12 @@
     function setzeLage(f) {
       const z = Math.max(k.ansicht.zoom, MIN_ZOOM);
       const st = f.eingabe.style;
-      st.left = ((LINKS + f.platz.x) * k.ansicht.zoom - FELD.breite * z) + 'px';
-      st.top = ((OBEN + f.platz.y) * k.ansicht.zoom - FELD.grund * z) + 'px';
+      // Mitte und Unterkante bleiben im Plan fest: Ein bei kleinem Zoom vergrößertes Feld wächst nach oben, nicht in die Leitung.
+      st.left = ((LINKS + f.platz.x) * k.ansicht.zoom - FELD.breite * z / 2) + 'px';
+      st.top = ((OBEN + f.platz.y + FELD.hoehe - FELD.grund) * k.ansicht.zoom - FELD.hoehe * z) + 'px';
       st.width = FELD.breite * z + 'px';
       st.height = FELD.hoehe * z + 'px';
-      st.fontSize = FELD.schrift * z + 'px';
+      st.fontSize = FELD_SCHRIFT * z + 'px';
     }
 
     function uebernimm(f) {
@@ -87,7 +90,7 @@
 
     function neuesFeld() {
       const eingabe = h('input', {
-        type: 'text', class: 'sp-strompfad-feld', maxlength: 10, autocomplete: 'off', placeholder: 'Nr.',
+        type: 'text', class: 'sp-strompfad-feld', maxlength: 10, autocomplete: 'off',
         title: 'Strompfadnummer: Enter oder Tab trägt ein, Esc verwirft, leer löscht',
       });
       const f = { eingabe: eingabe, platz: null, stand: '' };

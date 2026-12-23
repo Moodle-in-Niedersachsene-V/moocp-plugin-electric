@@ -29,6 +29,7 @@
 }
 .sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }
 .sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }
+.sp-l.sp-koppel { stroke-width: 1; }
 .sp-k {
   fill: var(--sp-flaeche);
   stroke: var(--sp-strich);
@@ -64,8 +65,10 @@
 .sp-ausgeloest .sp-sicherung,
 .sp-ausgeloest .sp-ausloeser { stroke: var(--sp-ausgeloest); }
 .sp-ausgeloest .sp-bimetall { stroke: var(--sp-ausgeloest); }
+.sp-ausgeloest .sp-spitze { fill: var(--sp-ausgeloest); }
 .sp-kurzschluss .sp-l,
 .sp-kurzschluss .sp-k { stroke: var(--sp-kurzschluss); }
+.sp-kurzschluss .sp-spitze { fill: var(--sp-kurzschluss); stroke: var(--sp-kurzschluss); }
 .sp-betaetigt .sp-wirk { stroke: var(--sp-betaetigt); }
 
 /* --- Eine Lage, die nicht gelten darf, während gezogen wird: die Auswahl färbt sich rot --- */
@@ -80,6 +83,10 @@
 .sp-ausgewaehlt .sp-k { stroke: var(--sp-ausgewaehlt); }
 .sp-ausgewaehlt .sp-voll { fill: var(--sp-ausgewaehlt); stroke: var(--sp-ausgewaehlt); }
 .sp-ausgewaehlt .sp-text { fill: var(--sp-ausgewaehlt); }
+
+/* --- Symbole desselben Betriebsmittels: beim Bearbeiten zurückhaltend, in der Simulation kräftig, solange es betätigt ist --- */
+.sp-zugehoerig { fill: none; stroke: #7FB2E5; stroke-width: 1.5; stroke-dasharray: 2 3; pointer-events: none; }
+.sp-geraet-betaetigt { fill: rgba(25, 118, 210, .22); stroke: var(--sp-betaetigt); stroke-width: 2; pointer-events: none; }
 
 /* --- Leiste --- */
 .sp-palette .sp-text { fill: var(--sp-strich); }
@@ -126,7 +133,6 @@
 .sp-strompfad-feld { position: absolute; z-index: 5; box-sizing: border-box; padding: 0; border: 1px solid #8A8F96; border-radius: 3px; background: #fff; font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; text-align: center; }
 /* Leer: noch auszufüllen. Ohne Strompfad: eine gespeicherte Nummer, die an keiner Stelle gilt. */
 .sp-strompfad-feld.sp-leer { border: 1px dashed #C77700; background: #FFF1D0; }
-.sp-strompfad-feld.sp-leer::placeholder { color: #6B4200; font-weight: 400; }
 .sp-strompfad-feld.sp-ohne-zweig { border-color: #C62828; background: #FFE9E9; }
 .sp-strompfad-feld:focus { border-color: var(--sp-ausgewaehlt); outline: 2px solid var(--sp-ausgewaehlt); outline-offset: 0; }
 

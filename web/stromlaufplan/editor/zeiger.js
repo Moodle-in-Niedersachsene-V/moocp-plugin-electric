@@ -149,7 +149,10 @@
       } else {
         k.pinMarke.setAttribute('display', 'none');
       }
-      if (aenderung) k.statusZeile.textContent = k.statusText();
+      if (aenderung) {
+        k.statusZeile.textContent = k.statusText();
+        k.zeichneVorschau();
+      }
     }
 
     return { hinweis, setzeHover };

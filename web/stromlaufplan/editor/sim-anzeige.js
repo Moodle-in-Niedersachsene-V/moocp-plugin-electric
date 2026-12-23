@@ -13,6 +13,7 @@
  *   restText(sekunden)                 „noch 2,5 s“
  *   bedienText(info, a)                was ein Klick oder Druck auf das Betriebsmittel `info` bewirkt
  *   bedienbar(anlage, eintraege)       Kennung eines Bauteils → Eintrag seines Betriebsmittels (alle seine Teile teilen ihn)
+ *   betaetigteSymbole(bedienbar, a)    die Kennungen aller Symbole der Betriebsmittel, die gerade betätigt oder ausgelöst sind
  *   reihenfolge(bedienbar, lageVon)    die bedienbaren Betriebsmittel von links nach rechts, in einer Spalte von oben nach
  *                                      unten (die Reihenfolge von Tab und Pfeiltasten); `lageVon(id)` gibt { x, y }
  *   kurzNetze(a)                       Map Knoten → Leiter für alle Knoten, in denen ein Kurzschluss war
@@ -110,6 +111,19 @@
     return karte;
   }
 
+  /**
+   * Alle Symbole der Betriebsmittel, an denen gerade jemand oder ein Kurzschluss wirkt: Wer einen Kontakt betätigt, sieht so,
+   * welche anderen er mit betätigt. Ein angezogenes Schütz zählt nicht, es wird nicht bedient.
+   */
+  function betaetigteSymbole(karte, a) {
+    const ids = [];
+    new Set(karte.values()).forEach((info) => {
+      const bm = a.betriebsmittel[info.bm];
+      if (info.liste === 'ausg' ? bm.ausgeloest : bm.betaetigt) info.ids.forEach((id) => ids.push(id));
+    });
+    return ids;
+  }
+
   /** Die bedienbaren Betriebsmittel in der Reihenfolge, in der Tab und die Pfeiltasten sie durchlaufen. */
   function reihenfolge(karte, lageVon) {
     const infos = Array.from(new Set(karte.values()));
@@ -195,6 +209,6 @@
 
   global.PlanSimAnzeige = {
     MAX_HINWEISE, namenListe, potentialArt, kurzschlussKnoten, kurzschlussText, restText, bedienText, bedienbar,
-    reihenfolge, kurzNetze, zustandFuer, bandInhalt, startFehler,
+    betaetigteSymbole, reihenfolge, kurzNetze, zustandFuer, bandInhalt, startFehler,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
