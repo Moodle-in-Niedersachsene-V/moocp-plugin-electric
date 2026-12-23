@@ -24,6 +24,7 @@ Antwort legeStackFrageAb({
   required String version,
   required Vorgaenger? vorgaenger,
   required bool vollbild,
+  String? textHinweis,
 }) {
   final datei = File(p.join(arbeitsordner.eigener, '$dateiStamm.xml'))
     ..writeAsStringSync(frage.alsXml(version, vorgaenger: vorgaenger));
@@ -51,6 +52,7 @@ Antwort legeStackFrageAb({
     '${frage.punkte} Punkte, ${frage.tests.length} Testfälle) '
     'liegt im Arbeitsordner von moocp in:\n'
     '${arbeitsordner.fuerAntwort(datei.path)}\n$weiter'
-    '$fehlende$vollbildHinweis',
+    '$fehlende$vollbildHinweis'
+    '${textHinweis == null ? '' : '\n$textHinweis'}',
   );
 }

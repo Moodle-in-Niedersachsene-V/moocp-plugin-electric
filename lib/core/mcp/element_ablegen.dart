@@ -40,6 +40,8 @@ String codeausnahmeHinweis(ElementDatei element) {
 /// sonst [sitzungsOrdner] (der Ordner, aus dem der Editor geöffnet wurde), sonst
 /// der eigene Ordner des Plugins. [erzeuge] baut das Element erst, wenn das Ziel
 /// feststeht: Ein falscher Ordner wird vor einem Fehler der Datei gemeldet.
+/// [erzeuge] bekommt den Zielordner und darf vor dem Schreiben lesen, was dort
+/// liegt; [textHinweis] liefert danach, was zum Text der Seite zu sagen ist.
 /// [lesbarHinweis] sagt der Lehrkraft, was Lernende in der Datei lesen können;
 /// `null`, wenn es nichts zu sagen gibt.
 Future<Antwort> legeElementAb({
@@ -47,7 +49,8 @@ Future<Antwort> legeElementAb({
   required String? ordnerArgument,
   required String? sitzungsOrdner,
   required String titel,
-  required ElementDatei Function() erzeuge,
+  required ElementDatei Function(String ziel) erzeuge,
+  String? Function()? textHinweis,
   required String? lesbarHinweis,
 }) async {
   final String? ordner;
@@ -65,7 +68,7 @@ Future<Antwort> legeElementAb({
     ordner = null;
     ziel = arbeitsordner.eigener;
   }
-  final erzeugt = erzeuge();
+  final erzeugt = erzeuge(ziel);
   final dateien = Directory(p.join(ziel, 'dateien'))
     ..createSync(recursive: true);
   final geschrieben = [
@@ -96,6 +99,7 @@ Future<Antwort> legeElementAb({
         'Die Datei liegt im eigenen Ordner des Plugins; gib moocp den Ordner '
             '„${arbeitsordner.fuerAntwort(ziel)}“ als Ordner mit dateien/ an.',
       if (erzeugt.brauchtCodeausnahme) codeausnahmeHinweis(erzeugt),
+      ?textHinweis?.call(),
       ?lesbarHinweis,
     ].join('\n'),
   );

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../json/json_lesen.dart';
+import '../moodle/aufgabentext.dart';
 import 'stack_text.dart';
 
 /// Höchstzahl Zeichen einer Eingabe eines Testfalls. STACK legt die Eingaben
@@ -85,6 +86,10 @@ class StackFrage {
   /// Dateien des Fragetexts (Name zu SVG-Text), in der XML als Base64.
   final Map<String, String> dateien;
 
+  /// `<file>`-Elemente, die unverändert aus der bisherigen Frage in Moodle
+  /// kommen: die Dateien eines übernommenen Aufgabentexts.
+  final List<String> uebernommeneDateien;
+
   const StackFrage({
     required this.name,
     required this.idnummer,
@@ -96,7 +101,23 @@ class StackFrage {
     required this.tests,
     this.ausgelasseneTests = 0,
     this.dateien = const {},
+    this.uebernommeneDateien = const [],
   });
+
+  /// Dieselbe Frage mit [elemente] als [uebernommeneDateien].
+  StackFrage mitDateien(List<String> elemente) => StackFrage(
+    name: name,
+    idnummer: idnummer,
+    punkte: punkte,
+    beschreibung: beschreibung,
+    variablen: variablen,
+    fragetext: fragetext,
+    allgemeinesFeedback: allgemeinesFeedback,
+    tests: tests,
+    ausgelasseneTests: ausgelasseneTests,
+    dateien: dateien,
+    uebernommeneDateien: elemente,
+  );
 
   /// Moodle-XML einer Frage für `stack_version` der Instanz (siehe
   /// [stackVersionAusVorlage]). Wirft [StackFrageFehler], wenn ein Text `]]>`
@@ -134,6 +155,7 @@ ${t.eingaben.entries.map((e) => '      <testinput><name>${e.key}</name><value>${
       for (final d in dateien.entries)
         '\n      <file name="${_xml(d.key)}" path="/" encoding="base64">'
             '${base64.encode(utf8.encode(d.value))}</file>',
+      for (final d in uebernommeneDateien) '\n      $d',
     ].join();
     return '''<?xml version="1.0" encoding="UTF-8"?>
 <quiz>
@@ -370,14 +392,7 @@ Vorgaenger? vorgaengerAusStackXml(
   required String einzahl,
   required String mehrzahl,
 }) {
-  final fragen =
-      RegExp(
-        r'(?:<!--\s*question:\s*(\d+)\s*-->\s*)?<question\b[\s\S]*?</question>',
-      ).allMatches(xml).where((m) {
-        final vars = _xmlTexte(m[0]!, 'questionvariables');
-        return vars.isNotEmpty &&
-            vars.first.trimLeft().startsWith('/* $marke ');
-      }).toList();
+  final fragen = _eigeneFragen(marke, xml);
   if (fragen.isEmpty) return null;
   if (fragen.length > 1) {
     throw FormatFehler(
@@ -398,6 +413,72 @@ Vorgaenger? vorgaengerAusStackXml(
     );
   }
   return Vorgaenger(int.parse(id), idnummer.trim());
+}
+
+/// Die `<question>`-Elemente dieses Plugins mit der Kennung [marke] in [xml];
+/// Gruppe 1 ist die Kennung der Frage in Moodle aus dem Kommentar davor.
+List<RegExpMatch> _eigeneFragen(String marke, String xml) =>
+    RegExp(
+      r'(?:<!--\s*question:\s*(\d+)\s*-->\s*)?<question\b[\s\S]*?</question>',
+    ).allMatches(xml).where((m) {
+      final vars = _xmlTexte(m[0]!, 'questionvariables');
+      return vars.isNotEmpty && vars.first.trimLeft().startsWith('/* $marke ');
+    }).toList();
+
+/// Der Text über dem Editor, wie er in einer Frage aus Moodle steht.
+typedef FrageText = ({
+  /// Alles vor Papierfassung und Editor; `null`, wenn sich die Grenze nicht
+  /// finden lässt, weil der Block des Editors fehlt.
+  String? html,
+
+  /// Was zwischen Papierfassung und Editor oder hinter dem Editor dazugekommen
+  /// ist, als HTML; leer, wenn nichts.
+  String uebriges,
+
+  /// Die `<file>`-Elemente des Fragetexts, je mit ihrem Namen.
+  Map<String, String> dateien,
+});
+
+/// Der [FrageText] der einzigen Frage dieses Plugins in [xml]; `null`, wenn
+/// keine (oder mehr als eine) oder keine mit Fragetext darin steht.
+FrageText? frageTextAusXml(String marke, String xml) {
+  final fragen = _eigeneFragen(marke, xml);
+  if (fragen.length != 1) return null;
+  final block = RegExp(r'<questiontext\b[\s\S]*?</questiontext>')
+      .firstMatch(fragen.single[0]!)?[0];
+  if (block == null) return null;
+  final text = _xmlTexte(block, 'questiontext').firstOrNull;
+  if (text == null) return null;
+  final dateien = {
+    for (final m in RegExp(
+      r'<file\b[^>]*\bname="([^"]*)"[^>]*>[\s\S]*?</file>',
+    ).allMatches(block))
+      _entschluesselt(m[1]!): m[0]!,
+  };
+  final editor = text.indexOf('[[jsxgraph');
+  if (editor < 0) return (html: null, uebriges: '', dateien: dateien);
+  final davor = text.substring(0, editor);
+  final papier = divMitKlasse('ab-nur-drucken').firstMatch(davor)?.start;
+  final huelle = divMitKlasse('ab-nicht-drucken')
+      .allMatches(davor)
+      .lastOrNull
+      ?.start;
+  final papierEnde = papier == null ? null : divEnde(davor, papier);
+  final ende = text.indexOf('[[/jsxgraph]]', editor);
+  final dahinter = ende < 0
+      ? ''
+      : text
+            .substring(ende + '[[/jsxgraph]]'.length)
+            .replaceAll(RegExp(r'\[\[(input|validation):ans\d\]\]'), '');
+  final uebriges = [
+    if (papierEnde != null) davor.substring(papierEnde, huelle ?? davor.length),
+    dahinter,
+  ].join('\n');
+  return (
+    html: davor.substring(0, papier ?? huelle ?? editor).trim(),
+    uebriges: htmlAlsLesetext(uebriges).isEmpty ? '' : uebriges,
+    dateien: dateien,
+  );
 }
 
 /// Alle Texte der Elemente `<name><text>…</text></name>` in [xml], mit

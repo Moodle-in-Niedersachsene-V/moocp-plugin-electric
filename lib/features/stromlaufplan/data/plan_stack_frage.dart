@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import '../../../core/json/json_lesen.dart';
-import '../../../core/moodle/element_rahmen.dart' show htmlMaskiert;
+import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_text.dart';
 import '../../../core/stack/stack_xml.dart';
@@ -47,7 +47,7 @@ class PlanStackFrageErzeuger {
        _druck = druck ?? PlanDruckFassungErzeuger(_quellen);
 
   /// Erzeugt die Frage. [aufgabentextHtml] steht über dem Editor; ohne ihn
-  /// gilt `<p>aufgabentext</p>`. Die Punkte der Testfälle (Musterlösung, leerer
+  /// steht dort das Feld `aufgabentext` in Absätzen ([aufgabentextAlsHtml]). Die Punkte der Testfälle (Musterlösung, leerer
   /// Plan, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
@@ -137,9 +137,9 @@ class PlanStackFrageErzeuger {
 
     // Der Aufgabentext der Aufgabe ist Text, kein HTML: Wie im Element steht er
     // maskiert da. Ein angegebener HTML-Text gilt, wie er ist.
-    final text = aufgabentextHtml == null || aufgabentextHtml.isEmpty
-        ? fuerStackText('<p>${htmlMaskiert(aufgabe.aufgabentext ?? '')}</p>')
-        : aufgabentextHtml;
+    final text =
+        aufgabentextHtml ??
+        fuerStackText(aufgabentextAlsHtml(aufgabe.aufgabentext));
     final papier = _druck.erzeuge(aufgabe, dateinamenStammZu(titel));
     return StackFrage(
       name: titel,

@@ -53,3 +53,8 @@ kern.Vorgaenger? vorgaengerAusStackXml(String xml) =>
       einzahl: 'Logikaufgabe',
       mehrzahl: 'Logikaufgaben',
     );
+
+/// Der Text über dem Editor der Frage dieses Plugins in [xml] (siehe
+/// [kern.frageTextAusXml]).
+kern.FrageText? frageTextAusStackXml(String xml) =>
+    kern.frageTextAusXml(_marke, xml);

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/element_ablegen.dart';
 import '../../../core/mcp/lebenszyklus.dart';
+import '../../../core/mcp/moodle_text.dart';
 import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/mcp/werkzeug_geruest.dart';
@@ -180,6 +181,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       Logikaufgabe? ausgangsstand;
       var sitzung = _Sitzung();
       var herkunft = '';
+      var moodleText = '';
       if (datei != null) {
         final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
         final pfad = arbeitsordner.vorhandeneDatei(datei);
@@ -187,6 +189,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
         ausgangsstand = gelesen;
         quelle = gelesen.alsJson();
         sitzung = _Sitzung.ausDatei(pfad, art);
+        moodleText = '\n${_textHinweis(pfad, art, gelesen)}';
         herkunft =
             ' mit der Logikaufgabe „${gelesen.titel ?? ''}“ aus dem '
             'Einsatzort ${art.bezeichnung}';
@@ -220,7 +223,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'Was sie gebaut hat, zeigt elektro_logik_editor_lesen; selbst ändern '
         'kannst du mit elektro_logik_editor_aendern. Sagt die Lehrkraft, sie '
         'sei fertig, lies mit elektro_logik_editor_lesen; ohne „Fertig – an die '
-        'KI geben“ gibt es noch keine fertige Logikaufgabe.',
+        'KI geben“ gibt es noch keine fertige Logikaufgabe.'
+        '$moodleText',
       );
     }),
   );
@@ -586,8 +590,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
         ),
         'aufgabentext': JsonSchema.string(
           description:
-              'Optional: Aufgabentext als HTML über dem Editor; ohne Angabe '
-              'der aufgabentext der Logikaufgabe als ein Absatz.',
+              'Optional: Aufgabentext als HTML über dem Editor. Ohne '
+              'Angabe: bei einer neuen Frage das Feld aufgabentext in '
+              'Absätzen; bei einer neuen Version bleibt der Text in Moodle, '
+              'wenn er vom Feld abweicht, sonst entsteht er neu aus dem Feld.',
         ),
       },
     ),
@@ -619,15 +625,26 @@ final class LogikWerkzeuge implements Lebenszyklus {
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
+      // Nur eine Frage aus Moodle hat einen Text, den die neue Version
+      // bewahren muss; eine Vorlage für die STACK-Version hat keinen.
+      final bisher = vorgaenger == null ? null : frageTextAusStackXml(vorlage);
+      final wahl = bisher == null
+          ? null
+          : waehleFragetext(
+              text: bisher,
+              altesFeld: () => aufgabeAusStackXml(vorlage).aufgabentext,
+              neu: aufgabentext,
+            );
       final quellen = await StackQuellen.ausWebOrdner(await _web());
       final stackFrage = await _mitKern(
-        (kern) => StackFrageErzeuger(
-          kern,
-          quellen,
-        ).erzeuge(aufgabe, aufgabentextHtml: aufgabentext),
+        (kern) => StackFrageErzeuger(kern, quellen).erzeuge(
+          aufgabe,
+          aufgabentextHtml: wahl == null ? aufgabentext : wahl.html,
+        ),
       );
       return legeStackFrageAb(
-        frage: stackFrage,
+        frage: stackFrage.mitDateien(wahl?.dateien ?? const []),
+        textHinweis: wahl?.hinweis,
         arbeitsordner: arbeitsordner,
         dateiStamm: dateinamenStammZu(aufgabe.titel),
         version: version,
@@ -671,6 +688,12 @@ final class LogikWerkzeuge implements Lebenszyklus {
               '$_aufgabeBeschreibung',
           additionalProperties: true,
         ),
+        'aufgabentext': JsonSchema.string(
+          description:
+              'Optional: Aufgabentext als HTML in der Druckfassung der Seite. '
+              'Ohne Angabe das Feld aufgabentext in Absätzen; ein in Moodle '
+              'abweichender Text der Druckfassung bleibt.',
+        ),
         'ordner': JsonSchema.string(
           description:
               'Optional: Ordner im Arbeitsordner, in dessen dateien/ die '
@@ -684,12 +707,26 @@ final class LogikWerkzeuge implements Lebenszyklus {
       final aufgabe = await _aufgabeOderFertige(aufruf);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final quellen = await StackQuellen.ausWebOrdner(await _web());
+      final neu = textParameter(aufruf.argumente, 'aufgabentext');
+      Druckwahl? wahl;
       return legeElementAb(
         arbeitsordner: arbeitsordner,
         ordnerArgument: textParameter(aufruf.argumente, 'ordner'),
         sitzungsOrdner: ausEditor ? _sitzung.elementOrdner : null,
         titel: aufgabe.titel ?? '',
-        erzeuge: () => ElementErzeuger(quellen).erzeuge(aufgabe),
+        erzeuge: (ziel) {
+          wahl = waehleDrucktext(
+            ordner: ziel,
+            dateiname: '${dateinamenStammZu(aufgabe.titel)}.html',
+            bisherigerName: ausEditor ? _sitzung.elementName : null,
+            altesFeld: (html) => aufgabeAusElement(html).aufgabentext,
+            feld: aufgabe.aufgabentext,
+            neu: neu,
+          );
+          return ElementErzeuger(quellen)
+              .erzeuge(aufgabe, aufgabentextHtml: wahl?.html);
+        },
+        textHinweis: () => wahl?.hinweis,
         lesbarHinweis:
             aufgabe.musterloesung != null || aufgabe.anforderungen.isNotEmpty
             ? 'Für die Lehrkraft: Lernende können die Datei lesen, auch '
@@ -730,6 +767,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       return Antwort.text(
         'Die Logikaufgabe „${aufgabe.titel ?? ''}“ ist aus dem Einsatzort '
         '${art.bezeichnung} gelesen.\n'
+        '${_textHinweis(pfad, art, aufgabe)}\n'
         'Logikaufgabe (JSON):\n${jsonEncode(aufgabe.alsJson())}',
       );
     }),
@@ -1014,11 +1052,23 @@ enum _Einsatzort {
   };
 }
 
+/// Was zum Text über dem Editor in Moodle zu sagen ist, wenn [aufgabe] aus der
+/// Datei [pfad] gelesen wurde.
+String _textHinweis(String pfad, _Einsatzort art, Logikaufgabe aufgabe) =>
+    switch (art) {
+      _Einsatzort.frage => frageLeseHinweis(
+        frageTextAusStackXml(File(pfad).readAsStringSync()),
+        aufgabe.aufgabentext,
+        'elektro_logik_frage',
+      ),
+      _Einsatzort.element => elementLeseHinweis(pfad, aufgabe.aufgabentext),
+    };
+
 /// Was das Plugin zum offenen Editor weiß, das die Werkzeuge danach brauchen:
 /// die Datei, aus der er geöffnet wurde, und die fertige Logikaufgabe, nachdem
 /// das Plugin sie geprüft hat.
 final class _Sitzung {
-  _Sitzung({this.xmlDatei, this.elementOrdner});
+  _Sitzung({this.xmlDatei, this.elementOrdner, this.elementName});
 
   /// Aus der [datei] eines Einsatzorts: Eine XML ist die Vorlage für die neue
   /// Version der Frage, der Ordner mit `dateien/<name>.html` das Ziel für das
@@ -1029,11 +1079,13 @@ final class _Sitzung {
       elementOrdner: p.basename(p.dirname(datei)) == 'dateien'
           ? p.dirname(p.dirname(datei))
           : null,
+      elementName: p.basename(datei),
     ),
   };
 
   final String? xmlDatei;
   final String? elementOrdner;
+  final String? elementName;
 
   /// Die fertige Logikaufgabe, wenn die Prüfung nach „Fertig“ in Ordnung war.
   Logikaufgabe? gepruefteAufgabe;

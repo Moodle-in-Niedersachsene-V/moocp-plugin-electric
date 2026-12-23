@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/moodle/aufgabentext.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
@@ -1033,6 +1034,222 @@ void main() {
         expect(b.fehler, isTrue);
         expect(b.text, contains('titel fehlt'));
         expect(Directory(p.join(arbeit, 'plugin-elektro')).listSync(), isEmpty);
+      },
+    );
+  });
+
+  group('der Text über dem Editor beim Ändern', () {
+    const vorlageText =
+        '<quiz><question type="stack"><stackversion><text>2026101500'
+        '</text></stackversion></question></quiz>';
+    const bisher = 'Erster Satz.\n\nZweiter Satz.';
+    const geaendert = 'Erster Satz.\n\nEin anderer zweiter Satz.';
+
+    String wurzel() => Directory(arbeit).resolveSymbolicLinksSync();
+
+    Map<String, Object?> mitText(String text) => {
+      ..._aufgabe('selbsthaltung'),
+      'aufgabentext': text,
+    };
+
+    String lies(Antwort a) =>
+        File(p.join(wurzel(), a.text.split('\n')[1])).readAsStringSync();
+
+    Future<Antwort> frage(Map<String, Object?> argumente) async {
+      final a = await rufe(werkzeuge.frage, argumente, true);
+      expect(a.fehler, isFalse, reason: a.text);
+      return a;
+    }
+
+    /// Die XML, wie moocp sie aus Moodle liest: mit der Kennung der Frage,
+    /// der Text über dem Editor durch [ueber] verändert.
+    Future<String> export(String feld, [String Function(String)? ueber]) async {
+      final vorlage = File(p.join(arbeit, 'vorlage.xml'))
+        ..writeAsStringSync(vorlageText);
+      var xml = lies(
+        await frage({'aufgabe': mitText(feld), 'vorlage': vorlage.path}),
+      ).replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n');
+      if (ueber != null) xml = ueber(xml);
+      return (File(p.join(arbeit, 'frage.xml'))..writeAsStringSync(xml)).path;
+    }
+
+    String elementIn(String ordner) =>
+        Directory(p.join(ordner, 'dateien'))
+            .listSync()
+            .map((f) => f.path)
+            .singleWhere((f) => f.endsWith('.html'));
+
+    String inMoodle(String xml) => xml.replaceFirst(
+      '<p>Zweiter Satz.</p>',
+      '<p>Zweiter Satz, in Moodle ergänzt.</p>',
+    );
+
+    test('unverändert: aus dem geänderten Feld neu geschrieben', () async {
+      final datei = await export(
+        bisher,
+        // So speichert ein Editor von Moodle denselben Text.
+        (x) => x.replaceFirst(
+          '<p>Erster Satz.</p>\n',
+          '<p dir="ltr">Erster&nbsp;Satz.</p>\r\n',
+        ),
+      );
+      final gelesen = await rufe(werkzeuge.lesen, {'datei': datei}, true);
+      expect(gelesen.text, contains('entspricht dem Feld aufgabentext'));
+      final a = await frage({'aufgabe': mitText(geaendert), 'vorlage': datei});
+      expect(a.text, contains('aus dem Feld neu geschrieben'));
+      expect(
+        lies(a),
+        contains('<p>Erster Satz.</p>\n<p>Ein anderer zweiter Satz.</p>'),
+      );
+    });
+
+    test('in Moodle geändert: bleibt, und die Antwort sagt es', () async {
+      final datei = await export(bisher, inMoodle);
+      final gelesen = await rufe(werkzeuge.lesen, {'datei': datei}, true);
+      expect(gelesen.text, contains('weicht vom Feld aufgabentext ab'));
+      expect(gelesen.text, contains('Zweiter Satz, in Moodle ergänzt.'));
+      final a = await frage({'aufgabe': mitText(geaendert), 'vorlage': datei});
+      expect(a.text, contains('unverändert übernommen'));
+      expect(a.text, contains('Zweiter Satz, in Moodle ergänzt.'));
+      expect(lies(a), contains('<p>Zweiter Satz, in Moodle ergänzt.</p>'));
+      expect(lies(a), isNot(contains('<p>Ein anderer zweiter Satz.</p>')));
+    });
+
+    test('mit Parameter aufgabentext: ersetzt', () async {
+      final datei = await export(bisher, inMoodle);
+      final a = await frage({
+        'aufgabe': mitText(geaendert),
+        'vorlage': datei,
+        'aufgabentext': '<p>Von der KI.</p>',
+      });
+      expect(a.text, contains('durch den Parameter aufgabentext ersetzt'));
+      expect(a.text, contains('wich vom Feld ab'));
+      expect(lies(a), contains('<p>Von der KI.</p>'));
+      expect(lies(a), isNot(contains('in Moodle ergänzt')));
+    });
+
+    test('ältere Frage mit einem Absatz gilt als erzeugt', () async {
+      final datei = await export(
+        bisher,
+        (x) => x.replaceFirst(
+          '<p>Erster Satz.</p>\n<p>Zweiter Satz.</p>',
+          '<p>$bisher</p>',
+        ),
+      );
+      final a = await frage({'aufgabe': mitText(geaendert), 'vorlage': datei});
+      expect(a.text, contains('aus dem Feld neu geschrieben'));
+    });
+
+    test(
+      'Bilder des Texts wandern mit, Text unter dem Editor wird genannt',
+      () async {
+        final datei = await export(
+          bisher,
+          (x) => inMoodle(x)
+              .replaceFirst(
+                'ergänzt.</p>',
+                'ergänzt.</p><p><img src="@@PLUGINFILE@@/anlage%201.png"></p>',
+              )
+              .replaceFirst(
+                '[[/jsxgraph]]</div>',
+                '[[/jsxgraph]]</div><p>Hinweis darunter</p>',
+              )
+              .replaceFirst(
+                '</text>\n      <file ',
+                '</text>\n      <file name="anlage 1.png" path="/" '
+                    'encoding="base64">QUJD</file>\n      <file ',
+              ),
+        );
+        final a = await frage({'aufgabe': mitText(bisher), 'vorlage': datei});
+        expect(a.text, contains('Hinweis darunter'));
+        expect(
+          lies(a),
+          contains('name="anlage 1.png" path="/" encoding="base64">QUJD'),
+        );
+      },
+    );
+
+    test('Editor mit datei nennt den abweichenden Text', () async {
+      final datei = await export(bisher, inMoodle);
+      final a = await rufe(werkzeuge.editor, {'datei': datei}, true);
+      expect(a.text, contains('Zweiter Satz, in Moodle ergänzt.'));
+      await seite.geoeffnet.future;
+      await seite.beendet.future;
+    });
+
+    /// Ein Element in einem Ordner, wie moocp eine Textseite liest.
+    Future<String> legeSeite(String ueber) async {
+      final ordner = Directory(p.join(arbeit, 'cm-1'))..createSync();
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': mitText(bisher),
+        'ordner': ordner.path,
+      }, true);
+      final rahmen = a.text
+          .split('\n')
+          .skipWhile((z) => !z.startsWith('<iframe'))
+          .takeWhile((z) => !z.startsWith('Der Rahmen im Text'))
+          .join('\n');
+      File(p.join(ordner.path, 'page.html'))
+          .writeAsStringSync('$ueber\n$rahmen');
+      return ordner.path;
+    }
+
+    test('Element: Text der Seite wird verglichen, nie geschrieben', () async {
+      final ordner = await legeSeite('<p>Zeichne den Plan.</p>');
+      final gelesen = await rufe(werkzeuge.lesen, {
+        'datei': elementIn(ordner),
+      }, true);
+      expect(gelesen.text, contains('weicht vom Feld aufgabentext ab'));
+      expect(gelesen.text, contains('Zeichne den Plan.'));
+      expect(gelesen.text, isNot(contains('Druckfassung')));
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': mitText(geaendert),
+        'ordner': ordner,
+      }, true);
+      expect(a.text, contains('schreibt das Plugin nicht'));
+      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+      expect(a.text, contains('<p>Ein anderer zweiter Satz.</p>'));
+    });
+
+    test('Element: geänderte Druckfassung bleibt, Parameter ersetzt', () async {
+      final ordner = await legeSeite(aufgabentextAlsHtml(bisher));
+      final datei = File(p.join(ordner, 'page.html'));
+      datei.writeAsStringSync(
+        datei.readAsStringSync().replaceFirst(
+          'd-print-block">\n<p>Erster Satz.</p>',
+          'd-print-block">\n<p>Erster Satz für den Druck.</p>',
+        ),
+      );
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': mitText(geaendert),
+        'ordner': ordner,
+      }, true);
+      expect(a.text, contains('Er weicht vom Feld aufgabentext ab'));
+      expect(a.text, contains('unverändert übernommen'));
+      expect(a.text, contains('<p>Erster Satz für den Druck.</p>'));
+      expect(a.text, isNot(contains('<p>Ein anderer zweiter Satz.</p>')));
+      final b = await rufe(werkzeuge.element, {
+        'aufgabe': mitText(geaendert),
+        'ordner': ordner,
+        'aufgabentext': '<p>Neu gedruckt.</p>',
+      }, true);
+      expect(b.text, contains('<p>Neu gedruckt.</p>'));
+      expect(b.text, isNot(contains('für den Druck.</p>\n<p><strong>')));
+    });
+
+    test(
+      'Element ohne Seite daneben: die Grenze steht in der Antwort',
+      () async {
+        final ordner = Directory(p.join(arbeit, 'cm-2'))..createSync();
+        final neu = await rufe(werkzeuge.element, {
+          'aufgabe': mitText(bisher),
+          'ordner': ordner.path,
+        }, true);
+        expect(neu.text, isNot(contains('sehe ich nicht')));
+        final a = await rufe(werkzeuge.lesen, {
+          'datei': elementIn(ordner.path),
+        }, true);
+        expect(a.text, contains('sehe ich nicht'));
       },
     );
   });

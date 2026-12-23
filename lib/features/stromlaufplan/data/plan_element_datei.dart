@@ -1,4 +1,5 @@
 import '../../../core/json/json_lesen.dart';
+import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/moodle/element_datei.dart';
 import '../../../core/moodle/element_rahmen.dart';
 import '../../../core/stack/stack_text.dart';
@@ -60,10 +61,16 @@ class PlanElementErzeuger {
 
   const PlanElementErzeuger(this._quellen);
 
+  /// In der Papierfassung steht [aufgabentextHtml], ohne ihn das Feld
+  /// `aufgabentext` in Absätzen.
+  ///
   /// Wirft [FormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse im
   /// Aufgabentext).
-  ElementDatei erzeuge(Stromlaufplanaufgabe aufgabe) {
+  ElementDatei erzeuge(
+    Stromlaufplanaufgabe aufgabe, {
+    String? aufgabentextHtml,
+  }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
       throw const FormatFehler('titel fehlt.');
@@ -86,6 +93,11 @@ class PlanElementErzeuger {
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
     final aufgabentext = aufgabe.aufgabentext;
+    final drucktext =
+        aufgabentextHtml ??
+        (aufgabentext == null || aufgabentext.isEmpty
+            ? null
+            : aufgabentextAlsHtml(aufgabentext));
     return baueElement(
       titel: titel,
       behaelterId: _behaelterId,
@@ -94,13 +106,9 @@ class PlanElementErzeuger {
       code:
           "(function () {\n  'use strict';\n${[...teile, _start(vollbild: vollbild)].join('\n;\n')}\n})();",
       css: _quellen.editorCss,
-      papier: (stamm) => PlanDruckFassungErzeuger(_quellen).erzeuge(
-        aufgabe,
-        stamm,
-        aufgabentextHtml: aufgabentext == null || aufgabentext.isEmpty
-            ? null
-            : '<p>${htmlMaskiert(aufgabentext)}</p>',
-      ),
+      papier: (stamm) =>
+          PlanDruckFassungErzeuger(_quellen)
+              .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),
       herunterladen: herunterladen,
       vollbild: vollbild,
       textSicher: true,

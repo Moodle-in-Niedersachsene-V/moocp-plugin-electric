@@ -1,3 +1,4 @@
+import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/moodle/element_datei.dart';
 import '../../../core/moodle/element_rahmen.dart';
 import '../domain/json_lesen.dart';
@@ -39,10 +40,13 @@ class ElementErzeuger {
 
   const ElementErzeuger(this._quellen);
 
+  /// In der Papierfassung steht [aufgabentextHtml], ohne ihn das Feld
+  /// `aufgabentext` in Absätzen.
+  ///
   /// Wirft [LogikFormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse
   /// im Aufgabentext).
-  ElementDatei erzeuge(Logikaufgabe aufgabe) {
+  ElementDatei erzeuge(Logikaufgabe aufgabe, {String? aufgabentextHtml}) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
       throw const LogikFormatFehler('titel fehlt.');
@@ -63,6 +67,11 @@ class ElementErzeuger {
     final vollbild = aufgabe.anzeige.vollbild == true;
     final start = _start(vollbild: vollbild);
     final aufgabentext = aufgabe.aufgabentext;
+    final drucktext =
+        aufgabentextHtml ??
+        (aufgabentext == null || aufgabentext.isEmpty
+            ? null
+            : aufgabentextAlsHtml(aufgabentext));
     return baueElement(
       titel: titel,
       behaelterId: 'logo-editor',
@@ -71,13 +80,9 @@ class ElementErzeuger {
       code:
           "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
       css: _quellen.editorCss,
-      papier: (stamm) => DruckFassungErzeuger(_quellen).erzeuge(
-        aufgabe,
-        stamm,
-        aufgabentextHtml: aufgabentext == null || aufgabentext.isEmpty
-            ? null
-            : '<p>${htmlMaskiert(aufgabentext)}</p>',
-      ),
+      papier: (stamm) =>
+          DruckFassungErzeuger(_quellen)
+              .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),
       herunterladen: herunterladen,
       vollbild: vollbild,
     );

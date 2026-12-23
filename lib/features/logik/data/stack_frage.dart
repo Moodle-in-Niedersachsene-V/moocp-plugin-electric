@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
+import '../../../core/stack/stack_text.dart' show fuerStackText;
 import '../../../core/stack/stack_xml.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
@@ -49,7 +51,7 @@ class StackFrageErzeuger {
        _druck = druck ?? DruckFassungErzeuger(_quellen);
 
   /// Erzeugt die Frage. [aufgabentextHtml] steht über dem Editor; ohne ihn
-  /// gilt `<p>aufgabentext</p>`. Die Punkte der Testfälle (Musterlösung, leere
+  /// steht dort das Feld `aufgabentext` in Absätzen ([aufgabentextAlsHtml]). Die Punkte der Testfälle (Musterlösung, leere
   /// Abgabe, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
@@ -147,9 +149,9 @@ class StackFrageErzeuger {
         if (eingabeLaenge(t.eingaben['ans1']!) <= testEingabeHoechstlaenge) t,
     ];
 
-    final text = aufgabentextHtml == null || aufgabentextHtml.isEmpty
-        ? '<p>${aufgabe.aufgabentext ?? ''}</p>'
-        : aufgabentextHtml;
+    final text =
+        aufgabentextHtml ??
+        fuerStackText(aufgabentextAlsHtml(aufgabe.aufgabentext));
     final papier = _druck.erzeuge(aufgabe, dateinamenStammZu(titel));
     return StackFrage(
       name: titel,

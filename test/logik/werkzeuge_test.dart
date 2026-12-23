@@ -1627,6 +1627,34 @@ void main() {
     });
 
     test(
+      'ein in Moodle geänderter Fragetext bleibt in der neuen Version',
+      () async {
+        final aufgabe = await normiert();
+        final datei = await frageXml({...aufgabe, 'aufgabentext': 'S1 < S2.'});
+        final export = File(datei);
+        expect(export.readAsStringSync(), contains('<p>S1 &lt; S2.</p>'));
+        export.writeAsStringSync(
+          export.readAsStringSync().replaceFirst(
+            '<p>S1 &lt; S2.</p>',
+            '<p>In Moodle geschrieben.</p>',
+          ),
+        );
+
+        final a = await rufe(werkzeuge.frage, {
+          'aufgabe': {...aufgabe, 'aufgabentext': 'Neu.'},
+          'vorlage': datei,
+        });
+
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('unverändert übernommen'));
+        final xml = File(p.join(arbeit, a.text.split('\n')[1]))
+            .readAsStringSync();
+        expect(xml, contains('<p>In Moodle geschrieben.</p>'));
+        expect(xml, isNot(contains('<p>Neu.</p>')));
+      },
+    );
+
+    test(
       'frage ohne aufgabe ohne Fertig oder bei Meldungen: Fehler mit Anleitung',
       () async {
         final datei = await frageXml(await normiert());

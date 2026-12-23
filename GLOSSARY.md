@@ -9,6 +9,7 @@
 
 - **Logikaufgabe:** eine Aufgabe, in der Lernende eine Verknüpfungssteuerung im Editor bauen. Nicht zu verwechseln mit der Moodle-Aktivität **Aufgabe**, die immer „Aktivität Aufgabe“ heißt, wo Verwechslung droht. Im Code: `Logikaufgabe`, im Dateiformat weiter `aufgabe.json`.
 - **Einsatzort:** wo eine Logikaufgabe in Moodle steht: STACK-Frage in einem Test, Textseite, Textfeld, Beschreibung einer Aktivität Aufgabe.
+- **Aufgabentext:** das Feld `aufgabentext` einer Aufgabe: die Notiz in reinem Text, aus der der Text über dem Editor entsteht. Was Lernende lesen, ist der **Moodle-Text** (Fragetext bzw. Text der Seite).
 - **Papierfassung:** der Block, der nur im Druck der Moodle-Seite oder der Testvorschau erscheint: Bausteine, Ein- und Ausgänge, Ausgangsstellung und Platz zum Zeichnen von Hand, nie die Lösung (bei der Stromlaufplanaufgabe statt Bausteinen und Ein- und Ausgängen: Bauteile und Betriebsmittel).
 - **Ausgangsstand:** die Logikaufgabe, wie sie beim Ändern in Moodle steht und mit der der Editor geöffnet wurde. Mit ihr vergleicht das Plugin den fertigen Stand und ordnet die Änderung ein (nur Form, Schaltung, Ein- und Ausgänge).
 - **Prüfung / Übung:** Prüfung ist eine Logikaufgabe in einem bewerteten Test; Übung jeder andere Einsatz, auch ein Test ohne Gewicht.
