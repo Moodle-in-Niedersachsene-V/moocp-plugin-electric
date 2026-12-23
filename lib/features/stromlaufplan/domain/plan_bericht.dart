@@ -7,22 +7,22 @@ class PlanSchritt {
   final int quelle;
   final int wert;
 
-  /// Nur wenn der Schritt wegen eines Wettlaufs mehrere Ausgänge hat: die Nummer
-  /// des Ausgangs (ab 1), den das Gegenbeispiel meint.
-  final int? ausgang;
+  /// Nur wenn der Schritt wegen eines Wettlaufs mehrere Endstände hat: die
+  /// Nummer des Endstands (ab 1), den das Gegenbeispiel meint.
+  final int? endstand;
 
-  const PlanSchritt(this.quelle, this.wert, {this.ausgang});
+  const PlanSchritt(this.quelle, this.wert, {this.endstand});
 
   factory PlanSchritt.ausZahlen(List<int> zahlen) => switch (zahlen) {
     [final quelle, final wert] => PlanSchritt(quelle, wert),
-    [final quelle, final wert, final ausgang] => PlanSchritt(
+    [final quelle, final wert, final endstand] => PlanSchritt(
       quelle,
       wert,
-      ausgang: ausgang,
+      endstand: endstand,
     ),
     _ => throw const FormatFehler(
       'Ein Schritt eines Ablaufs besteht aus Quelle, Wert und höchstens der '
-      'Nummer des Ausgangs.',
+      'Nummer des Endstands.',
     ),
   };
 }
@@ -98,12 +98,12 @@ class PlanErgebnis {
   /// schwingt): die Quellen, die beim Einschalten auf Ein stehen, der Ablauf
   /// und der nachgespielte Ablauf in Worten.
   final List<int>? start;
-
-  /// Nur wenn schon das Einschalten wegen eines Wettlaufs mehrere Ausgänge hat:
-  /// die Nummer des Ausgangs (ab 1), den das Gegenbeispiel meint.
-  final int? startAusgang;
   final List<PlanSchritt>? ablauf;
   final List<String>? gegenbeispiel;
+
+  /// Nur wenn schon das Einschalten wegen eines Wettlaufs mehrere Endstände hat:
+  /// die Nummer des Endstands (ab 1), den das Gegenbeispiel meint.
+  final int? startEndstand;
 
   /// Nur bei „stabil“, wenn der Plan schwingt: die schwingenden Betriebsmittel.
   final List<String>? schwingend;
@@ -134,9 +134,9 @@ class PlanErgebnis {
     required this.erfuellt,
     required this.erreicht,
     this.start,
-    this.startAusgang,
     this.ablauf,
     this.gegenbeispiel,
+    this.startEndstand,
     this.schwingend,
     this.fehlt,
     this.verstoesse,
@@ -155,13 +155,15 @@ class PlanErgebnis {
     erfuellt: j.wahrheitswertOderNull('erfuellt') ?? false,
     erreicht: j.ganzzahl('erreicht'),
     start: j.hat('start') ? j.ganzzahlen('start') : null,
-    startAusgang: j.hat('start_ausgang') ? j.ganzzahl('start_ausgang') : null,
     ablauf: j.hat('ablauf')
         ? List.unmodifiable(
             j.ganzzahlListen('ablauf').map(PlanSchritt.ausZahlen),
           )
         : null,
     gegenbeispiel: j.hat('gegenbeispiel') ? j.texte('gegenbeispiel') : null,
+    startEndstand: j.hat('start_endstand')
+        ? j.ganzzahl('start_endstand')
+        : null,
     schwingend: j.hat('schwingend') ? j.texte('schwingend') : null,
     fehlt: j.hat('fehlt') ? j.texte('fehlt') : null,
     verstoesse: j.hat('verstoesse')
@@ -196,7 +198,8 @@ class PlanBericht {
   final List<PlanErgebnis> ergebnisse;
 
   /// Ob die Suche die Grenze der untersuchten Zustände erreicht hat
-  /// (`PlanPruef.GRENZE`): Der Plan ist dann ungültig, bekommt 0 Punkte, und
+  /// (`PlanPruef.GRENZE`) oder ein einzelner Schritt zu viele mögliche Zustände
+  /// hat (`PlanSim.MAX_ZUSTAENDE`): Der Plan ist dann ungültig, bekommt 0 Punkte, und
   /// [fehler] nennt den Grund. Das ist nicht „der Plan tut nichts“, sondern „der
   /// Plan lässt sich nicht prüfen“. Andere ungültige Berichte haben 0 Zustände.
   bool get zuGrossZumPruefen => !gueltig && zustaende > 0;

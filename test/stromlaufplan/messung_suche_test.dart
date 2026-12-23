@@ -1,7 +1,8 @@
 // Misst die Suchzeit der Bewertung des Stromlaufplans: die Beispielaufgaben und
 // ungünstigste Pläne mit 10 Quellen (fünf Setz- und fünf Rücksetzschalter,
-// dazu so viele Haltekreise, wie die Zustandszahl verlangt). Prüft nichts, gibt
-// nur Zeiten aus (Messwerte im Ticket 26); deshalb Tag `messung`,
+// dazu so viele Haltekreise, wie die Zustandszahl verlangt); dazu ein einzelner
+// Schritt mit vielen Wettläufen bis zur Grenze `PlanSim.MAX_ZUSTAENDE`. Prüft nichts, gibt
+// nur Zeiten aus (Messwerte in den Tickets 26 und 52); deshalb Tag `messung`,
 // standardmäßig übersprungen:
 //
 //   dart test test/stromlaufplan/messung_suche_test.dart --run-skipped -t messung
@@ -22,7 +23,43 @@ import '../support/plan_kern_zugriff.dart';
 /// Haltekreise je Fall: 5 Setz- und 5 Rücksetzschalter, m Haltekreise.
 const _haltekreise = [5, 7, 10, 12];
 
+/// Schütze auf einem Schalter: so viele Gruppen zu je so vielen, die sich
+/// gegenseitig sperren.
+const _gruppen = [
+  [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [8, 2], //
+  [1, 4], [1, 6], [1, 8], [1, 10], [1, 16],
+];
+
 const _messung = r'''
+// Der Schalter S1 legt anzahl Gruppen zu je n Schützen an, in jeder Gruppe jedes über die Öffner der anderen.
+function baueGruppen(anzahl, n) {
+  const bauteile = [
+    { id: 'L1', typ: 'schiene', leiter: 'L1', x: 9000, y: 200, laenge: 10 },
+    { id: 'N', typ: 'schiene', leiter: 'N', x: 9000, y: 250, laenge: 10 },
+    { id: 'W', typ: 'schalter_s', bmk: 'S1', x: 0, y: 0 } ];
+  const leitungen = [];
+  const draht = (a, b) => { leitungen.push({ id: 'W' + (leitungen.length + 1), von: a, nach: b }); };
+  draht('L1', 'W.o');
+  let nr = 1;
+  for (let g = 0; g < anzahl; g++) {
+    for (let i = 0; i < n; i++) {
+      let ende = 'W.u';
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const id = 'V' + nr;
+        bauteile.push({ id: id, typ: 'oeffner', bmk: 'Q' + (g * n + j + 1), x: 100 * nr++, y: 0 });
+        draht(ende, id + '.o');
+        ende = id + '.u';
+      }
+      const a = 'A' + nr;
+      bauteile.push({ id: a, typ: 'spule', bmk: 'Q' + (g * n + i + 1), x: 100 * nr++, y: 0 });
+      draht(ende, a + '.o');
+      draht(a + '.u', 'N');
+    }
+  }
+  return { bauteile: bauteile, leitungen: leitungen };
+}
+
 // Ungünstigster Plan: p Setz- und r Rücksetzschalter, m Haltekreise (abwechselnd mit Vorrang Rücksetzen / Setzen).
 function bauePlan(p, r, m) {
   const bauteile = [];
@@ -71,6 +108,16 @@ var Messung = {
       return f.name + ': ' + r.zustaende + ' Zustände, ' + r.ms + ' ms';
     }).join('\n');
   },
+  einSchritt: function (liste) {
+    return liste.map(function (g) {
+      var anlage = PlanSim.uebersetze(null, baueGruppen(g[0], g[1]));
+      var z = PlanSim.einschalten(anlage, null).zustand;
+      var t0 = Date.now();
+      var r = PlanSim.schrittAlle(anlage, z, { art: 'eingang', liste: 'bet', i: 0 });
+      var ms = Date.now() - t0;
+      return g[0] + ' Gruppen zu ' + g[1] + ': ' + (r.zuGross ? 'zu groß' : r.endstaende.length + ' Endstände') + ', ' + ms + ' ms';
+    }).join('\n');
+  },
   ungeuenstigste: function (liste) {
     return liste.map(function (m) {
       var p = bauePlan(5, 5, m);
@@ -104,6 +151,12 @@ void main() {
     print('QuickJS:\n$beispiele\n$schlimm');
   }, timeout: Timeout.none);
 
+  test('Ein Schritt mit vielen Wettläufen in QuickJS', () async {
+    final kern = await PlanKernZugriff.laden(zusatz: _messung);
+    addTearDown(kern.freigeben);
+    print('QuickJS:\n${kern.rufe('Messung.einSchritt', [_gruppen])}');
+  }, timeout: Timeout.none);
+
   test('Suchzeit in Node (V8)', () async {
     final kern = Directory('web').absolute.path.replaceAll(r'\\', '/');
     final laden = [
@@ -119,9 +172,11 @@ void main() {
     ].join('\n');
     final skript =
         'const PlanPruef = require(${jsonEncode('$kern/stromlaufplan/kern/plan-pruef.js')});\n'
+        'const PlanSim = require(${jsonEncode('$kern/stromlaufplan/kern/plan-sim.js')});\n'
         '$laden\n$_messung\n'
         'console.log(Messung.beispiele(${jsonEncode(_beispiele())}));\n'
-        'console.log(Messung.ungeuenstigste(${jsonEncode(_haltekreise)}));';
+        'console.log(Messung.ungeuenstigste(${jsonEncode(_haltekreise)}));\n'
+        'console.log(Messung.einSchritt(${jsonEncode(_gruppen)}));';
     final ProcessResult r;
     try {
       r = await Process.run(

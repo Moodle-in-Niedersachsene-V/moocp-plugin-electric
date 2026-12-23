@@ -215,8 +215,8 @@ void main() {
         'Einschalten → alles aus',
         'S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts '
             '(Stern)',
-        'Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: Q2 '
-            'fällt ab, Q3 zieht an, K1 zieht an, M1 steht, F3 löst aus',
+        'Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 '
+            'zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht',
       ]);
       expect(zeile(bericht, 'umschalten')['ablauf'], [
         [2, 1],

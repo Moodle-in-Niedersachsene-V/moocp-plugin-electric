@@ -88,13 +88,13 @@ class PlanKernZugriff extends JsZugriff {
   }
 
   /// Ein Lauf über [anlage]: einschalten und Ereignisse nach Kennzeichen. Mit
-  /// [ausgang] (ab 1) folgt er diesem Ausgang eines Wettlaufs, sonst dem, den
+  /// [endstand] (ab 1) folgt er diesem Endstand eines Wettlaufs, sonst dem, den
   /// `PlanSim.einschalten` nimmt.
   Lauf einschalten(
     Map<String, Object?> anlage, {
     Set<String> betaetigt = const {},
-    int? ausgang,
-  }) => Lauf._(this, anlage, betaetigt, ausgang);
+    int? endstand,
+  }) => Lauf._(this, anlage, betaetigt, endstand);
 
   static List<int> _feld(
     Map<String, Object?> anlage,
@@ -109,8 +109,8 @@ class PlanKernZugriff extends JsZugriff {
   }
 }
 
-/// Der Name eines Betriebsmittels der Anlage: sein Kennzeichen, bei einem
-/// namenlosen die Kennung seines Hauptsymbols.
+/// Wie die Tests ein Betriebsmittel der Anlage ansprechen: mit seinem
+/// Kennzeichen, ein namenloses mit der Kennung seines Hauptsymbols.
 String _name(Map bm) => bm['kennzeichen'] == ''
     ? bm['anonymId'] as String
     : bm['kennzeichen'] as String;
@@ -232,25 +232,25 @@ class Lauf {
   late Map<String, Object?> zustand;
   late Map<String, Object?> letztes;
 
-  Lauf._(this._kern, this.anlage, Set<String> betaetigt, int? ausgang) {
+  Lauf._(this._kern, this.anlage, Set<String> betaetigt, int? endstand) {
     final start = {'bet': PlanKernZugriff._feld(anlage, 'bet', betaetigt)};
-    _uebernimm(_ergebnis('einschalten', [anlage, start], ausgang));
+    _uebernimm(_ergebnis('einschalten', [anlage, start], endstand));
   }
 
-  /// `PlanSim.einschalten` oder `PlanSim.schritt`, mit [ausgang] (ab 1) der
-  /// genannte Ausgang von `einschaltenAlle` oder `schrittAlle`.
-  Object? _ergebnis(String funktion, List<Object?> eingaben, int? ausgang) {
-    if (ausgang == null) return _kern.rufe('PlanSim.$funktion', eingaben);
+  /// `PlanSim.einschalten` oder `PlanSim.schritt`, mit [endstand] (ab 1) der
+  /// genannte Endstand von `einschaltenAlle` oder `schrittAlle`.
+  Object? _ergebnis(String funktion, List<Object?> eingaben, int? endstand) {
+    if (endstand == null) return _kern.rufe('PlanSim.$funktion', eingaben);
     final alle = (_kern.rufe('PlanSim.${funktion}Alle', eingaben) as Map);
     return {
-      ...((alle['ausgaenge'] as List)[ausgang - 1] as Map),
+      ...((alle['endstaende'] as List)[endstand - 1] as Map),
       'stabil': true,
       'schwingend': <Object?>[],
     };
   }
 
-  /// Alle Ausgänge des Ereignisses „[name] kippt“, ohne es auszuführen.
-  Map<String, Object?> alleAusgaenge(String name) =>
+  /// Alle Endstände des Ereignisses „[name] kippt“, ohne es auszuführen.
+  Map<String, Object?> alleEndstaende(String name) =>
       (_kern.rufe('PlanSim.schrittAlle', [
         anlage,
         zustand,
@@ -284,10 +284,10 @@ class Lauf {
   Map<String, Object?> get anzeige =>
       (_kern.rufe('PlanSim.anzeige', [anlage, zustand]) as Map).cast();
 
-  Map<String, Object?> _bm(String name) => [
-    for (final b in anzeige['betriebsmittel'] as List)
-      (b as Map).cast<String, Object?>(),
-  ].singleWhere((b) => b['name'] == name);
+  Map<String, Object?> _bm(String name) {
+    final i = _betriebsmittel.indexWhere((b) => _name(b) == name);
+    return ((anzeige['betriebsmittel'] as List)[i] as Map).cast();
+  }
 
   bool angezogen(String name) => _bm(name)['angezogen'] as bool;
   bool erregt(String name) => _bm(name)['erregt'] as bool;
@@ -316,18 +316,22 @@ class Lauf {
   ];
 
   /// Ein Eingang oder ein Schutzorgan kippt (`bet` oder `ausg`).
-  Map<String, Object?> kippe(String name, {bool schutz = false, int? ausgang}) {
+  Map<String, Object?> kippe(
+    String name, {
+    bool schutz = false,
+    int? endstand,
+  }) {
     final liste = schutz ? 'ausg' : 'bet';
     return ereignis({
       'art': 'eingang',
       'liste': liste,
       'i': _platz(name, liste),
-    }, ausgang: ausgang);
+    }, endstand: endstand);
   }
 
   /// Der Zeitablauf des Relais [name].
-  Map<String, Object?> zeit(String name, {int? ausgang}) =>
-      ereignis({'art': 'zeit', 'k': _platz(name, 'an')}, ausgang: ausgang);
+  Map<String, Object?> zeit(String name, {int? endstand}) =>
+      ereignis({'art': 'zeit', 'k': _platz(name, 'an')}, endstand: endstand);
 
   /// Drücken und Loslassen eines Tasters.
   void tippe(String name) {
@@ -336,8 +340,8 @@ class Lauf {
   }
 
   /// Ein Ereignis in der Form des Kerns.
-  Map<String, Object?> ereignis(Map<String, Object?> e, {int? ausgang}) {
-    _uebernimm(_ergebnis('schritt', [anlage, zustand, e], ausgang));
+  Map<String, Object?> ereignis(Map<String, Object?> e, {int? endstand}) {
+    _uebernimm(_ergebnis('schritt', [anlage, zustand, e], endstand));
     return letztes;
   }
 

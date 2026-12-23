@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'plan_pruefkern.dart';
 import 'stromlaufplan.dart';
 
@@ -5,7 +7,10 @@ import 'stromlaufplan.dart';
 /// Kennzeichen, ein Typ oder eine Anschlussbezeichnung, die nicht die Form hat,
 /// die ein Plan haben kann, ist freier Text einer Abgabe und steht nicht in
 /// Antworten: Wer Abgaben durchsieht, gibt den Text womöglich an ein
-/// Sprachmodell weiter, und eine Abgabe darf ihm nichts unterschieben.
+/// Sprachmodell weiter, und eine Abgabe darf ihm nichts unterschieben. Mit
+/// `woertlich` stehen Kennzeichen und Anschlussbezeichnungen trotzdem darin,
+/// so geschrieben, dass sie den Aufbau des Textes nicht stören (siehe
+/// [planNetzliste]).
 class PlanSymbol {
   PlanSymbol._(this.kennung, this.typ, this.kennzeichen, this.bezeichnungen);
 
@@ -27,7 +32,16 @@ class PlanSymbol {
 
   /// Das Bauteil als [PlanSymbol]; [nr] ersetzt eine Kennung, die nicht die Form
   /// B1, V2 … hat.
-  factory PlanSymbol.von(Map<String, Object?> bauteil, int nr) {
+  factory PlanSymbol.von(
+    Map<String, Object?> bauteil,
+    int nr, {
+    bool woertlich = false,
+  }) {
+    String wert(String text, RegExp form) => form.hasMatch(text)
+        ? text
+        : woertlich
+        ? _alsWert(text)
+        : '?';
     final id = bauteil['id'];
     final typ = bauteil['typ'];
     final bmk = bauteil['bmk'];
@@ -38,21 +52,36 @@ class PlanSymbol {
     return PlanSymbol._(
       id is String && _kennung.hasMatch(id) ? id : 'X$nr',
       typ is String && _typForm.hasMatch(typ) ? typ : 'unbekannt',
-      kennzeichen.isEmpty
-          ? ''
-          : _kennzeichenForm.hasMatch(kennzeichen)
-          ? kennzeichen
-          : '?',
+      kennzeichen.isEmpty ? '' : wert(kennzeichen, _kennzeichenForm),
       {
         if (anschluesse is Map)
           for (final e in anschluesse.entries)
             if (e.key is String && e.value is String && e.value != '')
-              e.key as String: _bezeichnungForm.hasMatch(e.value as String)
-                  ? e.value as String
-                  : '?',
+              e.key as String: wert(e.value as String, _bezeichnungForm),
       },
     );
   }
+
+  static final _einWort = RegExp(r'^[\p{L}\p{N}._+/-]+$', unicode: true);
+
+  /// Steuerzeichen, Zeilentrenner und unsichtbare Formatzeichen (etwa ein
+  /// Wechsel der Schreibrichtung).
+  static final _unsichtbar = RegExp(
+    r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]',
+    unicode: true,
+  );
+
+  /// [text] als ein Wert in einer Zeile: ein einzelnes Wort, wie es ist, alles
+  /// andere als Zeichenkette in JSON-Schreibweise.
+  static String _alsWert(String text) => _einWort.hasMatch(text)
+      ? text
+      : jsonEncode(text).replaceAllMapped(
+          _unsichtbar,
+          (m) => [
+            for (final einheit in m[0]!.codeUnits)
+              '\\u${einheit.toRadixString(16).padLeft(4, '0')}',
+          ].join(),
+        );
 
   /// Wie Texte das Bauteil nennen: das Kennzeichen, sonst die Kennung, und
   /// immer der Typ.
@@ -60,9 +89,13 @@ class PlanSymbol {
 }
 
 /// Die Symbole des Plans nach Kennung.
-Map<String, PlanSymbol> planSymbole(Stromlaufplan plan) => {
+Map<String, PlanSymbol> planSymbole(
+  Stromlaufplan plan, {
+  bool woertlich = false,
+}) => {
   for (final (i, b) in plan.bauteile.indexed)
-    if (b['id'] is String) b['id'] as String: PlanSymbol.von(b, i + 1),
+    if (b['id'] is String)
+      b['id'] as String: PlanSymbol.von(b, i + 1, woertlich: woertlich),
 };
 
 /// Der Plan als kurzer Text, eine Zeile je Netz, etwa
@@ -81,13 +114,29 @@ Map<String, PlanSymbol> planSymbole(Stromlaufplan plan) => {
 /// oder Leitungen in der Datei; Lage, Verlauf der Leitungen und freie Texte
 /// stehen nicht darin, ein Kennzeichen, einen Typ oder eine Bezeichnung, die
 /// nicht die Form eines Plans haben, ersetzt `?` (siehe [PlanSymbol]).
-String planNetzliste(Stromlaufplan plan, PlanNetze netze) =>
-    planNetzZeilen(plan, netze).values.join('\n');
+///
+/// Mit [woertlich] stehen Kennzeichen und Anschlussbezeichnungen darin, wie der
+/// Plan sie schreibt (ein Kennzeichen ohne Leerraum am Rand und ohne führendes
+/// „-“): ein Wort aus Buchstaben, Ziffern und `. _ + / -` unverändert, alles
+/// andere als Zeichenkette in JSON-Schreibweise (`"K 1"`). Ein Zeilenumbruch
+/// wird darin zu `\n`, jedes andere Steuer- oder unsichtbare Formatzeichen zu
+/// `\uXXXX`; so bleibt es bei einer Zeile je Netz, und kein Wert lässt sich mit
+/// einem weiteren Eintrag verwechseln. Das ist Text von Lernenden: Wer ihn an
+/// ein Sprachmodell gibt, kennzeichnet ihn dort als Daten.
+String planNetzliste(
+  Stromlaufplan plan,
+  PlanNetze netze, {
+  bool woertlich = false,
+}) => planNetzZeilen(plan, netze, woertlich: woertlich).values.join('\n');
 
 /// Die Zeilen von [planNetzliste] nach der Nummer des Netzes (ab 0); Netze ohne
 /// Anschluss und ohne Schiene haben keine.
-Map<int, String> planNetzZeilen(Stromlaufplan plan, PlanNetze netze) {
-  final symbole = planSymbole(plan);
+Map<int, String> planNetzZeilen(
+  Stromlaufplan plan,
+  PlanNetze netze, {
+  bool woertlich = false,
+}) {
+  final symbole = planSymbole(plan, woertlich: woertlich);
   final teile = List.generate(netze.anzahl, (_) => <String>[]);
   for (final e in netze.anschluss.entries) {
     final punkt = e.key.indexOf('.');

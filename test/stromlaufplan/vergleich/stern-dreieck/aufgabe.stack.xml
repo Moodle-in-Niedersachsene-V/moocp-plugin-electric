@@ -1310,13 +1310,14 @@
     }
     return r;
   }
-  function innenlebenDerAnlage(b, e, start, erster, anlage) {
+  function innenlebenDerAnlage(b, e, start, erster, anlage, zweigeDesPlans) {
+    const kennzeichen = kennzeichenVon(b.bmk);
     const bt = anlage.bauteile.find((x) => x.id === b.id);
     const netz = (key) => (bt && bt.netze[key] !== undefined ? bt.netze[key] : -1);
     return {
       id: b.id,
       verhalten: e.inneres,
-      bezeichnung: kennzeichenOderId(kennzeichenVon(b.bmk), b.id),
+      bezeichnung: kennzeichen !== '' ? kennzeichen : nameOhneKennzeichen(e.name, b.id, zweigeDesPlans()),
       start: start,
       erster: erster,
       leiter: netz(e.versorgung.leiter),
@@ -1325,7 +1326,7 @@
       ausgaenge: e.ausgaenge.map((p) => [netz(p[0]), netz(p[1])]),
     };
   }
-  function uebersetzeInneres(g, anlage, fehler) {
+  function uebersetzeInneres(g, anlage, fehler, zweigeDesPlans) {
     let erster = 0;
     bauteileMit(g.bauteile, (e) => e.inneres !== null)
       .sort(nachId)
@@ -1339,7 +1340,7 @@
         }
         const r = erzeugeInneres(v, b, name, fehler);
         if (r === null) return;
-        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage));
+        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans));
         erster += e.ausgaenge.length;
       });
   }
@@ -1373,6 +1374,14 @@
   function artName(art) {
     return Object.prototype.hasOwnProperty.call(ARTNAMEN, art) ? ARTNAMEN[art] : 'ein Betriebsmittel „' + art + '“';
   }
+  function kurzName(art) {
+    const text = artName(art).replace(/^eine? /, '').replace(/^(anzug|abfall)verzögertes /, '');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  function nameOhneKennzeichen(was, id, zweigeDesPlans) {
+    const zweig = zweigeDesPlans.find((z) => z.bauteile.indexOf(id) >= 0);
+    return zweig === undefined ? was + ' ohne Kennzeichen' : was + ' in Strompfad ' + zweig.nr;
+  }
   const kennzeichenVon = PlanBibliothek.kennzeichenSchluessel;
   function nachId(a, b) {
     return vergleiche(a.id, b.id);
@@ -1393,6 +1402,8 @@
       if (e.antrieb !== null) g.haupt.push(b);
       else g.abhaengige.push(b);
     });
+    const lage = (g) => g.haupt[0];
+    anonym.sort((a, b) => lage(a).x - lage(b).x || lage(a).y - lage(b).y || nachId(lage(a), lage(b)));
     return { gruppen: gruppen, anonym: anonym };
   }
   function pruefeHauptsymbole(g, fehler) {
@@ -1528,12 +1539,21 @@
     const netz = bildeNetze(g);
     const gruppiert = gruppiere(g.bauteile.filter((b) => !keinKennungsText(b.id)));
     gruppiert.gruppen.forEach((gr) => pruefeHauptsymbole(gr, fehler));
+    let gemerkteZweige = null;
+    const zweigeDesPlans = () => {
+      if (gemerkteZweige === null) gemerkteZweige = zweige(schaltung);
+      return gemerkteZweige;
+    };
+    const betriebsmittel = gleicheAb(aufgabe, gruppiert.gruppen, gruppiert.anonym, hinweise);
+    betriebsmittel.forEach((bm) => {
+      bm.name = bm.kennzeichen !== '' ? bm.kennzeichen : nameOhneKennzeichen(kurzName(bm.art), bm.anonymId, zweigeDesPlans());
+    });
     const anlage = {
       fehler: fehler,
       hinweise: hinweise,
       netze: netz,
       bauteile: [],
-      betriebsmittel: gleicheAb(aufgabe, gruppiert.gruppen, gruppiert.anonym, hinweise),
+      betriebsmittel: betriebsmittel,
       bet: [],
       ausg: [],
       an: [],
@@ -1543,7 +1563,7 @@
     };
     for (let n = 0; n < netz.anzahl; n++) anlage.netzAnschluesse.push([]);
     uebersetzeBauteile(g.bauteile, netz, ordneListenZu(anlage), anlage);
-    uebersetzeInneres(g, anlage, fehler);
+    uebersetzeInneres(g, anlage, fehler, zweigeDesPlans);
     return anlage;
   }
   const PHASEN = ['L1', 'L2', 'L3'];
@@ -1598,7 +1618,10 @@
   function polSchluessel(e, k) {
     return e.anschluesse.some((a) => a.key === 'o') ? ['o', 'u'] : ['o' + k, 'u' + k];
   }
-  function reihenPartner(c, verbraucher, ohneVerbraucher) {
+  function verbraucherName(anlage, b) {
+    return b.bm >= 0 ? anlage.betriebsmittel[b.bm].name : kennzeichenOderId(b.bmk, b.id);
+  }
+  function reihenPartner(anlage, c, verbraucher, ohneVerbraucher) {
     const besucht = new Set([c.id]);
     const knotenBesucht = new Set();
     const namen = [];
@@ -1617,7 +1640,7 @@
         const hier = keys.filter((k) => d.netze[k] !== undefined && ohneVerbraucher.wurzel(d.netze[k]) === wurzel);
         if (hier.length === 0) return;
         besucht.add(d.id);
-        namen.push(kennzeichenOderId(d.bmk, d.id));
+        namen.push(verbraucherName(anlage, d));
         keys.forEach((k) => {
           const n = d.netze[k];
           if (n !== undefined && ohneVerbraucher.potentiale(n).length === 0) warteschlange.push(ohneVerbraucher.wurzel(n));
@@ -1806,8 +1829,8 @@
       const pa = mit.potentiale(c.netze.o);
       const pb = mit.potentiale(c.netze.u);
       if (istKurzschluss(pa) || istKurzschluss(pb)) return;
-      const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(c, verbraucher, netz.knoten));
-      if (text !== null) diagnosen.push({ kennzeichen: kennzeichenOderId(c.bmk, c.id), text: text });
+      const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(anlage, c, verbraucher, netz.knoten));
+      if (text !== null) diagnosen.push({ kennzeichen: verbraucherName(anlage, c), text: text });
     });
     diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
     return diagnosen;
@@ -1887,12 +1910,9 @@
     if (f !== null) return { fehler: f };
     return diagnosenVon(anlage, stellung);
   }
-  function nameVon(bm) {
-    return kennzeichenOderId(bm.kennzeichen, bm.anonymId);
-  }
   function spulenName(anlage, k) {
     const bmIndex = anlage.an[k];
-    return nameVon(anlage.betriebsmittel[bmIndex]);
+    return anlage.betriebsmittel[bmIndex].name;
   }
   function stellungVon(anlage, z) {
     return { bet: z.bet, ausg: z.ausg, an: z.an, aus: ausgaengeFlach(anlage, z) };
@@ -1962,7 +1982,7 @@
     loestAus.forEach((platz) => {
       z.ausg[platz] = 1;
       const bmIndex = anlage.ausg[platz];
-      geaendert.push(nameVon(anlage.betriebsmittel[bmIndex]));
+      geaendert.push(anlage.betriebsmittel[bmIndex].name);
     });
     z.ks = 1;
   }
@@ -2004,8 +2024,11 @@
   function gleicheEinheit(a, b) {
     return a.art === b.art && a.nr === b.nr;
   }
+  function enthaelt(einheiten, u) {
+    return einheiten.some((x) => gleicheEinheit(x, u));
+  }
   function nurEinheiten(anlage, w, einheiten) {
-    const dabei = (art, nr) => einheiten.some((u) => u.art === art && u.nr === nr);
+    const dabei = (art, nr) => enthaelt(einheiten, { art: art, nr: nr });
     const ausgangDabei = (platz) => anlage.inneres.some((c, i) => (
       dabei('umschalten', i) && platz >= c.erster && platz < c.erster + c.ausgaenge.length
     ));
@@ -2018,39 +2041,175 @@
       ruhig: einheiten.length === 0,
     };
   }
+  function einheitsNummer(anlage, u) {
+    return u.art === 'umschalten' ? anlage.an.length + u.nr : u.nr;
+  }
+  function poleDerAnlage(anlage, z) {
+    const st = stellungVon(anlage, z);
+    const pole = [];
+    anlage.bauteile.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (!e || (e.rolle !== 'kontakt' && e.rolle !== 'schutz')) return;
+      const bm = b.bm >= 0 ? anlage.betriebsmittel[b.bm] : null;
+      const wer = e.rolle === 'kontakt' && bm !== null && bm.liste === 'an' ? bm.platz : -1;
+      const leitet = polLeitet(anlage, st, b, e);
+      for (let k = 1; k <= e.pole; k++) {
+        const keys = polSchluessel(e, k);
+        const a = b.netze[keys[0] ];
+        const u = b.netze[keys[1] ];
+        if (a !== undefined && u !== undefined && a !== u) pole.push({ a: a, b: u, wer: wer, oeffner: e.ruhe !== 's', leitet: leitet });
+      }
+    });
+    anlage.inneres.forEach((c, i) => c.ausgaenge.forEach((p, k) => {
+      if (p[0] < 0 || p[1] < 0 || p[0] === p[1]) return;
+      pole.push({ a: p[0], b: p[1], wer: anlage.an.length + i, oeffner: true, leitet: st.aus[c.erster + k] === 1 });
+    }));
+    return pole;
+  }
+  function gelesenVon(anlage, nummer) {
+    if (nummer >= anlage.an.length) {
+      const c = anlage.inneres[nummer - anlage.an.length];
+      return [c.leiter, c.neutral].concat(c.eingaenge).filter((n) => n >= 0);
+    }
+    const haupt = anlage.betriebsmittel[anlage.an[nummer] ].haupt[0];
+    const b = anlage.bauteile.find((x) => x.id === haupt);
+    return [b.netze.o, b.netze.u].filter((n) => n !== undefined);
+  }
+  const SCHIENE = -1;
+  function wegeZurSchiene(kanten) {
+    const an = new Map();
+    const merke = (x, kante) => {
+      if (!an.has(x)) an.set(x, []);
+      an.get(x).push(kante);
+    };
+    kanten.forEach((k) => {
+      merke(k.a, k);
+      merke(k.b, k);
+    });
+    const zeit = new Map([ [SCHIENE, 0] ]);
+    const tief = new Map([ [SCHIENE, 0] ]);
+    const block = new Map();
+    const stapel = [];
+    const pfad = [{ x: SCHIENE, her: null, i: 0 }];
+    while (pfad.length > 0) {
+      const f = pfad[pfad.length - 1];
+      const nachbarn = an.get(f.x) || [];
+      if (f.i < nachbarn.length) {
+        const k = nachbarn[f.i];
+        f.i += 1;
+        if (k === f.her) continue;
+        const y = k.a === f.x ? k.b : k.a;
+        if (!zeit.has(y)) {
+          stapel.push(k);
+          zeit.set(y, zeit.size);
+          tief.set(y, zeit.get(y));
+          pfad.push({ x: y, her: k, i: 0 });
+        } else if (zeit.get(y) < zeit.get(f.x)) {
+          stapel.push(k);
+          tief.set(f.x, Math.min(tief.get(f.x), zeit.get(y)));
+        }
+        continue;
+      }
+      pfad.pop();
+      if (pfad.length === 0) break;
+      const oben = pfad[pfad.length - 1].x;
+      tief.set(oben, Math.min(tief.get(oben), tief.get(f.x)));
+      if (tief.get(f.x) < zeit.get(oben)) continue;
+      const pole = stapel.splice(stapel.indexOf(f.her));
+      const b = { oben: oben, pole: pole };
+      pole.forEach((k) => [k.a, k.b].forEach((x) => { if (x !== oben) block.set(x, b); }));
+    }
+    return (x) => {
+      let liste = [];
+      for (let y = x; block.has(y); y = block.get(y).oben) liste = liste.concat(block.get(y).pole);
+      return liste;
+    };
+  }
+  function einflussVon(anlage, pole, bewegt) {
+    const beweglich = pole.filter((p) => bewegt.has(p.wer));
+    const fest = bildeKnoten(anlage.netze, pole.filter((p) => p.leitet && !bewegt.has(p.wer)), null, null);
+    const alles = bildeKnoten(anlage.netze, pole.filter((p) => p.leitet || bewegt.has(p.wer)), null, null);
+    const leiter = new Map();
+    for (let n = 0; n < anlage.netze.anzahl; n++) {
+      const p = fest.potentiale(n);
+      if (istKurzschluss(p)) return null;
+      if (p.length === 0) continue;
+      const text = p.join('+');
+      const wurzel = alles.wurzel(n);
+      if (leiter.has(wurzel) && leiter.get(wurzel) !== text) return null;
+      leiter.set(wurzel, text);
+    }
+    const knoten = (n) => (fest.potentiale(n).length > 0 ? SCHIENE : fest.wurzel(n));
+    const kanten = beweglich.map((p) => Object.assign({}, p, { a: knoten(p.a), b: knoten(p.b) })).filter((k) => k.a !== k.b);
+    const wege = wegeZurSchiene(kanten);
+    return (nummer) => gelesenVon(anlage, nummer).reduce((liste, n) => liste.concat(wege(knoten(n))), []);
+  }
+  function nehmenGrund(anlage, z, v, andere, stehtNoch) {
+    const noetig = andere.filter((u) => stehtNoch(andere.filter((x) => x !== u), v));
+    if (noetig.length > 0 && !stehtNoch(noetig, v)) return noetig;
+    const einfluss = einflussVon(anlage, poleDerAnlage(anlage, z), new Set(andere.map((u) => einheitsNummer(anlage, u))));
+    if (einfluss === null) return andere;
+    const wirkt = new Set(einfluss(einheitsNummer(anlage, v)).map((p) => p.wer));
+    return andere.filter((u) => wirkt.has(einheitsNummer(anlage, u)));
+  }
   function amWettlauf(anlage, z, w, einheiten) {
     if (einheiten.length < 2) return [];
-    const beteiligt = new Set();
-    einheiten.forEach((u) => {
+    const bekannt = new Map();
+    const offenNach = (wer) => {
+      const schluessel = wer.map((u) => einheitsNummer(anlage, u)).join();
+      if (!bekannt.has(schluessel)) bekannt.set(schluessel, rechneOffen(wer));
+      return bekannt.get(schluessel);
+    };
+    const rechneOffen = (wer) => {
       const danach = kopiere(anlage, z);
-      wendeAn(anlage, danach, nurEinheiten(anlage, w, [u]), []);
+      wendeAn(anlage, danach, nurEinheiten(anlage, w, wer), []);
       const a = auswertenRoh(anlage, stellungVon(anlage, danach));
-      const offen = einheitenVon(anlage, sollAenderungen(anlage, danach, a));
+      return einheitenVon(anlage, sollAenderungen(anlage, danach, a));
+    };
+    const beteiligt = new Set();
+    const verloren = new Set();
+    einheiten.forEach((u) => {
+      const offen = offenNach([u]);
       einheiten.forEach((v) => {
-        if (v === u || offen.some((x) => gleicheEinheit(x, v))) return;
+        if (v === u || enthaelt(offen, v)) return;
         beteiligt.add(u);
         beteiligt.add(v);
+        verloren.add(v);
       });
     });
+    if (einheiten.length > 2) {
+      einheiten.filter((v) => !verloren.has(v)).forEach((v) => {
+        const andere = einheiten.filter((u) => u !== v);
+        const stehtNoch = (wer, x) => enthaelt(offenNach(wer), x);
+        if (stehtNoch(andere, v)) return;
+        beteiligt.add(v);
+        nehmenGrund(anlage, z, v, andere, stehtNoch).forEach((u) => beteiligt.add(u));
+      });
+    }
     return einheiten.filter((u) => beteiligt.has(u));
   }
   function nachAussen(anlage, u) {
-    return { art: u.art, bm: u.art === 'umschalten' ? null : anlage.an[u.nr], name: u.name };
+    const innen = u.art === 'umschalten';
+    return { art: u.art, bm: innen ? null : anlage.an[u.nr], inneres: innen ? u.nr : null, name: u.name };
   }
   function moeglicheDurchlaeufe(anlage, z, w) {
     const einheiten = einheitenVon(anlage, w);
     const beteiligt = amWettlauf(anlage, z, w, einheiten);
-    if (beteiligt.length === 0) return [{ w: w, einheiten: einheiten, wettlauf: null, gleichstand: false }];
-    const namen = beteiligt.map((u) => u.name);
+    if (beteiligt.length === 0) return [{ w: w, einheiten: einheiten, zuerst: null, wettlauf: null, gleichstand: false }];
+    const wettlauf = (gleichzeitig, wer) => ({
+      gleichzeitig: gleichzeitig,
+      beteiligte: beteiligt.map((u) => nachAussen(anlage, u)),
+      einheiten: wer.map((u) => nachAussen(anlage, u)),
+    });
     const unbeteiligt = einheiten.filter((u) => beteiligt.indexOf(u) < 0);
     const zuerst = beteiligt.map((u) => ({
       w: nurEinheiten(anlage, w, unbeteiligt.concat([u])),
       einheiten: unbeteiligt.concat([u]),
-      wettlauf: { gleichzeitig: false, beteiligte: namen, einheiten: [nachAussen(anlage, u)] },
+      zuerst: u,
+      wettlauf: wettlauf(false, [u]),
       gleichstand: false,
     }));
-    const alle = { gleichzeitig: true, beteiligte: namen, einheiten: beteiligt.map((u) => nachAussen(anlage, u)) };
-    return zuerst.concat([{ w: w, einheiten: einheiten, wettlauf: alle, gleichstand: true }]);
+    return zuerst.concat([{ w: w, einheiten: einheiten, zuerst: null, wettlauf: wettlauf(true, beteiligt), gleichstand: true }]);
   }
   function abstaende(start, nachbarn) {
     const weit = new Map();
@@ -2083,8 +2242,7 @@
   }
   function kannBleiben(knoten, kanten) {
     return knoten[0].offen.every((u) => (
-      knoten.some((x) => !x.offen.some((o) => gleicheEinheit(o, u)))
-      || kanten.some((f) => f.einheiten.some((s) => gleicheEinheit(s, u)))
+      knoten.some((x) => !enthaelt(x.offen, u)) || kanten.some((f) => enthaelt(f.einheiten, u))
     ));
   }
   function sucheKreise(knoten) {
@@ -2094,100 +2252,358 @@
     nach.forEach((liste, nr) => liste.forEach((ziel) => von[ziel].push(nr)));
     const bleibt = knotenOhneEnde(nach, von);
     const erledigt = new Set();
-    let erster = null;
-    let namen = [];
+    const kreise = [];
     knoten.forEach((x, nr) => {
       if (!bleibt[nr] || erledigt.has(nr)) return;
       const hin = abstaende(nr, (i) => nach[i].filter((ziel) => bleibt[ziel]));
       if (!hin.has(nr)) return;
       const zurueck = abstaende(nr, (i) => von[i]);
-      const imKreis = (i) => hin.has(i) && zurueck.has(i);
-      const imInnern = Array.from(hin.keys()).filter(imKreis);
-      imInnern.forEach((i) => erledigt.add(i));
-      const innen = imInnern.reduce((summe, i) => summe.concat(kanten[i].filter((f) => imKreis(f.ziel))), []);
-      if (!kannBleiben(imInnern.map((i) => knoten[i]), innen)) return;
-      innen.forEach((f) => { namen = namen.concat(f.geaendert); });
-      if (erster === null) erster = { nr: nr, laenge: hin.get(nr) };
+      const dabei = new Set(Array.from(hin.keys()).filter((i) => zurueck.has(i)));
+      dabei.forEach((i) => erledigt.add(i));
+      const innen = [];
+      dabei.forEach((i) => kanten[i].forEach((f) => { if (dabei.has(f.ziel)) innen.push(f); }));
+      if (!kannBleiben(Array.from(dabei).map((i) => knoten[i]), innen)) return;
+      const namen = innen.reduce((summe, f) => summe.concat(f.geaendert), []);
+      kreise.push({ dabei: dabei, schwingend: eindeutigSortiert(namen) });
     });
-    return erster === null ? null : Object.assign(erster, { schwingend: eindeutigSortiert(namen) });
+    return kreise;
   }
-  function wegZu(knoten, nr) {
-    const weg = [];
-    for (let i = nr; knoten[i].vater !== null; i = knoten[i].vater) weg.push(knoten[i]);
-    return weg.reverse();
+  function kreisDurch(knoten, dabei, nr) {
+    const davor = new Map();
+    const warte = [nr];
+    for (let i = 0; i < warte.length && !davor.has(nr); i++) {
+      knoten[warte[i] ].folgen.forEach((f) => {
+        if (f.gleichstand || !dabei.has(f.ziel) || davor.has(f.ziel)) return;
+        davor.set(f.ziel, { nr: warte[i], folge: f });
+        warte.push(f.ziel);
+      });
+    }
+    const kreis = [];
+    let x = nr;
+    do {
+      kreis.push(davor.get(x));
+      x = davor.get(x).nr;
+    } while (x !== nr);
+    return kreis.reverse();
   }
-  function durchlauf(anlage, z) {
+  function dieErreichen(knoten, ziele) {
+    const von = knoten.map(() => []);
+    knoten.forEach((x, nr) => x.folgen.forEach((f) => von[f.ziel].push(nr)));
+    const dabei = new Set(ziele);
+    const warte = Array.from(ziele);
+    while (warte.length > 0) {
+      von[warte.pop()].forEach((nr) => {
+        if (dabei.has(nr)) return;
+        dabei.add(nr);
+        warte.push(nr);
+      });
+    }
+    return dabei;
+  }
+  function entscheidend(anlage, knoten, weg, bleibt, immer) {
+    const liste = [];
+    weg.forEach((s) => {
+      if (s.folge.gleichstand) {
+        liste.push({ immer: immer, gleichzeitig: true, einheiten: s.folge.wettlauf.einheiten, vor: null });
+      }
+      if (!s.folge.zuerst) return;
+      knoten[s.nr].folgen.forEach((f) => {
+        if (!f.zuerst || f === s.folge || bleibt.has(f.ziel)) return;
+        liste.push({
+          immer: immer, gleichzeitig: false, einheiten: [nachAussen(anlage, s.folge.zuerst)], vor: nachAussen(anlage, f.zuerst),
+        });
+      });
+    });
+    return liste;
+  }
+  const MAX_ORDNUNG = 2;
+  function knappeOrdnung(liste) {
+    const text = (x) => JSON.stringify([x.immer, x.gleichzeitig, x.einheiten, x.vor]);
+    const texte = liste.map(text);
+    const jedesMal = (x) => !x.immer && texte.indexOf(text(Object.assign({}, x, { immer: true }))) >= 0;
+    const einmal = liste.filter((x, i) => texte.indexOf(texte[i]) === i && !jedesMal(x));
+    const gegenteil = (x) => x.vor !== null && texte.indexOf(text(Object.assign({}, x, { einheiten: [x.vor], vor: x.einheiten[0] }))) >= 0;
+    return einmal.length > MAX_ORDNUNG || einmal.some(gegenteil) ? [] : einmal;
+  }
+  const MAX_ZUSTAENDE = 1000;
+  function ausfuehren(anlage, z, d) {
+    const danach = kopiere(anlage, z);
+    const geaendert = [];
+    if (d.w.anziehen.length + d.w.ausAn.length > 0 && d.w.abfallen.length + d.w.ausAb.length > 0) {
+      ueberlappungsprobe(anlage, danach, d.w, geaendert);
+    }
+    wendeAn(anlage, danach, d.w, geaendert);
+    return {
+      zustand: danach, geaendert: geaendert, einheiten: d.einheiten, zuerst: d.zuerst, wettlauf: d.wettlauf, gleichstand: d.gleichstand,
+    };
+  }
+  function durchlauf(anlage, z, faelle) {
     const a = auswertenRoh(anlage, stellungVon(anlage, z));
     if (a.loestAus.length > 0) {
       const danach = kopiere(anlage, z);
       const geaendert = [];
       loeseAus(anlage, danach, a.loestAus, geaendert);
-      return [{ zustand: danach, geaendert: geaendert, einheiten: [], wettlauf: null, gleichstand: false }];
+      return [{ zustand: danach, geaendert: geaendert, einheiten: [], zuerst: null, wettlauf: null, gleichstand: false }];
     }
     const w = sollAenderungen(anlage, z, a);
     if (w.ruhig) return [];
-    return moeglicheDurchlaeufe(anlage, z, w).map((d) => {
-      const danach = kopiere(anlage, z);
-      const geaendert = [];
-      if (d.w.anziehen.length + d.w.ausAn.length > 0 && d.w.abfallen.length + d.w.ausAb.length > 0) {
-        ueberlappungsprobe(anlage, danach, d.w, geaendert);
-      }
-      wendeAn(anlage, danach, d.w, geaendert);
-      return { zustand: danach, geaendert: geaendert, einheiten: d.einheiten, wettlauf: d.wettlauf, gleichstand: d.gleichstand };
-    });
+    return faelle(z, w).map((d) => ausfuehren(anlage, z, d));
   }
-  function einschwingen(anlage, anfang) {
+  function folgeZu(f, ziel) {
+    return {
+      ziel: ziel, geaendert: f.geaendert, einheiten: f.einheiten, zuerst: f.zuerst, wettlauf: f.wettlauf, gleichstand: f.gleichstand,
+    };
+  }
+  function einschwingGraph(anlage, anfang) {
     const knoten = [];
     const nummern = new Map();
-    let wiederholt = false;
-    const nummerFuer = (zustand, vater, wettlauf, geaendert) => {
+    const nummerFuer = (zustand, tiefe) => {
       if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
       const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
-      if (nummern.has(schluessel)) {
-        wiederholt = true;
-        return nummern.get(schluessel);
-      }
+      if (nummern.has(schluessel)) return nummern.get(schluessel);
       nummern.set(schluessel, knoten.length);
-      const tiefe = vater === null ? 0 : knoten[vater].tiefe + 1;
-      knoten.push({ zustand: zustand, vater: vater, tiefe: tiefe, wettlauf: wettlauf, geaendert: geaendert, offen: [], folgen: [] });
+      knoten.push({ zustand: zustand, tiefe: tiefe, offen: [], folgen: [] });
       return knoten.length - 1;
     };
-    const wettlaufBis = (nr) => wegZu(knoten, nr).filter((x) => x.wettlauf !== null)
-      .map((x) => Object.assign({ ks: knoten[x.vater].zustand.ks }, x.wettlauf));
-    const ergebnis = (nr) => ({ zustand: knoten[nr].zustand, durchlaeufe: knoten[nr].tiefe, wettlauf: wettlaufBis(nr) });
-    const ausgaenge = [];
-    anfang.ks = 0;
-    nummerFuer(anfang, null, null, []);
+    const faelle = (z, w) => moeglicheDurchlaeufe(anlage, z, w);
+    nummerFuer(anfang, 0);
     for (let nr = 0; nr < knoten.length; nr++) {
-      if (knoten[nr].tiefe >= MAX_DURCHLAEUFE) {
-        const letzte = wegZu(knoten, nr).slice(-2).reduce((summe, x) => summe.concat(x.geaendert), []);
-        return { ausgaenge: ausgaenge, schwingen: Object.assign(ergebnis(nr), { schwingend: eindeutigSortiert(letzte) }) };
-      }
-      const folgen = durchlauf(anlage, knoten[nr].zustand);
-      if (folgen.length === 0) ausgaenge.push(ergebnis(nr));
-      else knoten[nr].offen = folgen[folgen.length - 1].einheiten;
-      knoten[nr].folgen = folgen.map((f) => ({
-        ziel: nummerFuer(f.zustand, nr, f.wettlauf, f.geaendert), geaendert: f.geaendert, einheiten: f.einheiten,
-        gleichstand: f.gleichstand,
-      }));
+      const x = knoten[nr];
+      if (x.tiefe >= MAX_DURCHLAEUFE) return { knoten: knoten, zuGross: false, ohneEnde: nr };
+      const folgen = durchlauf(anlage, x.zustand, faelle);
+      if (folgen.length > 0) x.offen = folgen[folgen.length - 1].einheiten;
+      x.folgen = folgen.map((f) => folgeZu(f, nummerFuer(f.zustand, x.tiefe + 1)));
+      if (knoten.length - 1 - knoten[knoten.length - 1].tiefe > MAX_ZUSTAENDE) return { knoten: knoten, zuGross: true, ohneEnde: null };
     }
-    const kreis = wiederholt ? sucheKreise(knoten) : null;
-    if (kreis === null) return { ausgaenge: ausgaenge, schwingen: null };
-    const r = ergebnis(kreis.nr);
-    r.durchlaeufe += kreis.laenge;
-    return { ausgaenge: ausgaenge, schwingen: Object.assign(r, { schwingend: kreis.schwingend }) };
+    return { knoten: knoten, zuGross: false, ohneEnde: null };
   }
-  function einErgebnis(r) {
+  function besteWege(knoten) {
+    const wege = knoten.map(() => null);
+    wege[0] = { gleichstaende: 0, laenge: 0, nr: null, folge: null };
+    const warte = [0];
+    for (let i = 0; i < warte.length; i++) {
+      const nr = warte[i];
+      const bis = wege[nr];
+      knoten[nr].folgen.forEach((f) => {
+        const neu = { gleichstaende: bis.gleichstaende + (f.gleichstand ? 1 : 0), laenge: bis.laenge + 1, nr: nr, folge: f };
+        if (wege[f.ziel] !== null && nachWeg(neu, wege[f.ziel]) >= 0) return;
+        wege[f.ziel] = neu;
+        warte.push(f.ziel);
+      });
+    }
+    return wege;
+  }
+  function nachWeg(a, b) {
+    return a.gleichstaende - b.gleichstaende || a.laenge - b.laenge;
+  }
+  function schritteBis(wege, nr) {
+    const schritte = [];
+    for (let w = wege[nr]; w.folge !== null; w = wege[w.nr]) schritte.push({ nr: w.nr, folge: w.folge });
+    return schritte.reverse();
+  }
+  function bester(wege, nummern) {
+    return nummern.reduce((x, nr) => ((nachWeg(wege[nr], wege[x]) || nr - x) < 0 ? nr : x));
+  }
+  function wegAussen(knoten, schritte) {
+    return [{ zustand: knoten[0].zustand, wettlauf: null }]
+      .concat(schritte.map((s) => ({ zustand: knoten[s.folge.ziel].zustand, wettlauf: s.folge.wettlauf })));
+  }
+  function einflussImSchritt(anlage, z, anfangs) {
+    const pole = poleDerAnlage(anlage, z);
+    const alle = anlage.an.map((bm, k) => k).concat(anlage.inneres.map((c, i) => anlage.an.length + i));
+    const bewegt = new Set(anfangs.map((u) => einheitsNummer(anlage, u)));
+    for (;;) {
+      const einfluss = einflussVon(anlage, pole, bewegt);
+      if (einfluss === null) return null;
+      const neu = alle.filter((v) => !bewegt.has(v) && einfluss(v).length > 0);
+      if (neu.length === 0) return { bewegt: Array.from(bewegt), einfluss: einfluss };
+      neu.forEach((v) => bewegt.add(v));
+    }
+  }
+  function gruppenFuerKreise(anlage, z, anfangs) {
+    const schritt = einflussImSchritt(anlage, z, anfangs);
+    if (schritt === null) {
+      const wirkend = new Set(poleDerAnlage(anlage, z).map((p) => p.wer).filter((wer) => wer >= 0));
+      return [wirkend];
+    }
+    const poleZu = new Map(schritt.bewegt.map((v) => [v, schritt.einfluss(v)]));
+    const wirkenAuf = (v) => poleZu.get(v).map((p) => p.wer);
+    const huellen = schritt.bewegt.map((v) => ({ v: v, huelle: abstaende(v, wirkenAuf) }))
+      .filter((h) => h.huelle.has(h.v))
+      .filter((h) => (
+        wirkenAuf(h.v).some((u) => u !== h.v && abstaende(u, wirkenAuf).has(h.v))
+        || h.v >= anlage.an.length || poleZu.get(h.v).some((p) => p.wer === h.v && p.oeffner)
+      ))
+      .map((h) => new Set(h.huelle.keys()));
+    const teil = (a, b) => Array.from(a).every((v) => b.has(v));
+    return huellen.filter((g, i) => !huellen.some((h, j) => j !== i && teil(g, h) && (g.size < h.size || j < i)));
+  }
+  function graphJeFuerSich(anlage, knoten, gruppe, platz) {
+    const dabei = (u) => gruppe.has(einheitsNummer(anlage, u));
+    const schluesselDer = (z) => anlage.an.map((bm, k) => (gruppe.has(k) ? z.an[k] : '-')).join('') + '|' + z.ausg.join('') + '|'
+      + JSON.stringify(anlage.inneres.map((c, i) => (gruppe.has(anlage.an.length + i)
+        ? [z.inneres[c.id].aus, verhaltenVon(c).schluessel(kopiereJson(z.inneres[c.id].zustand))] : null)));
+    const faelle = (z, w) => einheitenVon(anlage, w).filter(dabei)
+      .map((u) => ({ w: nurEinheiten(anlage, w, [u]), einheiten: [u], zuerst: u, wettlauf: null, gleichstand: false }));
+    const nummern = new Map();
+    const liste = [];
+    const nummerFuer = (zustand, her) => {
+      const schluessel = schluesselDer(zustand);
+      if (nummern.has(schluessel)) return nummern.get(schluessel);
+      nummern.set(schluessel, liste.length);
+      liste.push({ zustand: zustand, her: her, offen: [], folgen: [] });
+      return liste.length - 1;
+    };
+    knoten.forEach((x, nr) => { if (x.folgen.length > 0) nummerFuer(x.zustand, { samen: nr }); });
+    const samen = liste.length;
+    for (let nr = 0; nr < liste.length; nr++) {
+      const x = liste[nr];
+      const folgen = durchlauf(anlage, x.zustand, faelle);
+      x.offen = folgen.reduce((summe, f) => summe.concat(f.einheiten), []);
+      x.folgen = folgen.map((f) => {
+        const folge = folgeZu(f, -1);
+        folge.ziel = nummerFuer(f.zustand, { nr: nr, folge: folge });
+        return folge;
+      });
+      if (liste.length - samen > platz) return { knoten: liste, zuGross: true, neu: liste.length - samen };
+    }
+    return { knoten: liste, zuGross: false, neu: liste.length - samen };
+  }
+  function ordnungVon(anlage, knoten, kreis, nr, hin) {
+    const runde = kreisDurch(knoten, kreis.dabei, nr);
+    const fair = kannBleiben(runde.map((s) => knoten[s.nr]), runde.map((s) => s.folge));
+    return fair ? knappeOrdnung(hin.concat(entscheidend(anlage, knoten, runde, kreis.dabei, true))) : [];
+  }
+  function schwingenImGraphen(anlage, knoten, wege, endstaende) {
+    const kreise = sucheKreise(knoten);
+    if (kreise.length === 0) return null;
+    const nr = bester(wege, kreise.reduce((summe, k) => summe.concat(Array.from(k.dabei)), []));
+    const kreis = kreise.find((k) => k.dabei.has(nr));
+    const schritte = schritteBis(wege, nr);
+    const immer = endstaende.length === 0;
+    const vonHier = abstaende(nr, (i) => knoten[i].folgen.map((f) => f.ziel));
+    const hin = entscheidend(anlage, knoten, schritte, dieErreichen(knoten, kreis.dabei), false);
+    return {
+      zustand: knoten[nr].zustand,
+      durchlaeufe: schritte.length + kreisDurch(knoten, kreis.dabei, nr).length,
+      weg: wegAussen(knoten, schritte),
+      immer: immer,
+      abHier: immer || !endstaende.some((e) => vonHier.has(e)),
+      ordnung: immer ? [] : ordnungVon(anlage, knoten, kreis, nr, hin),
+      kreise: kreise.map((k) => k.schwingend).filter((n, i, alle) => alle.findIndex((m) => m.join('|') === n.join('|')) === i),
+    };
+  }
+  function schwingenJeFuerSich(anlage, knoten, wege, g) {
+    const kreise = sucheKreise(g.knoten);
+    if (kreise.length === 0) return null;
+    const nr = kreise.reduce((x, k) => Math.min(x, Math.min.apply(null, Array.from(k.dabei))), Infinity);
+    const kreis = kreise.find((k) => k.dabei.has(nr));
+    const allein = [];
+    let her = g.knoten[nr].her;
+    for (; her.samen === undefined; her = g.knoten[her.nr].her) allein.unshift(her);
+    const schritte = schritteBis(wege, her.samen);
+    const erster = g.knoten.reduce((summe, x, i) => (x.her.samen === undefined ? summe : summe.concat([ [x.her.samen, i] ])), []);
+    const imKreis = dieErreichen(g.knoten, kreis.dabei);
+    const samenBleibt = dieErreichen(knoten, erster.filter((p) => imKreis.has(p[1])).map((p) => p[0]));
+    const hin = entscheidend(anlage, knoten, schritte, samenBleibt, false)
+      .concat(entscheidend(anlage, g.knoten, allein, imKreis, false));
+    return {
+      zustand: g.knoten[nr].zustand,
+      durchlaeufe: schritte.length + allein.length + kreisDurch(g.knoten, kreis.dabei, nr).length,
+      weg: wegAussen(knoten, schritte).concat(allein.map((s) => ({ zustand: g.knoten[s.folge.ziel].zustand, wettlauf: null }))),
+      immer: false,
+      abHier: false,
+      ordnung: ordnungVon(anlage, g.knoten, kreis, nr, hin),
+      kreise: kreise.map((k) => k.schwingend),
+    };
+  }
+  function schwingenOhneEnde(knoten, wege, nr) {
+    const schritte = schritteBis(wege, nr);
+    const letzte = schritte.slice(-2).reduce((summe, s) => summe.concat(s.folge.geaendert), []);
+    const einziger = knoten.length === schritte.length + 1;
+    return {
+      zustand: knoten[nr].zustand,
+      durchlaeufe: schritte.length,
+      weg: wegAussen(knoten, schritte),
+      immer: einziger,
+      abHier: einziger,
+      ordnung: [],
+      kreise: [eindeutigSortiert(letzte)],
+    };
+  }
+  function graphenJeFuerSich(anlage, knoten, zaehlt) {
+    if (!knoten.some((x) => x.offen.length > 1)) return [];
+    let platz = MAX_ZUSTAENDE - (knoten.length - 1 - knoten[knoten.length - 1].tiefe);
+    const graphen = [];
+    for (const gruppe of gruppenFuerKreise(anlage, knoten[0].zustand, knoten[0].offen).filter(zaehlt)) {
+      const g = graphJeFuerSich(anlage, knoten, gruppe, platz);
+      if (g.zuGross) return null;
+      platz -= g.neu;
+      graphen.push(g);
+    }
+    return graphen;
+  }
+  function sucheJeFuerSich(anlage, knoten, wege) {
+    const graphen = graphenJeFuerSich(anlage, knoten, (gruppe) => gruppe.size > 1);
+    if (graphen === null) return { schwingen: null, zuGross: true };
+    const funde = graphen.map((g) => schwingenJeFuerSich(anlage, knoten, wege, g)).filter((s) => s !== null);
+    if (funde.length === 0) return { schwingen: null, zuGross: false };
+    const kreise = funde.reduce((summe, s) => summe.concat(s.kreise), []);
+    return { schwingen: Object.assign({}, funde[0], { kreise: kreise }), zuGross: false };
+  }
+  function schwingtImmer(anlage, knoten) {
+    const rastlos = (g) => g.knoten.every((x) => x.folgen.length > 0);
+    const graphen = graphenJeFuerSich(anlage, knoten, () => true);
+    if (graphen === null) return false;
+    if (graphen.length === 0 || graphen.some(rastlos)) return true;
+    const alle = new Set();
+    gruppenFuerKreise(anlage, knoten[0].zustand, knoten[0].offen).forEach((gruppe) => gruppe.forEach((x) => alle.add(x)));
+    const g = graphJeFuerSich(anlage, knoten, alle, MAX_ZUSTAENDE);
+    return !g.zuGross && rastlos(g);
+  }
+  function einschwingen(anlage, anfang) {
+    anfang.ks = 0;
+    const g = einschwingGraph(anlage, anfang);
+    const zuGross = { endstaende: [], schwingen: null, zuGross: true };
+    if (g.zuGross) return zuGross;
+    const wege = besteWege(g.knoten);
+    const ruhend = g.knoten.map((x, nr) => nr).filter((nr) => (
+      g.knoten[nr].folgen.length === 0 && (g.ohneEnde === null || nr < g.ohneEnde)
+    )).sort((a, b) => nachWeg(wege[a], wege[b]) || a - b);
+    const endstaende = ruhend.map((nr) => {
+      const schritte = schritteBis(wege, nr);
+      return { zustand: g.knoten[nr].zustand, durchlaeufe: schritte.length, weg: wegAussen(g.knoten, schritte) };
+    });
+    const ergebnis = (schwingen) => ({ endstaende: endstaende, schwingen: schwingen, zuGross: false });
+    if (g.ohneEnde !== null) return ergebnis(schwingenOhneEnde(g.knoten, wege, g.ohneEnde));
+    const schwingen = schwingenImGraphen(anlage, g.knoten, wege, ruhend);
+    if (schwingen !== null) {
+      const sicher = !schwingen.immer || schwingtImmer(anlage, g.knoten);
+      return ergebnis(sicher ? schwingen : Object.assign(schwingen, { immer: false, abHier: false }));
+    }
+    const allein = sucheJeFuerSich(anlage, g.knoten, wege);
+    return allein.zuGross ? zuGross : ergebnis(allein.schwingen);
+  }
+  function einmalJeGeraet(einheiten) {
+    const gleich = (a, b) => a.bm === b.bm && a.inneres === b.inneres;
+    return einheiten.filter((u, i) => einheiten.findIndex((x) => gleich(x, u)) === i).sort((a, b) => vergleiche(a.name, b.name));
+  }
+  function einErgebnis(r, anfang) {
     if (r.fehler !== undefined) return r;
+    const fest = { stabil: false, schwingend: [], immer: false, ordnung: [], durchlaeufe: 0, wettlauf: [], zuGross: r.zuGross };
+    if (r.zuGross) return Object.assign(fest, { zustand: anfang });
     if (r.schwingen !== null) {
       const s = r.schwingen;
-      return { zustand: s.zustand, stabil: false, schwingend: s.schwingend, durchlaeufe: s.durchlaeufe, wettlauf: [] };
+      return Object.assign(fest, {
+        zustand: s.zustand, schwingend: eindeutigSortiert(s.kreise.reduce((summe, k) => summe.concat(k), [])), immer: s.immer,
+        ordnung: s.ordnung, durchlaeufe: s.durchlaeufe,
+      });
     }
-    const a = r.ausgaenge[0];
-    const namen = r.ausgaenge.length < 2 ? [] : a.wettlauf.reduce((summe, x) => summe.concat(x.beteiligte), []);
-    return { zustand: a.zustand, stabil: true, schwingend: [], durchlaeufe: a.durchlaeufe, wettlauf: eindeutigSortiert(namen) };
+    const a = r.endstaende[0];
+    const beteiligte = r.endstaende.length < 2 ? [] : a.weg.reduce((summe, x) => summe.concat(x.wettlauf === null ? [] : x.wettlauf.beteiligte), []);
+    return Object.assign(fest, { zustand: a.zustand, stabil: true, durchlaeufe: a.durchlaeufe, wettlauf: einmalJeGeraet(beteiligte) });
   }
-  function einschaltenAlle(anlage, start) {
+  function startZustand(anlage, start) {
     const f = anlageFehler(anlage);
     if (f !== null) return { fehler: f };
     let bet = anlage.bet.map(() => 0);
@@ -2204,17 +2620,27 @@
     anlage.inneres.forEach((c) => {
       inneres[c.id] = { zustand: kopiereJson(c.start), aus: nullen(c.ausgaenge.length) };
     });
-    const z = {
-      bet: bet,
-      ausg: anlage.ausg.map(() => 0),
-      an: anlage.an.map(() => 0),
-      ks: 0,
-      inneres: inneres,
+    return {
+      zustand: { bet: bet, ausg: anlage.ausg.map(() => 0), an: anlage.an.map(() => 0), ks: 0, inneres: inneres },
     };
-    return einschwingen(anlage, z);
+  }
+  function einschaltenAlle(anlage, start) {
+    const s = startZustand(anlage, start);
+    return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+  }
+  const NEBENSATZVERBEN = { anziehen: 'anzieht', abfallen: 'abfällt', umschalten: 'umschaltet' };
+  function bedingungText(x) {
+    const nebensatz = (u, wort) => u.name + wort + ' ' + NEBENSATZVERBEN[u.art];
+    if (x.gleichzeitig) {
+      const namen = x.einheiten.map((u) => u.name);
+      return namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1] + ' im selben Augenblick schalten';
+    }
+    if (x.vor === null) return nebensatz(x.einheiten[0], ' zuerst');
+    return nebensatz(x.einheiten[0], x.immer ? ' jedes Mal' : '') + ', bevor ' + nebensatz(x.vor, '');
   }
   function einschalten(anlage, start) {
-    return einErgebnis(einschaltenAlle(anlage, start));
+    const s = startZustand(anlage, start);
+    return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
   }
   function eingeschwungen(anlage, z) {
     const a = auswertenRoh(anlage, stellungVon(anlage, z));
@@ -2232,7 +2658,7 @@
       const bm = anlage.betriebsmittel[bmIndex];
       const verzoegerung = relaisRegel(bm.art, a.erregt[k] === 1, zustand.an[k] ? 1 : 0).ausstehend;
       if (verzoegerung !== null) {
-        liste.push({ art: 'zeit', k: k, kennzeichen: nameVon(bm), verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
+        liste.push({ art: 'zeit', k: k, kennzeichen: bm.name, verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
       }
     });
     return liste;
@@ -2267,6 +2693,14 @@
     return null;
   }
   function schrittAlle(anlage, zustand, ereignis) {
+    const s = nachEreignis(anlage, zustand, ereignis);
+    return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+  }
+  function schritt(anlage, zustand, ereignis) {
+    const s = nachEreignis(anlage, zustand, ereignis);
+    return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
+  }
+  function nachEreignis(anlage, zustand, ereignis) {
     const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
     if (f !== null) return { fehler: f };
     if (!eingeschwungen(anlage, zustand)) {
@@ -2278,11 +2712,7 @@
     if (ereignis.art === 'eingang') abgelehnt = wendeEingangAn(z, ereignis);
     else if (ereignis.art === 'zeit') abgelehnt = wendeZeitAn(anlage, zustand, z, ereignis);
     else abgelehnt = { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
-    if (abgelehnt !== null) return abgelehnt;
-    return einschwingen(anlage, z);
-  }
-  function schritt(anlage, zustand, ereignis) {
-    return einErgebnis(schrittAlle(anlage, zustand, ereignis));
+    return abgelehnt !== null ? abgelehnt : { zustand: z };
   }
   function kontakteDerAnzeige(anlage, st) {
     const kontakte = ohnePrototyp();
@@ -2298,7 +2728,7 @@
   }
   function betriebsmittelDerAnzeige(anlage, st, a) {
     return anlage.betriebsmittel.map((bm, i) => ({
-      name: nameVon(bm),
+      name: bm.name,
       art: bm.art,
       anwesend: !bm.abwesend,
       betaetigt: bm.liste === 'bet' && betaetigtIn(anlage, st, i) === 1,
@@ -2353,8 +2783,8 @@
     return schluesselVon(anlage, zustand);
   }
   return {
-    PHASEN, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt,
+    PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
+    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };
@@ -2777,13 +3207,7 @@
       });
     });
   }
-  function fremderName(bm, zweige) {
-    if (bm.kennzeichen !== '') return bm.kennzeichen;
-    const art = grossAnfang(PlanSim.artName(bm.art).replace(/^eine? /, '').replace(/^(anzug|abfall)verzögertes /, ''));
-    const zweig = zweige.find((z) => z.bauteile.indexOf(bm.haupt[0]) >= 0);
-    return zweig === undefined ? art + ' ohne Kennzeichen' : art + ' in Strompfad ' + zweig.nr;
-  }
-  function quellenDerAnlage(daten, anlage, zweige) {
+  function quellenDerAnlage(daten, anlage) {
     const liste = daten.quellen.map((q, i) => {
       const bm = anlage.betriebsmittel[bmIndexDerAufgabe(anlage, q.kennzeichen)];
       return {
@@ -2805,7 +3229,7 @@
       liste.push({
         nr: liste.length + 1,
         kennzeichen: bm.kennzeichen,
-        name: fremderName(bm, zweige()),
+        name: bm.name,
         bauteil: bm.haupt[0],
         art: bm.art,
         ort: ort,
@@ -2845,16 +3269,13 @@
   }
   function startErgebnisse(anlage, schalter) {
     const liste = [];
-    for (let k = 0; k < Math.pow(2, schalter.length); k++) {
+    for (let k = 0; k < Math.pow(2, schalter.length) && !(k > 0 && liste[k - 1].zuGross); k++) {
       liste.push(ohneFehler(PlanSim.einschaltenAlle(anlage, { bet: startBet(anlage, schalter, k) })));
     }
     return liste;
   }
   function faelleVon(r) {
-    return r.schwingen !== null ? [null] : r.ausgaenge.map((a, i) => i);
-  }
-  function zustandDesFalls(r, ausgang) {
-    return r.schwingen !== null ? null : r.ausgaenge[ausgang || 0].zustand;
+    return r.schwingen !== null || r.zuGross ? [null] : r.endstaende.map((x, i) => i);
   }
   function neuerBeobachter(daten, anlage) {
     const aktiv = daten.slots.map(() => 0);
@@ -2872,13 +3293,8 @@
       diagnosen: () => diagnosen,
     };
   }
-  function maschine(daten, anlage, schaltung) {
-    let zweigeDesPlans = null;
-    const zweige = () => {
-      if (zweigeDesPlans === null) zweigeDesPlans = PlanSim.zweige(schaltung);
-      return zweigeDesPlans;
-    };
-    const quellenListe = quellenDerAnlage(daten, anlage, zweige);
+  function maschine(daten, anlage) {
+    const quellenListe = quellenDerAnlage(daten, anlage);
     const schalter = startSchalter(quellenListe);
     const leser = leserDerSlots(daten, anlage);
     const beobachter = neuerBeobachter(daten, anlage);
@@ -2888,12 +3304,18 @@
         starts = [];
         startErgebnisse(anlage, schalter).forEach((r, k) => {
           const faelle = faelleVon(r);
-          faelle.forEach((nr) => starts.push({ k: k, ausgang: faelle.length > 1 ? nr : undefined, ergebnis: r }));
+          faelle.forEach((nr) => starts.push({ k: k, endstand: faelle.length > 1 ? nr : undefined, ergebnis: r }));
         });
       }
       return starts;
     };
     let gemerkt = { z: null, ergebnisse: null };
+    let zuGross = false;
+    const merkeZuGross = (r) => { zuGross = zuGross || r.zuGross; };
+    const zustandDesFalls = (r, endstand) => {
+      merkeZuGross(r);
+      return r.schwingen !== null || r.zuGross ? null : r.endstaende[endstand || 0].zustand;
+    };
     const ergebnis = (z, e) => {
       if (gemerkt.z !== z) gemerkt = { z: z, ergebnisse: new Map() };
       if (!gemerkt.ergebnisse.has(e.q)) gemerkt.ergebnisse.set(e.q, ohneFehler(PlanSim.schrittAlle(anlage, z, simEreignis(e))));
@@ -2901,22 +3323,23 @@
     };
     return {
       quellenListe: quellenListe,
-      fremdName: (index) => fremderName(anlage.betriebsmittel[index], zweige()),
       beobachter: beobachter,
       startQuellen: (nr) => eingeschalteteQuellen(schalter, startFaelle()[nr].k),
       startFall: (nr) => startFaelle()[nr],
       betaetigungen: (z) => moeglicheEreignisse(anlage, quellenListe, z),
       ergebnis: ergebnis,
-      starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.ausgang)),
+      merkeZuGross: merkeZuGross,
+      zuGross: () => zuGross,
+      starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.endstand)),
       moegliche: (z) => {
         const liste = [];
         moeglicheEreignisse(anlage, quellenListe, z).forEach((e) => {
           const faelle = faelleVon(ergebnis(z, e));
-          faelle.forEach((nr) => liste.push(faelle.length > 1 ? Object.assign({ ausgang: nr }, e) : e));
+          faelle.forEach((nr) => liste.push(faelle.length > 1 ? Object.assign({ endstand: nr }, e) : e));
         });
         return liste;
       },
-      schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.ausgang),
+      schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.endstand),
       schluessel: (z) => {
         const s = ohneFehler(PlanSim.zustandsSchluessel(anlage, z));
         beobachter.stellung(s, z);
@@ -2942,48 +3365,40 @@
     if (m === null || !m.laeuft) return 'steht';
     return 'läuft ' + m.richtung + (m.schaltung === null ? '' : ' (' + (m.schaltung === 'stern' ? 'Stern' : 'Dreieck') + ')');
   }
-  function sichtbare(anlage, anzeige, m) {
+  function sichtbare(anlage, anzeige) {
     const liste = [];
     anlage.betriebsmittel.forEach((bm, i) => {
-      if (bm.abwesend) return;
-      if (!bm.fremd) liste.push({ index: i, bm: bm, name: bm.kennzeichen, jetzt: anzeige.betriebsmittel[i] });
-      else if (bm.liste === 'ausg') liste.push({ index: i, bm: bm, name: m.fremdName(i), jetzt: anzeige.betriebsmittel[i] });
+      if (!bm.abwesend && (!bm.fremd || bm.liste === 'ausg')) liste.push({ index: i, bm: bm, jetzt: anzeige.betriebsmittel[i] });
     });
     return liste;
   }
-  function zustandTeile(anlage, anzeige, m, gesagt) {
+  function zustandTeile(anlage, anzeige, gesagt) {
     const teile = [];
-    sichtbare(anlage, anzeige, m).forEach((s) => {
-      if (s.jetzt.angezogen && gesagt.get(s.index) !== 'anziehen') teile.push(s.name + ' angezogen');
-      if (s.jetzt.ausgeloest) teile.push(s.name + ' ausgelöst');
-      if (s.jetzt.leuchtet) teile.push(s.name + ' leuchtet');
-      if (s.jetzt.motor !== null && s.jetzt.motor.laeuft) teile.push(s.name + ' ' + motorText(s.jetzt.motor));
+    sichtbare(anlage, anzeige).forEach((s) => {
+      const name = s.bm.name;
+      if (s.jetzt.angezogen && gesagt.get(s.index) !== 'anziehen') teile.push(name + ' angezogen');
+      if (s.jetzt.ausgeloest) teile.push(name + ' ausgelöst');
+      if (s.jetzt.leuchtet) teile.push(name + ' leuchtet');
+      if (s.jetzt.motor !== null && s.jetzt.motor.laeuft) teile.push(name + ' ' + motorText(s.jetzt.motor));
     });
     return teile;
   }
-  function zustandText(anlage, anzeige, m) {
-    const teile = zustandTeile(anlage, anzeige, m, new Map()).concat(anzeige.ks ? ['Kurzschluss'] : []);
+  function zustandText(anlage, anzeige) {
+    const teile = zustandTeile(anlage, anzeige, new Map()).concat(anzeige.ks ? ['Kurzschluss'] : []);
     return teile.length > 0 ? teile.join(', ') : 'alles aus';
-  }
-  function startText(anlage, anzeige, m, wettlauf) {
-    if (wettlauf.teile.length === 0) return zustandText(anlage, anzeige, m);
-    return wettlauf.teile.concat(
-      zurueckgeschaltet(anlage, m, wettlauf.gesagt, null, anzeige),
-      zustandTeile(anlage, anzeige, m, wettlauf.gesagt),
-      anzeige.ks && !wettlauf.kurzschluss ? ['Kurzschluss'] : []
-    ).join(', ');
   }
   function verbVon(art) {
     if (art === 'umschalten') return { einer: 'schaltet', viele: 'schalten', dazu: 'um' };
     return art === 'anziehen' ? { einer: 'zieht', viele: 'ziehen', dazu: 'an' } : { einer: 'fällt', viele: 'fallen', dazu: 'ab' };
   }
-  function entscheidungText(x, nameVon) {
+  function entscheidungText(x, davor) {
     if (!x.gleichzeitig) {
       const verb = verbVon(x.einheiten[0].art);
-      return nameVon(x.einheiten[0]) + ' ' + verb.einer + ' zuerst ' + verb.dazu;
+      const wann = davor !== null && !davor.gleichzeitig ? ' als Nächstes ' : ' zuerst ';
+      return x.einheiten[0].name + ' ' + verb.einer + wann + verb.dazu;
     }
     const gruppen = ['anziehen', 'abfallen', 'umschalten']
-      .map((art) => ({ verb: verbVon(art), namen: x.einheiten.filter((u) => u.art === art).map(nameVon) }))
+      .map((art) => ({ verb: verbVon(art), namen: x.einheiten.filter((u) => u.art === art).map((u) => u.name) }))
       .filter((g) => g.namen.length > 0);
     const wort = (g) => (g.namen.length === 1 ? g.verb.einer : g.verb.viele);
     const satz = (g, i) => (i === 0
@@ -2991,56 +3406,96 @@
       : 'gleichzeitig ' + wort(g) + ' ' + aufzaehlung(g.namen) + ' ' + g.verb.dazu);
     return gruppen.map(satz).join(', ');
   }
-  function wettlaufVon(anlage, m, r, fall) {
+  function istOffen(r) {
+    return r.endstaende.length + (r.schwingen === null ? 0 : 1) > 1;
+  }
+  function entscheidungenVon(r, fall) {
+    let davor = null;
+    return fall.weg.map((w) => {
+      if (w.wettlauf === null || !istOffen(r)) return null;
+      const text = entscheidungText(w.wettlauf, davor);
+      davor = w.wettlauf;
+      return text;
+    });
+  }
+  function verlaufVon(anlage, r, fall) {
     const gesagt = new Map();
-    const offen = r.ausgaenge.length + (r.schwingen === null ? 0 : 1) > 1;
-    if (!offen) return { teile: [], kurzschluss: false, gesagt: gesagt };
-    const nameVon = (u) => (u.bm !== null && anlage.betriebsmittel[u.bm].fremd ? m.fremdName(u.bm) : u.name);
-    const teile = [];
-    let kurzschluss = false;
-    fall.wettlauf.forEach((x) => {
-      if (x.ks === 1 && !kurzschluss) {
-        teile.push('Kurzschluss');
-        kurzschluss = true;
-      }
-      teile.push(entscheidungText(x, nameVon));
-      x.einheiten.forEach((u) => { if (u.bm !== null) gesagt.set(u.bm, u.art); });
-    });
-    return { teile: teile, kurzschluss: kurzschluss, gesagt: gesagt };
+    if (istOffen(r)) fall.weg.forEach((w) => (w.wettlauf === null ? [] : w.wettlauf.einheiten).forEach((u) => { if (u.bm !== null) gesagt.set(u.bm, u.art); }));
+    const bilder = fall.weg.map((w) => ohneFehler(PlanSim.anzeige(anlage, w.zustand)));
+    return { bilder: bilder, entscheidungen: entscheidungenVon(r, fall), gesagt: gesagt };
   }
-  function zurueckgeschaltet(anlage, m, gesagt, vorher, nachher) {
-    const teile = [];
-    gesagt.forEach((art, index) => {
-      const an = nachher.betriebsmittel[index].angezogen;
-      const davor = vorher !== null && vorher.betriebsmittel[index].angezogen;
-      if (an !== davor || an === (art === 'anziehen')) return;
-      const bm = anlage.betriebsmittel[index];
-      teile.push((bm.fremd ? m.fremdName(index) : bm.kennzeichen) + (an ? ' zieht wieder an' : ' fällt wieder ab'));
-    });
-    return teile;
-  }
-  function aenderungVon(name, vorher, nachher, e, bm, gesagt) {
-    const teile = [];
-    if (vorher.angezogen !== nachher.angezogen && gesagt !== (nachher.angezogen ? 'anziehen' : 'abfallen')) {
-      teile.push(name + (nachher.angezogen ? ' zieht an' : ' fällt ab'));
+  function letzteAenderung(bilder, davor, lies) {
+    for (let i = bilder.length - 1; i >= 0; i--) {
+      if (lies(bilder[i]) !== lies(i === 0 ? davor : bilder[i - 1])) return i;
     }
-    if (vorher.leuchtet !== nachher.leuchtet) teile.push(name + (nachher.leuchtet ? ' leuchtet' : ' erlischt'));
-    if (motorText(vorher.motor) !== motorText(nachher.motor)) teile.push(name + ' ' + motorText(nachher.motor));
-    const selbst = e !== null && e.art === 'eingang' && e.liste === 'ausg' && e.i === bm.platz;
-    if (!vorher.ausgeloest && nachher.ausgeloest && !selbst) teile.push(name + ' löst aus');
-    if (vorher.ausgeloest && nachher.ausgeloest) teile.push(name + ' ist noch ausgelöst');
+    return -1;
+  }
+  function aenderungenVon(s, davor, verlauf, e) {
+    const name = s.bm.name;
+    const vorher = davor.betriebsmittel[s.index];
+    const nachher = s.jetzt;
+    const wann = (lies) => letzteAenderung(verlauf.bilder, davor, (a) => lies(a.betriebsmittel[s.index]));
+    const teile = [];
+    const gesagt = verlauf.gesagt.get(s.index);
+    if (vorher.angezogen !== nachher.angezogen && gesagt !== (nachher.angezogen ? 'anziehen' : 'abfallen')) {
+      teile.push({ bild: wann((b) => b.angezogen), text: name + (nachher.angezogen ? ' zieht an' : ' fällt ab') });
+    }
+    if (vorher.leuchtet !== nachher.leuchtet) {
+      teile.push({ bild: wann((b) => b.leuchtet), text: name + (nachher.leuchtet ? ' leuchtet' : ' erlischt') });
+    }
+    if (motorText(vorher.motor) !== motorText(nachher.motor)) {
+      teile.push({ bild: wann((b) => motorText(b.motor)), text: name + ' ' + motorText(nachher.motor) });
+    }
+    const selbst = e.art === 'eingang' && e.liste === 'ausg' && e.i === s.bm.platz;
+    if (!vorher.ausgeloest && nachher.ausgeloest && !selbst) {
+      teile.push({ bild: wann((b) => b.ausgeloest), schutz: true, text: name + ' löst aus' });
+    }
     return teile;
   }
-  function aenderungenText(anlage, vorher, nachher, e, m, wettlauf) {
-    const davor = sichtbare(anlage, vorher, m);
+  function zurueckgeschaltet(anlage, davor, verlauf) {
     const teile = [];
-    sichtbare(anlage, nachher, m).forEach((s, k) => {
-      aenderungVon(s.name, davor[k].jetzt, s.jetzt, e, s.bm, wettlauf.gesagt.get(s.index)).forEach((t) => teile.push(t));
+    const nachher = verlauf.bilder[verlauf.bilder.length - 1];
+    verlauf.gesagt.forEach((art, index) => {
+      const an = nachher.betriebsmittel[index].angezogen;
+      if (an !== davor.betriebsmittel[index].angezogen || an === (art === 'anziehen')) return;
+      teile.push({
+        bild: letzteAenderung(verlauf.bilder, davor, (a) => a.betriebsmittel[index].angezogen),
+        text: anlage.betriebsmittel[index].name + (an ? ' zieht wieder an' : ' fällt wieder ab'),
+      });
     });
-    const rest = teile.concat(zurueckgeschaltet(anlage, m, wettlauf.gesagt, vorher, nachher)).join(', ');
-    const folge = nachher.ks && !wettlauf.kurzschluss ? 'Kurzschluss' + (rest === '' ? '' : ': ' + rest) : rest;
-    const saetze = wettlauf.teile.concat(folge === '' ? [] : [folge]);
-    return saetze.length === 0 ? 'nichts ändert sich' : saetze.join(', ');
+    return teile;
+  }
+  function erzaehle(verlauf, aenderungen) {
+    const bilder = verlauf.bilder;
+    const mitEntscheidung = verlauf.entscheidungen.some((x) => x !== null);
+    const kurzschluss = bilder.findIndex((b) => b.ks);
+    const besteht = kurzschluss >= 0 && bilder[kurzschluss].ungeschuetzt;
+    const teile = [];
+    bilder.forEach((bild, i) => {
+      const hier = mitEntscheidung && i === kurzschluss ? ['Kurzschluss'] : [];
+      const jetzt = aenderungen.filter((x) => x.bild === i);
+      const geaendert = jetzt.filter((x) => x.schutz).concat(jetzt.filter((x) => !x.schutz)).map((x) => x.text);
+      const entschieden = verlauf.entscheidungen[i] === null ? [] : [ verlauf.entscheidungen[i] ];
+      teile.push.apply(teile, entschieden.concat(besteht ? geaendert.concat(hier) : hier.concat(geaendert)));
+    });
+    if (kurzschluss < 0 || mitEntscheidung) return teile;
+    return ['Kurzschluss' + (teile.length > 0 ? ': ' + teile.join(', ') : '')];
+  }
+  function aenderungenText(anlage, davor, e, verlauf) {
+    const nachher = verlauf.bilder[verlauf.bilder.length - 1];
+    const sichtbar = sichtbare(anlage, nachher);
+    const aenderungen = sichtbar.reduce((summe, s) => summe.concat(aenderungenVon(s, davor, verlauf, e)), [])
+      .concat(zurueckgeschaltet(anlage, davor, verlauf));
+    const noch = sichtbar.filter((s) => davor.betriebsmittel[s.index].ausgeloest && s.jetzt.ausgeloest)
+      .map((s) => s.bm.name + ' ist noch ausgelöst');
+    const teile = erzaehle(verlauf, aenderungen).concat(noch);
+    return teile.length === 0 ? 'nichts ändert sich' : teile.join(', ');
+  }
+  function startText(anlage, verlauf) {
+    const nachher = verlauf.bilder[verlauf.bilder.length - 1];
+    if (verlauf.entscheidungen.every((x) => x === null)) return zustandText(anlage, nachher);
+    const stromlos = { betriebsmittel: nachher.betriebsmittel.map(() => ({ angezogen: false })) };
+    return erzaehle(verlauf, zurueckgeschaltet(anlage, stromlos, verlauf)).concat(zustandTeile(anlage, nachher, verlauf.gesagt)).join(', ');
   }
   function startZustandWort(q) {
     return q.art === 'schalter' ? 'eingeschaltet' : 'betätigt';
@@ -3075,34 +3530,55 @@
     }
     return text;
   }
+  function schaltetStaendig(kreise) {
+    const einer = kreise.every((namen) => namen.length === 1);
+    return kreise.map((namen) => namen.join(', ')).join(' oder ') + (einer ? ' schaltet' : ' schalten') + ' ständig hin und her';
+  }
+  function schwingenText(s, frueher) {
+    const namen = [];
+    s.kreise.forEach((k) => k.forEach((n) => { if (namen.indexOf(n) < 0) namen.push(n); }));
+    if (s.immer && frueher === null) {
+      const einer = s.kreise.length === 1 ? '' : 'Je nachdem, was zuerst schaltet: ';
+      return { namen: namen.sort(), immer: true, satz: einer + schaltetStaendig(s.kreise) + '.' };
+    }
+    const groesste = s.kreise.filter((k) => !s.kreise.some((g) => g.length > k.length && k.every((n) => g.indexOf(n) >= 0)));
+    const was = schaltetStaendig(groesste);
+    const bedingungen = (frueher === null ? [] : ['zuvor ' + PlanSim.bedingungText(frueher)]).concat(s.ordnung.map(PlanSim.bedingungText));
+    const klar = s.immer || s.ordnung.length > 0;
+    return { namen: namen.sort(), immer: false, satz: was + (klar ? ', wenn ' + bedingungen.join(', und ') : ', je nachdem, was zuerst schaltet') + '.' };
+  }
   function spieleNach(anlage, m, spur) {
     const zeilen = [];
     const gedrueckt = new Map();
     let davor = null;
-    let schwingend = null;
-    const buche = (text, r, ausgang, e) => {
-      const fall = r.schwingen !== null ? r.schwingen : r.ausgaenge[ausgang || 0];
-      const wettlauf = wettlaufVon(anlage, m, r, fall);
+    let frueher = null;
+    let schwingen = null;
+    const buche = (text, r, endstand, e) => {
       if (r.schwingen !== null) {
-        zeilen.push(text + ' → ' + wettlauf.teile.concat(['Schaltung schwingt']).join(', '));
-        schwingend = fall.schwingend.slice();
+        const entschieden = [];
+        entscheidungenVon(r, r.schwingen).forEach((x, i) => {
+          if (x === null) return;
+          if (r.schwingen.weg[i - 1].zustand.ks === 1 && entschieden.indexOf('Kurzschluss') < 0) entschieden.push('Kurzschluss');
+          entschieden.push(x);
+        });
+        zeilen.push(text + ' → ' + entschieden.concat([r.schwingen.abHier ? 'Schaltung schwingt' : 'Schaltung kann schwingen']).join(', '));
+        schwingen = schwingenText(r.schwingen, frueher);
         return null;
       }
-      const jetzt = ohneFehler(PlanSim.anzeige(anlage, fall.zustand));
-      const folge = davor === null
-        ? startText(anlage, jetzt, m, wettlauf)
-        : aenderungenText(anlage, davor, jetzt, e, m, wettlauf);
-      zeilen.push(text + ' → ' + folge);
-      davor = jetzt;
+      const fall = r.endstaende[endstand || 0];
+      const verlauf = verlaufVon(anlage, r, fall);
+      zeilen.push(text + ' → ' + (davor === null ? startText(anlage, verlauf) : aenderungenText(anlage, davor, e, verlauf)));
+      if (istOffen(r)) fall.weg.forEach((w) => { if (w.wettlauf !== null) frueher = Object.assign({ vor: null }, w.wettlauf); });
+      davor = verlauf.bilder[verlauf.bilder.length - 1];
       return fall.zustand;
     };
     const start = m.startFall(spur.startNr);
-    let z = buche(einschaltenText(m, spur.startNr), start.ergebnis, start.ausgang, null);
+    let z = buche(einschaltenText(m, spur.startNr), start.ergebnis, start.endstand, null);
     for (let i = 0; i < spur.ablauf.length && z !== null; i++) {
       const e = spur.ablauf[i];
-      z = buche(schrittText(m, spur.ablauf, i, gedrueckt), m.ergebnis(z, e), e.ausgang, e);
+      z = buche(schrittText(m, spur.ablauf, i, gedrueckt), m.ergebnis(z, e), e.endstand, e);
     }
-    return { zeilen: zeilen, schwingend: schwingend === null ? [] : schwingend };
+    return { zeilen: zeilen, schwingen: schwingen };
   }
   const FORMREGELN = ['kennzeichen', 'anschluesse', 'strompfade', 'absicherung', 'zeitrelais'];
   const REGELNAMEN = {
@@ -3591,22 +4067,20 @@
   function mitGegenbeispiel(r, anlage, m, spur) {
     const nachgespielt = spieleNach(anlage, m, spur);
     r.start = m.startQuellen(spur.startNr).map((q) => q.nr);
-    const ausgang = m.startFall(spur.startNr).ausgang;
-    if (ausgang !== undefined) r.start_ausgang = ausgang + 1;
-    r.ablauf = spur.ablauf.map((e) => (e.ausgang === undefined ? [e.q, e.wert] : [e.q, e.wert, e.ausgang + 1]));
+    const endstand = m.startFall(spur.startNr).endstand;
+    if (endstand !== undefined) r.start_endstand = endstand + 1;
+    r.ablauf = spur.ablauf.map((e) => (e.endstand === undefined ? [e.q, e.wert] : [e.q, e.wert, e.endstand + 1]));
     r.gegenbeispiel = nachgespielt.zeilen;
     return nachgespielt;
   }
   function stabilZeile(anlage, m, schwingtSpur) {
     const r = Object.assign({ erfuellt: schwingtSpur === null, erreicht: 0 }, STABIL);
-    if (schwingtSpur !== null) {
-      const nachgespielt = mitGegenbeispiel(r, anlage, m, schwingtSpur);
-      r.schwingend = nachgespielt.schwingend;
-      r.text = 'Die Schaltung schwingt, es gibt 0 Punkte: ' + (r.schwingend.length > 0
-        ? r.schwingend.join(', ') + (r.schwingend.length === 1 ? ' schaltet' : ' schalten') + ' ständig hin und her.'
-        : 'Ein Schütz oder Relais schaltet ständig hin und her.');
-    }
-    return r;
+    if (schwingtSpur === null) return { zeile: r, grund: null };
+    const s = mitGegenbeispiel(r, anlage, m, schwingtSpur).schwingen;
+    const kopf = s.immer ? 'Die Schaltung schwingt' : 'Die Schaltung kann schwingen';
+    r.schwingend = s.namen;
+    r.text = kopf + ', es gibt 0 Punkte: ' + s.satz;
+    return { zeile: r, grund: kopf + ', deshalb ist nichts sicher prüfbar.' };
   }
   function verhaltensZeile(daten, k, urteil, ergebnis, anlage, m) {
     const zeile = daten.zeilen[k];
@@ -3627,7 +4101,7 @@
     }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
-      if (urteil.schwingt !== null) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
+      if (urteil.schwingt !== null) r.grund = urteil.grund;
       else Object.assign(r, grundOhnePunkte(daten, k, erfl));
     }
     return r;
@@ -3644,7 +4118,7 @@
     if (f.beurteilt === 0 && zeile.punkte > 0) r.grund = GRUND_NICHTS_ZU_BEURTEILEN;
     else if (wert > 0 && r.erreicht === 0) {
       r.nicht_angerechnet = true;
-      if (urteil.schwingt !== null) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
+      if (urteil.schwingt !== null) r.grund = urteil.grund;
       else Object.assign(r, grundOhnePunkte(daten, k, urteil.erfl));
     }
     return r;
@@ -3680,10 +4154,12 @@
   }
   function berichtAusErgebnis(daten, anlage, m, ergebnis, formen) {
     const urteil = gesamtUrteil(daten, anlage, ergebnis);
+    const stabil = stabilZeile(anlage, m, urteil.schwingt);
+    urteil.grund = stabil.grund;
     const zeilen = daten.zeilen.map((z, k) => (
       z.art === 'form' ? formZeile(daten, k, urteil, formen) : verhaltensZeile(daten, k, urteil, ergebnis, anlage, m)
     ));
-    const ergebnisse = [stabilZeile(anlage, m, urteil.schwingt)].concat(zeilen);
+    const ergebnisse = [stabil.zeile].concat(zeilen);
     return {
       gueltig: true,
       fehler: [],
@@ -3696,10 +4172,11 @@
       ergebnisse: ergebnisse,
     };
   }
-  function berichtZuGrosse(daten, grenze, ergebnis, m) {
-    const satz = 'Prüfkern: Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.';
-    return berichtUngueltig(daten, [satz], ergebnis.zustaende, quellenDesBerichts(m.quellenListe));
+  function berichtZuGrosse(daten, satz, zustaende, m) {
+    return berichtUngueltig(daten, ['Prüfkern: ' + satz], zustaende, quellenDesBerichts(m.quellenListe));
   }
+  const SCHRITT_ZU_GROSS = 'Bei einem einzigen Schritt schalten so viele Schütze und Relais zugleich, dass es mehr als ' +
+    PlanSim.MAX_ZUSTAENDE + ' mögliche Zustände gibt. Das lässt sich nicht prüfen.';
   function meldungZuVieleQuellen(quellen) {
     const fremde = quellen.filter((q) => q.fremd).map((q) => q.name);
     const gezeigt = fremde.slice(0, 5).join(', ') + (fremde.length > 5 ? ' und ' + (fremde.length - 5) + ' weitere' : '');
@@ -3728,9 +4205,10 @@
         if (!s.fertig) return null;
         if (bericht === null) {
           const ergebnis = s.ergebnis;
-          bericht = ergebnis.status === 'grenze'
-            ? berichtZuGrosse(daten, grenze, ergebnis, m)
-            : berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
+          if (m.zuGross()) bericht = berichtZuGrosse(daten, SCHRITT_ZU_GROSS, ergebnis.zustaende + PlanSim.MAX_ZUSTAENDE, m);
+          else if (ergebnis.status === 'grenze') {
+            bericht = berichtZuGrosse(daten, 'Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.', ergebnis.zustaende, m);
+          } else bericht = berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
         }
         return bericht;
       },
@@ -3743,7 +4221,7 @@
     const grenze = optionen && Number.isInteger(optionen.grenze) ? optionen.grenze : GRENZE;
     const anlage = PlanSim.uebersetze(aufgabe, schaltung);
     if (anlage.fehler.length > 0) return fertigeSuche(berichtUngueltig(daten, anlage.fehler, 0, []));
-    const m = maschine(daten, anlage, schaltung);
+    const m = maschine(daten, anlage);
     if (m.quellenListe.length > MAX_QUELLEN) {
       return fertigeSuche(berichtUngueltig(daten, [meldungZuVieleQuellen(m.quellenListe)], 0, quellenDesBerichts(m.quellenListe)));
     }
@@ -3858,6 +4336,18 @@
     }
     return (anfang + teile[0]).slice(0, Math.max(0, platz - 1)) + '…';
   }
+  function satzMitAblauf(anfang, schritte, trenner, ende, platz) {
+    const ganz = anfang + schritte.join(trenner) + ende;
+    if (ganz.length <= platz) return ganz;
+    for (let n = schritte.length - 2; n >= 1; n--) {
+      const luecke = '(' + (schritte.length - 1 - n) + (schritte.length - 1 - n === 1 ? ' weiterer Schritt)' : ' weitere Schritte)');
+      const satz = anfang + [schritte[0], luecke].concat(schritte.slice(-n)).join(trenner) + ende;
+      if (satz.length <= platz) return satz;
+    }
+    const letzter = schritte[schritte.length - 1] + ende;
+    const rest = platz - anfang.length - 1;
+    return rest >= letzter.length ? anfang + '…' + letzter : (anfang + '…' + letzter.slice(letzter.length - Math.max(0, rest))).slice(0, platz);
+  }
   const mitPunkt = (satz) => (/[.!?]$/.test(satz) ? satz : satz + '.');
   const ohnePunkt = (r) => anfName(r).replace(/\.$/, '');
   function rueckmeldungsSaetze(b) {
@@ -3883,7 +4373,7 @@
       { anfang: 'Absicherung: ', teile: verstoesseDer(true), trenner: ' ', ende: '' },
       { anfang: 'Formfehler: ', teile: verstoesseDer(false), trenner: ' ', ende: '' },
     ];
-    if (beispiel) saetze.push({ anfang: 'Gegenbeispiel zu „' + ohnePunkt(beispiel) + '“: ', teile: beispiel.gegenbeispiel, trenner: '; ', ende: '.' });
+    if (beispiel) saetze.push({ anfang: 'Gegenbeispiel zu „' + ohnePunkt(beispiel) + '“: ', teile: beispiel.gegenbeispiel, trenner: '; ', ende: '.', ablauf: true });
     return saetze.filter((x) => x.teile.length > 0);
   }
   function rueckmeldungsText(b) {
@@ -3894,7 +4384,7 @@
     let rest = TEXT_PLATZ;
     saetze.forEach((x, i) => {
       const platz = Math.floor(rest / (saetze.length - i));
-      const satz = satzMitListe(x.anfang, x.teile, x.trenner, x.ende, platz);
+      const satz = (x.ablauf ? satzMitAblauf : satzMitListe)(x.anfang, x.teile, x.trenner, x.ende, platz);
       texte.push(satz);
       rest -= satz.length + 1;
     });
@@ -3936,7 +4426,7 @@
   }
   function vergleichsSeite(daten, aufgabe, schaltung) {
     const anlage = PlanSim.uebersetze(aufgabe, schaltung);
-    const m = maschine(daten, anlage, schaltung);
+    const m = maschine(daten, anlage);
     const schalter = startSchalter(m.quellenListe);
     return {
       anlage: anlage,
@@ -3959,11 +4449,12 @@
   }
   function neueSchar(m, ergebnisse) {
     const nachSchluessel = new Map();
-    ergebnisse.forEach((r) => r.ausgaenge.forEach((a) => {
+    ergebnisse.forEach(m.merkeZuGross);
+    ergebnisse.forEach((r) => r.endstaende.forEach((a) => {
       const s = m.schluessel(a.zustand);
       if (!nachSchluessel.has(s)) nachSchluessel.set(s, a.zustand);
     }));
-    if (nachSchluessel.size === 0) return null;
+    if (nachSchluessel.size === 0 && ergebnisse.every((r) => r.zuGross || r.schwingen.immer)) return null;
     const zustaende = Array.from(nachSchluessel.keys()).sort().map((s) => nachSchluessel.get(s));
     const schwingt = ergebnisse.some((r) => r.schwingen !== null);
     return { zustaende: zustaende, schwingt: schwingt, offen: schwingt || klassenVon(m, zustaende).length > 1 };
@@ -3994,7 +4485,7 @@
         const ergebnisse = [];
         schar.zustaende.forEach((z) => {
           const eigenes = s.m.betaetigungen(z).find((x) => kanonisch(uebersetze(x)) === kanonisch(e));
-          if (eigenes !== undefined) ergebnisse.push(s.m.ergebnis(z, eigenes));
+          ergebnisse.push(eigenes !== undefined ? s.m.ergebnis(z, eigenes) : { endstaende: [{ zustand: z }], schwingen: null, zuGross: false });
         });
         return neueSchar(s.m, ergebnisse);
       },
@@ -4014,11 +4505,11 @@
     if (schar === null) return 'Der Plan schwingt';
     const texte = [];
     schar.zustaende.forEach((z) => {
-      const text = zustandText(s.anlage, ohneFehler(PlanSim.anzeige(s.anlage, z)), s.m);
+      const text = zustandText(s.anlage, ohneFehler(PlanSim.anzeige(s.anlage, z)));
       if (texte.indexOf(text) < 0) texte.push(text);
     });
     if (schar.schwingt) texte.push('der Plan schwingt');
-    return texte.length === 1 ? texte[0] : 'je nachdem, was zuerst schaltet: ' + texte.join(' oder ');
+    return texte.length === 1 ? texte[0] : 'je nachdem, was zuerst schaltet: ' + texte.map((t) => '„' + t + '“').join(' oder ');
   }
   function groesseText(slot) {
     if (slot.wie === 'kurzschluss') return 'Kurzschluss';
@@ -4031,7 +4522,10 @@
     return slot.kennzeichen + ' angezogen';
   }
   function unterschiedeText(slots, seiteA, a, seiteB, b) {
-    if (a === null || b === null) return [(a === null ? 'Der bisherige' : 'Der neue') + ' Plan schwingt, der andere nicht.'];
+    if (a === null || b === null) {
+      const wer = (a === null ? 'Der bisherige' : 'Der neue') + ' Plan schwingt';
+      return [(a === null ? b : a).schwingt ? wer + ' immer, der andere kann auch zur Ruhe kommen.' : wer + ', der andere nicht.'];
+    }
     const texte = [];
     if (a.schwingt !== b.schwingt) texte.push((a.schwingt ? 'Der bisherige' : 'Der neue') + ' Plan kann schwingen, der andere nicht.');
     const werte = (s, schar, k) => {
@@ -4051,12 +4545,12 @@
       .concat(a.fremde.map((q) => Object.assign({}, q, { seite: 'A' })), b.fremde.map((q) => Object.assign({}, q, { seite: 'B' })));
     return liste.map((q, i) => Object.assign({}, q, { nr: i + 1 }));
   }
-  function vergleichsFolge(quellenListe, spur, an, ausgangText) {
+  function vergleichsFolge(quellenListe, spur, an, endstandText) {
     const gedrueckt = new Map();
     const folge = [einschaltenText({ startQuellen: () => an.map((nr) => quellenListe[nr - 1]) }, 0)];
     spur.ablauf.forEach((e, i) => {
       if (e.wahl !== undefined) {
-        folge[folge.length - 1] += ' (dabei: ' + ausgangText(i) + ')';
+        folge[folge.length - 1] += ' (dabei: ' + endstandText(i) + ')';
         return;
       }
       const seite = quellenListe[e.q - 1].seite;
@@ -4077,6 +4571,7 @@
     if (fehlerB.length > 0) return unbestimmt('Der neue Plan ist ungültig: ' + fehlerB.join(' '));
     const a = vergleichsSeite(daten, aufgabe, schaltungA);
     const b = vergleichsSeite(daten, aufgabe, schaltungB);
+    if (a.m.zuGross() || b.m.zuGross()) return unbestimmt(SCHRITT_ZU_GROSS);
     const zuViele = [a, b].find((s) => s.m.quellenListe.length > MAX_QUELLEN);
     if (zuViele !== undefined) return unbestimmt(meldungZuVieleQuellen(zuViele.m.quellenListe));
     const aufgabenSchalter = daten.quellen.map((q, i) => i + 1).filter((nr) => SCHALTEND.indexOf(daten.quellen[nr - 1].art) >= 0);
@@ -4106,6 +4601,7 @@
     const wb = vergleichsMaschine(daten, b, 'B', a.fremde.length, () => startListe((x) => startVon(b, x.c, x.fb)));
     const suche = ElektroErkundung.vergleiche(wa, wb, grenze);
     suche.laufe();
+    if (a.m.zuGross() || b.m.zuGross()) return unbestimmt(SCHRITT_ZU_GROSS);
     const ergebnis = suche.ergebnis;
     if (ergebnis.ergebnis === 'gleich') return { ergebnis: 'gleich', zustaende: ergebnis.zustaende };
     if (ergebnis.ergebnis === 'unbestimmt') return unbestimmt('Die Suche erreichte die Grenze von ' + grenze + ' Zuständen.');
@@ -4118,11 +4614,11 @@
     const quellenListe = gemeinsameQuellen(daten, a, b);
     const endeA = spieleVergleichsSeite(wa, spur.startA, spur.ablauf);
     const endeB = spieleVergleichsSeite(wb, spur.startB, spur.ablauf);
-    const ausgangText = (i) => vergleichsZustandText(a, spieleVergleichsSeite(wa, spur.startA, spur.ablauf.slice(0, i + 1)));
+    const endstandText = (i) => vergleichsZustandText(a, spieleVergleichsSeite(wa, spur.startA, spur.ablauf.slice(0, i + 1)));
     return {
       ergebnis: 'verschieden',
       zustaende: ergebnis.zustaende,
-      folge: vergleichsFolge(quellenListe, spur, an, ausgangText),
+      folge: vergleichsFolge(quellenListe, spur, an, endstandText),
       alt: vergleichsZustandText(a, endeA),
       neu: vergleichsZustandText(b, endeB),
       unterschiede: unterschiedeText(daten.slots, a, endeA, b, endeB),
@@ -7529,10 +8025,13 @@
       this._zustand = null;
       this._schwingend = false;
       this._schwingendNamen = [];
+      this._schwingtImmer = false;
+      this._schwingBedingungen = [];
+      this._zuGross = false;
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
-      this._wettlauf = { namen: [], stand: '' };
+      this._wettlauf = { einheiten: [], stand: '' };
       this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
       this._takt = o.takt === undefined ? standardTakt() : o.takt;
       this._taktKennung = null;
@@ -7541,44 +8040,45 @@
     _nimm(ergebnis, zeitpunkt) {
       if (ergebnis.fehler) throw new Error('SimSteuerung: ' + ergebnis.fehler);
       this._zustand = ergebnis.zustand;
-      this._schwingend = ergebnis.stabil === false;
-      this._schwingendNamen = Array.isArray(ergebnis.schwingend) ? ergebnis.schwingend.slice() : [];
+      this._zuGross = ergebnis.zuGross;
+      this._schwingend = !ergebnis.stabil && !ergebnis.zuGross;
+      this._schwingendNamen = ergebnis.schwingend.slice();
+      this._schwingtImmer = ergebnis.immer;
+      this._schwingBedingungen = ergebnis.ordnung.map(this._sim.bedingungText);
       this._merkeKurzschluss();
       this._merkeWettlauf(ergebnis.wettlauf);
       this._gleicheFristenAb(zeitpunkt);
     }
-    _merkeWettlauf(namen) {
-      const standVon = (liste) => liste.map((name) => {
-        const k = this._anlage.an.findIndex((i) => (this._anlage.betriebsmittel[i].kennzeichen || this._anlage.betriebsmittel[i].anonymId) === name);
-        if (k >= 0) return this._zustand.an[k];
-        const innen = this._anlage.inneres.find((c) => c.bezeichnung === name);
-        return innen ? this._zustand.inneres[innen.id].aus.join('') : '';
-      }).join('|');
-      if (namen.length) this._wettlauf = { namen: namen.slice(), stand: standVon(namen) };
-      else if (standVon(this._wettlauf.namen) !== this._wettlauf.stand) this._wettlauf = { namen: [], stand: '' };
+    _merkeWettlauf(einheiten) {
+      const standVon = (liste) => liste.map((u) => (u.bm !== null
+        ? this._zustand.an[this._anlage.betriebsmittel[u.bm].platz]
+        : this._zustand.inneres[this._anlage.inneres[u.inneres].id].aus.join(''))).join('|');
+      if (einheiten.length) this._wettlauf = { einheiten: einheiten, stand: standVon(einheiten) };
+      else if (standVon(this._wettlauf.einheiten) !== this._wettlauf.stand) this._wettlauf = { einheiten: [], stand: '' };
+    }
+    _steht() {
+      return this._schwingend || this._zuGross;
     }
     _merkeKurzschluss() {
       const a = this._sim.anzeige(this._anlage, this._zustand);
       if (a.fehler) throw new Error('SimSteuerung: ' + a.fehler);
-      const noch = this._kurzschlussAusloeser.filter((name) => a.ausgeloest.indexOf(name) >= 0);
-      const neu = a.ks ? a.ausgeloest.filter((name) => this._ausgeloest.indexOf(name) < 0 && noch.indexOf(name) < 0) : [];
+      const ausgeloest = this._anlage.ausg.filter((index) => a.betriebsmittel[index].ausgeloest);
+      const noch = this._kurzschlussAusloeser.filter((index) => ausgeloest.indexOf(index) >= 0);
+      const neu = a.ks ? ausgeloest.filter((index) => this._ausgeloest.indexOf(index) < 0 && noch.indexOf(index) < 0) : [];
       this._kurzschlussAusloeser = noch.concat(neu);
-      this._ausgeloest = a.ausgeloest;
-      if (neu.length) this._kurzschlussNetze = this._netzeVorDemAusloesen(a, neu);
+      this._ausgeloest = ausgeloest;
+      if (neu.length) this._kurzschlussNetze = this._netzeVorDemAusloesen(neu);
       else if (!this._kurzschlussAusloeser.length) this._kurzschlussNetze = [];
     }
-    _netzeVorDemAusloesen(a, namen) {
+    _netzeVorDemAusloesen(indizes) {
       const z = JSON.parse(JSON.stringify(this._zustand));
-      a.betriebsmittel.forEach((bm, i) => {
-        const eintrag = this._anlage.betriebsmittel[i];
-        if (eintrag.liste === 'ausg' && namen.indexOf(bm.name) >= 0) z.ausg[eintrag.platz] = 0;
-      });
+      indizes.forEach((index) => { z.ausg[this._anlage.betriebsmittel[index].platz] = 0; });
       const vorher = this._sim.anzeige(this._anlage, z);
       return vorher.fehler ? [] : vorher.netze;
     }
     _gleicheFristenAb(zeitpunkt) {
       const neu = new Map();
-      const offen = this._schwingend ? [] : this._sim.ereignisse(this._anlage, this._zustand);
+      const offen = this._steht() ? [] : this._sim.ereignisse(this._anlage, this._zustand);
       if (offen.fehler) throw new Error('SimSteuerung: ' + offen.fehler);
       offen.forEach((e) => {
         const alt = this._fristen.get(e.k);
@@ -7598,6 +8098,7 @@
     _fuehreAus(ereignis) {
       if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
       if (this._schwingend) return { fehler: 'Die Schaltung schwingt. Mit „Zurücksetzen“ beginnt die Simulation neu.' };
+      if (this._zuGross) return { fehler: 'Die Simulation steht still. Mit „Zurücksetzen“ beginnt sie neu.' };
       const r = this._sim.schritt(this._anlage, this._zustand, ereignis);
       if (r.fehler) return { fehler: r.fehler };
       this._nimm(r, this._jetzt());
@@ -7613,8 +8114,17 @@
     schwingendeNamen() {
       return this._schwingendNamen.slice();
     }
+    schwingtImmer() {
+      return this._schwingtImmer;
+    }
+    schwingBedingungen() {
+      return this._schwingBedingungen.slice();
+    }
+    zuGross() {
+      return this._zuGross;
+    }
     wettlauf() {
-      return this._wettlauf.namen.slice();
+      return this._wettlauf.einheiten.map((u) => u.name);
     }
     restzeiten() {
       const rest = {};
@@ -7632,7 +8142,8 @@
       a.restzeiten = z.rest;
       a.ereignisse = a.ereignisse.filter((e) => z.rest[e.k] !== undefined);
       a.ohneZeit = z.ohneZeit;
-      a.kurzschlussAusloeser = this._kurzschlussAusloeser.slice();
+      const namen = this._kurzschlussAusloeser.map((index) => this._anlage.betriebsmittel[index].name);
+      a.kurzschlussAusloeser = namen.filter((name, i) => namen.indexOf(name) === i);
       a.kurzschlussNetze = this._kurzschlussNetze.map((potentiale) => potentiale.slice());
       return a;
     }
@@ -7645,7 +8156,7 @@
       return (feld[i] ? 1 : 0) === (wert ? 1 : 0) ? null : this.kippe(liste, i);
     }
     tick() {
-      if (this._gestoppt || this._schwingend) return;
+      if (this._gestoppt || this._steht()) return;
       const jetzt = this._jetzt();
       let geschaltet = false;
       for (let n = 0; n < ABLAEUFE_JE_TAKT; n++) {
@@ -7659,7 +8170,7 @@
         if (r.fehler) throw new Error('SimSteuerung: ' + r.fehler);
         this._nimm(r, faellig.frist);
         geschaltet = true;
-        if (this._schwingend) break;
+        if (this._steht()) break;
       }
       if (geschaltet) this._melde('schritt');
       else if (this._fristen.size) this._melde('takt');
@@ -7672,7 +8183,7 @@
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
-      this._wettlauf = { namen: [], stand: '' };
+      this._wettlauf = { einheiten: [], stand: '' };
       this._nimm(r, this._jetzt());
       this._melde('schritt');
       return null;
@@ -7785,25 +8296,34 @@
     if (knoten.some((n) => istKurzschlussKnoten(a.netze[n] || [])) || knoten.some((n) => kurz.has(n))) z.kurzschluss = true;
     return z;
   }
-  function bandInhalt(a, ctx) {
-    let frueher = ctx.frueher;
+  function schwingText(steuerung) {
+    const namen = steuerung.schwingendeNamen();
+    const bedingungen = steuerung.schwingBedingungen();
+    const schalten = namenListe(namen) + (namen.length === 1 ? ' schaltet' : ' schalten') + ' ständig um';
+    if (steuerung.schwingtImmer()) return 'Die Schaltung schwingt: ' + schalten + '. Die Simulation steht still.';
+    const wenn = bedingungen.length ? 'wenn ' + bedingungen.join(', und ') : 'je nachdem, was zuerst schaltet';
+    return 'Die Schaltung kann schwingen: ' + schalten + ', ' + wenn + '. Die Simulation steht still.';
+  }
+  function bandInhalt(a, steuerung, bisher, hinweise) {
+    let frueher = bisher;
     if (a.ks || a.kurzschlussBleibt) frueher = kurzschlussKnoten(a)[0] || '';
     else if (!(a.kurzschlussAusloeser || []).length) frueher = null;
     let kurz = kurzschlussText(a, frueher);
-    if (ctx.schwingt) {
-      const namen = ctx.schwingendeNamen;
-      kurz = 'Die Schaltung schwingt' + (namen.length ? ': ' + namenListe(namen) + ' schalten ständig um' : '') + ' und steht still. „Zurücksetzen“ beginnt von vorn.';
+    if (steuerung.schwingt()) kurz = schwingText(steuerung) + ' „Zurücksetzen“ beginnt von vorn.';
+    if (steuerung.zuGross()) {
+      kurz = 'Hier schalten so viele Schütze und Relais zugleich, dass die Simulation den Schritt nicht durchrechnen kann. Sie steht ' +
+        'still. „Zurücksetzen“ beginnt von vorn.';
     }
     const infos = [];
-    const wettlauf = ctx.wettlauf || [];
-    if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt einen der möglichen Ausgänge.');
+    const wettlauf = steuerung.schwingt() || steuerung.zuGross() ? [] : steuerung.wettlauf();
+    if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt eine der Möglichkeiten.');
     if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
     a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
     a.ohneZeit.forEach((k) => {
       const ev = a.ereignisse.find((e) => e.k === k);
       if (ev) infos.push(ev.kennzeichen + ': Für dieses Zeitrelais ist keine Zeit eingetragen, die Simulation rechnet mit ' + global.SimSteuerung.STANDARD_ZEIT + ' Sekunden.');
     });
-    ctx.hinweise.forEach((t) => infos.push(t));
+    hinweise.forEach((t) => infos.push(t));
     return { frueher: frueher, kurz: kurz, infos: infos.slice(0, MAX_HINWEISE), mehr: Math.max(0, infos.length - MAX_HINWEISE) };
   }
   function startFehler(fehler) {
@@ -9130,11 +9650,7 @@
   function bandFuer(k, bandTeile) {
     function aktualisiereBand() {
       const sim = k.sim;
-      const schwingt = sim.steuerung.schwingt();
-      const inhalt = Anzeige.bandInhalt(sim.letzte, {
-        frueher: sim.kurzschlussFrueher, schwingt: schwingt, schwingendeNamen: schwingt ? sim.steuerung.schwingendeNamen() : [],
-        wettlauf: schwingt ? [] : sim.steuerung.wettlauf(), hinweise: sim.anlage.hinweise,
-      });
+      const inhalt = Anzeige.bandInhalt(sim.letzte, sim.steuerung, sim.kurzschlussFrueher, sim.anlage.hinweise);
       sim.kurzschlussFrueher = inhalt.frueher;
       bandTeile.kurz.textContent = inhalt.kurz;
       bandTeile.kurz.classList.toggle('sp-leer', inhalt.kurz === '');
@@ -11914,13 +12430,14 @@
     }
     return r;
   }
-  function innenlebenDerAnlage(b, e, start, erster, anlage) {
+  function innenlebenDerAnlage(b, e, start, erster, anlage, zweigeDesPlans) {
+    const kennzeichen = kennzeichenVon(b.bmk);
     const bt = anlage.bauteile.find((x) => x.id === b.id);
     const netz = (key) => (bt && bt.netze[key] !== undefined ? bt.netze[key] : -1);
     return {
       id: b.id,
       verhalten: e.inneres,
-      bezeichnung: kennzeichenOderId(kennzeichenVon(b.bmk), b.id),
+      bezeichnung: kennzeichen !== '' ? kennzeichen : nameOhneKennzeichen(e.name, b.id, zweigeDesPlans()),
       start: start,
       erster: erster,
       leiter: netz(e.versorgung.leiter),
@@ -11929,7 +12446,7 @@
       ausgaenge: e.ausgaenge.map((p) => [netz(p[0]), netz(p[1])]),
     };
   }
-  function uebersetzeInneres(g, anlage, fehler) {
+  function uebersetzeInneres(g, anlage, fehler, zweigeDesPlans) {
     let erster = 0;
     bauteileMit(g.bauteile, (e) => e.inneres !== null)
       .sort(nachId)
@@ -11943,7 +12460,7 @@
         }
         const r = erzeugeInneres(v, b, name, fehler);
         if (r === null) return;
-        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage));
+        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans));
         erster += e.ausgaenge.length;
       });
   }
@@ -11977,6 +12494,14 @@
   function artName(art) {
     return Object.prototype.hasOwnProperty.call(ARTNAMEN, art) ? ARTNAMEN[art] : 'ein Betriebsmittel „' + art + '“';
   }
+  function kurzName(art) {
+    const text = artName(art).replace(/^eine? /, '').replace(/^(anzug|abfall)verzögertes /, '');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  function nameOhneKennzeichen(was, id, zweigeDesPlans) {
+    const zweig = zweigeDesPlans.find((z) => z.bauteile.indexOf(id) >= 0);
+    return zweig === undefined ? was + ' ohne Kennzeichen' : was + ' in Strompfad ' + zweig.nr;
+  }
   const kennzeichenVon = PlanBibliothek.kennzeichenSchluessel;
   function nachId(a, b) {
     return vergleiche(a.id, b.id);
@@ -11997,6 +12522,8 @@
       if (e.antrieb !== null) g.haupt.push(b);
       else g.abhaengige.push(b);
     });
+    const lage = (g) => g.haupt[0];
+    anonym.sort((a, b) => lage(a).x - lage(b).x || lage(a).y - lage(b).y || nachId(lage(a), lage(b)));
     return { gruppen: gruppen, anonym: anonym };
   }
   function pruefeHauptsymbole(g, fehler) {
@@ -12132,12 +12659,21 @@
     const netz = bildeNetze(g);
     const gruppiert = gruppiere(g.bauteile.filter((b) => !keinKennungsText(b.id)));
     gruppiert.gruppen.forEach((gr) => pruefeHauptsymbole(gr, fehler));
+    let gemerkteZweige = null;
+    const zweigeDesPlans = () => {
+      if (gemerkteZweige === null) gemerkteZweige = zweige(schaltung);
+      return gemerkteZweige;
+    };
+    const betriebsmittel = gleicheAb(aufgabe, gruppiert.gruppen, gruppiert.anonym, hinweise);
+    betriebsmittel.forEach((bm) => {
+      bm.name = bm.kennzeichen !== '' ? bm.kennzeichen : nameOhneKennzeichen(kurzName(bm.art), bm.anonymId, zweigeDesPlans());
+    });
     const anlage = {
       fehler: fehler,
       hinweise: hinweise,
       netze: netz,
       bauteile: [],
-      betriebsmittel: gleicheAb(aufgabe, gruppiert.gruppen, gruppiert.anonym, hinweise),
+      betriebsmittel: betriebsmittel,
       bet: [],
       ausg: [],
       an: [],
@@ -12147,7 +12683,7 @@
     };
     for (let n = 0; n < netz.anzahl; n++) anlage.netzAnschluesse.push([]);
     uebersetzeBauteile(g.bauteile, netz, ordneListenZu(anlage), anlage);
-    uebersetzeInneres(g, anlage, fehler);
+    uebersetzeInneres(g, anlage, fehler, zweigeDesPlans);
     return anlage;
   }
   const PHASEN = ['L1', 'L2', 'L3'];
@@ -12202,7 +12738,10 @@
   function polSchluessel(e, k) {
     return e.anschluesse.some((a) => a.key === 'o') ? ['o', 'u'] : ['o' + k, 'u' + k];
   }
-  function reihenPartner(c, verbraucher, ohneVerbraucher) {
+  function verbraucherName(anlage, b) {
+    return b.bm >= 0 ? anlage.betriebsmittel[b.bm].name : kennzeichenOderId(b.bmk, b.id);
+  }
+  function reihenPartner(anlage, c, verbraucher, ohneVerbraucher) {
     const besucht = new Set([c.id]);
     const knotenBesucht = new Set();
     const namen = [];
@@ -12221,7 +12760,7 @@
         const hier = keys.filter((k) => d.netze[k] !== undefined && ohneVerbraucher.wurzel(d.netze[k]) === wurzel);
         if (hier.length === 0) return;
         besucht.add(d.id);
-        namen.push(kennzeichenOderId(d.bmk, d.id));
+        namen.push(verbraucherName(anlage, d));
         keys.forEach((k) => {
           const n = d.netze[k];
           if (n !== undefined && ohneVerbraucher.potentiale(n).length === 0) warteschlange.push(ohneVerbraucher.wurzel(n));
@@ -12410,8 +12949,8 @@
       const pa = mit.potentiale(c.netze.o);
       const pb = mit.potentiale(c.netze.u);
       if (istKurzschluss(pa) || istKurzschluss(pb)) return;
-      const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(c, verbraucher, netz.knoten));
-      if (text !== null) diagnosen.push({ kennzeichen: kennzeichenOderId(c.bmk, c.id), text: text });
+      const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(anlage, c, verbraucher, netz.knoten));
+      if (text !== null) diagnosen.push({ kennzeichen: verbraucherName(anlage, c), text: text });
     });
     diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
     return diagnosen;
@@ -12491,12 +13030,9 @@
     if (f !== null) return { fehler: f };
     return diagnosenVon(anlage, stellung);
   }
-  function nameVon(bm) {
-    return kennzeichenOderId(bm.kennzeichen, bm.anonymId);
-  }
   function spulenName(anlage, k) {
     const bmIndex = anlage.an[k];
-    return nameVon(anlage.betriebsmittel[bmIndex]);
+    return anlage.betriebsmittel[bmIndex].name;
   }
   function stellungVon(anlage, z) {
     return { bet: z.bet, ausg: z.ausg, an: z.an, aus: ausgaengeFlach(anlage, z) };
@@ -12566,7 +13102,7 @@
     loestAus.forEach((platz) => {
       z.ausg[platz] = 1;
       const bmIndex = anlage.ausg[platz];
-      geaendert.push(nameVon(anlage.betriebsmittel[bmIndex]));
+      geaendert.push(anlage.betriebsmittel[bmIndex].name);
     });
     z.ks = 1;
   }
@@ -12608,8 +13144,11 @@
   function gleicheEinheit(a, b) {
     return a.art === b.art && a.nr === b.nr;
   }
+  function enthaelt(einheiten, u) {
+    return einheiten.some((x) => gleicheEinheit(x, u));
+  }
   function nurEinheiten(anlage, w, einheiten) {
-    const dabei = (art, nr) => einheiten.some((u) => u.art === art && u.nr === nr);
+    const dabei = (art, nr) => enthaelt(einheiten, { art: art, nr: nr });
     const ausgangDabei = (platz) => anlage.inneres.some((c, i) => (
       dabei('umschalten', i) && platz >= c.erster && platz < c.erster + c.ausgaenge.length
     ));
@@ -12622,39 +13161,175 @@
       ruhig: einheiten.length === 0,
     };
   }
+  function einheitsNummer(anlage, u) {
+    return u.art === 'umschalten' ? anlage.an.length + u.nr : u.nr;
+  }
+  function poleDerAnlage(anlage, z) {
+    const st = stellungVon(anlage, z);
+    const pole = [];
+    anlage.bauteile.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (!e || (e.rolle !== 'kontakt' && e.rolle !== 'schutz')) return;
+      const bm = b.bm >= 0 ? anlage.betriebsmittel[b.bm] : null;
+      const wer = e.rolle === 'kontakt' && bm !== null && bm.liste === 'an' ? bm.platz : -1;
+      const leitet = polLeitet(anlage, st, b, e);
+      for (let k = 1; k <= e.pole; k++) {
+        const keys = polSchluessel(e, k);
+        const a = b.netze[keys[0] ];
+        const u = b.netze[keys[1] ];
+        if (a !== undefined && u !== undefined && a !== u) pole.push({ a: a, b: u, wer: wer, oeffner: e.ruhe !== 's', leitet: leitet });
+      }
+    });
+    anlage.inneres.forEach((c, i) => c.ausgaenge.forEach((p, k) => {
+      if (p[0] < 0 || p[1] < 0 || p[0] === p[1]) return;
+      pole.push({ a: p[0], b: p[1], wer: anlage.an.length + i, oeffner: true, leitet: st.aus[c.erster + k] === 1 });
+    }));
+    return pole;
+  }
+  function gelesenVon(anlage, nummer) {
+    if (nummer >= anlage.an.length) {
+      const c = anlage.inneres[nummer - anlage.an.length];
+      return [c.leiter, c.neutral].concat(c.eingaenge).filter((n) => n >= 0);
+    }
+    const haupt = anlage.betriebsmittel[anlage.an[nummer] ].haupt[0];
+    const b = anlage.bauteile.find((x) => x.id === haupt);
+    return [b.netze.o, b.netze.u].filter((n) => n !== undefined);
+  }
+  const SCHIENE = -1;
+  function wegeZurSchiene(kanten) {
+    const an = new Map();
+    const merke = (x, kante) => {
+      if (!an.has(x)) an.set(x, []);
+      an.get(x).push(kante);
+    };
+    kanten.forEach((k) => {
+      merke(k.a, k);
+      merke(k.b, k);
+    });
+    const zeit = new Map([ [SCHIENE, 0] ]);
+    const tief = new Map([ [SCHIENE, 0] ]);
+    const block = new Map();
+    const stapel = [];
+    const pfad = [{ x: SCHIENE, her: null, i: 0 }];
+    while (pfad.length > 0) {
+      const f = pfad[pfad.length - 1];
+      const nachbarn = an.get(f.x) || [];
+      if (f.i < nachbarn.length) {
+        const k = nachbarn[f.i];
+        f.i += 1;
+        if (k === f.her) continue;
+        const y = k.a === f.x ? k.b : k.a;
+        if (!zeit.has(y)) {
+          stapel.push(k);
+          zeit.set(y, zeit.size);
+          tief.set(y, zeit.get(y));
+          pfad.push({ x: y, her: k, i: 0 });
+        } else if (zeit.get(y) < zeit.get(f.x)) {
+          stapel.push(k);
+          tief.set(f.x, Math.min(tief.get(f.x), zeit.get(y)));
+        }
+        continue;
+      }
+      pfad.pop();
+      if (pfad.length === 0) break;
+      const oben = pfad[pfad.length - 1].x;
+      tief.set(oben, Math.min(tief.get(oben), tief.get(f.x)));
+      if (tief.get(f.x) < zeit.get(oben)) continue;
+      const pole = stapel.splice(stapel.indexOf(f.her));
+      const b = { oben: oben, pole: pole };
+      pole.forEach((k) => [k.a, k.b].forEach((x) => { if (x !== oben) block.set(x, b); }));
+    }
+    return (x) => {
+      let liste = [];
+      for (let y = x; block.has(y); y = block.get(y).oben) liste = liste.concat(block.get(y).pole);
+      return liste;
+    };
+  }
+  function einflussVon(anlage, pole, bewegt) {
+    const beweglich = pole.filter((p) => bewegt.has(p.wer));
+    const fest = bildeKnoten(anlage.netze, pole.filter((p) => p.leitet && !bewegt.has(p.wer)), null, null);
+    const alles = bildeKnoten(anlage.netze, pole.filter((p) => p.leitet || bewegt.has(p.wer)), null, null);
+    const leiter = new Map();
+    for (let n = 0; n < anlage.netze.anzahl; n++) {
+      const p = fest.potentiale(n);
+      if (istKurzschluss(p)) return null;
+      if (p.length === 0) continue;
+      const text = p.join('+');
+      const wurzel = alles.wurzel(n);
+      if (leiter.has(wurzel) && leiter.get(wurzel) !== text) return null;
+      leiter.set(wurzel, text);
+    }
+    const knoten = (n) => (fest.potentiale(n).length > 0 ? SCHIENE : fest.wurzel(n));
+    const kanten = beweglich.map((p) => Object.assign({}, p, { a: knoten(p.a), b: knoten(p.b) })).filter((k) => k.a !== k.b);
+    const wege = wegeZurSchiene(kanten);
+    return (nummer) => gelesenVon(anlage, nummer).reduce((liste, n) => liste.concat(wege(knoten(n))), []);
+  }
+  function nehmenGrund(anlage, z, v, andere, stehtNoch) {
+    const noetig = andere.filter((u) => stehtNoch(andere.filter((x) => x !== u), v));
+    if (noetig.length > 0 && !stehtNoch(noetig, v)) return noetig;
+    const einfluss = einflussVon(anlage, poleDerAnlage(anlage, z), new Set(andere.map((u) => einheitsNummer(anlage, u))));
+    if (einfluss === null) return andere;
+    const wirkt = new Set(einfluss(einheitsNummer(anlage, v)).map((p) => p.wer));
+    return andere.filter((u) => wirkt.has(einheitsNummer(anlage, u)));
+  }
   function amWettlauf(anlage, z, w, einheiten) {
     if (einheiten.length < 2) return [];
-    const beteiligt = new Set();
-    einheiten.forEach((u) => {
+    const bekannt = new Map();
+    const offenNach = (wer) => {
+      const schluessel = wer.map((u) => einheitsNummer(anlage, u)).join();
+      if (!bekannt.has(schluessel)) bekannt.set(schluessel, rechneOffen(wer));
+      return bekannt.get(schluessel);
+    };
+    const rechneOffen = (wer) => {
       const danach = kopiere(anlage, z);
-      wendeAn(anlage, danach, nurEinheiten(anlage, w, [u]), []);
+      wendeAn(anlage, danach, nurEinheiten(anlage, w, wer), []);
       const a = auswertenRoh(anlage, stellungVon(anlage, danach));
-      const offen = einheitenVon(anlage, sollAenderungen(anlage, danach, a));
+      return einheitenVon(anlage, sollAenderungen(anlage, danach, a));
+    };
+    const beteiligt = new Set();
+    const verloren = new Set();
+    einheiten.forEach((u) => {
+      const offen = offenNach([u]);
       einheiten.forEach((v) => {
-        if (v === u || offen.some((x) => gleicheEinheit(x, v))) return;
+        if (v === u || enthaelt(offen, v)) return;
         beteiligt.add(u);
         beteiligt.add(v);
+        verloren.add(v);
       });
     });
+    if (einheiten.length > 2) {
+      einheiten.filter((v) => !verloren.has(v)).forEach((v) => {
+        const andere = einheiten.filter((u) => u !== v);
+        const stehtNoch = (wer, x) => enthaelt(offenNach(wer), x);
+        if (stehtNoch(andere, v)) return;
+        beteiligt.add(v);
+        nehmenGrund(anlage, z, v, andere, stehtNoch).forEach((u) => beteiligt.add(u));
+      });
+    }
     return einheiten.filter((u) => beteiligt.has(u));
   }
   function nachAussen(anlage, u) {
-    return { art: u.art, bm: u.art === 'umschalten' ? null : anlage.an[u.nr], name: u.name };
+    const innen = u.art === 'umschalten';
+    return { art: u.art, bm: innen ? null : anlage.an[u.nr], inneres: innen ? u.nr : null, name: u.name };
   }
   function moeglicheDurchlaeufe(anlage, z, w) {
     const einheiten = einheitenVon(anlage, w);
     const beteiligt = amWettlauf(anlage, z, w, einheiten);
-    if (beteiligt.length === 0) return [{ w: w, einheiten: einheiten, wettlauf: null, gleichstand: false }];
-    const namen = beteiligt.map((u) => u.name);
+    if (beteiligt.length === 0) return [{ w: w, einheiten: einheiten, zuerst: null, wettlauf: null, gleichstand: false }];
+    const wettlauf = (gleichzeitig, wer) => ({
+      gleichzeitig: gleichzeitig,
+      beteiligte: beteiligt.map((u) => nachAussen(anlage, u)),
+      einheiten: wer.map((u) => nachAussen(anlage, u)),
+    });
     const unbeteiligt = einheiten.filter((u) => beteiligt.indexOf(u) < 0);
     const zuerst = beteiligt.map((u) => ({
       w: nurEinheiten(anlage, w, unbeteiligt.concat([u])),
       einheiten: unbeteiligt.concat([u]),
-      wettlauf: { gleichzeitig: false, beteiligte: namen, einheiten: [nachAussen(anlage, u)] },
+      zuerst: u,
+      wettlauf: wettlauf(false, [u]),
       gleichstand: false,
     }));
-    const alle = { gleichzeitig: true, beteiligte: namen, einheiten: beteiligt.map((u) => nachAussen(anlage, u)) };
-    return zuerst.concat([{ w: w, einheiten: einheiten, wettlauf: alle, gleichstand: true }]);
+    return zuerst.concat([{ w: w, einheiten: einheiten, zuerst: null, wettlauf: wettlauf(true, beteiligt), gleichstand: true }]);
   }
   function abstaende(start, nachbarn) {
     const weit = new Map();
@@ -12687,8 +13362,7 @@
   }
   function kannBleiben(knoten, kanten) {
     return knoten[0].offen.every((u) => (
-      knoten.some((x) => !x.offen.some((o) => gleicheEinheit(o, u)))
-      || kanten.some((f) => f.einheiten.some((s) => gleicheEinheit(s, u)))
+      knoten.some((x) => !enthaelt(x.offen, u)) || kanten.some((f) => enthaelt(f.einheiten, u))
     ));
   }
   function sucheKreise(knoten) {
@@ -12698,100 +13372,358 @@
     nach.forEach((liste, nr) => liste.forEach((ziel) => von[ziel].push(nr)));
     const bleibt = knotenOhneEnde(nach, von);
     const erledigt = new Set();
-    let erster = null;
-    let namen = [];
+    const kreise = [];
     knoten.forEach((x, nr) => {
       if (!bleibt[nr] || erledigt.has(nr)) return;
       const hin = abstaende(nr, (i) => nach[i].filter((ziel) => bleibt[ziel]));
       if (!hin.has(nr)) return;
       const zurueck = abstaende(nr, (i) => von[i]);
-      const imKreis = (i) => hin.has(i) && zurueck.has(i);
-      const imInnern = Array.from(hin.keys()).filter(imKreis);
-      imInnern.forEach((i) => erledigt.add(i));
-      const innen = imInnern.reduce((summe, i) => summe.concat(kanten[i].filter((f) => imKreis(f.ziel))), []);
-      if (!kannBleiben(imInnern.map((i) => knoten[i]), innen)) return;
-      innen.forEach((f) => { namen = namen.concat(f.geaendert); });
-      if (erster === null) erster = { nr: nr, laenge: hin.get(nr) };
+      const dabei = new Set(Array.from(hin.keys()).filter((i) => zurueck.has(i)));
+      dabei.forEach((i) => erledigt.add(i));
+      const innen = [];
+      dabei.forEach((i) => kanten[i].forEach((f) => { if (dabei.has(f.ziel)) innen.push(f); }));
+      if (!kannBleiben(Array.from(dabei).map((i) => knoten[i]), innen)) return;
+      const namen = innen.reduce((summe, f) => summe.concat(f.geaendert), []);
+      kreise.push({ dabei: dabei, schwingend: eindeutigSortiert(namen) });
     });
-    return erster === null ? null : Object.assign(erster, { schwingend: eindeutigSortiert(namen) });
+    return kreise;
   }
-  function wegZu(knoten, nr) {
-    const weg = [];
-    for (let i = nr; knoten[i].vater !== null; i = knoten[i].vater) weg.push(knoten[i]);
-    return weg.reverse();
+  function kreisDurch(knoten, dabei, nr) {
+    const davor = new Map();
+    const warte = [nr];
+    for (let i = 0; i < warte.length && !davor.has(nr); i++) {
+      knoten[warte[i] ].folgen.forEach((f) => {
+        if (f.gleichstand || !dabei.has(f.ziel) || davor.has(f.ziel)) return;
+        davor.set(f.ziel, { nr: warte[i], folge: f });
+        warte.push(f.ziel);
+      });
+    }
+    const kreis = [];
+    let x = nr;
+    do {
+      kreis.push(davor.get(x));
+      x = davor.get(x).nr;
+    } while (x !== nr);
+    return kreis.reverse();
   }
-  function durchlauf(anlage, z) {
+  function dieErreichen(knoten, ziele) {
+    const von = knoten.map(() => []);
+    knoten.forEach((x, nr) => x.folgen.forEach((f) => von[f.ziel].push(nr)));
+    const dabei = new Set(ziele);
+    const warte = Array.from(ziele);
+    while (warte.length > 0) {
+      von[warte.pop()].forEach((nr) => {
+        if (dabei.has(nr)) return;
+        dabei.add(nr);
+        warte.push(nr);
+      });
+    }
+    return dabei;
+  }
+  function entscheidend(anlage, knoten, weg, bleibt, immer) {
+    const liste = [];
+    weg.forEach((s) => {
+      if (s.folge.gleichstand) {
+        liste.push({ immer: immer, gleichzeitig: true, einheiten: s.folge.wettlauf.einheiten, vor: null });
+      }
+      if (!s.folge.zuerst) return;
+      knoten[s.nr].folgen.forEach((f) => {
+        if (!f.zuerst || f === s.folge || bleibt.has(f.ziel)) return;
+        liste.push({
+          immer: immer, gleichzeitig: false, einheiten: [nachAussen(anlage, s.folge.zuerst)], vor: nachAussen(anlage, f.zuerst),
+        });
+      });
+    });
+    return liste;
+  }
+  const MAX_ORDNUNG = 2;
+  function knappeOrdnung(liste) {
+    const text = (x) => JSON.stringify([x.immer, x.gleichzeitig, x.einheiten, x.vor]);
+    const texte = liste.map(text);
+    const jedesMal = (x) => !x.immer && texte.indexOf(text(Object.assign({}, x, { immer: true }))) >= 0;
+    const einmal = liste.filter((x, i) => texte.indexOf(texte[i]) === i && !jedesMal(x));
+    const gegenteil = (x) => x.vor !== null && texte.indexOf(text(Object.assign({}, x, { einheiten: [x.vor], vor: x.einheiten[0] }))) >= 0;
+    return einmal.length > MAX_ORDNUNG || einmal.some(gegenteil) ? [] : einmal;
+  }
+  const MAX_ZUSTAENDE = 1000;
+  function ausfuehren(anlage, z, d) {
+    const danach = kopiere(anlage, z);
+    const geaendert = [];
+    if (d.w.anziehen.length + d.w.ausAn.length > 0 && d.w.abfallen.length + d.w.ausAb.length > 0) {
+      ueberlappungsprobe(anlage, danach, d.w, geaendert);
+    }
+    wendeAn(anlage, danach, d.w, geaendert);
+    return {
+      zustand: danach, geaendert: geaendert, einheiten: d.einheiten, zuerst: d.zuerst, wettlauf: d.wettlauf, gleichstand: d.gleichstand,
+    };
+  }
+  function durchlauf(anlage, z, faelle) {
     const a = auswertenRoh(anlage, stellungVon(anlage, z));
     if (a.loestAus.length > 0) {
       const danach = kopiere(anlage, z);
       const geaendert = [];
       loeseAus(anlage, danach, a.loestAus, geaendert);
-      return [{ zustand: danach, geaendert: geaendert, einheiten: [], wettlauf: null, gleichstand: false }];
+      return [{ zustand: danach, geaendert: geaendert, einheiten: [], zuerst: null, wettlauf: null, gleichstand: false }];
     }
     const w = sollAenderungen(anlage, z, a);
     if (w.ruhig) return [];
-    return moeglicheDurchlaeufe(anlage, z, w).map((d) => {
-      const danach = kopiere(anlage, z);
-      const geaendert = [];
-      if (d.w.anziehen.length + d.w.ausAn.length > 0 && d.w.abfallen.length + d.w.ausAb.length > 0) {
-        ueberlappungsprobe(anlage, danach, d.w, geaendert);
-      }
-      wendeAn(anlage, danach, d.w, geaendert);
-      return { zustand: danach, geaendert: geaendert, einheiten: d.einheiten, wettlauf: d.wettlauf, gleichstand: d.gleichstand };
-    });
+    return faelle(z, w).map((d) => ausfuehren(anlage, z, d));
   }
-  function einschwingen(anlage, anfang) {
+  function folgeZu(f, ziel) {
+    return {
+      ziel: ziel, geaendert: f.geaendert, einheiten: f.einheiten, zuerst: f.zuerst, wettlauf: f.wettlauf, gleichstand: f.gleichstand,
+    };
+  }
+  function einschwingGraph(anlage, anfang) {
     const knoten = [];
     const nummern = new Map();
-    let wiederholt = false;
-    const nummerFuer = (zustand, vater, wettlauf, geaendert) => {
+    const nummerFuer = (zustand, tiefe) => {
       if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
       const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
-      if (nummern.has(schluessel)) {
-        wiederholt = true;
-        return nummern.get(schluessel);
-      }
+      if (nummern.has(schluessel)) return nummern.get(schluessel);
       nummern.set(schluessel, knoten.length);
-      const tiefe = vater === null ? 0 : knoten[vater].tiefe + 1;
-      knoten.push({ zustand: zustand, vater: vater, tiefe: tiefe, wettlauf: wettlauf, geaendert: geaendert, offen: [], folgen: [] });
+      knoten.push({ zustand: zustand, tiefe: tiefe, offen: [], folgen: [] });
       return knoten.length - 1;
     };
-    const wettlaufBis = (nr) => wegZu(knoten, nr).filter((x) => x.wettlauf !== null)
-      .map((x) => Object.assign({ ks: knoten[x.vater].zustand.ks }, x.wettlauf));
-    const ergebnis = (nr) => ({ zustand: knoten[nr].zustand, durchlaeufe: knoten[nr].tiefe, wettlauf: wettlaufBis(nr) });
-    const ausgaenge = [];
-    anfang.ks = 0;
-    nummerFuer(anfang, null, null, []);
+    const faelle = (z, w) => moeglicheDurchlaeufe(anlage, z, w);
+    nummerFuer(anfang, 0);
     for (let nr = 0; nr < knoten.length; nr++) {
-      if (knoten[nr].tiefe >= MAX_DURCHLAEUFE) {
-        const letzte = wegZu(knoten, nr).slice(-2).reduce((summe, x) => summe.concat(x.geaendert), []);
-        return { ausgaenge: ausgaenge, schwingen: Object.assign(ergebnis(nr), { schwingend: eindeutigSortiert(letzte) }) };
-      }
-      const folgen = durchlauf(anlage, knoten[nr].zustand);
-      if (folgen.length === 0) ausgaenge.push(ergebnis(nr));
-      else knoten[nr].offen = folgen[folgen.length - 1].einheiten;
-      knoten[nr].folgen = folgen.map((f) => ({
-        ziel: nummerFuer(f.zustand, nr, f.wettlauf, f.geaendert), geaendert: f.geaendert, einheiten: f.einheiten,
-        gleichstand: f.gleichstand,
-      }));
+      const x = knoten[nr];
+      if (x.tiefe >= MAX_DURCHLAEUFE) return { knoten: knoten, zuGross: false, ohneEnde: nr };
+      const folgen = durchlauf(anlage, x.zustand, faelle);
+      if (folgen.length > 0) x.offen = folgen[folgen.length - 1].einheiten;
+      x.folgen = folgen.map((f) => folgeZu(f, nummerFuer(f.zustand, x.tiefe + 1)));
+      if (knoten.length - 1 - knoten[knoten.length - 1].tiefe > MAX_ZUSTAENDE) return { knoten: knoten, zuGross: true, ohneEnde: null };
     }
-    const kreis = wiederholt ? sucheKreise(knoten) : null;
-    if (kreis === null) return { ausgaenge: ausgaenge, schwingen: null };
-    const r = ergebnis(kreis.nr);
-    r.durchlaeufe += kreis.laenge;
-    return { ausgaenge: ausgaenge, schwingen: Object.assign(r, { schwingend: kreis.schwingend }) };
+    return { knoten: knoten, zuGross: false, ohneEnde: null };
   }
-  function einErgebnis(r) {
+  function besteWege(knoten) {
+    const wege = knoten.map(() => null);
+    wege[0] = { gleichstaende: 0, laenge: 0, nr: null, folge: null };
+    const warte = [0];
+    for (let i = 0; i < warte.length; i++) {
+      const nr = warte[i];
+      const bis = wege[nr];
+      knoten[nr].folgen.forEach((f) => {
+        const neu = { gleichstaende: bis.gleichstaende + (f.gleichstand ? 1 : 0), laenge: bis.laenge + 1, nr: nr, folge: f };
+        if (wege[f.ziel] !== null && nachWeg(neu, wege[f.ziel]) >= 0) return;
+        wege[f.ziel] = neu;
+        warte.push(f.ziel);
+      });
+    }
+    return wege;
+  }
+  function nachWeg(a, b) {
+    return a.gleichstaende - b.gleichstaende || a.laenge - b.laenge;
+  }
+  function schritteBis(wege, nr) {
+    const schritte = [];
+    for (let w = wege[nr]; w.folge !== null; w = wege[w.nr]) schritte.push({ nr: w.nr, folge: w.folge });
+    return schritte.reverse();
+  }
+  function bester(wege, nummern) {
+    return nummern.reduce((x, nr) => ((nachWeg(wege[nr], wege[x]) || nr - x) < 0 ? nr : x));
+  }
+  function wegAussen(knoten, schritte) {
+    return [{ zustand: knoten[0].zustand, wettlauf: null }]
+      .concat(schritte.map((s) => ({ zustand: knoten[s.folge.ziel].zustand, wettlauf: s.folge.wettlauf })));
+  }
+  function einflussImSchritt(anlage, z, anfangs) {
+    const pole = poleDerAnlage(anlage, z);
+    const alle = anlage.an.map((bm, k) => k).concat(anlage.inneres.map((c, i) => anlage.an.length + i));
+    const bewegt = new Set(anfangs.map((u) => einheitsNummer(anlage, u)));
+    for (;;) {
+      const einfluss = einflussVon(anlage, pole, bewegt);
+      if (einfluss === null) return null;
+      const neu = alle.filter((v) => !bewegt.has(v) && einfluss(v).length > 0);
+      if (neu.length === 0) return { bewegt: Array.from(bewegt), einfluss: einfluss };
+      neu.forEach((v) => bewegt.add(v));
+    }
+  }
+  function gruppenFuerKreise(anlage, z, anfangs) {
+    const schritt = einflussImSchritt(anlage, z, anfangs);
+    if (schritt === null) {
+      const wirkend = new Set(poleDerAnlage(anlage, z).map((p) => p.wer).filter((wer) => wer >= 0));
+      return [wirkend];
+    }
+    const poleZu = new Map(schritt.bewegt.map((v) => [v, schritt.einfluss(v)]));
+    const wirkenAuf = (v) => poleZu.get(v).map((p) => p.wer);
+    const huellen = schritt.bewegt.map((v) => ({ v: v, huelle: abstaende(v, wirkenAuf) }))
+      .filter((h) => h.huelle.has(h.v))
+      .filter((h) => (
+        wirkenAuf(h.v).some((u) => u !== h.v && abstaende(u, wirkenAuf).has(h.v))
+        || h.v >= anlage.an.length || poleZu.get(h.v).some((p) => p.wer === h.v && p.oeffner)
+      ))
+      .map((h) => new Set(h.huelle.keys()));
+    const teil = (a, b) => Array.from(a).every((v) => b.has(v));
+    return huellen.filter((g, i) => !huellen.some((h, j) => j !== i && teil(g, h) && (g.size < h.size || j < i)));
+  }
+  function graphJeFuerSich(anlage, knoten, gruppe, platz) {
+    const dabei = (u) => gruppe.has(einheitsNummer(anlage, u));
+    const schluesselDer = (z) => anlage.an.map((bm, k) => (gruppe.has(k) ? z.an[k] : '-')).join('') + '|' + z.ausg.join('') + '|'
+      + JSON.stringify(anlage.inneres.map((c, i) => (gruppe.has(anlage.an.length + i)
+        ? [z.inneres[c.id].aus, verhaltenVon(c).schluessel(kopiereJson(z.inneres[c.id].zustand))] : null)));
+    const faelle = (z, w) => einheitenVon(anlage, w).filter(dabei)
+      .map((u) => ({ w: nurEinheiten(anlage, w, [u]), einheiten: [u], zuerst: u, wettlauf: null, gleichstand: false }));
+    const nummern = new Map();
+    const liste = [];
+    const nummerFuer = (zustand, her) => {
+      const schluessel = schluesselDer(zustand);
+      if (nummern.has(schluessel)) return nummern.get(schluessel);
+      nummern.set(schluessel, liste.length);
+      liste.push({ zustand: zustand, her: her, offen: [], folgen: [] });
+      return liste.length - 1;
+    };
+    knoten.forEach((x, nr) => { if (x.folgen.length > 0) nummerFuer(x.zustand, { samen: nr }); });
+    const samen = liste.length;
+    for (let nr = 0; nr < liste.length; nr++) {
+      const x = liste[nr];
+      const folgen = durchlauf(anlage, x.zustand, faelle);
+      x.offen = folgen.reduce((summe, f) => summe.concat(f.einheiten), []);
+      x.folgen = folgen.map((f) => {
+        const folge = folgeZu(f, -1);
+        folge.ziel = nummerFuer(f.zustand, { nr: nr, folge: folge });
+        return folge;
+      });
+      if (liste.length - samen > platz) return { knoten: liste, zuGross: true, neu: liste.length - samen };
+    }
+    return { knoten: liste, zuGross: false, neu: liste.length - samen };
+  }
+  function ordnungVon(anlage, knoten, kreis, nr, hin) {
+    const runde = kreisDurch(knoten, kreis.dabei, nr);
+    const fair = kannBleiben(runde.map((s) => knoten[s.nr]), runde.map((s) => s.folge));
+    return fair ? knappeOrdnung(hin.concat(entscheidend(anlage, knoten, runde, kreis.dabei, true))) : [];
+  }
+  function schwingenImGraphen(anlage, knoten, wege, endstaende) {
+    const kreise = sucheKreise(knoten);
+    if (kreise.length === 0) return null;
+    const nr = bester(wege, kreise.reduce((summe, k) => summe.concat(Array.from(k.dabei)), []));
+    const kreis = kreise.find((k) => k.dabei.has(nr));
+    const schritte = schritteBis(wege, nr);
+    const immer = endstaende.length === 0;
+    const vonHier = abstaende(nr, (i) => knoten[i].folgen.map((f) => f.ziel));
+    const hin = entscheidend(anlage, knoten, schritte, dieErreichen(knoten, kreis.dabei), false);
+    return {
+      zustand: knoten[nr].zustand,
+      durchlaeufe: schritte.length + kreisDurch(knoten, kreis.dabei, nr).length,
+      weg: wegAussen(knoten, schritte),
+      immer: immer,
+      abHier: immer || !endstaende.some((e) => vonHier.has(e)),
+      ordnung: immer ? [] : ordnungVon(anlage, knoten, kreis, nr, hin),
+      kreise: kreise.map((k) => k.schwingend).filter((n, i, alle) => alle.findIndex((m) => m.join('|') === n.join('|')) === i),
+    };
+  }
+  function schwingenJeFuerSich(anlage, knoten, wege, g) {
+    const kreise = sucheKreise(g.knoten);
+    if (kreise.length === 0) return null;
+    const nr = kreise.reduce((x, k) => Math.min(x, Math.min.apply(null, Array.from(k.dabei))), Infinity);
+    const kreis = kreise.find((k) => k.dabei.has(nr));
+    const allein = [];
+    let her = g.knoten[nr].her;
+    for (; her.samen === undefined; her = g.knoten[her.nr].her) allein.unshift(her);
+    const schritte = schritteBis(wege, her.samen);
+    const erster = g.knoten.reduce((summe, x, i) => (x.her.samen === undefined ? summe : summe.concat([ [x.her.samen, i] ])), []);
+    const imKreis = dieErreichen(g.knoten, kreis.dabei);
+    const samenBleibt = dieErreichen(knoten, erster.filter((p) => imKreis.has(p[1])).map((p) => p[0]));
+    const hin = entscheidend(anlage, knoten, schritte, samenBleibt, false)
+      .concat(entscheidend(anlage, g.knoten, allein, imKreis, false));
+    return {
+      zustand: g.knoten[nr].zustand,
+      durchlaeufe: schritte.length + allein.length + kreisDurch(g.knoten, kreis.dabei, nr).length,
+      weg: wegAussen(knoten, schritte).concat(allein.map((s) => ({ zustand: g.knoten[s.folge.ziel].zustand, wettlauf: null }))),
+      immer: false,
+      abHier: false,
+      ordnung: ordnungVon(anlage, g.knoten, kreis, nr, hin),
+      kreise: kreise.map((k) => k.schwingend),
+    };
+  }
+  function schwingenOhneEnde(knoten, wege, nr) {
+    const schritte = schritteBis(wege, nr);
+    const letzte = schritte.slice(-2).reduce((summe, s) => summe.concat(s.folge.geaendert), []);
+    const einziger = knoten.length === schritte.length + 1;
+    return {
+      zustand: knoten[nr].zustand,
+      durchlaeufe: schritte.length,
+      weg: wegAussen(knoten, schritte),
+      immer: einziger,
+      abHier: einziger,
+      ordnung: [],
+      kreise: [eindeutigSortiert(letzte)],
+    };
+  }
+  function graphenJeFuerSich(anlage, knoten, zaehlt) {
+    if (!knoten.some((x) => x.offen.length > 1)) return [];
+    let platz = MAX_ZUSTAENDE - (knoten.length - 1 - knoten[knoten.length - 1].tiefe);
+    const graphen = [];
+    for (const gruppe of gruppenFuerKreise(anlage, knoten[0].zustand, knoten[0].offen).filter(zaehlt)) {
+      const g = graphJeFuerSich(anlage, knoten, gruppe, platz);
+      if (g.zuGross) return null;
+      platz -= g.neu;
+      graphen.push(g);
+    }
+    return graphen;
+  }
+  function sucheJeFuerSich(anlage, knoten, wege) {
+    const graphen = graphenJeFuerSich(anlage, knoten, (gruppe) => gruppe.size > 1);
+    if (graphen === null) return { schwingen: null, zuGross: true };
+    const funde = graphen.map((g) => schwingenJeFuerSich(anlage, knoten, wege, g)).filter((s) => s !== null);
+    if (funde.length === 0) return { schwingen: null, zuGross: false };
+    const kreise = funde.reduce((summe, s) => summe.concat(s.kreise), []);
+    return { schwingen: Object.assign({}, funde[0], { kreise: kreise }), zuGross: false };
+  }
+  function schwingtImmer(anlage, knoten) {
+    const rastlos = (g) => g.knoten.every((x) => x.folgen.length > 0);
+    const graphen = graphenJeFuerSich(anlage, knoten, () => true);
+    if (graphen === null) return false;
+    if (graphen.length === 0 || graphen.some(rastlos)) return true;
+    const alle = new Set();
+    gruppenFuerKreise(anlage, knoten[0].zustand, knoten[0].offen).forEach((gruppe) => gruppe.forEach((x) => alle.add(x)));
+    const g = graphJeFuerSich(anlage, knoten, alle, MAX_ZUSTAENDE);
+    return !g.zuGross && rastlos(g);
+  }
+  function einschwingen(anlage, anfang) {
+    anfang.ks = 0;
+    const g = einschwingGraph(anlage, anfang);
+    const zuGross = { endstaende: [], schwingen: null, zuGross: true };
+    if (g.zuGross) return zuGross;
+    const wege = besteWege(g.knoten);
+    const ruhend = g.knoten.map((x, nr) => nr).filter((nr) => (
+      g.knoten[nr].folgen.length === 0 && (g.ohneEnde === null || nr < g.ohneEnde)
+    )).sort((a, b) => nachWeg(wege[a], wege[b]) || a - b);
+    const endstaende = ruhend.map((nr) => {
+      const schritte = schritteBis(wege, nr);
+      return { zustand: g.knoten[nr].zustand, durchlaeufe: schritte.length, weg: wegAussen(g.knoten, schritte) };
+    });
+    const ergebnis = (schwingen) => ({ endstaende: endstaende, schwingen: schwingen, zuGross: false });
+    if (g.ohneEnde !== null) return ergebnis(schwingenOhneEnde(g.knoten, wege, g.ohneEnde));
+    const schwingen = schwingenImGraphen(anlage, g.knoten, wege, ruhend);
+    if (schwingen !== null) {
+      const sicher = !schwingen.immer || schwingtImmer(anlage, g.knoten);
+      return ergebnis(sicher ? schwingen : Object.assign(schwingen, { immer: false, abHier: false }));
+    }
+    const allein = sucheJeFuerSich(anlage, g.knoten, wege);
+    return allein.zuGross ? zuGross : ergebnis(allein.schwingen);
+  }
+  function einmalJeGeraet(einheiten) {
+    const gleich = (a, b) => a.bm === b.bm && a.inneres === b.inneres;
+    return einheiten.filter((u, i) => einheiten.findIndex((x) => gleich(x, u)) === i).sort((a, b) => vergleiche(a.name, b.name));
+  }
+  function einErgebnis(r, anfang) {
     if (r.fehler !== undefined) return r;
+    const fest = { stabil: false, schwingend: [], immer: false, ordnung: [], durchlaeufe: 0, wettlauf: [], zuGross: r.zuGross };
+    if (r.zuGross) return Object.assign(fest, { zustand: anfang });
     if (r.schwingen !== null) {
       const s = r.schwingen;
-      return { zustand: s.zustand, stabil: false, schwingend: s.schwingend, durchlaeufe: s.durchlaeufe, wettlauf: [] };
+      return Object.assign(fest, {
+        zustand: s.zustand, schwingend: eindeutigSortiert(s.kreise.reduce((summe, k) => summe.concat(k), [])), immer: s.immer,
+        ordnung: s.ordnung, durchlaeufe: s.durchlaeufe,
+      });
     }
-    const a = r.ausgaenge[0];
-    const namen = r.ausgaenge.length < 2 ? [] : a.wettlauf.reduce((summe, x) => summe.concat(x.beteiligte), []);
-    return { zustand: a.zustand, stabil: true, schwingend: [], durchlaeufe: a.durchlaeufe, wettlauf: eindeutigSortiert(namen) };
+    const a = r.endstaende[0];
+    const beteiligte = r.endstaende.length < 2 ? [] : a.weg.reduce((summe, x) => summe.concat(x.wettlauf === null ? [] : x.wettlauf.beteiligte), []);
+    return Object.assign(fest, { zustand: a.zustand, stabil: true, durchlaeufe: a.durchlaeufe, wettlauf: einmalJeGeraet(beteiligte) });
   }
-  function einschaltenAlle(anlage, start) {
+  function startZustand(anlage, start) {
     const f = anlageFehler(anlage);
     if (f !== null) return { fehler: f };
     let bet = anlage.bet.map(() => 0);
@@ -12808,17 +13740,27 @@
     anlage.inneres.forEach((c) => {
       inneres[c.id] = { zustand: kopiereJson(c.start), aus: nullen(c.ausgaenge.length) };
     });
-    const z = {
-      bet: bet,
-      ausg: anlage.ausg.map(() => 0),
-      an: anlage.an.map(() => 0),
-      ks: 0,
-      inneres: inneres,
+    return {
+      zustand: { bet: bet, ausg: anlage.ausg.map(() => 0), an: anlage.an.map(() => 0), ks: 0, inneres: inneres },
     };
-    return einschwingen(anlage, z);
+  }
+  function einschaltenAlle(anlage, start) {
+    const s = startZustand(anlage, start);
+    return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+  }
+  const NEBENSATZVERBEN = { anziehen: 'anzieht', abfallen: 'abfällt', umschalten: 'umschaltet' };
+  function bedingungText(x) {
+    const nebensatz = (u, wort) => u.name + wort + ' ' + NEBENSATZVERBEN[u.art];
+    if (x.gleichzeitig) {
+      const namen = x.einheiten.map((u) => u.name);
+      return namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1] + ' im selben Augenblick schalten';
+    }
+    if (x.vor === null) return nebensatz(x.einheiten[0], ' zuerst');
+    return nebensatz(x.einheiten[0], x.immer ? ' jedes Mal' : '') + ', bevor ' + nebensatz(x.vor, '');
   }
   function einschalten(anlage, start) {
-    return einErgebnis(einschaltenAlle(anlage, start));
+    const s = startZustand(anlage, start);
+    return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
   }
   function eingeschwungen(anlage, z) {
     const a = auswertenRoh(anlage, stellungVon(anlage, z));
@@ -12836,7 +13778,7 @@
       const bm = anlage.betriebsmittel[bmIndex];
       const verzoegerung = relaisRegel(bm.art, a.erregt[k] === 1, zustand.an[k] ? 1 : 0).ausstehend;
       if (verzoegerung !== null) {
-        liste.push({ art: 'zeit', k: k, kennzeichen: nameVon(bm), verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
+        liste.push({ art: 'zeit', k: k, kennzeichen: bm.name, verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
       }
     });
     return liste;
@@ -12871,6 +13813,14 @@
     return null;
   }
   function schrittAlle(anlage, zustand, ereignis) {
+    const s = nachEreignis(anlage, zustand, ereignis);
+    return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+  }
+  function schritt(anlage, zustand, ereignis) {
+    const s = nachEreignis(anlage, zustand, ereignis);
+    return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
+  }
+  function nachEreignis(anlage, zustand, ereignis) {
     const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
     if (f !== null) return { fehler: f };
     if (!eingeschwungen(anlage, zustand)) {
@@ -12882,11 +13832,7 @@
     if (ereignis.art === 'eingang') abgelehnt = wendeEingangAn(z, ereignis);
     else if (ereignis.art === 'zeit') abgelehnt = wendeZeitAn(anlage, zustand, z, ereignis);
     else abgelehnt = { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
-    if (abgelehnt !== null) return abgelehnt;
-    return einschwingen(anlage, z);
-  }
-  function schritt(anlage, zustand, ereignis) {
-    return einErgebnis(schrittAlle(anlage, zustand, ereignis));
+    return abgelehnt !== null ? abgelehnt : { zustand: z };
   }
   function kontakteDerAnzeige(anlage, st) {
     const kontakte = ohnePrototyp();
@@ -12902,7 +13848,7 @@
   }
   function betriebsmittelDerAnzeige(anlage, st, a) {
     return anlage.betriebsmittel.map((bm, i) => ({
-      name: nameVon(bm),
+      name: bm.name,
       art: bm.art,
       anwesend: !bm.abwesend,
       betaetigt: bm.liste === 'bet' && betaetigtIn(anlage, st, i) === 1,
@@ -12957,8 +13903,8 @@
     return schluesselVon(anlage, zustand);
   }
   return {
-    PHASEN, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt,
+    PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
+    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };
@@ -16304,10 +17250,13 @@
       this._zustand = null;
       this._schwingend = false;
       this._schwingendNamen = [];
+      this._schwingtImmer = false;
+      this._schwingBedingungen = [];
+      this._zuGross = false;
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
-      this._wettlauf = { namen: [], stand: '' };
+      this._wettlauf = { einheiten: [], stand: '' };
       this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
       this._takt = o.takt === undefined ? standardTakt() : o.takt;
       this._taktKennung = null;
@@ -16316,44 +17265,45 @@
     _nimm(ergebnis, zeitpunkt) {
       if (ergebnis.fehler) throw new Error('SimSteuerung: ' + ergebnis.fehler);
       this._zustand = ergebnis.zustand;
-      this._schwingend = ergebnis.stabil === false;
-      this._schwingendNamen = Array.isArray(ergebnis.schwingend) ? ergebnis.schwingend.slice() : [];
+      this._zuGross = ergebnis.zuGross;
+      this._schwingend = !ergebnis.stabil && !ergebnis.zuGross;
+      this._schwingendNamen = ergebnis.schwingend.slice();
+      this._schwingtImmer = ergebnis.immer;
+      this._schwingBedingungen = ergebnis.ordnung.map(this._sim.bedingungText);
       this._merkeKurzschluss();
       this._merkeWettlauf(ergebnis.wettlauf);
       this._gleicheFristenAb(zeitpunkt);
     }
-    _merkeWettlauf(namen) {
-      const standVon = (liste) => liste.map((name) => {
-        const k = this._anlage.an.findIndex((i) => (this._anlage.betriebsmittel[i].kennzeichen || this._anlage.betriebsmittel[i].anonymId) === name);
-        if (k >= 0) return this._zustand.an[k];
-        const innen = this._anlage.inneres.find((c) => c.bezeichnung === name);
-        return innen ? this._zustand.inneres[innen.id].aus.join('') : '';
-      }).join('|');
-      if (namen.length) this._wettlauf = { namen: namen.slice(), stand: standVon(namen) };
-      else if (standVon(this._wettlauf.namen) !== this._wettlauf.stand) this._wettlauf = { namen: [], stand: '' };
+    _merkeWettlauf(einheiten) {
+      const standVon = (liste) => liste.map((u) => (u.bm !== null
+        ? this._zustand.an[this._anlage.betriebsmittel[u.bm].platz]
+        : this._zustand.inneres[this._anlage.inneres[u.inneres].id].aus.join(''))).join('|');
+      if (einheiten.length) this._wettlauf = { einheiten: einheiten, stand: standVon(einheiten) };
+      else if (standVon(this._wettlauf.einheiten) !== this._wettlauf.stand) this._wettlauf = { einheiten: [], stand: '' };
+    }
+    _steht() {
+      return this._schwingend || this._zuGross;
     }
     _merkeKurzschluss() {
       const a = this._sim.anzeige(this._anlage, this._zustand);
       if (a.fehler) throw new Error('SimSteuerung: ' + a.fehler);
-      const noch = this._kurzschlussAusloeser.filter((name) => a.ausgeloest.indexOf(name) >= 0);
-      const neu = a.ks ? a.ausgeloest.filter((name) => this._ausgeloest.indexOf(name) < 0 && noch.indexOf(name) < 0) : [];
+      const ausgeloest = this._anlage.ausg.filter((index) => a.betriebsmittel[index].ausgeloest);
+      const noch = this._kurzschlussAusloeser.filter((index) => ausgeloest.indexOf(index) >= 0);
+      const neu = a.ks ? ausgeloest.filter((index) => this._ausgeloest.indexOf(index) < 0 && noch.indexOf(index) < 0) : [];
       this._kurzschlussAusloeser = noch.concat(neu);
-      this._ausgeloest = a.ausgeloest;
-      if (neu.length) this._kurzschlussNetze = this._netzeVorDemAusloesen(a, neu);
+      this._ausgeloest = ausgeloest;
+      if (neu.length) this._kurzschlussNetze = this._netzeVorDemAusloesen(neu);
       else if (!this._kurzschlussAusloeser.length) this._kurzschlussNetze = [];
     }
-    _netzeVorDemAusloesen(a, namen) {
+    _netzeVorDemAusloesen(indizes) {
       const z = JSON.parse(JSON.stringify(this._zustand));
-      a.betriebsmittel.forEach((bm, i) => {
-        const eintrag = this._anlage.betriebsmittel[i];
-        if (eintrag.liste === 'ausg' && namen.indexOf(bm.name) >= 0) z.ausg[eintrag.platz] = 0;
-      });
+      indizes.forEach((index) => { z.ausg[this._anlage.betriebsmittel[index].platz] = 0; });
       const vorher = this._sim.anzeige(this._anlage, z);
       return vorher.fehler ? [] : vorher.netze;
     }
     _gleicheFristenAb(zeitpunkt) {
       const neu = new Map();
-      const offen = this._schwingend ? [] : this._sim.ereignisse(this._anlage, this._zustand);
+      const offen = this._steht() ? [] : this._sim.ereignisse(this._anlage, this._zustand);
       if (offen.fehler) throw new Error('SimSteuerung: ' + offen.fehler);
       offen.forEach((e) => {
         const alt = this._fristen.get(e.k);
@@ -16373,6 +17323,7 @@
     _fuehreAus(ereignis) {
       if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
       if (this._schwingend) return { fehler: 'Die Schaltung schwingt. Mit „Zurücksetzen“ beginnt die Simulation neu.' };
+      if (this._zuGross) return { fehler: 'Die Simulation steht still. Mit „Zurücksetzen“ beginnt sie neu.' };
       const r = this._sim.schritt(this._anlage, this._zustand, ereignis);
       if (r.fehler) return { fehler: r.fehler };
       this._nimm(r, this._jetzt());
@@ -16388,8 +17339,17 @@
     schwingendeNamen() {
       return this._schwingendNamen.slice();
     }
+    schwingtImmer() {
+      return this._schwingtImmer;
+    }
+    schwingBedingungen() {
+      return this._schwingBedingungen.slice();
+    }
+    zuGross() {
+      return this._zuGross;
+    }
     wettlauf() {
-      return this._wettlauf.namen.slice();
+      return this._wettlauf.einheiten.map((u) => u.name);
     }
     restzeiten() {
       const rest = {};
@@ -16407,7 +17367,8 @@
       a.restzeiten = z.rest;
       a.ereignisse = a.ereignisse.filter((e) => z.rest[e.k] !== undefined);
       a.ohneZeit = z.ohneZeit;
-      a.kurzschlussAusloeser = this._kurzschlussAusloeser.slice();
+      const namen = this._kurzschlussAusloeser.map((index) => this._anlage.betriebsmittel[index].name);
+      a.kurzschlussAusloeser = namen.filter((name, i) => namen.indexOf(name) === i);
       a.kurzschlussNetze = this._kurzschlussNetze.map((potentiale) => potentiale.slice());
       return a;
     }
@@ -16420,7 +17381,7 @@
       return (feld[i] ? 1 : 0) === (wert ? 1 : 0) ? null : this.kippe(liste, i);
     }
     tick() {
-      if (this._gestoppt || this._schwingend) return;
+      if (this._gestoppt || this._steht()) return;
       const jetzt = this._jetzt();
       let geschaltet = false;
       for (let n = 0; n < ABLAEUFE_JE_TAKT; n++) {
@@ -16434,7 +17395,7 @@
         if (r.fehler) throw new Error('SimSteuerung: ' + r.fehler);
         this._nimm(r, faellig.frist);
         geschaltet = true;
-        if (this._schwingend) break;
+        if (this._steht()) break;
       }
       if (geschaltet) this._melde('schritt');
       else if (this._fristen.size) this._melde('takt');
@@ -16447,7 +17408,7 @@
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
-      this._wettlauf = { namen: [], stand: '' };
+      this._wettlauf = { einheiten: [], stand: '' };
       this._nimm(r, this._jetzt());
       this._melde('schritt');
       return null;
@@ -16560,25 +17521,34 @@
     if (knoten.some((n) => istKurzschlussKnoten(a.netze[n] || [])) || knoten.some((n) => kurz.has(n))) z.kurzschluss = true;
     return z;
   }
-  function bandInhalt(a, ctx) {
-    let frueher = ctx.frueher;
+  function schwingText(steuerung) {
+    const namen = steuerung.schwingendeNamen();
+    const bedingungen = steuerung.schwingBedingungen();
+    const schalten = namenListe(namen) + (namen.length === 1 ? ' schaltet' : ' schalten') + ' ständig um';
+    if (steuerung.schwingtImmer()) return 'Die Schaltung schwingt: ' + schalten + '. Die Simulation steht still.';
+    const wenn = bedingungen.length ? 'wenn ' + bedingungen.join(', und ') : 'je nachdem, was zuerst schaltet';
+    return 'Die Schaltung kann schwingen: ' + schalten + ', ' + wenn + '. Die Simulation steht still.';
+  }
+  function bandInhalt(a, steuerung, bisher, hinweise) {
+    let frueher = bisher;
     if (a.ks || a.kurzschlussBleibt) frueher = kurzschlussKnoten(a)[0] || '';
     else if (!(a.kurzschlussAusloeser || []).length) frueher = null;
     let kurz = kurzschlussText(a, frueher);
-    if (ctx.schwingt) {
-      const namen = ctx.schwingendeNamen;
-      kurz = 'Die Schaltung schwingt' + (namen.length ? ': ' + namenListe(namen) + ' schalten ständig um' : '') + ' und steht still. „Zurücksetzen“ beginnt von vorn.';
+    if (steuerung.schwingt()) kurz = schwingText(steuerung) + ' „Zurücksetzen“ beginnt von vorn.';
+    if (steuerung.zuGross()) {
+      kurz = 'Hier schalten so viele Schütze und Relais zugleich, dass die Simulation den Schritt nicht durchrechnen kann. Sie steht ' +
+        'still. „Zurücksetzen“ beginnt von vorn.';
     }
     const infos = [];
-    const wettlauf = ctx.wettlauf || [];
-    if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt einen der möglichen Ausgänge.');
+    const wettlauf = steuerung.schwingt() || steuerung.zuGross() ? [] : steuerung.wettlauf();
+    if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt eine der Möglichkeiten.');
     if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
     a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
     a.ohneZeit.forEach((k) => {
       const ev = a.ereignisse.find((e) => e.k === k);
       if (ev) infos.push(ev.kennzeichen + ': Für dieses Zeitrelais ist keine Zeit eingetragen, die Simulation rechnet mit ' + global.SimSteuerung.STANDARD_ZEIT + ' Sekunden.');
     });
-    ctx.hinweise.forEach((t) => infos.push(t));
+    hinweise.forEach((t) => infos.push(t));
     return { frueher: frueher, kurz: kurz, infos: infos.slice(0, MAX_HINWEISE), mehr: Math.max(0, infos.length - MAX_HINWEISE) };
   }
   function startFehler(fehler) {
@@ -17905,11 +18875,7 @@
   function bandFuer(k, bandTeile) {
     function aktualisiereBand() {
       const sim = k.sim;
-      const schwingt = sim.steuerung.schwingt();
-      const inhalt = Anzeige.bandInhalt(sim.letzte, {
-        frueher: sim.kurzschlussFrueher, schwingt: schwingt, schwingendeNamen: schwingt ? sim.steuerung.schwingendeNamen() : [],
-        wettlauf: schwingt ? [] : sim.steuerung.wettlauf(), hinweise: sim.anlage.hinweise,
-      });
+      const inhalt = Anzeige.bandInhalt(sim.letzte, sim.steuerung, sim.kurzschlussFrueher, sim.anlage.hinweise);
       sim.kurzschlussFrueher = inhalt.frueher;
       bandTeile.kurz.textContent = inhalt.kurz;
       bandTeile.kurz.classList.toggle('sp-leer', inhalt.kurz === '');

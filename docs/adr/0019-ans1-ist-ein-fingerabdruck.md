@@ -19,7 +19,7 @@ Die STACK-Frage der Logikaufgabe hat drei Antwortfelder: `ans1` ist die Antwortl
 - Eine vollständige Darstellung des Plans in ganzen Zahlen passt nie in 255 Zeichen; STACK ließe dann jeden Testfall fallen. Der Fingerabdruck ist rund 40 Zeichen lang und passt immer.
 - `lk_abnahme` verlangt eine Liste ganzer Zahlen in `ans1` und prüft die Prüfsumme über diese Zahlen, die Punkte und den Text. Mit dem Fingerabdruck läuft sie ohne Änderung; die Frage der Logikaufgabe bleibt unberührt.
 - Ein zweiter Prüfkern in Maxima läge nicht im Bewertungsweg, so wenig wie der Maxima-Kern der Logikaufgabe seit ADR 0008, und wäre eine weitere Umsetzung, die man mit jedem Kern mitpflegen müsste.
-- Was die Bewertung nicht liest, ändert den Fingerabdruck nicht: Wer eine Beschriftung zur Seite schiebt oder einen freien Text umschreibt, hat dieselbe Antwort. Was sie liest, ändert ihn: Zwei Pläne mit demselben Fingerabdruck bekommen dieselben Punkte.
+- Was die Bewertung nicht liest, ändert den Fingerabdruck nicht: Wer eine Beschriftung zur Seite schiebt oder einen freien Text umschreibt, hat dieselbe Antwort. Was sie liest, ändert ihn: Zwei Pläne mit demselben Fingerabdruck bekommen dieselben Punkte. Das gilt innerhalb einer Fassung des Prüfkerns; eine andere kann denselben Plan anders bewerten.
 
 ## Verworfen
 

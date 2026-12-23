@@ -148,31 +148,41 @@
     return z;
   }
 
+  /** Der Satz zum Schwingen: als Tatsache, wenn es keinen anderen Verlauf gibt, sonst mit dem, worauf es ankommt. */
+  function schwingText(steuerung) {
+    const namen = steuerung.schwingendeNamen();
+    const bedingungen = steuerung.schwingBedingungen();
+    const schalten = namenListe(namen) + (namen.length === 1 ? ' schaltet' : ' schalten') + ' ständig um';
+    if (steuerung.schwingtImmer()) return 'Die Schaltung schwingt: ' + schalten + '. Die Simulation steht still.';
+    const wenn = bedingungen.length ? 'wenn ' + bedingungen.join(', und ') : 'je nachdem, was zuerst schaltet';
+    return 'Die Schaltung kann schwingen: ' + schalten + ', ' + wenn + '. Die Simulation steht still.';
+  }
+
   /**
-   * Kurzschlussband und Hinweise. `ctx`: { frueher (zwischen welchen Leitern ein Kurzschluss war, oder null), schwingt,
-   * schwingendeNamen, wettlauf (die Namen derer, die um die Wette geschaltet haben; darf fehlen), hinweise (die Hinweise
-   * der Anlage) }. Gibt { frueher, kurz, infos, mehr } zurück: `infos` sind die
-   * gezeigten Hinweise, `mehr` die Zahl der weiteren.
+   * Kurzschlussband und Hinweise zur Anzeige a der `steuerung` (SimSteuerung). `bisher` sagt, zwischen welchen Leitern ein
+   * Kurzschluss war (oder null), `hinweise` sind die der Anlage. Gibt { frueher, kurz, infos, mehr } zurück: `frueher` ist
+   * `bisher` für den nächsten Aufruf, `infos` sind die gezeigten Hinweise, `mehr` die Zahl der weiteren.
    */
-  function bandInhalt(a, ctx) {
-    let frueher = ctx.frueher;
+  function bandInhalt(a, steuerung, bisher, hinweise) {
+    let frueher = bisher;
     if (a.ks || a.kurzschlussBleibt) frueher = kurzschlussKnoten(a)[0] || '';
     else if (!(a.kurzschlussAusloeser || []).length) frueher = null;
     let kurz = kurzschlussText(a, frueher);
-    if (ctx.schwingt) {
-      const namen = ctx.schwingendeNamen;
-      kurz = 'Die Schaltung schwingt' + (namen.length ? ': ' + namenListe(namen) + ' schalten ständig um' : '') + ' und steht still. „Zurücksetzen“ beginnt von vorn.';
+    if (steuerung.schwingt()) kurz = schwingText(steuerung) + ' „Zurücksetzen“ beginnt von vorn.';
+    if (steuerung.zuGross()) {
+      kurz = 'Hier schalten so viele Schütze und Relais zugleich, dass die Simulation den Schritt nicht durchrechnen kann. Sie steht ' +
+        'still. „Zurücksetzen“ beginnt von vorn.';
     }
     const infos = [];
-    const wettlauf = ctx.wettlauf || [];
-    if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt einen der möglichen Ausgänge.');
+    const wettlauf = steuerung.schwingt() || steuerung.zuGross() ? [] : steuerung.wettlauf();
+    if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt eine der Möglichkeiten.');
     if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
     a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
     a.ohneZeit.forEach((k) => {
       const ev = a.ereignisse.find((e) => e.k === k);
       if (ev) infos.push(ev.kennzeichen + ': Für dieses Zeitrelais ist keine Zeit eingetragen, die Simulation rechnet mit ' + global.SimSteuerung.STANDARD_ZEIT + ' Sekunden.');
     });
-    ctx.hinweise.forEach((t) => infos.push(t));
+    hinweise.forEach((t) => infos.push(t));
     return { frueher: frueher, kurz: kurz, infos: infos.slice(0, MAX_HINWEISE), mehr: Math.max(0, infos.length - MAX_HINWEISE) };
   }
 

@@ -50,18 +50,21 @@
  *       Funktion. Das Ergebnis wird je Anlage und Stellung gehalten und ist eingefroren.
  *   diagnosen(anlage, stellung) → [{ kennzeichen, text }] oder { fehler }
  *       Hinweise zu nicht erregten Verbrauchern, nur für die Anzeige und den Bericht.
- *   einschaltenAlle(anlage, start) → { ausgaenge, schwingen } oder { fehler }
- *   schrittAlle(anlage, zustand, ereignis) → { ausgaenge, schwingen } oder { fehler }
+ *   einschaltenAlle(anlage, start) → { endstaende, schwingen, zuGross } oder { fehler }
+ *   schrittAlle(anlage, zustand, ereignis) → { endstaende, schwingen, zuGross } oder { fehler }
  *       Alles, worin das Einschalten oder ein Ereignis enden kann: Bei einem Wettlauf (docs/adr/0021-wettlauf.md) sind es
- *       mehrere Ausgänge. Die Form steht an `einschwingen`.
- *   einschalten(anlage, start) → { zustand, stabil, schwingend, durchlaeufe, wettlauf } oder { fehler }
- *   schritt(anlage, zustand, ereignis) → { zustand, stabil, schwingend, durchlaeufe, wettlauf } oder { fehler }
- *       Ein einziges Ergebnis, für eine Simulation, die einem Verlauf folgt: das Schwingen, wenn die Anlage schwingen kann,
- *       sonst der erste Ausgang. `wettlauf` nennt die Namen derer, die um die Wette geschaltet haben, und ist leer, wenn
- *       das Ergebnis das einzig mögliche ist.
+ *       mehrere Endstände. Die Form steht an `einschwingen`.
+ *   einschalten(anlage, start), schritt(anlage, zustand, ereignis)
+ *       → { zustand, stabil, schwingend, immer, ordnung, durchlaeufe, wettlauf, zuGross } oder { fehler }
+ *       Ein einziges Ergebnis, für eine Simulation, die einem Verlauf folgt: das Schwingen, wenn die Anlage schwingen kann
+ *       (`schwingend` nennt dann die Namen, `immer` und `ordnung` wie bei `einschwingen`), sonst der erste Endstand.
+ *       `wettlauf` nennt die Einheiten, die um die Wette geschaltet haben, und ist leer, wenn das Ergebnis das einzig
+ *       mögliche ist. Bei `zuGross` gibt es keins: `zustand` ist dann der gleich nach dem Ereignis.
+ *   bedingungText(bedingung) → Text
+ *       Ein Eintrag aus `ordnung` als Nebensatz nach „wenn“; die Form steht an der Funktion.
  *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }] oder { fehler }
- *       Die ausstehenden Zeitabläufe der Relais (docs/adr/0016-zeit-als-ereignis.md). `kennzeichen` ist das Kennzeichen
- *       des Relais, bei einem Relais ohne Kennzeichen die Kennung seines Bauteils.
+ *       Die ausstehenden Zeitabläufe der Relais (docs/adr/0016-zeit-als-ereignis.md). `kennzeichen` ist der
+ *       Name des Relais (`name` in der Anlage).
  *   anzeige(anlage, zustand) → was eine Anzeige braucht, oder { fehler }; alles darin sind Kopien
  *   zustandsSchluessel(anlage, zustand) → Text oder { fehler }
  *       Der Zustand als Schlüssel für die Suche der Bewertung (ohne `ks`); die Form steht an der Funktion.
@@ -85,7 +88,7 @@
  *           Eintrag geben.
  *   bet, ausg, an und aus der Stellung bestehen nur aus 0 und 1 (kein Text, kein Wahrheitswert).
  *   Alle Spulen werden aus derselben Stellung beurteilt; eine Reihenfolge in Plan oder Kennungen gibt es nicht. Sie
- *   schalten gemeinsam, außer das Schalten der einen nimmt einer anderen den Grund: Dann ist jeder Ausgang möglich.
+ *   schalten gemeinsam, außer das Schalten der einen nimmt einer anderen den Grund: Dann kann es verschieden enden.
  *   Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`.
  *
  * Bauteile mit Innenleben (die Verträge stehen an `registriereInneres`):
@@ -815,13 +818,14 @@
   }
 
   /** Der Eintrag in `anlage.inneres` zu dem Bauteil b mit dem Eintrag e der Bibliothek; `erster` s. `uebersetze`. */
-  function innenlebenDerAnlage(b, e, start, erster, anlage) {
+  function innenlebenDerAnlage(b, e, start, erster, anlage, zweigeDesPlans) {
+    const kennzeichen = kennzeichenVon(b.bmk);
     const bt = anlage.bauteile.find((x) => x.id === b.id);
     const netz = (key) => (bt && bt.netze[key] !== undefined ? bt.netze[key] : -1);
     return {
       id: b.id,
       verhalten: e.inneres,
-      bezeichnung: kennzeichenOderId(kennzeichenVon(b.bmk), b.id),
+      bezeichnung: kennzeichen !== '' ? kennzeichen : nameOhneKennzeichen(e.name, b.id, zweigeDesPlans()),
       start: start,
       erster: erster,
       leiter: netz(e.versorgung.leiter),
@@ -835,7 +839,7 @@
    * Trägt die Bauteile mit Innenleben der Anlage, nach Kennung sortiert, in `anlage.inneres` ein. Ein unbekannter Name
    * und jeder Eintrag von `fehler` aus `erzeuge` ist ein Fehler des Plans.
    */
-  function uebersetzeInneres(g, anlage, fehler) {
+  function uebersetzeInneres(g, anlage, fehler, zweigeDesPlans) {
     let erster = 0;
     bauteileMit(g.bauteile, (e) => e.inneres !== null)
       .sort(nachId)
@@ -849,7 +853,7 @@
         }
         const r = erzeugeInneres(v, b, name, fehler);
         if (r === null) return;
-        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage));
+        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans));
         erster += e.ausgaenge.length;
       });
   }
@@ -893,6 +897,18 @@
     return Object.prototype.hasOwnProperty.call(ARTNAMEN, art) ? ARTNAMEN[art] : 'ein Betriebsmittel „' + art + '“';
   }
 
+  /** Die Art als Name in Sätzen, ohne Artikel und ohne die Verzögerung: „Schütz“, „Zeitrelais“. */
+  function kurzName(art) {
+    const text = artName(art).replace(/^eine? /, '').replace(/^(anzug|abfall)verzögertes /, '');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  /** Wie das Bauteil mit der Kennung id ohne Kennzeichen in Sätzen heißt: was es ist und in welchem der Zweige es steht. */
+  function nameOhneKennzeichen(was, id, zweigeDesPlans) {
+    const zweig = zweigeDesPlans.find((z) => z.bauteile.indexOf(id) >= 0);
+    return zweig === undefined ? was + ' ohne Kennzeichen' : was + ' in Strompfad ' + zweig.nr;
+  }
+
   /** Das Kennzeichen ohne umgebende Leerzeichen und ohne ein führendes „-“ (DIN EN 81346 schreibt es so). */
   const kennzeichenVon = PlanBibliothek.kennzeichenSchluessel;
 
@@ -902,8 +918,9 @@
 
   /**
    * Ordnet die Symbole der Plan-Bauteile ihren Kennzeichen zu. Ein Kontakt ohne Kennzeichen gehört zu keinem
-   * Betriebsmittel. Ein Hauptsymbol ohne Kennzeichen ist ein Betriebsmittel für sich (`anonym`, nach id sortiert):
-   * Was gezeichnet und verdrahtet ist, muss wirken, bevor es beschriftet ist.
+   * Betriebsmittel. Ein Hauptsymbol ohne Kennzeichen ist ein Betriebsmittel für sich (`anonym`):
+   * Was gezeichnet und verdrahtet ist, muss wirken, bevor es beschriftet ist. Die namenlosen stehen nach ihrer Lage im Plan
+   * von links nach rechts: Ihre Reihenfolge entscheidet über Texte des Berichts, und eine Kennung sagt dort niemandem etwas.
    * Liefert { gruppen: Map Kennzeichen → { kennzeichen, haupt: [Bauteile], abhaengige: [Bauteile] }, anonym: [Gruppen
    * mit anonymId] }; `haupt` und `abhaengige` sind nach id sortiert.
    */
@@ -923,6 +940,8 @@
       if (e.antrieb !== null) g.haupt.push(b);
       else g.abhaengige.push(b);
     });
+    const lage = (g) => g.haupt[0];
+    anonym.sort((a, b) => lage(a).x - lage(b).x || lage(a).y - lage(b).y || nachId(lage(a), lage(b)));
     return { gruppen: gruppen, anonym: anonym };
   }
 
@@ -1002,7 +1021,7 @@
 
   /**
    * Die Betriebsmittel des Plans, die die Aufgabe nicht nennt: erst die mit Kennzeichen, danach die namenlosen
-   * (nach id). Sie gelten als fremd, wenn es eine Aufgabe gibt (`mitAufgabe`).
+   * (nach ihrer Lage). Sie gelten als fremd, wenn es eine Aufgabe gibt (`mitAufgabe`).
    */
   function fremdeBetriebsmittel(gruppen, anonym, beruehrt, mitAufgabe) {
     const benannt = Array.from(gruppen.keys())
@@ -1109,8 +1128,8 @@
    *                 { id, typ, bmk (Kennzeichen ohne Leerraum und führendes -), bm (Index in betriebsmittel oder -1),
    *                   netze { Anschluss: Netz } (nur Anschlüsse mit Netz; bei einer Schiene { s: Netz }),
    *                   leiter? (nur Schiene), zeit? (nur wenn der Plan eine Zahl nennt) }
-   *   betriebsmittel  Reihenfolge der Aufgabe, dann fremde nach Kennzeichen, dann namenlose nach id; je Eintrag
-   *                 { kennzeichen ('' bei einem namenlosen), anonymId (id des Hauptsymbols eines namenlosen
+   *   betriebsmittel  Reihenfolge der Aufgabe, dann fremde nach Kennzeichen, dann namenlose nach ihrer Lage; je Eintrag
+   *                 { name (wie es in Sätzen heißt, siehe `nameOhneKennzeichen`), kennzeichen ('' bei einem namenlosen), anonymId (id des Hauptsymbols eines namenlosen
    *                   Betriebsmittels, sonst null), art (der Aufgabe, bei fremden die des Plans), planArt (Antrieb des
    *                   ersten Hauptsymbols im Plan oder null), haupt [ids], abhaengige [ids], abwesend, fremd,
    *                   hilfskontakte (Feld der Bibliothek zum ersten Hauptsymbol, siehe plan-bibliothek.js, sonst null),
@@ -1124,7 +1143,7 @@
    *                 Bauteil (id) und darin in der Reihenfolge der Bibliothek
    *   netzAnschluesse  Netz -> Liste derselben Einträge
    *   inneres       je Bauteil mit Innenleben, nach Kennung sortiert: { id, verhalten (Name bei registriereInneres),
-   *                 bezeichnung (Kennzeichen oder Kennung, für Meldungen), start (Zustand aus erzeuge), erster (Platz
+   *                 bezeichnung (wie `name` bei einem Betriebsmittel), start (Zustand aus erzeuge), erster (Platz
    *                 des ersten Ausgangs in `aus` der Stellung), leiter, neutral (Netze der Versorgungsklemmen),
    *                 eingaenge [Netz je Eingang], ausgaenge [je Ausgang ein Paar Netz, Netz] }; ein fehlendes Netz ist -1
    * }
@@ -1137,12 +1156,21 @@
     const gruppiert = gruppiere(g.bauteile.filter((b) => !keinKennungsText(b.id)));
     gruppiert.gruppen.forEach((gr) => pruefeHauptsymbole(gr, fehler));
 
+    let gemerkteZweige = null;
+    const zweigeDesPlans = () => {
+      if (gemerkteZweige === null) gemerkteZweige = zweige(schaltung);
+      return gemerkteZweige;
+    };
+    const betriebsmittel = gleicheAb(aufgabe, gruppiert.gruppen, gruppiert.anonym, hinweise);
+    betriebsmittel.forEach((bm) => {
+      bm.name = bm.kennzeichen !== '' ? bm.kennzeichen : nameOhneKennzeichen(kurzName(bm.art), bm.anonymId, zweigeDesPlans());
+    });
     const anlage = {
       fehler: fehler,
       hinweise: hinweise,
       netze: netz,
       bauteile: [],
-      betriebsmittel: gleicheAb(aufgabe, gruppiert.gruppen, gruppiert.anonym, hinweise),
+      betriebsmittel: betriebsmittel,
       bet: [],
       ausg: [],
       an: [],
@@ -1152,7 +1180,7 @@
     };
     for (let n = 0; n < netz.anzahl; n++) anlage.netzAnschluesse.push([]);
     uebersetzeBauteile(g.bauteile, netz, ordneListenZu(anlage), anlage);
-    uebersetzeInneres(g, anlage, fehler);
+    uebersetzeInneres(g, anlage, fehler, zweigeDesPlans);
     return anlage;
   }
 
@@ -1232,12 +1260,17 @@
     return e.anschluesse.some((a) => a.key === 'o') ? ['o', 'u'] : ['o' + k, 'u' + k];
   }
 
+  /** Wie der Verbraucher b der Anlage in Sätzen heißt: wie sein Betriebsmittel. */
+  function verbraucherName(anlage, b) {
+    return b.bm >= 0 ? anlage.betriebsmittel[b.bm].name : kennzeichenOderId(b.bmk, b.id);
+  }
+
   /**
    * Verbraucher, die ein nicht erregter Verbraucher c in Reihe vor sich hat: Von den Anschlüssen von c ohne Potential
    * aus wird über Verbraucher weitergegangen, solange der Knoten dahinter kein Potential hat. Liefert ihre Namen
-   * (Kennzeichen oder Kennung), sortiert und ohne Doppelte.
+   * (siehe `verbraucherName`), sortiert und ohne Doppelte.
    */
-  function reihenPartner(c, verbraucher, ohneVerbraucher) {
+  function reihenPartner(anlage, c, verbraucher, ohneVerbraucher) {
     const besucht = new Set([c.id]);
     const knotenBesucht = new Set();
     const namen = [];
@@ -1256,7 +1289,7 @@
         const hier = keys.filter((k) => d.netze[k] !== undefined && ohneVerbraucher.wurzel(d.netze[k]) === wurzel);
         if (hier.length === 0) return;
         besucht.add(d.id);
-        namen.push(kennzeichenOderId(d.bmk, d.id));
+        namen.push(verbraucherName(anlage, d));
         keys.forEach((k) => {
           const n = d.netze[k];
           if (n !== undefined && ohneVerbraucher.potentiale(n).length === 0) warteschlange.push(ohneVerbraucher.wurzel(n));
@@ -1476,8 +1509,8 @@
 
   /**
    * Die Diagnosen der Stellung st: Jeder nicht erregte Verbraucher wird einzeln betrachtet, die anderen Verbraucher
-   * leiten dabei. [{ kennzeichen, text }], nach Kennzeichen und Text sortiert; das Kennzeichen ist bei einem
-   * Verbraucher ohne Kennzeichen seine id.
+   * leiten dabei. [{ kennzeichen, text }], nach Kennzeichen und Text sortiert; bei einem Verbraucher ohne
+   * Kennzeichen steht dort der Name seines Betriebsmittels (`name` in der Anlage).
    */
   function diagnosenVon(anlage, st) {
     const netz = netzDerStellung(anlage, st);
@@ -1491,8 +1524,8 @@
       const pa = mit.potentiale(c.netze.o);
       const pb = mit.potentiale(c.netze.u);
       if (istKurzschluss(pa) || istKurzschluss(pb)) return;
-      const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(c, verbraucher, netz.knoten));
-      if (text !== null) diagnosen.push({ kennzeichen: kennzeichenOderId(c.bmk, c.id), text: text });
+      const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(anlage, c, verbraucher, netz.knoten));
+      if (text !== null) diagnosen.push({ kennzeichen: verbraucherName(anlage, c), text: text });
     });
     diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
     return diagnosen;
@@ -1635,15 +1668,10 @@
   // ------------------------------------------------------------------
   // Einschwingen, Schritt, Ereignisse, Anzeige
   // ------------------------------------------------------------------
-  /** Der Name eines Betriebsmittels: sein Kennzeichen, bei einem namenlosen die Kennung seines Hauptsymbols. */
-  function nameVon(bm) {
-    return kennzeichenOderId(bm.kennzeichen, bm.anonymId);
-  }
-
   /** Der Name des spulengetriebenen Betriebsmittels mit dem Platz k in `an`. */
   function spulenName(anlage, k) {
     const bmIndex = anlage.an[k];
-    return nameVon(anlage.betriebsmittel[bmIndex]);
+    return anlage.betriebsmittel[bmIndex].name;
   }
 
   function stellungVon(anlage, z) {
@@ -1740,7 +1768,7 @@
     loestAus.forEach((platz) => {
       z.ausg[platz] = 1;
       const bmIndex = anlage.ausg[platz];
-      geaendert.push(nameVon(anlage.betriebsmittel[bmIndex]));
+      geaendert.push(anlage.betriebsmittel[bmIndex].name);
     });
     z.ks = 1;
   }
@@ -1787,8 +1815,8 @@
   // ---------------- Wettlauf ----------------
   /**
    * Die Änderungen eines Durchlaufs als Einheiten { art: 'anziehen' | 'abfallen' | 'umschalten', nr, name }: jede Spule für
-   * sich (nr in `an`), jedes Bauteil mit Innenleben als Ganzes (nr in `inneres`). Nach Namen sortiert, damit die
-   * Reihenfolge der Ausgänge nicht von der Eingabe abhängt.
+   * sich (nr in `an`), jedes Bauteil mit Innenleben als Ganzes (nr in `inneres`). Nach Namen sortiert, bei gleichem Namen
+   * nach der Lage im Plan, damit die Reihenfolge der Endstände weder von der Eingabe noch von Kennungen abhängt.
    */
   function einheitenVon(anlage, w) {
     const spulen = (art, liste) => liste.map((k) => ({ art: art, nr: k, name: spulenName(anlage, k) }));
@@ -1802,9 +1830,13 @@
     return a.art === b.art && a.nr === b.nr;
   }
 
+  function enthaelt(einheiten, u) {
+    return einheiten.some((x) => gleicheEinheit(x, u));
+  }
+
   /** Die Änderungen w, beschränkt auf die genannten Einheiten. */
   function nurEinheiten(anlage, w, einheiten) {
-    const dabei = (art, nr) => einheiten.some((u) => u.art === art && u.nr === nr);
+    const dabei = (art, nr) => enthaelt(einheiten, { art: art, nr: nr });
     const ausgangDabei = (platz) => anlage.inneres.some((c, i) => (
       dabei('umschalten', i) && platz >= c.erster && platz < c.erster + c.ausgaenge.length
     ));
@@ -1818,51 +1850,222 @@
     };
   }
 
+  // Wer auf wen wirken kann: Eine Einheit hat eine Nummer, die Spulen zuerst (Platz in `an`), dahinter die Bauteile mit
+  // Innenleben. Ein Kontakt wirkt nur dann auf eine Spule, wenn er auf einem Weg von ihren Klemmen zu einer Schiene liegt; was
+  // in diesem Schritt niemand bewegt, leitet fest oder ist fest offen.
+  function einheitsNummer(anlage, u) {
+    return u.art === 'umschalten' ? anlage.an.length + u.nr : u.nr;
+  }
+
+  /** Alle Kontaktpole und Ausgänge als { a, b, wer (Nummer der Einheit, die sie bewegt, oder -1), oeffner, leitet }. */
+  function poleDerAnlage(anlage, z) {
+    const st = stellungVon(anlage, z);
+    const pole = [];
+    anlage.bauteile.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (!e || (e.rolle !== 'kontakt' && e.rolle !== 'schutz')) return;
+      const bm = b.bm >= 0 ? anlage.betriebsmittel[b.bm] : null;
+      const wer = e.rolle === 'kontakt' && bm !== null && bm.liste === 'an' ? bm.platz : -1;
+      const leitet = polLeitet(anlage, st, b, e);
+      for (let k = 1; k <= e.pole; k++) {
+        const keys = polSchluessel(e, k);
+        const a = b.netze[keys[0] ];
+        const u = b.netze[keys[1] ];
+        if (a !== undefined && u !== undefined && a !== u) pole.push({ a: a, b: u, wer: wer, oeffner: e.ruhe !== 's', leitet: leitet });
+      }
+    });
+    anlage.inneres.forEach((c, i) => c.ausgaenge.forEach((p, k) => {
+      if (p[0] < 0 || p[1] < 0 || p[0] === p[1]) return;
+      pole.push({ a: p[0], b: p[1], wer: anlage.an.length + i, oeffner: true, leitet: st.aus[c.erster + k] === 1 });
+    }));
+    return pole;
+  }
+
+  /**
+   * Die Netze, an deren Potential abliest, ob die Einheit mit der Nummer `nummer` schaltet: die Klemmen der Spule oder die
+   * Versorgung und die Eingänge des Bauteils mit Innenleben.
+   */
+  function gelesenVon(anlage, nummer) {
+    if (nummer >= anlage.an.length) {
+      const c = anlage.inneres[nummer - anlage.an.length];
+      return [c.leiter, c.neutral].concat(c.eingaenge).filter((n) => n >= 0);
+    }
+    const haupt = anlage.betriebsmittel[anlage.an[nummer] ].haupt[0];
+    const b = anlage.bauteile.find((x) => x.id === haupt);
+    return [b.netze.o, b.netze.u].filter((n) => n !== undefined);
+  }
+
+  /**
+   * Zerlegt den Graphen der beweglichen Pole `kanten` ({ a, b } sind Knoten, SCHIENE steht für alle mit Potential) von der
+   * Schiene aus in seine Blöcke: Zwei Pole liegen genau dann im selben Block, wenn sie auf einem gemeinsamen Ring liegen.
+   * Liefert zu einem Knoten die Pole, die auf irgendeinem einfachen Weg von ihm zur Schiene liegen.
+   */
+  const SCHIENE = -1;
+  function wegeZurSchiene(kanten) {
+    const an = new Map();
+    const merke = (x, kante) => {
+      if (!an.has(x)) an.set(x, []);
+      an.get(x).push(kante);
+    };
+    kanten.forEach((k) => {
+      merke(k.a, k);
+      merke(k.b, k);
+    });
+    const zeit = new Map([ [SCHIENE, 0] ]);
+    const tief = new Map([ [SCHIENE, 0] ]);
+    const block = new Map();
+    const stapel = [];
+    // Ohne Rekursion: Die Tiefe hinge sonst von der Größe des Plans ab.
+    const pfad = [{ x: SCHIENE, her: null, i: 0 }];
+    while (pfad.length > 0) {
+      const f = pfad[pfad.length - 1];
+      const nachbarn = an.get(f.x) || [];
+      if (f.i < nachbarn.length) {
+        const k = nachbarn[f.i];
+        f.i += 1;
+        if (k === f.her) continue;
+        const y = k.a === f.x ? k.b : k.a;
+        if (!zeit.has(y)) {
+          stapel.push(k);
+          zeit.set(y, zeit.size);
+          tief.set(y, zeit.get(y));
+          pfad.push({ x: y, her: k, i: 0 });
+        } else if (zeit.get(y) < zeit.get(f.x)) {
+          stapel.push(k);
+          tief.set(f.x, Math.min(tief.get(f.x), zeit.get(y)));
+        }
+        continue;
+      }
+      pfad.pop();
+      if (pfad.length === 0) break;
+      const oben = pfad[pfad.length - 1].x;
+      tief.set(oben, Math.min(tief.get(oben), tief.get(f.x)));
+      if (tief.get(f.x) < zeit.get(oben)) continue;
+      const pole = stapel.splice(stapel.indexOf(f.her));
+      const b = { oben: oben, pole: pole };
+      pole.forEach((k) => [k.a, k.b].forEach((x) => { if (x !== oben) block.set(x, b); }));
+    }
+    return (x) => {
+      let liste = [];
+      for (let y = x; block.has(y); y = block.get(y).oben) liste = liste.concat(block.get(y).pole);
+      return liste;
+    };
+  }
+
+  /**
+   * Wer auf wen wirken kann, wenn sich nur die Einheiten `bewegt` (Nummern) bewegen: null, wenn dabei zwei Leiter
+   * zusammenkommen können (dann ändert ein Pol das Potential an jeder Stelle, und Schutzorgane lösen aus), sonst eine Funktion
+   * Nummer → bewegliche Pole, von denen diese Einheit abhängt.
+   */
+  function einflussVon(anlage, pole, bewegt) {
+    const beweglich = pole.filter((p) => bewegt.has(p.wer));
+    const fest = bildeKnoten(anlage.netze, pole.filter((p) => p.leitet && !bewegt.has(p.wer)), null, null);
+    const alles = bildeKnoten(anlage.netze, pole.filter((p) => p.leitet || bewegt.has(p.wer)), null, null);
+    const leiter = new Map();
+    for (let n = 0; n < anlage.netze.anzahl; n++) {
+      const p = fest.potentiale(n);
+      if (istKurzschluss(p)) return null;
+      if (p.length === 0) continue;
+      const text = p.join('+');
+      const wurzel = alles.wurzel(n);
+      if (leiter.has(wurzel) && leiter.get(wurzel) !== text) return null;
+      leiter.set(wurzel, text);
+    }
+    const knoten = (n) => (fest.potentiale(n).length > 0 ? SCHIENE : fest.wurzel(n));
+    const kanten = beweglich.map((p) => Object.assign({}, p, { a: knoten(p.a), b: knoten(p.b) })).filter((k) => k.a !== k.b);
+    const wege = wegeZurSchiene(kanten);
+    return (nummer) => gelesenVon(anlage, nummer).reduce((liste, n) => liste.concat(wege(knoten(n))), []);
+  }
+
+  /**
+   * Wer einer Einheit v den Grund nimmt, wenn alle anderen `andere` gemeinsam schalten: jede, ohne die v weiter anstünde. Kommt
+   * es auf keine allein an, sind es alle, die auf v wirken können.
+   */
+  function nehmenGrund(anlage, z, v, andere, stehtNoch) {
+    const noetig = andere.filter((u) => stehtNoch(andere.filter((x) => x !== u), v));
+    if (noetig.length > 0 && !stehtNoch(noetig, v)) return noetig;
+    const einfluss = einflussVon(anlage, poleDerAnlage(anlage, z), new Set(andere.map((u) => einheitsNummer(anlage, u))));
+    if (einfluss === null) return andere;
+    const wirkt = new Set(einfluss(einheitsNummer(anlage, v)).map((p) => p.wer));
+    return andere.filter((u) => wirkt.has(einheitsNummer(anlage, u)));
+  }
+
   /**
    * Welche Einheiten des Durchlaufs um die Wette schalten: u und v, wenn v nicht mehr aussteht, nachdem u allein geschaltet
-   * hat. Das folgt allein aus dem Modell; Typ und Namen der Bauteile spielen keine Rolle.
+   * hat; ebenso v und alle, die ihm gemeinsam den Grund nehmen, wenn v nicht mehr aussteht, nachdem alle anderen geschaltet
+   * haben. Das folgt allein aus dem Modell; Typ und Namen der Bauteile spielen keine Rolle.
    */
   function amWettlauf(anlage, z, w, einheiten) {
     if (einheiten.length < 2) return [];
-    const beteiligt = new Set();
-    einheiten.forEach((u) => {
+    // Bei vielen Einheiten fragt die Suche unten dieselbe Auswahl mehrfach.
+    const bekannt = new Map();
+    const offenNach = (wer) => {
+      const schluessel = wer.map((u) => einheitsNummer(anlage, u)).join();
+      if (!bekannt.has(schluessel)) bekannt.set(schluessel, rechneOffen(wer));
+      return bekannt.get(schluessel);
+    };
+    const rechneOffen = (wer) => {
       const danach = kopiere(anlage, z);
-      wendeAn(anlage, danach, nurEinheiten(anlage, w, [u]), []);
+      wendeAn(anlage, danach, nurEinheiten(anlage, w, wer), []);
       const a = auswertenRoh(anlage, stellungVon(anlage, danach));
-      const offen = einheitenVon(anlage, sollAenderungen(anlage, danach, a));
+      return einheitenVon(anlage, sollAenderungen(anlage, danach, a));
+    };
+    const beteiligt = new Set();
+    const verloren = new Set();
+    einheiten.forEach((u) => {
+      const offen = offenNach([u]);
       einheiten.forEach((v) => {
-        if (v === u || offen.some((x) => gleicheEinheit(x, v))) return;
+        if (v === u || enthaelt(offen, v)) return;
         beteiligt.add(u);
         beteiligt.add(v);
+        verloren.add(v);
       });
     });
+    if (einheiten.length > 2) {
+      einheiten.filter((v) => !verloren.has(v)).forEach((v) => {
+        const andere = einheiten.filter((u) => u !== v);
+        const stehtNoch = (wer, x) => enthaelt(offenNach(wer), x);
+        if (stehtNoch(andere, v)) return;
+        beteiligt.add(v);
+        nehmenGrund(anlage, z, v, andere, stehtNoch).forEach((u) => beteiligt.add(u));
+      });
+    }
     return einheiten.filter((u) => beteiligt.has(u));
   }
 
-  /** Eine Einheit, wie `ausgaenge` sie nach außen nennt: `bm` ist der Index des Betriebsmittels, null bei einem Innenleben. */
+  /**
+   * Eine Einheit, wie ein Ergebnis sie nach außen nennt: `bm` ist der Index des Betriebsmittels, bei einem Bauteil mit
+   * Innenleben null; dann ist `inneres` sein Index in `inneres` der Anlage (sonst null).
+   */
   function nachAussen(anlage, u) {
-    return { art: u.art, bm: u.art === 'umschalten' ? null : anlage.an[u.nr], name: u.name };
+    const innen = u.art === 'umschalten';
+    return { art: u.art, bm: innen ? null : anlage.an[u.nr], inneres: innen ? u.nr : null, name: u.name };
   }
 
   /**
-   * Was in einem Durchlauf geschehen kann: [{ w, einheiten (die dabei schalten), wettlauf, gleichstand }]. Ohne Wettlauf schalten alle gemeinsam. Sonst
-   * schaltet je Beteiligtem einmal dieser zuerst, zusammen mit allen Unbeteiligten (über die übrigen urteilt der nächste
-   * Durchlauf), und am Ende steht der Gleichstand, in dem alle im selben Augenblick schalten.
+   * Was in einem Durchlauf geschehen kann: [{ w, einheiten (die dabei schalten), zuerst, wettlauf, gleichstand }]. Ohne
+   * Wettlauf schalten alle gemeinsam. Sonst schaltet je Beteiligtem einmal dieser zuerst, zusammen mit allen Unbeteiligten
+   * (über die übrigen urteilt der nächste Durchlauf), und am Ende steht der Gleichstand, in dem alle im selben Augenblick
+   * schalten.
    */
   function moeglicheDurchlaeufe(anlage, z, w) {
     const einheiten = einheitenVon(anlage, w);
     const beteiligt = amWettlauf(anlage, z, w, einheiten);
-    if (beteiligt.length === 0) return [{ w: w, einheiten: einheiten, wettlauf: null, gleichstand: false }];
-    const namen = beteiligt.map((u) => u.name);
+    if (beteiligt.length === 0) return [{ w: w, einheiten: einheiten, zuerst: null, wettlauf: null, gleichstand: false }];
+    const wettlauf = (gleichzeitig, wer) => ({
+      gleichzeitig: gleichzeitig,
+      beteiligte: beteiligt.map((u) => nachAussen(anlage, u)),
+      einheiten: wer.map((u) => nachAussen(anlage, u)),
+    });
     const unbeteiligt = einheiten.filter((u) => beteiligt.indexOf(u) < 0);
     const zuerst = beteiligt.map((u) => ({
       w: nurEinheiten(anlage, w, unbeteiligt.concat([u])),
       einheiten: unbeteiligt.concat([u]),
-      wettlauf: { gleichzeitig: false, beteiligte: namen, einheiten: [nachAussen(anlage, u)] },
+      zuerst: u,
+      wettlauf: wettlauf(false, [u]),
       gleichstand: false,
     }));
-    const alle = { gleichzeitig: true, beteiligte: namen, einheiten: beteiligt.map((u) => nachAussen(anlage, u)) };
-    return zuerst.concat([{ w: w, einheiten: einheiten, wettlauf: alle, gleichstand: true }]);
+    return zuerst.concat([{ w: w, einheiten: einheiten, zuerst: null, wettlauf: wettlauf(true, beteiligt), gleichstand: true }]);
   }
 
   // ---------------- Schwingen ----------------
@@ -1907,17 +2110,15 @@
    */
   function kannBleiben(knoten, kanten) {
     return knoten[0].offen.every((u) => (
-      knoten.some((x) => !x.offen.some((o) => gleicheEinheit(o, u)))
-      || kanten.some((f) => f.einheiten.some((s) => gleicheEinheit(s, u)))
+      knoten.some((x) => !enthaelt(x.offen, u)) || kanten.some((f) => enthaelt(f.einheiten, u))
     ));
   }
 
   /**
-   * Sucht unter den Zuständen eines Einschwingens Kreise, aus denen die Anlage nicht von selbst herausfindet: null oder
-   * { nr (der erste Knoten auf einem Kreis), laenge (Durchläufe bis zu seiner Wiederkehr), schwingend (was auf irgendeinem
-   * Kreis schaltet, sortiert) }. Ein Gleichstand zählt nicht als Weg: Er ist ein einzelner möglicher Augenblick, und ein
-   * Kreis, der nur besteht, wenn er sich jedes Mal wiederholt, ist kein Dauerzustand. Ebenso wenig zählt ein Kreis, den eine
-   * anstehende Änderung beendet (siehe `kannBleiben`).
+   * Sucht unter den Zuständen eines Einschwingens die Kreise, aus denen die Anlage nicht von selbst herausfindet: je
+   * zusammenhängendem Teil { dabei (Menge der Knoten), schwingend (was darin schaltet, sortiert) }. Ein Gleichstand zählt
+   * nicht als Weg: Er ist ein einzelner möglicher Augenblick, und ein Kreis, der nur besteht, wenn er sich jedes Mal
+   * wiederholt, ist kein Dauerzustand. Ebenso wenig zählt ein Kreis, den eine anstehende Änderung beendet (siehe `kannBleiben`).
    */
   function sucheKreise(knoten) {
     const kanten = knoten.map((x) => x.folgen.filter((f) => !f.gleichstand));
@@ -1926,138 +2127,498 @@
     nach.forEach((liste, nr) => liste.forEach((ziel) => von[ziel].push(nr)));
     const bleibt = knotenOhneEnde(nach, von);
     const erledigt = new Set();
-    let erster = null;
-    let namen = [];
+    const kreise = [];
     knoten.forEach((x, nr) => {
       if (!bleibt[nr] || erledigt.has(nr)) return;
       const hin = abstaende(nr, (i) => nach[i].filter((ziel) => bleibt[ziel]));
       if (!hin.has(nr)) return;
       const zurueck = abstaende(nr, (i) => von[i]);
-      const imKreis = (i) => hin.has(i) && zurueck.has(i);
-      const imInnern = Array.from(hin.keys()).filter(imKreis);
-      imInnern.forEach((i) => erledigt.add(i));
-      const innen = imInnern.reduce((summe, i) => summe.concat(kanten[i].filter((f) => imKreis(f.ziel))), []);
-      if (!kannBleiben(imInnern.map((i) => knoten[i]), innen)) return;
-      innen.forEach((f) => { namen = namen.concat(f.geaendert); });
-      if (erster === null) erster = { nr: nr, laenge: hin.get(nr) };
+      const dabei = new Set(Array.from(hin.keys()).filter((i) => zurueck.has(i)));
+      dabei.forEach((i) => erledigt.add(i));
+      const innen = [];
+      dabei.forEach((i) => kanten[i].forEach((f) => { if (dabei.has(f.ziel)) innen.push(f); }));
+      if (!kannBleiben(Array.from(dabei).map((i) => knoten[i]), innen)) return;
+      const namen = innen.reduce((summe, f) => summe.concat(f.geaendert), []);
+      kreise.push({ dabei: dabei, schwingend: eindeutigSortiert(namen) });
     });
-    return erster === null ? null : Object.assign(erster, { schwingend: eindeutigSortiert(namen) });
+    return kreise;
+  }
+
+  /** Der kürzeste Kreis ohne Gleichstand durch den Knoten nr, der in der Menge `dabei` bleibt: [{ nr, folge }]. */
+  function kreisDurch(knoten, dabei, nr) {
+    const davor = new Map();
+    const warte = [nr];
+    for (let i = 0; i < warte.length && !davor.has(nr); i++) {
+      knoten[warte[i] ].folgen.forEach((f) => {
+        if (f.gleichstand || !dabei.has(f.ziel) || davor.has(f.ziel)) return;
+        davor.set(f.ziel, { nr: warte[i], folge: f });
+        warte.push(f.ziel);
+      });
+    }
+    const kreis = [];
+    let x = nr;
+    do {
+      kreis.push(davor.get(x));
+      x = davor.get(x).nr;
+    } while (x !== nr);
+    return kreis.reverse();
+  }
+
+  /** Alle Knoten, von denen aus die Menge `ziele` erreichbar ist, sie selbst eingeschlossen. */
+  function dieErreichen(knoten, ziele) {
+    const von = knoten.map(() => []);
+    knoten.forEach((x, nr) => x.folgen.forEach((f) => von[f.ziel].push(nr)));
+    const dabei = new Set(ziele);
+    const warte = Array.from(ziele);
+    while (warte.length > 0) {
+      von[warte.pop()].forEach((nr) => {
+        if (dabei.has(nr)) return;
+        dabei.add(nr);
+        warte.push(nr);
+      });
+    }
+    return dabei;
+  }
+
+  /**
+   * Worauf es auf einem Weg ankommt, damit er in der Menge `bleibt` bleibt: je Schritt { nr, folge } des Weges, wer dort vor
+   * wem schalten muss, weil der andere als Erster hinausführte. Die Form der Einträge steht an `einschwingen` (`ordnung`).
+   */
+  function entscheidend(anlage, knoten, weg, bleibt, immer) {
+    const liste = [];
+    weg.forEach((s) => {
+      if (s.folge.gleichstand) {
+        liste.push({ immer: immer, gleichzeitig: true, einheiten: s.folge.wettlauf.einheiten, vor: null });
+      }
+      if (!s.folge.zuerst) return;
+      knoten[s.nr].folgen.forEach((f) => {
+        if (!f.zuerst || f === s.folge || bleibt.has(f.ziel)) return;
+        liste.push({
+          immer: immer, gleichzeitig: false, einheiten: [nachAussen(anlage, s.folge.zuerst)], vor: nachAussen(anlage, f.zuerst),
+        });
+      });
+    });
+    return liste;
+  }
+
+  /** Mehr Bedingungen fasst kein Satz mehr verständlich. */
+  const MAX_ORDNUNG = 2;
+
+  /** Die Bedingungen ohne Doppelte; leer, wenn sie sich widersprechen oder zu viele sind: Dann hilft keine kurze Regel. */
+  function knappeOrdnung(liste) {
+    const text = (x) => JSON.stringify([x.immer, x.gleichzeitig, x.einheiten, x.vor]);
+    const texte = liste.map(text);
+    // „Jedes Mal“ schließt das eine Mal auf dem Weg in den Kreis ein.
+    const jedesMal = (x) => !x.immer && texte.indexOf(text(Object.assign({}, x, { immer: true }))) >= 0;
+    const einmal = liste.filter((x, i) => texte.indexOf(texte[i]) === i && !jedesMal(x));
+    const gegenteil = (x) => x.vor !== null && texte.indexOf(text(Object.assign({}, x, { einheiten: [x.vor], vor: x.einheiten[0] }))) >= 0;
+    return einmal.length > MAX_ORDNUNG || einmal.some(gegenteil) ? [] : einmal;
   }
 
   // ---------------- Einschwingen ----------------
-  /** Die Knoten vom Anfang bis zum Knoten nr, ohne den ersten: jeder mit den Angaben des Durchlaufs, der zu ihm führte. */
-  function wegZu(knoten, nr) {
-    const weg = [];
-    for (let i = nr; knoten[i].vater !== null; i = knoten[i].vater) weg.push(knoten[i]);
-    return weg.reverse();
+  /**
+   * So viele Zustände darf die Suche in einem Schritt über den ersten Weg hinaus betrachten: Ihre Zahl wächst mit jedem
+   * unabhängigen Wettlauf auf ein Vielfaches. Darüber lässt sich der Plan nicht prüfen.
+   */
+  const MAX_ZUSTAENDE = 1000;
+
+  function ausfuehren(anlage, z, d) {
+    const danach = kopiere(anlage, z);
+    const geaendert = [];
+    if (d.w.anziehen.length + d.w.ausAn.length > 0 && d.w.abfallen.length + d.w.ausAb.length > 0) {
+      ueberlappungsprobe(anlage, danach, d.w, geaendert);
+    }
+    wendeAn(anlage, danach, d.w, geaendert);
+    return {
+      zustand: danach, geaendert: geaendert, einheiten: d.einheiten, zuerst: d.zuerst, wettlauf: d.wettlauf, gleichstand: d.gleichstand,
+    };
   }
 
-  /** Die Zustände, in die ein Durchlauf aus z führen kann, mit { zustand, geaendert, einheiten, wettlauf, gleichstand }; leer in Ruhe. */
-  function durchlauf(anlage, z) {
+  /**
+   * Die Zustände, in die ein Durchlauf aus z führen kann: [{ zustand, geaendert, einheiten, zuerst, wettlauf, gleichstand }],
+   * leer in Ruhe. `faelle(z, w)` sagt, was bei den Änderungen w geschehen kann (Form wie bei `moeglicheDurchlaeufe`).
+   */
+  function durchlauf(anlage, z, faelle) {
     const a = auswertenRoh(anlage, stellungVon(anlage, z));
     if (a.loestAus.length > 0) {
       // Der Schutz greift zuerst; danach wird neu beurteilt.
       const danach = kopiere(anlage, z);
       const geaendert = [];
       loeseAus(anlage, danach, a.loestAus, geaendert);
-      return [{ zustand: danach, geaendert: geaendert, einheiten: [], wettlauf: null, gleichstand: false }];
+      return [{ zustand: danach, geaendert: geaendert, einheiten: [], zuerst: null, wettlauf: null, gleichstand: false }];
     }
     const w = sollAenderungen(anlage, z, a);
     if (w.ruhig) return [];
-    return moeglicheDurchlaeufe(anlage, z, w).map((d) => {
-      const danach = kopiere(anlage, z);
-      const geaendert = [];
-      if (d.w.anziehen.length + d.w.ausAn.length > 0 && d.w.abfallen.length + d.w.ausAb.length > 0) {
-        ueberlappungsprobe(anlage, danach, d.w, geaendert);
-      }
-      wendeAn(anlage, danach, d.w, geaendert);
-      return { zustand: danach, geaendert: geaendert, einheiten: d.einheiten, wettlauf: d.wettlauf, gleichstand: d.gleichstand };
-    });
+    return faelle(z, w).map((d) => ausfuehren(anlage, z, d));
+  }
+
+  function folgeZu(f, ziel) {
+    return {
+      ziel: ziel, geaendert: f.geaendert, einheiten: f.einheiten, zuerst: f.zuerst, wettlauf: f.wettlauf, gleichstand: f.gleichstand,
+    };
+  }
+
+  /**
+   * Alle Zustände, durch die das Einschwingen vom Zustand `anfang` aus gehen kann, als Breitensuche: { knoten, zuGross,
+   * ohneEnde }. Ein Knoten ist { zustand, tiefe, offen (Einheiten, die dort anstehen), folgen (je möglichem Durchlauf { ziel,
+   * geaendert, einheiten, zuerst, wettlauf, gleichstand }) }. `zuGross`: Die Suche überschritt MAX_ZUSTAENDE. `ohneEnde` ist
+   * der Knoten, bei dem ein Weg MAX_DURCHLAEUFE erreichte, sonst null; in beiden Fällen ist der Graph unvollständig.
+   */
+  function einschwingGraph(anlage, anfang) {
+    const knoten = [];
+    const nummern = new Map();
+    const nummerFuer = (zustand, tiefe) => {
+      if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
+      const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
+      if (nummern.has(schluessel)) return nummern.get(schluessel);
+      nummern.set(schluessel, knoten.length);
+      knoten.push({ zustand: zustand, tiefe: tiefe, offen: [], folgen: [] });
+      return knoten.length - 1;
+    };
+    const faelle = (z, w) => moeglicheDurchlaeufe(anlage, z, w);
+    nummerFuer(anfang, 0);
+    for (let nr = 0; nr < knoten.length; nr++) {
+      const x = knoten[nr];
+      if (x.tiefe >= MAX_DURCHLAEUFE) return { knoten: knoten, zuGross: false, ohneEnde: nr };
+      const folgen = durchlauf(anlage, x.zustand, faelle);
+      // Der letzte Fall schaltet immer alles, was ansteht.
+      if (folgen.length > 0) x.offen = folgen[folgen.length - 1].einheiten;
+      x.folgen = folgen.map((f) => folgeZu(f, nummerFuer(f.zustand, x.tiefe + 1)));
+      if (knoten.length - 1 - knoten[knoten.length - 1].tiefe > MAX_ZUSTAENDE) return { knoten: knoten, zuGross: true, ohneEnde: null };
+    }
+    return { knoten: knoten, zuGross: false, ohneEnde: null };
+  }
+
+  /**
+   * Zu jedem Knoten der Weg vom Anfang mit den wenigsten Gleichständen, darunter der mit den wenigsten Durchläufen: Einen
+   * Gleichstand nennt ein Weg nur, wenn es ohne ihn nicht dorthin geht. Je Knoten { gleichstaende, laenge, nr (davor), folge }.
+   */
+  function besteWege(knoten) {
+    const wege = knoten.map(() => null);
+    wege[0] = { gleichstaende: 0, laenge: 0, nr: null, folge: null };
+    const warte = [0];
+    for (let i = 0; i < warte.length; i++) {
+      const nr = warte[i];
+      const bis = wege[nr];
+      knoten[nr].folgen.forEach((f) => {
+        const neu = { gleichstaende: bis.gleichstaende + (f.gleichstand ? 1 : 0), laenge: bis.laenge + 1, nr: nr, folge: f };
+        if (wege[f.ziel] !== null && nachWeg(neu, wege[f.ziel]) >= 0) return;
+        wege[f.ziel] = neu;
+        warte.push(f.ziel);
+      });
+    }
+    return wege;
+  }
+
+  function nachWeg(a, b) {
+    return a.gleichstaende - b.gleichstaende || a.laenge - b.laenge;
+  }
+
+  /** Die Schritte { nr, folge } vom Anfang bis zum Knoten nr. */
+  function schritteBis(wege, nr) {
+    const schritte = [];
+    for (let w = wege[nr]; w.folge !== null; w = wege[w.nr]) schritte.push({ nr: w.nr, folge: w.folge });
+    return schritte.reverse();
+  }
+
+  /** Von den Knoten `nummern` der mit dem besten Weg (siehe `besteWege`). */
+  function bester(wege, nummern) {
+    return nummern.reduce((x, nr) => ((nachWeg(wege[nr], wege[x]) || nr - x) < 0 ? nr : x));
+  }
+
+  /** Der Weg nach außen: je Durchlauf der Zustand danach und die Entscheidung, voran der Anfang. */
+  function wegAussen(knoten, schritte) {
+    return [{ zustand: knoten[0].zustand, wettlauf: null }]
+      .concat(schritte.map((s) => ({ zustand: knoten[s.folge.ziel].zustand, wettlauf: s.folge.wettlauf })));
+  }
+
+  // --- Jede für sich ---
+  // Der Graph oben lässt Unbeteiligte gemeinsam schalten und spart damit die meisten Reihenfolgen; für die Endstände genügt
+  // das. Ein Kreis kann aber gerade daran hängen, dass eine von ihnen später schaltet. Deshalb sucht ein zweiter Graph, in dem
+  // immer nur eine Einheit schaltet, nach weiteren Kreisen. Er betrachtet nur Einheiten, die im Kreis aufeinander wirken, und
+  // die, die auf diese wirken: Alle übrigen können an einem Kreis nichts ändern, vervielfachten aber die Zahl der Reihenfolgen.
+  /** Die Einheiten, die in diesem Schritt von z aus schalten können, mit ihrem Einfluss: null, wenn zwei Leiter zusammenkommen können. */
+  function einflussImSchritt(anlage, z, anfangs) {
+    const pole = poleDerAnlage(anlage, z);
+    const alle = anlage.an.map((bm, k) => k).concat(anlage.inneres.map((c, i) => anlage.an.length + i));
+    const bewegt = new Set(anfangs.map((u) => einheitsNummer(anlage, u)));
+    for (;;) {
+      const einfluss = einflussVon(anlage, pole, bewegt);
+      if (einfluss === null) return null;
+      const neu = alle.filter((v) => !bewegt.has(v) && einfluss(v).length > 0);
+      if (neu.length === 0) return { bewegt: Array.from(bewegt), einfluss: einfluss };
+      neu.forEach((v) => bewegt.add(v));
+    }
+  }
+
+  /**
+   * Die Gruppen von Einheiten (Mengen von Nummern), unter denen die Suche „jede für sich“ einen Kreis finden kann, den der erste
+   * Graph nicht enthält: je Ring von Einheiten, die aufeinander wirken, dieser und alle, die auf ihn wirken. Eine Einheit, die nur auf sich
+   * selbst wirkt, zählt, wenn sie sich über einen Öffner den eigenen Grund nehmen kann.
+   */
+  function gruppenFuerKreise(anlage, z, anfangs) {
+    const schritt = einflussImSchritt(anlage, z, anfangs);
+    if (schritt === null) {
+      const wirkend = new Set(poleDerAnlage(anlage, z).map((p) => p.wer).filter((wer) => wer >= 0));
+      return [wirkend];
+    }
+    const poleZu = new Map(schritt.bewegt.map((v) => [v, schritt.einfluss(v)]));
+    const wirkenAuf = (v) => poleZu.get(v).map((p) => p.wer);
+    const huellen = schritt.bewegt.map((v) => ({ v: v, huelle: abstaende(v, wirkenAuf) }))
+      .filter((h) => h.huelle.has(h.v))
+      .filter((h) => (
+        wirkenAuf(h.v).some((u) => u !== h.v && abstaende(u, wirkenAuf).has(h.v))
+        || h.v >= anlage.an.length || poleZu.get(h.v).some((p) => p.wer === h.v && p.oeffner)
+      ))
+      .map((h) => new Set(h.huelle.keys()));
+    const teil = (a, b) => Array.from(a).every((v) => b.has(v));
+    return huellen.filter((g, i) => !huellen.some((h, j) => j !== i && teil(g, h) && (g.size < h.size || j < i)));
+  }
+
+  /**
+   * Der Graph, in dem immer nur eine Einheit aus `gruppe` schaltet, von allen Zuständen in `knoten` aus. Liefert { knoten,
+   * zuGross, neu (Zahl der betrachteten Zustände) }; ein Knoten hat zusätzlich `her`: { samen: Nummer in `knoten` } oder { nr, folge }.
+   */
+  function graphJeFuerSich(anlage, knoten, gruppe, platz) {
+    const dabei = (u) => gruppe.has(einheitsNummer(anlage, u));
+    const schluesselDer = (z) => anlage.an.map((bm, k) => (gruppe.has(k) ? z.an[k] : '-')).join('') + '|' + z.ausg.join('') + '|'
+      + JSON.stringify(anlage.inneres.map((c, i) => (gruppe.has(anlage.an.length + i)
+        ? [z.inneres[c.id].aus, verhaltenVon(c).schluessel(kopiereJson(z.inneres[c.id].zustand))] : null)));
+    const faelle = (z, w) => einheitenVon(anlage, w).filter(dabei)
+      .map((u) => ({ w: nurEinheiten(anlage, w, [u]), einheiten: [u], zuerst: u, wettlauf: null, gleichstand: false }));
+    const nummern = new Map();
+    const liste = [];
+    const nummerFuer = (zustand, her) => {
+      const schluessel = schluesselDer(zustand);
+      if (nummern.has(schluessel)) return nummern.get(schluessel);
+      nummern.set(schluessel, liste.length);
+      liste.push({ zustand: zustand, her: her, offen: [], folgen: [] });
+      return liste.length - 1;
+    };
+    knoten.forEach((x, nr) => { if (x.folgen.length > 0) nummerFuer(x.zustand, { samen: nr }); });
+    const samen = liste.length;
+    for (let nr = 0; nr < liste.length; nr++) {
+      const x = liste[nr];
+      const folgen = durchlauf(anlage, x.zustand, faelle);
+      x.offen = folgen.reduce((summe, f) => summe.concat(f.einheiten), []);
+      x.folgen = folgen.map((f) => {
+        const folge = folgeZu(f, -1);
+        folge.ziel = nummerFuer(f.zustand, { nr: nr, folge: folge });
+        return folge;
+      });
+      if (liste.length - samen > platz) return { knoten: liste, zuGross: true, neu: liste.length - samen };
+    }
+    return { knoten: liste, zuGross: false, neu: liste.length - samen };
+  }
+
+  // --- Ergebnis ---
+  /**
+   * Das Feld `ordnung` eines Schwingens (Form an `einschwingen`): `hin` sind die Bedingungen auf dem Weg zum Knoten nr, dazu
+   * kommen die auf dem kürzesten Kreis durch ihn. Leer, wenn dieser Kreis allein kein Schwingen ist.
+   */
+  function ordnungVon(anlage, knoten, kreis, nr, hin) {
+    const runde = kreisDurch(knoten, kreis.dabei, nr);
+    const fair = kannBleiben(runde.map((s) => knoten[s.nr]), runde.map((s) => s.folge));
+    return fair ? knappeOrdnung(hin.concat(entscheidend(anlage, knoten, runde, kreis.dabei, true))) : [];
+  }
+
+  /** Das Schwingen aus dem ersten Graphen: null oder die Form, die an `einschwingen` steht. */
+  function schwingenImGraphen(anlage, knoten, wege, endstaende) {
+    const kreise = sucheKreise(knoten);
+    if (kreise.length === 0) return null;
+    const nr = bester(wege, kreise.reduce((summe, k) => summe.concat(Array.from(k.dabei)), []));
+    const kreis = kreise.find((k) => k.dabei.has(nr));
+    const schritte = schritteBis(wege, nr);
+    const immer = endstaende.length === 0;
+    const vonHier = abstaende(nr, (i) => knoten[i].folgen.map((f) => f.ziel));
+    const hin = entscheidend(anlage, knoten, schritte, dieErreichen(knoten, kreis.dabei), false);
+    return {
+      zustand: knoten[nr].zustand,
+      durchlaeufe: schritte.length + kreisDurch(knoten, kreis.dabei, nr).length,
+      weg: wegAussen(knoten, schritte),
+      immer: immer,
+      abHier: immer || !endstaende.some((e) => vonHier.has(e)),
+      ordnung: immer ? [] : ordnungVon(anlage, knoten, kreis, nr, hin),
+      kreise: kreise.map((k) => k.schwingend).filter((n, i, alle) => alle.findIndex((m) => m.join('|') === n.join('|')) === i),
+    };
+  }
+
+  /** Das Schwingen aus dem Graphen g „jede für sich“, wenn der erste Graph keinen Kreis hat; null ohne Kreis. */
+  function schwingenJeFuerSich(anlage, knoten, wege, g) {
+    const kreise = sucheKreise(g.knoten);
+    if (kreise.length === 0) return null;
+    const nr = kreise.reduce((x, k) => Math.min(x, Math.min.apply(null, Array.from(k.dabei))), Infinity);
+    const kreis = kreise.find((k) => k.dabei.has(nr));
+    const allein = [];
+    let her = g.knoten[nr].her;
+    for (; her.samen === undefined; her = g.knoten[her.nr].her) allein.unshift(her);
+    const schritte = schritteBis(wege, her.samen);
+    const erster = g.knoten.reduce((summe, x, i) => (x.her.samen === undefined ? summe : summe.concat([ [x.her.samen, i] ])), []);
+    const imKreis = dieErreichen(g.knoten, kreis.dabei);
+    const samenBleibt = dieErreichen(knoten, erster.filter((p) => imKreis.has(p[1])).map((p) => p[0]));
+    const hin = entscheidend(anlage, knoten, schritte, samenBleibt, false)
+      .concat(entscheidend(anlage, g.knoten, allein, imKreis, false));
+    return {
+      zustand: g.knoten[nr].zustand,
+      durchlaeufe: schritte.length + allein.length + kreisDurch(g.knoten, kreis.dabei, nr).length,
+      weg: wegAussen(knoten, schritte).concat(allein.map((s) => ({ zustand: g.knoten[s.folge.ziel].zustand, wettlauf: null }))),
+      immer: false,
+      abHier: false,
+      ordnung: ordnungVon(anlage, g.knoten, kreis, nr, hin),
+      kreise: kreise.map((k) => k.schwingend),
+    };
+  }
+
+  /** Das Schwingen, wenn ein Weg die Obergrenze der Durchläufe erreicht: Es schalten die Namen der letzten zwei. */
+  function schwingenOhneEnde(knoten, wege, nr) {
+    const schritte = schritteBis(wege, nr);
+    const letzte = schritte.slice(-2).reduce((summe, s) => summe.concat(s.folge.geaendert), []);
+    const einziger = knoten.length === schritte.length + 1;
+    return {
+      zustand: knoten[nr].zustand,
+      durchlaeufe: schritte.length,
+      weg: wegAussen(knoten, schritte),
+      immer: einziger,
+      abHier: einziger,
+      ordnung: [],
+      kreise: [eindeutigSortiert(letzte)],
+    };
+  }
+
+  /**
+   * Die Graphen „jede für sich“ zu den Gruppen, für die `zaehlt(gruppe)` gilt; null, wenn sie zusammen mit dem ersten Graphen
+   * mehr als MAX_ZUSTAENDE Zustände haben. Steht nirgends mehr als eine Einheit an, gleichen sie dem ersten und es gibt keine.
+   */
+  function graphenJeFuerSich(anlage, knoten, zaehlt) {
+    if (!knoten.some((x) => x.offen.length > 1)) return [];
+    let platz = MAX_ZUSTAENDE - (knoten.length - 1 - knoten[knoten.length - 1].tiefe);
+    const graphen = [];
+    for (const gruppe of gruppenFuerKreise(anlage, knoten[0].zustand, knoten[0].offen).filter(zaehlt)) {
+      const g = graphJeFuerSich(anlage, knoten, gruppe, platz);
+      if (g.zuGross) return null;
+      platz -= g.neu;
+      graphen.push(g);
+    }
+    return graphen;
+  }
+
+  /** Weitere Kreise, wenn immer nur eine Einheit schaltet: { schwingen, zuGross }. */
+  function sucheJeFuerSich(anlage, knoten, wege) {
+    // Eine Einheit allein findet der erste Graph.
+    const graphen = graphenJeFuerSich(anlage, knoten, (gruppe) => gruppe.size > 1);
+    if (graphen === null) return { schwingen: null, zuGross: true };
+    const funde = graphen.map((g) => schwingenJeFuerSich(anlage, knoten, wege, g)).filter((s) => s !== null);
+    if (funde.length === 0) return { schwingen: null, zuGross: false };
+    const kreise = funde.reduce((summe, s) => summe.concat(s.kreise), []);
+    return { schwingen: Object.assign({}, funde[0], { kreise: kreise }), zuGross: false };
+  }
+
+  /**
+   * Ob eine Anlage, die im ersten Graphen nie zur Ruhe kommt, es auch dann nicht tut, wenn jede Einheit für sich schaltet: Dafür
+   * muss eine Gruppe in jeder Reihenfolge weiterschalten, oder alle zusammen, wenn je nach Verlauf eine andere nicht zur Ruhe
+   * kommt. Lässt sich das nicht zu Ende suchen, gilt es nicht als sicher.
+   */
+  function schwingtImmer(anlage, knoten) {
+    const rastlos = (g) => g.knoten.every((x) => x.folgen.length > 0);
+    const graphen = graphenJeFuerSich(anlage, knoten, () => true);
+    if (graphen === null) return false;
+    if (graphen.length === 0 || graphen.some(rastlos)) return true;
+    const alle = new Set();
+    gruppenFuerKreise(anlage, knoten[0].zustand, knoten[0].offen).forEach((gruppe) => gruppe.forEach((x) => alle.add(x)));
+    const g = graphJeFuerSich(anlage, knoten, alle, MAX_ZUSTAENDE);
+    return !g.zuGross && rastlos(g);
   }
 
   /**
    * Schaltet von dem Zustand `anfang` (gehört danach dem Ergebnis) aus, bis nichts mehr schaltet
-   * (docs/adr/0015-elektrische-simulation-ohne-stroeme.md), und folgt dabei jedem Ausgang eines Wettlaufs
-   * (docs/adr/0021-wettlauf.md): eine Breitensuche über die Zustände am Anfang der Durchläufe. Ohne Wettlauf ist sie eine Kette.
+   * (docs/adr/0015-elektrische-simulation-ohne-stroeme.md), und folgt dabei jedem Verlauf eines Wettlaufs
+   * (docs/adr/0021-wettlauf.md). Ohne Wettlauf ist das eine Kette.
    *
-   * `ks` eines Ausgangs heißt genau: Auf dem Weg dorthin trat ein Kurzschluss auf (ungeschützt, auslösend oder in der
-   * Überlappung) oder ein ungeschützter besteht im Endzustand. Ein Kurzschluss, den ein Schutzorgan im selben Schritt
+   * `ks` eines Endstands heißt genau: Auf dem Weg dorthin trat ein Kurzschluss auf (ungeschützt, auslösend oder in der
+   * Überlappung) oder ein ungeschützter besteht im Endstand. Ein Kurzschluss, den ein Schutzorgan im selben Schritt
    * beendet hat, zählt; im Folgeschritt ist `ks` wieder 0. Zustände, die sich nur in `ks` unterscheiden, sind hier verschieden.
    *
-   * Ergebnis { ausgaenge, schwingen }:
-   *   ausgaenge  [{ zustand, durchlaeufe, wettlauf }], jeder Endzustand einmal, der mit den wenigsten Durchläufen zuerst.
-   *              `durchlaeufe` zählt die Durchläufe, in denen etwas geschaltet hat. `wettlauf` ist die Folge der Entscheidungen
-   *              auf dem Weg dorthin: [{ gleichzeitig, ks, beteiligte: [Namen], einheiten: [{ art: 'anziehen' | 'abfallen' | 'umschalten', bm (Index des
-   *              Betriebsmittels, null bei einem Bauteil mit Innenleben), name }] }]; ohne `gleichzeitig` ist die eine Einheit
-   *              die, die zuerst schaltet, sonst sind es alle, die im selben Augenblick schalten; `beteiligte`
-   *              sind alle, die um die Wette schalten; `ks` 1 heißt, dass schon vor dieser Entscheidung ein Kurzschluss auftrat.
-   *   schwingen  null oder { zustand, durchlaeufe, wettlauf, schwingend }: Die Anlage kann in einen Kreis geraten, in dem
-   *              sich ihr Zustand wiederholt (siehe `sucheKreise`). `schwingend` nennt, was auf solchen Kreisen schaltet:
-   *              Kennzeichen der Betriebsmittel und Bezeichnungen der Bauteile mit Innenleben, sortiert. Ebenso, wenn ein Weg
-   *              die Obergrenze von 10000 Durchläufen erreicht; dann sind es die Namen der letzten zwei Durchläufe.
+   * Eine Einheit im Ergebnis ist { art: 'anziehen' | 'abfallen' | 'umschalten', bm (Index des Betriebsmittels, null bei einem
+   * Bauteil mit Innenleben), inneres (dessen Index, sonst null), name }.
+   *
+   * Ergebnis { endstaende, schwingen, zuGross }:
+   *   endstaende [{ zustand, durchlaeufe, weg }], jeder Zustand der Ruhe einmal, nach dem Weg dorthin sortiert: der mit den
+   *              wenigsten Gleichständen zuerst, darunter der mit den wenigsten Durchläufen. `durchlaeufe` zählt die Durchläufe,
+   *              in denen etwas geschaltet hat. `weg` ist die Folge [{ zustand, wettlauf }]: voran der Anfang, dann je Durchlauf
+   *              der Zustand danach und, wenn in ihm ein Wettlauf entschieden wurde, { gleichzeitig, beteiligte: [Einheit],
+   *              einheiten: [Einheit] }, sonst null. Ohne `gleichzeitig` ist die eine Einheit in `einheiten` die, die zuerst
+   *              schaltet, sonst sind es alle, die im selben Augenblick schalten; `beteiligte` sind alle, die um die Wette schalten.
+   *   schwingen  null oder { zustand, durchlaeufe, weg, immer, abHier, ordnung, kreise }: Die Anlage kann in einen Kreis geraten,
+   *              in dem sich ihr Zustand wiederholt (siehe `sucheKreise`); `weg` führt bis dorthin.
+   *                immer    true: Sie kommt in keinem Verlauf zur Ruhe.
+   *                abHier   true: Nach diesem Weg kommt sie nicht mehr zur Ruhe.
+   *                ordnung  worauf es ankommt, damit sie schwingt: [{ immer (jedes Mal, nicht nur auf dem Weg in den Kreis),
+   *                         gleichzeitig, einheiten: [Einheit], vor: Einheit oder null }]. Mit `gleichzeitig` schalten die
+   *                         Einheiten im selben Augenblick, sonst schaltet die eine vor `vor`. Leer bei `immer` und wenn
+   *                         sich keine kurze Regel angeben lässt.
+   *                kreise   je Kreis die sortierten Namen dessen, was darin schaltet.
+   *              Schwingen heißt auch, wenn ein Weg die Obergrenze von 10000 Durchläufen erreicht; dann nennt `kreise` die Namen
+   *              der letzten zwei Durchläufe.
+   *   zuGross    true: Es gibt mehr mögliche Zustände, als sich betrachten lassen (MAX_ZUSTAENDE); dann ist `endstaende` leer
+   *              und `schwingen` null, denn über den Rest ist nichts bekannt.
    */
   function einschwingen(anlage, anfang) {
-    const knoten = [];
-    const nummern = new Map();
-    let wiederholt = false;
-    const nummerFuer = (zustand, vater, wettlauf, geaendert) => {
-      if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
-      const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
-      if (nummern.has(schluessel)) {
-        wiederholt = true;
-        return nummern.get(schluessel);
-      }
-      nummern.set(schluessel, knoten.length);
-      const tiefe = vater === null ? 0 : knoten[vater].tiefe + 1;
-      knoten.push({ zustand: zustand, vater: vater, tiefe: tiefe, wettlauf: wettlauf, geaendert: geaendert, offen: [], folgen: [] });
-      return knoten.length - 1;
-    };
-    const wettlaufBis = (nr) => wegZu(knoten, nr).filter((x) => x.wettlauf !== null)
-      .map((x) => Object.assign({ ks: knoten[x.vater].zustand.ks }, x.wettlauf));
-    const ergebnis = (nr) => ({ zustand: knoten[nr].zustand, durchlaeufe: knoten[nr].tiefe, wettlauf: wettlaufBis(nr) });
-    const ausgaenge = [];
     anfang.ks = 0;
-    nummerFuer(anfang, null, null, []);
-    for (let nr = 0; nr < knoten.length; nr++) {
-      if (knoten[nr].tiefe >= MAX_DURCHLAEUFE) {
-        const letzte = wegZu(knoten, nr).slice(-2).reduce((summe, x) => summe.concat(x.geaendert), []);
-        return { ausgaenge: ausgaenge, schwingen: Object.assign(ergebnis(nr), { schwingend: eindeutigSortiert(letzte) }) };
-      }
-      const folgen = durchlauf(anlage, knoten[nr].zustand);
-      if (folgen.length === 0) ausgaenge.push(ergebnis(nr));
-      // Der letzte Fall schaltet immer alles, was ansteht.
-      else knoten[nr].offen = folgen[folgen.length - 1].einheiten;
-      knoten[nr].folgen = folgen.map((f) => ({
-        ziel: nummerFuer(f.zustand, nr, f.wettlauf, f.geaendert), geaendert: f.geaendert, einheiten: f.einheiten,
-        gleichstand: f.gleichstand,
-      }));
+    const g = einschwingGraph(anlage, anfang);
+    const zuGross = { endstaende: [], schwingen: null, zuGross: true };
+    if (g.zuGross) return zuGross;
+    const wege = besteWege(g.knoten);
+    const ruhend = g.knoten.map((x, nr) => nr).filter((nr) => (
+      g.knoten[nr].folgen.length === 0 && (g.ohneEnde === null || nr < g.ohneEnde)
+    )).sort((a, b) => nachWeg(wege[a], wege[b]) || a - b);
+    const endstaende = ruhend.map((nr) => {
+      const schritte = schritteBis(wege, nr);
+      return { zustand: g.knoten[nr].zustand, durchlaeufe: schritte.length, weg: wegAussen(g.knoten, schritte) };
+    });
+    const ergebnis = (schwingen) => ({ endstaende: endstaende, schwingen: schwingen, zuGross: false });
+    if (g.ohneEnde !== null) return ergebnis(schwingenOhneEnde(g.knoten, wege, g.ohneEnde));
+    const schwingen = schwingenImGraphen(anlage, g.knoten, wege, ruhend);
+    if (schwingen !== null) {
+      const sicher = !schwingen.immer || schwingtImmer(anlage, g.knoten);
+      return ergebnis(sicher ? schwingen : Object.assign(schwingen, { immer: false, abHier: false }));
     }
-    const kreis = wiederholt ? sucheKreise(knoten) : null;
-    if (kreis === null) return { ausgaenge: ausgaenge, schwingen: null };
-    const r = ergebnis(kreis.nr);
-    r.durchlaeufe += kreis.laenge;
-    return { ausgaenge: ausgaenge, schwingen: Object.assign(r, { schwingend: kreis.schwingend }) };
+    const allein = sucheJeFuerSich(anlage, g.knoten, wege);
+    return allein.zuGross ? zuGross : ergebnis(allein.schwingen);
   }
 
-  /** Das eine Ergebnis für `einschalten` und `schritt` aus allen: das Schwingen, sonst der erste Ausgang. */
-  function einErgebnis(r) {
+  /** Die Einheiten einer Liste, jedes Betriebsmittel und jedes Bauteil mit Innenleben einmal, nach Namen. */
+  function einmalJeGeraet(einheiten) {
+    const gleich = (a, b) => a.bm === b.bm && a.inneres === b.inneres;
+    return einheiten.filter((u, i) => einheiten.findIndex((x) => gleich(x, u)) === i).sort((a, b) => vergleiche(a.name, b.name));
+  }
+
+  /**
+   * Das eine Ergebnis für `einschalten` und `schritt` aus allen: das Schwingen, sonst der erste Endstand. Zu groß zum
+   * Durchrechnen heißt: Der Zustand bleibt der vom Anfang des Schritts, und nichts ist über ihn hinaus bekannt.
+   */
+  function einErgebnis(r, anfang) {
     if (r.fehler !== undefined) return r;
+    const fest = { stabil: false, schwingend: [], immer: false, ordnung: [], durchlaeufe: 0, wettlauf: [], zuGross: r.zuGross };
+    if (r.zuGross) return Object.assign(fest, { zustand: anfang });
     if (r.schwingen !== null) {
       const s = r.schwingen;
-      return { zustand: s.zustand, stabil: false, schwingend: s.schwingend, durchlaeufe: s.durchlaeufe, wettlauf: [] };
+      return Object.assign(fest, {
+        zustand: s.zustand, schwingend: eindeutigSortiert(s.kreise.reduce((summe, k) => summe.concat(k), [])), immer: s.immer,
+        ordnung: s.ordnung, durchlaeufe: s.durchlaeufe,
+      });
     }
-    const a = r.ausgaenge[0];
-    const namen = r.ausgaenge.length < 2 ? [] : a.wettlauf.reduce((summe, x) => summe.concat(x.beteiligte), []);
-    return { zustand: a.zustand, stabil: true, schwingend: [], durchlaeufe: a.durchlaeufe, wettlauf: eindeutigSortiert(namen) };
+    const a = r.endstaende[0];
+    const beteiligte = r.endstaende.length < 2 ? [] : a.weg.reduce((summe, x) => summe.concat(x.wettlauf === null ? [] : x.wettlauf.beteiligte), []);
+    return Object.assign(fest, { zustand: a.zustand, stabil: true, durchlaeufe: a.durchlaeufe, wettlauf: einmalJeGeraet(beteiligte) });
   }
 
   /**
    * Der Zustand nach dem Einschalten: alle Spulen abgefallen, nichts ausgelöst, Hand- und Sensorbetätigungen wie in
    * start.bet (Liste aus 0 und 1, so lang wie `bet` der Anlage; fehlt `start` oder `bet`, ist alles in Ruhelage),
-   * dann eingeschwungen. Jedes Bauteil mit Innenleben beginnt mit dem Zustand aus `erzeuge` und Ausgängen 0.
-   * Ergebnis wie bei `schrittAlle`; bei einer fehlerhaften Anlage oder einem fehlerhaften `start` { fehler: 'Satz' }.
+   * jedes Bauteil mit Innenleben beginnt mit dem Zustand aus `erzeuge` und Ausgängen 0.
+   * Liefert { zustand }, noch nicht eingeschwungen, oder { fehler: 'Satz' }.
    */
-  function einschaltenAlle(anlage, start) {
+  function startZustand(anlage, start) {
     const f = anlageFehler(anlage);
     if (f !== null) return { fehler: f };
     let bet = anlage.bet.map(() => 0);
@@ -2074,18 +2635,36 @@
     anlage.inneres.forEach((c) => {
       inneres[c.id] = { zustand: kopiereJson(c.start), aus: nullen(c.ausgaenge.length) };
     });
-    const z = {
-      bet: bet,
-      ausg: anlage.ausg.map(() => 0),
-      an: anlage.an.map(() => 0),
-      ks: 0,
-      inneres: inneres,
+    return {
+      zustand: { bet: bet, ausg: anlage.ausg.map(() => 0), an: anlage.an.map(() => 0), ks: 0, inneres: inneres },
     };
-    return einschwingen(anlage, z);
+  }
+
+  /** Einschalten und einschwingen; Ergebnis wie bei `einschwingen`, bei einer Eingabe, die nicht passt, { fehler: 'Satz' }. */
+  function einschaltenAlle(anlage, start) {
+    const s = startZustand(anlage, start);
+    return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+  }
+
+  const NEBENSATZVERBEN = { anziehen: 'anzieht', abfallen: 'abfällt', umschalten: 'umschaltet' };
+
+  /**
+   * Eine Bedingung aus `ordnung` (siehe `einschwingen`) als Nebensatz nach „wenn“: „K3 jedes Mal abfällt, bevor K2 anzieht“.
+   * Auch eine Entscheidung eines Wettlaufs, ergänzt um `vor: null`, ist eine: „Q2 zuerst anzieht“.
+   */
+  function bedingungText(x) {
+    const nebensatz = (u, wort) => u.name + wort + ' ' + NEBENSATZVERBEN[u.art];
+    if (x.gleichzeitig) {
+      const namen = x.einheiten.map((u) => u.name);
+      return namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1] + ' im selben Augenblick schalten';
+    }
+    if (x.vor === null) return nebensatz(x.einheiten[0], ' zuerst');
+    return nebensatz(x.einheiten[0], x.immer ? ' jedes Mal' : '') + ', bevor ' + nebensatz(x.vor, '');
   }
 
   function einschalten(anlage, start) {
-    return einErgebnis(einschaltenAlle(anlage, start));
+    const s = startZustand(anlage, start);
+    return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
   }
 
   function eingeschwungen(anlage, z) {
@@ -2108,7 +2687,7 @@
       const bm = anlage.betriebsmittel[bmIndex];
       const verzoegerung = relaisRegel(bm.art, a.erregt[k] === 1, zustand.an[k] ? 1 : 0).ausstehend;
       if (verzoegerung !== null) {
-        liste.push({ art: 'zeit', k: k, kennzeichen: nameVon(bm), verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
+        liste.push({ art: 'zeit', k: k, kennzeichen: bm.name, verzoegerung: verzoegerung, zeit: zeitVon(anlage, bm) });
       }
     });
     return liste;
@@ -2166,11 +2745,22 @@
    *   ereignis { art: 'zeit', k }   nur solange der Ablauf aussteht (siehe `ereignisse`): setzt an[k] auf 1
    *                 (anzugverzögert) oder 0 (abfallverzögert)
    *
-   * Ergebnis { ausgaenge, schwingen } wie bei `einschwingen` (Zustand siehe Dateikopf). Ein Schritt aus einem nicht
-   * eingeschwungenen Zustand, mit einer fehlerhaften Anlage oder einem fehlerhaften Zustand oder mit einem
-   * unzulässigen Ereignis ist ein Eingabefehler und liefert { fehler: 'Satz' } ohne Zustand.
+   * Ergebnis wie bei `einschwingen` (Zustand siehe Dateikopf). Ein Schritt aus einem nicht eingeschwungenen Zustand, mit
+   * einer fehlerhaften Anlage oder einem fehlerhaften Zustand oder mit einem unzulässigen Ereignis ist ein Eingabefehler
+   * und liefert { fehler: 'Satz' } ohne Zustand.
    */
   function schrittAlle(anlage, zustand, ereignis) {
+    const s = nachEreignis(anlage, zustand, ereignis);
+    return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+  }
+
+  function schritt(anlage, zustand, ereignis) {
+    const s = nachEreignis(anlage, zustand, ereignis);
+    return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
+  }
+
+  /** Der Zustand gleich nach dem Ereignis, noch nicht eingeschwungen: { zustand } oder { fehler }. */
+  function nachEreignis(anlage, zustand, ereignis) {
     const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
     if (f !== null) return { fehler: f };
     if (!eingeschwungen(anlage, zustand)) {
@@ -2182,12 +2772,7 @@
     if (ereignis.art === 'eingang') abgelehnt = wendeEingangAn(z, ereignis);
     else if (ereignis.art === 'zeit') abgelehnt = wendeZeitAn(anlage, zustand, z, ereignis);
     else abgelehnt = { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
-    if (abgelehnt !== null) return abgelehnt;
-    return einschwingen(anlage, z);
-  }
-
-  function schritt(anlage, zustand, ereignis) {
-    return einErgebnis(schrittAlle(anlage, zustand, ereignis));
+    return abgelehnt !== null ? abgelehnt : { zustand: z };
   }
 
   /** Je Kontakt, Schutzorgan und Hilfskontakt { '<bauteilId>': [geschlossen je Pol] }, ohne Prototyp. */
@@ -2207,7 +2792,7 @@
   /** Je Betriebsmittel der Anlage, was die Anzeige davon braucht (siehe `anzeige`). */
   function betriebsmittelDerAnzeige(anlage, st, a) {
     return anlage.betriebsmittel.map((bm, i) => ({
-      name: nameVon(bm),
+      name: bm.name,
       art: bm.art,
       anwesend: !bm.abwesend,
       betaetigt: bm.liste === 'bet' && betaetigtIn(anlage, st, i) === 1,
@@ -2240,7 +2825,7 @@
    * anzeige = {
    *   netze            je Netz die Leiter im Knoten (Potentiale, wie bei `auswerten`)
    *   kontakte         { '<bauteilId>': [geschlossen je Pol] } für Kontakte, Schutzorgane (Pole) und Hilfskontakte
-   *   betriebsmittel   je Eintrag der Anlage: { name (Kennzeichen oder id), art, anwesend, betaetigt, ausgeloest,
+   *   betriebsmittel   je Eintrag der Anlage: { name (wie in der Anlage), art, anwesend, betaetigt, ausgeloest,
    *                    angezogen, erregt, leuchtet (alles true/false), motor (null oder { laeuft, richtung, schaltung }) }
    *   ausgeloest       Namen der ausgelösten Schutzorgane, sortiert
    *   ereignisse       die ausstehenden Zeitabläufe (siehe `ereignisse`)
@@ -2300,8 +2885,8 @@
   }
 
   return {
-    PHASEN, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt,
+    PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
+    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };

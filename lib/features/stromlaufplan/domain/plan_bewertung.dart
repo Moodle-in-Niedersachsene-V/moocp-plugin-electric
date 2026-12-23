@@ -378,8 +378,9 @@ class PlanBewertung {
       '$wer ist zu groß zum Prüfen: Die Suche braucht mehr als '
       '$hoechstZustaendeDerPruefung Zustände. Die Aufgabe verkleinern: weniger '
       'Betätigungen und Schutzorgane (Taster, Schalter, Sensoren, Schutzorgane, '
-      'Zeitrelais) oder weniger Haltekreise (Schütze mit Selbsthaltung); jede '
-      'Quelle und jeder Haltekreis vervielfacht die Zahl der Zustände.';
+      'Zeitrelais), weniger Haltekreise (Schütze mit Selbsthaltung) oder '
+      'weniger Schütze und Relais, die im selben Schritt um die Wette schalten; '
+      'jedes davon vervielfacht die Zahl der Zustände.';
 
   static String _ohneVoraussetzung(String wer, PlanBericht bericht) =>
       '$wer bekommt ${_punkte(bericht.punkte)} '

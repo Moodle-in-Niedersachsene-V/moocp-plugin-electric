@@ -36,11 +36,16 @@ FrageDaten? frageDatenAusFragenvariablen(String text) =>
     _istLogikaufgabe(text) ? null : ablage.frageDatenAusFragenvariablen(text);
 
 /// Der Plan als kurzer Text, eine Zeile je Netz (siehe [planNetzliste]), mit
-/// den Netzen, die [kern] bildet. Wirft `FormatFehler`, wenn der Kern den Plan
+/// den Netzen, die [kern] bildet. Mit [woertlich] stehen Kennzeichen und
+/// Anschlussbezeichnungen darin, wie der Plan sie schreibt; sonst ersetzt `?`
+/// alles, was nicht die übliche Form hat. Wirft `FormatFehler`, wenn der Kern den Plan
 /// nicht lesen kann. Anders als bei der Logikaufgabe braucht sie den Kern, weil
 /// die Netze aus der Lage der Leitungen entstehen.
-String netzliste(StromlaufplanPruefkern kern, Stromlaufplan plan) =>
-    planNetzliste(plan, kern.netzliste(plan));
+String netzliste(
+  StromlaufplanPruefkern kern,
+  Stromlaufplan plan, {
+  bool woertlich = false,
+}) => planNetzliste(plan, kern.netzliste(plan), woertlich: woertlich);
 
 /// Ob [plan] im Aufbau gleich [bezug] ist, sonst die Unterschiede in Worten
 /// (siehe [vergleichePlanAufbau]); im Zweifel „verschieden“.

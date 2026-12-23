@@ -1,5 +1,5 @@
 // Wettlauf (docs/adr/0021-wettlauf.md): Schalten im selben Durchlauf mehrere
-// Spulen und nimmt die eine der anderen den Grund, ist jeder Ausgang möglich.
+// Spulen und nimmt die eine der anderen den Grund, kann es verschieden enden.
 // Der Simulationskern nennt sie alle, die Bewertung geht jedem nach, und das
 // Gegenbeispiel sagt, welcher gemeint ist. Die Schaltungen sind Beispiele; die
 // Regel kennt sie nicht.
@@ -143,6 +143,24 @@ PlanSkizze k2SperrtSummer({bool ueberK9 = false}) {
     ..kette(['H9.u', 'A2.o']);
 }
 
+/// K1 oder K2 allein lässt K3 seinen Grund, beide zusammen nehmen ihn.
+final erstBeideNehmenDenGrund = Relaisschaltung([
+  'K1 = S1',
+  'K2 = S1',
+  'K3 = S1 & (!K1 | !K2 | K3)',
+]);
+
+/// S1 lässt K3 abfallen und Q1 und Q2, die sich sperren, anziehen. Schließer
+/// von K3 und Q1 in Reihe legen L1 an N, solange K3 noch und Q1 schon
+/// angezogen ist.
+PlanSkizze ueberlappungImWettlauf() =>
+    Relaisschaltung(['K3 = !S1', 'Q1 = S1 & !Q2', 'Q2 = S1 & !Q1']).skizze
+      ..bauteil('X1', 'schliesser', 'K3')
+      ..bauteil('X2', 'schliesser', 'Q1')
+      ..kette(['L1', 'X1.o'])
+      ..kette(['X1.u', 'X2.o'])
+      ..kette(['X2.u', 'N']);
+
 /// [beispiel] mit überbrückten Bauteilen: ohne [ohne], mit [leitungen].
 Map<String, Object?> _ueberbrueckt(
   String beispiel,
@@ -214,16 +232,16 @@ void main() {
   setUpAll(() async => kern = await ladePruefKern());
   tearDownAll(() => kern.freigeben());
 
-  /// Je Ausgang beim Einschalten von S1 die angezogenen Betriebsmittel.
-  List<List<String>> ausgaenge(Map<String, Object?> plan) {
+  /// Je Endstand beim Einschalten von S1 die angezogenen Betriebsmittel.
+  List<List<String>> endstaende(Map<String, Object?> plan) {
     final anlage = kern.uebersetze(null, plan);
     final n =
-        (kern.einschalten(anlage).alleAusgaenge('S1')['ausgaenge'] as List)
+        (kern.einschalten(anlage).alleEndstaende('S1')['endstaende'] as List)
             .length;
     return [
       for (var i = 1; i <= n; i++)
         () {
-          final l = kern.einschalten(anlage)..kippe('S1', ausgang: i);
+          final l = kern.einschalten(anlage)..kippe('S1', endstand: i);
           return [
             for (final b in l.anzeige['betriebsmittel'] as List)
               if ((b as Map)['angezogen'] == true) b['name'] as String,
@@ -232,8 +250,29 @@ void main() {
     ];
   }
 
+  /// Eine Einheit eines Wettlaufs, wie der Kern sie nennt.
+  Map<String, Object?> einheit(String name, [String art = 'anziehen']) => {
+    'art': art,
+    'bm': isA<int>(),
+    'inneres': null,
+    'name': name,
+  };
+
+  /// Je Endstand, wer in den Wettläufen auf dem Weg dorthin entschied:
+  /// „Q1 zuerst“ oder „Q1+Q2“ für den Gleichstand.
+  List<List<String>> entscheidungen(Object? endstaende) => [
+    for (final e in (endstaende as List).cast<Map>())
+      [
+        for (final x in (e['weg'] as List).cast<Map>())
+          if (x['wettlauf'] case final Map w)
+            [for (final u in w['einheiten'] as List) (u as Map)['name']]
+                    .join('+') +
+                (w['gleichzeitig'] == true ? '' : ' zuerst'),
+      ],
+  ];
+
   Map<String, Object?> alle(PlanSkizze s) =>
-      kern.einschalten(kern.uebersetze(null, s.plan)).alleAusgaenge('S1');
+      kern.einschalten(kern.uebersetze(null, s.plan)).alleEndstaende('S1');
 
   List<String> gegenbeispiel(Map<String, Object?> bericht, String id) =>
       (zeile(bericht, id)['gegenbeispiel'] as List).cast();
@@ -241,26 +280,24 @@ void main() {
   group('Simulation', () {
     test('zwei, die sich sperren: jedes kann gewinnen, nichts schwingt', () {
       final s = gegenseitigGesperrt(['Q1', 'Q2']);
-      expect(ausgaenge(s.plan), [
+      expect(endstaende(s.plan), [
         ['Q1'],
         ['Q2'],
       ]);
       final r = alle(s);
       expect(r['schwingen'], isNull);
-      final erster = (r['ausgaenge'] as List).first as Map;
-      expect(erster['wettlauf'], [
-        {
-          'gleichzeitig': false,
-          'ks': 0,
-          'beteiligte': ['Q1', 'Q2'],
-          'einheiten': [
-            {'art': 'anziehen', 'bm': isA<int>(), 'name': 'Q1'},
-          ],
-        },
-      ]);
+      final erster = (r['endstaende'] as List).first as Map;
+      final [anfang, danach] = (erster['weg'] as List).cast<Map>();
+      expect(anfang['wettlauf'], isNull);
+      expect(danach['zustand'], erster['zustand']);
+      expect(danach['wettlauf'], {
+        'gleichzeitig': false,
+        'beteiligte': [einheit('Q1'), einheit('Q2')],
+        'einheiten': [einheit('Q1')],
+      });
     });
 
-    test('ein einzelner Schritt nimmt den ersten Ausgang und nennt, wer um '
+    test('ein einzelner Schritt nimmt den ersten Endstand und nennt, wer um '
         'die Wette schaltet', () {
       final l = kern.einschalten(
         kern.uebersetze(null, gegenseitigGesperrt(['Q1', 'Q2']).plan),
@@ -270,40 +307,37 @@ void main() {
       expect(l.stabil, isTrue);
       expect(l.angezogen('Q1'), isTrue);
       expect(l.angezogen('Q2'), isFalse);
-      expect(l.letztes['wettlauf'], ['Q1', 'Q2']);
+      expect(l.letztes['wettlauf'], [einheit('Q1'), einheit('Q2')]);
       l.kippe('S1');
       expect(l.letztes['wettlauf'], isEmpty);
     });
 
     test('drei, die sich sperren: jedes kann gewinnen', () {
-      expect(ausgaenge(gegenseitigGesperrt(['Q1', 'Q2', 'Q3']).plan), [
+      expect(endstaende(gegenseitigGesperrt(['Q1', 'Q2', 'Q3']).plan), [
         ['Q1'],
         ['Q2'],
         ['Q3'],
       ]);
     });
 
-    test('ein Gleichstand, in dem sich beide halten, ist ein Ausgang', () {
+    test('ein Gleichstand, in dem sich beide halten, ist ein Endstand', () {
       for (final s in [
         abfallverzoegertGesperrt(),
         selbsthaltungUmgehtSperre(),
       ]) {
-        final r = ausgaenge(s.plan);
+        final r = endstaende(s.plan);
         expect(r, hasLength(3));
         expect(r.last, hasLength(2));
         expect(alle(s)['schwingen'], isNull);
       }
     });
 
-    test('ohne Wettlauf schalten alle gemeinsam: ein Ausgang', () {
+    test('ohne Wettlauf schalten alle gemeinsam: ein Endstand', () {
       final s = oeffnerUeberbrueckt();
-      expect(ausgaenge(s.plan), [
+      expect(endstaende(s.plan), [
         ['K1', 'K2'],
       ]);
-      expect(
-        ((alle(s)['ausgaenge'] as List).single as Map)['wettlauf'],
-        isEmpty,
-      );
+      expect(entscheidungen(alle(s)['endstaende']), [isEmpty]);
     });
 
     test(
@@ -311,8 +345,11 @@ void main() {
       () {
         final s = gegenseitigGesperrt(['Q1', 'Q2'], summer: true);
         final r = alle(s);
-        expect(r['ausgaenge'], isEmpty);
-        expect((r['schwingen'] as Map)['schwingend'], ['K9']);
+        expect(r['endstaende'], isEmpty);
+        expect((r['schwingen'] as Map)['kreise'], [
+          ['K9'],
+        ]);
+        expect((r['schwingen'] as Map)['immer'], isTrue);
         final l = kern.einschalten(kern.uebersetze(null, s.plan))..kippe('S1');
         expect(l.stabil, isFalse);
         expect(l.schwingend, ['K9']);
@@ -320,11 +357,11 @@ void main() {
     );
 
     test('ein Kreis, in dem ein Relais dauernd ansteht und nie schaltet, ist '
-        'kein Schwingen; alle Ausgänge dahinter werden gefunden', () {
+        'kein Schwingen; alle Endstände dahinter werden gefunden', () {
       final beide = k2BeendetDenKreis();
       expect(alle(beide)['schwingen'], isNull);
       expect(
-        ausgaenge(beide.plan),
+        endstaende(beide.plan),
         unorderedEquals([
           ['K2'],
           ['K1', 'K2'],
@@ -332,41 +369,104 @@ void main() {
       );
       final gesperrt = k2SperrtSummer();
       expect(alle(gesperrt)['schwingen'], isNull);
-      expect(ausgaenge(gesperrt.plan), [
+      expect(endstaende(gesperrt.plan), [
         ['K2'],
       ]);
     });
 
     test('fällt der Grund des anderen in jeder Runde weg, schwingt es', () {
       final r = alle(k2SperrtSummer(ueberK9: true));
-      expect((r['schwingen'] as Map)['schwingend'], contains('K9'));
+      expect((r['schwingen'] as Map)['kreise'], [contains('K9')]);
+    });
+
+    test('nehmen erst mehrere gemeinsam einem den Grund, ist es ein '
+        'Wettlauf', () {
+      final r = alle(erstBeideNehmenDenGrund.skizze);
+      expect(r['schwingen'], isNull);
+      expect(entscheidungen(r['endstaende']), [
+        ['K3 zuerst'],
+        ['K1 zuerst', 'K2 zuerst'],
+      ]);
+      expect(endstaende(erstBeideNehmenDenGrund.plan), [
+        ['K1', 'K2', 'K3'],
+        ['K1', 'K2'],
+      ]);
+      final erste = ((r['endstaende'] as List).first as Map)['weg'] as List;
+      expect(((erste[1] as Map)['wettlauf'] as Map)['beteiligte'], [
+        einheit('K1'),
+        einheit('K2'),
+        einheit('K3'),
+      ]);
+    });
+
+    test('Unbeteiligte schalten mit dem, der zuerst schaltet', () {
+      final r = alle(
+        Relaisschaltung(['K5 = S1', 'Q1 = S1 & !Q2', 'Q2 = S1 & !Q1']).skizze,
+      );
+      expect(entscheidungen(r['endstaende']), [
+        ['Q1 zuerst'],
+        ['Q2 zuerst'],
+      ]);
+      for (final e in (r['endstaende'] as List).cast<Map>()) {
+        expect(e['weg'], hasLength(2), reason: 'ein einziger Durchlauf');
+        expect(((e['zustand'] as Map)['an'] as List).first, 1);
+      }
+    });
+
+    test('ein Endstand nennt den Weg mit den wenigsten Gleichständen', () {
+      // K1 nimmt K2 den Grund, K2 hält sich: Beide zusammen gibt es im
+      // Gleichstand und ebenso, wenn K2 zuerst anzieht.
+      final r = alle(
+        Relaisschaltung(['K1 = S1', 'K2 = S1 & (!K1 | K2)']).skizze,
+      );
+      expect(entscheidungen(r['endstaende']), [
+        ['K1 zuerst'],
+        ['K2 zuerst'],
+      ]);
+    });
+
+    test('die Überlappung im Wettlauf kann ein Kurzschluss sein; Endstände, '
+        'die sich nur darin unterscheiden, sind verschieden', () {
+      final s = ueberlappungImWettlauf();
+      final r = alle(s);
+      expect(
+        [
+          for (final e in (r['endstaende'] as List).cast<Map>())
+            ((e['zustand'] as Map)['an'], (e['zustand'] as Map)['ks']),
+        ].map((e) => '$e'),
+        ['([0, 1, 0], 1)', '([0, 0, 1], 0)', '([0, 0, 1], 1)'],
+      );
+      expect(entscheidungen(r['endstaende']), [
+        ['Q1 zuerst'],
+        ['Q2 zuerst'],
+        ['Q1+Q2', 'Q1 zuerst'],
+      ]);
     });
 
     test('ein Bauteil mit anderer Reihenfolge und Kennungen: dieselben '
-        'Ausgänge in derselben Reihenfolge', () {
+        'Endstände in derselben Reihenfolge', () {
       for (final s in [
         gegenseitigGesperrt(['Q1', 'Q2', 'Q3']),
         abfallverzoegertGesperrt(),
         selbsthaltungUmgehtSperre(),
         k2BeendetDenKreis(),
       ]) {
-        final erwartet = ausgaenge(s.plan);
+        final erwartet = endstaende(s.plan);
         for (final variante in [0, 1]) {
-          expect(ausgaenge(gemischt(s.plan, variante)), erwartet);
+          expect(endstaende(gemischt(s.plan, variante)), erwartet);
         }
       }
     });
   });
 
   group('Bewertung', () {
-    test('was bei jedem Ausgang gilt, zählt; was am Gleichstand scheitert, '
+    test('was bei jedem Endstand gilt, zählt; was am Gleichstand scheitert, '
         'nicht', () {
       final aufgabe = beispielAufgabe('wendeschuetz');
       final plan = _wendeschuetzOhneTasterOeffner();
       final b = kern.bericht(aufgabe, plan);
       expect(b['schwingt'], isFalse);
       expect((b['punkte'], b['hoechstpunkte']), (22, 29));
-      expect(b['zustaende'], 44);
       expect(verletzt(b), {'richtung', 'verriegelt', 'kein_kurzschluss'});
       for (final id in verletzt(b)) {
         pruefeGegenbeispiel(kern, aufgabe, plan, b, id);
@@ -374,12 +474,12 @@ void main() {
       expect(
         gegenbeispiel(b, 'verriegelt').last,
         'S0 loslassen (S1 und S2 sind noch gedrückt) → Q1 und Q2 ziehen '
-        'gleichzeitig an, Kurzschluss, Q1 fällt zuerst ab, F3 löst aus',
+        'gleichzeitig an, Kurzschluss, F3 löst aus, Q1 fällt zuerst ab',
       );
     });
 
     test('eine Anforderung, die vom Gewinner abhängt, scheitert mit dem '
-        'Ausgang im Gegenbeispiel', () {
+        'Endstand im Gegenbeispiel', () {
       final aufgabe = kopie(beispielAufgabe('wendeschuetz'));
       (aufgabe['anforderungen'] as List).add({
         'id': 'q1_gewinnt',
@@ -415,7 +515,7 @@ void main() {
       },
     );
 
-    test('drei, die sich sperren, erfüllen „nie zwei“ bei jedem Ausgang', () {
+    test('drei, die sich sperren, erfüllen „nie zwei“ bei jedem Endstand', () {
       final aufgabe = _aufgabe(
         {'S1': 'schalter', 'Q1': 'schuetz', 'Q2': 'schuetz', 'Q3': 'schuetz'},
         {
@@ -451,7 +551,7 @@ void main() {
         // Schon das Einschalten hat den Wettlauf: S1 steht dabei auf Ein.
         final z = zeile(b, 'nie_beide');
         expect(z['ablauf'], isEmpty);
-        expect(z['start_ausgang'], 3);
+        expect(z['start_endstand'], 3);
         expect(gegenbeispiel(b, 'nie_beide'), [
           'Einschalten (S1 ist eingeschaltet) → $x und $y ziehen gleichzeitig an',
         ]);
@@ -493,6 +593,132 @@ void main() {
       expect(b['punkte'], 1);
     });
 
+    test('ein Betriebsmittel ohne Kennzeichen heißt nach seinem Platz im Plan, '
+        'gleich welche Kennung es hat', () {
+      final aufgabe = _aufgabe(
+        {'S1': 'schalter', 'K5': 'schuetz', 'K6': 'schuetz'},
+        {'k5': ('immer', 'S1 -> K5'), 'k6': ('immer', 'S1 -> K6')},
+      );
+      // K5 und K6 sperren sich; zwei namenlose Spulen verlieren ihren Grund,
+      // sobald K5 anzieht.
+      List<Object?> bericht(String erste, String zweite) {
+        final s = Relaisschaltung(['K5 = S1 & !K6', 'K6 = S1 & !K5']).skizze
+          ..bauteil('W', 'schalter_s', 'S1')
+          ..bauteil('O1', 'oeffner', 'K5')
+          ..bauteil(erste, 'spule')
+          ..bauteil('O2', 'oeffner', 'K5')
+          ..bauteil(zweite, 'spule')
+          ..kette(['L1', 'W.o'])
+          ..kette(['W.u', 'O1.o'])
+          ..kette(['O1.u', '$erste.o'])
+          ..kette(['$erste.u', 'N'])
+          ..kette(['W.u', 'O2.o'])
+          ..kette(['O2.u', '$zweite.o'])
+          ..kette(['$zweite.u', 'N']);
+        final l = kern.einschalten(kern.uebersetze(null, s.plan))..kippe('S1');
+        return [
+          for (final z
+              in (kern.bericht(aufgabe, s.plan)['ergebnisse'] as List)
+                  .cast<Map>())
+            [z['id'], z['erfuellt'], z['start_endstand'], z['gegenbeispiel']],
+          for (final u in (l.letztes['wettlauf'] as List).cast<Map>())
+            u['name'],
+        ];
+      }
+
+      final vorn = bericht('AA', 'ZZ');
+      expect(vorn, bericht('ZZ', 'AA'));
+      expect('$vorn', contains('Schütz in Strompfad'));
+      expect('$vorn', isNot(contains('AA')));
+    });
+
+    test('ein Impuls, der vor dem anderen endet, fällt wieder ab', () {
+      final aufgabe = _aufgabe(
+        {'S1': 'schalter', 'K1': 'schuetz', 'K3': 'schuetz'},
+        {'kein_k3': ('immer', 'nicht K3')},
+      );
+      final plan = Relaisschaltung([
+        'K1 = S1',
+        'K2 = S1 & !K1',
+        'K3 = S1 & (K2 | K3)',
+      ]).plan;
+      final b = kern.bericht(aufgabe, plan);
+      expect(gegenbeispiel(b, 'kein_k3'), [
+        'Einschalten (S1 ist eingeschaltet) → K2 zieht zuerst an, K2 fällt '
+            'wieder ab, K1 angezogen, K3 angezogen',
+      ]);
+      pruefeGegenbeispiel(kern, aufgabe, plan, b, 'kein_k3');
+    });
+
+    test('was erst mehrere gemeinsam bewirken, steht im Gegenbeispiel in der '
+        'Reihenfolge des Schaltens', () {
+      final aufgabe = _aufgabe(
+        {'S1': 'schalter', 'K3': 'schuetz'},
+        {'k3': ('immer', 'S1 -> K3')},
+      );
+      final b = kern.bericht(aufgabe, erstBeideNehmenDenGrund.plan);
+      expect(b['punkte'], 0);
+      expect(gegenbeispiel(b, 'k3'), [
+        'Einschalten (S1 ist eingeschaltet) → K1 zieht zuerst an, K2 zieht als '
+            'Nächstes an',
+      ]);
+    });
+
+    test('ein Gegenbeispiel nennt den Gleichstand nur, wenn es ihn braucht', () {
+      final aufgabe = _aufgabe(
+        {'S1': 'schalter', 'K1': 'schuetz', 'K2': 'schuetz'},
+        {'nie_beide': ('immer', 'nicht (K1 und K2)')},
+      );
+      final plan = Relaisschaltung(['K1 = S1', 'K2 = S1 & (!K1 | K2)']).plan;
+      final b = kern.bericht(aufgabe, plan);
+      expect(gegenbeispiel(b, 'nie_beide'), [
+        'Einschalten (S1 ist eingeschaltet) → K2 zieht zuerst an, K1 angezogen',
+      ]);
+      pruefeGegenbeispiel(kern, aufgabe, plan, b, 'nie_beide');
+    });
+
+    test('ein Kurzschluss in der Überlappung steht vor dem, was danach '
+        'geschieht', () {
+      final aufgabe = _aufgabe(
+        {'S1': 'schalter', 'Q1': 'schuetz', 'Q2': 'schuetz', 'K3': 'schuetz'},
+        {'kein_ks': ('immer', 'nicht kurzschluss')},
+      );
+      final plan = ueberlappungImWettlauf().plan;
+      final b = kern.bericht(aufgabe, plan);
+      expect(
+        gegenbeispiel(b, 'kein_ks').last,
+        'S1 einschalten → Q1 zieht zuerst an, Kurzschluss, K3 fällt ab',
+      );
+      pruefeGegenbeispiel(kern, aufgabe, plan, b, 'kein_ks');
+    });
+
+    test('fehlt der Rückmeldung Platz, bleibt der letzte Schritt', () {
+      final aufgabe = kopie(beispielAufgabe('wendeschuetz'));
+      aufgabe['anzeige'] = {'feedback': true};
+      for (final a in (aufgabe['anforderungen'] as List).cast<Map>()) {
+        if (const {
+          'richtung',
+          'verriegelt',
+          'kein_kurzschluss',
+        }.contains(a['id'])) {
+          a['text'] =
+              '${a['text']}, und zwar ${'in jeder Lage der Anlage ' * 10}';
+        }
+      }
+      final plan = _wendeschuetzOhneTasterOeffner();
+      final b = kern.bericht(aufgabe, plan);
+      final text = kern.rufe('PlanPruef.auswertungText', [
+        aufgabe,
+        b,
+        kern.rufe('PlanPruef.fingerabdruck', [plan]),
+        4711,
+        815,
+      ]) as String;
+      expect(text, contains('Gegenbeispiel zu'));
+      expect(text, matches(RegExp(r'\(\d+ weiterer? Schritte?\)')));
+      expect(text, contains(gegenbeispiel(b, 'richtung').last));
+    });
+
     test('andere Reihenfolge und Kennungen: derselbe Bericht', () {
       final aufgabe = _aufgabe(
         {'S1': 'schalter', 'Q1': 'schuetz', 'Q2': 'schuetz', 'Q3': 'schuetz'},
@@ -525,15 +751,15 @@ void main() {
         PlanBericht.ausJson(JsonObjekt.von(bericht, 'Bericht')).ergebnisse
             .singleWhere((e) => e.id == id);
 
-    test('der Schritt mit dem Wettlauf trägt die Nummer des Ausgangs', () {
+    test('der Schritt mit dem Wettlauf trägt die Nummer des Endstands', () {
       final b = kern.bericht(
         beispielAufgabe('wendeschuetz'),
         _wendeschuetzOhneTasterOeffner(),
       );
       final e = ergebnis(b, 'verriegelt');
-      expect(e.startAusgang, isNull);
-      expect(e.ablauf!.last.ausgang, isNotNull);
-      expect(e.ablauf!.first.ausgang, isNull);
+      expect(e.startEndstand, isNull);
+      expect(e.ablauf!.last.endstand, isNotNull);
+      expect(e.ablauf!.first.endstand, isNull);
     });
 
     test('ein Wettlauf beim Einschalten steht am Start', () {
@@ -542,7 +768,7 @@ void main() {
         {'q1': ('immer', 'S1 -> Q1')},
       );
       final b = kern.bericht(aufgabe, gegenseitigGesperrt(['Q1', 'Q2']).plan);
-      expect(ergebnis(b, 'q1').startAusgang, 2);
+      expect(ergebnis(b, 'q1').startEndstand, 2);
       expect(ergebnis(b, 'q1').ablauf, isEmpty);
     });
 
@@ -590,7 +816,7 @@ void main() {
         (kern.rufe('PlanPruef.vergleiche', [andere ?? aufgabe, a, b]) as Map)
             .cast();
 
-    test('dieselben Ausgänge sind gleich, auch vertauscht benannt', () {
+    test('dieselben Endstände sind gleich, auch vertauscht benannt', () {
       final plan = versteckt('H1', 'H1');
       expect(vergleiche(plan, plan)['ergebnis'], 'gleich');
       expect(vergleiche(plan, versteckt('H2', 'H2'))['ergebnis'], 'gleich');
@@ -603,7 +829,7 @@ void main() {
       expect(r['unterschiede'], isNotEmpty);
     });
 
-    test('ein Ausgang mehr ist ein Unterschied, in beiden Richtungen', () {
+    test('ein Endstand mehr ist ein Unterschied, in beiden Richtungen', () {
       final schuetze = _aufgabe(
         {'S1': 'schalter', 'Q1': 'schuetz', 'Q2': 'schuetz'},
         {'an': ('erreichbar', 'Q1')},

@@ -132,6 +132,48 @@ void main() {
       expect(text, isNot(contains('Passwort')));
       expect(text, contains('?'));
     });
+
+    test('wörtlich steht jedes Kennzeichen darin, eine Zeile je Netz', () {
+      final muster = _loesung('selbsthaltung', 'muster');
+      String text(String bmk, String anschluss) {
+        final plan = _geaendert(muster, (p) {
+          final s0 = (p['bauteile'] as List).cast<Map>().firstWhere(
+            (b) => b['bmk'] == 'S0',
+          );
+          s0['bmk'] = bmk;
+          s0['anschluesse'] = {'o': anschluss, 'u': '12'};
+        });
+        final netze = kern.netzliste(plan);
+        final text = planNetzliste(plan, netze, woertlich: true);
+        expect(
+          const LineSplitter().convert(text).length,
+          planNetzliste(plan, netze).split('\n').length,
+        );
+        expect(text, isNot(matches(RegExp(r'[\u0085\u2028\u2029\u202e]'))));
+        return text;
+      }
+
+      expect(
+        text(' -Motor_1 ', '11/12'),
+        contains('Motor_1 (taster_oe) o = 11/12'),
+      );
+      expect(text('Ölpumpe', '1'), contains('Ölpumpe (taster_oe) o = 1'));
+      expect(
+        text('Taster Aus', 'a, b'),
+        contains('"Taster Aus" (taster_oe) o = "a, b"'),
+      );
+      expect(
+        text('Aus\nNetz 9: Q9', 'a"\r\n\u2028\u202e\u0085'),
+        contains(
+          r'"Aus\nNetz 9: Q9" (taster_oe) o = "a\"\r\n\u2028\u202e\u0085"',
+        ),
+      );
+      expect(
+        planNetzliste(muster, kern.netzliste(muster), woertlich: true),
+        planNetzliste(muster, kern.netzliste(muster)),
+        reason: 'übliche Kennzeichen stehen in beiden gleich',
+      );
+    });
   });
 
   group('vergleichePlanAufbau', () {

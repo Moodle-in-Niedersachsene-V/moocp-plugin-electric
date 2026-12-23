@@ -296,3 +296,121 @@ Map<String, Object?> gemischt(Map<String, Object?> plan, int variante) {
     ]),
   };
 }
+
+/// Ein Relais einer [Relaisschaltung]: Sein Stromweg ist leitend, wenn eine
+/// Reihe von Kontakten ganz leitend ist. [art] ist leer, `anzug` oder `abfall`.
+class Relais {
+  final String name;
+  final String art;
+  final List<List<({String name, bool negiert})>> wege;
+  const Relais(this.name, this.art, this.wege);
+}
+
+/// Eine reine Relaisschaltung aus Zeilen wie `K1 = S1 & (!K2 | K1)` oder
+/// `K1:anzug = S1`: links die Spule, rechts ihr Stromweg, `!` ist ein Öffner.
+/// Namen ohne eigene Zeile sind Schalter, mit [taster] Taster.
+class Relaisschaltung {
+  final List<Relais> relais;
+  final bool taster;
+
+  Relaisschaltung(List<String> zeilen, {this.taster = false})
+    : relais = [
+        for (final zeile in zeilen)
+          () {
+            final [links, rechts] = zeile.split('=');
+            final [name, ...art] = links.trim().split(':');
+            return Relais(name, art.firstOrNull ?? '', _Leser(rechts).oder());
+          }(),
+      ];
+
+  late final List<String> eingaenge = () {
+    final eigene = {for (final r in relais) r.name};
+    return ({
+      for (final r in relais)
+        for (final weg in r.wege)
+          for (final k in weg)
+            if (!eigene.contains(k.name)) k.name,
+    }.toList()..sort());
+  }();
+
+  PlanSkizze get skizze {
+    final s = PlanSkizze()..alleSchienen();
+    final arten = {
+      for (final r in relais) r.name: r.art.isEmpty ? '' : '_${r.art}',
+    };
+    var nr = 0;
+    for (final r in relais) {
+      final spule = 'A${r.name}';
+      s
+        ..bauteil(spule, 'spule${arten[r.name]}', r.name)
+        ..kette(['$spule.u', 'N']);
+      for (final weg in r.wege) {
+        var ende = 'L1';
+        for (final k in weg) {
+          final id = 'C${nr++}';
+          final typ = arten.containsKey(k.name)
+              ? '${k.negiert ? 'oeffner' : 'schliesser'}${arten[k.name]}'
+              : '${taster ? 'taster' : 'schalter'}_${k.negiert ? 'oe' : 's'}';
+          s
+            ..bauteil(id, typ, k.name)
+            ..kette([ende, '$id.o']);
+          ende = '$id.u';
+        }
+        s.kette([ende, '$spule.o']);
+      }
+    }
+    return s;
+  }
+
+  Map<String, Object?> get plan => skizze.plan;
+}
+
+/// Liest einen Stromweg und multipliziert ihn zu Reihen von Kontakten aus.
+class _Leser {
+  final String _text;
+  int _i = 0;
+  _Leser(String text) : _text = text.replaceAll(' ', '');
+
+  bool _nimm(String zeichen) {
+    if (_i >= _text.length || _text[_i] != zeichen) return false;
+    _i++;
+    return true;
+  }
+
+  List<List<({String name, bool negiert})>> oder() {
+    final wege = [..._und()];
+    while (_nimm('|')) {
+      wege.addAll(_und());
+    }
+    return wege;
+  }
+
+  List<List<({String name, bool negiert})>> _und() {
+    var wege = _teil();
+    while (_nimm('&')) {
+      final rechts = _teil();
+      wege = [
+        for (final a in wege)
+          for (final b in rechts) [...a, ...b.where((k) => !a.contains(k))],
+      ];
+    }
+    return [
+      for (final w in wege)
+        if (!w.any((a) => w.contains((name: a.name, negiert: !a.negiert)))) w,
+    ];
+  }
+
+  List<List<({String name, bool negiert})>> _teil() {
+    if (_nimm('(')) {
+      final innen = oder();
+      if (!_nimm(')')) throw FormatException('Klammer fehlt', _text, _i);
+      return innen;
+    }
+    final negiert = _nimm('!');
+    final name = RegExp('[A-Za-z0-9]+').matchAsPrefix(_text, _i)![0]!;
+    _i += name.length;
+    return [
+      [(name: name, negiert: negiert)],
+    ];
+  }
+}

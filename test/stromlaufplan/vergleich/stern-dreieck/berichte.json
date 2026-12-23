@@ -1,0 +1,2465 @@
+{
+ "beschriftung-falsch": {
+  "punkte": "7 von 29",
+  "zustaende": 22,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht",
+     "S0 drücken (S1 ist noch gedrückt) → Q1 fällt ab, Q3 fällt ab, K1 fällt ab, S3 ist noch ausgelöst",
+     "S0 loslassen (S1 ist noch gedrückt) → Q1 zieht an, Q2 zieht an, S3 ist noch ausgelöst"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B22"
+      ],
+      "text": "Q4, Öffner: Im Plan gibt es kein Betriebsmittel Q4, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B5"
+      ],
+      "text": "S3, Schmelzsicherung, dreipolig: Eine Sicherung trägt den Kennbuchstaben F."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B13"
+      ],
+      "text": "S0, Taster (Öffner): 13-14 bezeichnet einen Schließer; ein Öffner endet auf 1-2."
+     },
+     {
+      "bauteile": [
+       "B21"
+      ],
+      "text": "K1, Schließer, anzugverzögert: Die Ordnungsziffer 1 trägt an K1 schon ein anderer Kontakt. Jeder Kontakt von K1 braucht eine eigene (zum Beispiel 27-28)."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   }
+  }
+ },
+ "flattert": {
+  "punkte": "0 von 29",
+  "zustaende": 2,
+  "zeilen": {
+   "stabil": {
+    "erfuellt": false,
+    "erreicht": 0,
+    "text": "Die Schaltung schwingt, es gibt 0 Punkte: Q2 schaltet ständig hin und her.",
+    "punkte": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Schaltung schwingt"
+    ],
+    "schwingend": [
+     "Q2"
+    ]
+   },
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "motor_nur_mit_netzschuetz": {
+    "text": "Der Motor hat nur bei angezogenem Netzschütz Q1 Spannung.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "nur_auf_befehl": {
+    "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   }
+  }
+ },
+ "kurzschluss-taster": {
+  "punkte": "7 von 29",
+  "zustaende": 19,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      5,
+      1
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S9 drücken und halten → Kurzschluss",
+     "S1 drücken (S9 ist noch gedrückt) → Kurzschluss"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "S9 drücken (S1 ist noch gedrückt) → Kurzschluss: M1 steht, Q1 fällt ab, Q2 fällt ab"
+    ]
+   },
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S9 drücken → Kurzschluss"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S9 drücken → Kurzschluss"
+    ]
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   }
+  }
+ },
+ "leer": {
+  "punkte": "0 von 29",
+  "zustaende": 1,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": {
+    "text": "Der Motor M1 kann laufen.",
+    "punkte": 0,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit sechs Klemmen"
+    ]
+   },
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "S1",
+     "Q1",
+     "S0",
+     "F2",
+     "Q2",
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Taster",
+     "Schütz",
+     "Taster",
+     "Motorschutzrelais",
+     "Schütz",
+     "Drehstrommotor mit sechs Klemmen"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "K1",
+     "Q3",
+     "Q2",
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Anzugverzögertes Zeitrelais",
+     "Schütz",
+     "Schütz",
+     "Drehstrommotor mit sechs Klemmen"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1",
+     "S0",
+     "F2"
+    ],
+    "fehlt_arten": [
+     "Schütz",
+     "Taster",
+     "Motorschutzrelais"
+    ]
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "S0",
+     "F2",
+     "Q1",
+     "Q2",
+     "Q3"
+    ],
+    "fehlt_arten": [
+     "Taster",
+     "Motorschutzrelais",
+     "Schütz",
+     "Schütz",
+     "Schütz"
+    ]
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2",
+     "Q3"
+    ],
+    "fehlt_arten": [
+     "Schütz",
+     "Schütz"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": false,
+    "erreicht": 0,
+    "gegenbeispiel": [
+     "S0 fehlt im Plan."
+    ],
+    "fehlt": [
+     "S0"
+    ],
+    "fehlt_arten": [
+     "Taster"
+    ]
+   },
+   "motor_nur_mit_netzschuetz": {
+    "text": "Der Motor hat nur bei angezogenem Netzschütz Q1 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1",
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit sechs Klemmen",
+     "Schütz"
+    ]
+   },
+   "nur_auf_befehl": {
+    "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1",
+     "S1"
+    ],
+    "fehlt_arten": [
+     "Schütz",
+     "Taster"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   }
+  }
+ },
+ "muster": {
+  "punkte": "29 von 29",
+  "zustaende": 11,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": 3,
+   "umschalten": 3,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3,
+   "form_zeitrelais": 1
+  }
+ },
+ "ohne-selbsthaltung": {
+  "punkte": "27 von 29",
+  "zustaende": 9,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": 3,
+   "umschalten": 3,
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "S1 loslassen → Q1 fällt ab, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3,
+   "form_zeitrelais": 1
+  }
+ },
+ "ohne-sicherung": {
+  "punkte": "27 von 29",
+  "zustaende": 11,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": 3,
+   "umschalten": 3,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B16"
+      ],
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B17"
+      ],
+      "text": "K1, Spule, anzugverzögert ist nicht abgesichert: Zwischen L1 und K1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B20"
+      ],
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B23"
+      ],
+      "text": "Q3, Spule ist nicht abgesichert: Zwischen L1 und Q3 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3,
+   "form_zeitrelais": 1
+  }
+ },
+ "ohne-verriegelung": {
+  "punkte": "7 von 29",
+  "zustaende": 22,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht",
+     "S0 drücken (S1 ist noch gedrückt) → Q1 fällt ab, Q3 fällt ab, K1 fällt ab, F3 ist noch ausgelöst",
+     "S0 loslassen (S1 ist noch gedrückt) → Q1 zieht an, Q2 zieht an, F3 ist noch ausgelöst"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   }
+  }
+ },
+ "pol-ueberbrueckt": {
+  "punkte": "27 von 29",
+  "zustaende": 11,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": 3,
+   "umschalten": 3,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": {
+    "text": "Der Motor hat nur bei angezogenem Netzschütz Q1 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [],
+    "gegenbeispiel": [
+     "Einschalten → alles aus"
+    ]
+   },
+   "nur_auf_befehl": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3,
+   "form_zeitrelais": 1
+  }
+ },
+ "schuetz-q1-dauernd-erregt": {
+  "punkte": "3 von 29",
+  "zustaende": 16,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      1,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → Q1 angezogen, Q2 angezogen, M1 läuft rechts (Stern)",
+     "S0 drücken → nichts ändert sich"
+    ]
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": {
+    "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [],
+    "gegenbeispiel": [
+     "Einschalten → Q1 angezogen, Q2 angezogen, M1 läuft rechts (Stern)"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B16"
+      ],
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B17"
+      ],
+      "text": "K1, Spule, anzugverzögert ist nicht abgesichert: Zwischen L1 und K1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B20"
+      ],
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B23"
+      ],
+      "text": "Q3, Spule ist nicht abgesichert: Zwischen L1 und Q3 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   }
+  }
+ },
+ "Gegenprobe ohne Selbsthaltung": {
+  "punkte": "27 von 29",
+  "zustaende": 9,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": 3,
+   "umschalten": 3,
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "S1 loslassen → Q1 fällt ab, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3,
+   "form_zeitrelais": 1
+  }
+ },
+ "Gegenprobe ohne Schützverriegelung": {
+  "punkte": "7 von 29",
+  "zustaende": 22,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht",
+     "S0 drücken (S1 ist noch gedrückt) → Q1 fällt ab, Q3 fällt ab, K1 fällt ab, F3 ist noch ausgelöst",
+     "S0 loslassen (S1 ist noch gedrückt) → Q1 zieht an, Q2 zieht an, F3 ist noch ausgelöst"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, F3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   }
+  }
+ },
+ "Gegenprobe Q2 über eigenen Öffner": {
+  "punkte": "0 von 29",
+  "zustaende": 2,
+  "zeilen": {
+   "stabil": {
+    "erfuellt": false,
+    "erreicht": 0,
+    "text": "Die Schaltung schwingt, es gibt 0 Punkte: Q2 schaltet ständig hin und her.",
+    "punkte": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Schaltung schwingt"
+    ],
+    "schwingend": [
+     "Q2"
+    ]
+   },
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "motor_nur_mit_netzschuetz": {
+    "text": "Der Motor hat nur bei angezogenem Netzschütz Q1 Spannung.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "nur_auf_befehl": {
+    "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   }
+  }
+ },
+ "Gegenprobe Steuerstromkreis ohne Sicherung": {
+  "punkte": "27 von 29",
+  "zustaende": 11,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": 3,
+   "umschalten": 3,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B16"
+      ],
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B17"
+      ],
+      "text": "K1, Spule, anzugverzögert ist nicht abgesichert: Zwischen L1 und K1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B20"
+      ],
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B23"
+      ],
+      "text": "Q3, Spule ist nicht abgesichert: Zwischen L1 und Q3 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3,
+   "form_zeitrelais": 1
+  }
+ },
+ "Gegenprobe falsche Beschriftung": {
+  "punkte": "7 von 29",
+  "zustaende": 22,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht",
+     "S0 drücken (S1 ist noch gedrückt) → Q1 fällt ab, Q3 fällt ab, K1 fällt ab, S3 ist noch ausgelöst",
+     "S0 loslassen (S1 ist noch gedrückt) → Q1 zieht an, Q2 zieht an, S3 ist noch ausgelöst"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → Kurzschluss: K1 zieht an, S3 löst aus, Q2 fällt ab, Q3 zieht an, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B22"
+      ],
+      "text": "Q4, Öffner: Im Plan gibt es kein Betriebsmittel Q4, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B5"
+      ],
+      "text": "S3, Schmelzsicherung, dreipolig: Eine Sicherung trägt den Kennbuchstaben F."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B13"
+      ],
+      "text": "S0, Taster (Öffner): 13-14 bezeichnet einen Schließer; ein Öffner endet auf 1-2."
+     },
+     {
+      "bauteile": [
+       "B21"
+      ],
+      "text": "K1, Schließer, anzugverzögert: Die Ordnungsziffer 1 trägt an K1 schon ein anderer Kontakt. Jeder Kontakt von K1 braucht eine eigene (zum Beispiel 27-28)."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   }
+  }
+ },
+ "ohne Q1": {
+  "punkte": "0 von 29",
+  "zustaende": 9,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": {
+    "text": "Der Motor M1 kann laufen.",
+    "punkte": 0,
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q2 zieht an"
+    ],
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q2 zieht an",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → K1 zieht an, Q2 fällt ab, Q3 zieht an"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "motor_nur_mit_netzschuetz": {
+    "text": "Der Motor hat nur bei angezogenem Netzschütz Q1 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "nur_auf_befehl": {
+    "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B15"
+      ],
+      "text": "Q1, Schließer: Im Plan gibt es kein Betriebsmittel Q1, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B6"
+      ],
+      "text": "Q1, Hauptkontakt, dreipolig: Im Plan gibt es kein Betriebsmittel Q1, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   }
+  }
+ },
+ "ohne Q2": {
+  "punkte": "5 von 29",
+  "zustaende": 11,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an"
+    ],
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B10"
+      ],
+      "text": "Q2, Hauptkontakt, dreipolig: Im Plan gibt es kein Betriebsmittel Q2, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B22"
+      ],
+      "text": "Q2, Öffner: Im Plan gibt es kein Betriebsmittel Q2, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   }
+  }
+ },
+ "ohne Q3": {
+  "punkte": "5 von 29",
+  "zustaende": 11,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an, M1 läuft rechts (Stern)",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → K1 zieht an, Q2 fällt ab, M1 steht"
+    ],
+    "fehlt": [
+     "Q3"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q3"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q3"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um“ erfüllt ist.",
+    "grund_id": "umschalten"
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B19"
+      ],
+      "text": "Q3, Öffner: Im Plan gibt es kein Betriebsmittel Q3, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B9"
+      ],
+      "text": "Q3, Hauptkontakt, dreipolig: Im Plan gibt es kein Betriebsmittel Q3, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   }
+  }
+ },
+ "ohne K1": {
+  "punkte": "18 von 29",
+  "zustaende": 9,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "anlauf": 3,
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "K1"
+    ],
+    "fehlt_arten": [
+     "Anzugverzögertes Zeitrelais"
+    ]
+   },
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um“ erfüllt ist.",
+    "grund_id": "umschalten"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um“ erfüllt ist.",
+    "grund_id": "umschalten"
+   },
+   "aus_oeffner": 1,
+   "motor_nur_mit_netzschuetz": 2,
+   "nur_auf_befehl": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B18"
+      ],
+      "text": "K1, Öffner, anzugverzögert: Im Plan gibt es kein Betriebsmittel K1, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B21"
+      ],
+      "text": "K1, Schließer, anzugverzögert: Im Plan gibt es kein Betriebsmittel K1, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 1
+   },
+   "form_anschluesse": 3,
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B18"
+      ],
+      "text": "K1, Öffner, anzugverzögert: Ein anzugverzögerter Kontakt gehört zu einem anzugverzögerten Zeitrelais; dieses Kennzeichen ist keines."
+     },
+     {
+      "bauteile": [
+       "B21"
+      ],
+      "text": "K1, Schließer, anzugverzögert: Ein anzugverzögerter Kontakt gehört zu einem anzugverzögerten Zeitrelais; dieses Kennzeichen ist keines."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   }
+  }
+ },
+ "ohne M1": {
+  "punkte": "0 von 29",
+  "zustaende": 11,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": {
+    "text": "Der Motor M1 kann laufen.",
+    "punkte": 0,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit sechs Klemmen"
+    ]
+   },
+   "anlauf": {
+    "text": "Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, Q2 zieht an"
+    ],
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit sechs Klemmen"
+    ]
+   },
+   "umschalten": {
+    "text": "Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, Q2 zieht an",
+     "Die Zeit von K1 läuft ab (S1 ist noch gedrückt) → K1 zieht an, Q2 fällt ab, Q3 zieht an"
+    ],
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit sechs Klemmen"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen alle Schütze ab.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "verriegelt": {
+    "text": "Sternschütz Q2 und Dreieckschütz Q3 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "motor_nur_mit_netzschuetz": {
+    "text": "Der Motor hat nur bei angezogenem Netzschütz Q1 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit sechs Klemmen"
+    ]
+   },
+   "nur_auf_befehl": {
+    "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_zeitrelais": {
+    "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
+    "punkte": 1,
+    "regel": "zeitrelais",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   }
+  }
+ }
+}

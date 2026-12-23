@@ -324,7 +324,7 @@ void main() {
 
   group('Betriebsmittel ohne Kennzeichen', () {
     test(
-      'zwei namenlose Spulen sind zwei Betriebsmittel, nach id sortiert',
+      'zwei namenlose Spulen sind zwei Betriebsmittel, von links nach rechts',
       () {
         final a = kern.uebersetze(
           _aufgabe([('S1', 'taster')]),
@@ -338,13 +338,13 @@ void main() {
         expect(texte(a, 'fehler'), isEmpty);
         final bm = liste(a, 'betriebsmittel');
         expect([for (final b in bm) b['kennzeichen']], ['S1', '', '']);
-        expect([for (final b in bm) b['anonymId']], [null, 'B3', 'B9']);
+        expect([for (final b in bm) b['anonymId']], [null, 'B9', 'B3']);
         expect(bm[1]['fremd'], isTrue);
         expect(bm[1]['liste'], 'an');
         expect(a['an'], [1, 2]);
         // Ein Kontakt ohne Kennzeichen gehört zu keinem Betriebsmittel.
         expect(bauteil(a, 'B5')['bm'], -1);
-        expect(bauteil(a, 'B3')['bm'], 1);
+        expect(bauteil(a, 'B3')['bm'], 2);
       },
     );
 

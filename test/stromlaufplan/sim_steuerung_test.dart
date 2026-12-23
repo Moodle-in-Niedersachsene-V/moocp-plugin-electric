@@ -359,6 +359,45 @@ globalThis.neu = function (aufgabe, plan, optionen) {
     });
   });
 
+  group('Der letzte Schritt lässt die Anlage stehen', () {
+    Object? sagt(String methode) =>
+        js.rufe('(function () { return st.$methode(); })');
+
+    test('hängt das Schwingen an der Reihenfolge, nennt sie, an welcher', () {
+      starte(
+        Relaisschaltung(['K1 = S1 & (K2 | !K1 & !K2)', 'K2 = S1 & (K1 | K2)'])
+            .plan,
+      );
+      js.rufe('setzeEin', ['S1']);
+      expect(sagt('schwingt'), isTrue);
+      expect(sagt('schwingtImmer'), isFalse);
+      expect(sagt('schwingendeNamen'), ['K1']);
+      expect(sagt('schwingBedingungen'), [
+        'K1 jedes Mal abfällt, bevor K2 anzieht',
+      ]);
+      js.rufe('(function () { return st.zuruecksetze(); })');
+      expect(sagt('schwingt'), isFalse);
+      expect(sagt('schwingBedingungen'), isEmpty);
+    });
+
+    test('ein zu großer Schritt hält sie an, bis sie zurückgesetzt wird', () {
+      starte(
+        Relaisschaltung([
+          for (var i = 1; i <= 6; i++) ...[
+            'A$i = S1 & !B$i',
+            'B$i = S1 & !A$i',
+          ],
+        ]).plan,
+      );
+      js.rufe('setzeEin', ['S1']);
+      expect(sagt('zuGross'), isTrue);
+      expect(sagt('schwingt'), isFalse);
+      expect((js.rufe('setzeAus', ['S1']) as Map)['fehler'], isNotEmpty);
+      js.rufe('(function () { return st.zuruecksetze(); })');
+      expect(sagt('zuGross'), isFalse);
+    });
+  });
+
   group('Wettlauf', () {
     Object? wettlauf() =>
         js.rufe('(function () { return st.wettlauf(); })', const []);
@@ -383,7 +422,7 @@ globalThis.neu = function (aufgabe, plan, optionen) {
       return s;
     }
 
-    test('nimmt den ersten Ausgang und nennt die Beteiligten, bis einer von '
+    test('nimmt den ersten Endstand und nennt die Beteiligten, bis einer von '
         'ihnen wieder schaltet', () {
       starte(zweiGesperrte().plan);
       expect(wettlauf(), isEmpty);
@@ -396,6 +435,20 @@ globalThis.neu = function (aufgabe, plan, optionen) {
       expect(wettlauf(), ['K1', 'K2']);
       js.rufe('setzeAus', ['S1']);
       expect(wettlauf(), isEmpty);
+    });
+
+    test('nennt ein Betriebsmittel ohne Kennzeichen nach seinem Platz', () {
+      final s = Relaisschaltung(['K1 = S1 & !K2', 'K2 = S1 & !K1']).skizze
+        ..bauteil('W', 'schalter_s', 'S1')
+        ..bauteil('O', 'oeffner', 'K1')
+        ..bauteil('A', 'spule')
+        ..kette(['L1', 'W.o'])
+        ..kette(['W.u', 'O.o'])
+        ..kette(['O.u', 'A.o'])
+        ..kette(['A.u', 'N']);
+      starte(s.plan);
+      js.rufe('setzeEin', ['S1']);
+      expect(wettlauf(), ['K1', 'K2', startsWith('Schütz in Strompfad ')]);
     });
 
     test('Zurücksetzen löscht die Meldung', () {

@@ -60,16 +60,18 @@
  *       Verhalten sich zwei Pläne derselben Aufgabe gleich? Gleich heißt: Bei jeder Folge von Betätigungen, beginnend
  *       beim Einschalten (jede Stellung der Schalter), zeigen beide nach jedem Schritt dasselbe an den Betriebsmitteln der
  *       Aufgabe, an deren Funktionen (rechts, links, stern, dreieck, spannung, oeffner, schliesser) und am Kurzschluss; es
- *       zählt nicht nur, was die Anforderungen lesen. Lässt ein Wettlauf mehrere Ausgänge zu (docs/adr/0021-wettlauf.md),
- *       müssen in beiden Plänen dieselben möglich sein und jeder für sich gleich weitergehen. Produktsuche über dieselben Quellen der Aufgabe (ElektroErkundung.vergleiche);
+ *       zählt nicht nur, was die Anforderungen lesen. Lässt ein Wettlauf mehrere Endstände zu (docs/adr/0021-wettlauf.md),
+ *       müssen in beiden Plänen dieselben möglich sein und jeder für sich gleich weitergehen. Produktsuche über dieselben
+ *       Quellen der Aufgabe (ElektroErkundung.vergleiche);
  *       eine Betätigung oder ein Zeitrelais, das nur einer der Pläne zusätzlich hat (fremd), gibt es nur in diesem Plan. Schwingen
- *       beide an derselben Stelle, ist das gleich, schwingt nur einer, ist es ein Unterschied. `folge` ist der kürzeste Ablauf
+ *       beide an derselben Stelle, ist das gleich; schwingt nur einer oder kommt der andere auch zur Ruhe, ist es ein Unterschied. `folge` ist der kürzeste Ablauf
  *       in Worten wie bei einem Gegenbeispiel („Einschalten …“, dann je Schritt ein Satz), `alt` und `neu` sagen, was danach in a
  *       und b an ist, `unterschiede` nennt die Größen, die sich unterscheiden; `quellen`, `start` und `ablauf` haben die Form wie
  *       im Bericht, damit sich der Ablauf nachspielen lässt (ein Schritt, den ein Plan nicht kennt, etwa das Ablaufen einer
- *       Zeit, die dort nicht läuft, bleibt für ihn ohne Wirkung); welchen Ausgang eines Wettlaufs die Folge meint, sagt nur
- *       `folge` („dabei: …“). Unbestimmt: ein Plan ist ungültig, hat mehr als MAX_QUELLEN
- *       Quellen, oder die Suche erreicht die Grenze (optionen.grenze, Standard GRENZE); unbestimmt gilt nie als gleich.
+ *       Zeit, die dort nicht läuft, bleibt für ihn ohne Wirkung); welchen Endstand eines Wettlaufs die Folge meint, sagt nur
+ *       `folge` („dabei: …“). Unbestimmt: ein Plan ist ungültig, hat mehr als MAX_QUELLEN Quellen, ein einzelner Schritt ist
+ *       zu groß zum Durchrechnen, oder die Suche erreicht die Grenze (optionen.grenze, Standard GRENZE); unbestimmt gilt nie
+ *       als gleich.
  *   auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) → "punkte;z;text"
  *       Das Antwortfeld ans3, mit z über die Zahlen des Fingerabdrucks. Ohne anzeige.feedback der Aufgabe bleibt der
  *       Text leer. Der Text sagt, was Punkte kostet, in 900 Zeichen: die nicht erfüllten Anforderungen mit ihrem Text, die
@@ -109,7 +111,7 @@
  *            ergebnisse: [{ id, text, punkte, art, kategorie?, regel?, erfuellt, erreicht,
  *              nicht_angerechnet, grund, grund_id,        // erfüllt, aber 0 Punkte
  *              start, ablauf, gegenbeispiel,              // nur bei verletzter „immer“-Anforderung
- *              start_ausgang,                             // nur wenn das Einschalten einen Wettlauf hat
+ *              start_endstand,                            // nur wenn das Einschalten mehrere Endstände hat
  *              fehlt, fehlt_arten,                        // nur wenn die Zeile ein Betriebsmittel nennt, das der Plan nicht hat
  *              verstoesse }] }                            // nur bei Formregeln: [{ bauteile, text }]
  *   Eine verletzte „immer“-Anforderung, deren Ausdruck nur oeffner/schliesser liest, hat keinen Ablauf, nur gegenbeispiel mit
@@ -117,10 +119,13 @@
  *   ergebnisse[0] ist die eingebaute Anforderung „stabil“. start ist die Liste der Quellennummern (ab 1) der Schalter
  *   und Sensoren, die beim Einschalten auf Ein stehen, ablauf die Liste von [Quellennummer, Wert]: Wert 1 betätigt,
  *   eingeschaltet, ausgelöst oder abgelaufen, Wert 0 losgelassen, ausgeschaltet oder zurückgesetzt.
- *   Hat ein Schritt wegen eines Wettlaufs mehrere Ausgänge, hat sein Eintrag im Ablauf eine dritte Zahl: die Nummer des
- *   Ausgangs (ab 1) in `ausgaenge` von `PlanSim.schrittAlle`, beim Einschalten steht sie in start_ausgang. Führt der letzte
- *   Schritt ins Schwingen, steht dort keine. Eine „immer“-Anforderung gilt nur, wenn sie bei jedem Ausgang gilt, eine
- *   „erreichbar“-Anforderung, wenn sie bei einem erreicht wird; kann der Plan bei irgendeinem schwingen, schwingt er.
+ *   Hat ein Schritt wegen eines Wettlaufs mehrere Endstände, hat sein Eintrag im Ablauf eine dritte Zahl: die Nummer des
+ *   Endstands (ab 1) in `endstaende` von `PlanSim.schrittAlle`, beim Einschalten steht sie in start_endstand. Führt der letzte
+ *   Schritt ins Schwingen, steht dort keine. Eine „immer“-Anforderung gilt nur, wenn sie bei jedem Endstand gilt, eine
+ *   „erreichbar“-Anforderung, wenn sie bei einem erreicht wird; kann der Plan in irgendeinem Verlauf schwingen, ist `schwingt`
+ *   true, und der Satz der Zeile „stabil“ sagt, ob er es immer tut oder worauf es ankommt.
+ *   gueltig false mit `zustaende` über 0 heißt: Der Plan ist in Ordnung, aber zu groß zum Prüfen, weil die Suche ihre Grenze
+ *   erreicht oder ein einzelner Schritt zu viele mögliche Zustände hat (PlanSim.MAX_ZUSTAENDE).
  *   Formregeln (art 'form'): Die Zeile bringt `max(0, punkte − Anzahl der Verstöße)`, aber nur, wenn die Regel im Plan
  *   etwas beurteilt hat (ein Plan ohne Bauteile bekommt keine Formpunkte), der Plan nicht schwingt und die Hülle der
  *   Voraussetzungen erfüllt ist. erfuellt heißt: beurteilt und kein Verstoß. Schienen und freie Texte beurteilt keine
@@ -664,14 +669,6 @@
     });
   }
 
-  /** Wie ein fremdes Betriebsmittel in einem Gegenbeispiel heißt: sein Kennzeichen, sonst Art und Strompfad. */
-  function fremderName(bm, zweige) {
-    if (bm.kennzeichen !== '') return bm.kennzeichen;
-    const art = grossAnfang(PlanSim.artName(bm.art).replace(/^eine? /, '').replace(/^(anzug|abfall)verzögertes /, ''));
-    const zweig = zweige.find((z) => z.bauteile.indexOf(bm.haupt[0]) >= 0);
-    return zweig === undefined ? art + ' ohne Kennzeichen' : art + ' in Strompfad ' + zweig.nr;
-  }
-
   /**
    * Die Quellen der Suche für diesen Plan, nummeriert ab 1: erst die der Aufgabe in deren Reihenfolge (`vorhanden`: Der
    * Plan hat das Betriebsmittel mit der Art der Aufgabe), danach die fremden des Plans in der Reihenfolge der Anlage.
@@ -680,7 +677,7 @@
    * und jeder richtige Plan hat weitere (Sicherung, Motorschutzschalter), die niemand von Hand auslöst; sie lösen
    * weiter aus, wenn die Simulation einen Kurzschluss findet.
    */
-  function quellenDerAnlage(daten, anlage, zweige) {
+  function quellenDerAnlage(daten, anlage) {
     const liste = daten.quellen.map((q, i) => {
       const bm = anlage.betriebsmittel[bmIndexDerAufgabe(anlage, q.kennzeichen)];
       return {
@@ -702,7 +699,7 @@
       liste.push({
         nr: liste.length + 1,
         kennzeichen: bm.kennzeichen,
-        name: fremderName(bm, zweige()),
+        name: bm.name,
         bauteil: bm.haupt[0],
         art: bm.art,
         ort: ort,
@@ -753,10 +750,13 @@
     return bet;
   }
 
-  /** Die Ergebnisse des Einschaltens (`PlanSim.einschaltenAlle`), Nummer k für die Startstellung k. */
+  /**
+   * Die Ergebnisse des Einschaltens (`PlanSim.einschaltenAlle`), Nummer k für die Startstellung k. Ist eines zu groß zum
+   * Durchrechnen, steht es an letzter Stelle: Die Suche endet dort, und die übrigen kosteten nur Zeit.
+   */
   function startErgebnisse(anlage, schalter) {
     const liste = [];
-    for (let k = 0; k < Math.pow(2, schalter.length); k++) {
+    for (let k = 0; k < Math.pow(2, schalter.length) && !(k > 0 && liste[k - 1].zuGross); k++) {
       liste.push(ohneFehler(PlanSim.einschaltenAlle(anlage, { bet: startBet(anlage, schalter, k) })));
     }
     return liste;
@@ -764,15 +764,11 @@
 
   /**
    * Die Fälle, die die Suche aus einem Ergebnis von `einschaltenAlle` oder `schrittAlle` macht: null für das Schwingen
-   * (dann nur dieses, denn ein Plan, der schwingen kann, bekommt keine Punkte), sonst die Nummern der Ausgänge ab 0.
+   * (dann nur dieses, denn ein Plan, der schwingen kann, bekommt keine Punkte) und für einen Schritt, der zu groß zum
+   * Durchrechnen ist, sonst die Nummern der Endstände ab 0.
    */
   function faelleVon(r) {
-    return r.schwingen !== null ? [null] : r.ausgaenge.map((a, i) => i);
-  }
-
-  /** Der Zustand eines Falls (siehe faelleVon; ohne `ausgang` ist es der einzige), null beim Schwingen. */
-  function zustandDesFalls(r, ausgang) {
-    return r.schwingen !== null ? null : r.ausgaenge[ausgang || 0].zustand;
+    return r.schwingen !== null || r.zuGross ? [null] : r.endstaende.map((x, i) => i);
   }
 
   /**
@@ -799,19 +795,15 @@
   /**
    * Die Maschine für ElektroErkundung (Schnittstelle dort beschrieben) über einer Anlage aus `PlanSim.uebersetze`.
    * Zustand der Maschine ist der Zustand von PlanSim; der Schlüssel enthält `ks`, weil `vorher(kurzschluss)` den
-   * Schritt davor sieht. Jeder Ausgang eines Wettlaufs ist ein eigener Start und ein eigenes Ereignis (mit `ausgang`, der
-   * Nummer ab 0): So geht die Suche jedem nach. Zusätzlich: `quellenListe` (siehe quellenDerAnlage), `fremdName(index)`
-   * (wie ein fremdes Betriebsmittel der Anlage in Sätzen heißt), `startQuellen(nr)` (die Quellen, die beim Start nr auf Ein
-   * stehen), `startFall(nr)` ({ k, ausgang, ergebnis } zum Start nr), `betaetigungen(z)` (die Ereignisse ohne ihre
-   * Ausgänge), `ergebnis(z, e)` (alles, worin das Ereignis enden kann), `beobachter` (siehe neuerBeobachter).
+   * Schritt davor sieht. Jeder Endstand eines Schritts ist ein eigener Start und ein eigenes Ereignis (mit `endstand`, der
+   * Nummer ab 0): So geht die Suche jedem nach. Zusätzlich: `quellenListe` (siehe quellenDerAnlage), `startQuellen(nr)` (die
+   * Quellen, die beim Start nr auf Ein stehen), `startFall(nr)` ({ k, endstand, ergebnis } zum Start nr), `betaetigungen(z)`
+   * (die Ereignisse ohne ihre Endstände), `ergebnis(z, e)` (alles, worin das Ereignis enden kann), `beobachter` (siehe
+   * neuerBeobachter), `merkeZuGross(r)` und `zuGross()` (ob die Suche auf einen Schritt stieß, der zu groß zum Durchrechnen
+   * ist: Dann sagt ihr Ergebnis nichts).
    */
-  function maschine(daten, anlage, schaltung) {
-    let zweigeDesPlans = null;
-    const zweige = () => {
-      if (zweigeDesPlans === null) zweigeDesPlans = PlanSim.zweige(schaltung);
-      return zweigeDesPlans;
-    };
-    const quellenListe = quellenDerAnlage(daten, anlage, zweige);
+  function maschine(daten, anlage) {
+    const quellenListe = quellenDerAnlage(daten, anlage);
     const schalter = startSchalter(quellenListe);
     const leser = leserDerSlots(daten, anlage);
     const beobachter = neuerBeobachter(daten, anlage);
@@ -821,13 +813,20 @@
         starts = [];
         startErgebnisse(anlage, schalter).forEach((r, k) => {
           const faelle = faelleVon(r);
-          faelle.forEach((nr) => starts.push({ k: k, ausgang: faelle.length > 1 ? nr : undefined, ergebnis: r }));
+          faelle.forEach((nr) => starts.push({ k: k, endstand: faelle.length > 1 ? nr : undefined, ergebnis: r }));
         });
       }
       return starts;
     };
     // Die Suche fragt zu einem Zustand erst die Ereignisse und dann jeden Schritt: Gemerkt wird nur der letzte Zustand.
     let gemerkt = { z: null, ergebnisse: null };
+    let zuGross = false;
+    const merkeZuGross = (r) => { zuGross = zuGross || r.zuGross; };
+    /** Der Zustand eines Falls (siehe faelleVon; ohne `endstand` ist es der einzige), null beim Schwingen. */
+    const zustandDesFalls = (r, endstand) => {
+      merkeZuGross(r);
+      return r.schwingen !== null || r.zuGross ? null : r.endstaende[endstand || 0].zustand;
+    };
     const ergebnis = (z, e) => {
       if (gemerkt.z !== z) gemerkt = { z: z, ergebnisse: new Map() };
       if (!gemerkt.ergebnisse.has(e.q)) gemerkt.ergebnisse.set(e.q, ohneFehler(PlanSim.schrittAlle(anlage, z, simEreignis(e))));
@@ -835,22 +834,23 @@
     };
     return {
       quellenListe: quellenListe,
-      fremdName: (index) => fremderName(anlage.betriebsmittel[index], zweige()),
       beobachter: beobachter,
       startQuellen: (nr) => eingeschalteteQuellen(schalter, startFaelle()[nr].k),
       startFall: (nr) => startFaelle()[nr],
       betaetigungen: (z) => moeglicheEreignisse(anlage, quellenListe, z),
       ergebnis: ergebnis,
-      starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.ausgang)),
+      merkeZuGross: merkeZuGross,
+      zuGross: () => zuGross,
+      starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.endstand)),
       moegliche: (z) => {
         const liste = [];
         moeglicheEreignisse(anlage, quellenListe, z).forEach((e) => {
           const faelle = faelleVon(ergebnis(z, e));
-          faelle.forEach((nr) => liste.push(faelle.length > 1 ? Object.assign({ ausgang: nr }, e) : e));
+          faelle.forEach((nr) => liste.push(faelle.length > 1 ? Object.assign({ endstand: nr }, e) : e));
         });
         return liste;
       },
-      schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.ausgang),
+      schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.endstand),
       schluessel: (z) => {
         const s = ohneFehler(PlanSim.zustandsSchluessel(anlage, z));
         beobachter.stellung(s, z);
@@ -886,44 +886,33 @@
    * Die Betriebsmittel, die ein Gegenbeispiel nennt, mit ihrer Anzeige: die der Aufgabe, die der Plan hat, und die
    * Schutzorgane des Plans, die die Aufgabe nicht nennt (Kurzschluss, F3 löst aus).
    */
-  function sichtbare(anlage, anzeige, m) {
+  function sichtbare(anlage, anzeige) {
     const liste = [];
     anlage.betriebsmittel.forEach((bm, i) => {
-      if (bm.abwesend) return;
-      if (!bm.fremd) liste.push({ index: i, bm: bm, name: bm.kennzeichen, jetzt: anzeige.betriebsmittel[i] });
-      else if (bm.liste === 'ausg') liste.push({ index: i, bm: bm, name: m.fremdName(i), jetzt: anzeige.betriebsmittel[i] });
+      if (!bm.abwesend && (!bm.fremd || bm.liste === 'ausg')) liste.push({ index: i, bm: bm, jetzt: anzeige.betriebsmittel[i] });
     });
     return liste;
   }
 
   /**
    * Was in einem Zustand an ist, einzeln in Worten: angezogene Schütze (ohne die, von denen `gesagt` es schon sagt, siehe
-   * wettlaufVon), Leuchten, laufende Motoren, ausgelöste Schutzorgane.
+   * verlaufVon), Leuchten, laufende Motoren, ausgelöste Schutzorgane.
    */
-  function zustandTeile(anlage, anzeige, m, gesagt) {
+  function zustandTeile(anlage, anzeige, gesagt) {
     const teile = [];
-    sichtbare(anlage, anzeige, m).forEach((s) => {
-      if (s.jetzt.angezogen && gesagt.get(s.index) !== 'anziehen') teile.push(s.name + ' angezogen');
-      if (s.jetzt.ausgeloest) teile.push(s.name + ' ausgelöst');
-      if (s.jetzt.leuchtet) teile.push(s.name + ' leuchtet');
-      if (s.jetzt.motor !== null && s.jetzt.motor.laeuft) teile.push(s.name + ' ' + motorText(s.jetzt.motor));
+    sichtbare(anlage, anzeige).forEach((s) => {
+      const name = s.bm.name;
+      if (s.jetzt.angezogen && gesagt.get(s.index) !== 'anziehen') teile.push(name + ' angezogen');
+      if (s.jetzt.ausgeloest) teile.push(name + ' ausgelöst');
+      if (s.jetzt.leuchtet) teile.push(name + ' leuchtet');
+      if (s.jetzt.motor !== null && s.jetzt.motor.laeuft) teile.push(name + ' ' + motorText(s.jetzt.motor));
     });
     return teile;
   }
 
-  function zustandText(anlage, anzeige, m) {
-    const teile = zustandTeile(anlage, anzeige, m, new Map()).concat(anzeige.ks ? ['Kurzschluss'] : []);
+  function zustandText(anlage, anzeige) {
+    const teile = zustandTeile(anlage, anzeige, new Map()).concat(anzeige.ks ? ['Kurzschluss'] : []);
     return teile.length > 0 ? teile.join(', ') : 'alles aus';
-  }
-
-  /** Wie das Einschalten nach einem Wettlauf endet. */
-  function startText(anlage, anzeige, m, wettlauf) {
-    if (wettlauf.teile.length === 0) return zustandText(anlage, anzeige, m);
-    return wettlauf.teile.concat(
-      zurueckgeschaltet(anlage, m, wettlauf.gesagt, null, anzeige),
-      zustandTeile(anlage, anzeige, m, wettlauf.gesagt),
-      anzeige.ks && !wettlauf.kurzschluss ? ['Kurzschluss'] : []
-    ).join(', ');
   }
 
   function verbVon(art) {
@@ -931,14 +920,18 @@
     return art === 'anziehen' ? { einer: 'zieht', viele: 'ziehen', dazu: 'an' } : { einer: 'fällt', viele: 'fallen', dazu: 'ab' };
   }
 
-  /** Eine Entscheidung eines Wettlaufs in Worten: „Q2 zieht zuerst an“ oder „Q1 und Q2 ziehen gleichzeitig an“. */
-  function entscheidungText(x, nameVon) {
+  /**
+   * Eine Entscheidung eines Wettlaufs in Worten: „Q2 zieht zuerst an“ oder „Q1 und Q2 ziehen gleichzeitig an“. Folgt sie im
+   * selben Schritt auf eine, bei der auch schon einer zuerst schaltete (`davor`, sonst null), schaltet er „als Nächstes“.
+   */
+  function entscheidungText(x, davor) {
     if (!x.gleichzeitig) {
       const verb = verbVon(x.einheiten[0].art);
-      return nameVon(x.einheiten[0]) + ' ' + verb.einer + ' zuerst ' + verb.dazu;
+      const wann = davor !== null && !davor.gleichzeitig ? ' als Nächstes ' : ' zuerst ';
+      return x.einheiten[0].name + ' ' + verb.einer + wann + verb.dazu;
     }
     const gruppen = ['anziehen', 'abfallen', 'umschalten']
-      .map((art) => ({ verb: verbVon(art), namen: x.einheiten.filter((u) => u.art === art).map(nameVon) }))
+      .map((art) => ({ verb: verbVon(art), namen: x.einheiten.filter((u) => u.art === art).map((u) => u.name) }))
       .filter((g) => g.namen.length > 0);
     const wort = (g) => (g.namen.length === 1 ? g.verb.einer : g.verb.viele);
     const satz = (g, i) => (i === 0
@@ -947,68 +940,123 @@
     return gruppen.map(satz).join(', ');
   }
 
+  /** Ob ein Schritt auf mehr als eine Weise enden kann: Nur dann entscheidet ein Wettlauf darin etwas, und der Satz nennt ihn. */
+  function istOffen(r) {
+    return r.endstaende.length + (r.schwingen === null ? 0 : 1) > 1;
+  }
+
+  /** Je Durchlauf des Falls (Endstand oder Schwingen, voran der Anfang) der Satzteil zum Wettlauf darin, sonst null. */
+  function entscheidungenVon(r, fall) {
+    let davor = null;
+    return fall.weg.map((w) => {
+      if (w.wettlauf === null || !istOffen(r)) return null;
+      const text = entscheidungText(w.wettlauf, davor);
+      davor = w.wettlauf;
+      return text;
+    });
+  }
+
   /**
-   * Der Wettlauf eines Schritts in Worten: { teile (je Entscheidung ein Satzteil; ein Kurzschluss dazwischen steht an seiner
-   * Stelle), kurzschluss (er steht schon da), gesagt (Index des Betriebsmittels → was der Satz zuletzt von ihm sagt) }. Er
-   * steht nur da, wo er etwas entscheidet: bei einem Schritt, der auch anders enden kann.
+   * Wie ein Schritt verlaufen ist, für seinen Satz: { bilder (die Anzeige nach jedem Durchlauf, voran die gleich nach dem
+   * Ereignis), entscheidungen (je Bild der Satzteil zum Wettlauf davor oder null), gesagt (Index des Betriebsmittels → was die
+   * letzte Entscheidung, die es nennt, von ihm sagt) }.
    */
-  function wettlaufVon(anlage, m, r, fall) {
+  function verlaufVon(anlage, r, fall) {
     const gesagt = new Map();
-    const offen = r.ausgaenge.length + (r.schwingen === null ? 0 : 1) > 1;
-    if (!offen) return { teile: [], kurzschluss: false, gesagt: gesagt };
-    const nameVon = (u) => (u.bm !== null && anlage.betriebsmittel[u.bm].fremd ? m.fremdName(u.bm) : u.name);
-    const teile = [];
-    let kurzschluss = false;
-    fall.wettlauf.forEach((x) => {
-      if (x.ks === 1 && !kurzschluss) {
-        teile.push('Kurzschluss');
-        kurzschluss = true;
-      }
-      teile.push(entscheidungText(x, nameVon));
-      x.einheiten.forEach((u) => { if (u.bm !== null) gesagt.set(u.bm, u.art); });
-    });
-    return { teile: teile, kurzschluss: kurzschluss, gesagt: gesagt };
+    if (istOffen(r)) fall.weg.forEach((w) => (w.wettlauf === null ? [] : w.wettlauf.einheiten).forEach((u) => { if (u.bm !== null) gesagt.set(u.bm, u.art); }));
+    const bilder = fall.weg.map((w) => ohneFehler(PlanSim.anzeige(anlage, w.zustand)));
+    return { bilder: bilder, entscheidungen: entscheidungenVon(r, fall), gesagt: gesagt };
   }
 
-  /** Was der Satz über den Wettlauf offen lässt: Wer darin geschaltet hat, am Ende des Schritts aber wieder steht wie zuvor. */
-  function zurueckgeschaltet(anlage, m, gesagt, vorher, nachher) {
-    const teile = [];
-    gesagt.forEach((art, index) => {
-      const an = nachher.betriebsmittel[index].angezogen;
-      const davor = vorher !== null && vorher.betriebsmittel[index].angezogen;
-      if (an !== davor || an === (art === 'anziehen')) return;
-      const bm = anlage.betriebsmittel[index];
-      teile.push((bm.fremd ? m.fremdName(index) : bm.kennzeichen) + (an ? ' zieht wieder an' : ' fällt wieder ab'));
-    });
-    return teile;
-  }
-
-  /** `gesagt`: was der Satz über den Wettlauf schon von dem Betriebsmittel sagt; es steht nicht doppelt da. */
-  function aenderungVon(name, vorher, nachher, e, bm, gesagt) {
-    const teile = [];
-    if (vorher.angezogen !== nachher.angezogen && gesagt !== (nachher.angezogen ? 'anziehen' : 'abfallen')) {
-      teile.push(name + (nachher.angezogen ? ' zieht an' : ' fällt ab'));
+  /** Das letzte Bild, in dem sich ändert, was `lies` von ihm liest (`davor` ist die Anzeige vor dem Schritt); -1, wenn es gleich bleibt. */
+  function letzteAenderung(bilder, davor, lies) {
+    for (let i = bilder.length - 1; i >= 0; i--) {
+      if (lies(bilder[i]) !== lies(i === 0 ? davor : bilder[i - 1])) return i;
     }
-    if (vorher.leuchtet !== nachher.leuchtet) teile.push(name + (nachher.leuchtet ? ' leuchtet' : ' erlischt'));
-    if (motorText(vorher.motor) !== motorText(nachher.motor)) teile.push(name + ' ' + motorText(nachher.motor));
-    const selbst = e !== null && e.art === 'eingang' && e.liste === 'ausg' && e.i === bm.platz;
-    if (!vorher.ausgeloest && nachher.ausgeloest && !selbst) teile.push(name + ' löst aus');
-    // Ein ausgelöstes Schutzorgan bleibt es, bis jemand es zurücksetzt: Spätere Schritte sagen es.
-    if (vorher.ausgeloest && nachher.ausgeloest) teile.push(name + ' ist noch ausgelöst');
+    return -1;
+  }
+
+  /** Was sich an einem Betriebsmittel über den ganzen Schritt geändert hat: [{ bild (wann zuletzt), text, schutz? }]. */
+  function aenderungenVon(s, davor, verlauf, e) {
+    const name = s.bm.name;
+    const vorher = davor.betriebsmittel[s.index];
+    const nachher = s.jetzt;
+    const wann = (lies) => letzteAenderung(verlauf.bilder, davor, (a) => lies(a.betriebsmittel[s.index]));
+    const teile = [];
+    const gesagt = verlauf.gesagt.get(s.index);
+    if (vorher.angezogen !== nachher.angezogen && gesagt !== (nachher.angezogen ? 'anziehen' : 'abfallen')) {
+      teile.push({ bild: wann((b) => b.angezogen), text: name + (nachher.angezogen ? ' zieht an' : ' fällt ab') });
+    }
+    if (vorher.leuchtet !== nachher.leuchtet) {
+      teile.push({ bild: wann((b) => b.leuchtet), text: name + (nachher.leuchtet ? ' leuchtet' : ' erlischt') });
+    }
+    if (motorText(vorher.motor) !== motorText(nachher.motor)) {
+      teile.push({ bild: wann((b) => motorText(b.motor)), text: name + ' ' + motorText(nachher.motor) });
+    }
+    const selbst = e.art === 'eingang' && e.liste === 'ausg' && e.i === s.bm.platz;
+    if (!vorher.ausgeloest && nachher.ausgeloest && !selbst) {
+      teile.push({ bild: wann((b) => b.ausgeloest), schutz: true, text: name + ' löst aus' });
+    }
     return teile;
   }
 
-  /** Was sich durch einen Schritt geändert hat, als Satzteil; der Wettlauf (siehe wettlaufVon) und ein Kurzschluss stehen voran. */
-  function aenderungenText(anlage, vorher, nachher, e, m, wettlauf) {
-    const davor = sichtbare(anlage, vorher, m);
+  /** Was eine Entscheidung offen lässt: Wer darin geschaltet hat, am Ende des Schritts aber wieder steht wie zuvor. Form wie bei aenderungenVon. */
+  function zurueckgeschaltet(anlage, davor, verlauf) {
     const teile = [];
-    sichtbare(anlage, nachher, m).forEach((s, k) => {
-      aenderungVon(s.name, davor[k].jetzt, s.jetzt, e, s.bm, wettlauf.gesagt.get(s.index)).forEach((t) => teile.push(t));
+    const nachher = verlauf.bilder[verlauf.bilder.length - 1];
+    verlauf.gesagt.forEach((art, index) => {
+      const an = nachher.betriebsmittel[index].angezogen;
+      if (an !== davor.betriebsmittel[index].angezogen || an === (art === 'anziehen')) return;
+      teile.push({
+        bild: letzteAenderung(verlauf.bilder, davor, (a) => a.betriebsmittel[index].angezogen),
+        text: anlage.betriebsmittel[index].name + (an ? ' zieht wieder an' : ' fällt wieder ab'),
+      });
     });
-    const rest = teile.concat(zurueckgeschaltet(anlage, m, wettlauf.gesagt, vorher, nachher)).join(', ');
-    const folge = nachher.ks && !wettlauf.kurzschluss ? 'Kurzschluss' + (rest === '' ? '' : ': ' + rest) : rest;
-    const saetze = wettlauf.teile.concat(folge === '' ? [] : [folge]);
-    return saetze.length === 0 ? 'nichts ändert sich' : saetze.join(', ');
+    return teile;
+  }
+
+  /**
+   * Die Satzteile zu einem Schritt in der Reihenfolge des Geschehens: je Durchlauf die Entscheidung des Wettlaufs, dann was sich
+   * in ihm zuletzt geändert hat. Ein Kurzschluss steht bei einem Wettlauf an seiner Stelle: vor dem, was der Durchlauf ändert,
+   * denn er löst es aus, außer er besteht erst danach. Ohne Wettlauf steht er voran.
+   */
+  function erzaehle(verlauf, aenderungen) {
+    const bilder = verlauf.bilder;
+    const mitEntscheidung = verlauf.entscheidungen.some((x) => x !== null);
+    const kurzschluss = bilder.findIndex((b) => b.ks);
+    const besteht = kurzschluss >= 0 && bilder[kurzschluss].ungeschuetzt;
+    const teile = [];
+    bilder.forEach((bild, i) => {
+      const hier = mitEntscheidung && i === kurzschluss ? ['Kurzschluss'] : [];
+      const jetzt = aenderungen.filter((x) => x.bild === i);
+      // Ein Schutzorgan löst aus, bevor in demselben Durchlauf etwas anderes geschaltet hat.
+      const geaendert = jetzt.filter((x) => x.schutz).concat(jetzt.filter((x) => !x.schutz)).map((x) => x.text);
+      const entschieden = verlauf.entscheidungen[i] === null ? [] : [ verlauf.entscheidungen[i] ];
+      teile.push.apply(teile, entschieden.concat(besteht ? geaendert.concat(hier) : hier.concat(geaendert)));
+    });
+    if (kurzschluss < 0 || mitEntscheidung) return teile;
+    return ['Kurzschluss' + (teile.length > 0 ? ': ' + teile.join(', ') : '')];
+  }
+
+  /** Was sich durch einen Schritt geändert hat, als Satzteil (siehe `erzaehle`). */
+  function aenderungenText(anlage, davor, e, verlauf) {
+    const nachher = verlauf.bilder[verlauf.bilder.length - 1];
+    const sichtbar = sichtbare(anlage, nachher);
+    const aenderungen = sichtbar.reduce((summe, s) => summe.concat(aenderungenVon(s, davor, verlauf, e)), [])
+      .concat(zurueckgeschaltet(anlage, davor, verlauf));
+    // Ein ausgelöstes Schutzorgan bleibt es, bis jemand es zurücksetzt: Spätere Schritte sagen es.
+    const noch = sichtbar.filter((s) => davor.betriebsmittel[s.index].ausgeloest && s.jetzt.ausgeloest)
+      .map((s) => s.bm.name + ' ist noch ausgelöst');
+    const teile = erzaehle(verlauf, aenderungen).concat(noch);
+    return teile.length === 0 ? 'nichts ändert sich' : teile.join(', ');
+  }
+
+  /** Wie das Einschalten endet: nach einem Wettlauf erst dessen Verlauf, dann was an ist. */
+  function startText(anlage, verlauf) {
+    const nachher = verlauf.bilder[verlauf.bilder.length - 1];
+    if (verlauf.entscheidungen.every((x) => x === null)) return zustandText(anlage, nachher);
+    const stromlos = { betriebsmittel: nachher.betriebsmittel.map(() => ({ angezogen: false })) };
+    return erzaehle(verlauf, zurueckgeschaltet(anlage, stromlos, verlauf)).concat(zustandTeile(anlage, nachher, verlauf.gesagt)).join(', ');
   }
 
   /** Wie eine Quelle heißt, die beim Einschalten an ist: ein Schalter ist eingeschaltet, alles andere (Not-Halt, Sensor) betätigt. */
@@ -1055,40 +1103,70 @@
     return text;
   }
 
+  /** Was ständig schaltet, je Kreis die Namen (`kreise` von PlanSim), als Satz ohne Punkt. */
+  function schaltetStaendig(kreise) {
+    const einer = kreise.every((namen) => namen.length === 1);
+    return kreise.map((namen) => namen.join(', ')).join(' oder ') + (einer ? ' schaltet' : ' schalten') + ' ständig hin und her';
+  }
+
+  /**
+   * Das Schwingen am Ende eines Ablaufs in Worten: { namen, immer, satz }. `immer`: Die Schaltung schwingt nach diesem Ablauf
+   * unausweichlich. Hing es an einem Wettlauf, im letzten Schritt oder davor (`frueher` ist die letzte Entscheidung in einem
+   * Schritt davor, der auch anders enden konnte, oder null), sagt der Satz, worauf es ankommt.
+   */
+  function schwingenText(s, frueher) {
+    const namen = [];
+    s.kreise.forEach((k) => k.forEach((n) => { if (namen.indexOf(n) < 0) namen.push(n); }));
+    if (s.immer && frueher === null) {
+      const einer = s.kreise.length === 1 ? '' : 'Je nachdem, was zuerst schaltet: ';
+      return { namen: namen.sort(), immer: true, satz: einer + schaltetStaendig(s.kreise) + '.' };
+    }
+    // Was in einem größeren Kreis ohnehin steht, sagt hier nichts Neues: Der Satz nennt eine Möglichkeit.
+    const groesste = s.kreise.filter((k) => !s.kreise.some((g) => g.length > k.length && k.every((n) => g.indexOf(n) >= 0)));
+    const was = schaltetStaendig(groesste);
+    const bedingungen = (frueher === null ? [] : ['zuvor ' + PlanSim.bedingungText(frueher)]).concat(s.ordnung.map(PlanSim.bedingungText));
+    const klar = s.immer || s.ordnung.length > 0;
+    return { namen: namen.sort(), immer: false, satz: was + (klar ? ', wenn ' + bedingungen.join(', und ') : ', je nachdem, was zuerst schaltet') + '.' };
+  }
+
   /**
    * Spielt Start und Ablauf eines Gegenbeispiels mit dem Simulationskern nach und beschreibt jeden Schritt. Das
-   * Ergebnis: { zeilen, schwingend }; `schwingend` nennt, was ständig hin- und herschaltet, wenn der Ablauf in ein
-   * Schwingen führt (der Ablauf endet dann dort).
+   * Ergebnis: { zeilen, schwingen }; `schwingen` (siehe schwingenText) ist null, wenn der Ablauf nicht in ein Schwingen führt
+   * (sonst endet er dort).
    */
   function spieleNach(anlage, m, spur) {
     const zeilen = [];
     const gedrueckt = new Map();
     let davor = null;
-    let schwingend = null;
+    let frueher = null;
+    let schwingen = null;
     // Bucht den Schritt und liefert den Zustand danach, null beim Schwingen.
-    const buche = (text, r, ausgang, e) => {
-      const fall = r.schwingen !== null ? r.schwingen : r.ausgaenge[ausgang || 0];
-      const wettlauf = wettlaufVon(anlage, m, r, fall);
+    const buche = (text, r, endstand, e) => {
       if (r.schwingen !== null) {
-        zeilen.push(text + ' → ' + wettlauf.teile.concat(['Schaltung schwingt']).join(', '));
-        schwingend = fall.schwingend.slice();
+        const entschieden = [];
+        entscheidungenVon(r, r.schwingen).forEach((x, i) => {
+          if (x === null) return;
+          if (r.schwingen.weg[i - 1].zustand.ks === 1 && entschieden.indexOf('Kurzschluss') < 0) entschieden.push('Kurzschluss');
+          entschieden.push(x);
+        });
+        zeilen.push(text + ' → ' + entschieden.concat([r.schwingen.abHier ? 'Schaltung schwingt' : 'Schaltung kann schwingen']).join(', '));
+        schwingen = schwingenText(r.schwingen, frueher);
         return null;
       }
-      const jetzt = ohneFehler(PlanSim.anzeige(anlage, fall.zustand));
-      const folge = davor === null
-        ? startText(anlage, jetzt, m, wettlauf)
-        : aenderungenText(anlage, davor, jetzt, e, m, wettlauf);
-      zeilen.push(text + ' → ' + folge);
-      davor = jetzt;
+      const fall = r.endstaende[endstand || 0];
+      const verlauf = verlaufVon(anlage, r, fall);
+      zeilen.push(text + ' → ' + (davor === null ? startText(anlage, verlauf) : aenderungenText(anlage, davor, e, verlauf)));
+      if (istOffen(r)) fall.weg.forEach((w) => { if (w.wettlauf !== null) frueher = Object.assign({ vor: null }, w.wettlauf); });
+      davor = verlauf.bilder[verlauf.bilder.length - 1];
       return fall.zustand;
     };
     const start = m.startFall(spur.startNr);
-    let z = buche(einschaltenText(m, spur.startNr), start.ergebnis, start.ausgang, null);
+    let z = buche(einschaltenText(m, spur.startNr), start.ergebnis, start.endstand, null);
     for (let i = 0; i < spur.ablauf.length && z !== null; i++) {
       const e = spur.ablauf[i];
-      z = buche(schrittText(m, spur.ablauf, i, gedrueckt), m.ergebnis(z, e), e.ausgang, e);
+      z = buche(schrittText(m, spur.ablauf, i, gedrueckt), m.ergebnis(z, e), e.endstand, e);
     }
-    return { zeilen: zeilen, schwingend: schwingend === null ? [] : schwingend };
+    return { zeilen: zeilen, schwingen: schwingen };
   }
 
   // ------------------------------------------------------------------
@@ -1689,23 +1767,25 @@
   function mitGegenbeispiel(r, anlage, m, spur) {
     const nachgespielt = spieleNach(anlage, m, spur);
     r.start = m.startQuellen(spur.startNr).map((q) => q.nr);
-    const ausgang = m.startFall(spur.startNr).ausgang;
-    if (ausgang !== undefined) r.start_ausgang = ausgang + 1;
-    r.ablauf = spur.ablauf.map((e) => (e.ausgang === undefined ? [e.q, e.wert] : [e.q, e.wert, e.ausgang + 1]));
+    const endstand = m.startFall(spur.startNr).endstand;
+    if (endstand !== undefined) r.start_endstand = endstand + 1;
+    r.ablauf = spur.ablauf.map((e) => (e.endstand === undefined ? [e.q, e.wert] : [e.q, e.wert, e.endstand + 1]));
     r.gegenbeispiel = nachgespielt.zeilen;
     return nachgespielt;
   }
 
+  /**
+   * Die Zeile der eingebauten Anforderung und, wenn sie verletzt ist, der Grund, aus dem die übrigen Zeilen keine Punkte
+   * bringen (sonst null): { zeile, grund }.
+   */
   function stabilZeile(anlage, m, schwingtSpur) {
     const r = Object.assign({ erfuellt: schwingtSpur === null, erreicht: 0 }, STABIL);
-    if (schwingtSpur !== null) {
-      const nachgespielt = mitGegenbeispiel(r, anlage, m, schwingtSpur);
-      r.schwingend = nachgespielt.schwingend;
-      r.text = 'Die Schaltung schwingt, es gibt 0 Punkte: ' + (r.schwingend.length > 0
-        ? r.schwingend.join(', ') + (r.schwingend.length === 1 ? ' schaltet' : ' schalten') + ' ständig hin und her.'
-        : 'Ein Schütz oder Relais schaltet ständig hin und her.');
-    }
-    return r;
+    if (schwingtSpur === null) return { zeile: r, grund: null };
+    const s = mitGegenbeispiel(r, anlage, m, schwingtSpur).schwingen;
+    const kopf = s.immer ? 'Die Schaltung schwingt' : 'Die Schaltung kann schwingen';
+    r.schwingend = s.namen;
+    r.text = kopf + ', es gibt 0 Punkte: ' + s.satz;
+    return { zeile: r, grund: kopf + ', deshalb ist nichts sicher prüfbar.' };
   }
 
   function verhaltensZeile(daten, k, urteil, ergebnis, anlage, m) {
@@ -1727,7 +1807,7 @@
     }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
-      if (urteil.schwingt !== null) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
+      if (urteil.schwingt !== null) r.grund = urteil.grund;
       else Object.assign(r, grundOhnePunkte(daten, k, erfl));
     }
     return r;
@@ -1749,7 +1829,7 @@
     if (f.beurteilt === 0 && zeile.punkte > 0) r.grund = GRUND_NICHTS_ZU_BEURTEILEN;
     else if (wert > 0 && r.erreicht === 0) {
       r.nicht_angerechnet = true;
-      if (urteil.schwingt !== null) r.grund = 'Die Schaltung schwingt, deshalb ist nichts sicher prüfbar.';
+      if (urteil.schwingt !== null) r.grund = urteil.grund;
       else Object.assign(r, grundOhnePunkte(daten, k, urteil.erfl));
     }
     return r;
@@ -1793,10 +1873,12 @@
 
   function berichtAusErgebnis(daten, anlage, m, ergebnis, formen) {
     const urteil = gesamtUrteil(daten, anlage, ergebnis);
+    const stabil = stabilZeile(anlage, m, urteil.schwingt);
+    urteil.grund = stabil.grund;
     const zeilen = daten.zeilen.map((z, k) => (
       z.art === 'form' ? formZeile(daten, k, urteil, formen) : verhaltensZeile(daten, k, urteil, ergebnis, anlage, m)
     ));
-    const ergebnisse = [stabilZeile(anlage, m, urteil.schwingt)].concat(zeilen);
+    const ergebnisse = [stabil.zeile].concat(zeilen);
     return {
       gueltig: true,
       fehler: [],
@@ -1810,10 +1892,13 @@
     };
   }
 
-  function berichtZuGrosse(daten, grenze, ergebnis, m) {
-    const satz = 'Prüfkern: Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.';
-    return berichtUngueltig(daten, [satz], ergebnis.zustaende, quellenDesBerichts(m.quellenListe));
+  function berichtZuGrosse(daten, satz, zustaende, m) {
+    return berichtUngueltig(daten, ['Prüfkern: ' + satz], zustaende, quellenDesBerichts(m.quellenListe));
   }
+
+  /** Der Satz zu einem einzelnen Schritt, der zu groß zum Durchrechnen ist. */
+  const SCHRITT_ZU_GROSS = 'Bei einem einzigen Schritt schalten so viele Schütze und Relais zugleich, dass es mehr als ' +
+    PlanSim.MAX_ZUSTAENDE + ' mögliche Zustände gibt. Das lässt sich nicht prüfen.';
 
   /** Der Satz zu einem Plan, dessen Quellen die Obergrenze überschreiten: was zu viel ist und was zu tun ist. */
   function meldungZuVieleQuellen(quellen) {
@@ -1850,9 +1935,10 @@
         if (!s.fertig) return null;
         if (bericht === null) {
           const ergebnis = s.ergebnis;
-          bericht = ergebnis.status === 'grenze'
-            ? berichtZuGrosse(daten, grenze, ergebnis, m)
-            : berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
+          if (m.zuGross()) bericht = berichtZuGrosse(daten, SCHRITT_ZU_GROSS, ergebnis.zustaende + PlanSim.MAX_ZUSTAENDE, m);
+          else if (ergebnis.status === 'grenze') {
+            bericht = berichtZuGrosse(daten, 'Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.', ergebnis.zustaende, m);
+          } else bericht = berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
         }
         return bericht;
       },
@@ -1866,7 +1952,7 @@
     const grenze = optionen && Number.isInteger(optionen.grenze) ? optionen.grenze : GRENZE;
     const anlage = PlanSim.uebersetze(aufgabe, schaltung);
     if (anlage.fehler.length > 0) return fertigeSuche(berichtUngueltig(daten, anlage.fehler, 0, []));
-    const m = maschine(daten, anlage, schaltung);
+    const m = maschine(daten, anlage);
     if (m.quellenListe.length > MAX_QUELLEN) {
       return fertigeSuche(berichtUngueltig(daten, [meldungZuVieleQuellen(m.quellenListe)], 0, quellenDesBerichts(m.quellenListe)));
     }
@@ -2029,11 +2115,32 @@
     return (anfang + teile[0]).slice(0, Math.max(0, platz - 1)) + '…';
   }
 
+  /**
+   * Der Ablauf eines Gegenbeispiels in `platz` Zeichen: Der erste Schritt sagt, womit es beginnt, die letzten, woran es
+   * scheitert; fehlt Platz, fallen die in der Mitte weg und der Satz nennt, wie viele. Reicht es nicht einmal für den letzten
+   * Schritt, bleibt dessen Ende.
+   */
+  function satzMitAblauf(anfang, schritte, trenner, ende, platz) {
+    const ganz = anfang + schritte.join(trenner) + ende;
+    if (ganz.length <= platz) return ganz;
+    for (let n = schritte.length - 2; n >= 1; n--) {
+      const luecke = '(' + (schritte.length - 1 - n) + (schritte.length - 1 - n === 1 ? ' weiterer Schritt)' : ' weitere Schritte)');
+      const satz = anfang + [schritte[0], luecke].concat(schritte.slice(-n)).join(trenner) + ende;
+      if (satz.length <= platz) return satz;
+    }
+    const letzter = schritte[schritte.length - 1] + ende;
+    const rest = platz - anfang.length - 1;
+    return rest >= letzter.length ? anfang + '…' + letzter : (anfang + '…' + letzter.slice(letzter.length - Math.max(0, rest))).slice(0, platz);
+  }
+
   const mitPunkt = (satz) => (/[.!?]$/.test(satz) ? satz : satz + '.');
   /** Der Text einer Zeile ohne den Punkt am Ende, damit er in Anführungszeichen mitten im Satz stehen kann. */
   const ohnePunkt = (r) => anfName(r).replace(/\.$/, '');
 
-  /** Die Sätze der Rückmeldung als { anfang, teile, trenner, ende }, in der Reihenfolge ihrer Wichtigkeit; leere fehlen. */
+  /**
+   * Die Sätze der Rückmeldung als { anfang, teile, trenner, ende, ablauf }, in der Reihenfolge ihrer Wichtigkeit; leere fehlen.
+   * `ablauf`: Die Teile sind Schritte, von denen der letzte zählt.
+   */
   function rueckmeldungsSaetze(b) {
     // Eine Zeile ohne Punkte, von der eine andere abhängt, kostet mittelbar Punkte und steht deshalb mit.
     const gebraucht = new Set(b.ergebnisse.map((r) => r.grund_id).filter((id) => id !== undefined));
@@ -2059,7 +2166,7 @@
       { anfang: 'Absicherung: ', teile: verstoesseDer(true), trenner: ' ', ende: '' },
       { anfang: 'Formfehler: ', teile: verstoesseDer(false), trenner: ' ', ende: '' },
     ];
-    if (beispiel) saetze.push({ anfang: 'Gegenbeispiel zu „' + ohnePunkt(beispiel) + '“: ', teile: beispiel.gegenbeispiel, trenner: '; ', ende: '.' });
+    if (beispiel) saetze.push({ anfang: 'Gegenbeispiel zu „' + ohnePunkt(beispiel) + '“: ', teile: beispiel.gegenbeispiel, trenner: '; ', ende: '.', ablauf: true });
     return saetze.filter((x) => x.teile.length > 0);
   }
 
@@ -2076,7 +2183,7 @@
     let rest = TEXT_PLATZ;
     saetze.forEach((x, i) => {
       const platz = Math.floor(rest / (saetze.length - i));
-      const satz = satzMitListe(x.anfang, x.teile, x.trenner, x.ende, platz);
+      const satz = (x.ablauf ? satzMitAblauf : satzMitListe)(x.anfang, x.teile, x.trenner, x.ende, platz);
       texte.push(satz);
       rest -= satz.length + 1;
     });
@@ -2132,7 +2239,7 @@
   /** Ein Plan für den Vergleich: seine Maschine, seine Schalter und die Startzustände zu allen Stellungen davon. */
   function vergleichsSeite(daten, aufgabe, schaltung) {
     const anlage = PlanSim.uebersetze(aufgabe, schaltung);
-    const m = maschine(daten, anlage, schaltung);
+    const m = maschine(daten, anlage);
     const schalter = startSchalter(m.quellenListe);
     return {
       anlage: anlage,
@@ -2148,7 +2255,7 @@
   // Schar): Bei einem Wettlauf weiß niemand, welcher eintritt, bis er sich zeigt. Eine Schar ist { zustaende, schwingt,
   // offen }. `schwingt`: Der Plan kann bei diesem Schritt auch schwingen. `offen`: Der Schritt lässt Verschiedenes zu sehen
   // zu; dann trennt sie als Nächstes ein Ereignis { wahl: i } nach dem, was zu sehen ist, und danach geht jeder Teil für sich weiter.
-  // Sähen die Pläne nur nach jedem Schritt dieselbe Auswahl, gälten auch Pläne als gleich, bei denen auf denselben Ausgang
+  // Sähen die Pläne nur nach jedem Schritt dieselbe Auswahl, gälten auch Pläne als gleich, bei denen auf denselben Endstand
   // Verschiedenes folgt.
   function klassenVon(m, zustaende) {
     const klassen = new Map();
@@ -2161,14 +2268,15 @@
     return Array.from(klassen.keys()).sort().map((s) => klassen.get(s));
   }
 
-  /** Die Schar aus Ergebnissen von PlanSim, null, wenn der Plan sicher schwingt. */
+  /** Die Schar aus Ergebnissen von PlanSim, null, wenn der Plan in jedem Fall schwingt (oder ein Schritt zu groß ist, siehe maschine). */
   function neueSchar(m, ergebnisse) {
     const nachSchluessel = new Map();
-    ergebnisse.forEach((r) => r.ausgaenge.forEach((a) => {
+    ergebnisse.forEach(m.merkeZuGross);
+    ergebnisse.forEach((r) => r.endstaende.forEach((a) => {
       const s = m.schluessel(a.zustand);
       if (!nachSchluessel.has(s)) nachSchluessel.set(s, a.zustand);
     }));
-    if (nachSchluessel.size === 0) return null;
+    if (nachSchluessel.size === 0 && ergebnisse.every((r) => r.zuGross || r.schwingen.immer)) return null;
     const zustaende = Array.from(nachSchluessel.keys()).sort().map((s) => nachSchluessel.get(s));
     const schwingt = ergebnisse.some((r) => r.schwingen !== null);
     return { zustaende: zustaende, schwingt: schwingt, offen: schwingt || klassenVon(m, zustaende).length > 1 };
@@ -2199,7 +2307,8 @@
         schar.zustaende.forEach((z) => s.m.betaetigungen(z).map(uebersetze).forEach((e) => nachText.set(kanonisch(e), e)));
         return Array.from(nachText.values());
       },
-      // Ein Ereignis, das nur ein Teil der Zustände kennt (eine Zeit, die nur dort läuft), schließt die übrigen aus.
+      // Ein Ereignis, das nur ein Teil der Zustände kennt (eine Zeit, die nur dort läuft), lässt die übrigen, wo sie sind: Es
+      // kommt dort nicht vor, sagt aber nicht, dass der Plan nicht dort steht.
       schritt: (schar, e) => {
         if (e.wahl !== undefined) {
           return { zustaende: klassenVon(s.m, schar.zustaende)[e.wahl].zustaende, schwingt: false, offen: false };
@@ -2207,7 +2316,7 @@
         const ergebnisse = [];
         schar.zustaende.forEach((z) => {
           const eigenes = s.m.betaetigungen(z).find((x) => kanonisch(uebersetze(x)) === kanonisch(e));
-          if (eigenes !== undefined) ergebnisse.push(s.m.ergebnis(z, eigenes));
+          ergebnisse.push(eigenes !== undefined ? s.m.ergebnis(z, eigenes) : { endstaende: [{ zustand: z }], schwingen: null, zuGross: false });
         });
         return neueSchar(s.m, ergebnisse);
       },
@@ -2229,16 +2338,16 @@
     return z;
   }
 
-  /** Was ein Plan nach dem Ablauf zeigt; bei mehreren möglichen Ausgängen alle. */
+  /** Was ein Plan nach dem Ablauf zeigt; bei mehreren möglichen Endständen alle, jeder in Anführungszeichen, denn er kann selbst eine Aufzählung sein. */
   function vergleichsZustandText(s, schar) {
     if (schar === null) return 'Der Plan schwingt';
     const texte = [];
     schar.zustaende.forEach((z) => {
-      const text = zustandText(s.anlage, ohneFehler(PlanSim.anzeige(s.anlage, z)), s.m);
+      const text = zustandText(s.anlage, ohneFehler(PlanSim.anzeige(s.anlage, z)));
       if (texte.indexOf(text) < 0) texte.push(text);
     });
     if (schar.schwingt) texte.push('der Plan schwingt');
-    return texte.length === 1 ? texte[0] : 'je nachdem, was zuerst schaltet: ' + texte.join(' oder ');
+    return texte.length === 1 ? texte[0] : 'je nachdem, was zuerst schaltet: ' + texte.map((t) => '„' + t + '“').join(' oder ');
   }
 
   function groesseText(slot) {
@@ -2254,7 +2363,10 @@
 
   /** Die Größen, in denen sich beide Pläne nach dem Ablauf unterscheiden, als Sätze; `a` und `b` sind die Scharen beider. */
   function unterschiedeText(slots, seiteA, a, seiteB, b) {
-    if (a === null || b === null) return [(a === null ? 'Der bisherige' : 'Der neue') + ' Plan schwingt, der andere nicht.'];
+    if (a === null || b === null) {
+      const wer = (a === null ? 'Der bisherige' : 'Der neue') + ' Plan schwingt';
+      return [(a === null ? b : a).schwingt ? wer + ' immer, der andere kann auch zur Ruhe kommen.' : wer + ', der andere nicht.'];
+    }
     const texte = [];
     if (a.schwingt !== b.schwingt) texte.push((a.schwingt ? 'Der bisherige' : 'Der neue') + ' Plan kann schwingen, der andere nicht.');
     const werte = (s, schar, k) => {
@@ -2279,14 +2391,14 @@
 
   /**
    * Die Folge in Worten: das Einschalten und je Schritt der Satz wie bei einem Gegenbeispiel, dazu bei einer fremden Quelle,
-   * in welchem Plan es sie gibt, und nach einem Wettlauf, welcher Ausgang gemeint ist (`ausgangText(i)` nach dem Ereignis i).
+   * in welchem Plan es sie gibt, und nach einem Wettlauf, welcher Endstand gemeint ist (`endstandText(i)` nach dem Ereignis i).
    */
-  function vergleichsFolge(quellenListe, spur, an, ausgangText) {
+  function vergleichsFolge(quellenListe, spur, an, endstandText) {
     const gedrueckt = new Map();
     const folge = [einschaltenText({ startQuellen: () => an.map((nr) => quellenListe[nr - 1]) }, 0)];
     spur.ablauf.forEach((e, i) => {
       if (e.wahl !== undefined) {
-        folge[folge.length - 1] += ' (dabei: ' + ausgangText(i) + ')';
+        folge[folge.length - 1] += ' (dabei: ' + endstandText(i) + ')';
         return;
       }
       const seite = quellenListe[e.q - 1].seite;
@@ -2308,6 +2420,8 @@
     if (fehlerB.length > 0) return unbestimmt('Der neue Plan ist ungültig: ' + fehlerB.join(' '));
     const a = vergleichsSeite(daten, aufgabe, schaltungA);
     const b = vergleichsSeite(daten, aufgabe, schaltungB);
+    // Zu den Startstellungen hinter der, die zu groß ist, gibt es keine Schar.
+    if (a.m.zuGross() || b.m.zuGross()) return unbestimmt(SCHRITT_ZU_GROSS);
     const zuViele = [a, b].find((s) => s.m.quellenListe.length > MAX_QUELLEN);
     if (zuViele !== undefined) return unbestimmt(meldungZuVieleQuellen(zuViele.m.quellenListe));
     // Die Schalter der Aufgabe stehen in beiden Plänen gleich, die fremden Schalter jedes Plans für sich: Startnummer n
@@ -2339,6 +2453,7 @@
     const wb = vergleichsMaschine(daten, b, 'B', a.fremde.length, () => startListe((x) => startVon(b, x.c, x.fb)));
     const suche = ElektroErkundung.vergleiche(wa, wb, grenze);
     suche.laufe();
+    if (a.m.zuGross() || b.m.zuGross()) return unbestimmt(SCHRITT_ZU_GROSS);
     const ergebnis = suche.ergebnis;
     if (ergebnis.ergebnis === 'gleich') return { ergebnis: 'gleich', zustaende: ergebnis.zustaende };
     if (ergebnis.ergebnis === 'unbestimmt') return unbestimmt('Die Suche erreichte die Grenze von ' + grenze + ' Zuständen.');
@@ -2351,11 +2466,11 @@
     const quellenListe = gemeinsameQuellen(daten, a, b);
     const endeA = spieleVergleichsSeite(wa, spur.startA, spur.ablauf);
     const endeB = spieleVergleichsSeite(wb, spur.startB, spur.ablauf);
-    const ausgangText = (i) => vergleichsZustandText(a, spieleVergleichsSeite(wa, spur.startA, spur.ablauf.slice(0, i + 1)));
+    const endstandText = (i) => vergleichsZustandText(a, spieleVergleichsSeite(wa, spur.startA, spur.ablauf.slice(0, i + 1)));
     return {
       ergebnis: 'verschieden',
       zustaende: ergebnis.zustaende,
-      folge: vergleichsFolge(quellenListe, spur, an, ausgangText),
+      folge: vergleichsFolge(quellenListe, spur, an, endstandText),
       alt: vergleichsZustandText(a, endeA),
       neu: vergleichsZustandText(b, endeB),
       unterschiede: unterschiedeText(daten.slots, a, endeA, b, endeB),

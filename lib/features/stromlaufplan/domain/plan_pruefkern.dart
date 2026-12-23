@@ -27,8 +27,10 @@ abstract interface class StromlaufplanPruefkern {
   );
 
   /// Wie [bewerte], aber die Suche untersucht je Plan höchstens
-  /// [hoechstZustaende] Zustände; ist sie dann nicht fertig, steht an der Stelle
-  /// des Plans `null`. So friert die Aufgabenprüfung bei einer zu großen Aufgabe
+  /// [hoechstZustaende] Zustände; ist sie dann nicht fertig oder hat ein
+  /// einzelner Schritt zu viele mögliche Zustände
+  /// ([PlanBericht.zuGrossZumPruefen]), steht an der Stelle des Plans `null`. So
+  /// friert die Aufgabenprüfung bei einer zu großen Aufgabe
   /// nicht ein. Wirft [FormatFehler] wie [bewerte].
   List<PlanBericht?> bewerteBegrenzt(
     Stromlaufplanaufgabe aufgabe,
@@ -169,7 +171,7 @@ final class PlanVerhaltenGleich extends PlanVerhaltensvergleich {
 /// [PlanBericht] (Zählung der Quellen ab 1) und lassen den Ablauf nachspielen:
 /// Ein Schritt, den ein Plan nicht kennt (das Ablaufen einer Zeit, die dort
 /// nicht läuft), bleibt für ihn ohne Wirkung. Hat ein Schritt wegen eines
-/// Wettlaufs mehrere Ausgänge, sagt nur [folge], welcher gemeint ist.
+/// Wettlaufs mehrere Endstände, sagt nur [folge], welcher gemeint ist.
 final class PlanVerhaltenVerschieden extends PlanVerhaltensvergleich {
   const PlanVerhaltenVerschieden({
     required this.folge,

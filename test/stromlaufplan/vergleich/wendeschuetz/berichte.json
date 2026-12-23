@@ -1,0 +1,2300 @@
+{
+ "beschriftung-falsch": {
+  "punkte": "18 von 29",
+  "zustaende": 37,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → Q2 zieht an, M1 läuft links",
+     "S2 loslassen → nichts ändert sich",
+     "S1 drücken → Kurzschluss: S3 löst aus, Q1 zieht an, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → Q2 zieht an, M1 läuft links",
+     "S2 loslassen → nichts ändert sich",
+     "S1 drücken → Kurzschluss: S3 löst aus, Q1 zieht an, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → Q2 zieht an, M1 läuft links",
+     "S2 loslassen → nichts ändert sich",
+     "S1 drücken → Kurzschluss: S3 löst aus, Q1 zieht an, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B16"
+      ],
+      "text": "Q3, Öffner: Im Plan gibt es kein Betriebsmittel Q3, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B5"
+      ],
+      "text": "S3, Schmelzsicherung, dreipolig: Eine Sicherung trägt den Kennbuchstaben F."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 1
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B12"
+      ],
+      "text": "S0, Taster (Öffner): 13-14 bezeichnet einen Schließer; ein Öffner endet auf 1-2."
+     },
+     {
+      "bauteile": [
+       "B21"
+      ],
+      "text": "Q1, Öffner: Die Ordnungsziffer 1 trägt an Q1 schon ein anderer Kontakt. Jeder Kontakt von Q1 braucht eine eigene (zum Beispiel 21-22)."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 1
+   }
+  }
+ },
+ "flattert": {
+  "punkte": "0 von 29",
+  "zustaende": 2,
+  "zeilen": {
+   "stabil": {
+    "erfuellt": false,
+    "erreicht": 0,
+    "text": "Die Schaltung schwingt, es gibt 0 Punkte: Q1 schaltet ständig hin und her.",
+    "punkte": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Schaltung schwingt"
+    ],
+    "schwingend": [
+     "Q1"
+    ]
+   },
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   }
+  }
+ },
+ "kurzschluss-taster": {
+  "punkte": "8 von 29",
+  "zustaende": 34,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten_links"
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, M1 läuft rechts",
+     "S9 drücken (S1 ist noch gedrückt) → Kurzschluss: M1 steht, Q1 fällt ab"
+    ]
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken und halten → Q2 zieht an, M1 läuft links",
+     "S9 drücken (S2 ist noch gedrückt) → Kurzschluss: M1 steht, Q2 fällt ab"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken und halten → Q1 zieht an, M1 läuft rechts",
+     "S9 drücken (S1 ist noch gedrückt) → Kurzschluss: M1 steht, Q1 fällt ab"
+    ]
+   },
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S9 drücken → Kurzschluss"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      5,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S9 drücken → Kurzschluss"
+    ]
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
+   }
+  }
+ },
+ "leer": {
+  "punkte": "0 von 29",
+  "zustaende": 1,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": {
+    "text": "Der Motor M1 kann im Rechtslauf laufen.",
+    "punkte": 0,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit drei Klemmen"
+    ]
+   },
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1",
+     "M1",
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz",
+     "Drehstrommotor mit drei Klemmen",
+     "Schütz"
+    ]
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "S1",
+     "S0",
+     "S2",
+     "Q2",
+     "F2",
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Taster",
+     "Taster",
+     "Taster",
+     "Schütz",
+     "Motorschutzrelais",
+     "Schütz"
+    ]
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "S2",
+     "S0",
+     "S1",
+     "Q1",
+     "F2",
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Taster",
+     "Taster",
+     "Taster",
+     "Schütz",
+     "Motorschutzrelais",
+     "Schütz"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1",
+     "S0",
+     "S2",
+     "F2"
+    ],
+    "fehlt_arten": [
+     "Schütz",
+     "Taster",
+     "Taster",
+     "Motorschutzrelais"
+    ]
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "S0",
+     "F2",
+     "Q1",
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Taster",
+     "Motorschutzrelais",
+     "Schütz",
+     "Schütz"
+    ]
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1",
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz",
+     "Schütz"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": false,
+    "erreicht": 0,
+    "gegenbeispiel": [
+     "S0 fehlt im Plan."
+    ],
+    "fehlt": [
+     "S0"
+    ],
+    "fehlt_arten": [
+     "Taster"
+    ]
+   },
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1",
+     "S1",
+     "Q2",
+     "S2"
+    ],
+    "fehlt_arten": [
+     "Schütz",
+     "Taster",
+     "Schütz",
+     "Taster"
+    ]
+   },
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1",
+     "Q1",
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit drei Klemmen",
+     "Schütz",
+     "Schütz"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   }
+  }
+ },
+ "motor-am-netz": {
+  "punkte": "19 von 29",
+  "zustaende": 35,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → M1 läuft rechts",
+     "S2 drücken → Kurzschluss: Q2 zieht an, F3 löst aus"
+    ]
+   },
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → M1 läuft rechts",
+     "S2 drücken → Kurzschluss: Q2 zieht an, F3 löst aus"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → M1 läuft rechts",
+     "S2 drücken → Kurzschluss: Q2 zieht an, F3 löst aus"
+    ]
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [],
+    "gegenbeispiel": [
+     "Einschalten → M1 läuft rechts"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B9"
+      ],
+      "text": "M1, Drehstrommotor, drei Klemmen ist nicht abgesichert: Zwischen L1, L2 und L3 und M1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 1
+   },
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "muster": {
+  "punkte": "29 von 29",
+  "zustaende": 18,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": 2,
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "ohne-linkslauf": {
+  "punkte": "20 von 29",
+  "zustaende": 17,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten_links"
+   },
+   "einschalten": 2,
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → nichts ändert sich"
+    ]
+   },
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten_links"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten_links"
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "ohne-selbsthaltung": {
+  "punkte": "27 von 29",
+  "zustaende": 17,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": 2,
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → Q1 fällt ab, M1 steht"
+    ]
+   },
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "ohne-sicherung": {
+  "punkte": "27 von 29",
+  "zustaende": 18,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": 2,
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B17"
+      ],
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B22"
+      ],
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "ohne-verriegelung": {
+  "punkte": "22 von 29",
+  "zustaende": 38,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → nichts ändert sich",
+     "S2 drücken → Kurzschluss: F3 löst aus, Q1 fällt ab, Q2 zieht an, M1 steht"
+    ]
+   },
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → nichts ändert sich",
+     "S2 drücken → Kurzschluss: F3 löst aus, Q1 fällt ab, Q2 zieht an, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → nichts ändert sich",
+     "S2 drücken → Kurzschluss: F3 löst aus, Q1 fällt ab, Q2 zieht an, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "pol-ueberbrueckt": {
+  "punkte": "27 von 29",
+  "zustaende": 18,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": 2,
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [],
+    "gegenbeispiel": [
+     "Einschalten → alles aus"
+    ]
+   },
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "schuetz-q1-dauernd-erregt": {
+  "punkte": "3 von 29",
+  "zustaende": 16,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "einschalten_links"
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen beide Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen beide Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen beide Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      1,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → Q1 angezogen, M1 läuft rechts",
+     "S0 drücken → nichts ändert sich"
+    ]
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "einschalten_links"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "einschalten_links"
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [],
+    "gegenbeispiel": [
+     "Einschalten → Q1 angezogen, M1 läuft rechts"
+    ]
+   },
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B17"
+      ],
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B22"
+      ],
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen beide Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen beide Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   }
+  }
+ },
+ "schuetz-q2-dauernd-erregt": {
+  "punkte": "0 von 29",
+  "zustaende": 16,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": {
+    "text": "Der Motor M1 kann im Rechtslauf laufen.",
+    "punkte": 0,
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      1,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → Q2 angezogen, M1 läuft links",
+     "S0 drücken → nichts ändert sich"
+    ]
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [],
+    "gegenbeispiel": [
+     "Einschalten → Q2 angezogen, M1 läuft links"
+    ]
+   },
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B17"
+      ],
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B22"
+      ],
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   }
+  }
+ },
+ "Gegenprobe ohne Selbsthaltung von Q1": {
+  "punkte": "27 von 29",
+  "zustaende": 17,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": 2,
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → Q1 fällt ab, M1 steht"
+    ]
+   },
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "Gegenprobe ohne Schützverriegelung": {
+  "punkte": "22 von 29",
+  "zustaende": 38,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → nichts ändert sich",
+     "S2 drücken → Kurzschluss: F3 löst aus, Q1 fällt ab, Q2 zieht an, M1 steht"
+    ]
+   },
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → nichts ändert sich",
+     "S2 drücken → Kurzschluss: F3 löst aus, Q1 fällt ab, Q2 zieht an, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an, M1 läuft rechts",
+     "S1 loslassen → nichts ändert sich",
+     "S2 drücken → Kurzschluss: F3 löst aus, Q1 fällt ab, Q2 zieht an, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "Gegenprobe Q1 über eigenen Öffner": {
+  "punkte": "0 von 29",
+  "zustaende": 2,
+  "zeilen": {
+   "stabil": {
+    "erfuellt": false,
+    "erreicht": 0,
+    "text": "Die Schaltung schwingt, es gibt 0 Punkte: Q1 schaltet ständig hin und her.",
+    "punkte": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Schaltung schwingt"
+    ],
+    "schwingend": [
+     "Q1"
+    ]
+   },
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   }
+  }
+ },
+ "Gegenprobe Steuerstromkreis ohne Sicherung": {
+  "punkte": "27 von 29",
+  "zustaende": 18,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": 2,
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": 3,
+   "kein_kurzschluss": 2,
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B17"
+      ],
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+     },
+     {
+      "bauteile": [
+       "B22"
+      ],
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_kennzeichen": 3,
+   "form_anschluesse": 3
+  }
+ },
+ "Gegenprobe falsche Beschriftung": {
+  "punkte": "18 von 29",
+  "zustaende": 37,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → Q2 zieht an, M1 läuft links",
+     "S2 loslassen → nichts ändert sich",
+     "S1 drücken → Kurzschluss: S3 löst aus, Q1 zieht an, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "einschalten": 2,
+   "einschalten_links": 2,
+   "selbsthaltung": 2,
+   "ausschalten": 2,
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → Q2 zieht an, M1 läuft links",
+     "S2 loslassen → nichts ändert sich",
+     "S1 drücken → Kurzschluss: S3 löst aus, Q1 zieht an, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → Q2 zieht an, M1 läuft links",
+     "S2 loslassen → nichts ändert sich",
+     "S1 drücken → Kurzschluss: S3 löst aus, Q1 zieht an, Q2 fällt ab, M1 steht"
+    ]
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": 3,
+   "motor_nur_mit_schuetz": 2,
+   "form_absicherung": 2,
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B16"
+      ],
+      "text": "Q3, Öffner: Im Plan gibt es kein Betriebsmittel Q3, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B5"
+      ],
+      "text": "S3, Schmelzsicherung, dreipolig: Eine Sicherung trägt den Kennbuchstaben F."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 1
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B12"
+      ],
+      "text": "S0, Taster (Öffner): 13-14 bezeichnet einen Schließer; ein Öffner endet auf 1-2."
+     },
+     {
+      "bauteile": [
+       "B21"
+      ],
+      "text": "Q1, Öffner: Die Ordnungsziffer 1 trägt an Q1 schon ein anderer Kontakt. Jeder Kontakt von Q1 braucht eine eigene (zum Beispiel 21-22)."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 1
+   }
+  }
+ },
+ "ohne Q1": {
+  "punkte": "0 von 29",
+  "zustaende": 17,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": {
+    "text": "Der Motor M1 kann im Rechtslauf laufen.",
+    "punkte": 0,
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → nichts ändert sich"
+    ],
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q1"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B14"
+      ],
+      "text": "Q1, Schließer: Im Plan gibt es kein Betriebsmittel Q1, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B21"
+      ],
+      "text": "Q1, Öffner: Im Plan gibt es kein Betriebsmittel Q1, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B6"
+      ],
+      "text": "Q1, Hauptkontakt, dreipolig: Im Plan gibt es kein Betriebsmittel Q1, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   }
+  }
+ },
+ "ohne Q2": {
+  "punkte": "1 von 29",
+  "zustaende": 17,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": 0,
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      3,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S2 drücken → nichts ändert sich"
+    ],
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten_links"
+   },
+   "aus_oeffner": 1,
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "Q2"
+    ],
+    "fehlt_arten": [
+     "Schütz"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [
+     {
+      "bauteile": [
+       "B16"
+      ],
+      "text": "Q2, Öffner: Im Plan gibt es kein Betriebsmittel Q2, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B19"
+      ],
+      "text": "Q2, Schließer: Im Plan gibt es kein Betriebsmittel Q2, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     },
+     {
+      "bauteile": [
+       "B7"
+      ],
+      "text": "Q2, Hauptkontakt, dreipolig: Im Plan gibt es kein Betriebsmittel Q2, zu dem dieser Kontakt gehört. Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts."
+     }
+    ],
+    "erfuellt": false,
+    "erreicht": 0
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
+   }
+  }
+ },
+ "ohne M1": {
+  "punkte": "0 von 29",
+  "zustaende": 18,
+  "zeilen": {
+   "stabil": 0,
+   "laeuft": {
+    "text": "Der Motor M1 kann im Rechtslauf laufen.",
+    "punkte": 0,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit drei Klemmen"
+    ]
+   },
+   "richtung": {
+    "text": "Q1 schaltet den Rechtslauf, Q2 den Linkslauf.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "start": [],
+    "ablauf": [
+     [
+      2,
+      1
+     ]
+    ],
+    "gegenbeispiel": [
+     "Einschalten → alles aus",
+     "S1 drücken → Q1 zieht an"
+    ],
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit drei Klemmen"
+    ]
+   },
+   "einschalten": {
+    "text": "Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "einschalten_links": {
+    "text": "Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "selbsthaltung": {
+    "text": "Q1 bleibt nach dem Loslassen von S1 eingeschaltet.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "ausschalten": {
+    "text": "Mit S0 und beim Auslösen von F2 fallen beide Schütze ab.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "verriegelt": {
+    "text": "Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "kein_kurzschluss": {
+    "text": "Beim Umschalten entsteht kein Kurzschluss.",
+    "punkte": 2,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "aus_oeffner": {
+    "text": "Der Aus-Taster S0 ist ein Öffner.",
+    "punkte": 1,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "nur_auf_befehl": {
+    "text": "Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen.",
+    "punkte": 3,
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "motor_nur_mit_schuetz": {
+    "text": "Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung.",
+    "punkte": 2,
+    "erfuellt": false,
+    "erreicht": 0,
+    "fehlt": [
+     "M1"
+    ],
+    "fehlt_arten": [
+     "Drehstrommotor mit drei Klemmen"
+    ]
+   },
+   "form_absicherung": {
+    "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert.",
+    "punkte": 2,
+    "regel": "absicherung",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_kennzeichen": {
+    "text": "Die Betriebsmittelkennzeichen entsprechen der Norm.",
+    "punkte": 3,
+    "regel": "kennzeichen",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_anschluesse": {
+    "text": "Die Anschlüsse sind nach der Norm bezeichnet.",
+    "punkte": 3,
+    "regel": "anschluesse",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   }
+  }
+ }
+}

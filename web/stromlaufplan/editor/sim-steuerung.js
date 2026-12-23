@@ -21,10 +21,15 @@
  *                                    ausgelöst hat; leer, wenn keines) und `kurzschlussAusloeser` (die Namen der
  *                                    Schutzorgane, die ein Kurzschluss ausgelöst hat und die noch ausgelöst sind; ein von
  *                                    Hand ausgelöstes gehört nicht dazu). `ereignisse` enthält nur Abläufe mit Restzeit: Steht
- *                                    die Anlage, weil sie schwingt, läuft keine Zeit mehr.
+ *                                    die Anlage still (sie schwingt oder ist zu groß), läuft keine Zeit mehr.
  *   steuerung.restzeiten()           { rest: { k: Sekunden }, ohneZeit: [k] } ohne die Anzeige zu rechnen (für den Takt)
  *   steuerung.schwingt()             Die Anlage kommt nicht zur Ruhe: Sie steht, bis `zuruecksetze` sie neu einschaltet
  *   steuerung.schwingendeNamen()     die Namen der Betriebsmittel, die dabei umschalten
+ *   steuerung.schwingtImmer()        beim Schwingen: Sie käme in keinem Verlauf zur Ruhe
+ *   steuerung.schwingBedingungen()   worauf es sonst ankommt, als Nebensätze nach „wenn“ (PlanSim.bedingungText); leer, wenn
+ *                                    sich das nicht kurz sagen lässt
+ *   steuerung.zuGross()              Der letzte Schritt ließ sich nicht durchrechnen (PlanSim.schritt, `zuGross`): Die Anlage
+ *                                    steht, bis `zuruecksetze` sie neu einschaltet
  *   steuerung.wettlauf()             die Namen derer, die zuletzt um die Wette geschaltet haben (PlanSim.schritt, `wettlauf`),
  *                                    solange sie so stehen wie danach: Es hätte auch anders ausgehen können. Sonst leer
  *   steuerung.setze(liste, i, wert)  stellt Betätigung oder Schutzorgan i auf 0 oder 1 (nichts, wenn es schon so steht)
@@ -69,10 +74,14 @@
       this._zustand = null;
       this._schwingend = false;
       this._schwingendNamen = [];
+      this._schwingtImmer = false;
+      this._schwingBedingungen = [];
+      this._zuGross = false;
+      // Indizes in `betriebsmittel`: Namen sind nicht eindeutig, wenn ein Kennzeichen fehlt.
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
-      this._wettlauf = { namen: [], stand: '' };
+      this._wettlauf = { einheiten: [], stand: '' };
       this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
       this._takt = o.takt === undefined ? standardTakt() : o.takt;
       this._taktKennung = null;
@@ -83,8 +92,11 @@
     _nimm(ergebnis, zeitpunkt) {
       if (ergebnis.fehler) throw new Error('SimSteuerung: ' + ergebnis.fehler);
       this._zustand = ergebnis.zustand;
-      this._schwingend = ergebnis.stabil === false;
-      this._schwingendNamen = Array.isArray(ergebnis.schwingend) ? ergebnis.schwingend.slice() : [];
+      this._zuGross = ergebnis.zuGross;
+      this._schwingend = !ergebnis.stabil && !ergebnis.zuGross;
+      this._schwingendNamen = ergebnis.schwingend.slice();
+      this._schwingtImmer = ergebnis.immer;
+      this._schwingBedingungen = ergebnis.ordnung.map(this._sim.bedingungText);
       this._merkeKurzschluss();
       this._merkeWettlauf(ergebnis.wettlauf);
       this._gleicheFristenAb(zeitpunkt);
@@ -94,15 +106,17 @@
      * Der Wettlauf bleibt gemeldet, bis einer der Beteiligten wieder schaltet: Wer einen Taster antippt, löst mit dem Loslassen
      * gleich den nächsten Schritt aus und sähe die Meldung sonst nie.
      */
-    _merkeWettlauf(namen) {
-      const standVon = (liste) => liste.map((name) => {
-        const k = this._anlage.an.findIndex((i) => (this._anlage.betriebsmittel[i].kennzeichen || this._anlage.betriebsmittel[i].anonymId) === name);
-        if (k >= 0) return this._zustand.an[k];
-        const innen = this._anlage.inneres.find((c) => c.bezeichnung === name);
-        return innen ? this._zustand.inneres[innen.id].aus.join('') : '';
-      }).join('|');
-      if (namen.length) this._wettlauf = { namen: namen.slice(), stand: standVon(namen) };
-      else if (standVon(this._wettlauf.namen) !== this._wettlauf.stand) this._wettlauf = { namen: [], stand: '' };
+    _merkeWettlauf(einheiten) {
+      const standVon = (liste) => liste.map((u) => (u.bm !== null
+        ? this._zustand.an[this._anlage.betriebsmittel[u.bm].platz]
+        : this._zustand.inneres[this._anlage.inneres[u.inneres].id].aus.join(''))).join('|');
+      if (einheiten.length) this._wettlauf = { einheiten: einheiten, stand: standVon(einheiten) };
+      else if (standVon(this._wettlauf.einheiten) !== this._wettlauf.stand) this._wettlauf = { einheiten: [], stand: '' };
+    }
+
+    /** Die Anlage schwingt oder ist zu groß: Es gibt keinen Zustand der Ruhe, von dem ein Schritt ausgehen könnte. */
+    _steht() {
+      return this._schwingend || this._zuGross;
     }
 
     /**
@@ -112,24 +126,22 @@
     _merkeKurzschluss() {
       const a = this._sim.anzeige(this._anlage, this._zustand);
       if (a.fehler) throw new Error('SimSteuerung: ' + a.fehler);
-      const noch = this._kurzschlussAusloeser.filter((name) => a.ausgeloest.indexOf(name) >= 0);
-      const neu = a.ks ? a.ausgeloest.filter((name) => this._ausgeloest.indexOf(name) < 0 && noch.indexOf(name) < 0) : [];
+      const ausgeloest = this._anlage.ausg.filter((index) => a.betriebsmittel[index].ausgeloest);
+      const noch = this._kurzschlussAusloeser.filter((index) => ausgeloest.indexOf(index) >= 0);
+      const neu = a.ks ? ausgeloest.filter((index) => this._ausgeloest.indexOf(index) < 0 && noch.indexOf(index) < 0) : [];
       this._kurzschlussAusloeser = noch.concat(neu);
-      this._ausgeloest = a.ausgeloest;
-      if (neu.length) this._kurzschlussNetze = this._netzeVorDemAusloesen(a, neu);
+      this._ausgeloest = ausgeloest;
+      if (neu.length) this._kurzschlussNetze = this._netzeVorDemAusloesen(neu);
       else if (!this._kurzschlussAusloeser.length) this._kurzschlussNetze = [];
     }
 
     /**
-     * Die Potentiale der Knoten, wie sie waren, bevor die Schutzorgane `namen` ausgelöst haben: Danach ist der Kurzschluss
+     * Die Potentiale der Knoten, wie sie waren, bevor die Schutzorgane `indizes` ausgelöst haben: Danach ist der Kurzschluss
      * vorbei, und die Anzeige könnte nicht mehr zeigen, zwischen welchen Leitern er war und über welchen Weg.
      */
-    _netzeVorDemAusloesen(a, namen) {
+    _netzeVorDemAusloesen(indizes) {
       const z = JSON.parse(JSON.stringify(this._zustand));
-      a.betriebsmittel.forEach((bm, i) => {
-        const eintrag = this._anlage.betriebsmittel[i];
-        if (eintrag.liste === 'ausg' && namen.indexOf(bm.name) >= 0) z.ausg[eintrag.platz] = 0;
-      });
+      indizes.forEach((index) => { z.ausg[this._anlage.betriebsmittel[index].platz] = 0; });
       const vorher = this._sim.anzeige(this._anlage, z);
       return vorher.fehler ? [] : vorher.netze;
     }
@@ -140,7 +152,7 @@
      */
     _gleicheFristenAb(zeitpunkt) {
       const neu = new Map();
-      const offen = this._schwingend ? [] : this._sim.ereignisse(this._anlage, this._zustand);
+      const offen = this._steht() ? [] : this._sim.ereignisse(this._anlage, this._zustand);
       if (offen.fehler) throw new Error('SimSteuerung: ' + offen.fehler);
       offen.forEach((e) => {
         const alt = this._fristen.get(e.k);
@@ -162,6 +174,7 @@
     _fuehreAus(ereignis) {
       if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
       if (this._schwingend) return { fehler: 'Die Schaltung schwingt. Mit „Zurücksetzen“ beginnt die Simulation neu.' };
+      if (this._zuGross) return { fehler: 'Die Simulation steht still. Mit „Zurücksetzen“ beginnt sie neu.' };
       const r = this._sim.schritt(this._anlage, this._zustand, ereignis);
       if (r.fehler) return { fehler: r.fehler };
       this._nimm(r, this._jetzt());
@@ -182,8 +195,20 @@
       return this._schwingendNamen.slice();
     }
 
+    schwingtImmer() {
+      return this._schwingtImmer;
+    }
+
+    schwingBedingungen() {
+      return this._schwingBedingungen.slice();
+    }
+
+    zuGross() {
+      return this._zuGross;
+    }
+
     wettlauf() {
-      return this._wettlauf.namen.slice();
+      return this._wettlauf.einheiten.map((u) => u.name);
     }
 
     /** Die Restzeit in Sekunden je ausstehendem Ablauf { k: Sekunden } und die k der Relais ohne Zeit im Plan. */
@@ -204,7 +229,8 @@
       a.restzeiten = z.rest;
       a.ereignisse = a.ereignisse.filter((e) => z.rest[e.k] !== undefined);
       a.ohneZeit = z.ohneZeit;
-      a.kurzschlussAusloeser = this._kurzschlussAusloeser.slice();
+      const namen = this._kurzschlussAusloeser.map((index) => this._anlage.betriebsmittel[index].name);
+      a.kurzschlussAusloeser = namen.filter((name, i) => namen.indexOf(name) === i);
       a.kurzschlussNetze = this._kurzschlussNetze.map((potentiale) => potentiale.slice());
       return a;
     }
@@ -220,7 +246,7 @@
     }
 
     tick() {
-      if (this._gestoppt || this._schwingend) return;
+      if (this._gestoppt || this._steht()) return;
       const jetzt = this._jetzt();
       let geschaltet = false;
       for (let n = 0; n < ABLAEUFE_JE_TAKT; n++) {
@@ -236,7 +262,7 @@
         // spät kommt, verschiebt die Kette sonst.
         this._nimm(r, faellig.frist);
         geschaltet = true;
-        if (this._schwingend) break;
+        if (this._steht()) break;
       }
       if (geschaltet) this._melde('schritt');
       else if (this._fristen.size) this._melde('takt');
@@ -250,7 +276,7 @@
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
-      this._wettlauf = { namen: [], stand: '' };
+      this._wettlauf = { einheiten: [], stand: '' };
       this._nimm(r, this._jetzt());
       this._melde('schritt');
       return null;

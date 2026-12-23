@@ -79,14 +79,30 @@ void main() {
     },
   );
 
+  /// Ein Ausdruck: `bandInhalt` einer Anlage ohne Befund, deren Steuerung sagt,
+  /// was in [steuerung] steht (Name → Wert in JavaScript).
+  String band(Map<String, String> steuerung, {String hinweise = '[]'}) {
+    final sagt = {
+      'schwingt': 'false',
+      'schwingendeNamen': '[]',
+      'schwingtImmer': 'false',
+      'schwingBedingungen': '[]',
+      'zuGross': 'false',
+      'wettlauf': '[]',
+      ...steuerung,
+    };
+    return 'PlanSimAnzeige.bandInhalt('
+        '{ks: false, kurzschlussBleibt: false, kurzschlussAusloeser: [],'
+        ' netze: [], ausgeloest: [], diagnosen: [], ohneZeit: [], ereignisse: []},'
+        ' {${[for (final e in sagt.entries) '${e.key}: function () { return ${e.value}; }'].join(', ')}},'
+        ' null, $hinweise)';
+  }
+
   test('bandInhalt kürzt die Hinweise und zählt den Rest', () {
     expect(
       js.wert(
         '(function () { '
-        'const a = {ks: false, kurzschlussBleibt: false, kurzschlussAusloeser: [],'
-        ' netze: [], ausgeloest: [], diagnosen: [], ohneZeit: [], ereignisse: []};'
-        'const r = PlanSimAnzeige.bandInhalt(a, {frueher: null, schwingt: false,'
-        ' schwingendeNamen: [], hinweise: ["1","2","3","4","5","6","7"]});'
+        'const r = ${band({}, hinweise: '["1","2","3","4","5","6","7"]')};'
         'return [r.infos.length, r.mehr, r.kurz === ""].join()'
         ' })()',
       ),
@@ -96,30 +112,39 @@ void main() {
 
   test('bandInhalt sagt, dass die Reihenfolge nicht feststeht', () {
     expect(
-      js.wert(
-        '(function () { '
-        'const a = {ks: false, kurzschlussBleibt: false, kurzschlussAusloeser: [],'
-        ' netze: [], ausgeloest: [], diagnosen: [], ohneZeit: [], ereignisse: []};'
-        'return PlanSimAnzeige.bandInhalt(a, {frueher: null, schwingt: false,'
-        ' schwingendeNamen: [], wettlauf: ["K1", "K2"], hinweise: []}).infos.join()'
-        ' })()',
-      ),
+      js.wert('${band({'wettlauf': '["K1", "K2"]'})}.infos.join()'),
       'K1 und K2: Wer hier zuerst schaltet, steht nicht fest. Die Simulation '
-      'zeigt einen der möglichen Ausgänge.',
+      'zeigt eine der Möglichkeiten.',
     );
   });
 
   test('bandInhalt meldet eine schwingende Schaltung', () {
     expect(
       js.wert(
-        '(function () { '
-        'const a = {ks: false, kurzschlussBleibt: false, kurzschlussAusloeser: [],'
-        ' netze: [], ausgeloest: [], diagnosen: [], ohneZeit: [], ereignisse: []};'
-        'return PlanSimAnzeige.bandInhalt(a, {frueher: null, schwingt: true,'
-        ' schwingendeNamen: ["K1"], hinweise: []}).kurz'
-        ' })()',
+        '${band({'schwingt': 'true', 'schwingendeNamen': '["K1"]', 'schwingtImmer': 'true'})}.kurz',
       ),
-      contains('K1 schalten ständig um'),
+      'Die Schaltung schwingt: K1 schaltet ständig um. Die Simulation steht '
+      'still. „Zurücksetzen“ beginnt von vorn.',
     );
+  });
+
+  test('bandInhalt sagt, dass eine Schaltung nur schwingen kann, und wann', () {
+    String kurz(String bedingungen) => js.wert(
+      '${band({'schwingt': 'true', 'schwingendeNamen': '["K1", "K2"]', 'schwingBedingungen': bedingungen})}.kurz',
+    ) as String;
+    expect(
+      kurz('["Q2 zuerst anzieht", "K1 jedes Mal abfällt, bevor K2 anzieht"]'),
+      startsWith(
+        'Die Schaltung kann schwingen: K1 und K2 schalten ständig um, wenn Q2 '
+        'zuerst anzieht, und K1 jedes Mal abfällt, bevor K2 anzieht. ',
+      ),
+    );
+    expect(kurz('[]'), contains(', je nachdem, was zuerst schaltet. '));
+  });
+
+  test('bandInhalt meldet einen Schritt, der zu groß ist', () {
+    final r = js.wert(band({'zuGross': 'true', 'wettlauf': '["K1", "K2"]'}));
+    expect((r as Map)['kurz'], contains('nicht durchrechnen kann'));
+    expect(r['infos'], isEmpty);
   });
 }

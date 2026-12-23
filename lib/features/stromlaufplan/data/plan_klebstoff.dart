@@ -24,7 +24,9 @@ var ElektroPlanKern = (function () {
     if (daten.fehler !== undefined) return { fehler: daten.fehler };
     return plaene.map((plan) => {
       const suche = PlanPruef.starteBewertung(aufgabe, plan, { daten });
-      return suche.laufeSchritte(schritte) ? suche.bericht : null;
+      if (!suche.laufeSchritte(schritte)) return null;
+      // Zustände ohne gültige Bewertung heißt: zu groß zum Prüfen, hier an einem einzelnen Schritt.
+      return !suche.bericht.gueltig && suche.bericht.zustaende > 0 ? null : suche.bericht;
     });
   }
   // Die Musterlösung, wie der Editor sie schreibt: Leitungen mit `von` und `nach` sind verlegt und haben Punkte. Ohne das

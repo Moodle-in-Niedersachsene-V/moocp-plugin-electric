@@ -15,6 +15,7 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart'
 import 'package:test/test.dart';
 
 import '../support/plan_editor_zugriff.dart';
+import 'schaltungen.dart';
 
 const _beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
 
@@ -725,6 +726,26 @@ void main() {
         expect(berichte[1], isNull);
       },
     );
+
+    test('begrenzt bewertet ist auch ein Plan mit einem zu großen Schritt '
+        'null', () {
+      final aufgabe = _aufgabe(_json('selbsthaltung'));
+      final plan = Stromlaufplan.ausJson(
+        JsonObjekt.von(
+          Relaisschaltung([
+            for (var i = 1; i <= 6; i++) ...[
+              'A$i = S9 & !B$i',
+              'B$i = S9 & !A$i',
+            ],
+          ]).plan,
+          'Plan',
+        ),
+      );
+      expect(kern.bewerteBegrenzt(aufgabe, [plan], hoechstZustaende: 5000), [
+        isNull,
+      ]);
+      expect(kern.bewerte(aufgabe, [plan]).single.zuGrossZumPruefen, isTrue);
+    });
   });
 
   group('Sperre der Vorgabe', () {

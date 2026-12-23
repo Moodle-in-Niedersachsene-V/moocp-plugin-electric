@@ -133,11 +133,7 @@
   function bandFuer(k, bandTeile) {
     function aktualisiereBand() {
       const sim = k.sim;
-      const schwingt = sim.steuerung.schwingt();
-      const inhalt = Anzeige.bandInhalt(sim.letzte, {
-        frueher: sim.kurzschlussFrueher, schwingt: schwingt, schwingendeNamen: schwingt ? sim.steuerung.schwingendeNamen() : [],
-        wettlauf: schwingt ? [] : sim.steuerung.wettlauf(), hinweise: sim.anlage.hinweise,
-      });
+      const inhalt = Anzeige.bandInhalt(sim.letzte, sim.steuerung, sim.kurzschlussFrueher, sim.anlage.hinweise);
       sim.kurzschlussFrueher = inhalt.frueher;
       bandTeile.kurz.textContent = inhalt.kurz;
       bandTeile.kurz.classList.toggle('sp-leer', inhalt.kurz === '');

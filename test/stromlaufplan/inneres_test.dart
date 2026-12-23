@@ -251,6 +251,42 @@ void main() {
       expect(l.schwingend, containsAll(['K9', 'Q1']));
     });
 
+    test('ein Bauteil mit Innenleben kann um die Wette schalten', () {
+      // S1 legt das Schütz an und über dessen Öffner den Eingang 1: Schaltet
+      // das Schütz zuerst, sieht K9 die Flanke nie.
+      final s = PlanSkizze()
+        ..alleSchienen()
+        ..bauteil('W', 'schalter_s', 'S1')
+        ..bauteil('K', 'test_stromstoss', 'K9')
+        ..bauteil('O', 'oeffner', 'Q1')
+        ..bauteil('A', 'spule', 'Q1')
+        ..bauteil('P', 'leuchte', 'P1')
+        ..kette(['L1', 'K.l'])
+        ..kette(['N', 'K.n'])
+        ..kette(['L1', 'W.o'])
+        ..kette(['W.u', 'O.o'])
+        ..kette(['O.u', 'K.e1'])
+        ..kette(['W.u', 'A.o'])
+        ..kette(['A.u', 'N'])
+        ..kette(['L1', 'K.a1o'])
+        ..kette(['K.a1u', 'P.o'])
+        ..kette(['P.u', 'N']);
+      final anlage = kern.uebersetze(null, s.plan);
+      final r = kern.einschalten(anlage).alleEndstaende('S1');
+      expect(r['schwingen'], isNull);
+      expect(r['endstaende'], hasLength(2));
+      final leuchtet = {
+        for (final i in [1, 2])
+          (kern.einschalten(anlage)..kippe('S1', endstand: i)).leuchtet('P1'),
+      };
+      expect(leuchtet, {true, false});
+      final l = kern.einschalten(anlage)..kippe('S1');
+      expect(l.letztes['wettlauf'], [
+        {'art': 'umschalten', 'bm': null, 'inneres': 0, 'name': 'K9'},
+        {'art': 'anziehen', 'bm': 1, 'inneres': null, 'name': 'Q1'},
+      ]);
+    });
+
     test('zwei Ausgänge, die in einem Durchlauf tauschen, werden geprüft', () {
       final s = PlanSkizze()
         ..alleSchienen()

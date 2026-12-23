@@ -160,7 +160,7 @@ Nachspiel spieleNach(
   final lauf = kern.einschalten(
     kern.uebersetze(aufgabe, plan),
     betaetigt: start,
-    ausgang: zeile['start_ausgang'] as int?,
+    endstand: zeile['start_endstand'] as int?,
   );
   final schritte = <Map<String, int>>[];
   var schwingt = !lauf.stabil;
@@ -169,12 +169,12 @@ Nachspiel spieleNach(
     if (schwingt) break;
     final q = quellen[(paar[0] as int) - 1];
     final n = q['schluessel'] as String;
-    // Die dritte Zahl nennt den Ausgang eines Wettlaufs.
-    final ausgang = paar.length > 2 ? paar[2] as int : null;
+    // Die dritte Zahl nennt den Endstand eines Wettlaufs.
+    final endstand = paar.length > 2 ? paar[2] as int : null;
     final antwort = switch (q['ort']) {
-      'ausg' => lauf.kippe(n, schutz: true, ausgang: ausgang),
-      'zeit' => lauf.zeit(n, ausgang: ausgang),
-      _ => lauf.kippe(n, ausgang: ausgang),
+      'ausg' => lauf.kippe(n, schutz: true, endstand: endstand),
+      'zeit' => lauf.zeit(n, endstand: endstand),
+      _ => lauf.kippe(n, endstand: endstand),
     };
     expect(antwort['fehler'], isNull, reason: 'Schritt $paar nicht möglich');
     if (q['ort'] == 'bet') {
