@@ -50,8 +50,15 @@
  *       Funktion. Das Ergebnis wird je Anlage und Stellung gehalten und ist eingefroren.
  *   diagnosen(anlage, stellung) → [{ kennzeichen, text }] oder { fehler }
  *       Hinweise zu nicht erregten Verbrauchern, nur für die Anzeige und den Bericht.
- *   einschalten(anlage, start) → { zustand, stabil, schwingend, durchlaeufe } oder { fehler }
- *   schritt(anlage, zustand, ereignis) → { zustand, stabil, schwingend, durchlaeufe } oder { fehler }
+ *   einschaltenAlle(anlage, start) → { ausgaenge, schwingen } oder { fehler }
+ *   schrittAlle(anlage, zustand, ereignis) → { ausgaenge, schwingen } oder { fehler }
+ *       Alles, worin das Einschalten oder ein Ereignis enden kann: Bei einem Wettlauf (docs/adr/0021-wettlauf.md) sind es
+ *       mehrere Ausgänge. Die Form steht an `einschwingen`.
+ *   einschalten(anlage, start) → { zustand, stabil, schwingend, durchlaeufe, wettlauf } oder { fehler }
+ *   schritt(anlage, zustand, ereignis) → { zustand, stabil, schwingend, durchlaeufe, wettlauf } oder { fehler }
+ *       Ein einziges Ergebnis, für eine Simulation, die einem Verlauf folgt: das Schwingen, wenn die Anlage schwingen kann,
+ *       sonst der erste Ausgang. `wettlauf` nennt die Namen derer, die um die Wette geschaltet haben, und ist leer, wenn
+ *       das Ergebnis das einzig mögliche ist.
  *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }] oder { fehler }
  *       Die ausstehenden Zeitabläufe der Relais (docs/adr/0016-zeit-als-ereignis.md). `kennzeichen` ist das Kennzeichen
  *       des Relais, bei einem Relais ohne Kennzeichen die Kennung seines Bauteils.
@@ -77,8 +84,9 @@
  *           Bibliothek. Ohne solche Bauteile ist es leer. Für jedes Bauteil mit Innenleben der Anlage muss es einen
  *           Eintrag geben.
  *   bet, ausg, an und aus der Stellung bestehen nur aus 0 und 1 (kein Text, kein Wahrheitswert).
- *   Alle Spulen werden aus derselben Stellung beurteilt und schalten gemeinsam; eine Reihenfolge in Plan oder
- *   Kennungen gibt es nicht. Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`.
+ *   Alle Spulen werden aus derselben Stellung beurteilt; eine Reihenfolge in Plan oder Kennungen gibt es nicht. Sie
+ *   schalten gemeinsam, außer das Schalten der einen nimmt einer anderen den Grund: Dann ist jeder Ausgang möglich.
+ *   Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`.
  *
  * Bauteile mit Innenleben (die Verträge stehen an `registriereInneres`):
  *   - `uebersetze` ruft `erzeuge` einmal je Bauteil auf; dessen Fehler und ein Name, den niemand angemeldet hat, sind
@@ -1737,14 +1745,6 @@
     z.ks = 1;
   }
 
-  /**
-   * Die Namen, die in den Durchläufen ab dem Durchlauf `ab` geschaltet haben, sortiert (so wird Schwingen gemeldet).
-   */
-  function schwingt(verlauf, ab) {
-    const namen = verlauf.slice(ab).reduce((summe, liste) => summe.concat(liste), []);
-    return { stabil: false, schwingend: eindeutigSortiert(namen), durchlaeufe: verlauf.length };
-  }
-
   /** Obergrenze der Durchläufe; erreicht sie nur ein Bauteil mit Innenleben, dessen Schlüssel sich nie wiederholt. */
   const MAX_DURCHLAEUFE = 10000;
 
@@ -1784,62 +1784,280 @@
     });
   }
 
+  // ---------------- Wettlauf ----------------
   /**
-   * Schaltet den Zustand z (wird verändert) bis nichts mehr schaltet (docs/adr/0015-elektrische-simulation-ohne-stroeme.md).
-   *
-   * `z.ks` heißt danach genau: In diesem Aufruf trat ein Kurzschluss auf (ungeschützt, auslösend oder in der
-   * Überlappung) oder ein ungeschützter besteht im Endzustand. Ein Kurzschluss, den ein Schutzorgan im selben Schritt
-   * beendet hat, zählt; im Folgeschritt ist `ks` wieder 0.
-   *
-   * Ergebnis { stabil, schwingend, durchlaeufe }: `durchlaeufe` zählt die Durchläufe, in denen etwas geschaltet hat.
-   * Der Ablauf ist deterministisch: Wiederholt sich der Zustand (zustandsSchluessel, am Anfang eines Durchlaufs), geht
-   * es ewig so weiter. Dann ist `stabil` false und `schwingend` nennt, was zwischen dem ersten Auftreten und der
-   * Wiederholung geschaltet hat: Kennzeichen der Betriebsmittel und Bezeichnungen der Bauteile mit Innenleben,
-   * sortiert. Ebenso, wenn die Obergrenze von 10000 Durchläufen erreicht ist; dann sind es die Namen der letzten
-   * zwei Durchläufe.
+   * Die Änderungen eines Durchlaufs als Einheiten { art: 'anziehen' | 'abfallen' | 'umschalten', nr, name }: jede Spule für
+   * sich (nr in `an`), jedes Bauteil mit Innenleben als Ganzes (nr in `inneres`). Nach Namen sortiert, damit die
+   * Reihenfolge der Ausgänge nicht von der Eingabe abhängt.
    */
-  function einschwingen(anlage, z) {
-    const verlauf = [];
-    const gesehen = new Map();
-    z.ks = 0;
-    for (;;) {
-      const a = auswertenRoh(anlage, stellungVon(anlage, z));
-      const w = sollAenderungen(anlage, z, a);
-      if (a.loestAus.length === 0 && w.ruhig) {
-        if (a.ungeschuetzt) z.ks = 1;
-        return { stabil: true, schwingend: [], durchlaeufe: verlauf.length };
-      }
-      const schluessel = schluesselVon(anlage, z);
-      if (gesehen.has(schluessel)) return schwingt(verlauf, gesehen.get(schluessel));
-      if (verlauf.length >= MAX_DURCHLAEUFE) return schwingt(verlauf, verlauf.length - 2);
-      gesehen.set(schluessel, verlauf.length);
-      const geaendert = [];
-      verlauf.push(geaendert);
-      if (a.loestAus.length > 0) {
-        // Der Schutz greift zuerst; danach wird neu beurteilt.
-        loeseAus(anlage, z, a.loestAus, geaendert);
-        continue;
-      }
-      if (a.ungeschuetzt) z.ks = 1;
-      if (w.anziehen.length + w.ausAn.length > 0 && w.abfallen.length + w.ausAb.length > 0) {
-        ueberlappungsprobe(anlage, z, w, geaendert);
-      }
-      wendeAn(anlage, z, w, geaendert);
-    }
+  function einheitenVon(anlage, w) {
+    const spulen = (art, liste) => liste.map((k) => ({ art: art, nr: k, name: spulenName(anlage, k) }));
+    const innere = anlage.inneres.map((c, i) => ({ art: 'umschalten', nr: i, name: c.bezeichnung }))
+      .filter((u) => w.innere[u.nr].geaendert);
+    return spulen('anziehen', w.anziehen).concat(spulen('abfallen', w.abfallen), innere)
+      .sort((a, b) => vergleiche(a.name, b.name) || vergleiche(a.art, b.art) || a.nr - b.nr);
   }
 
-  function abschluss(anlage, z) {
-    const r = einschwingen(anlage, z);
-    return { zustand: z, stabil: r.stabil, schwingend: r.schwingend, durchlaeufe: r.durchlaeufe };
+  function gleicheEinheit(a, b) {
+    return a.art === b.art && a.nr === b.nr;
+  }
+
+  /** Die Änderungen w, beschränkt auf die genannten Einheiten. */
+  function nurEinheiten(anlage, w, einheiten) {
+    const dabei = (art, nr) => einheiten.some((u) => u.art === art && u.nr === nr);
+    const ausgangDabei = (platz) => anlage.inneres.some((c, i) => (
+      dabei('umschalten', i) && platz >= c.erster && platz < c.erster + c.ausgaenge.length
+    ));
+    return {
+      anziehen: w.anziehen.filter((k) => dabei('anziehen', k)),
+      abfallen: w.abfallen.filter((k) => dabei('abfallen', k)),
+      ausAn: w.ausAn.filter(ausgangDabei),
+      ausAb: w.ausAb.filter(ausgangDabei),
+      innere: w.innere.map((x, i) => (dabei('umschalten', i) ? x : Object.assign({}, x, { geaendert: false }))),
+      ruhig: einheiten.length === 0,
+    };
+  }
+
+  /**
+   * Welche Einheiten des Durchlaufs um die Wette schalten: u und v, wenn v nicht mehr aussteht, nachdem u allein geschaltet
+   * hat. Das folgt allein aus dem Modell; Typ und Namen der Bauteile spielen keine Rolle.
+   */
+  function amWettlauf(anlage, z, w, einheiten) {
+    if (einheiten.length < 2) return [];
+    const beteiligt = new Set();
+    einheiten.forEach((u) => {
+      const danach = kopiere(anlage, z);
+      wendeAn(anlage, danach, nurEinheiten(anlage, w, [u]), []);
+      const a = auswertenRoh(anlage, stellungVon(anlage, danach));
+      const offen = einheitenVon(anlage, sollAenderungen(anlage, danach, a));
+      einheiten.forEach((v) => {
+        if (v === u || offen.some((x) => gleicheEinheit(x, v))) return;
+        beteiligt.add(u);
+        beteiligt.add(v);
+      });
+    });
+    return einheiten.filter((u) => beteiligt.has(u));
+  }
+
+  /** Eine Einheit, wie `ausgaenge` sie nach außen nennt: `bm` ist der Index des Betriebsmittels, null bei einem Innenleben. */
+  function nachAussen(anlage, u) {
+    return { art: u.art, bm: u.art === 'umschalten' ? null : anlage.an[u.nr], name: u.name };
+  }
+
+  /**
+   * Was in einem Durchlauf geschehen kann: [{ w, einheiten (die dabei schalten), wettlauf, gleichstand }]. Ohne Wettlauf schalten alle gemeinsam. Sonst
+   * schaltet je Beteiligtem einmal dieser zuerst, zusammen mit allen Unbeteiligten (über die übrigen urteilt der nächste
+   * Durchlauf), und am Ende steht der Gleichstand, in dem alle im selben Augenblick schalten.
+   */
+  function moeglicheDurchlaeufe(anlage, z, w) {
+    const einheiten = einheitenVon(anlage, w);
+    const beteiligt = amWettlauf(anlage, z, w, einheiten);
+    if (beteiligt.length === 0) return [{ w: w, einheiten: einheiten, wettlauf: null, gleichstand: false }];
+    const namen = beteiligt.map((u) => u.name);
+    const unbeteiligt = einheiten.filter((u) => beteiligt.indexOf(u) < 0);
+    const zuerst = beteiligt.map((u) => ({
+      w: nurEinheiten(anlage, w, unbeteiligt.concat([u])),
+      einheiten: unbeteiligt.concat([u]),
+      wettlauf: { gleichzeitig: false, beteiligte: namen, einheiten: [nachAussen(anlage, u)] },
+      gleichstand: false,
+    }));
+    const alle = { gleichzeitig: true, beteiligte: namen, einheiten: beteiligt.map((u) => nachAussen(anlage, u)) };
+    return zuerst.concat([{ w: w, einheiten: einheiten, wettlauf: alle, gleichstand: true }]);
+  }
+
+  // ---------------- Schwingen ----------------
+  /** Von `start` aus die Zahl der Schritte (mindestens 1) zu jedem Knoten, den `nachbarn(nr)` erreicht, auch zu `start` selbst. */
+  function abstaende(start, nachbarn) {
+    const weit = new Map();
+    let rand = [start];
+    for (let n = 1; rand.length > 0; n++) {
+      const naechste = [];
+      rand.forEach((nr) => nachbarn(nr).forEach((ziel) => {
+        if (weit.has(ziel)) return;
+        weit.set(ziel, n);
+        naechste.push(ziel);
+      }));
+      rand = naechste;
+    }
+    return weit;
+  }
+
+  /** Die Nummern der Knoten, von denen ein Weg ohne Ende ausgeht: was bleibt, wenn man Sackgassen nach und nach streicht. */
+  function knotenOhneEnde(nach, von) {
+    const wege = nach.map((liste) => liste.length);
+    const bleibt = nach.map(() => true);
+    const sackgassen = [];
+    wege.forEach((n, nr) => { if (n === 0) sackgassen.push(nr); });
+    while (sackgassen.length > 0) {
+      const nr = sackgassen.pop();
+      bleibt[nr] = false;
+      von[nr].forEach((davor) => {
+        wege[davor] -= 1;
+        if (wege[davor] === 0) sackgassen.push(davor);
+      });
+    }
+    return bleibt;
+  }
+
+  /**
+   * Ob die Anlage in diesen zusammenhängenden Knoten bleiben kann (`kanten` sind die Durchläufe zwischen ihnen): nicht, wenn
+   * eine Einheit in jedem ansteht und auf keinem Durchlauf schaltet. Jede anstehende Änderung geschieht nach endlicher Zeit,
+   * solange ihr Grund besteht; ihr Schalten führt hier hinaus. Für alle Knoten zusammen zu fragen genügt: Was in allen
+   * ansteht und nie schaltet, tut es auch auf jedem kleineren Kreis darin.
+   */
+  function kannBleiben(knoten, kanten) {
+    return knoten[0].offen.every((u) => (
+      knoten.some((x) => !x.offen.some((o) => gleicheEinheit(o, u)))
+      || kanten.some((f) => f.einheiten.some((s) => gleicheEinheit(s, u)))
+    ));
+  }
+
+  /**
+   * Sucht unter den Zuständen eines Einschwingens Kreise, aus denen die Anlage nicht von selbst herausfindet: null oder
+   * { nr (der erste Knoten auf einem Kreis), laenge (Durchläufe bis zu seiner Wiederkehr), schwingend (was auf irgendeinem
+   * Kreis schaltet, sortiert) }. Ein Gleichstand zählt nicht als Weg: Er ist ein einzelner möglicher Augenblick, und ein
+   * Kreis, der nur besteht, wenn er sich jedes Mal wiederholt, ist kein Dauerzustand. Ebenso wenig zählt ein Kreis, den eine
+   * anstehende Änderung beendet (siehe `kannBleiben`).
+   */
+  function sucheKreise(knoten) {
+    const kanten = knoten.map((x) => x.folgen.filter((f) => !f.gleichstand));
+    const nach = kanten.map((liste) => liste.map((f) => f.ziel));
+    const von = knoten.map(() => []);
+    nach.forEach((liste, nr) => liste.forEach((ziel) => von[ziel].push(nr)));
+    const bleibt = knotenOhneEnde(nach, von);
+    const erledigt = new Set();
+    let erster = null;
+    let namen = [];
+    knoten.forEach((x, nr) => {
+      if (!bleibt[nr] || erledigt.has(nr)) return;
+      const hin = abstaende(nr, (i) => nach[i].filter((ziel) => bleibt[ziel]));
+      if (!hin.has(nr)) return;
+      const zurueck = abstaende(nr, (i) => von[i]);
+      const imKreis = (i) => hin.has(i) && zurueck.has(i);
+      const imInnern = Array.from(hin.keys()).filter(imKreis);
+      imInnern.forEach((i) => erledigt.add(i));
+      const innen = imInnern.reduce((summe, i) => summe.concat(kanten[i].filter((f) => imKreis(f.ziel))), []);
+      if (!kannBleiben(imInnern.map((i) => knoten[i]), innen)) return;
+      innen.forEach((f) => { namen = namen.concat(f.geaendert); });
+      if (erster === null) erster = { nr: nr, laenge: hin.get(nr) };
+    });
+    return erster === null ? null : Object.assign(erster, { schwingend: eindeutigSortiert(namen) });
+  }
+
+  // ---------------- Einschwingen ----------------
+  /** Die Knoten vom Anfang bis zum Knoten nr, ohne den ersten: jeder mit den Angaben des Durchlaufs, der zu ihm führte. */
+  function wegZu(knoten, nr) {
+    const weg = [];
+    for (let i = nr; knoten[i].vater !== null; i = knoten[i].vater) weg.push(knoten[i]);
+    return weg.reverse();
+  }
+
+  /** Die Zustände, in die ein Durchlauf aus z führen kann, mit { zustand, geaendert, einheiten, wettlauf, gleichstand }; leer in Ruhe. */
+  function durchlauf(anlage, z) {
+    const a = auswertenRoh(anlage, stellungVon(anlage, z));
+    if (a.loestAus.length > 0) {
+      // Der Schutz greift zuerst; danach wird neu beurteilt.
+      const danach = kopiere(anlage, z);
+      const geaendert = [];
+      loeseAus(anlage, danach, a.loestAus, geaendert);
+      return [{ zustand: danach, geaendert: geaendert, einheiten: [], wettlauf: null, gleichstand: false }];
+    }
+    const w = sollAenderungen(anlage, z, a);
+    if (w.ruhig) return [];
+    return moeglicheDurchlaeufe(anlage, z, w).map((d) => {
+      const danach = kopiere(anlage, z);
+      const geaendert = [];
+      if (d.w.anziehen.length + d.w.ausAn.length > 0 && d.w.abfallen.length + d.w.ausAb.length > 0) {
+        ueberlappungsprobe(anlage, danach, d.w, geaendert);
+      }
+      wendeAn(anlage, danach, d.w, geaendert);
+      return { zustand: danach, geaendert: geaendert, einheiten: d.einheiten, wettlauf: d.wettlauf, gleichstand: d.gleichstand };
+    });
+  }
+
+  /**
+   * Schaltet von dem Zustand `anfang` (gehört danach dem Ergebnis) aus, bis nichts mehr schaltet
+   * (docs/adr/0015-elektrische-simulation-ohne-stroeme.md), und folgt dabei jedem Ausgang eines Wettlaufs
+   * (docs/adr/0021-wettlauf.md): eine Breitensuche über die Zustände am Anfang der Durchläufe. Ohne Wettlauf ist sie eine Kette.
+   *
+   * `ks` eines Ausgangs heißt genau: Auf dem Weg dorthin trat ein Kurzschluss auf (ungeschützt, auslösend oder in der
+   * Überlappung) oder ein ungeschützter besteht im Endzustand. Ein Kurzschluss, den ein Schutzorgan im selben Schritt
+   * beendet hat, zählt; im Folgeschritt ist `ks` wieder 0. Zustände, die sich nur in `ks` unterscheiden, sind hier verschieden.
+   *
+   * Ergebnis { ausgaenge, schwingen }:
+   *   ausgaenge  [{ zustand, durchlaeufe, wettlauf }], jeder Endzustand einmal, der mit den wenigsten Durchläufen zuerst.
+   *              `durchlaeufe` zählt die Durchläufe, in denen etwas geschaltet hat. `wettlauf` ist die Folge der Entscheidungen
+   *              auf dem Weg dorthin: [{ gleichzeitig, ks, beteiligte: [Namen], einheiten: [{ art: 'anziehen' | 'abfallen' | 'umschalten', bm (Index des
+   *              Betriebsmittels, null bei einem Bauteil mit Innenleben), name }] }]; ohne `gleichzeitig` ist die eine Einheit
+   *              die, die zuerst schaltet, sonst sind es alle, die im selben Augenblick schalten; `beteiligte`
+   *              sind alle, die um die Wette schalten; `ks` 1 heißt, dass schon vor dieser Entscheidung ein Kurzschluss auftrat.
+   *   schwingen  null oder { zustand, durchlaeufe, wettlauf, schwingend }: Die Anlage kann in einen Kreis geraten, in dem
+   *              sich ihr Zustand wiederholt (siehe `sucheKreise`). `schwingend` nennt, was auf solchen Kreisen schaltet:
+   *              Kennzeichen der Betriebsmittel und Bezeichnungen der Bauteile mit Innenleben, sortiert. Ebenso, wenn ein Weg
+   *              die Obergrenze von 10000 Durchläufen erreicht; dann sind es die Namen der letzten zwei Durchläufe.
+   */
+  function einschwingen(anlage, anfang) {
+    const knoten = [];
+    const nummern = new Map();
+    let wiederholt = false;
+    const nummerFuer = (zustand, vater, wettlauf, geaendert) => {
+      if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
+      const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
+      if (nummern.has(schluessel)) {
+        wiederholt = true;
+        return nummern.get(schluessel);
+      }
+      nummern.set(schluessel, knoten.length);
+      const tiefe = vater === null ? 0 : knoten[vater].tiefe + 1;
+      knoten.push({ zustand: zustand, vater: vater, tiefe: tiefe, wettlauf: wettlauf, geaendert: geaendert, offen: [], folgen: [] });
+      return knoten.length - 1;
+    };
+    const wettlaufBis = (nr) => wegZu(knoten, nr).filter((x) => x.wettlauf !== null)
+      .map((x) => Object.assign({ ks: knoten[x.vater].zustand.ks }, x.wettlauf));
+    const ergebnis = (nr) => ({ zustand: knoten[nr].zustand, durchlaeufe: knoten[nr].tiefe, wettlauf: wettlaufBis(nr) });
+    const ausgaenge = [];
+    anfang.ks = 0;
+    nummerFuer(anfang, null, null, []);
+    for (let nr = 0; nr < knoten.length; nr++) {
+      if (knoten[nr].tiefe >= MAX_DURCHLAEUFE) {
+        const letzte = wegZu(knoten, nr).slice(-2).reduce((summe, x) => summe.concat(x.geaendert), []);
+        return { ausgaenge: ausgaenge, schwingen: Object.assign(ergebnis(nr), { schwingend: eindeutigSortiert(letzte) }) };
+      }
+      const folgen = durchlauf(anlage, knoten[nr].zustand);
+      if (folgen.length === 0) ausgaenge.push(ergebnis(nr));
+      // Der letzte Fall schaltet immer alles, was ansteht.
+      else knoten[nr].offen = folgen[folgen.length - 1].einheiten;
+      knoten[nr].folgen = folgen.map((f) => ({
+        ziel: nummerFuer(f.zustand, nr, f.wettlauf, f.geaendert), geaendert: f.geaendert, einheiten: f.einheiten,
+        gleichstand: f.gleichstand,
+      }));
+    }
+    const kreis = wiederholt ? sucheKreise(knoten) : null;
+    if (kreis === null) return { ausgaenge: ausgaenge, schwingen: null };
+    const r = ergebnis(kreis.nr);
+    r.durchlaeufe += kreis.laenge;
+    return { ausgaenge: ausgaenge, schwingen: Object.assign(r, { schwingend: kreis.schwingend }) };
+  }
+
+  /** Das eine Ergebnis für `einschalten` und `schritt` aus allen: das Schwingen, sonst der erste Ausgang. */
+  function einErgebnis(r) {
+    if (r.fehler !== undefined) return r;
+    if (r.schwingen !== null) {
+      const s = r.schwingen;
+      return { zustand: s.zustand, stabil: false, schwingend: s.schwingend, durchlaeufe: s.durchlaeufe, wettlauf: [] };
+    }
+    const a = r.ausgaenge[0];
+    const namen = r.ausgaenge.length < 2 ? [] : a.wettlauf.reduce((summe, x) => summe.concat(x.beteiligte), []);
+    return { zustand: a.zustand, stabil: true, schwingend: [], durchlaeufe: a.durchlaeufe, wettlauf: eindeutigSortiert(namen) };
   }
 
   /**
    * Der Zustand nach dem Einschalten: alle Spulen abgefallen, nichts ausgelöst, Hand- und Sensorbetätigungen wie in
    * start.bet (Liste aus 0 und 1, so lang wie `bet` der Anlage; fehlt `start` oder `bet`, ist alles in Ruhelage),
    * dann eingeschwungen. Jedes Bauteil mit Innenleben beginnt mit dem Zustand aus `erzeuge` und Ausgängen 0.
-   * Ergebnis wie bei `schritt`; bei einer fehlerhaften Anlage oder einem fehlerhaften `start` { fehler: 'Satz' }.
+   * Ergebnis wie bei `schrittAlle`; bei einer fehlerhaften Anlage oder einem fehlerhaften `start` { fehler: 'Satz' }.
    */
-  function einschalten(anlage, start) {
+  function einschaltenAlle(anlage, start) {
     const f = anlageFehler(anlage);
     if (f !== null) return { fehler: f };
     let bet = anlage.bet.map(() => 0);
@@ -1863,7 +2081,11 @@
       ks: 0,
       inneres: inneres,
     };
-    return abschluss(anlage, z);
+    return einschwingen(anlage, z);
+  }
+
+  function einschalten(anlage, start) {
+    return einErgebnis(einschaltenAlle(anlage, start));
   }
 
   function eingeschwungen(anlage, z) {
@@ -1944,11 +2166,11 @@
    *   ereignis { art: 'zeit', k }   nur solange der Ablauf aussteht (siehe `ereignisse`): setzt an[k] auf 1
    *                 (anzugverzögert) oder 0 (abfallverzögert)
    *
-   * Ergebnis { zustand, stabil, schwingend, durchlaeufe } (Zustand siehe Dateikopf). Ein Schritt aus einem nicht
+   * Ergebnis { ausgaenge, schwingen } wie bei `einschwingen` (Zustand siehe Dateikopf). Ein Schritt aus einem nicht
    * eingeschwungenen Zustand, mit einer fehlerhaften Anlage oder einem fehlerhaften Zustand oder mit einem
    * unzulässigen Ereignis ist ein Eingabefehler und liefert { fehler: 'Satz' } ohne Zustand.
    */
-  function schritt(anlage, zustand, ereignis) {
+  function schrittAlle(anlage, zustand, ereignis) {
     const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
     if (f !== null) return { fehler: f };
     if (!eingeschwungen(anlage, zustand)) {
@@ -1961,7 +2183,11 @@
     else if (ereignis.art === 'zeit') abgelehnt = wendeZeitAn(anlage, zustand, z, ereignis);
     else abgelehnt = { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
     if (abgelehnt !== null) return abgelehnt;
-    return abschluss(anlage, z);
+    return einschwingen(anlage, z);
+  }
+
+  function schritt(anlage, zustand, ereignis) {
+    return einErgebnis(schrittAlle(anlage, zustand, ereignis));
   }
 
   /** Je Kontakt, Schutzorgan und Hilfskontakt { '<bauteilId>': [geschlossen je Pol] }, ohne Prototyp. */
@@ -2075,8 +2301,8 @@
 
   return {
     PHASEN, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschalten, schritt, ereignisse, anzeige,
-    zustandsSchluessel,
+    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt,
+    ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };
 });

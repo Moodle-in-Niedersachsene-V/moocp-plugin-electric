@@ -7,7 +7,24 @@ class PlanSchritt {
   final int quelle;
   final int wert;
 
-  const PlanSchritt(this.quelle, this.wert);
+  /// Nur wenn der Schritt wegen eines Wettlaufs mehrere Ausgänge hat: die Nummer
+  /// des Ausgangs (ab 1), den das Gegenbeispiel meint.
+  final int? ausgang;
+
+  const PlanSchritt(this.quelle, this.wert, {this.ausgang});
+
+  factory PlanSchritt.ausZahlen(List<int> zahlen) => switch (zahlen) {
+    [final quelle, final wert] => PlanSchritt(quelle, wert),
+    [final quelle, final wert, final ausgang] => PlanSchritt(
+      quelle,
+      wert,
+      ausgang: ausgang,
+    ),
+    _ => throw const FormatFehler(
+      'Ein Schritt eines Ablaufs besteht aus Quelle, Wert und höchstens der '
+      'Nummer des Ausgangs.',
+    ),
+  };
 }
 
 /// Ein Verstoß gegen eine Formregel: die Kennungen der Bauteile, an denen er
@@ -81,6 +98,10 @@ class PlanErgebnis {
   /// schwingt): die Quellen, die beim Einschalten auf Ein stehen, der Ablauf
   /// und der nachgespielte Ablauf in Worten.
   final List<int>? start;
+
+  /// Nur wenn schon das Einschalten wegen eines Wettlaufs mehrere Ausgänge hat:
+  /// die Nummer des Ausgangs (ab 1), den das Gegenbeispiel meint.
+  final int? startAusgang;
   final List<PlanSchritt>? ablauf;
   final List<String>? gegenbeispiel;
 
@@ -113,6 +134,7 @@ class PlanErgebnis {
     required this.erfuellt,
     required this.erreicht,
     this.start,
+    this.startAusgang,
     this.ablauf,
     this.gegenbeispiel,
     this.schwingend,
@@ -133,11 +155,11 @@ class PlanErgebnis {
     erfuellt: j.wahrheitswertOderNull('erfuellt') ?? false,
     erreicht: j.ganzzahl('erreicht'),
     start: j.hat('start') ? j.ganzzahlen('start') : null,
+    startAusgang: j.hat('start_ausgang') ? j.ganzzahl('start_ausgang') : null,
     ablauf: j.hat('ablauf')
-        ? List.unmodifiable([
-            for (final paar in j.ganzzahlPaare('ablauf'))
-              PlanSchritt(paar.$1, paar.$2),
-          ])
+        ? List.unmodifiable(
+            j.ganzzahlListen('ablauf').map(PlanSchritt.ausZahlen),
+          )
         : null,
     gegenbeispiel: j.hat('gegenbeispiel') ? j.texte('gegenbeispiel') : null,
     schwingend: j.hat('schwingend') ? j.texte('schwingend') : null,

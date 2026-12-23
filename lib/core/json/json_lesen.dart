@@ -149,6 +149,18 @@ class JsonObjekt {
         throw FormatFehler('${_stelle(schluessel)}[$i] muss ein Paar sein.'),
   ]);
 
+  /// Liste von Zahlenlisten verschiedener Länge.
+  List<List<int>> ganzzahlListen(String schluessel) => List.unmodifiable([
+    for (final (i, wert) in _liste(schluessel).indexed)
+      if (wert is List)
+        List<int>.unmodifiable([
+          for (final (k, zahl) in wert.indexed)
+            _zahl('$schluessel[$i][$k]', zahl),
+        ])
+      else
+        throw FormatFehler('${_stelle(schluessel)}[$i] muss eine Liste sein.'),
+  ]);
+
   List<Object?> _liste(String schluessel) {
     final wert = _daten[schluessel];
     if (wert == null) return const [];

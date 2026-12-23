@@ -47,8 +47,9 @@ anmelden('endlos', function (zustand, ein) {
 /// Taster `S1` in jedem Durchlauf um eins hochzählt und bei 15 stehen bleibt.
 /// Das ist ein Relaisring, der erst nach 15 Durchläufen zur Ruhe kommt, mehr
 /// als `2 * 5 + 4` für fünf Betriebsmittel. Die Spule von Bit b liegt hinter
-/// einem Zweig je Zählerstand, der das Bit im nächsten Stand setzt.
-PlanSkizze relaiszaehler() {
+/// einem Zweig je Zählerstand, der das Bit im nächsten Stand setzt. [kode]
+/// sagt, welche Relais bei einem Stand angezogen sind.
+PlanSkizze relaiszaehler(int Function(int stand) kode) {
   final s = PlanSkizze()
     ..alleSchienen()
     ..bauteil('T', 'taster_s', 'S1')
@@ -60,11 +61,11 @@ PlanSkizze relaiszaehler() {
   for (var b = 0; b < 4; b++) {
     for (var stand = 0; stand < 16; stand++) {
       final naechster = stand < 15 ? stand + 1 : 15;
-      if ((naechster >> b) & 1 == 0) continue;
+      if ((kode(naechster) >> b) & 1 == 0) continue;
       var vorher = 'T.u';
       for (var j = 0; j < 4; j++) {
         final id = 'C${b}_${stand}_$j';
-        final gesetzt = (stand >> j) & 1 == 1;
+        final gesetzt = (kode(stand) >> j) & 1 == 1;
         s.bauteil(id, gesetzt ? 'schliesser' : 'oeffner', 'K${j + 1}');
         s.draht(vorher, '$id.o');
         vorher = '$id.u';
@@ -74,6 +75,9 @@ PlanSkizze relaiszaehler() {
   }
   return s;
 }
+
+/// Der Gray-Kode: Von einem Stand zum nächsten schaltet genau ein Relais.
+int einRelaisJeSchritt(int stand) => stand ^ (stand >> 1);
 
 PlanSkizze mitAttrappe(String name) => PlanSkizze()
   ..alleSchienen()
@@ -92,13 +96,24 @@ void main() {
 
   group('Schwingen wird genau erkannt', () {
     test('ein Relaisring mit mehr Durchläufen als 2n + 4 kommt zur Ruhe', () {
-      final l = lauf(relaiszaehler(), betaetigt: {'S1'});
+      final l = lauf(relaiszaehler(einRelaisJeSchritt), betaetigt: {'S1'});
       expect(l.stabil, isTrue);
       expect(l.schwingend, isEmpty);
       expect(l.durchlaeufe, 15);
-      for (final k in ['K1', 'K2', 'K3', 'K4']) {
-        expect(l.angezogen(k), isTrue, reason: k);
+      expect(l.angezogen('K4'), isTrue, reason: 'der letzte Stand');
+      for (final k in ['K1', 'K2', 'K3']) {
+        expect(l.angezogen(k), isFalse, reason: k);
       }
+    });
+
+    test('müssen dafür mehrere Relais im selben Augenblick schalten, kann er '
+        'schwingen', () {
+      // Von Stand 1 (nur K1) zu Stand 2 (nur K2) fällt K1 ab, während K2
+      // anzieht. Fällt K1 jedes Mal zuerst ab, ist K2 noch nicht angezogen:
+      // Es ist wieder Stand 0, und K1 zieht von Neuem an.
+      final l = lauf(relaiszaehler((stand) => stand), betaetigt: {'S1'});
+      expect(l.stabil, isFalse);
+      expect(l.schwingend, containsAll(['K1', 'K2']));
     });
 
     test(

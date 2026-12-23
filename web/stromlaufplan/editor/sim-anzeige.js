@@ -150,7 +150,8 @@
 
   /**
    * Kurzschlussband und Hinweise. `ctx`: { frueher (zwischen welchen Leitern ein Kurzschluss war, oder null), schwingt,
-   * schwingendeNamen, hinweise (die Hinweise der Anlage) }. Gibt { frueher, kurz, infos, mehr } zurück: `infos` sind die
+   * schwingendeNamen, wettlauf (die Namen derer, die um die Wette geschaltet haben; darf fehlen), hinweise (die Hinweise
+   * der Anlage) }. Gibt { frueher, kurz, infos, mehr } zurück: `infos` sind die
    * gezeigten Hinweise, `mehr` die Zahl der weiteren.
    */
   function bandInhalt(a, ctx) {
@@ -163,6 +164,8 @@
       kurz = 'Die Schaltung schwingt' + (namen.length ? ': ' + namenListe(namen) + ' schalten ständig um' : '') + ' und steht still. „Zurücksetzen“ beginnt von vorn.';
     }
     const infos = [];
+    const wettlauf = ctx.wettlauf || [];
+    if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt einen der möglichen Ausgänge.');
     if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
     a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
     a.ohneZeit.forEach((k) => {

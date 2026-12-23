@@ -94,6 +94,21 @@ void main() {
     );
   });
 
+  test('bandInhalt sagt, dass die Reihenfolge nicht feststeht', () {
+    expect(
+      js.wert(
+        '(function () { '
+        'const a = {ks: false, kurzschlussBleibt: false, kurzschlussAusloeser: [],'
+        ' netze: [], ausgeloest: [], diagnosen: [], ohneZeit: [], ereignisse: []};'
+        'return PlanSimAnzeige.bandInhalt(a, {frueher: null, schwingt: false,'
+        ' schwingendeNamen: [], wettlauf: ["K1", "K2"], hinweise: []}).infos.join()'
+        ' })()',
+      ),
+      'K1 und K2: Wer hier zuerst schaltet, steht nicht fest. Die Simulation '
+      'zeigt einen der möglichen Ausgänge.',
+    );
+  });
+
   test('bandInhalt meldet eine schwingende Schaltung', () {
     expect(
       js.wert(

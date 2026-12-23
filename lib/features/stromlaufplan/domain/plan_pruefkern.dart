@@ -168,7 +168,8 @@ final class PlanVerhaltenGleich extends PlanVerhaltensvergleich {
 /// unterscheiden. [quellen], [start] und [ablauf] haben die Form wie im
 /// [PlanBericht] (Zählung der Quellen ab 1) und lassen den Ablauf nachspielen:
 /// Ein Schritt, den ein Plan nicht kennt (das Ablaufen einer Zeit, die dort
-/// nicht läuft), bleibt für ihn ohne Wirkung.
+/// nicht läuft), bleibt für ihn ohne Wirkung. Hat ein Schritt wegen eines
+/// Wettlaufs mehrere Ausgänge, sagt nur [folge], welcher gemeint ist.
 final class PlanVerhaltenVerschieden extends PlanVerhaltensvergleich {
   const PlanVerhaltenVerschieden({
     required this.folge,

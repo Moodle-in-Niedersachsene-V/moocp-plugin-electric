@@ -13,7 +13,7 @@
  *     beende()                   zurück zur Bearbeitung: Plan, Auswahl, Zoom und Ausschnitt sind, wie sie waren
  *     beginneZeichnen()          null im Bearbeitungsmodus; sonst die Hilfen für ein Zeichnen des Anlagenzustands
  *                                { leitung(id), zustand(b), markiere(g, b), texte(), fokusWieder() }
- *     aktualisiereBand()         Kurzschluss, Auslösungen, Diagnosen und Hinweise der Anlage im Band
+ *     aktualisiereBand()         Kurzschluss, Wettlauf, Auslösungen, Diagnosen und Hinweise der Anlage im Band
  *     hover(e), zeigerRunter(e), lasse(schluessel), pruefeHalten(e)   Zeigereingaben (siehe zeiger.js)
  *     taste(e)                   Leertaste und Enter bedienen das fokussierte Betriebsmittel, die Pfeiltasten wechseln es
  *
@@ -135,7 +135,8 @@
       const sim = k.sim;
       const schwingt = sim.steuerung.schwingt();
       const inhalt = Anzeige.bandInhalt(sim.letzte, {
-        frueher: sim.kurzschlussFrueher, schwingt: schwingt, schwingendeNamen: schwingt ? sim.steuerung.schwingendeNamen() : [], hinweise: sim.anlage.hinweise,
+        frueher: sim.kurzschlussFrueher, schwingt: schwingt, schwingendeNamen: schwingt ? sim.steuerung.schwingendeNamen() : [],
+        wettlauf: schwingt ? [] : sim.steuerung.wettlauf(), hinweise: sim.anlage.hinweise,
       });
       sim.kurzschlussFrueher = inhalt.frueher;
       bandTeile.kurz.textContent = inhalt.kurz;

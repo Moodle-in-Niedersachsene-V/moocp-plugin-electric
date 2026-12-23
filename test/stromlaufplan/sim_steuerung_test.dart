@@ -359,6 +359,55 @@ globalThis.neu = function (aufgabe, plan, optionen) {
     });
   });
 
+  group('Wettlauf', () {
+    Object? wettlauf() =>
+        js.rufe('(function () { return st.wettlauf(); })', const []);
+
+    /// S1 und S2 (zwei Taster) legen je ein Relais über den Öffner des anderen
+    /// an; S0 gibt sie frei.
+    PlanSkizze zweiGesperrte() {
+      final s = PlanSkizze()
+        ..alleSchienen()
+        ..bauteil('W0', 'schalter_s', 'S0')
+        ..kette(['L1', 'W0.o']);
+      for (final (t, k, anderes) in [('S1', 'K1', 'K2'), ('S2', 'K2', 'K1')]) {
+        s
+          ..bauteil('W$t', 'taster_s', t)
+          ..bauteil('V$t', 'oeffner', anderes)
+          ..bauteil('A$t', 'spule', k)
+          ..kette(['W0.u', 'W$t.o'])
+          ..kette(['W$t.u', 'V$t.o'])
+          ..kette(['V$t.u', 'A$t.o'])
+          ..kette(['A$t.u', 'N']);
+      }
+      return s;
+    }
+
+    test('nimmt den ersten Ausgang und nennt die Beteiligten, bis einer von '
+        'ihnen wieder schaltet', () {
+      starte(zweiGesperrte().plan);
+      expect(wettlauf(), isEmpty);
+      for (final t in ['S1', 'S2', 'S0']) {
+        js.rufe('setzeEin', [t]);
+      }
+      expect((an('K1'), an('K2')), (true, false));
+      expect(wettlauf(), ['K1', 'K2']);
+      js.rufe('setzeAus', ['S2']);
+      expect(wettlauf(), ['K1', 'K2']);
+      js.rufe('setzeAus', ['S1']);
+      expect(wettlauf(), isEmpty);
+    });
+
+    test('Zurücksetzen löscht die Meldung', () {
+      starte(zweiGesperrte().plan);
+      for (final t in ['S1', 'S2', 'S0']) {
+        js.rufe('setzeEin', [t]);
+      }
+      js.rufe('(function () { return st.zuruecksetze(); })');
+      expect(wettlauf(), isEmpty);
+    });
+  });
+
   group('Ende', () {
     test('der Takt läuft beim Erzeugen an und hört bei stoppe auf', () {
       starte(zeitrelais('anzug').plan, zeiten: {'A': 3});

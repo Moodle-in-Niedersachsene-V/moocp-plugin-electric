@@ -25,6 +25,8 @@
  *   steuerung.restzeiten()           { rest: { k: Sekunden }, ohneZeit: [k] } ohne die Anzeige zu rechnen (für den Takt)
  *   steuerung.schwingt()             Die Anlage kommt nicht zur Ruhe: Sie steht, bis `zuruecksetze` sie neu einschaltet
  *   steuerung.schwingendeNamen()     die Namen der Betriebsmittel, die dabei umschalten
+ *   steuerung.wettlauf()             die Namen derer, die zuletzt um die Wette geschaltet haben (PlanSim.schritt, `wettlauf`),
+ *                                    solange sie so stehen wie danach: Es hätte auch anders ausgehen können. Sonst leer
  *   steuerung.setze(liste, i, wert)  stellt Betätigung oder Schutzorgan i auf 0 oder 1 (nichts, wenn es schon so steht)
  *   steuerung.kippe(liste, i)        kippt Betätigung oder Schutzorgan i; `liste` ist 'bet' oder 'ausg'
  *   steuerung.tick()                 führt die fälligen Abläufe aus und meldet die Restzeiten (der Takt ruft es)
@@ -70,6 +72,7 @@
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
+      this._wettlauf = { namen: [], stand: '' };
       this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
       this._takt = o.takt === undefined ? standardTakt() : o.takt;
       this._taktKennung = null;
@@ -83,7 +86,23 @@
       this._schwingend = ergebnis.stabil === false;
       this._schwingendNamen = Array.isArray(ergebnis.schwingend) ? ergebnis.schwingend.slice() : [];
       this._merkeKurzschluss();
+      this._merkeWettlauf(ergebnis.wettlauf);
       this._gleicheFristenAb(zeitpunkt);
+    }
+
+    /**
+     * Der Wettlauf bleibt gemeldet, bis einer der Beteiligten wieder schaltet: Wer einen Taster antippt, löst mit dem Loslassen
+     * gleich den nächsten Schritt aus und sähe die Meldung sonst nie.
+     */
+    _merkeWettlauf(namen) {
+      const standVon = (liste) => liste.map((name) => {
+        const k = this._anlage.an.findIndex((i) => (this._anlage.betriebsmittel[i].kennzeichen || this._anlage.betriebsmittel[i].anonymId) === name);
+        if (k >= 0) return this._zustand.an[k];
+        const innen = this._anlage.inneres.find((c) => c.bezeichnung === name);
+        return innen ? this._zustand.inneres[innen.id].aus.join('') : '';
+      }).join('|');
+      if (namen.length) this._wettlauf = { namen: namen.slice(), stand: standVon(namen) };
+      else if (standVon(this._wettlauf.namen) !== this._wettlauf.stand) this._wettlauf = { namen: [], stand: '' };
     }
 
     /**
@@ -163,6 +182,10 @@
       return this._schwingendNamen.slice();
     }
 
+    wettlauf() {
+      return this._wettlauf.namen.slice();
+    }
+
     /** Die Restzeit in Sekunden je ausstehendem Ablauf { k: Sekunden } und die k der Relais ohne Zeit im Plan. */
     restzeiten() {
       const rest = {};
@@ -227,6 +250,7 @@
       this._ausgeloest = [];
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
+      this._wettlauf = { namen: [], stand: '' };
       this._nimm(r, this._jetzt());
       this._melde('schritt');
       return null;

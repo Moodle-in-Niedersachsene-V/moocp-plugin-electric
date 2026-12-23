@@ -18,7 +18,7 @@ Namen sind die Kennzeichen der Betriebsmittel der Aufgabe (`S1`, `Q1`, `1Q1`). W
 - `kurzschluss`: In diesem Schritt trat ein Kurzschluss auf oder er besteht.
 - `art`: `immer` (gilt beim Einschalten und nach jedem Schritt) oder `erreichbar` (mindestens ein erreichbarer Zustand erfüllt den Ausdruck).
 
-Muster aus den Beispielaufgaben (Selbsthaltung, Wendeschützschaltung, Stern-Dreieck-Anlauf):
+Beispiele, wie ein Satz als Ausdruck aussieht. Sie zeigen nur die Schreibweise; welche Anforderungen eine Aufgabe hat, ergibt ihr Text:
 
 | Anforderung | Ausdruck | Kategorie |
 |---|---|---|
@@ -50,7 +50,7 @@ Eine Formzeile hat `"art": "form"` und `regel` statt `ausdruck`:
 | `zeitrelais` | Verzögerte Kontakte gehören zu einem Zeitrelais derselben Art (anzug/abfall), kein einfacher Kontakt an einem Zeitrelais; nennt die Aufgabe `zeit`, trägt die Spule diese Zeit. | bei Aufgaben mit Zeitrelais, siehe Skill |
 
 - Punkte einer Formzeile: `punkte` minus ein Punkt je Verstoß, nicht unter 0. Mit `punkte: 1` ist es alles oder nichts.
-- Eine Formzeile zählt nur, wenn ihre Regel im Plan etwas beurteilt hat (ein leerer Plan bekommt keine Formpunkte) und ihre Voraussetzungen erfüllt sind. Gib jeder Formzeile `setzt_voraus` auf eine Funktionsanforderung („einschalten“ oder im Stern-Dreieck „anlauf“), sonst bekommt die unveränderte Vorgabe oder die Musterlösung ohne Leitungen Formpunkte, und die Prüfung meldet es.
+- Eine Formzeile zählt nur, wenn ihre Regel im Plan etwas beurteilt hat (ein leerer Plan bekommt keine Formpunkte) und ihre Voraussetzungen erfüllt sind. Gib jeder Formzeile `setzt_voraus` auf eine Funktionsanforderung, die nur ein arbeitender Plan erfüllt (im Beispiel in `format.md` „einschalten“), sonst bekommt die unveränderte Vorgabe oder die Musterlösung ohne Leitungen Formpunkte, und die Prüfung meldet es.
 - Eine Formzeile kann nicht Voraussetzung einer anderen Zeile sein.
 - Auf der Beschriftungsstufe `automatisch` erfüllt der Editor `kennzeichen`, `anschluesse` bzw. `strompfade` selbst; eine Formzeile mit Punkten dafür weist die Prüfung ab. Wählt die Lehrkraft eine dieser Kategorien, braucht die Gruppe `auswahlliste` oder `freitext` (Strompfade: `von_hand`).
 - Die Formregeln sind allgemein und vergleichen nie mit der Musterlösung. Die Musterlösung muss alle fünf erfüllen, auch die, die die Aufgabe nicht bewertet.
@@ -86,6 +86,10 @@ Eine `immer`-Anforderung der Form `A -> B` zählt nur, wenn `A` im Plan irgendwa
 
 Der Ablauf einer Verzögerung ist ein Ereignis; `steigt(K1)` ist der Augenblick, in dem ein anzugverzögertes Relais umschaltet, `faellt(K1)` der, in dem ein abfallverzögertes abfällt. **Anforderungen dürfen nicht davon abhängen, welches von zwei gleichzeitig gestarteten Zeitrelais zuerst abläuft**: Die Bewertung lässt sie in beiden Reihenfolgen ablaufen, auch wenn K1 3 s und K2 5 s hat. Ein Plan, der nur richtig ist, weil 3 s vor 5 s ablaufen, verliert Punkte, auch die Musterlösung; dann meldet die Prüfung, dass sie nicht die volle Punktzahl erreicht. Formuliere solche Abläufe so, dass jede Reihenfolge stimmt, oder lass die Zeitfolge nach einem Zeitrelais eine Folge von Schützen auslösen. Die Sekunden prüft nur die Formregel `zeitrelais`, wenn die Aufgabe `zeit` nennt.
 
+## Wettlauf
+
+Schalten mehrere Geräte im selben Schritt und nimmt das Schalten des einen einem anderen den Grund, steht nicht fest, was geschieht (`format.md`, „Simulationsmodell“). Eine Anforderung der Art `immer` muss dann bei jedem Ausgang gelten, auch wenn alle im selben Augenblick schalten. Verliert die Musterlösung dadurch Punkte, meldet es die Prüfung der Aufgabe, und `elektro_stromlaufplan_bewerten` zeigt den Ablauf mit dem Ausgang. Leg der Lehrkraft dieses Gegenbeispiel in Worten vor; sie entscheidet, ob die Musterlösung geändert wird, die Anforderung, oder ob der Punktverlust für Pläne dieser Art so bleiben soll (dann braucht die Aufgabe eine Musterlösung ohne ihn).
+
 ## Schutzorgane in der Aufgabe
 
 Die Bewertung löst nur Schutzorgane der Aufgabe von Hand aus. **Nenne in `betriebsmittel` jedes Schutzorgan, von dessen Auslösen eine Anforderung spricht**, meist das Motorschutzrelais („löst F2 aus, fällt Q1 ab“), auch ein Schutzorgan, dessen Hilfskontakt etwas schaltet (eine Störmeldeleuchte an 97-98). Ein Schutzorgan, das die Aufgabe nicht nennt (die Steuersicherung F1, der Motorschutzschalter Q2 der Beispiele), wird mitsimuliert und löst nur bei einem Kurzschluss aus; was sein Auslösen von Hand bewirken würde, prüft keine Anforderung. Jedes genannte Schutzorgan ist eine Quelle der Suche (höchstens 10 zusammen), und Lernende müssen es mit genau diesem Kennzeichen und dieser Art zeichnen; nenne deshalb keines, von dem keine Anforderung spricht.
@@ -99,8 +103,8 @@ Eine gute Gegenprobe ist die Musterlösung mit **genau einem** typischen Fehler 
 Lege an:
 
 - mindestens **einen zweiten richtigen Plan** mit anderem Aufbau als die Musterlösung (andere Spalten, die Selbsthaltung über einen anderen Hilfskontakt, die Meldeleuchte an anderer Stelle); er muss die volle Punktzahl bekommen,
-- je Sicherheitsanforderung **einen gefährlichen Plan**, der sie verletzt: Bewertet `elektro_stromlaufplan_bewerten` einen gefährlichen Plan mit vielen Punkten (etwa ein Wendeschütz ohne Verriegelung mit fast voller Punktzahl), ist das ein Befund über das Schema, kein Grund, die Gegenprobe zu ändern: Der Sicherheitsanforderung fehlt Gewicht oder eine Voraussetzung. Zeig der Lehrkraft den Plan mit den Punkten als Gegenprobe, bevor du Gewichte änderst. Beispiele: Aus-Taster als Schließer, Wendeschütz ohne Schützverriegelung, ein überbrückter Pol am Hauptkontakt, ein Schütz, das dauernd erregt ist, der Motor direkt am Netz,
-- bei Anforderungen wie „bleibt eingeschaltet“ (halten) **Varianten mit Verriegelung**: dieselbe Selbsthaltung mit einem Öffner des Gegenschützes in der Spule oder ohne; die Anforderung muss beide richtig beurteilen, und ein Plan, der nur ohne Verriegelung hält, darf die Verriegelungsanforderung nicht erfüllen,
+- je Sicherheitsanforderung **einen gefährlichen Plan**, der sie verletzt: Bewertet `elektro_stromlaufplan_bewerten` einen gefährlichen Plan mit vielen Punkten, ist das ein Befund über das Schema, kein Grund, die Gegenprobe zu ändern: Der Sicherheitsanforderung fehlt Gewicht oder eine Voraussetzung. Zeig der Lehrkraft den Plan mit den Punkten als Gegenprobe, bevor du Gewichte änderst. Beispiele: Aus-Taster als Schließer, eine fehlende Verriegelung, ein überbrückter Pol am Hauptkontakt, ein Schütz, das dauernd erregt ist, der Motor direkt am Netz,
+- lässt der Aufgabentext richtige Pläne zu, die sich **verschieden verhalten**, je einen davon; keine Anforderung darf mehr verlangen als der Text,
 - je Formregel mit Punkten einen Plan mit einem Verstoß (Steuerstromkreis ohne Sicherung, 13-14 am Öffner, ein falscher Kennbuchstabe),
 - auf Wunsch einen **flatternden Plan** (ein Schütz schaltet sich über seinen eigenen Öffner ab); er bekommt 0 Punkte.
 
