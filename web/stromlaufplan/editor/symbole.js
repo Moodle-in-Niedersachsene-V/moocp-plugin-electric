@@ -700,7 +700,7 @@
   const DRUCK_STIL = [
     '.sp-l, .sp-wirk { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
     '.sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }',
-    '.sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }',
+    '.sp-l.sp-schiene { stroke-linecap: butt; }',
     '.sp-l.sp-koppel { stroke-width: 1; }',
     '.sp-k { fill: #fff; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }',
     '.sp-k.sp-ohnefuell { fill: none; }',

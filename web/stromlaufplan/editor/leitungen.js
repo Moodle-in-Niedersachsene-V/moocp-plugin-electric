@@ -70,11 +70,13 @@
  *                  Leitung) werden Runde für Runde nachgezogen.
  *   verzweigungspunkte(leitungen, anschluesse, schienen)   die Punkte, an denen ein Verbindungspunkt gezeichnet wird,
  *                  sortiert nach x, dann y. `anschluesse` ([Punkt]) und `schienen` ([Linie einer Schiene]) sind
- *                  optional. Ein Punkt kommt in Frage, wenn dort ein Anschluss oder ein Leitungsende liegt (nur dann
- *                  ist etwas verbunden; zwei Knicke, die sich Ecke an Ecke berühren, verbinden nichts). Gezählt
- *                  werden die verschiedenen Richtungen von Leitungen und Schienen, die dort zusammenkommen, plus je
- *                  ein Anschluss; ab drei ist es ein Punkt. Ein bloßes Kreuzen hat kein Ende dort, ein Anschluss mit
- *                  zwei Leitungen hat drei.
+ *                  optional. In Frage kommen die Anschlüsse, die Leitungsenden und die Knicke. Gezählt werden die
+ *                  verschiedenen Richtungen von Leitungen und Schienen, die dort zusammenkommen, plus je ein Anschluss;
+ *                  ab drei ist es ein Punkt. An einem Anschluss oder Leitungsende zählt alles, was dort liegt. An einem
+ *                  bloßen Knick zählt nur, was verbunden ist: Linien, die dort eine Richtung gemeinsam haben, liegen ein
+ *                  Stück übereinander (etwa eine Leitung, die von ihrem Knick an längs einer Schiene ausläuft); zwei
+ *                  Knicke, die sich nur Ecke an Ecke berühren, verbinden nichts. Ein bloßes Kreuzen hat weder Ende noch
+ *                  Knick dort, ein Anschluss mit zwei Leitungen hat drei.
  *   beruehrteAnschluesse(linienzug, anschluesse)   die Anschlüsse ([Punkt]), die der Linienzug berührt, ohne dass sie
  *                  an einem seiner zwei Enden liegen
  *   normalisiere(punkte)   rundet auf das Raster, entfernt doppelte Punkte und Punkte mitten auf einer Geraden
@@ -734,32 +736,60 @@
     }
   }
 
+  /**
+   * Fasst die Richtungsmengen zusammen, die eine Richtung gemeinsam haben. Jede Menge gehört zu einer Linie; gemeinsame
+   * Richtung heißt ein gemeinsames Stück, also verbunden.
+   */
+  function verbundeneRichtungen(mengen) {
+    let gruppen = [];
+    mengen.forEach((menge) => {
+      const neu = Object.assign({}, menge);
+      gruppen = gruppen.filter((g) => {
+        if (!Object.keys(g).some((r) => neu[r])) return true;
+        Object.assign(neu, g);
+        return false;
+      });
+      gruppen.push(neu);
+    });
+    return gruppen;
+  }
+
   function verzweigungspunkte(leitungen, anschluesse, schienen) {
-    const alle = [];
+    const linien = [];
     const kandidaten = {};
-    const merke = (p, istAnschluss) => {
+    const merke = (p) => {
       const schluessel = p[0] + ',' + p[1];
-      if (!kandidaten[schluessel]) kandidaten[schluessel] = { punkt: kopie(p), anschluesse: 0 };
-      if (istAnschluss) kandidaten[schluessel].anschluesse++;
+      if (!kandidaten[schluessel]) kandidaten[schluessel] = { punkt: kopie(p), anschluesse: 0, endet: false };
+      return kandidaten[schluessel];
     };
     (leitungen || []).forEach((l) => {
       const zug = punkteVon(l);
       if (!Array.isArray(zug) || zug.length < 2) return;
-      strecken(zug).forEach((s) => alle.push(s));
-      merke(zug[0], false);
-      merke(zug[zug.length - 1], false);
+      linien.push(strecken(zug));
+      zug.forEach(merke);
+      merke(zug[0]).endet = true;
+      merke(zug[zug.length - 1]).endet = true;
     });
-    (schienen || []).forEach((linie) => strecken(linie).forEach((s) => alle.push(s)));
-    (anschluesse || []).forEach((p) => merke(p, true));
+    (schienen || []).forEach((linie) => linien.push(strecken(linie)));
+    (anschluesse || []).forEach((p) => {
+      const k = merke(p);
+      k.anschluesse++;
+      k.endet = true;
+    });
 
     const treffer = [];
     Object.keys(kandidaten).forEach((schluessel) => {
       const k = kandidaten[schluessel];
-      const richtungen = {};
-      alle.forEach((s) => {
-        if (liegtAufStrecke(k.punkt, s)) richtungenAn(k.punkt, s, richtungen);
+      const mengen = linien.map((linie) => {
+        const richtungen = {};
+        linie.forEach((s) => {
+          if (liegtAufStrecke(k.punkt, s)) richtungenAn(k.punkt, s, richtungen);
+        });
+        return richtungen;
       });
-      if (Object.keys(richtungen).length + k.anschluesse >= 3) treffer.push(k.punkt);
+      // Ein Ende oder Anschluss ist mit jeder Linie verbunden, auf der er liegt.
+      const gruppen = k.endet ? [Object.assign({}, ...mengen)] : verbundeneRichtungen(mengen);
+      if (gruppen.some((g) => Object.keys(g).length + k.anschluesse >= 3)) treffer.push(k.punkt);
     });
     return treffer.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   }

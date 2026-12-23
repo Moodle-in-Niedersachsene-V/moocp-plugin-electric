@@ -28,7 +28,7 @@
   stroke-linejoin: round;
 }
 .sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }
-.sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }
+.sp-l.sp-schiene { stroke-linecap: butt; }
 .sp-l.sp-koppel { stroke-width: 1; }
 .sp-k {
   fill: var(--sp-flaeche);
@@ -220,7 +220,7 @@
 /* In der Simulation weichen die Knöpfe des Bearbeitens (wie im Editor der Logikaufgabe), die Leiste ist gesperrt. */
 .sp-simulation .le-nur-bearbeiten, .sp-simulation .sp-seitenwahl-titel { display: none; }
 .sp-simulation .sp-bausteine { opacity: .45; pointer-events: none; }
-.sp-simulation .sp-leitung { stroke-width: 2.2; }
+.sp-simulation .sp-leitung, .sp-simulation .sp-l.sp-schiene { stroke-width: 2.2; }
 .sp-leitung.sp-pot-phase { stroke: var(--sp-phase); }
 .sp-leitung.sp-pot-n { stroke: var(--sp-neutral); }
 .sp-leitung.sp-pot-pe { stroke: var(--sp-schutzleiter); }

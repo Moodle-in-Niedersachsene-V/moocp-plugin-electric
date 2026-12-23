@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:test/test.dart';
 
 import '../support/plan_editor_zugriff.dart';
@@ -885,6 +888,121 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    // Ein Ende, das längs einer Linie ausläuft: Der Abzweig sitzt am Knick,
+    // nicht am Ende (dort geht es nur nach links und rechts weiter).
+    final auslauf = [
+      [90, 140],
+      [90, 40],
+      [110, 40],
+    ];
+    final schieneL1 = {'x1': 40, 'y1': 40, 'x2': 340, 'y2': 40};
+
+    test('Auslauf längs einer Schiene: Punkt am Knick, keiner am Ende', () {
+      expect(punkte([auslauf], schienen: [schieneL1]), [
+        [90, 40],
+      ]);
+    });
+
+    test('Auslauf längs einer Leitung: Punkt am Knick, keiner am Ende', () {
+      expect(
+        punkte([
+          [
+            [40, 40],
+            [340, 40],
+          ],
+          auslauf,
+        ]),
+        [
+          [90, 40],
+        ],
+      );
+    });
+
+    test('innerer Abschnitt auf einer Schiene: Punkt an beiden Knicken', () {
+      expect(
+        punkte(
+          [
+            [
+              [90, 140],
+              [90, 40],
+              [200, 40],
+              [200, 140],
+            ],
+          ],
+          schienen: [schieneL1],
+        ),
+        [
+          [90, 40],
+          [200, 40],
+        ],
+      );
+    });
+
+    test(
+      'eine Leitung, die eine Schiene gerade fortsetzt, hat keinen Punkt',
+      () {
+        expect(
+          punkte(
+            [
+              [
+                [340, 40],
+                [400, 40],
+                [400, 140],
+              ],
+            ],
+            schienen: [schieneL1],
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    test('in den Musterplänen sitzt jeder Punkt an einem Leitungsende oder '
+        'Anschluss', () {
+      // Die Pläne haben keine Leitung, die längs einer anderen ausläuft: Ein
+      // Punkt an einem bloßen Knick wäre dort einer zu viel.
+      final dateien = Directory('test/stromlaufplan/beispiele')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.parent.path.endsWith('loesungen'));
+      var gefunden = 0;
+      for (final datei in dateien) {
+        final plan = jsonDecode(datei.readAsStringSync()) as Map;
+        final bauteile = (plan['bauteile'] as List).cast<Map>();
+        final zuege = [
+          for (final l in (plan['leitungen'] as List).cast<Map>())
+            if (l['punkte'] != null) l['punkte'] as List,
+        ];
+        final anschluesse = [
+          for (final b in bauteile)
+            if (b['typ'] != 'schiene')
+              for (final a in (js.rufe('PlanBibliothek.anschlussLagen', [
+                b,
+              ]) as List).cast<Map>())
+                [a['x'], a['y']],
+        ];
+        final schienen = [
+          for (final b in bauteile)
+            if (b['typ'] == 'schiene')
+              js.rufe('PlanBibliothek.schienenLinie', [b]),
+        ];
+        final enden = {
+          for (final z in zuege) ...['${z.first}', '${z.last}'],
+          for (final a in anschluesse) '$a',
+        };
+        final treffer = js.rufe('PlanLeitungen.verzweigungspunkte', [
+          zuege,
+          anschluesse,
+          schienen,
+        ]) as List;
+        for (final q in treffer) {
+          expect(enden, contains('$q'), reason: datei.path);
+        }
+        gefunden += treffer.length;
+      }
+      expect(gefunden, greaterThan(0));
     });
 
     test('sortiert nach x, dann y, unabhängig von der Eingabereihenfolge', () {

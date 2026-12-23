@@ -3411,6 +3411,46 @@ T.sei = new EditorTeile.Seiten({}, true, {
         expect(verbunden('B2.o', 'B2.o'), isTrue);
       });
 
+      test('wächst sie über den Auslauf einer Leitung, bleiben die Netze, und '
+          'am Knick erscheint der Verbindungspunkt', () {
+        lade(
+          schaltung(
+            [
+              b('B1', 'schiene', 100, 40, {'leiter': 'L1', 'laenge': 200}),
+              b('B2', 'schliesser', 90, 140, {'bmk': 'S1'}),
+            ],
+            [
+              v('V1', [
+                [90, 140],
+                [90, 40],
+                [110, 40],
+              ]),
+            ],
+          ),
+        );
+        Object? verbindungspunkte() =>
+            js.rufe('PlanLeitungen.verzweigungspunkte', [
+              leitungen(),
+              [
+                for (final a in (js.rufe('PlanBibliothek.anschlussLagen', [
+                  bauteil('B2'),
+                ]) as List).cast<Map>())
+                  [a['x'], a['y']],
+              ],
+              [
+                js.rufe('PlanBibliothek.schienenLinie', [schiene()]),
+              ],
+            ]);
+        final vorher = netze(plan());
+        expect(verbindungspunkte(), isEmpty);
+        ruf('verlaengereSchiene', ['B1', 'anfang', 40]);
+        expect(schiene()['x'], 40);
+        expect(netze(plan()), vorher);
+        expect(verbindungspunkte(), [
+          [90, 40],
+        ]);
+      });
+
       test('Kürzen endet dort, wo das letzte Ende auf der Schiene sitzt', () {
         ruf('verlaengereSchiene', ['B1', 'ende', 110]);
         expect(schiene()['laenge'], 100);

@@ -190,7 +190,7 @@
   stroke-linejoin: round;
 }
 .sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }
-.sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }
+.sp-l.sp-schiene { stroke-linecap: butt; }
 .sp-l.sp-koppel { stroke-width: 1; }
 .sp-k {
   fill: var(--sp-flaeche);
@@ -382,7 +382,7 @@
 /* In der Simulation weichen die Knöpfe des Bearbeitens (wie im Editor der Logikaufgabe), die Leiste ist gesperrt. */
 .sp-simulation .le-nur-bearbeiten, .sp-simulation .sp-seitenwahl-titel { display: none; }
 .sp-simulation .sp-bausteine { opacity: .45; pointer-events: none; }
-.sp-simulation .sp-leitung { stroke-width: 2.2; }
+.sp-simulation .sp-leitung, .sp-simulation .sp-l.sp-schiene { stroke-width: 2.2; }
 .sp-leitung.sp-pot-phase { stroke: var(--sp-phase); }
 .sp-leitung.sp-pot-n { stroke: var(--sp-neutral); }
 .sp-leitung.sp-pot-pe { stroke: var(--sp-schutzleiter); }
@@ -6399,31 +6399,53 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (p[1] < Math.max(s.a[1], s.b[1])) richtungen['unten'] = true;
     }
   }
+  function verbundeneRichtungen(mengen) {
+    let gruppen = [];
+    mengen.forEach((menge) => {
+      const neu = Object.assign({}, menge);
+      gruppen = gruppen.filter((g) => {
+        if (!Object.keys(g).some((r) => neu[r])) return true;
+        Object.assign(neu, g);
+        return false;
+      });
+      gruppen.push(neu);
+    });
+    return gruppen;
+  }
   function verzweigungspunkte(leitungen, anschluesse, schienen) {
-    const alle = [];
+    const linien = [];
     const kandidaten = {};
-    const merke = (p, istAnschluss) => {
+    const merke = (p) => {
       const schluessel = p[0] + ',' + p[1];
-      if (!kandidaten[schluessel]) kandidaten[schluessel] = { punkt: kopie(p), anschluesse: 0 };
-      if (istAnschluss) kandidaten[schluessel].anschluesse++;
+      if (!kandidaten[schluessel]) kandidaten[schluessel] = { punkt: kopie(p), anschluesse: 0, endet: false };
+      return kandidaten[schluessel];
     };
     (leitungen || []).forEach((l) => {
       const zug = punkteVon(l);
       if (!Array.isArray(zug) || zug.length < 2) return;
-      strecken(zug).forEach((s) => alle.push(s));
-      merke(zug[0], false);
-      merke(zug[zug.length - 1], false);
+      linien.push(strecken(zug));
+      zug.forEach(merke);
+      merke(zug[0]).endet = true;
+      merke(zug[zug.length - 1]).endet = true;
     });
-    (schienen || []).forEach((linie) => strecken(linie).forEach((s) => alle.push(s)));
-    (anschluesse || []).forEach((p) => merke(p, true));
+    (schienen || []).forEach((linie) => linien.push(strecken(linie)));
+    (anschluesse || []).forEach((p) => {
+      const k = merke(p);
+      k.anschluesse++;
+      k.endet = true;
+    });
     const treffer = [];
     Object.keys(kandidaten).forEach((schluessel) => {
       const k = kandidaten[schluessel];
-      const richtungen = {};
-      alle.forEach((s) => {
-        if (liegtAufStrecke(k.punkt, s)) richtungenAn(k.punkt, s, richtungen);
+      const mengen = linien.map((linie) => {
+        const richtungen = {};
+        linie.forEach((s) => {
+          if (liegtAufStrecke(k.punkt, s)) richtungenAn(k.punkt, s, richtungen);
+        });
+        return richtungen;
       });
-      if (Object.keys(richtungen).length + k.anschluesse >= 3) treffer.push(k.punkt);
+      const gruppen = k.endet ? [Object.assign({}, ...mengen)] : verbundeneRichtungen(mengen);
+      if (gruppen.some((g) => Object.keys(g).length + k.anschluesse >= 3)) treffer.push(k.punkt);
     });
     return treffer.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   }
@@ -7313,7 +7335,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const DRUCK_STIL = [
     '.sp-l, .sp-wirk { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
     '.sp-wirk { stroke-dasharray: 4 2.5; stroke-linecap: butt; }',
-    '.sp-l.sp-schiene { stroke-width: 2.5; stroke-linecap: butt; }',
+    '.sp-l.sp-schiene { stroke-linecap: butt; }',
     '.sp-l.sp-koppel { stroke-width: 1; }',
     '.sp-k { fill: #fff; stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }',
     '.sp-k.sp-ohnefuell { fill: none; }',
