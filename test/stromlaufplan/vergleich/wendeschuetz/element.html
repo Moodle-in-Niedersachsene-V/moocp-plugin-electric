@@ -432,6 +432,7 @@
 .sp-fb-offen .sp-fb-zeichen { color: #757575; }
 .sp-fb-zeilentext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .sp-fb-grund { font-size: 12px; color: #555; }
+.sp-fb-falsch span.sp-fb-grund { color: #8E0000; }
 .sp-fb-grundlink { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; color: #0D47A1; text-decoration: underline; cursor: pointer; }
 .sp-fb-grundlink:hover { color: #1976D2; }
 .sp-fb-blitz .sp-fb-zeile { box-shadow: 0 0 0 3px #FFB300; background: #FFF3D6; }
@@ -447,7 +448,7 @@
 .sp-fb-schritte { margin: 4px 0 0; padding-left: 20px; }
 .sp-fb-hinweise { margin-top: 8px; padding: 6px 8px; border: 1px solid #9DB8E0; border-radius: 3px; background: #E8F1FB; color: #0D3B73; font-size: 12px; }
 
-.sp-fb-fehlt { margin-bottom: 8px; padding: 5px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF8E8; color: #6B4200; }
+.sp-fb-fehlt { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 8px 10px; border: 2px solid #C62828; border-radius: 4px; background: #FFE9E9; color: #8E0000; }
 .sp-fb-abschnitt { margin: 10px 0 6px; font-size: 13px; }
 .sp-hinweis-pruefen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }
 .sp-knopf-pruefen.sp-nicht-moeglich { opacity: .55; cursor: help; }
@@ -4382,7 +4383,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       });
       if (erreicht.size === 0) return;
       const text = symbolName(symbolDe.get(b.id)) + ' ist nicht abgesichert: Zwischen ' + aufzaehlung(Array.from(erreicht).sort()) +
-        ' und ' + PlanBibliothek.kennzeichenSchluessel(symbolDe.get(b.id).bmk) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
+        ' und ' + (PlanBibliothek.kennzeichenSchluessel(symbolDe.get(b.id).bmk) || symbolName(symbolDe.get(b.id))) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
       verstoesse.push(verstoss([b.id], text));
     });
     return ergebnisDerRegel(verstoesse, beurteilt);
@@ -9029,7 +9030,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
   'use strict';
   const Anzeige = global.PlanSimAnzeige;
   const Bib = global.PlanBibliothek;
-  if (!Anzeige || !Bib) throw new Error('PlanRueckmeldung: PlanSimAnzeige (editor/sim-anzeige.js) und PlanBibliothek müssen vorher geladen sein.');
+  const Sim = global.PlanSim;
+  if (!Anzeige || !Bib || !Sim) throw new Error('PlanRueckmeldung: PlanSimAnzeige (editor/sim-anzeige.js), PlanBibliothek und PlanSim müssen vorher geladen sein.');
   const KATEGORIEN = {
     funktion: 'Funktion',
     sicherheit: 'Sicherheit',
@@ -9043,6 +9045,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const UNGUELTIG_TEXT = 'Die Lösung kann nicht geprüft werden:';
   const NICHTS_ZU_BEURTEILEN = 'Im Plan gibt es nichts, was diese Regel beurteilen könnte.';
   const WARTET_AUF_FEHLENDES = 'Wartet auf die fehlenden Betriebsmittel (siehe oben).';
+  const SPERRE = 'Anforderungen, die darauf aufbauen, zählen erst, wenn das behoben ist.';
   const REGELTEXT = {
     absicherung: 'Absicherung der Stromkreise',
     kennzeichen: 'Betriebsmittelkennzeichen',
@@ -9075,6 +9078,90 @@ body { margin: 0; padding: .5rem; background: transparent; }
       ? 'Im Plan fehlt: ' + mitArt[0] + ' (so nennt es die Aufgabe).'
       : 'Im Plan fehlen: ' + Anzeige.namenListe(mitArt) + ' (so nennt die Aufgabe sie).';
   }
+  const FEHLT_ENDE = ' fehlt im Plan.';
+  function genaueSaetze(bericht, fehlende) {
+    const saetze = new Map();
+    fehlende.forEach((f) => {
+      const satz = bericht.hinweise.find((h) => h.indexOf(f.name + ' ist in der Aufgabe ') === 0 || h.indexOf(f.name + ' fehlt im Plan: ') === 0);
+      if (satz !== undefined) saetze.set(f.name, satz);
+    });
+    return saetze;
+  }
+  function ursacheVon(r, genaue) {
+    const arten = Array.isArray(r.fehlt_arten) ? r.fehlt_arten : [];
+    const schlicht = [];
+    const saetze = [];
+    r.fehlt.forEach((name, i) => {
+      if (genaue.has(name)) saetze.push(genaue.get(name));
+      else schlicht.push((arten[i] ? arten[i] + ' ' : '') + name);
+    });
+    if (schlicht.length === 0) return 'Nicht prüfbar: ' + saetze.join(' ');
+    const anfang = schlicht.length === 1 ? 'Nicht prüfbar, im Plan fehlt: ' : 'Nicht prüfbar, im Plan fehlen: ';
+    return [anfang + Anzeige.namenListe(schlicht) + '.'].concat(saetze).join(' ');
+  }
+  function kandidaten(plan, art, aufgabenKennzeichen) {
+    const ohne = [];
+    const fremd = new Map();
+    plan.bauteile.forEach((b) => {
+      const e = Bib.eintrag(b.typ);
+      if (!e || e.antrieb !== art) return;
+      const name = Bib.kennzeichenSchluessel(b.bmk);
+      if (name === '') ohne.push(b.id);
+      else if (!aufgabenKennzeichen.has(name)) {
+        if (!fremd.has(name)) fremd.set(name, []);
+        fremd.get(name).push(b.id);
+      }
+    });
+    return { ohne: ohne, fremd: fremd };
+  }
+  const oderListe = (namen) => (namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' oder ' + namen[namen.length - 1]);
+  function vermutungen(fehlende, plan, aufgabe) {
+    if (!plan || !aufgabe || !Array.isArray(aufgabe.betriebsmittel)) return [];
+    const artVon = new Map(aufgabe.betriebsmittel.map((b) => [Bib.kennzeichenSchluessel(b.kennzeichen), b.art]));
+    const nachArt = new Map();
+    fehlende.forEach((f) => {
+      const art = artVon.get(f.name);
+      if (art === undefined) return;
+      if (!nachArt.has(art)) nachArt.set(art, []);
+      nachArt.get(art).push(f.name);
+    });
+    const liste = [];
+    nachArt.forEach((namen, art) => {
+      const k = kandidaten(plan, art, artVon);
+      const was = Sim.artName(art);
+      if (k.ohne.length > 0) {
+        const eins = k.ohne.length === 1;
+        liste.push({
+          text: 'Im Plan steht ' + (eins ? '' : k.ohne.length + '-mal ') + was + ' ohne Kennzeichen. Soll ' + (eins ? 'das ' : 'eines davon ') +
+            oderListe(namen) + ' sein, trag dort dieses Kennzeichen ein.',
+          bauteile: k.ohne,
+        });
+      }
+      k.fremd.forEach((ids, name) => {
+        liste.push({ text: 'Im Plan heißt ' + was + ' ' + name + '; die Aufgabe nennt ' + Anzeige.namenListe(namen) + '.', bauteile: ids });
+      });
+    });
+    return liste;
+  }
+  function genaueHinweise(genaue, plan) {
+    return Array.from(genaue, (e) => ({
+      text: e[1],
+      bauteile: plan ? plan.bauteile.filter((b) => Bib.kennzeichenSchluessel(b.bmk) === e[0]).map((b) => b.id) : [],
+    }));
+  }
+  function gesperrtDurchFehlendes(bericht, nachId) {
+    const ursprung = (r) => {
+      const vorher = r.nicht_angerechnet && nachId.has(r.grund_id) ? bericht.ergebnisse[nachId.get(r.grund_id)] : null;
+      return vorher && vorher !== r ? ursprung(vorher) : r;
+    };
+    const wartende = bericht.ergebnisse.filter((r) => {
+      if (!r.nicht_angerechnet) return false;
+      const wurzel = ursprung(r);
+      return !wurzel.erfuellt && Array.isArray(wurzel.fehlt) && wurzel.fehlt.length > 0;
+    });
+    const mitPunkten = bericht.ergebnisse.filter((r) => r.punkte > 0);
+    return wartende.length > 0 && (bericht.punkte === 0 || wartende.length * 2 > mitPunkten.length);
+  }
   function nurFehlendeKontakte(v, plan, fehlende) {
     if (!plan || v.bauteile.length === 0) return false;
     return v.bauteile.every((id) => {
@@ -9099,7 +9186,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
       schritte: Array.isArray(r.gegenbeispiel) && !(Array.isArray(r.fehlt) && r.fehlt.length > 0) ? r.gegenbeispiel.slice() : [],
       verstoesse: verstoesse,
     };
-    if (art === 'offen') {
+    if (art === 'falsch' && Array.isArray(r.fehlt) && r.fehlt.length > 0) {
+      z.grund = ursacheVon(r, kontext.genaue);
+    } else if (art === 'offen') {
       z.grund = r.grund;
       if (r.grund_id && nachId.has(r.grund_id) && sichtbar(bericht.ergebnisse[nachId.get(r.grund_id)], nachId.get(r.grund_id))) z.grundK = nachId.get(r.grund_id);
     } else if (art === 'falsch' && z.form && z.verstoesse.length === 0) {
@@ -9118,15 +9207,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const bekannte = REIHENFOLGE.filter((n) => nach.has(n));
     return bekannte.concat(namen.filter((n) => REIHENFOLGE.indexOf(n) < 0)).map((n) => ({ kategorie: n, titel: titelVon(n), zeilen: nach.get(n) }));
   }
-  const FEHLT_ENDE = ' fehlt im Plan.';
-  function hinweiseOhneWiederholung(bericht, fehlende) {
-    const gesagt = new Set(fehlende.map((f) => f.name + FEHLT_ENDE));
+  function hinweiseOhneWiederholung(bericht, fehlende, genaue) {
+    const gesagt = new Set(fehlende.map((f) => f.name + FEHLT_ENDE).concat(Array.from(genaue.values())));
     return bericht.hinweise.filter((satz) => !gesagt.has(satz));
   }
   function leere() {
-    return { gueltig: true, fehlerKopf: '', fehler: [], summe: null, schwingt: null, gruppen: [], fehlt: null, hinweise: [] };
+    return { gueltig: true, fehlerKopf: '', fehler: [], summe: null, schwingt: null, gruppen: [], fehlt: null, fehltHinweise: [], sperre: null, hinweise: [] };
   }
-  function anzeige(bericht, plan) {
+  function anzeige(bericht, plan, aufgabe) {
     const a = leere();
     a.summe = 'Punkte: ' + bericht.punkte + ' von ' + bericht.hoechstpunkte;
     if (!bericht.gueltig) {
@@ -9137,8 +9225,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return a;
     }
     const fehlende = fehlendeBetriebsmittel(bericht);
+    const genaue = genaueSaetze(bericht, fehlende);
     a.fehlt = fehltSatz(fehlende);
-    a.hinweise = hinweiseOhneWiederholung(bericht, fehlende);
+    a.fehltHinweise = genaueHinweise(genaue, plan).concat(vermutungen(fehlende, plan, aufgabe));
+    a.hinweise = hinweiseOhneWiederholung(bericht, fehlende, genaue);
     const erste = bericht.ergebnisse[0];
     if (bericht.schwingt && erste) {
       a.summe = null;
@@ -9150,7 +9240,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return a;
     }
     const nachId = new Map(bericht.ergebnisse.map((r, k) => [r.id, k]));
-    const kontext = { plan: plan || null, fehlendeNamen: new Set(fehlende.map((f) => f.name)) };
+    if (gesperrtDurchFehlendes(bericht, nachId)) a.sperre = SPERRE;
+    const kontext = { plan: plan || null, fehlendeNamen: new Set(fehlende.map((f) => f.name)), genaue: genaue };
     const zeilen = [];
     bericht.ergebnisse.forEach((r, k) => {
       if (!sichtbar(r, k)) return;
@@ -10670,16 +10761,22 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function ablaufKnoten(titel, schritte) {
     return h('details', { class: 'sp-fb-ablauf' }, h('summary', { text: titel }), h('ol', { class: 'sp-fb-schritte' }, ...schritte.map((t) => h('li', { text: t }))));
   }
-  function verstoesseKnoten(zeile, gesperrt, kennung) {
-    return h('ul', { class: 'sp-fb-verstoesse' }, ...zeile.verstoesse.map((v, i) => h('li', null, h('button', {
+  function verstoesseKnoten(verstoesse, gesperrt, nr) {
+    return h('ul', { class: 'sp-fb-verstoesse' }, ...verstoesse.map((v, i) => h('li', null, h('button', {
       type: 'button',
       class: 'sp-fb-verstoss',
       'data-bauteile': v.bauteile.join(' '),
-      'data-nr': kennung + ':' + zeile.k + ':' + i,
+      'data-nr': nr + ':' + i,
       disabled: gesperrt || v.bauteile.length === 0,
       title: 'Die genannten Bauteile im Plan zeigen',
       text: v.text,
     }))));
+  }
+  function fehltKnoten(an, alt, kennung) {
+    return h('div', { class: 'sp-fb-fehlt' },
+      h('strong', { text: an.fehlt }),
+      an.fehltHinweise.length ? verstoesseKnoten(an.fehltHinweise, alt, kennung + ':fehlt') : null,
+      an.sperre ? h('span', { text: an.sperre }) : null);
   }
   function zeileKnoten(z, alt, kennung) {
     const grund = z.grund === null ? null : z.grundK === null
@@ -10688,7 +10785,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const text = h('span', { class: 'sp-fb-zeilentext' },
       h('span', { class: 'sp-fb-text', text: z.text }),
       grund,
-      z.verstoesse.length ? verstoesseKnoten(z, alt, kennung) : null,
+      z.verstoesse.length ? verstoesseKnoten(z.verstoesse, alt, kennung + ':' + z.k) : null,
       z.schritte.length ? ablaufKnoten('Gegenbeispiel: So wird die Anforderung verletzt', z.schritte) : null);
     const zeile = h('div', { class: 'sp-fb-zeile sp-fb-' + z.art + (alt ? ' sp-fb-alt' : '') },
       h('span', { class: 'sp-fb-zeichen', 'aria-hidden': 'true', text: ZEICHEN[z.art] }), text,
@@ -10710,8 +10807,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
         an.schwingt.schritte.length ? ablaufKnoten('Ablauf, der zum Schwingen führt', an.schwingt.schritte) : null)];
     }
     const teile = [];
+    if (an.fehlt) teile.push(fehltKnoten(an, alt, kennung));
     if (an.summe) teile.push(h('div', { class: 'sp-fb-summe' }, h('span', { class: 'sp-fb-punkte', text: an.summe })));
-    if (an.fehlt) teile.push(h('div', { class: 'sp-fb-fehlt', text: an.fehlt }));
     an.gruppen.forEach((g) => teile.push(gruppeKnoten(g, alt, kennung)));
     if (an.hinweise.length) {
       const mehr = an.hinweise.length - MAX_HINWEISE;
@@ -10905,7 +11002,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       }
       if (rm && rm.bericht) {
         teile.push(h('h2', { class: 'sp-fb-abschnitt', text: 'Punkte der Musterlösung' }));
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
         if (!rm.veraltet && an.gueltig && !an.schwingt && rm.bericht.punkte < rm.bericht.hoechstpunkte) {
           teile.push(h('div', { class: 'sp-fb-fehler', text: 'Die Musterlösung bekommt nicht alle Punkte. Die Prüfung der Aufgabe verlangt die volle Punktzahl: Baue die Musterlösung fertig oder ändere die Anforderungen.' }));
         }
@@ -10921,7 +11018,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         teile.push(notiz('Lernende sehen diese Rückmeldung nicht: „Lösung prüfen“ ist für sie nicht freigegeben.'));
       }
       if (rm.bericht) {
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
         ansichtKnoten(an, rm.veraltet, 'p').forEach((n) => teile.push(n));
       }
       return teile;

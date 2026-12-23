@@ -270,6 +270,7 @@
 .sp-fb-offen .sp-fb-zeichen { color: #757575; }
 .sp-fb-zeilentext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .sp-fb-grund { font-size: 12px; color: #555; }
+.sp-fb-falsch span.sp-fb-grund { color: #8E0000; }
 .sp-fb-grundlink { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; color: #0D47A1; text-decoration: underline; cursor: pointer; }
 .sp-fb-grundlink:hover { color: #1976D2; }
 .sp-fb-blitz .sp-fb-zeile { box-shadow: 0 0 0 3px #FFB300; background: #FFF3D6; }
@@ -285,7 +286,7 @@
 .sp-fb-schritte { margin: 4px 0 0; padding-left: 20px; }
 .sp-fb-hinweise { margin-top: 8px; padding: 6px 8px; border: 1px solid #9DB8E0; border-radius: 3px; background: #E8F1FB; color: #0D3B73; font-size: 12px; }
 
-.sp-fb-fehlt { margin-bottom: 8px; padding: 5px 8px; border: 1px solid #C77700; border-radius: 3px; background: #FFF8E8; color: #6B4200; }
+.sp-fb-fehlt { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 8px 10px; border: 2px solid #C62828; border-radius: 4px; background: #FFE9E9; color: #8E0000; }
 .sp-fb-abschnitt { margin: 10px 0 6px; font-size: 13px; }
 .sp-hinweis-pruefen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }
 .sp-knopf-pruefen.sp-nicht-moeglich { opacity: .55; cursor: help; }

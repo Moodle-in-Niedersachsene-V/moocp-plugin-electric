@@ -16,7 +16,7 @@ void main() {
     js = await PlanEditorZugriff.laden();
     js.ausfuehren('''
 function ansicht(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p)); }
-function ansichtMitPlan(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p), p); }
+function ansichtMitPlan(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p), p, a); }
 function formen(a, p) { return PlanRueckmeldung.formAnzeige(PlanPruef.formregeln(a, p)); }
 // Eine Uhr, die bei jeder Frage eine Millisekunde weiterläuft: Eine Scheibe von n ms erweitert etwa n Zustände.
 function scheiben(a, p, abbrechenNach) {
@@ -247,6 +247,150 @@ function scheiben(a, p, abbrechenNach) {
         [for (final g in (an['gruppen'] as List).cast<Map>()) g['titel']],
         ['Funktion', 'Zusatz'],
       );
+    });
+  });
+
+  group('Fehlende Betriebsmittel: Ursache und Vermutung', () {
+    /// Die Musterlösung, in der die Hauptsymbole mit [bmk] das Kennzeichen [neu] tragen ('' = keines).
+    _Karte umbenannt(Map<String, String> neu) {
+      final plan = kopie(beispielLoesung('selbsthaltung', 'muster'));
+      for (final b in (plan['bauteile'] as List).cast<Map>()) {
+        final typ = b['typ'] as String;
+        final ersatz = neu[b['bmk']];
+        // Nur die Hauptsymbole: Die Kontakte eines Schützes behalten ihr Kennzeichen.
+        if (ersatz != null && typ != 'schliesser' && typ != 'hauptkontakt3') {
+          b['bmk'] = ersatz;
+        }
+      }
+      return plan;
+    }
+
+    _Karte mitPlan(_Karte plan) =>
+        (js.rufe('ansichtMitPlan', [aufgabe, plan]) as Map).cast();
+
+    List<Object?> texte(_Karte an) => [
+      for (final h in (an['fehltHinweise'] as List).cast<Map>()) h['text'],
+    ];
+
+    List<Object?> bauteile(_Karte an) => [
+      for (final h in (an['fehltHinweise'] as List).cast<Map>()) h['bauteile'],
+    ];
+
+    List<Object?> idsMit(_Karte plan, String typ) => [
+      for (final b in (plan['bauteile'] as List).cast<Map>())
+        if (b['typ'] == typ) b['id'],
+    ];
+
+    test('eine Zeile, die daran scheitert, nennt die Ursache', () {
+      final an = mitPlan(umbenannt({'M1': ''}));
+      final laeuft = zeilen(an).singleWhere((z) => z['id'] == 'laeuft');
+      expect(laeuft['art'], 'falsch');
+      expect(
+        laeuft['grund'],
+        'Nicht prüfbar, im Plan fehlt: Drehstrommotor mit drei Klemmen M1.',
+      );
+      expect(laeuft['schritte'], isEmpty);
+    });
+
+    test(
+      'mehrere fehlende Betriebsmittel einer Zeile stehen in einem Satz',
+      () {
+        final an = mitPlan(umbenannt({'S0': '', 'S1': ''}));
+        final zeile = zeilen(an).singleWhere((z) => z['id'] == 'einschalten');
+        expect(
+          zeile['grund'],
+          'Nicht prüfbar, im Plan fehlen: Taster S1 und Taster S0.',
+        );
+      },
+    );
+
+    test('nur Kontakte unter dem Kennzeichen: der Satz des Kerns folgt', () {
+      final an = mitPlan(umbenannt({'M1': '', 'Q1': ''}));
+      final motor = zeilen(an).singleWhere((z) => z['id'] == 'motor');
+      expect(
+        motor['grund'],
+        'Nicht prüfbar, im Plan fehlt: Drehstrommotor mit drei Klemmen M1. '
+        'Q1 fehlt im Plan: Es gibt nur Kontakte mit diesem Kennzeichen.',
+      );
+    });
+
+    test('ein gleichartiges Bauteil ohne Kennzeichen wird vermutet', () {
+      final plan = umbenannt({'M1': ''});
+      final an = mitPlan(plan);
+      expect(texte(an), [
+        'Im Plan steht ein Drehstrommotor mit drei Klemmen ohne Kennzeichen. '
+            'Soll das M1 sein, trag dort dieses Kennzeichen ein.',
+      ]);
+      expect(bauteile(an), [idsMit(plan, 'motor3')]);
+    });
+
+    test('ein gleichartiges Bauteil mit fremdem Kennzeichen wird genannt', () {
+      final plan = umbenannt({'M1': 'M2'});
+      final an = mitPlan(plan);
+      expect(texte(an), [
+        'Im Plan heißt ein Drehstrommotor mit drei Klemmen M2; die Aufgabe nennt M1.',
+      ]);
+      expect(bauteile(an), [idsMit(plan, 'motor3')]);
+    });
+
+    test('ohne gleichartiges Bauteil gibt es keine Vermutung', () {
+      final plan = umbenannt({});
+      (plan['bauteile'] as List).removeWhere(
+        (b) => (b as Map)['typ'] == 'motor3',
+      );
+      (plan['leitungen'] as List).clear();
+      final an = mitPlan(plan);
+      expect(an['fehlt'], contains('M1'));
+      expect(texte(an), isEmpty);
+    });
+
+    test('zwei Kandidaten einer Art stehen in einem Satz', () {
+      final plan = umbenannt({'S0': '', 'S1': ''});
+      final an = mitPlan(plan);
+      // S0 ist ein Öffner, S1 ein Schließer: beide sind Taster.
+      expect(texte(an), [
+        'Im Plan steht 2-mal ein Taster ohne Kennzeichen. '
+            'Soll eines davon S1 oder S0 sein, trag dort dieses Kennzeichen ein.',
+      ]);
+      expect((bauteile(an).single as List), hasLength(2));
+    });
+
+    test('ein vorhandenes Betriebsmittel bekommt keine Vermutung', () {
+      expect(texte(mitPlan(umbenannt({}))), isEmpty);
+      // S0 fehlt; S1 ist ein Betriebsmittel der Aufgabe und kommt nicht in Frage.
+      expect(texte(mitPlan(umbenannt({'S0': 'S7'}))), [
+        'Im Plan heißt ein Taster S7; die Aufgabe nennt S0.',
+      ]);
+    });
+
+    test(
+      'ein Betriebsmittel anderer Art steht mit dem Satz des Kerns, einmal',
+      () {
+        final plan = umbenannt({});
+        for (final b in (plan['bauteile'] as List).cast<Map>()) {
+          if (b['bmk'] == 'S1') b['typ'] = 'schalter_s';
+        }
+        final an = mitPlan(plan);
+        const satz = 'S1 ist in der Aufgabe ein Taster, im Plan ein Schalter.';
+        expect(texte(an), [satz]);
+        expect(an['hinweise'], isNot(contains(satz)));
+        final zeile = zeilen(an).firstWhere(
+          (z) => (z['grund'] as String? ?? '').startsWith('Nicht prüfbar'),
+        );
+        expect(zeile['grund'], 'Nicht prüfbar: $satz');
+      },
+    );
+
+    test('der Satz zur Voraussetzung steht, wenn daran die Punkte hängen', () {
+      final an = mitPlan(umbenannt({'M1': ''}));
+      expect(an['summe'], startsWith('Punkte: 0 von'));
+      expect(
+        an['sperre'],
+        'Anforderungen, die darauf aufbauen, zählen erst, wenn das behoben ist.',
+      );
+      expect(mitPlan(umbenannt({}))['sperre'], isNull);
+      // P1 fehlt, aber keine Zeile wartet darauf.
+      expect(mitPlan(umbenannt({'P1': ''}))['sperre'], isNull);
     });
   });
 

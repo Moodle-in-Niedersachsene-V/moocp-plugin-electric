@@ -1579,7 +1579,7 @@
       });
       if (erreicht.size === 0) return;
       const text = symbolName(symbolDe.get(b.id)) + ' ist nicht abgesichert: Zwischen ' + aufzaehlung(Array.from(erreicht).sort()) +
-        ' und ' + PlanBibliothek.kennzeichenSchluessel(symbolDe.get(b.id).bmk) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
+        ' und ' + (PlanBibliothek.kennzeichenSchluessel(symbolDe.get(b.id).bmk) || symbolName(symbolDe.get(b.id))) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
       verstoesse.push(verstoss([b.id], text));
     });
     return ergebnisDerRegel(verstoesse, beurteilt);

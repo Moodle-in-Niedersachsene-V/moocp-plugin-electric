@@ -18,8 +18,8 @@
  *     nachSeitenwechsel()   zeigt die Rückmeldung der neuen Seite
  *     zeige()               zeichnet die Spalte neu
  *
- * Jede Seite hat ihre eigene Rückmeldung (`seite.rueckmeldung`); ein Klick auf einen Verstoß wählt die Bauteile, die er nennt, und
- * rückt sie ins Bild. Auf der Musterlösung der Lehrkraft steht über den Punkten der Prüfung immer die Liste der Formverstöße, die
+ * Jede Seite hat ihre eigene Rückmeldung (`seite.rueckmeldung`); ein Klick auf einen Verstoß oder auf eine Vermutung zu fehlenden
+ * Betriebsmitteln wählt die Bauteile, die er nennt, und rückt sie ins Bild. Auf der Musterlösung der Lehrkraft steht über den Punkten der Prüfung immer die Liste der Formverstöße, die
  * den Änderungen folgt. Die Seite „Ausprobieren“ gehört nicht zur Aufgabe, wird aber geprüft, damit die Lehrkraft sieht, wie ein
  * Fehler bewertet wird. Jeder Zeitgeber läuft über die Liste `k.aufraeumer`.
  */
@@ -57,16 +57,25 @@
     return h('details', { class: 'sp-fb-ablauf' }, h('summary', { text: titel }), h('ol', { class: 'sp-fb-schritte' }, ...schritte.map((t) => h('li', { text: t }))));
   }
 
-  function verstoesseKnoten(zeile, gesperrt, kennung) {
-    return h('ul', { class: 'sp-fb-verstoesse' }, ...zeile.verstoesse.map((v, i) => h('li', null, h('button', {
+  /** Sätze, die Bauteile nennen, als Knöpfe; `nr` trennt die Listen einer Spalte. */
+  function verstoesseKnoten(verstoesse, gesperrt, nr) {
+    return h('ul', { class: 'sp-fb-verstoesse' }, ...verstoesse.map((v, i) => h('li', null, h('button', {
       type: 'button',
       class: 'sp-fb-verstoss',
       'data-bauteile': v.bauteile.join(' '),
-      'data-nr': kennung + ':' + zeile.k + ':' + i,
+      'data-nr': nr + ':' + i,
       disabled: gesperrt || v.bauteile.length === 0,
       title: 'Die genannten Bauteile im Plan zeigen',
       text: v.text,
     }))));
+  }
+
+  /** Was im Plan fehlt, als Warnung über allem anderen: ohne diese Betriebsmittel bleiben Zeilen unerfüllt. */
+  function fehltKnoten(an, alt, kennung) {
+    return h('div', { class: 'sp-fb-fehlt' },
+      h('strong', { text: an.fehlt }),
+      an.fehltHinweise.length ? verstoesseKnoten(an.fehltHinweise, alt, kennung + ':fehlt') : null,
+      an.sperre ? h('span', { text: an.sperre }) : null);
   }
 
   function zeileKnoten(z, alt, kennung) {
@@ -76,7 +85,7 @@
     const text = h('span', { class: 'sp-fb-zeilentext' },
       h('span', { class: 'sp-fb-text', text: z.text }),
       grund,
-      z.verstoesse.length ? verstoesseKnoten(z, alt, kennung) : null,
+      z.verstoesse.length ? verstoesseKnoten(z.verstoesse, alt, kennung + ':' + z.k) : null,
       z.schritte.length ? ablaufKnoten('Gegenbeispiel: So wird die Anforderung verletzt', z.schritte) : null);
     const zeile = h('div', { class: 'sp-fb-zeile sp-fb-' + z.art + (alt ? ' sp-fb-alt' : '') },
       h('span', { class: 'sp-fb-zeichen', 'aria-hidden': 'true', text: ZEICHEN[z.art] }), text,
@@ -104,8 +113,8 @@
         an.schwingt.schritte.length ? ablaufKnoten('Ablauf, der zum Schwingen führt', an.schwingt.schritte) : null)];
     }
     const teile = [];
+    if (an.fehlt) teile.push(fehltKnoten(an, alt, kennung));
     if (an.summe) teile.push(h('div', { class: 'sp-fb-summe' }, h('span', { class: 'sp-fb-punkte', text: an.summe })));
-    if (an.fehlt) teile.push(h('div', { class: 'sp-fb-fehlt', text: an.fehlt }));
     an.gruppen.forEach((g) => teile.push(gruppeKnoten(g, alt, kennung)));
     if (an.hinweise.length) {
       const mehr = an.hinweise.length - MAX_HINWEISE;
@@ -353,7 +362,7 @@
       }
       if (rm && rm.bericht) {
         teile.push(h('h2', { class: 'sp-fb-abschnitt', text: 'Punkte der Musterlösung' }));
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
         if (!rm.veraltet && an.gueltig && !an.schwingt && rm.bericht.punkte < rm.bericht.hoechstpunkte) {
           teile.push(h('div', { class: 'sp-fb-fehler', text: 'Die Musterlösung bekommt nicht alle Punkte. Die Prüfung der Aufgabe verlangt die volle Punktzahl: Baue die Musterlösung fertig oder ändere die Anforderungen.' }));
         }
@@ -371,7 +380,7 @@
         teile.push(notiz('Lernende sehen diese Rückmeldung nicht: „Lösung prüfen“ ist für sie nicht freigegeben.'));
       }
       if (rm.bericht) {
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
         ansichtKnoten(an, rm.veraltet, 'p').forEach((n) => teile.push(n));
       }
       return teile;

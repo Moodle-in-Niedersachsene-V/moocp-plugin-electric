@@ -673,6 +673,22 @@ void main() {
     });
 
     test(
+      'ohne Kennzeichen nennt der Satz das Bauteil auch beim zweiten Mal',
+      () {
+        final r = regel(
+          'absicherung',
+          kreis(
+            [_b('Q', 'spule', x: 100, y: 300)],
+            [('L1', 'Q.o'), ('Q.u', 'N')],
+          ),
+        );
+        expect(texte(r), [
+          'Spule ohne Kennzeichen ist nicht abgesichert: Zwischen L1 und Spule ohne Kennzeichen liegt keine Sicherung und kein Leitungsschutzschalter.',
+        ]);
+      },
+    );
+
+    test(
       'Kontakte sind geschlossen angenommen: ein Umweg am Schutzorgan vorbei',
       () {
         final umweg = _b('K', 'schliesser', bmk: 'Q9', x: 200, y: 100);
