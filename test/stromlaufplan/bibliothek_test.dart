@@ -292,24 +292,9 @@ void main() {
     });
   });
 
-  group('Auswahllisten', () {
-    List<String> auswahl(String typ) => [
-      for (final a in eintrag(typ)['auswahl'] as List) '$a',
-    ];
+  group('Anschlussregeln', () {
     bool richtig(String typ, String paar, [Object? kontext]) =>
         kern.rufe('PlanBibliothek.paarRichtig', [typ, paar, kontext]) as bool;
-
-    test('beim Öffner stehen richtige und falsche Einträge', () {
-      final liste = auswahl('oeffner');
-      expect(liste, containsAll(['11-12', '21-22', '13-14', '33-34']));
-      final richtige = liste.where((p) => richtig('oeffner', p)).toList();
-      final falsche = liste.where((p) => !richtig('oeffner', p)).toList();
-      expect(richtige, containsAll(['11-12', '21-22', '31-32']));
-      expect(
-        falsche,
-        containsAll(['13-14', '15-16', '95-96', '1-2', '3-4', 'A1-A2']),
-      );
-    });
 
     test('Regeln der Hilfskontakte', () {
       expect(richtig('schliesser', '13-14'), isTrue);
@@ -352,12 +337,6 @@ void main() {
       expect(richtig('hauptkontakt3', '3-4', {'pol': 2}), isTrue);
       expect(richtig('hauptkontakt3', '3-4', {'pol': 3}), isFalse);
       expect(richtig('ls1', '1-2'), isTrue);
-    });
-
-    test('Typen ohne Regel haben keine Auswahl', () {
-      expect(eintrag('leuchte')['auswahl'], isNull);
-      expect(eintrag('motor3')['auswahl'], isNull);
-      expect(auswahl('spule'), contains('A1-A2'));
     });
   });
 }

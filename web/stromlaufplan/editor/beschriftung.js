@@ -1,17 +1,19 @@
 /*
  * Die Regeln der Beschriftung im Stromlaufplan-Editor (global PlanBeschriftung), rein und ohne Oberfläche: die Stufen
- * der Aufgabe, die Vorschläge für Kennzeichen und Anschlussbezeichnungen und die Plätze der Beschriftungen am Bauteil.
+ * der Aufgabe, die Vorschläge für Kennzeichen und Anschlussbezeichnungen und die Plätze der Beschriftungen am Bauteil und
+ * der Strompfadnummern.
  * Läuft im Browser und in QuickJS. Wird nach kern/plan-bibliothek.js und vor editor/modell.js geladen.
  *
  * Alle Funktionen nehmen die Bauteile eines Modells (PlanModell.bauteile: Einträge mit bmk, anschluesse und lage) und
  * ändern nichts. Eingaben prüft der Editor an seiner Grenze; hier gilt, was PlanSim.lies schon für gültig hält.
  *
  *   KENNZEICHEN_BUCHSTABEN              die Buchstaben der Auswahlliste für Kennzeichen (richtige und falsche gemischt)
+ *   erlaubteStufen(gruppe)              die Stufen, die der Editor für die Gruppe anbietet (für Anschlüsse keine Auswahlliste)
  *   stufen(beschriftung, erstellen)     { kennzeichen, anschluesse, strompfade }: die Stufen aus `aufgabe.beschriftung`;
- *                                       was fehlt oder unbekannt ist, bekommt die Vorgabe (freitext, freitext,
- *                                       automatisch). Im Erstellmodus („Auswahlliste, vorbelegt“) gilt für Kennzeichen
- *                                       und Anschlüsse immer auswahlliste; die Strompfade folgen der Aufgabe, damit die
- *                                       Lehrkraft die Nummern für die Musterlösung eintragen kann.
+ *                                       was fehlt, unbekannt oder nicht angeboten ist, bekommt die Vorgabe (freitext,
+ *                                       freitext, automatisch). Im Erstellmodus gilt für Kennzeichen immer auswahlliste
+ *                                       und für Anschlüsse freitext, beide vorbelegt; die Strompfade folgen der Aufgabe,
+ *                                       damit die Lehrkraft die Nummern für die Musterlösung eintragen kann.
  *   kennzeichenSchluessel(bmk)          das Kennzeichen, wie es verglichen wird: ohne Leerraum am Rand und ohne
  *                                       führendes „-“ (docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md)
  *   zerlegeKennzeichen(bmk)             { buchstabe, nummer (Text) } für die Form Buchstabe und Zahl, sonst null
@@ -24,6 +26,8 @@
  *                                       Kennzeichen das erste Hauptsymbol; Verbraucher haben keine Kontakte), in der
  *                                       Reihenfolge der Bauteile
  *   vorschlagGehoertZu(bauteile)        der letzte Kandidat oder null: Kontakte hängen meist an dem, was zuletzt gesetzt wurde
+ *   kennzeichenImPlan(bauteile, ausser) die verschiedenen Kennzeichen des Plans ohne das Bauteil `ausser` (Kennung), in der
+ *                                       Reihenfolge der Bauteile: die Vorschläge beim Eintippen
  *   artGleich(bauteile, typ)            [{ bmk, id, name }]: die Kennzeichen vorhandener Hauptsymbole derselben Art
  *                                       (derselbe Antrieb) wie `typ`, für Hand- und Sensorbetätigung, die sich ein
  *                                       Kennzeichen teilen dürfen
@@ -38,14 +42,24 @@
  *                                       Auswahllisten (stufen) schon den Vorschlag zeigen und die Lehrkraft ihn nur
  *                                       korrigiert. Ein Kontakt bekommt das Kennzeichen des zuletzt gesetzten
  *                                       Betriebsmittels (vorschlagGehoertZu); `stufen` ist das Ergebnis von `stufen`
- *   paarText(bezeichnungen, pol)        „a-b“ des Pols, wenn beide Anschlüsse eine Bezeichnung tragen, sonst ''
- *   paarAuswahl(typ, bezeichnungen, pol)  die Auswahlliste des Typs für diesen Pol; ein eingetragenes Paar, das nicht in
- *                                       der Liste steht, kommt vorn dazu. null ohne Liste (Regel `fest` und keine Regel)
  *   kennzeichenFormFehler(buchstabe, nummer)  der Satz, wenn die zwei Felder der Auswahlliste kein Kennzeichen ergeben
  *                                       (Buchstabe ohne Zahl, Zahl ohne Buchstabe, keine Ziffern), sonst ''; beide leer ist kein Fehler
  *   zeitLesen(text)                     { wert, fehler } für das Feld „Zeit in Sekunden“ (Komma oder Punkt): leer ist
  *                                       wert null (Zeit entfernen), eine Zahl über 0 ihr Wert, sonst `fehler` (ein Satz)
  *   marken(b, k, breite)                die Beschriftungen des Bauteils `b` mit ihrem Platz und Rechteck, siehe unten
+ *   anschlussPlaetze(b, k)              [{ key, x, y, anker }]: wo die Bezeichnung jedes Anschlusses ohne Versatz steht
+ *                                       (Grundlinie), in der Reihenfolge der Anschlüsse des Typs
+ *   anschlussBild(b, k)                 die Zeichnung des Symbols mit einem Eingabefeld je Anschluss für „Eigenschaften“:
+ *                                       { zoom, breite, hoehe, versatz: [x, y], felder: [{ key, x, y, breite, hoehe }] } in
+ *                                       Bildschirmpixeln; `versatz` ist die Lage des Ursprungs des Bauteils, die Felder
+ *                                       stehen dort, wo die Bezeichnung im Plan steht
+ *   strompfadPlatz(bauteile, leitungen, zweig)  { x, y }: rechtes Ende und Grundlinie der Nummer des Zweigs (aus
+ *                                       PlanSim.zweige), links neben der Leitung dort, wo der Zweig oben beginnt
+ *   strompfadNummern(plan, stufe, spielraum)  [{ x, y, text, index, zweig, neuX }] von links nach rechts: welche Nummer wo
+ *                                       steht. `plan` ist { bauteile, leitungen, strompfade, zweige }. Stufe „automatisch“: je
+ *                                       Zweig die berechnete. „von_hand“: je Zweig die gespeicherte oder eine leere (`index` −1,
+ *                                       neue Nummern bekommen die Stelle `neuX`); gespeicherte, die zu keinem Zweig oder zu
+ *                                       einem schon nummerierten gehören, stehen über dem Plan (`zweig` null)
  *
  * Marken: Jede Beschriftung ist ein eigener verschiebbarer Text. `marken` liefert sie in der Reihenfolge Kennzeichen,
  * freier Text, Anschlussbezeichnungen als [{ name, zeilen, klasse, schrift, x, y, anker, abstand, x1, y1, x2, y2 }]:
@@ -75,11 +89,17 @@
 
   const hat = Bib.hat;
 
+  // Die Stufentabelle des Kerns führt für Anschlüsse auch die Auswahlliste; der Editor bietet sie nicht an.
+  const erlaubteStufen = (gruppe) => Bib.BESCHRIFTUNG_STUFEN[gruppe].erlaubt;
+
   function stufen(beschriftung, erstellen) {
     const aus = Bib.beschriftungsstufen(beschriftung);
+    Object.keys(aus).forEach((gruppe) => {
+      if (erlaubteStufen(gruppe).indexOf(aus[gruppe]) < 0) aus[gruppe] = Bib.BESCHRIFTUNG_STUFEN[gruppe].vorgabe;
+    });
     if (erstellen) {
       aus.kennzeichen = 'auswahlliste';
-      aus.anschluesse = 'auswahlliste';
+      aus.anschluesse = 'freitext';
     }
     return aus;
   }
@@ -138,6 +158,15 @@
   function vorschlagGehoertZu(bauteile) {
     const liste = gehoertZuKandidaten(bauteile);
     return liste.length > 0 ? liste[liste.length - 1] : null;
+  }
+
+  function kennzeichenImPlan(bauteile, ausser) {
+    const aus = [];
+    bauteile.forEach((b) => {
+      const schluessel = kennzeichenSchluessel(b.bmk);
+      if (b.id !== ausser && schluessel !== '' && aus.indexOf(schluessel) < 0) aus.push(schluessel);
+    });
+    return aus;
   }
 
   function artGleich(bauteile, typ) {
@@ -234,21 +263,6 @@
     return felder;
   }
 
-  function paarText(bezeichnungen, pol) {
-    const o = bezeichnungen && typeof bezeichnungen[pol.o] === 'string' ? bezeichnungen[pol.o] : '';
-    const u = bezeichnungen && typeof bezeichnungen[pol.u] === 'string' ? bezeichnungen[pol.u] : '';
-    return o !== '' && u !== '' ? o + '-' + u : '';
-  }
-
-  function paarAuswahl(typ, bezeichnungen, pol) {
-    const e = Bib.eintrag(typ);
-    if (!e || !Array.isArray(e.auswahl)) return null;
-    const liste = e.auswahl.slice();
-    const eingetragen = paarText(bezeichnungen, pol);
-    if (eingetragen !== '' && liste.indexOf(eingetragen) < 0) liste.unshift(eingetragen);
-    return liste;
-  }
-
   // ------------------------------------------------------------------
   // Plätze der Beschriftungen
   // ------------------------------------------------------------------
@@ -272,12 +286,118 @@
     };
   }
 
+  function anschlussPlaetze(b, k) {
+    const mitte = (k.y1 + k.y2) / 2;
+    const mitteX = (k.x1 + k.x2) / 2;
+    const waagerecht = b.dreh === 90 || b.dreh === 270;
+    return Bib.anschlussLagen(b).map((a) => {
+      if (!waagerecht) return { key: a.key, x: a.x + 4, y: a.y < mitte ? a.y + 11 : a.y - 4, anker: 'start' };
+      const rechts = a.x > mitteX;
+      return { key: a.key, x: rechts ? a.x - 4 : a.x + 4, y: a.y - 4, anker: rechts ? 'end' : 'start' };
+    });
+  }
+
+  // Vergrößert, damit die Felder zweier Pole (20 Pixel im Plan) nebeneinander passen.
+  const BILD_ZOOM = 2.8;
+  const BILD_FELD = { breite: 44, hoehe: 24 };
+  const BILD_RAND = 4;
+
+  function anschlussBild(b, k) {
+    const felder = anschlussPlaetze(b, k).map((p) => {
+      const x = (p.x - b.x) * BILD_ZOOM;
+      const mitte = (p.y - b.y - 0.35 * SCHRIFT_ANSCHLUSS) * BILD_ZOOM;
+      return { key: p.key, x: p.anker === 'end' ? x - BILD_FELD.breite : x, y: mitte - BILD_FELD.hoehe / 2, breite: BILD_FELD.breite, hoehe: BILD_FELD.hoehe };
+    });
+    const x1 = Math.min((k.x1 - b.x) * BILD_ZOOM, ...felder.map((f) => f.x)) - BILD_RAND;
+    const y1 = Math.min((k.y1 - b.y) * BILD_ZOOM, ...felder.map((f) => f.y)) - BILD_RAND;
+    const x2 = Math.max((k.x2 - b.x) * BILD_ZOOM, ...felder.map((f) => f.x + f.breite)) + BILD_RAND;
+    const y2 = Math.max((k.y2 - b.y) * BILD_ZOOM, ...felder.map((f) => f.y + f.hoehe)) + BILD_RAND;
+    felder.forEach((f) => {
+      f.x -= x1;
+      f.y -= y1;
+    });
+    return { zoom: BILD_ZOOM, breite: x2 - x1, hoehe: y2 - y1, versatz: [-x1, -y1], felder: felder };
+  }
+
+  // ------------------------------------------------------------------
+  // Plätze der Strompfadnummern
+  // ------------------------------------------------------------------
+  /** So viel senkrechtes Stück braucht die Nummer unter dem Abknicken, ohne in das Symbol zu ragen. */
+  const NUMMER_PLATZ = 20;
+
+  function strompfadPlatz(bauteile, leitungen, zweig) {
+    // Der oberste Anschluss des Zweigs, bei mehreren Polen der linke.
+    let start = null;
+    bauteile.forEach((b) => {
+      if (zweig.bauteile.indexOf(b.id) < 0) return;
+      Bib.anschlussLagen(b).forEach((a) => {
+        if (!start || a.y < start.y || (a.y === start.y && a.x < start.x)) start = a;
+      });
+    });
+    const senkrecht = [];
+    leitungen.forEach((l) => {
+      const z = Array.isArray(l.punkte) ? l.punkte : [];
+      for (let i = 1; i < z.length; i++) {
+        if (z[i - 1][0] === start.x && z[i][0] === start.x) senkrecht.push([Math.min(z[i - 1][1], z[i][1]), Math.max(z[i - 1][1], z[i][1])]);
+      }
+    });
+    // Senkrecht nach oben, so weit die Leitung reicht: bis zum Abknicken oder zur Schiene.
+    let oben = start.y;
+    let weiter = true;
+    while (weiter) {
+      weiter = false;
+      senkrecht.forEach((st) => {
+        if (st[0] < oben && st[1] >= oben) {
+          oben = st[0];
+          weiter = true;
+        }
+      });
+    }
+    return { x: start.x - 5, y: start.y - oben >= NUMMER_PLATZ ? oben + 15 : oben - 4 };
+  }
+
+  /** Grundlinie einer gespeicherten Nummer, die keinen Platz an einem Strompfad hat: über dem Plan. */
+  const OHNE_ZWEIG_Y = -4;
+
+  /** Der Index des nächsten Zweigs, in dessen Ausdehnung (plus Spielraum) die Stelle x liegt, sonst −1; wie bei der Formregel. */
+  function zweigBei(zweige, x, spielraum) {
+    let beste = -1;
+    let abstand = spielraum + 1;
+    zweige.forEach((z, i) => {
+      const d = Math.max(z.x1 - x, x - z.x2, 0);
+      if (d < abstand) {
+        beste = i;
+        abstand = d;
+      }
+    });
+    return beste;
+  }
+
+  function strompfadNummern(plan, stufe, spielraum) {
+    const orte = plan.zweige.map((z) => strompfadPlatz(plan.bauteile, plan.leitungen, z));
+    if (stufe !== 'von_hand') {
+      return plan.zweige.map((z, i) => ({ x: orte[i].x, y: orte[i].y, text: z.nr, index: -1, zweig: z.nr, neuX: null }));
+    }
+    const eigene = plan.zweige.map(() => -1);
+    const uebrige = [];
+    plan.strompfade.forEach((n, index) => {
+      const i = zweigBei(plan.zweige, n.x, spielraum);
+      if (i >= 0 && eigene[i] < 0) eigene[i] = index;
+      else uebrige.push({ x: n.x + 14, y: OHNE_ZWEIG_Y, text: String(n.nr), index: index, zweig: null, neuX: null });
+    });
+    const nummerVon = (index) => (index < 0 ? '' : String(plan.strompfade[index].nr));
+    const aus = plan.zweige.map((z, i) => ({
+      x: orte[i].x, y: orte[i].y, text: nummerVon(eigene[i]), index: eigene[i], zweig: z.nr,
+      neuX: Math.round((z.x1 + z.x2) / 2 / Bib.RASTER) * Bib.RASTER,
+    }));
+    return aus.concat(uebrige).sort((a, b) => a.x - b.x);
+  }
+
   function marken(b, k, breite) {
     const e = Bib.eintrag(b.typ);
     const aus = [];
     if (!e || e.rolle === 'quelle' || e.rolle === 'text') return aus;
     const mitte = (k.y1 + k.y2) / 2;
-    const mitteX = (k.x1 + k.x2) / 2;
     const links = k.x1 - RAND_LINKS;
     if (typeof b.bmk === 'string' && b.bmk !== '') {
       aus.push(marke(b, 'bmk', [b.bmk], 'sp-bmk', SCHRIFT_BMK, links, mitte + 4, 'end', 0, breite, true));
@@ -287,21 +407,10 @@
       aus.push(marke(b, 'text', zeilen, 'sp-freitext', SCHRIFT_TEXT, k.x1 - 4, k.y1 - 5 - ZEILE_TEXT * (zeilen.length - 1), 'end', ZEILE_TEXT, breite, false));
     }
     if (e.anschlussregel !== 'fest') {
-      const waagerecht = b.dreh === 90 || b.dreh === 270;
-      Bib.anschlussLagen(b).forEach((a) => {
-        const text = b.anschluesse ? b.anschluesse[a.key] : '';
+      anschlussPlaetze(b, k).forEach((p) => {
+        const text = b.anschluesse ? b.anschluesse[p.key] : '';
         if (typeof text !== 'string' || text === '') return;
-        let x = a.x + 4;
-        let y = a.y < mitte ? a.y + 11 : a.y - 4;
-        let anker = 'start';
-        if (waagerecht) {
-          y = a.y - 4;
-          if (a.x > mitteX) {
-            x = a.x - 4;
-            anker = 'end';
-          }
-        }
-        aus.push(marke(b, a.key, [text], 'sp-anschlusstext', SCHRIFT_ANSCHLUSS, x, y, anker, 0, breite, false));
+        aus.push(marke(b, p.key, [text], 'sp-anschlusstext', SCHRIFT_ANSCHLUSS, p.x, p.y, p.anker, 0, breite, false));
       });
     }
     return aus;
@@ -323,8 +432,8 @@
   }
 
   global.PlanBeschriftung = {
-    KENNZEICHEN_BUCHSTABEN, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
-    nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, artGleich, polPaare, anschlussVorschlag, startwerte, paarText,
-    paarAuswahl, kennzeichenFormFehler, zeitLesen, marken,
+    KENNZEICHEN_BUCHSTABEN, erlaubteStufen, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
+    nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, kennzeichenImPlan, artGleich, polPaare, anschlussVorschlag, startwerte,
+    kennzeichenFormFehler, zeitLesen, marken, anschlussPlaetze, anschlussBild, strompfadPlatz, strompfadNummern,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

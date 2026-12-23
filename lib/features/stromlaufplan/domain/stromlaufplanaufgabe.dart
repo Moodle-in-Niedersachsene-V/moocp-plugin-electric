@@ -129,10 +129,10 @@ class PlanAnforderung {
   };
 }
 
-/// Wie Lernende die Bezeichnungen setzen: `freitext` oder `auswahlliste` für
-/// Kennzeichen und Anschlüsse, `automatisch` oder `von_hand` für die
-/// Strompfadnummern. Fehlende Angaben gelten als `freitext`, `freitext` und
-/// `automatisch`.
+/// Wie Lernende die Bezeichnungen setzen: `automatisch`, `auswahlliste` oder
+/// `freitext` für Kennzeichen, `automatisch` oder `freitext` für Anschlüsse,
+/// `automatisch` oder `von_hand` für die Strompfadnummern. Fehlende und
+/// unbekannte Angaben gelten als `freitext`, `freitext` und `automatisch`.
 class Beschriftung {
   final String kennzeichen;
   final String anschluesse;

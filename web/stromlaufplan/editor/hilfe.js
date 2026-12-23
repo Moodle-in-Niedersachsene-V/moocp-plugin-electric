@@ -28,7 +28,7 @@
     },
     beschriften: {
       titel: 'Beschriften',
-      kurz: 'Ein Doppelklick auf ein Bauteil öffnet ein kleines Feld mit Kennzeichen, freiem Text und den Anschlussbezeichnungen. Jede Beschriftung ist ein eigener Text und lässt sich an eine bessere Stelle ziehen. Die Kennzeichen müssen zu den Betriebsmitteln der Aufgabe passen, denn die Anforderungen sprechen die Bauteile mit ihren Kennzeichen an.',
+      kurz: 'Ein Doppelklick auf ein Bauteil öffnet ein kleines Feld mit Kennzeichen, freiem Text und den Anschlussbezeichnungen. Die Anschlussbezeichnungen tippst du in die Felder am Bild des Symbols. Jede Beschriftung ist ein eigener Text und lässt sich an eine bessere Stelle ziehen. Sollen Strompfadnummern von Hand gesetzt werden, steht an jedem Strompfad oben ein Feld dafür. Die Kennzeichen müssen zu den Betriebsmitteln der Aufgabe passen, denn die Anforderungen sprechen die Bauteile mit ihren Kennzeichen an.',
     },
     simulation: {
       titel: 'Simulation',
@@ -44,7 +44,7 @@
     },
     kopf: {
       titel: 'Titel, Aufgabentext und Freigaben',
-      kurz: 'Über der Werkzeugleiste trägst du Titel und Aufgabentext ein, die Texte der Betriebsmittel, welche Knöpfe Lernende bekommen (Lösung prüfen, Musterlösung, Speichern und Öffnen, Zwischenablage) und wie sie beschriften: Kennzeichen, Anschlüsse und Strompfade automatisch, aus einer Auswahlliste oder von Hand. Die Betriebsmittel selbst legt die KI mit dir fest.',
+      kurz: 'Über der Werkzeugleiste trägst du Titel und Aufgabentext ein, die Texte der Betriebsmittel, welche Knöpfe Lernende bekommen (Lösung prüfen, Musterlösung, Speichern und Öffnen, Zwischenablage) und wie sie beschriften: Kennzeichen automatisch, aus einer Auswahlliste oder als Freitext, Anschlüsse automatisch oder als Freitext, Strompfadnummern automatisch oder von Hand. Die Betriebsmittel selbst legt die KI mit dir fest.',
     },
     fertig: {
       titel: 'Fertig – an die KI geben',

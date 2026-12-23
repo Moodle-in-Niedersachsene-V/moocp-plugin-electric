@@ -171,7 +171,7 @@
       k.schliesseMenue();
       k.dialoge.schliesse();
       k.eigenschaften.schliesse(false);
-      k.streifen.schliesse(false);
+      k.strompfade.schliesse(false);
       k.status.meldung = '';
       svg.style.cursor = '';
       k.pinMarke.setAttribute('display', 'none');

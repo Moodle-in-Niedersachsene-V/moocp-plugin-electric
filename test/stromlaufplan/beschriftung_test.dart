@@ -7,7 +7,8 @@ import '../support/plan_editor_zugriff.dart';
 
 /// Die reinen Regeln der Beschriftung (`editor/beschriftung.js`): Stufen, das
 /// nächste freie Kennzeichen, das Betriebsmittel eines abhängigen Kontakts, die
-/// Ordnungsziffer und die Auswahllisten.
+/// Ordnungsziffer, die vorgeschlagenen Kennzeichen und die Plätze der Felder
+/// und Strompfadnummern.
 void main() {
   late PlanEditorZugriff js;
 
@@ -66,7 +67,23 @@ void main() {
       );
     });
 
-    test('im Erstellmodus ist alles eine vorbelegte Auswahlliste', () {
+    test('für Anschlüsse bietet der Editor keine Auswahlliste an', () {
+      expect(ruf('erlaubteStufen', ['anschluesse']), [
+        'automatisch',
+        'freitext',
+      ]);
+      expect(ruf('erlaubteStufen', ['kennzeichen']), contains('auswahlliste'));
+      expect(
+        (ruf('stufen', [
+          {'anschluesse': 'auswahlliste'},
+          false,
+        ]) as Map)['anschluesse'],
+        'freitext',
+      );
+    });
+
+    test('im Erstellmodus Kennzeichen als Auswahlliste, Anschlüsse als '
+        'Freitext', () {
       expect(
         ruf('stufen', [
           {
@@ -78,7 +95,7 @@ void main() {
         ]),
         {
           'kennzeichen': 'auswahlliste',
-          'anschluesse': 'auswahlliste',
+          'anschluesse': 'freitext',
           'strompfade': 'von_hand',
         },
       );
@@ -178,34 +195,185 @@ void main() {
         {},
       );
     });
+  });
 
+  group('Vorschläge beim Eintippen eines Kennzeichens', () {
     test(
-      'die Auswahlliste enthält auch falsche Paare und das eingetragene',
+      'die Kennzeichen des Plans, jedes einmal, ohne das eigene Bauteil',
       () {
-        final pol = {'pol': 1, 'o': 'o', 'u': 'u'};
-        final liste = (ruf('paarAuswahl', [
-          'spule',
-          <String, Object?>{},
-          pol,
-        ]) as List).cast<String>();
-        expect(liste, contains('A1-A2'));
-        expect(liste.length, greaterThan(1));
-        final eigene = (ruf('paarAuswahl', [
-          'spule',
-          {'o': 'X1', 'u': 'X2'},
-          pol,
-        ]) as List).cast<String>();
-        expect(eigene.first, 'X1-X2');
-        expect(
-          ruf('paarAuswahl', ['schliesser', <String, Object?>{}, pol]),
-          isNotNull,
-        );
-        expect(
-          ruf('paarAuswahl', ['leuchte', <String, Object?>{}, pol]),
-          isNull,
-        );
+        final plan = [
+          b('A', 'spule', 'Q1'),
+          b('B', 'schliesser', '-Q1'),
+          b('C', 'taster_s', 'S1'),
+          b('D', 'leuchte'),
+          b('E', 'spule', 'K7'),
+        ];
+        expect(ruf('kennzeichenImPlan', [plan, 'E']), ['Q1', 'S1']);
+        expect(ruf('kennzeichenImPlan', [plan, 'C']), ['Q1', 'K7']);
       },
     );
+  });
+
+  group('Felder der Anschlüsse am Bild des Symbols', () {
+    test('je Anschluss ein Feld, keines verdeckt ein anderes, alles passt in '
+        'die Eigenschaften', () {
+      final fehler =
+          js.wert('''
+(function () {
+  const aus = [];
+  PlanBibliothek.gruppen().forEach((g) => PlanBibliothek.typenDerGruppe(g).forEach((e) => {
+    if (!e.anschluesse.length || e.anschlussregel === 'fest') return;
+    [0, 90, 180, 270].forEach((dreh) => {
+      const b = { id: 'B1', typ: e.typ, x: 100, y: 100, dreh: dreh, bmk: '', anschluesse: {}, lage: {} };
+      const bild = PlanBeschriftung.anschlussBild(b, PlanSymbole.begrenzung(b));
+      const name = e.typ + ' ' + dreh;
+      if (bild.felder.map((f) => f.key).join() !== e.anschluesse.map((a) => a.key).join()) aus.push(name + ': Anschlüsse');
+      if (bild.breite > 290) aus.push(name + ': ' + bild.breite + ' breit');
+      bild.felder.forEach((f, i) => {
+        if (f.x < 0 || f.y < 0 || f.x + f.breite > bild.breite || f.y + f.hoehe > bild.hoehe) aus.push(name + ': ' + f.key + ' außerhalb');
+        bild.felder.slice(i + 1).forEach((g2) => {
+          if (f.x < g2.x + g2.breite && g2.x < f.x + f.breite && f.y < g2.y + g2.hoehe && g2.y < f.y + f.hoehe) aus.push(name + ': ' + f.key + ' und ' + g2.key);
+        });
+      });
+    });
+  }));
+  return JSON.stringify(aus);
+})()
+''')!
+              as String;
+      expect(jsonDecode(fehler), isEmpty);
+    });
+
+    test('die Felder stehen wie die Bezeichnungen im Plan', () {
+      final felder =
+          js.wert('''
+(function () {
+  const b = { id: 'B1', typ: 'hauptkontakt3', x: 100, y: 100, dreh: 0, bmk: '', anschluesse: {}, lage: {} };
+  return JSON.stringify(PlanBeschriftung.anschlussBild(b, PlanSymbole.begrenzung(b)).felder);
+})()
+''')!
+              as String;
+      final f = {
+        for (final x in (jsonDecode(felder) as List).cast<Map>())
+          x['key'] as String: x,
+      };
+      // Die Pole stehen nebeneinander, oben über unten.
+      expect(f['o1']!['x'] as num, lessThan(f['o2']!['x'] as num));
+      expect(f['o2']!['x'] as num, lessThan(f['o3']!['x'] as num));
+      expect(f['o1']!['y'] as num, lessThan(f['u1']!['y'] as num));
+      expect(f['o1']!['x'], f['u1']!['x']);
+    });
+  });
+
+  group('Strompfadnummern', () {
+    // Zwei Zweige: die Spule unter einer Schiene, daneben ein Schließer, der
+    // mit einem Knick vom ersten Strompfad abzweigt.
+    final plan = {
+      'bauteile': [
+        {'id': 'B1', 'typ': 'spule', 'x': 100, 'y': 200, 'dreh': 0},
+        {'id': 'B2', 'typ': 'schliesser', 'x': 200, 'y': 160, 'dreh': 0},
+      ],
+      'leitungen': [
+        {
+          'id': 'V1',
+          'punkte': [
+            [100, 40],
+            [100, 200],
+          ],
+        },
+        {
+          'id': 'V2',
+          'punkte': [
+            [100, 100],
+            [200, 100],
+            [200, 160],
+          ],
+        },
+      ],
+    };
+    const zweige = [
+      {
+        'nr': '1',
+        'x1': 100,
+        'x2': 100,
+        'bauteile': ['B1'],
+      },
+      {
+        'nr': '2',
+        'x1': 200,
+        'x2': 200,
+        'bauteile': ['B2'],
+      },
+    ];
+
+    List<Map> nummern(String stufe, List<Map<String, Object?>> gespeichert) =>
+        (ruf('strompfadNummern', [
+          {...plan, 'zweige': zweige, 'strompfade': gespeichert},
+          stufe,
+          10,
+        ]) as List).cast<Map>();
+
+    test('die Nummer steht links neben der Leitung, wo der Zweig oben beginnt: '
+        'an der Schiene oder am Abknicken', () {
+      final n = nummern('automatisch', []);
+      expect(n.map((p) => p['text']), ['1', '2']);
+      expect([n[0]['x'], n[0]['y']], [95, 55]);
+      expect([n[1]['x'], n[1]['y']], [195, 115]);
+    });
+
+    test('ist das Stück darunter zu kurz oder fehlt die Leitung, steht sie '
+        'darüber', () {
+      List<Object?> platz(List<Object?> leitungen) {
+        final p = ruf('strompfadPlatz', [
+          plan['bauteile'],
+          leitungen,
+          zweige[0],
+        ]) as Map;
+        return [p['x'], p['y']];
+      }
+
+      expect(platz([]), [95, 196]);
+      expect(
+        platz([
+          {
+            'punkte': [
+              [60, 190],
+              [100, 190],
+              [100, 200],
+            ],
+          },
+        ]),
+        [95, 186],
+      );
+    });
+
+    test(
+      'von Hand: je Zweig ein Platz, leer oder mit der gespeicherten Nummer',
+      () {
+        final n = nummern('von_hand', [
+          {'x': 200, 'nr': '7'},
+        ]);
+        expect(n.map((p) => [p['zweig'], p['text'], p['index']]), [
+          ['1', '', -1],
+          ['2', '7', 0],
+        ]);
+        expect(n[0]['neuX'], 100);
+      },
+    );
+
+    test('von Hand: eine Nummer ohne Strompfad und eine zweite am selben '
+        'bleiben sichtbar', () {
+      final n = nummern('von_hand', [
+        {'x': 100, 'nr': '1'},
+        {'x': 110, 'nr': '2'},
+        {'x': 400, 'nr': '3'},
+      ]);
+      final uebrige = n.where((p) => p['zweig'] == null).toList();
+      expect(uebrige.map((p) => [p['text'], p['index'], p['y']]), [
+        ['2', 1, -4],
+        ['3', 2, -4],
+      ]);
+    });
   });
 
   group('Plätze der Beschriftungen', () {

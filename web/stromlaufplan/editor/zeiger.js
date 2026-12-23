@@ -4,7 +4,7 @@
  * Editors gebaut (siehe dort); läuft nur im Browser.
  *
  *   PlanZeiger.baue(k)   hängt die Hörer an die Fläche und gibt zurück:
- *     trefferBei(p)      was unter dem Punkt p (Plankoordinaten) liegt, in der Reihenfolge des Vorrangs: Streifen,
+ *     trefferBei(p)      was unter dem Punkt p (Plankoordinaten) liegt, in der Reihenfolge des Vorrangs:
  *                        Anschluss, Beschriftung, Körper, Schiene, Leitung; sonst null
  *     setzeHover(e)      merkt, was unter dem Zeiger liegt (nur für Statuszeile und Markierung); null löscht es
  *     hinweis()          der Satz zum Teil unter dem Zeiger
@@ -62,10 +62,6 @@
 
     function trefferBei(p) {
       const toleranz = masse.TREFFER_PX / k.ansicht.zoom;
-      if (p.y < 0) {
-        const n = k.streifen.strompfadBei(p);
-        return n ? { art: 'strompfad', index: n.index } : null;
-      }
       const a = modell().anschlussBei(p.x, p.y, toleranz);
       if (a) return { art: 'anschluss', anschluss: a };
       const m = markeBei(p);
@@ -128,14 +124,13 @@
       }
       if (t.art === 'bauteil') return k.bauteilName(k.bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
-      if (t.art === 'strompfad') return 'Strompfadnummer: Ziehen verschiebt sie seitwärts, Doppelklick ändert sie (leer löscht sie).';
       if (t.art === 'schiene') {
         return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
       }
       return 'Leitung: anklicken wählt sie; Ziehen zeichnet eine Abzweigung, an einer gewählten Leitung verschiebt es den Abschnitt seitwärts.';
     }
 
-    const CURSOR = { bauteil: 'move', marke: 'move', strompfad: 'ew-resize' };
+    const CURSOR = { bauteil: 'move', marke: 'move' };
 
     function setzeHover(e) {
       if (k.sim) { k.simModus.hover(e); return; }
@@ -197,7 +192,9 @@
           const dy = Math.max(p.y - a.py, -a.grenze.y);
           k.fuehrung = null;
           if (a.start && !e.altKey) {
-            const f = Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
+            const f = a.start.typ === 'schiene'
+              ? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
+              : Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
             dx = Math.max(f.x - a.start.x, -a.grenze.x);
             k.fuehrung = f.fuehrung;
           }
@@ -243,15 +240,6 @@
         beende: beendeVerbuchend,
       },
 
-      strompfad: {
-        bewege(a, e, p, weit) {
-          if (!startet(a, weit)) return;
-          modell().verschiebeStrompfad(a.index, Math.max(a.start + p.x - a.px, 0), a.vorher);
-          k.zeichne();
-        },
-        beende: beendeVerbuchend,
-      },
-
       abschnitt: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
@@ -265,7 +253,14 @@
       schienenende: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
-          modell().verlaengereSchiene(a.id, a.ende, Math.max(p.x, 0), a.vorher);
+          let x = Math.max(p.x, 0);
+          k.fuehrung = null;
+          if (a.ende === 'anfang' && !e.altKey) {
+            const f = Einrasten.anfangFangen(modell().bauteile, x, k.bauteilMitId(a.id).y, [a.id]);
+            x = f.x;
+            k.fuehrung = f.fuehrung;
+          }
+          modell().verlaengereSchiene(a.id, a.ende, x, a.vorher);
           k.zeichne();
         },
         beende: beendeMitSchritt,
@@ -313,7 +308,7 @@
       },
     };
 
-    /** Ende von Marke und Strompfadnummer: ein Rückgängig-Schritt, wenn sich etwas bewegt hat. */
+    /** Ende einer gezogenen Marke: ein Rückgängig-Schritt, wenn sich etwas bewegt hat. */
     function beendeVerbuchend(a, abbruch) {
       if (a.bewegt && !abbruch && modell().verbuche(a.vorher)) k.geaendert();
       else { if (a.bewegt && abbruch) modell().stelleWieder(a.vorher); k.zeichne(); }
@@ -415,13 +410,12 @@
       beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: k.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
     }
 
-    /** Beginnt, was unter dem Zeiger liegt: ein Griff, eine Strompfadnummer, eine Beschriftung, ein Bauteil, eine Schiene oder eine Leitung. */
+    /** Beginnt, was unter dem Zeiger liegt: ein Griff, eine Beschriftung, ein Bauteil, eine Schiene oder eine Leitung. */
     function beginneAnTreffer(e, p) {
       const griff = griffBei(p);
       if (griff) { beginne(e, 'schienenende', { id: griff.id, ende: griff.ende, vorher: modell().merke() }); return; }
       const t = trefferBei(p);
       if (!t) beginneRahmen(e, p);
-      else if (t.art === 'strompfad') beginne(e, 'strompfad', { index: t.index, px: p.x, start: modell().strompfade[t.index].x, vorher: modell().merke() });
       else if (t.art === 'marke') beginneMarke(e, p, t);
       else if (t.art === 'anschluss') beginneLeitung(e, p, { bauteil: t.anschluss.bauteil, key: t.anschluss.key }, t.anschluss.punkt, t.anschluss.bauteil);
       else if (t.art === 'bauteil') beginneZiehen(e, p, t.id);
@@ -454,10 +448,6 @@
     }
 
     function beiDoppelklick(p) {
-      if (p.y < 0) {
-        k.streifen.bearbeiteBei(p);
-        return;
-      }
       const id = bauteilVonTreffer(trefferBei(p));
       if (id) k.eigenschaften.oeffne(id);
     }

@@ -109,7 +109,7 @@ const planEditorDateien = <String>[
   'stromlaufplan/editor/zeiger.js',
   'stromlaufplan/editor/palette.js',
   'stromlaufplan/editor/eigenschaften.js',
-  'stromlaufplan/editor/strompfadstreifen.js',
+  'stromlaufplan/editor/strompfade.js',
   'stromlaufplan/editor/sim-modus.js',
   'stromlaufplan/editor/rueckmeldung-ansicht.js',
   'stromlaufplan/editor/aufgabenkopf.js',

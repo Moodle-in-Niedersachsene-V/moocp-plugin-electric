@@ -238,7 +238,7 @@ void main() {
         expect(_texte(svg, 'sp-anschlusstext'), contains('A1'));
       });
 
-      test('$name: die Strompfadnummern stehen darüber, von 1 an', () {
+      test('$name: die Strompfadnummern stehen im Plan, von 1 an', () {
         final svg = leseSvg(
           erzeuger
               .erzeuge(_mitVollerVorgabe(name), 'a')
@@ -247,28 +247,21 @@ void main() {
         final nummern = _texte(svg, 'sp-strompfad');
         expect(nummern, isNotEmpty);
         expect(nummern, [for (var i = 1; i <= nummern.length; i++) '$i']);
-        // Auf einer Höhe, und über dem Plan: oberhalb jedes Bauteils.
-        final y = {
-          for (final k in svg.alle)
-            if (k.klassen.contains('sp-strompfad')) k.zahl('y'),
-        };
-        expect(y, hasLength(1));
-        final nummernEbene = svg.alle.firstWhere(
-          (k) =>
-              k.name == 'g' &&
-              k.kinder.isNotEmpty &&
-              k.kinder.every((e) => e.klassen.contains('sp-strompfad')),
-        );
+        // Sie stehen in derselben Ebene wie die Bauteile, von links nach
+        // rechts.
         final planEbene = svg.alle.firstWhere(
           (k) =>
               k.name == 'g' &&
               k.kinder.any((e) => e.klassen.contains('sp-bauteil')),
         );
-        final oberstes = planEbene.kinder
-            .where((k) => k.klassen.contains('sp-bauteil'))
-            .map((k) => planEbene.verschiebung.$2 + k.verschiebung.$2)
-            .reduce((a, b) => a < b ? a : b);
-        expect(nummernEbene.verschiebung.$2 + y.single, lessThan(oberstes));
+        final x = [
+          for (final k in planEbene.kinder)
+            if (k.klassen.contains('sp-strompfad')) k.zahl('x'),
+        ];
+        expect(x, hasLength(nummern.length));
+        for (var i = 1; i < x.length; i++) {
+          expect(x[i], greaterThan(x[i - 1]));
+        }
       });
 
       test('$name: ein Plan hat nur Schwarz, Linien und Schrift', () {

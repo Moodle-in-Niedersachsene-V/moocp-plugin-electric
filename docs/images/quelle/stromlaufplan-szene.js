@@ -5,7 +5,7 @@
 // Vorgabe sperren (Lösungsmodus): &sperren=1 setzt vorgabe_gesperrt; &vorgabe=muster nimmt die genannte Lösung als Vorgabe der
 // Aufgabe (die Beispiele haben eine Vorgabe ohne Leitungen), &loesung=… bleibt der gespeicherte Stand, mit dem der Editor beginnt.
 // Die Stufen der Beschriftung (die Beispielaufgaben tragen teils eigene): &kennzeichen=automatisch|auswahlliste|freitext,
-// &anschluesse=automatisch|auswahlliste|freitext, &strompfade=automatisch|von_hand; sie ersetzen aufgabe.beschriftung.
+// &anschluesse=automatisch|freitext, &strompfade=automatisch|von_hand; sie ersetzen aufgabe.beschriftung.
 // Die Seite muss von einem Server am Wurzelordner des Projekts kommen (etwa python -m http.server 8123).
 (function () {
   'use strict';
@@ -19,10 +19,11 @@
   const aufgabeName = q.get('aufgabe') || 'selbsthaltung';
   const loesungName = q.get('loesung') || '';
   const modus = q.get('modus') === 'erstellen' ? 'erstellen' : 'loesen';
-  const STUFEN = window.PlanBibliothek.BESCHRIFTUNG_STUFEN;
+  const GRUPPEN = Object.keys(window.PlanBibliothek.BESCHRIFTUNG_STUFEN);
+  const erlaubt = window.PlanBeschriftung.erlaubteStufen;
   const stufeWahl = {};
-  Object.keys(STUFEN).forEach((name) => {
-    if (STUFEN[name].erlaubt.indexOf(q.get(name)) >= 0) stufeWahl[name] = q.get(name);
+  GRUPPEN.forEach((name) => {
+    if (erlaubt(name).indexOf(q.get(name)) >= 0) stufeWahl[name] = q.get(name);
   });
 
   /** Die Adresse mit den heutigen Angaben; `aenderung` ersetzt einzelne (Wert null entfernt sie). */
@@ -68,11 +69,11 @@
     z2.append(link('(keine)', aufgabeName, '', !loesungName));
     (BEISPIELE[aufgabeName] || []).forEach((n) => z2.append(link(n, aufgabeName, n, n === loesungName)));
     const z3 = document.createElement('div');
-    z3.append('Beschriftung (im Erstellmodus gilt für Kennzeichen und Anschlüsse immer die Auswahlliste): ');
+    z3.append('Beschriftung (im Erstellmodus gilt für Kennzeichen immer die Auswahlliste, für Anschlüsse Freitext): ');
     const NAMEN = { kennzeichen: 'Kennzeichen', anschluesse: 'Anschlüsse', strompfade: 'Strompfade' };
-    Object.keys(STUFEN).forEach((name) => {
+    GRUPPEN.forEach((name) => {
       z3.append(NAMEN[name] + ': ');
-      STUFEN[name].erlaubt.forEach((wert) => {
+      erlaubt(name).forEach((wert) => {
         const a = document.createElement('a');
         a.textContent = wert;
         const aktiv = stufen[name] === wert;

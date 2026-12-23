@@ -254,8 +254,8 @@
     const z = k.ansicht.zoom;
     const links = (k.masse.LINKS + x1) * z;
     const rechts = (k.masse.LINKS + x2) * z;
-    const oben = (k.masse.STREIFEN + y1) * z;
-    const unten = (k.masse.STREIFEN + y2) * z;
+    const oben = (k.masse.OBEN + y1) * z;
+    const unten = (k.masse.OBEN + y2) * z;
     if (links < f.scrollLeft + RAND_PX || rechts > f.scrollLeft + f.clientWidth - RAND_PX) f.scrollLeft = Math.max(0, (links + rechts) / 2 - f.clientWidth / 2);
     if (oben < f.scrollTop + RAND_PX || unten > f.scrollTop + f.clientHeight - RAND_PX) f.scrollTop = Math.max(0, (oben + unten) / 2 - f.clientHeight / 2);
   }

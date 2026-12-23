@@ -1,6 +1,7 @@
 /*
  * Wo ein Bauteil landet, wenn es gesetzt oder verschoben wird (global PlanEinrasten, reine Logik ohne DOM, läuft im Browser
- * und in QuickJS): Es rastet an der Achse des Bauteils ein, das senkrecht direkt über oder unter ihm steht. Wird nach
+ * und in QuickJS): Es rastet an der Achse des Bauteils ein, das senkrecht direkt über oder unter ihm steht; Schienen
+ * beginnen untereinander. Wird nach
  * kern/plan-bibliothek.js und editor/symbole.js geladen.
  *
  *   ACHSE_ABSTAND                      so weit darf ein Bauteil über oder unter einem anderen stehen, damit es einrastet
@@ -10,7 +11,10 @@
  *                                      { x, fuehrung }: die Lage x nach dem Einrasten und die Hilfslinie { x, y1, y2 } (oder
  *                                      null), wenn eine Achse nah genug ist; `ausser` sind Kennungen, die nicht zählen
  *   platzLage(bauteile, eintrag, p)    { x, y, fuehrung }: wo ein Bauteil des Paletteneintrags landet, wenn es bei p gesetzt
- *                                      wird: Die Achse liegt unter dem Zeiger, mittig in der Höhe
+ *                                      wird: Die Achse liegt unter dem Zeiger, mittig in der Höhe. Eine Schiene übernimmt
+ *                                      das linke Ende der vorhandenen (das am weitesten links liegende)
+ *   SCHIENE_FANG                       so nah muss das linke Ende einer Schiene an dem einer anderen liegen, damit es einrastet
+ *   anfangFangen(bauteile, x, y, ausser)  { x, fuehrung }: das linke Ende einer Schiene auf der Höhe y, die gezogen wird
  */
 (function (global) {
   'use strict';
@@ -50,15 +54,32 @@
     return { x: bester.achse - versatz, fuehrung: { x: bester.achse, y1: bester.y1, y2: bester.y2 } };
   }
 
+  const SCHIENE_FANG = 2 * RASTER;
+  const schienen = (bauteile, ausser) => bauteile.filter((c) => c.typ === 'schiene' && ausser.indexOf(c.id) < 0);
+  /** Die Hilfslinie am linken Ende x zwischen der Schiene auf der Höhe y und der Schiene `c`. */
+  const anfangFuehrung = (x, y, c) => ({ x: x, y1: Math.min(y, c.y), y2: Math.max(y, c.y) });
+
+  function anfangFangen(bauteile, x, y, ausser) {
+    let bester = null;
+    schienen(bauteile, ausser).forEach((c) => {
+      if (Math.abs(c.x - x) <= SCHIENE_FANG && (!bester || Math.abs(c.x - x) < Math.abs(bester.x - x))) bester = c;
+    });
+    return bester ? { x: bester.x, fuehrung: anfangFuehrung(bester.x, y, bester) } : { x: x, fuehrung: null };
+  }
+
   function platzLage(bauteile, eintrag, p) {
     const k = Symbole.begrenzung(probeBauteil(eintrag.typ, 0, 0, 0, eintrag.felder.leiter));
     const versatz = achsenVersatz(eintrag.typ, 0);
     const rund = (v) => Math.round(v / RASTER) * RASTER;
     const x0 = Math.max(rund(versatz !== null ? p.x - versatz : p.x - (k.x1 + k.x2) / 2), -k.x1);
     const y = Math.max(rund(p.y - (k.y1 + k.y2) / 2), -k.y1);
+    if (eintrag.typ === 'schiene') {
+      const andere = schienen(bauteile, []).sort((a, b) => a.x - b.x)[0];
+      if (andere) return { x: andere.x, y: y, fuehrung: anfangFuehrung(andere.x, y, andere) };
+    }
     const f = achseFangen(bauteile, eintrag.typ, 0, x0, y, []);
     return { x: Math.max(f.x, -k.x1), y: y, fuehrung: f.fuehrung };
   }
 
-  global.PlanEinrasten = { ACHSE_ABSTAND, achsenVersatz, achseFangen, platzLage };
+  global.PlanEinrasten = { ACHSE_ABSTAND, SCHIENE_FANG, achsenVersatz, achseFangen, anfangFangen, platzLage };
 })(typeof window !== 'undefined' ? window : globalThis);

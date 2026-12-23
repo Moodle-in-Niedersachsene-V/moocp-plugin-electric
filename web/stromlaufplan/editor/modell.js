@@ -64,8 +64,6 @@
  *   legeStrompfadAn(x, nr)             neue Strompfadnummer an der Stelle x (auf das Raster gerundet); { ok, index }.
  *                                      `nr` ist ein Text von höchstens 10 Zeichen ohne Leerraum am Rand, nicht leer.
  *   beschrifteStrompfad(index, nr)     ändert die Nummer Nr. `index` (Stelle in `strompfade`); '' entfernt sie.
- *   verschiebeStrompfad(index, x, von) setzt die Stelle x der Nummer (auf das Raster gerundet). Bei einer Nummer, die
- *                                      zu keinem Zweig mehr gehört, meldet die Formregel für Strompfade den Fehler.
  *   verlaengereSchiene(id, ende, x, von)  setzt das linke (`ende` 'anfang') oder rechte ('ende') Ende der Schiene auf die Stelle
  *                                      x (auf das Raster gerundet). Die Schiene bleibt mindestens ein Raster lang und
  *                                      endet höchstens dort, wo das letzte Ende einer Leitung oder ein Anschluss auf ihr
@@ -986,18 +984,6 @@
       return this._bearbeite(null, () => {
         if (n.text === '') this.strompfade.splice(index, 1);
         else this.strompfade[index].nr = n.text;
-        return { ok: true };
-      });
-    }
-
-    verschiebeStrompfad(index, x, von) {
-      if (this.nurLesen) return { ok: false };
-      if (typeof x !== 'number' || !isFinite(x)) return { ok: false };
-      return this._bearbeite(von, () => {
-        if (!Number.isInteger(index) || index < 0 || index >= this.strompfade.length) return { ok: false };
-        const neu = aufRaster(x);
-        if (this.strompfade[index].x === neu) return { ok: false };
-        this.strompfade[index].x = neu;
         return { ok: true };
       });
     }

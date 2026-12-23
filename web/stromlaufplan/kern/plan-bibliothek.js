@@ -38,7 +38,7 @@
  *                                 der Anschlüsse eines Innenlebens (siehe unten); die Tabelle bleibt dann unverändert.
  *
  * Eintrag: { typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb,
- *            buchstaben, anschlussregel, auswahl, hilfskontakte, kurzschlussschutz, inneres, versorgung, eingaenge,
+ *            buchstaben, anschlussregel, hilfskontakte, kurzschlussschutz, inneres, versorgung, eingaenge,
  *            ausgaenge }
  *   pole           1 oder 3 bei Schutzorganen und Kontakten, sonst null
  *   rolle          quelle, schutz, kontakt, spule, verbraucher, inneres oder text
@@ -48,8 +48,6 @@
  *                  Aufgabe); null bei Symbolen, die nur zu einem Betriebsmittel gehören (Kontakte), bei Schiene und Text
  *   buchstaben     erlaubte Kennbuchstaben; null: der Buchstabe folgt dem Hauptsymbol; leer: keiner
  *   anschlussregel haupt, hilfs, hilfs_verzoegert, spule, fest oder null (wird nicht geprüft)
- *   auswahl        feste Liste für die Stufe „Auswahlliste“, richtig und falsch gemischt, je Eintrag ein Paar
- *                  „a-b“ für die Anschlüsse eines Pols; null ohne Anschlussregel und bei der Regel `fest`
  *   hilfskontakte  nur bei Schutzorganen: wem die Hilfskontakte mit demselben Kennzeichen folgen. 'hauptpole': den
  *                  Hauptpolen, „betätigt“ heißt eingeschaltet, also nicht ausgelöst (Sicherung, Leitungsschutz- und
  *                  Motorschutzschalter: ein Schließer 13-14 ist geschlossen, solange das Gerät eingeschaltet ist, und
@@ -164,17 +162,10 @@
     fest: {},
   };
 
-  const AUSWAHL = {
-    hilfs: ['11-12', '13-14', '21-22', '23-24', '31-32', '33-34', '15-16', '17-18', '95-96', '97-98', '1-2', '3-4', 'A1-A2'],
-    hilfs_verzoegert: ['15-16', '17-18', '25-26', '27-28', '35-36', '37-38', '11-12', '13-14', '21-22', '23-24', '95-96', '97-98', 'A1-A2'],
-    haupt: ['1-2', '3-4', '5-6', '11-12', '13-14', 'A1-A2'],
-    spule: ['A1-A2', '1-2', '13-14', '11-12'],
-  };
-
   /** Die Stufen der Beschriftung je Gruppe: erlaubte Werte und Vorgabe (der erste Wert der Liste ist nicht die Vorgabe). */
   const BESCHRIFTUNG_STUFEN = {
     kennzeichen: { erlaubt: ['automatisch', 'auswahlliste', 'freitext'], vorgabe: 'freitext' },
-    anschluesse: { erlaubt: ['automatisch', 'auswahlliste', 'freitext'], vorgabe: 'freitext' },
+    anschluesse: { erlaubt: ['automatisch', 'freitext'], vorgabe: 'freitext' },
     strompfade: { erlaubt: ['automatisch', 'von_hand'], vorgabe: 'automatisch' },
   };
 
@@ -263,7 +254,6 @@
       antrieb: null,
       buchstaben: [],
       anschlussregel: null,
-      auswahl: null,
       hilfskontakte: null,
       kurzschlussschutz: false,
       inneres: null,
@@ -272,7 +262,6 @@
       ausgaenge: null,
     };
     Object.assign(e, felder);
-    if (AUSWAHL[e.anschlussregel] && e.auswahl === null) e.auswahl = AUSWAHL[e.anschlussregel].slice();
     EINTRAEGE[typ] = Object.freeze(e);
     REIHENFOLGE.push(typ);
   }

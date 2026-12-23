@@ -54,6 +54,12 @@
 .sp-laeuft .sp-motor { fill: var(--sp-erregt); }
 .sp-pfeil { stroke: var(--sp-erregt-strich); }
 
+/* Der Läufer dreht sich in der Drehrichtung, die die Simulation rechnet; wer weniger Bewegung eingestellt hat, sieht nur den stehenden Pfeil. */
+.sp-laeufer { fill: none; stroke: var(--sp-erregt-strich); stroke-width: 2; stroke-dasharray: 9 10; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: sp-drehen 1.6s linear infinite; }
+.sp-laeufer-links { animation-direction: reverse; }
+@keyframes sp-drehen { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sp-laeufer { display: none; } }
+
 /* --- Zustand: ausgelöst, Kurzschluss, betätigt --- */
 .sp-ausgeloest .sp-sicherung,
 .sp-ausgeloest .sp-ausloeser { stroke: var(--sp-ausgeloest); }
@@ -104,7 +110,6 @@
 .sp-flaeche { position: relative; flex: 1; min-width: 0; height: 480px; overflow: auto; background: #fff; }
 .sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
-.sp-streifen { fill: #F4F6F8; stroke: #E0E4E8; stroke-width: 1; }
 .sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
 
 /* --- Editor: Plan --- */
@@ -118,8 +123,12 @@
 .sp-freitext { font-size: 10px; fill: #5F5F5F; }
 .sp-strompfad { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #37474F; pointer-events: none; user-select: none; }
 .sp-strompfad-hand { fill: #1B1B1B; }
-.sp-streifenhinweis { font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; fill: #8A8A8A; font-style: italic; pointer-events: none; user-select: none; }
-.sp-strompfad-feld { position: absolute; z-index: 5; width: 56px; height: 26px; padding: 0 4px; border: 1px solid var(--sp-ausgewaehlt); border-radius: 3px; font: 700 14px "Segoe UI", Arial, sans-serif; text-align: center; }
+.sp-strompfad-feld { position: absolute; z-index: 5; box-sizing: border-box; padding: 0; border: 1px solid #8A8F96; border-radius: 3px; background: #fff; font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; text-align: center; }
+/* Leer: noch auszufüllen. Ohne Strompfad: eine gespeicherte Nummer, die an keiner Stelle gilt. */
+.sp-strompfad-feld.sp-leer { border: 1px dashed #C77700; background: #FFF1D0; }
+.sp-strompfad-feld.sp-leer::placeholder { color: #6B4200; font-weight: 400; }
+.sp-strompfad-feld.sp-ohne-zweig { border-color: #C62828; background: #FFE9E9; }
+.sp-strompfad-feld:focus { border-color: var(--sp-ausgewaehlt); outline: 2px solid var(--sp-ausgewaehlt); outline-offset: 0; }
 
 /* --- Editor: Feld „Eigenschaften“ neben dem Bauteil --- */
 .sp-panel { position: absolute; z-index: 30; display: flex; flex-direction: column; width: 310px; max-height: calc(100% - 16px); overflow: hidden; border: 1px solid #6E6E6E; border-radius: 6px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
@@ -138,6 +147,13 @@
 .sp-feld-fehler { margin: -2px 0 0 104px; font-size: 12px; color: #B00020; }
 .sp-feld-fehler:empty { display: none; }
 .sp-panel-knoepfe { padding: 8px 10px 10px; border-top: 1px solid #E4E4E4; }
+.sp-anschlussgruppe { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sp-anschlussgruppe .sp-feld-name { flex: 0 0 auto; padding-top: 0; }
+.sp-anschlussbild { position: relative; flex: 0 0 auto; align-self: center; }
+.sp-anschlussbild-symbol { display: block; }
+.sp-anschlussbild-symbol .sp-l, .sp-anschlussbild-symbol .sp-k, .sp-anschlussbild-symbol .sp-wirk, .sp-anschlussbild-symbol .sp-voll { vector-effect: non-scaling-stroke; }
+.sp-anschlussfeld { position: absolute; box-sizing: border-box; padding: 0 3px; border: 1px solid #8A8F96; border-radius: 3px; background: #fff; font: 13px "Segoe UI", Arial, sans-serif; text-align: center; }
+.sp-anschlussfeld:focus { border-color: var(--sp-ausgewaehlt); outline: 2px solid var(--sp-ausgewaehlt); outline-offset: 0; }
 .sp-pinmarke { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
 .sp-ziel-kandidat { fill: none; stroke: #7FB2E5; stroke-width: 1.2; pointer-events: none; }
 .sp-ziel { fill: rgba(25, 118, 210, .15); stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }

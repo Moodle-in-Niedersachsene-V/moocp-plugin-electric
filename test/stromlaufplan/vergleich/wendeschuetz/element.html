@@ -213,6 +213,12 @@
 .sp-laeuft .sp-motor { fill: var(--sp-erregt); }
 .sp-pfeil { stroke: var(--sp-erregt-strich); }
 
+/* Der Läufer dreht sich in der Drehrichtung, die die Simulation rechnet; wer weniger Bewegung eingestellt hat, sieht nur den stehenden Pfeil. */
+.sp-laeufer { fill: none; stroke: var(--sp-erregt-strich); stroke-width: 2; stroke-dasharray: 9 10; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: sp-drehen 1.6s linear infinite; }
+.sp-laeufer-links { animation-direction: reverse; }
+@keyframes sp-drehen { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sp-laeufer { display: none; } }
+
 /* --- Zustand: ausgelöst, Kurzschluss, betätigt --- */
 .sp-ausgeloest .sp-sicherung,
 .sp-ausgeloest .sp-ausloeser { stroke: var(--sp-ausgeloest); }
@@ -263,7 +269,6 @@
 .sp-flaeche { position: relative; flex: 1; min-width: 0; height: 480px; overflow: auto; background: #fff; }
 .sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
-.sp-streifen { fill: #F4F6F8; stroke: #E0E4E8; stroke-width: 1; }
 .sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
 
 /* --- Editor: Plan --- */
@@ -277,8 +282,12 @@
 .sp-freitext { font-size: 10px; fill: #5F5F5F; }
 .sp-strompfad { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #37474F; pointer-events: none; user-select: none; }
 .sp-strompfad-hand { fill: #1B1B1B; }
-.sp-streifenhinweis { font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; fill: #8A8A8A; font-style: italic; pointer-events: none; user-select: none; }
-.sp-strompfad-feld { position: absolute; z-index: 5; width: 56px; height: 26px; padding: 0 4px; border: 1px solid var(--sp-ausgewaehlt); border-radius: 3px; font: 700 14px "Segoe UI", Arial, sans-serif; text-align: center; }
+.sp-strompfad-feld { position: absolute; z-index: 5; box-sizing: border-box; padding: 0; border: 1px solid #8A8F96; border-radius: 3px; background: #fff; font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; text-align: center; }
+/* Leer: noch auszufüllen. Ohne Strompfad: eine gespeicherte Nummer, die an keiner Stelle gilt. */
+.sp-strompfad-feld.sp-leer { border: 1px dashed #C77700; background: #FFF1D0; }
+.sp-strompfad-feld.sp-leer::placeholder { color: #6B4200; font-weight: 400; }
+.sp-strompfad-feld.sp-ohne-zweig { border-color: #C62828; background: #FFE9E9; }
+.sp-strompfad-feld:focus { border-color: var(--sp-ausgewaehlt); outline: 2px solid var(--sp-ausgewaehlt); outline-offset: 0; }
 
 /* --- Editor: Feld „Eigenschaften“ neben dem Bauteil --- */
 .sp-panel { position: absolute; z-index: 30; display: flex; flex-direction: column; width: 310px; max-height: calc(100% - 16px); overflow: hidden; border: 1px solid #6E6E6E; border-radius: 6px; background: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
@@ -297,6 +306,13 @@
 .sp-feld-fehler { margin: -2px 0 0 104px; font-size: 12px; color: #B00020; }
 .sp-feld-fehler:empty { display: none; }
 .sp-panel-knoepfe { padding: 8px 10px 10px; border-top: 1px solid #E4E4E4; }
+.sp-anschlussgruppe { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sp-anschlussgruppe .sp-feld-name { flex: 0 0 auto; padding-top: 0; }
+.sp-anschlussbild { position: relative; flex: 0 0 auto; align-self: center; }
+.sp-anschlussbild-symbol { display: block; }
+.sp-anschlussbild-symbol .sp-l, .sp-anschlussbild-symbol .sp-k, .sp-anschlussbild-symbol .sp-wirk, .sp-anschlussbild-symbol .sp-voll { vector-effect: non-scaling-stroke; }
+.sp-anschlussfeld { position: absolute; box-sizing: border-box; padding: 0 3px; border: 1px solid #8A8F96; border-radius: 3px; background: #fff; font: 13px "Segoe UI", Arial, sans-serif; text-align: center; }
+.sp-anschlussfeld:focus { border-color: var(--sp-ausgewaehlt); outline: 2px solid var(--sp-ausgewaehlt); outline-offset: 0; }
 .sp-pinmarke { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
 .sp-ziel-kandidat { fill: none; stroke: #7FB2E5; stroke-width: 1.2; pointer-events: none; }
 .sp-ziel { fill: rgba(25, 118, 210, .15); stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
@@ -468,7 +484,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
 <body>
 <div id="plan-editor"></div>
 <script type="application/json" id="elektro-stromlaufplanaufgabe">
-{"titel":"Wendeschützschaltung","aufgabentext":"Der Drehstrommotor M1 soll wahlweise rechts und links laufen. Mit S1 läuft er rechts (Schütz Q1), mit S2 links (Schütz Q2); jedes Schütz hält sich selbst. S0 schaltet aus. Beide Schütze dürfen nie gleichzeitig angezogen sein: Sie sind gegeneinander verriegelt, zusätzlich verriegeln sich die Taster S1 und S2 gegenseitig. Das Motorschutzrelais F2 schaltet bei Überlast die Steuerung ab. Zeichnen Sie den Stromlaufplan von Hauptstromkreis und Steuerstromkreis und beschriften Sie alle Bauteile und Anschlüsse nach Norm.","betriebsmittel":[{"kennzeichen":"S0","art":"taster","text":"Aus"},{"kennzeichen":"S1","art":"taster","text":"Rechts"},{"kennzeichen":"S2","art":"taster","text":"Links"},{"kennzeichen":"F2","art":"motorschutzrelais","text":"Motorschutzrelais"},{"kennzeichen":"Q1","art":"schuetz","text":"Rechtslauf"},{"kennzeichen":"Q2","art":"schuetz","text":"Linkslauf"},{"kennzeichen":"M1","art":"motor3","text":"Motor","anlaufschutz":false}],"anforderungen":[{"id":"laeuft","art":"erreichbar","ausdruck":"rechts(M1)","punkte":0,"kategorie":"funktion","text":"Der Motor M1 kann im Rechtslauf laufen."},{"id":"richtung","art":"immer","ausdruck":"(nicht Q1 oder rechts(M1)) und (nicht Q2 oder links(M1))","punkte":2,"kategorie":"funktion","setzt_voraus":["laeuft","einschalten_links"],"text":"Q1 schaltet den Rechtslauf, Q2 den Linkslauf."},{"id":"einschalten","art":"immer","ausdruck":"S1 und nicht S0 und nicht S2 und nicht Q2 und nicht F2 -> Q1","punkte":2,"kategorie":"funktion","setzt_voraus":["laeuft","ausschalten"],"text":"Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht."},{"id":"einschalten_links","art":"immer","ausdruck":"S2 und nicht S0 und nicht S1 und nicht Q1 und nicht F2 -> Q2","punkte":2,"kategorie":"funktion","setzt_voraus":["laeuft","ausschalten"],"text":"Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht."},{"id":"selbsthaltung","art":"immer","ausdruck":"vorher(Q1) und nicht S0 und nicht S2 und nicht F2 -> Q1","punkte":2,"kategorie":"funktion","setzt_voraus":["einschalten"],"text":"Q1 bleibt nach dem Loslassen von S1 eingeschaltet."},{"id":"ausschalten","art":"immer","ausdruck":"(S0 oder F2) -> nicht Q1 und nicht Q2","punkte":2,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Mit S0 und beim Auslösen von F2 fallen beide Schütze ab."},{"id":"verriegelt","art":"immer","ausdruck":"nicht (Q1 und Q2) und nicht kurzschluss","punkte":3,"kategorie":"sicherheit","setzt_voraus":["laeuft","einschalten_links"],"text":"Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist."},{"id":"kein_kurzschluss","art":"immer","ausdruck":"nicht kurzschluss","punkte":2,"kategorie":"sicherheit","setzt_voraus":["laeuft","einschalten_links"],"text":"Beim Umschalten entsteht kein Kurzschluss."},{"id":"aus_oeffner","art":"immer","ausdruck":"oeffner(S0)","punkte":1,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Der Aus-Taster S0 ist ein Öffner."},{"id":"nur_auf_befehl","art":"immer","ausdruck":"(nicht Q1 oder S1 oder vorher(Q1)) und (nicht Q2 oder S2 oder vorher(Q2))","punkte":3,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen."},{"id":"motor_nur_mit_schuetz","art":"immer","ausdruck":"spannung(M1) -> Q1 oder Q2","punkte":2,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung."},{"id":"form_absicherung","art":"form","regel":"absicherung","punkte":2,"setzt_voraus":["einschalten"],"text":"Hauptstromkreis und Steuerstromkreis sind abgesichert."},{"id":"form_kennzeichen","art":"form","regel":"kennzeichen","punkte":3,"setzt_voraus":["einschalten"],"text":"Die Betriebsmittelkennzeichen entsprechen der Norm."},{"id":"form_anschluesse","art":"form","regel":"anschluesse","punkte":3,"setzt_voraus":["einschalten"],"text":"Die Anschlüsse sind nach der Norm bezeichnet."}],"beschriftung":{"kennzeichen":"freitext","anschluesse":"auswahlliste","strompfade":"automatisch"},"vorgabe_gesperrt":false,"anzeige":{"feedback":true,"musterloesung":false,"export":false,"zwischenablage":true},"ausgangsstellung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":80,"y":60,"leiter":"L2","laenge":80},{"id":"B3","typ":"schiene","x":100,"y":80,"leiter":"L3","laenge":80},{"id":"B4","typ":"schiene","x":200,"y":700,"leiter":"N","laenge":400}],"leitungen":[]},"musterloesung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":80,"y":60,"leiter":"L2","laenge":80},{"id":"B3","typ":"schiene","x":100,"y":80,"leiter":"L3","laenge":80},{"id":"B4","typ":"schiene","x":200,"y":700,"leiter":"N","laenge":400},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]},"gegenproben":[{"name":"ohne Selbsthaltung von Q1","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":80,"y":60,"leiter":"L2","laenge":80},{"id":"B3","typ":"schiene","x":100,"y":80,"leiter":"L3","laenge":80},{"id":"B4","typ":"schiene","x":200,"y":700,"leiter":"N","laenge":400},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]}},{"name":"ohne Schützverriegelung","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":80,"y":60,"leiter":"L2","laenge":80},{"id":"B3","typ":"schiene","x":100,"y":80,"leiter":"L3","laenge":80},{"id":"B4","typ":"schiene","x":200,"y":700,"leiter":"N","laenge":400},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]},{"id":"V37","punkte":[[340,540],[340,580]]},{"id":"V38","punkte":[[500,540],[500,580]]}]}},{"name":"Q1 über eigenen Öffner","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":80,"y":60,"leiter":"L2","laenge":80},{"id":"B3","typ":"schiene","x":100,"y":80,"leiter":"L3","laenge":80},{"id":"B4","typ":"schiene","x":200,"y":700,"leiter":"N","laenge":400},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q1","anschluesse":{"o":"31","u":"32"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]}},{"name":"Steuerstromkreis ohne Sicherung","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":80,"y":60,"leiter":"L2","laenge":80},{"id":"B3","typ":"schiene","x":100,"y":80,"leiter":"L3","laenge":80},{"id":"B4","typ":"schiene","x":200,"y":700,"leiter":"N","laenge":400},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]},{"id":"V37","punkte":[[260,120],[260,160]]}]}},{"name":"falsche Beschriftung","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":80,"y":60,"leiter":"L2","laenge":80},{"id":"B3","typ":"schiene","x":100,"y":80,"leiter":"L3","laenge":80},{"id":"B4","typ":"schiene","x":200,"y":700,"leiter":"N","laenge":400},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"S3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"13","u":"14"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q3","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"11","u":"12"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]}}]}
+{"titel":"Wendeschützschaltung","aufgabentext":"Der Drehstrommotor M1 soll wahlweise rechts und links laufen. Mit S1 läuft er rechts (Schütz Q1), mit S2 links (Schütz Q2); jedes Schütz hält sich selbst. S0 schaltet aus. Beide Schütze dürfen nie gleichzeitig angezogen sein: Sie sind gegeneinander verriegelt, zusätzlich verriegeln sich die Taster S1 und S2 gegenseitig. Das Motorschutzrelais F2 schaltet bei Überlast die Steuerung ab. Zeichnen Sie den Stromlaufplan von Hauptstromkreis und Steuerstromkreis und beschriften Sie alle Bauteile und Anschlüsse nach Norm.","betriebsmittel":[{"kennzeichen":"S0","art":"taster","text":"Aus"},{"kennzeichen":"S1","art":"taster","text":"Rechts"},{"kennzeichen":"S2","art":"taster","text":"Links"},{"kennzeichen":"F2","art":"motorschutzrelais","text":"Motorschutzrelais"},{"kennzeichen":"Q1","art":"schuetz","text":"Rechtslauf"},{"kennzeichen":"Q2","art":"schuetz","text":"Linkslauf"},{"kennzeichen":"M1","art":"motor3","text":"Motor","anlaufschutz":false}],"anforderungen":[{"id":"laeuft","art":"erreichbar","ausdruck":"rechts(M1)","punkte":0,"kategorie":"funktion","text":"Der Motor M1 kann im Rechtslauf laufen."},{"id":"richtung","art":"immer","ausdruck":"(nicht Q1 oder rechts(M1)) und (nicht Q2 oder links(M1))","punkte":2,"kategorie":"funktion","setzt_voraus":["laeuft","einschalten_links"],"text":"Q1 schaltet den Rechtslauf, Q2 den Linkslauf."},{"id":"einschalten","art":"immer","ausdruck":"S1 und nicht S0 und nicht S2 und nicht Q2 und nicht F2 -> Q1","punkte":2,"kategorie":"funktion","setzt_voraus":["laeuft","ausschalten"],"text":"Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht."},{"id":"einschalten_links","art":"immer","ausdruck":"S2 und nicht S0 und nicht S1 und nicht Q1 und nicht F2 -> Q2","punkte":2,"kategorie":"funktion","setzt_voraus":["laeuft","ausschalten"],"text":"Mit S2 wird Q2 eingeschaltet, wenn nichts anderes dagegen steht."},{"id":"selbsthaltung","art":"immer","ausdruck":"vorher(Q1) und nicht S0 und nicht S2 und nicht F2 -> Q1","punkte":2,"kategorie":"funktion","setzt_voraus":["einschalten"],"text":"Q1 bleibt nach dem Loslassen von S1 eingeschaltet."},{"id":"ausschalten","art":"immer","ausdruck":"(S0 oder F2) -> nicht Q1 und nicht Q2","punkte":2,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Mit S0 und beim Auslösen von F2 fallen beide Schütze ab."},{"id":"verriegelt","art":"immer","ausdruck":"nicht (Q1 und Q2) und nicht kurzschluss","punkte":3,"kategorie":"sicherheit","setzt_voraus":["laeuft","einschalten_links"],"text":"Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist."},{"id":"kein_kurzschluss","art":"immer","ausdruck":"nicht kurzschluss","punkte":2,"kategorie":"sicherheit","setzt_voraus":["laeuft","einschalten_links"],"text":"Beim Umschalten entsteht kein Kurzschluss."},{"id":"aus_oeffner","art":"immer","ausdruck":"oeffner(S0)","punkte":1,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Der Aus-Taster S0 ist ein Öffner."},{"id":"nur_auf_befehl","art":"immer","ausdruck":"(nicht Q1 oder S1 oder vorher(Q1)) und (nicht Q2 oder S2 oder vorher(Q2))","punkte":3,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Jedes Schütz zieht nur auf Befehl seines Tasters an und bleibt nur durch seine Selbsthaltung angezogen."},{"id":"motor_nur_mit_schuetz","art":"immer","ausdruck":"spannung(M1) -> Q1 oder Q2","punkte":2,"kategorie":"sicherheit","setzt_voraus":["laeuft"],"text":"Der Motor hat nur bei angezogenem Q1 oder Q2 Spannung."},{"id":"form_absicherung","art":"form","regel":"absicherung","punkte":2,"setzt_voraus":["einschalten"],"text":"Hauptstromkreis und Steuerstromkreis sind abgesichert."},{"id":"form_kennzeichen","art":"form","regel":"kennzeichen","punkte":3,"setzt_voraus":["einschalten"],"text":"Die Betriebsmittelkennzeichen entsprechen der Norm."},{"id":"form_anschluesse","art":"form","regel":"anschluesse","punkte":3,"setzt_voraus":["einschalten"],"text":"Die Anschlüsse sind nach der Norm bezeichnet."}],"beschriftung":{"kennzeichen":"freitext","anschluesse":"auswahlliste","strompfade":"automatisch"},"vorgabe_gesperrt":false,"anzeige":{"feedback":true,"musterloesung":false,"export":false,"zwischenablage":true},"ausgangsstellung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":40,"y":60,"leiter":"L2","laenge":120},{"id":"B3","typ":"schiene","x":40,"y":80,"leiter":"L3","laenge":140},{"id":"B4","typ":"schiene","x":40,"y":700,"leiter":"N","laenge":560}],"leitungen":[]},"musterloesung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":40,"y":60,"leiter":"L2","laenge":120},{"id":"B3","typ":"schiene","x":40,"y":80,"leiter":"L3","laenge":140},{"id":"B4","typ":"schiene","x":40,"y":700,"leiter":"N","laenge":560},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]},"gegenproben":[{"name":"ohne Selbsthaltung von Q1","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":40,"y":60,"leiter":"L2","laenge":120},{"id":"B3","typ":"schiene","x":40,"y":80,"leiter":"L3","laenge":140},{"id":"B4","typ":"schiene","x":40,"y":700,"leiter":"N","laenge":560},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]}},{"name":"ohne Schützverriegelung","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":40,"y":60,"leiter":"L2","laenge":120},{"id":"B3","typ":"schiene","x":40,"y":80,"leiter":"L3","laenge":140},{"id":"B4","typ":"schiene","x":40,"y":700,"leiter":"N","laenge":560},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]},{"id":"V37","punkte":[[340,540],[340,580]]},{"id":"V38","punkte":[[500,540],[500,580]]}]}},{"name":"Q1 über eigenen Öffner","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":40,"y":60,"leiter":"L2","laenge":120},{"id":"B3","typ":"schiene","x":40,"y":80,"leiter":"L3","laenge":140},{"id":"B4","typ":"schiene","x":40,"y":700,"leiter":"N","laenge":560},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q1","anschluesse":{"o":"31","u":"32"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]}},{"name":"Steuerstromkreis ohne Sicherung","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":40,"y":60,"leiter":"L2","laenge":120},{"id":"B3","typ":"schiene","x":40,"y":80,"leiter":"L3","laenge":140},{"id":"B4","typ":"schiene","x":40,"y":700,"leiter":"N","laenge":560},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"F3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"11","u":"12"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q2","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"21","u":"22"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]},{"id":"V37","punkte":[[260,120],[260,160]]}]}},{"name":"falsche Beschriftung","schaltung":{"bauteile":[{"id":"B1","typ":"schiene","x":40,"y":40,"leiter":"L1","laenge":300},{"id":"B2","typ":"schiene","x":40,"y":60,"leiter":"L2","laenge":120},{"id":"B3","typ":"schiene","x":40,"y":80,"leiter":"L3","laenge":140},{"id":"B4","typ":"schiene","x":40,"y":700,"leiter":"N","laenge":560},{"id":"B5","typ":"sicherung3","x":60,"y":120,"bmk":"S3","text":"Hauptsicherung","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B6","typ":"hauptkontakt3","x":60,"y":200,"bmk":"Q1","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B7","typ":"hauptkontakt3","x":160,"y":200,"bmk":"Q2","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B8","typ":"motorschutzrelais","x":60,"y":320,"bmk":"F2","text":"Motorschutzrelais","anschluesse":{"o1":"1","u1":"2","o2":"3","u2":"4","o3":"5","u3":"6"}},{"id":"B9","typ":"motor3","x":60,"y":400,"bmk":"M1","text":"Motor"},{"id":"B10","typ":"ls1","x":260,"y":120,"bmk":"F1","text":"Steuersicherung","anschluesse":{"o1":"1","u1":"2"}},{"id":"B11","typ":"oeffner","x":260,"y":200,"bmk":"F2","anschluesse":{"o":"95","u":"96"}},{"id":"B12","typ":"taster_oe","x":260,"y":280,"bmk":"S0","text":"Aus","anschluesse":{"o":"13","u":"14"}},{"id":"B13","typ":"taster_s","x":340,"y":380,"bmk":"S1","text":"Rechts","anschluesse":{"o":"13","u":"14"}},{"id":"B14","typ":"schliesser","x":400,"y":380,"bmk":"Q1","anschluesse":{"o":"13","u":"14"}},{"id":"B15","typ":"taster_oe","x":340,"y":460,"bmk":"S2","anschluesse":{"o":"21","u":"22"}},{"id":"B16","typ":"oeffner","x":340,"y":540,"bmk":"Q3","anschluesse":{"o":"21","u":"22"}},{"id":"B17","typ":"spule","x":340,"y":620,"bmk":"Q1","text":"Rechtslauf","anschluesse":{"o":"A1","u":"A2"}},{"id":"B18","typ":"taster_s","x":500,"y":380,"bmk":"S2","text":"Links","anschluesse":{"o":"13","u":"14"}},{"id":"B19","typ":"schliesser","x":560,"y":380,"bmk":"Q2","anschluesse":{"o":"13","u":"14"}},{"id":"B20","typ":"taster_oe","x":500,"y":460,"bmk":"S1","anschluesse":{"o":"21","u":"22"}},{"id":"B21","typ":"oeffner","x":500,"y":540,"bmk":"Q1","anschluesse":{"o":"11","u":"12"}},{"id":"B22","typ":"spule","x":500,"y":620,"bmk":"Q2","text":"Linkslauf","anschluesse":{"o":"A1","u":"A2"}}],"leitungen":[{"id":"V1","punkte":[[60,40],[60,120]]},{"id":"V2","punkte":[[80,60],[80,120]]},{"id":"V3","punkte":[[100,80],[100,120]]},{"id":"V4","punkte":[[60,160],[60,200]]},{"id":"V5","punkte":[[80,160],[80,200]]},{"id":"V6","punkte":[[100,160],[100,200]]},{"id":"V7","punkte":[[60,170],[200,170],[200,200]]},{"id":"V8","punkte":[[80,180],[180,180],[180,200]]},{"id":"V9","punkte":[[100,190],[160,190],[160,200]]},{"id":"V10","punkte":[[60,240],[60,320]]},{"id":"V11","punkte":[[80,240],[80,320]]},{"id":"V12","punkte":[[100,240],[100,320]]},{"id":"V13","punkte":[[160,240],[160,300],[60,300]]},{"id":"V14","punkte":[[180,240],[180,280],[80,280]]},{"id":"V15","punkte":[[200,240],[200,260],[100,260]]},{"id":"V16","punkte":[[60,360],[60,400]]},{"id":"V17","punkte":[[80,360],[80,400]]},{"id":"V18","punkte":[[100,360],[100,400]]},{"id":"V19","punkte":[[260,40],[260,120]]},{"id":"V20","punkte":[[260,160],[260,200]]},{"id":"V21","punkte":[[260,240],[260,280]]},{"id":"V22","punkte":[[260,320],[260,340],[500,340]]},{"id":"V23","punkte":[[340,340],[340,380]]},{"id":"V24","punkte":[[340,360],[400,360],[400,380]]},{"id":"V25","punkte":[[340,420],[340,460]]},{"id":"V26","punkte":[[400,420],[400,440],[340,440]]},{"id":"V27","punkte":[[340,500],[340,540]]},{"id":"V28","punkte":[[340,580],[340,620]]},{"id":"V29","punkte":[[340,660],[340,700]]},{"id":"V30","punkte":[[500,340],[500,380]]},{"id":"V31","punkte":[[500,360],[560,360],[560,380]]},{"id":"V32","punkte":[[500,420],[500,460]]},{"id":"V33","punkte":[[560,420],[560,440],[500,440]]},{"id":"V34","punkte":[[500,500],[500,540]]},{"id":"V35","punkte":[[500,580],[500,620]]},{"id":"V36","punkte":[[500,660],[500,700]]}]}}]}
 </script>
 <script>
 (function () {
@@ -958,15 +974,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     },
     fest: {},
   };
-  const AUSWAHL = {
-    hilfs: ['11-12', '13-14', '21-22', '23-24', '31-32', '33-34', '15-16', '17-18', '95-96', '97-98', '1-2', '3-4', 'A1-A2'],
-    hilfs_verzoegert: ['15-16', '17-18', '25-26', '27-28', '35-36', '37-38', '11-12', '13-14', '21-22', '23-24', '95-96', '97-98', 'A1-A2'],
-    haupt: ['1-2', '3-4', '5-6', '11-12', '13-14', 'A1-A2'],
-    spule: ['A1-A2', '1-2', '13-14', '11-12'],
-  };
   const BESCHRIFTUNG_STUFEN = {
     kennzeichen: { erlaubt: ['automatisch', 'auswahlliste', 'freitext'], vorgabe: 'freitext' },
-    anschluesse: { erlaubt: ['automatisch', 'auswahlliste', 'freitext'], vorgabe: 'freitext' },
+    anschluesse: { erlaubt: ['automatisch', 'freitext'], vorgabe: 'freitext' },
     strompfade: { erlaubt: ['automatisch', 'von_hand'], vorgabe: 'automatisch' },
   };
   function beschriftungsstufen(beschriftung) {
@@ -1039,7 +1049,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
       antrieb: null,
       buchstaben: [],
       anschlussregel: null,
-      auswahl: null,
       hilfskontakte: null,
       kurzschlussschutz: false,
       inneres: null,
@@ -1048,7 +1057,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
       ausgaenge: null,
     };
     Object.assign(e, felder);
-    if (AUSWAHL[e.anschlussregel] && e.auswahl === null) e.auswahl = AUSWAHL[e.anschlussregel].slice();
     EINTRAEGE[typ] = Object.freeze(e);
     REIHENFOLGE.push(typ);
   }
@@ -6359,11 +6367,15 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const ZEILE_TEXT = 11;
   const RAND_LINKS = 6;
   const hat = Bib.hat;
+  const erlaubteStufen = (gruppe) => Bib.BESCHRIFTUNG_STUFEN[gruppe].erlaubt;
   function stufen(beschriftung, erstellen) {
     const aus = Bib.beschriftungsstufen(beschriftung);
+    Object.keys(aus).forEach((gruppe) => {
+      if (erlaubteStufen(gruppe).indexOf(aus[gruppe]) < 0) aus[gruppe] = Bib.BESCHRIFTUNG_STUFEN[gruppe].vorgabe;
+    });
     if (erstellen) {
       aus.kennzeichen = 'auswahlliste';
-      aus.anschluesse = 'auswahlliste';
+      aus.anschluesse = 'freitext';
     }
     return aus;
   }
@@ -6411,6 +6423,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function vorschlagGehoertZu(bauteile) {
     const liste = gehoertZuKandidaten(bauteile);
     return liste.length > 0 ? liste[liste.length - 1] : null;
+  }
+  function kennzeichenImPlan(bauteile, ausser) {
+    const aus = [];
+    bauteile.forEach((b) => {
+      const schluessel = kennzeichenSchluessel(b.bmk);
+      if (b.id !== ausser && schluessel !== '' && aus.indexOf(schluessel) < 0) aus.push(schluessel);
+    });
+    return aus;
   }
   function artGleich(bauteile, typ) {
     const art = Bib.eintrag(typ);
@@ -6495,19 +6515,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     return felder;
   }
-  function paarText(bezeichnungen, pol) {
-    const o = bezeichnungen && typeof bezeichnungen[pol.o] === 'string' ? bezeichnungen[pol.o] : '';
-    const u = bezeichnungen && typeof bezeichnungen[pol.u] === 'string' ? bezeichnungen[pol.u] : '';
-    return o !== '' && u !== '' ? o + '-' + u : '';
-  }
-  function paarAuswahl(typ, bezeichnungen, pol) {
-    const e = Bib.eintrag(typ);
-    if (!e || !Array.isArray(e.auswahl)) return null;
-    const liste = e.auswahl.slice();
-    const eingetragen = paarText(bezeichnungen, pol);
-    if (eingetragen !== '' && liste.indexOf(eingetragen) < 0) liste.unshift(eingetragen);
-    return liste;
-  }
   function versatzVon(b, name) {
     const lage = b.lage || {};
     return hat(lage, name) && Array.isArray(lage[name]) && lage[name].length === 2 ? lage[name] : [0, 0];
@@ -6526,12 +6533,101 @@ body { margin: 0; padding: .5rem; background: transparent; }
       x1: x1, y1: py - 0.8 * schrift, x2: x1 + weit, y2: py + 0.25 * schrift + abstand * (zeilen.length - 1),
     };
   }
+  function anschlussPlaetze(b, k) {
+    const mitte = (k.y1 + k.y2) / 2;
+    const mitteX = (k.x1 + k.x2) / 2;
+    const waagerecht = b.dreh === 90 || b.dreh === 270;
+    return Bib.anschlussLagen(b).map((a) => {
+      if (!waagerecht) return { key: a.key, x: a.x + 4, y: a.y < mitte ? a.y + 11 : a.y - 4, anker: 'start' };
+      const rechts = a.x > mitteX;
+      return { key: a.key, x: rechts ? a.x - 4 : a.x + 4, y: a.y - 4, anker: rechts ? 'end' : 'start' };
+    });
+  }
+  const BILD_ZOOM = 2.8;
+  const BILD_FELD = { breite: 44, hoehe: 24 };
+  const BILD_RAND = 4;
+  function anschlussBild(b, k) {
+    const felder = anschlussPlaetze(b, k).map((p) => {
+      const x = (p.x - b.x) * BILD_ZOOM;
+      const mitte = (p.y - b.y - 0.35 * SCHRIFT_ANSCHLUSS) * BILD_ZOOM;
+      return { key: p.key, x: p.anker === 'end' ? x - BILD_FELD.breite : x, y: mitte - BILD_FELD.hoehe / 2, breite: BILD_FELD.breite, hoehe: BILD_FELD.hoehe };
+    });
+    const x1 = Math.min((k.x1 - b.x) * BILD_ZOOM, ...felder.map((f) => f.x)) - BILD_RAND;
+    const y1 = Math.min((k.y1 - b.y) * BILD_ZOOM, ...felder.map((f) => f.y)) - BILD_RAND;
+    const x2 = Math.max((k.x2 - b.x) * BILD_ZOOM, ...felder.map((f) => f.x + f.breite)) + BILD_RAND;
+    const y2 = Math.max((k.y2 - b.y) * BILD_ZOOM, ...felder.map((f) => f.y + f.hoehe)) + BILD_RAND;
+    felder.forEach((f) => {
+      f.x -= x1;
+      f.y -= y1;
+    });
+    return { zoom: BILD_ZOOM, breite: x2 - x1, hoehe: y2 - y1, versatz: [-x1, -y1], felder: felder };
+  }
+  const NUMMER_PLATZ = 20;
+  function strompfadPlatz(bauteile, leitungen, zweig) {
+    let start = null;
+    bauteile.forEach((b) => {
+      if (zweig.bauteile.indexOf(b.id) < 0) return;
+      Bib.anschlussLagen(b).forEach((a) => {
+        if (!start || a.y < start.y || (a.y === start.y && a.x < start.x)) start = a;
+      });
+    });
+    const senkrecht = [];
+    leitungen.forEach((l) => {
+      const z = Array.isArray(l.punkte) ? l.punkte : [];
+      for (let i = 1; i < z.length; i++) {
+        if (z[i - 1][0] === start.x && z[i][0] === start.x) senkrecht.push([Math.min(z[i - 1][1], z[i][1]), Math.max(z[i - 1][1], z[i][1])]);
+      }
+    });
+    let oben = start.y;
+    let weiter = true;
+    while (weiter) {
+      weiter = false;
+      senkrecht.forEach((st) => {
+        if (st[0] < oben && st[1] >= oben) {
+          oben = st[0];
+          weiter = true;
+        }
+      });
+    }
+    return { x: start.x - 5, y: start.y - oben >= NUMMER_PLATZ ? oben + 15 : oben - 4 };
+  }
+  const OHNE_ZWEIG_Y = -4;
+  function zweigBei(zweige, x, spielraum) {
+    let beste = -1;
+    let abstand = spielraum + 1;
+    zweige.forEach((z, i) => {
+      const d = Math.max(z.x1 - x, x - z.x2, 0);
+      if (d < abstand) {
+        beste = i;
+        abstand = d;
+      }
+    });
+    return beste;
+  }
+  function strompfadNummern(plan, stufe, spielraum) {
+    const orte = plan.zweige.map((z) => strompfadPlatz(plan.bauteile, plan.leitungen, z));
+    if (stufe !== 'von_hand') {
+      return plan.zweige.map((z, i) => ({ x: orte[i].x, y: orte[i].y, text: z.nr, index: -1, zweig: z.nr, neuX: null }));
+    }
+    const eigene = plan.zweige.map(() => -1);
+    const uebrige = [];
+    plan.strompfade.forEach((n, index) => {
+      const i = zweigBei(plan.zweige, n.x, spielraum);
+      if (i >= 0 && eigene[i] < 0) eigene[i] = index;
+      else uebrige.push({ x: n.x + 14, y: OHNE_ZWEIG_Y, text: String(n.nr), index: index, zweig: null, neuX: null });
+    });
+    const nummerVon = (index) => (index < 0 ? '' : String(plan.strompfade[index].nr));
+    const aus = plan.zweige.map((z, i) => ({
+      x: orte[i].x, y: orte[i].y, text: nummerVon(eigene[i]), index: eigene[i], zweig: z.nr,
+      neuX: Math.round((z.x1 + z.x2) / 2 / Bib.RASTER) * Bib.RASTER,
+    }));
+    return aus.concat(uebrige).sort((a, b) => a.x - b.x);
+  }
   function marken(b, k, breite) {
     const e = Bib.eintrag(b.typ);
     const aus = [];
     if (!e || e.rolle === 'quelle' || e.rolle === 'text') return aus;
     const mitte = (k.y1 + k.y2) / 2;
-    const mitteX = (k.x1 + k.x2) / 2;
     const links = k.x1 - RAND_LINKS;
     if (typeof b.bmk === 'string' && b.bmk !== '') {
       aus.push(marke(b, 'bmk', [b.bmk], 'sp-bmk', SCHRIFT_BMK, links, mitte + 4, 'end', 0, breite, true));
@@ -6541,21 +6637,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       aus.push(marke(b, 'text', zeilen, 'sp-freitext', SCHRIFT_TEXT, k.x1 - 4, k.y1 - 5 - ZEILE_TEXT * (zeilen.length - 1), 'end', ZEILE_TEXT, breite, false));
     }
     if (e.anschlussregel !== 'fest') {
-      const waagerecht = b.dreh === 90 || b.dreh === 270;
-      Bib.anschlussLagen(b).forEach((a) => {
-        const text = b.anschluesse ? b.anschluesse[a.key] : '';
+      anschlussPlaetze(b, k).forEach((p) => {
+        const text = b.anschluesse ? b.anschluesse[p.key] : '';
         if (typeof text !== 'string' || text === '') return;
-        let x = a.x + 4;
-        let y = a.y < mitte ? a.y + 11 : a.y - 4;
-        let anker = 'start';
-        if (waagerecht) {
-          y = a.y - 4;
-          if (a.x > mitteX) {
-            x = a.x - 4;
-            anker = 'end';
-          }
-        }
-        aus.push(marke(b, a.key, [text], 'sp-anschlusstext', SCHRIFT_ANSCHLUSS, x, y, anker, 0, breite, false));
+        aus.push(marke(b, p.key, [text], 'sp-anschlusstext', SCHRIFT_ANSCHLUSS, p.x, p.y, p.anker, 0, breite, false));
       });
     }
     return aus;
@@ -6574,9 +6659,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return { wert: z, fehler: '' };
   }
   global.PlanBeschriftung = {
-    KENNZEICHEN_BUCHSTABEN, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
-    nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, artGleich, polPaare, anschlussVorschlag, startwerte, paarText,
-    paarAuswahl, kennzeichenFormFehler, zeitLesen, marken,
+    KENNZEICHEN_BUCHSTABEN, erlaubteStufen, stufen, kennzeichenSchluessel, zerlegeKennzeichen, hauptsymbolVon, vorschlagKennzeichen,
+    nummerFrei, gehoertZuKandidaten, vorschlagGehoertZu, kennzeichenImPlan, artGleich, polPaare, anschlussVorschlag, startwerte,
+    kennzeichenFormFehler, zeitLesen, marken, anschlussPlaetze, anschlussBild, strompfadPlatz, strompfadNummern,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -6877,7 +6962,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
           kinder.push(schrift(bauteil, x, i < 3 ? 8 : unten - 2, name, 8, 'start', 'sp-text sp-klein'));
         });
         const m = zustand.motor;
-        if (m && m.laeuft && m.richtung) kinder.push(drehpfeil(m.richtung, mx, cy + (sechs ? 22 : 20)));
+        if (m && m.laeuft && m.richtung) {
+          kinder.push(kreis(mx, cy, radius - 3, 'sp-laeufer sp-laeufer-' + m.richtung));
+          kinder.push(drehpfeil(m.richtung, mx, cy + (sechs ? 22 : 20)));
+        }
         if (m && m.laeuft && m.schaltung) {
           kinder.push(schrift(bauteil, mx + 17, cy + 11, m.schaltung === 'stern' ? 'Y' : 'Δ', 10, 'middle', 'sp-text sp-fett'));
         }
@@ -7800,17 +7888,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
         return { ok: true };
       });
     }
-    verschiebeStrompfad(index, x, von) {
-      if (this.nurLesen) return { ok: false };
-      if (typeof x !== 'number' || !isFinite(x)) return { ok: false };
-      return this._bearbeite(von, () => {
-        if (!Number.isInteger(index) || index < 0 || index >= this.strompfade.length) return { ok: false };
-        const neu = aufRaster(x);
-        if (this.strompfade[index].x === neu) return { ok: false };
-        this.strompfade[index].x = neu;
-        return { ok: true };
-      });
-    }
     _ende(ende) {
       if (!istObjekt(ende)) return { fehler: 'Das Ende der Leitung ist nicht lesbar.' };
       const frei = Array.isArray(ende.punkt) && ende.punkt.length === 2 && isFinite(ende.punkt[0]) && isFinite(ende.punkt[1]);
@@ -8252,16 +8329,30 @@ body { margin: 0; padding: .5rem; background: transparent; }
     if (!bester) return { x: x, fuehrung: null };
     return { x: bester.achse - versatz, fuehrung: { x: bester.achse, y1: bester.y1, y2: bester.y2 } };
   }
+  const SCHIENE_FANG = 2 * RASTER;
+  const schienen = (bauteile, ausser) => bauteile.filter((c) => c.typ === 'schiene' && ausser.indexOf(c.id) < 0);
+  const anfangFuehrung = (x, y, c) => ({ x: x, y1: Math.min(y, c.y), y2: Math.max(y, c.y) });
+  function anfangFangen(bauteile, x, y, ausser) {
+    let bester = null;
+    schienen(bauteile, ausser).forEach((c) => {
+      if (Math.abs(c.x - x) <= SCHIENE_FANG && (!bester || Math.abs(c.x - x) < Math.abs(bester.x - x))) bester = c;
+    });
+    return bester ? { x: bester.x, fuehrung: anfangFuehrung(bester.x, y, bester) } : { x: x, fuehrung: null };
+  }
   function platzLage(bauteile, eintrag, p) {
     const k = Symbole.begrenzung(probeBauteil(eintrag.typ, 0, 0, 0, eintrag.felder.leiter));
     const versatz = achsenVersatz(eintrag.typ, 0);
     const rund = (v) => Math.round(v / RASTER) * RASTER;
     const x0 = Math.max(rund(versatz !== null ? p.x - versatz : p.x - (k.x1 + k.x2) / 2), -k.x1);
     const y = Math.max(rund(p.y - (k.y1 + k.y2) / 2), -k.y1);
+    if (eintrag.typ === 'schiene') {
+      const andere = schienen(bauteile, []).sort((a, b) => a.x - b.x)[0];
+      if (andere) return { x: andere.x, y: y, fuehrung: anfangFuehrung(andere.x, y, andere) };
+    }
     const f = achseFangen(bauteile, eintrag.typ, 0, x0, y, []);
     return { x: Math.max(f.x, -k.x1), y: y, fuehrung: f.fuehrung };
   }
-  global.PlanEinrasten = { ACHSE_ABSTAND, achsenVersatz, achseFangen, platzLage };
+  global.PlanEinrasten = { ACHSE_ABSTAND, SCHIENE_FANG, achsenVersatz, achseFangen, anfangFangen, platzLage };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -8985,10 +9076,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const modell = () => k.modell;
     function trefferBei(p) {
       const toleranz = masse.TREFFER_PX / k.ansicht.zoom;
-      if (p.y < 0) {
-        const n = k.streifen.strompfadBei(p);
-        return n ? { art: 'strompfad', index: n.index } : null;
-      }
       const a = modell().anschlussBei(p.x, p.y, toleranz);
       if (a) return { art: 'anschluss', anschluss: a };
       const m = markeBei(p);
@@ -9041,13 +9128,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
       }
       if (t.art === 'bauteil') return k.bauteilName(k.bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
-      if (t.art === 'strompfad') return 'Strompfadnummer: Ziehen verschiebt sie seitwärts, Doppelklick ändert sie (leer löscht sie).';
       if (t.art === 'schiene') {
         return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
       }
       return 'Leitung: anklicken wählt sie; Ziehen zeichnet eine Abzweigung, an einer gewählten Leitung verschiebt es den Abschnitt seitwärts.';
     }
-    const CURSOR = { bauteil: 'move', marke: 'move', strompfad: 'ew-resize' };
+    const CURSOR = { bauteil: 'move', marke: 'move' };
     function setzeHover(e) {
       if (k.sim) { k.simModus.hover(e); return; }
       const frei = e && !k.lesen && !k.platzEintrag;
@@ -9099,7 +9185,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
           const dy = Math.max(p.y - a.py, -a.grenze.y);
           k.fuehrung = null;
           if (a.start && !e.altKey) {
-            const f = Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
+            const f = a.start.typ === 'schiene'
+              ? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
+              : Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
             dx = Math.max(f.x - a.start.x, -a.grenze.x);
             k.fuehrung = f.fuehrung;
           }
@@ -9140,14 +9228,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
         },
         beende: beendeVerbuchend,
       },
-      strompfad: {
-        bewege(a, e, p, weit) {
-          if (!startet(a, weit)) return;
-          modell().verschiebeStrompfad(a.index, Math.max(a.start + p.x - a.px, 0), a.vorher);
-          k.zeichne();
-        },
-        beende: beendeVerbuchend,
-      },
       abschnitt: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
@@ -9160,7 +9240,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
       schienenende: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
-          modell().verlaengereSchiene(a.id, a.ende, Math.max(p.x, 0), a.vorher);
+          let x = Math.max(p.x, 0);
+          k.fuehrung = null;
+          if (a.ende === 'anfang' && !e.altKey) {
+            const f = Einrasten.anfangFangen(modell().bauteile, x, k.bauteilMitId(a.id).y, [a.id]);
+            x = f.x;
+            k.fuehrung = f.fuehrung;
+          }
+          modell().verlaengereSchiene(a.id, a.ende, x, a.vorher);
           k.zeichne();
         },
         beende: beendeMitSchritt,
@@ -9290,7 +9377,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (griff) { beginne(e, 'schienenende', { id: griff.id, ende: griff.ende, vorher: modell().merke() }); return; }
       const t = trefferBei(p);
       if (!t) beginneRahmen(e, p);
-      else if (t.art === 'strompfad') beginne(e, 'strompfad', { index: t.index, px: p.x, start: modell().strompfade[t.index].x, vorher: modell().merke() });
       else if (t.art === 'marke') beginneMarke(e, p, t);
       else if (t.art === 'anschluss') beginneLeitung(e, p, { bauteil: t.anschluss.bauteil, key: t.anschluss.key }, t.anschluss.punkt, t.anschluss.bauteil);
       else if (t.art === 'bauteil') beginneZiehen(e, p, t.id);
@@ -9315,10 +9401,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return doppelt;
     }
     function beiDoppelklick(p) {
-      if (p.y < 0) {
-        k.streifen.bearbeiteBei(p);
-        return;
-      }
       const id = bauteilVonTreffer(trefferBei(p));
       if (id) k.eigenschaften.oeffne(id);
     }
@@ -9543,7 +9625,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   if (!Bib || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
     throw new Error('PlanEigenschaften: PlanBibliothek, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
-  const { h } = EditorTeile.dom;
+  const { h, s } = EditorTeile.dom;
   const feld = (name, ...kinder) => h('label', { class: 'sp-feld' }, h('span', { class: 'sp-feld-name', text: name }), ...kinder);
   function auswahlFeld(liste, wert, name) {
     const sel = h('select', { class: 'le-feld sp-auswahl', 'aria-label': name }, ...liste.map((o) => h('option', { value: o.wert, text: o.text })));
@@ -9586,10 +9668,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
       fokus: buchstabe,
     };
   }
-  function kennzeichenFreitext(aktuell) {
-    const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 20, 'aria-label': 'Kennzeichen', placeholder: 'zum Beispiel Q1' });
+  function kennzeichenFreitext(k, b, aktuell) {
+    const listeId = 'sp-bmk-liste-' + k.kennung;
+    const vorschlaege = h('datalist', { id: listeId }, ...Beschriftung.kennzeichenImPlan(k.modell.bauteile, b.id).map((bmk) => h('option', { value: bmk })));
+    const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 20, list: listeId, autocomplete: 'off', 'aria-label': 'Kennzeichen', placeholder: 'zum Beispiel Q1' });
     eingabe.value = aktuell;
-    return { name: 'Kennzeichen', elemente: [eingabe], lies: () => eingabe.value.trim(), formFehler: () => '', fokus: eingabe };
+    return { name: 'Kennzeichen', elemente: [eingabe, vorschlaege], lies: () => eingabe.value.trim(), formFehler: () => '', fokus: eingabe };
   }
   function kennzeichenFelder(k, b, e) {
     const stufe = k.stufen().kennzeichen;
@@ -9603,7 +9687,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     const teile = Beschriftung.zerlegeKennzeichen(aktuell);
     const alsListe = schluessel === '' || (teile && schluessel === teile.buchstabe + teile.nummer);
-    return stufe === 'auswahlliste' && alsListe ? kennzeichenListe(teile) : kennzeichenFreitext(aktuell);
+    return stufe === 'auswahlliste' && alsListe ? kennzeichenListe(teile) : kennzeichenFreitext(k, b, aktuell);
   }
   const vorschlagFuer = (k, b, bmk) => Beschriftung.anschlussVorschlag(k.modell.bauteile, Object.assign({}, b, { bmk: bmk }));
   function anschlussAutomatisch(k, b, e) {
@@ -9623,62 +9707,47 @@ body { margin: 0; padding: .5rem; background: transparent; }
       fokus: null,
     };
   }
-  function anschlussListe(k, b, pole) {
-    const bezeichnungen = b.anschluesse || {};
-    const sel = pole.map((p) => {
-      const eintraege = (Beschriftung.paarAuswahl(b.typ, bezeichnungen, p) || []).map((x) => ({ wert: x, text: x }));
-      return auswahlFeld([{ wert: '', text: '– wählen –' }].concat(eintraege), Beschriftung.paarText(bezeichnungen, p), 'Anschlüsse ' + (pole.length > 1 ? 'Pol ' + p.pol : ''));
-    });
-    const aktuellerBmk = bmkVon(b);
-    let selbstGewaehlt = false;
-    sel.forEach((x) => x.addEventListener('change', () => { selbstGewaehlt = true; }));
-    return {
-      zeilen: pole.map((p, i) => feld(pole.length > 1 ? 'Anschlüsse Pol ' + p.pol : 'Anschlüsse', sel[i])),
-      werte: () => {
-        const aus = {};
-        pole.forEach((p, i) => {
-          const paar = sel[i].value === '' ? ['', ''] : sel[i].value.split('-');
-          aus[p.o] = paar[0];
-          aus[p.u] = paar[1] === undefined ? '' : paar[1];
-        });
-        return aus;
-      },
-      vorschau: (bmk) => {
-        if (!k.erstellen || selbstGewaehlt || bmk === aktuellerBmk) return;
-        const v = vorschlagFuer(k, b, bmk);
-        pole.forEach((p, i) => {
-          const t = Beschriftung.paarText(v, p);
-          if (Array.from(sel[i].options).some((o) => o.value === t)) sel[i].value = t;
-        });
-      },
-      fokus: sel[0],
-    };
+  function symbolBild(b, bild) {
+    const kopie = Object.assign({}, b, { id: '', x: 0, y: 0 });
+    return s('svg', { class: 'sp-anschlussbild-symbol', width: bild.breite, height: bild.hoehe, 'aria-hidden': 'true' },
+      s('g', { transform: 'translate(' + bild.versatz[0] + ' ' + bild.versatz[1] + ') scale(' + bild.zoom + ')' }, Symbole.zeichne(kopie, {})));
   }
-  function anschlussFreitext(b, e) {
+  function anschlussFreitext(k, b, e) {
     const bezeichnungen = b.anschluesse || {};
+    const bild = Beschriftung.anschlussBild(b, Symbole.begrenzung(b));
     const eingaben = e.anschluesse.map((a) => {
-      const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 8, 'aria-label': 'Anschluss ' + anschlussName(b, a.key) });
+      const platz = bild.felder.find((f) => f.key === a.key);
+      const eingabe = h('input', {
+        type: 'text', class: 'sp-anschlussfeld', maxlength: 8, autocomplete: 'off', 'aria-label': 'Anschluss ' + anschlussName(b, a.key),
+        title: 'Anschluss ' + anschlussName(b, a.key),
+        style: 'left:' + platz.x + 'px;top:' + platz.y + 'px;width:' + platz.breite + 'px;height:' + platz.hoehe + 'px',
+      });
       eingabe.value = typeof bezeichnungen[a.key] === 'string' ? bezeichnungen[a.key] : '';
       return eingabe;
     });
+    const aktuellerBmk = bmkVon(b);
+    let selbstGetippt = false;
+    eingaben.forEach((x) => x.addEventListener('input', () => { selbstGetippt = true; }));
+    const flaeche = h('div', { class: 'sp-anschlussbild', style: 'width:' + bild.breite + 'px;height:' + bild.hoehe + 'px' }, symbolBild(b, bild), ...eingaben);
     return {
-      zeilen: e.anschluesse.map((a, i) => feld('Anschluss ' + anschlussName(b, a.key), eingaben[i])),
+      zeilen: [h('div', { class: 'sp-anschlussgruppe', role: 'group', 'aria-label': 'Anschlüsse' }, h('span', { class: 'sp-feld-name', text: 'Anschlüsse' }), flaeche)],
       werte: () => {
         const aus = {};
         e.anschluesse.forEach((a, i) => { aus[a.key] = eingaben[i].value.trim(); });
         return aus;
       },
-      vorschau: () => {},
+      vorschau: (bmk) => {
+        if (!k.erstellen || selbstGetippt || bmk === aktuellerBmk) return;
+        const v = vorschlagFuer(k, b, bmk);
+        e.anschluesse.forEach((a, i) => { if (v[a.key]) eingaben[i].value = v[a.key]; });
+      },
       fokus: eingaben[0],
     };
   }
   function anschlussFelder(k, b, e) {
     if (e.rolle === 'text' || e.anschluesse.length === 0 || e.anschlussregel === 'fest') return null;
-    const stufe = k.stufen().anschluesse;
-    if (stufe === 'automatisch') return e.anschlussregel ? anschlussAutomatisch(k, b, e) : null;
-    const pole = Beschriftung.polPaare(b.typ);
-    if (stufe === 'auswahlliste' && e.auswahl && pole.length > 0) return anschlussListe(k, b, pole);
-    return anschlussFreitext(b, e);
+    if (k.stufen().anschluesse === 'automatisch') return e.anschlussregel ? anschlussAutomatisch(k, b, e) : null;
+    return anschlussFreitext(k, b, e);
   }
   function zeitFeldFuer(b, e) {
     if (e.rolle !== 'spule' || e.verzoegerung === null) return null;
@@ -9733,14 +9802,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return { element: element, fehlerText: fehlerText, fokus: () => erstes.focus({ preventScroll: true }), anwenden: anwenden };
   }
   function positioniereNeben(k, element, b) {
-    const { LINKS, STREIFEN } = k.masse;
+    const { LINKS, OBEN } = k.masse;
     const kb = Symbole.begrenzung(b);
     const r = k.svg.getBoundingClientRect();
     const hr = k.haupt.getBoundingClientRect();
     const z = k.ansicht.zoom;
     const rechts = r.left + (kb.x2 + LINKS) * z - hr.left + 16;
     const links = r.left + (kb.x1 + LINKS) * z - hr.left - 16;
-    const oben = r.top + (kb.y1 + STREIFEN) * z - hr.top;
+    const oben = r.top + (kb.y1 + OBEN) * z - hr.top;
     const breite = element.offsetWidth;
     const hoehe = element.offsetHeight;
     let x = rechts;
@@ -9801,7 +9870,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         return;
       }
       schliesse(true);
-      k.streifen.schliesse(true);
+      k.strompfade.schliesse(true);
       k.schliesseMenue();
       k.waehle([id]);
       k.status.meldung = '';
@@ -9827,123 +9896,122 @@ body { margin: 0; padding: .5rem; background: transparent; }
 (function (global) {
   'use strict';
   const PlanSim = global.PlanSim;
+  const Beschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
-  if (!PlanSim || !EditorTeile || !EditorTeile.dom) {
-    throw new Error('PlanStrompfadstreifen: PlanSim (kern/plan-sim.js) und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!PlanSim || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
+    throw new Error('PlanStrompfade: PlanSim (kern/plan-sim.js), PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { h, s } = EditorTeile.dom;
   const { textBreite } = EditorTeile;
-  function nummern(masse, stufe, bauteile, strompfade, ohneIndex) {
-    const { STROMPFAD_Y, SCHRIFT_STROMPFAD } = masse;
-    const teile = [];
-    const marken = [];
-    const zeige = (x, text, klasse) => {
-      teile.push(s('text', { class: klasse, x: x, y: STROMPFAD_Y, 'text-anchor': 'middle', text: text }));
-      const halbe = textBreite(text, SCHRIFT_STROMPFAD, true) / 2;
-      return { x1: x - halbe, x2: x + halbe, y1: STROMPFAD_Y - SCHRIFT_STROMPFAD, y2: STROMPFAD_Y + 4 };
-    };
-    if (stufe === 'automatisch') {
-      PlanSim.zweige({ bauteile: bauteile, leitungen: [] }).forEach((z) => zeige((z.x1 + z.x2) / 2, z.nr, 'sp-strompfad'));
-    } else {
-      strompfade.forEach((n, i) => {
-        if (i === ohneIndex) return;
-        const m = zeige(n.x, String(n.nr), 'sp-strompfad sp-strompfad-hand');
-        m.index = i;
-        marken.push(m);
-      });
-    }
-    return { teile, marken };
+  function plaetze(masse, stufe, plan) {
+    const zweige = PlanSim.zweige({ bauteile: plan.bauteile, leitungen: [] });
+    return Beschriftung.strompfadNummern(Object.assign({ zweige: zweige }, plan), stufe, masse.ZWEIG_SPIELRAUM);
   }
+  function nummern(masse, stufe, plan) {
+    const teile = [];
+    const punkte = [];
+    plaetze(masse, stufe, plan).forEach((p) => {
+      if (p.text === '') return;
+      teile.push(s('text', { class: stufe === 'von_hand' ? 'sp-strompfad sp-strompfad-hand' : 'sp-strompfad', x: p.x, y: p.y, 'text-anchor': 'end', text: p.text }));
+      punkte.push([p.x - textBreite(p.text, masse.SCHRIFT_STROMPFAD, true), p.y - masse.SCHRIFT_STROMPFAD], [p.x, p.y + 4]);
+    });
+    return { teile, punkte };
+  }
+  const FELD = { breite: 22, hoehe: 18, schrift: 12, grund: 13 };
+  const MIN_ZOOM = 0.6;
   function baue(k) {
-    const { RASTER, STREIFEN, LINKS, STROMPFAD_Y, ZWEIG_SPIELRAUM } = k.masse;
-    let marken = [];
-    let feld = null;
-    const zweige = () => PlanSim.zweige({ bauteile: k.modell.bauteile, leitungen: [] });
-    function strompfadBei(p) {
-      if (k.stufen().strompfade !== 'von_hand') return null;
-      for (let i = marken.length - 1; i >= 0; i--) {
-        const m = marken[i];
-        if (p.x >= m.x1 - 2 && p.x <= m.x2 + 2 && p.y + STREIFEN >= m.y1 - 2 && p.y + STREIFEN <= m.y2 + 2) return m;
-      }
-      return null;
+    const { LINKS, OBEN } = k.masse;
+    const huelle = h('div', { class: 'sp-strompfade-felder' });
+    k.flaeche.append(huelle);
+    let felder = new Map();
+    function setzeLage(f) {
+      const z = Math.max(k.ansicht.zoom, MIN_ZOOM);
+      const st = f.eingabe.style;
+      st.left = ((LINKS + f.platz.x) * k.ansicht.zoom - FELD.breite * z) + 'px';
+      st.top = ((OBEN + f.platz.y) * k.ansicht.zoom - FELD.grund * z) + 'px';
+      st.width = FELD.breite * z + 'px';
+      st.height = FELD.hoehe * z + 'px';
+      st.fontSize = FELD.schrift * z + 'px';
+    }
+    function uebernimm(f) {
+      const wert = f.eingabe.value;
+      if (wert === f.stand) return;
+      let r = { ok: false };
+      if (f.platz.index >= 0) r = k.modell.beschrifteStrompfad(f.platz.index, wert);
+      else if (wert.trim() !== '') r = k.modell.legeStrompfadAn(f.platz.neuX, wert);
+      if (r.fehler) k.zeigeMeldung(r.fehler, true);
+      f.eingabe.value = f.stand;
+      if (r.ok) k.geaendert();
+    }
+    function beiTaste(ev, f) {
+      if ((ev.ctrlKey || ev.metaKey) && /^[sSoO]$/.test(ev.key)) { uebernimm(f); return; }
+      ev.stopPropagation();
+      if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
+      ev.preventDefault();
+      if (ev.key === 'Escape') f.eingabe.value = f.stand;
+      else uebernimm(f);
+      k.wurzel.focus({ preventScroll: true });
+    }
+    function neuesFeld() {
+      const eingabe = h('input', {
+        type: 'text', class: 'sp-strompfad-feld', maxlength: 10, autocomplete: 'off', placeholder: 'Nr.',
+        title: 'Strompfadnummer: Enter oder Tab trägt ein, Esc verwirft, leer löscht',
+      });
+      const f = { eingabe: eingabe, platz: null, stand: '' };
+      eingabe.addEventListener('keydown', (ev) => beiTaste(ev, f));
+      eingabe.addEventListener('change', () => uebernimm(f));
+      return f;
+    }
+    function aktualisiere(f, platz) {
+      const offen = document.activeElement === f.eingabe && f.eingabe.value !== f.stand;
+      f.platz = platz;
+      f.stand = platz.text;
+      if (!offen) f.eingabe.value = platz.text;
+      f.eingabe.classList.toggle('sp-leer', platz.text === '');
+      f.eingabe.classList.toggle('sp-ohne-zweig', platz.zweig === null);
+      f.eingabe.setAttribute('aria-label', platz.zweig === null ? 'Strompfadnummer ohne Strompfad (leer löscht sie)' : 'Strompfadnummer, Strompfad ' + platz.zweig + ' von links');
+      setzeLage(f);
+    }
+    function zeigeFelder(liste) {
+      const neu = new Map();
+      liste.forEach((platz) => {
+        const schluessel = platz.zweig === null ? 'v' + platz.index : 'z' + platz.zweig;
+        const f = felder.get(schluessel) || neuesFeld();
+        aktualisiere(f, platz);
+        neu.set(schluessel, f);
+      });
+      felder.forEach((f, schluessel) => {
+        if (neu.get(schluessel) === f) return;
+        if (document.activeElement === f.eingabe) k.wurzel.focus({ preventScroll: true });
+        f.eingabe.remove();
+      });
+      felder = neu;
+      let davor = null;
+      Array.from(neu.values()).reverse().forEach((f) => {
+        if (f.eingabe.parentNode !== huelle || f.eingabe.nextSibling !== davor) {
+          if (document.activeElement !== f.eingabe) huelle.insertBefore(f.eingabe, davor);
+        }
+        davor = f.eingabe;
+      });
     }
     function zeichne() {
-      const r = nummern(k.masse, k.stufen().strompfade, k.modell.bauteile, k.modell.strompfade, feld ? feld.index : -2);
-      marken = r.marken;
-      const teile = r.teile;
-      if (k.stufen().strompfade !== 'automatisch' && !k.modell.strompfade.length && !k.lesen && zweige().length) {
-        teile.push(s('text', { class: 'sp-streifenhinweis', x: 0, y: STROMPFAD_Y, text: 'Strompfadnummern: Doppelklick über dem Zweig' }));
-      }
-      k.strompfadEbene.replaceChildren(...teile);
+      const stufe = k.stufen().strompfade;
+      const plan = { bauteile: k.modell.bauteile, leitungen: k.modell.leitungen, strompfade: k.modell.strompfade };
+      const mitFeldern = stufe === 'von_hand' && !k.lesen && !k.sim;
+      k.strompfadEbene.replaceChildren(...(mitFeldern ? [] : nummern(k.masse, stufe, plan).teile));
+      zeigeFelder(mitFeldern ? plaetze(k.masse, stufe, plan) : []);
     }
-    function positioniere() {
-      if (feld) feld.positioniere();
-    }
+    const positioniere = () => felder.forEach(setzeLage);
     function schliesse(speichern) {
-      if (!feld) return;
-      const f = feld;
-      feld = null;
-      const wert = f.eingabe.value;
-      const hatteFokus = document.activeElement === f.eingabe;
-      f.eingabe.remove();
-      if (hatteFokus) k.wurzel.focus({ preventScroll: true });
-      let r = { ok: false };
-      if (speichern) {
-        if (f.index >= 0) r = k.modell.beschrifteStrompfad(f.index, wert);
-        else if (wert.trim() !== '') r = k.modell.legeStrompfadAn(f.x, wert);
-      }
-      if (r.fehler) k.zeigeMeldung(r.fehler, true);
-      if (r.ok) k.geaendert();
-      else k.zeichne();
-    }
-    function oeffne(ziel) {
-      k.eigenschaften.schliesse(true);
-      schliesse(true);
-      const eingabe = h('input', { type: 'text', class: 'sp-strompfad-feld', maxlength: 10, 'aria-label': 'Strompfadnummer', title: 'Enter trägt ein, Esc bricht ab, leer löscht die Nummer' });
-      eingabe.value = ziel.vorgabe;
-      const f = {
-        index: ziel.index, x: ziel.x, eingabe: eingabe,
-        positioniere() {
-          eingabe.style.left = ((LINKS + ziel.x) * k.ansicht.zoom - 28) + 'px';
-          eingabe.style.top = Math.max(0, (STREIFEN * k.ansicht.zoom - 26) / 2) + 'px';
-        },
-      };
-      eingabe.addEventListener('keydown', (ev) => {
-        ev.stopPropagation();
-        if (ev.key === 'Enter') {
-          ev.preventDefault();
-          schliesse(true);
-        } else if (ev.key === 'Escape') {
-          ev.preventDefault();
-          schliesse(false);
-        }
+      felder.forEach((f) => {
+        if (speichern) uebernimm(f);
+        else f.eingabe.value = f.stand;
       });
-      eingabe.addEventListener('blur', () => { if (feld && feld.eingabe === eingabe) schliesse(true); });
-      k.flaeche.append(eingabe);
-      feld = f;
-      f.positioniere();
-      k.zeichne();
-      eingabe.focus({ preventScroll: true });
-      eingabe.select();
     }
-    const vorhandene = (index) => ({ index: index, x: k.modell.strompfade[index].x, vorgabe: String(k.modell.strompfade[index].nr) });
-    function bearbeiteBei(p) {
-      if (k.stufen().strompfade !== 'von_hand') return;
-      const n = strompfadBei(p);
-      if (n) { oeffne(vorhandene(n.index)); return; }
-      const z = zweige().find((q) => p.x >= q.x1 - ZWEIG_SPIELRAUM && p.x <= q.x2 + ZWEIG_SPIELRAUM);
-      if (!z) {
-        k.zeigeMeldung('Hier steht kein Zweig. Die Nummer gehört in den Streifen über einen Zweig, also über ein Bauteil.', false);
-        return;
-      }
-      const index = k.modell.strompfade.findIndex((m) => m.x >= z.x1 - ZWEIG_SPIELRAUM && m.x <= z.x2 + ZWEIG_SPIELRAUM);
-      if (index >= 0) oeffne(vorhandene(index));
-      else oeffne({ index: -1, x: Math.round((z.x1 + z.x2) / 2 / RASTER) * RASTER, vorgabe: z.nr });
-    }
-    k.aufraeumer.push(() => schliesse(false));
-    return { zeichne, positioniere, strompfadBei, bearbeiteBei, schliesse };
+    k.aufraeumer.push(() => huelle.remove());
+    return { zeichne, positioniere, schliesse };
   }
-  global.PlanStrompfadstreifen = { baue, nummern };
+  global.PlanStrompfade = { baue, nummern };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -10073,7 +10141,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.schliesseMenue();
       k.dialoge.schliesse();
       k.eigenschaften.schliesse(false);
-      k.streifen.schliesse(false);
+      k.strompfade.schliesse(false);
       k.status.meldung = '';
       svg.style.cursor = '';
       k.pinMarke.setAttribute('display', 'none');
@@ -10395,8 +10463,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const z = k.ansicht.zoom;
     const links = (k.masse.LINKS + x1) * z;
     const rechts = (k.masse.LINKS + x2) * z;
-    const oben = (k.masse.STREIFEN + y1) * z;
-    const unten = (k.masse.STREIFEN + y2) * z;
+    const oben = (k.masse.OBEN + y1) * z;
+    const unten = (k.masse.OBEN + y2) * z;
     if (links < f.scrollLeft + RAND_PX || rechts > f.scrollLeft + f.clientWidth - RAND_PX) f.scrollLeft = Math.max(0, (links + rechts) / 2 - f.clientWidth / 2);
     if (oben < f.scrollTop + RAND_PX || unten > f.scrollTop + f.clientHeight - RAND_PX) f.scrollTop = Math.max(0, (oben + unten) / 2 - f.clientHeight / 2);
   }
@@ -10553,9 +10621,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
   'use strict';
   const EditorTeile = global.EditorTeile;
   const Bib = global.PlanBibliothek;
+  const Beschriftung = global.PlanBeschriftung;
   const PlanSim = global.PlanSim;
-  if (!EditorTeile || !EditorTeile.dom || !Bib || !PlanSim) {
-    throw new Error('PlanAufgabenkopf: EditorTeile.dom, PlanBibliothek und PlanSim müssen vorher geladen sein.');
+  if (!EditorTeile || !EditorTeile.dom || !Bib || !PlanSim || !Beschriftung) {
+    throw new Error('PlanAufgabenkopf: EditorTeile.dom, PlanBibliothek, PlanSim und PlanBeschriftung müssen vorher geladen sein.');
   }
   const { h } = EditorTeile.dom;
   const SCHALTER = [
@@ -10572,8 +10641,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
   const GRUPPEN = [
     ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
-    ['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen. Im Erstellmodus siehst du die Auswahlliste.'],
-    ['strompfade', 'Strompfade', 'Ob der Editor die Strompfadnummern über den Zweigen selbst schreibt oder Lernende sie von Hand eintragen.'],
+    ['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen: in ein Bild des Symbols eintippen oder vom Editor vergeben lassen. Im Erstellmodus siehst du die Felder, schon ausgefüllt.'],
+    ['strompfade', 'Strompfade', 'Ob der Editor die Strompfadnummern an die Strompfade selbst schreibt oder Lernende sie von Hand eintragen.'],
   ];
   const STUFENNAME = { automatisch: 'automatisch', auswahlliste: 'Auswahlliste', freitext: 'Freitext', von_hand: 'von Hand' };
   function baue(k) {
@@ -10605,7 +10674,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       h('span', { class: 'sp-ek-schalter-titel', id: fid('stufen'), text: 'Beschriftung der Lernenden:' }),
       ...GRUPPEN.map(([name, beschriftung, erklaerung]) => {
         const wahl = h('select', { class: 'le-feld sp-ek-wahl', id: fid('stufe-' + name) },
-          ...Bib.BESCHRIFTUNG_STUFEN[name].erlaubt.map((wert) => h('option', { value: wert, text: STUFENNAME[wert] })));
+          ...Beschriftung.erlaubteStufen(name).map((wert) => h('option', { value: wert, text: STUFENNAME[wert] })));
         stufenFelder[name] = wahl;
         return h('div', { class: 'sp-ek-pruef' }, h('label', { for: fid('stufe-' + name), text: beschriftung }), wahl, info(erklaerung));
       }));
@@ -10652,7 +10721,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       text.value = entwurf.aufgabentext;
       SCHALTER.forEach(([name]) => { schalterFelder[name].checked = entwurf.anzeige[name] === true; });
       sperre.checked = entwurf.vorgabeGesperrt === true;
-      const aktuell = Bib.beschriftungsstufen(entwurf.beschriftung);
+      const aktuell = Beschriftung.stufen(entwurf.beschriftung, false);
       GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
       zeigeBetriebsmittel();
     }
@@ -10895,7 +10964,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
     PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
-    PlanStrompfadstreifen: global.PlanStrompfadstreifen, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
+    PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
   };
   const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
@@ -10909,10 +10978,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
   const MASSE = {
     RASTER: Bib.RASTER,
-    STREIFEN: 40,
+    OBEN: 20,
     RAND: 60,
     LINKS: 80,
-    STROMPFAD_Y: 27,
     ZWEIG_SPIELRAUM: 10,
     SCHRIFT_STROMPFAD: 14,
     TREFFER_PX: 9,
@@ -10981,26 +11049,25 @@ body { margin: 0; padding: .5rem; background: transparent; }
     };
   }
   function baueFlaeche(k) {
-    const { RASTER, STREIFEN, LINKS } = k.masse;
+    const { RASTER, OBEN, LINKS } = k.masse;
     const rasterId = 'sp-raster-' + k.kennung;
     const rasterMuster = s('pattern', { id: rasterId, width: RASTER, height: RASTER, patternUnits: 'userSpaceOnUse' },
       s('circle', { class: 'sp-rasterpunkt', cx: 0.5, cy: 0.5, r: 0.7 }));
-    const streifenFlaeche = s('rect', { class: 'sp-streifen', x: 0, y: 0, width: 100, height: STREIFEN });
     const leitungsEbene = s('g', { class: 'sp-ebene-leitungen' });
     const punktEbene = s('g', { class: 'sp-ebene-punkte' });
     const bauteilEbene = s('g', { class: 'sp-ebene-bauteile' });
     const textEbene = s('g', { class: 'sp-ebene-beschriftung' });
     const vorschauEbene = s('g', { class: 'sp-ebene-vorschau' });
     const pinMarke = s('circle', { class: 'sp-pinmarke', r: 7, display: 'none' });
-    const strompfadEbene = s('g', { class: 'sp-ebene-strompfade', transform: 'translate(' + LINKS + ' 0)' });
-    const planEbene = s('g', { class: 'sp-plan', transform: 'translate(' + LINKS + ' ' + STREIFEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke);
-    const welt = s('g', { class: 'sp-welt' }, streifenFlaeche, strompfadEbene, planEbene);
+    const strompfadEbene = s('g', { class: 'sp-ebene-strompfade' });
+    const planEbene = s('g', { class: 'sp-plan', transform: 'translate(' + LINKS + ' ' + OBEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, strompfadEbene, vorschauEbene, pinMarke);
+    const welt = s('g', { class: 'sp-welt' }, planEbene);
     const svg = s('svg', { class: 'sp-svg', width: 800, height: 500 },
       s('defs', null, rasterMuster),
       s('rect', { class: 'sp-hintergrund', width: '100%', height: '100%', fill: 'url(#' + rasterId + ')' }),
       welt);
     const flaeche = h('div', { class: 'sp-flaeche' }, svg);
-    Object.assign(k, { rasterMuster, streifenFlaeche, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke, strompfadEbene, welt, svg, flaeche });
+    Object.assign(k, { rasterMuster, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke, strompfadEbene, welt, svg, flaeche });
     k.ansicht = new Ansicht(flaeche, svg, { zeichne: () => k.zeichne(), inhalt: () => k.groesse, rand: 0 });
   }
   function baueWurzel(k, container) {
@@ -11084,13 +11151,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return { breit: teile.breit, hoch: teile.hoch };
   }
   function passeGroesseAn(k, inhalt) {
-    const { LINKS, STREIFEN, RAND, RASTER } = k.masse;
-    k.groesse = { x: LINKS + inhalt.breit + RAND, y: inhalt.hoch + STREIFEN + RAND };
+    const { LINKS, OBEN, RAND, RASTER } = k.masse;
+    k.groesse = { x: LINKS + inhalt.breit + RAND, y: inhalt.hoch + OBEN + RAND };
     k.svg.setAttribute('width', Math.ceil(k.groesse.x * k.ansicht.zoom));
     k.svg.setAttribute('height', Math.ceil(k.groesse.y * k.ansicht.zoom));
     k.welt.setAttribute('transform', 'scale(' + k.ansicht.zoom + ')');
-    k.streifenFlaeche.setAttribute('width', Math.max(k.groesse.x, k.flaeche.clientWidth / k.ansicht.zoom));
-    k.streifen.positioniere();
+    k.strompfade.positioniere();
     const rasterSchritt = (k.ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * k.ansicht.zoom;
     k.rasterMuster.setAttribute('width', rasterSchritt);
     k.rasterMuster.setAttribute('height', rasterSchritt);
@@ -11102,7 +11168,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     zeichneVerbindungspunkte(k);
     const inhalt = zeichneBauteile(k, sim, gewaehlt);
     if (sim) sim.fokusWieder();
-    k.streifen.zeichne();
+    k.strompfade.zeichne();
     passeGroesseAn(k, inhalt);
     zeichneVorschau(k);
     k.aktualisiereAnzeige();
@@ -11311,7 +11377,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function nachSchritt(k, gelungen) {
     if (!gelungen) return;
     k.aktion = null;
-    k.streifen.schliesse(false);
+    k.strompfade.schliesse(false);
     k.geaendert();
   }
   function zurueck(k) {
@@ -11430,7 +11496,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.schliesseMenue();
     k.dialoge.schliesse();
     k.eigenschaften.schliesse(true);
-    k.streifen.schliesse(true);
+    k.strompfade.schliesse(true);
     k.seite.zoom = k.ansicht.zoom;
     k.seite.scroll = { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop };
     k.satz.wechsle(id);
@@ -11545,14 +11611,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.schliesseMenue();
     k.dialoge.schliesse();
     k.eigenschaften.schliesse(false);
-    k.streifen.schliesse(false);
+    k.strompfade.schliesse(false);
     k.zeichne();
     if (k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
   }
   function beende(k) {
     k.simModus.stoppe();
     k.eigenschaften.schliesse(false);
-    k.streifen.schliesse(false);
+    k.strompfade.schliesse(false);
     k.aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
     k.dialoge.schliesse();
   }
@@ -11679,7 +11745,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       stufen: () => Beschriftung.stufen(erstellen ? entwurf.beschriftung : aufgabe.beschriftung, erstellen),
       punkt: (e) => {
         const p = k.ansicht.punkt(e);
-        return { x: p.x - k.masse.LINKS, y: p.y - k.masse.STREIFEN };
+        return { x: p.x - k.masse.LINKS, y: p.y - k.masse.OBEN };
       },
       zeichne: () => zeichne(k),
       zeichneVorschau: () => zeichneVorschau(k),
@@ -11722,7 +11788,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
-    k.streifen = global.PlanStrompfadstreifen.baue(k);
+    k.strompfade = global.PlanStrompfade.baue(k);
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
     verdrahteKnoepfe(k);
@@ -11798,8 +11864,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const keine = new Set();
       const teile = bauteilKnoten(modell, null, keine);
       const stufen = Beschriftung.stufen(aufgabe.beschriftung, false);
-      const nummernKnoten = global.PlanStrompfadstreifen.nummern(MASSE, stufen.strompfade, modell.bauteile, modell.strompfade, -1).teile;
-      const punkte = [];
+      const strompfade = global.PlanStrompfade.nummern(MASSE, stufen.strompfade, modell);
+      const punkte = strompfade.punkte.slice();
       modell.bauteile.forEach((b) => {
         const kb = Symbole.begrenzung(b);
         punkte.push([kb.x1, kb.y1], [kb.x2, kb.y2]);
@@ -11810,15 +11876,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const oben = Math.min(...punkte.map((q) => q[1]));
       const rechts = Math.max(...punkte.map((q) => q[0]));
       const unten = Math.max(...punkte.map((q) => q[1]));
-      const streifen = nummernKnoten.length ? MASSE.STREIFEN : 0;
       const dx = DRUCK_RAND - links;
-      const dy = DRUCK_RAND + streifen - oben;
+      const dy = DRUCK_RAND - oben;
       const breite = Math.ceil(dx + rechts + DRUCK_RAND);
       const hoehe = Math.ceil(dy + unten + DRUCK_RAND);
       const inhalt = [];
-      if (nummernKnoten.length) inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + DRUCK_RAND + ')' }, ...nummernKnoten));
       inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + dy + ')' },
-        ...leitungsKnoten(modell, null, keine), ...verbindungspunktKnoten(modell), ...teile.koerper, ...teile.texte));
+        ...leitungsKnoten(modell, null, keine), ...verbindungspunktKnoten(modell), ...teile.koerper, ...teile.texte, ...strompfade.teile));
       return druckSvg('Vorgegebener Stromlaufplan', breite, hoehe, inhalt);
     });
   }

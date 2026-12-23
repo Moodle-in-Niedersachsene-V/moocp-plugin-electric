@@ -1242,7 +1242,7 @@ void main() {
     test('Punkte für eine Regel, die der Editor selbst erfüllt: geschenkt', () {
       for (final (regel, erlaubt) in [
         ('kennzeichen', ['freitext', 'auswahlliste']),
-        ('anschluesse', ['freitext', 'auswahlliste']),
+        ('anschluesse', ['freitext']),
         ('strompfade', ['von_hand']),
       ]) {
         final a = nurFormzeile(regel, 1);

@@ -7,7 +7,7 @@
  * kern/plan-sim.js, kern/plan-pruef.js (nur für die Rückmeldung nötig), gemeinsam/editor/*.js, editor/leitungen.js,
  * editor/beschriftung.js, editor/symbole.js, editor/modell.js, editor/einrasten.js, editor/entwurf.js, editor/sim-steuerung.js,
  * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
- * eigenschaften.js, strompfadstreifen.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Stile:
+ * eigenschaften.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Stile:
  * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
  *
  * Schnittstelle:
@@ -58,7 +58,7 @@
  * Der Kontext `k` verbindet die Teile: Er hält den Zustand, den mehrere Teile lesen und ändern (`modell`, `seite`, `aktion`,
  * `sim`, `lesen` …), die Elemente der Oberfläche und die Dienste, die ein Teil vom anderen braucht (`zeichne`, `geaendert`,
  * `zeigeMeldung` …). Jeder Teil wird mit ihm gebaut und gibt sein eigenes Objekt zurück, das unter seinem Namen am Kontext
- * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.streifen`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
+ * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
  */
 (function (global) {
   'use strict';
@@ -74,7 +74,7 @@
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
     PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
-    PlanStrompfadstreifen: global.PlanStrompfadstreifen, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
+    PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
   };
   const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
@@ -89,14 +89,12 @@
 
   const MASSE = {
     RASTER: Bib.RASTER,
-    // Höhe des Streifens über dem Plan, der den Strompfadnummern vorbehalten ist; ein Vielfaches von 2 * RASTER.
-    STREIFEN: 40,
+    // Freier Raum über dem Plan für Texte und Nummern, die über der obersten Schiene stehen; ein Vielfaches von 2 * RASTER.
+    OBEN: 20,
     // Freier Raum rechts und unten neben dem Plan.
     RAND: 60,
     // Freier Raum links vom Plan: Hier stehen die Texte der ersten Spalte, die links vom Symbol beginnen.
     LINKS: 80,
-    // Grundlinie der Strompfadnummern im Streifen.
-    STROMPFAD_Y: 27,
     // Eine Nummer gehört zu dem Zweig, in dessen Ausdehnung (plus diesem Spielraum) ihre Stelle liegt.
     ZWEIG_SPIELRAUM: 10,
     SCHRIFT_STROMPFAD: 14,
@@ -181,28 +179,27 @@
     };
   }
 
-  /** Die Zeichenfläche: Raster, Streifen für die Strompfadnummern, Plan in vier Ebenen (Leitungen, Verbindungspunkte, Bauteile, Vorschau). */
+  /** Die Zeichenfläche: Raster und Plan in Ebenen (Leitungen, Verbindungspunkte, Bauteile, Beschriftung, Strompfadnummern, Vorschau). */
   function baueFlaeche(k) {
-    const { RASTER, STREIFEN, LINKS } = k.masse;
+    const { RASTER, OBEN, LINKS } = k.masse;
     const rasterId = 'sp-raster-' + k.kennung;
     const rasterMuster = s('pattern', { id: rasterId, width: RASTER, height: RASTER, patternUnits: 'userSpaceOnUse' },
       s('circle', { class: 'sp-rasterpunkt', cx: 0.5, cy: 0.5, r: 0.7 }));
-    const streifenFlaeche = s('rect', { class: 'sp-streifen', x: 0, y: 0, width: 100, height: STREIFEN });
     const leitungsEbene = s('g', { class: 'sp-ebene-leitungen' });
     const punktEbene = s('g', { class: 'sp-ebene-punkte' });
     const bauteilEbene = s('g', { class: 'sp-ebene-bauteile' });
     const textEbene = s('g', { class: 'sp-ebene-beschriftung' });
     const vorschauEbene = s('g', { class: 'sp-ebene-vorschau' });
     const pinMarke = s('circle', { class: 'sp-pinmarke', r: 7, display: 'none' });
-    const strompfadEbene = s('g', { class: 'sp-ebene-strompfade', transform: 'translate(' + LINKS + ' 0)' });
-    const planEbene = s('g', { class: 'sp-plan', transform: 'translate(' + LINKS + ' ' + STREIFEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke);
-    const welt = s('g', { class: 'sp-welt' }, streifenFlaeche, strompfadEbene, planEbene);
+    const strompfadEbene = s('g', { class: 'sp-ebene-strompfade' });
+    const planEbene = s('g', { class: 'sp-plan', transform: 'translate(' + LINKS + ' ' + OBEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, strompfadEbene, vorschauEbene, pinMarke);
+    const welt = s('g', { class: 'sp-welt' }, planEbene);
     const svg = s('svg', { class: 'sp-svg', width: 800, height: 500 },
       s('defs', null, rasterMuster),
       s('rect', { class: 'sp-hintergrund', width: '100%', height: '100%', fill: 'url(#' + rasterId + ')' }),
       welt);
     const flaeche = h('div', { class: 'sp-flaeche' }, svg);
-    Object.assign(k, { rasterMuster, streifenFlaeche, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke, strompfadEbene, welt, svg, flaeche });
+    Object.assign(k, { rasterMuster, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke, strompfadEbene, welt, svg, flaeche });
     k.ansicht = new Ansicht(flaeche, svg, { zeichne: () => k.zeichne(), inhalt: () => k.groesse, rand: 0 });
   }
 
@@ -307,13 +304,12 @@
 
   /** Passt Größe der Fläche, Zoom und Raster dem Inhalt an. */
   function passeGroesseAn(k, inhalt) {
-    const { LINKS, STREIFEN, RAND, RASTER } = k.masse;
-    k.groesse = { x: LINKS + inhalt.breit + RAND, y: inhalt.hoch + STREIFEN + RAND };
+    const { LINKS, OBEN, RAND, RASTER } = k.masse;
+    k.groesse = { x: LINKS + inhalt.breit + RAND, y: inhalt.hoch + OBEN + RAND };
     k.svg.setAttribute('width', Math.ceil(k.groesse.x * k.ansicht.zoom));
     k.svg.setAttribute('height', Math.ceil(k.groesse.y * k.ansicht.zoom));
     k.welt.setAttribute('transform', 'scale(' + k.ansicht.zoom + ')');
-    k.streifenFlaeche.setAttribute('width', Math.max(k.groesse.x, k.flaeche.clientWidth / k.ansicht.zoom));
-    k.streifen.positioniere();
+    k.strompfade.positioniere();
     const rasterSchritt = (k.ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * k.ansicht.zoom;
     k.rasterMuster.setAttribute('width', rasterSchritt);
     k.rasterMuster.setAttribute('height', rasterSchritt);
@@ -327,7 +323,7 @@
     zeichneVerbindungspunkte(k);
     const inhalt = zeichneBauteile(k, sim, gewaehlt);
     if (sim) sim.fokusWieder();
-    k.streifen.zeichne();
+    k.strompfade.zeichne();
     passeGroesseAn(k, inhalt);
     zeichneVorschau(k);
     k.aktualisiereAnzeige();
@@ -576,11 +572,11 @@
     if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
   }
 
-  /** Nach einem Schritt im Verlauf: Eine laufende Aktion und ein offenes Streifenfeld enden, der Plan wird neu gezeigt. */
+  /** Nach einem Schritt im Verlauf: Eine laufende Aktion und eine offene Eingabe einer Strompfadnummer enden, der Plan wird neu gezeigt. */
   function nachSchritt(k, gelungen) {
     if (!gelungen) return;
     k.aktion = null;
-    k.streifen.schliesse(false);
+    k.strompfade.schliesse(false);
     k.geaendert();
   }
 
@@ -726,7 +722,7 @@
     k.schliesseMenue();
     k.dialoge.schliesse();
     k.eigenschaften.schliesse(true);
-    k.streifen.schliesse(true);
+    k.strompfade.schliesse(true);
     k.seite.zoom = k.ansicht.zoom;
     k.seite.scroll = { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop };
     k.satz.wechsle(id);
@@ -856,7 +852,7 @@
     k.schliesseMenue();
     k.dialoge.schliesse();
     k.eigenschaften.schliesse(false);
-    k.streifen.schliesse(false);
+    k.strompfade.schliesse(false);
     k.zeichne();
     if (k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
   }
@@ -865,7 +861,7 @@
   function beende(k) {
     k.simModus.stoppe();
     k.eigenschaften.schliesse(false);
-    k.streifen.schliesse(false);
+    k.strompfade.schliesse(false);
     k.aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
     k.dialoge.schliesse();
   }
@@ -1015,7 +1011,7 @@
       stufen: () => Beschriftung.stufen(erstellen ? entwurf.beschriftung : aufgabe.beschriftung, erstellen),
       punkt: (e) => {
         const p = k.ansicht.punkt(e);
-        return { x: p.x - k.masse.LINKS, y: p.y - k.masse.STREIFEN };
+        return { x: p.x - k.masse.LINKS, y: p.y - k.masse.OBEN };
       },
       zeichne: () => zeichne(k),
       zeichneVorschau: () => zeichneVorschau(k),
@@ -1064,7 +1060,7 @@
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
-    k.streifen = global.PlanStrompfadstreifen.baue(k);
+    k.strompfade = global.PlanStrompfade.baue(k);
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
     verdrahteKnoepfe(k);
@@ -1151,7 +1147,7 @@
 
   /**
    * Die Vorgabe der Aufgabe, wie der Editor sie beim Start zeigt, ohne Simulation und Bedienelemente (SVG als Text,
-   * ohne Namensraum); null, wenn sie keine Bauteile hat. Die Strompfadnummern stehen so darüber wie im Editor. Die Zeichnung
+   * ohne Namensraum); null, wenn sie keine Bauteile hat. Die Strompfadnummern stehen wie im Editor an ihren Strompfaden. Die Zeichnung
    * ist so groß wie der Plan; ein breiter Plan wird beim Einbinden verkleinert, nie beschnitten.
    */
   function druckVorlage(aufgabe) {
@@ -1163,10 +1159,10 @@
       const keine = new Set();
       const teile = bauteilKnoten(modell, null, keine);
       const stufen = Beschriftung.stufen(aufgabe.beschriftung, false);
-      const nummernKnoten = global.PlanStrompfadstreifen.nummern(MASSE, stufen.strompfade, modell.bauteile, modell.strompfade, -1).teile;
-      // Der Ausschnitt reicht über alles, was gezeichnet wird: Symbole samt Schrift (der Leiter links einer Schiene), Leitungen
-      // und Beschriftungen. Über dem Plan steht der Streifen der Nummern nur, wenn es welche gibt.
-      const punkte = [];
+      const strompfade = global.PlanStrompfade.nummern(MASSE, stufen.strompfade, modell);
+      // Der Ausschnitt reicht über alles, was gezeichnet wird: Symbole samt Schrift (der Leiter links einer Schiene), Leitungen,
+      // Beschriftungen und Strompfadnummern.
+      const punkte = strompfade.punkte.slice();
       modell.bauteile.forEach((b) => {
         const kb = Symbole.begrenzung(b);
         punkte.push([kb.x1, kb.y1], [kb.x2, kb.y2]);
@@ -1177,15 +1173,13 @@
       const oben = Math.min(...punkte.map((q) => q[1]));
       const rechts = Math.max(...punkte.map((q) => q[0]));
       const unten = Math.max(...punkte.map((q) => q[1]));
-      const streifen = nummernKnoten.length ? MASSE.STREIFEN : 0;
       const dx = DRUCK_RAND - links;
-      const dy = DRUCK_RAND + streifen - oben;
+      const dy = DRUCK_RAND - oben;
       const breite = Math.ceil(dx + rechts + DRUCK_RAND);
       const hoehe = Math.ceil(dy + unten + DRUCK_RAND);
       const inhalt = [];
-      if (nummernKnoten.length) inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + DRUCK_RAND + ')' }, ...nummernKnoten));
       inhalt.push(s('g', { transform: 'translate(' + dx + ' ' + dy + ')' },
-        ...leitungsKnoten(modell, null, keine), ...verbindungspunktKnoten(modell), ...teile.koerper, ...teile.texte));
+        ...leitungsKnoten(modell, null, keine), ...verbindungspunktKnoten(modell), ...teile.koerper, ...teile.texte, ...strompfade.teile));
       return druckSvg('Vorgegebener Stromlaufplan', breite, hoehe, inhalt);
     });
   }

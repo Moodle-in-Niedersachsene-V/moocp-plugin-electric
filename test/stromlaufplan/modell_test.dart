@@ -2661,24 +2661,6 @@ T.sei = new EditorTeile.Seiten({}, true, {
       expect(nummern(), hasLength(1));
       expect(erg('beschrifteStrompfad', [5, 'x'])['ok'], isFalse);
     });
-
-    test('verschiebeStrompfad bucht einen Schritt, Ziel am Anfang nichts', () {
-      lade(
-        schaltung([], [], [
-          {'x': 100, 'nr': '1'},
-        ]),
-      );
-      final vorher = ruf('merke');
-      expect(erg('verschiebeStrompfad', [0, 100, vorher])['ok'], isFalse);
-      expect(ruf('kannRueckgaengig'), isFalse);
-      ruf('verschiebeStrompfad', [0, 140, vorher]);
-      ruf('verschiebeStrompfad', [0, 203, vorher]);
-      expect(ruf('verbuche', [vorher]), isTrue);
-      expect((nummern().single as Map)['x'], 200);
-      expect(ruf('rueckgaengig'), isTrue);
-      expect((nummern().single as Map)['x'], 100);
-      expect(ruf('kannRueckgaengig'), isFalse);
-    });
   });
 
   group('Beschriftungen ziehen', () {

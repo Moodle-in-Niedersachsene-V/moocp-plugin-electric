@@ -78,7 +78,7 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 
 - Wie L1: Die Lehrkraft baut im Erstellmodus des Stromlaufplan-Editors die Vorgabe (womit Lernende beginnen) und die Musterlösung, die KI liest und ändert den offenen Editor mit, „Fertig“ gibt den Stand frei, und eine Stromlaufplanaufgabe, die schon in Moodle steht, lässt sich aus der gelesenen Datei wieder öffnen, ändern (eingeordnet als nur Form, Schaltung oder Betriebsmittel) und neu einspielen.
 - Die Aufgabe nennt jedes Betriebsmittel, von dem ihre Anforderungen sprechen, mit Kennzeichen und Art; Lernende und Bewertung leiten sie nie aus der Musterlösung ab.
-- Je Aufgabe legt die Lehrkraft fest, wie Lernende beschriften: Kennzeichen und Anschlussbezeichnungen je „automatisch“, „Auswahlliste“ (mit richtigen und falschen Einträgen) oder „Freitext“, Strompfadnummern „automatisch“ oder „von Hand“; ohne Angabe Freitext und automatisch.
+- Je Aufgabe legt die Lehrkraft fest, wie Lernende beschriften: Kennzeichen „automatisch“, „Auswahlliste“ (mit richtigen und falschen Einträgen) oder „Freitext“, Anschlussbezeichnungen „automatisch“ oder „Freitext“, Strompfadnummern „automatisch“ oder „von Hand“; ohne Angabe Freitext und automatisch.
 - Die Musterlösung ist normgerecht: Der Erstellmodus zeigt ihre Formverstöße laufend, und die Prüfung der Aufgabe weist eine Musterlösung mit Formverstoß ab.
 - Die Lehrkraft kann die Vorgabe sperren: Lernende können deren Bauteile und Leitungen nicht verschieben, drehen, löschen oder umbeschriften, aber neue Leitungen daran anschließen. Die Bewertung hängt nie von der Sperre ab.
 

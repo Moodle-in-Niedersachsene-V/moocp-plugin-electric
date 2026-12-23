@@ -1,6 +1,8 @@
 /*
  * Das Feld „Eigenschaften“ des Stromlaufplan-Editors (global PlanEigenschaften): Kennzeichen, freier Text,
- * Anschlussbezeichnungen und die Zeit verzögerter Spulen eines Bauteils, je nach den Stufen der Beschriftung. Kein Fenster,
+ * Anschlussbezeichnungen und die Zeit verzögerter Spulen eines Bauteils, je nach den Stufen der Beschriftung. Bei Freitext
+ * steht für die Anschlüsse ein Bild des Symbols mit einem Feld je Anschluss da, das Kennzeichen schlägt die im Plan
+ * vorhandenen vor. Kein Fenster,
  * das die Fläche sperrt: Es steht neben dem Bauteil. Die Regeln dahinter stehen in editor/beschriftung.js; hier ist nur die
  * Oberfläche. Wird von editor/editor.js geladen und mit dem Kontext des Editors gebaut (siehe dort); läuft nur im Browser.
  *
@@ -21,7 +23,7 @@
   if (!Bib || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
     throw new Error('PlanEigenschaften: PlanBibliothek, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
-  const { h } = EditorTeile.dom;
+  const { h, s } = EditorTeile.dom;
 
   // ---------------- Felder ----------------
   const feld = (name, ...kinder) => h('label', { class: 'sp-feld' }, h('span', { class: 'sp-feld-name', text: name }), ...kinder);
@@ -83,10 +85,12 @@
     };
   }
 
-  function kennzeichenFreitext(aktuell) {
-    const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 20, 'aria-label': 'Kennzeichen', placeholder: 'zum Beispiel Q1' });
+  function kennzeichenFreitext(k, b, aktuell) {
+    const listeId = 'sp-bmk-liste-' + k.kennung;
+    const vorschlaege = h('datalist', { id: listeId }, ...Beschriftung.kennzeichenImPlan(k.modell.bauteile, b.id).map((bmk) => h('option', { value: bmk })));
+    const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 20, list: listeId, autocomplete: 'off', 'aria-label': 'Kennzeichen', placeholder: 'zum Beispiel Q1' });
     eingabe.value = aktuell;
-    return { name: 'Kennzeichen', elemente: [eingabe], lies: () => eingabe.value.trim(), formFehler: () => '', fokus: eingabe };
+    return { name: 'Kennzeichen', elemente: [eingabe, vorschlaege], lies: () => eingabe.value.trim(), formFehler: () => '', fokus: eingabe };
   }
 
   function kennzeichenFelder(k, b, e) {
@@ -101,7 +105,7 @@
     }
     const teile = Beschriftung.zerlegeKennzeichen(aktuell);
     const alsListe = schluessel === '' || (teile && schluessel === teile.buchstabe + teile.nummer);
-    return stufe === 'auswahlliste' && alsListe ? kennzeichenListe(teile) : kennzeichenFreitext(aktuell);
+    return stufe === 'auswahlliste' && alsListe ? kennzeichenListe(teile) : kennzeichenFreitext(k, b, aktuell);
   }
 
   // ---------------- Anschlussbezeichnungen ----------------
@@ -129,67 +133,52 @@
     };
   }
 
-  /** Stufe „Auswahlliste“: je Pol ein Paar aus der Liste der erlaubten Paare. */
-  function anschlussListe(k, b, pole) {
-    const bezeichnungen = b.anschluesse || {};
-    const sel = pole.map((p) => {
-      const eintraege = (Beschriftung.paarAuswahl(b.typ, bezeichnungen, p) || []).map((x) => ({ wert: x, text: x }));
-      return auswahlFeld([{ wert: '', text: '– wählen –' }].concat(eintraege), Beschriftung.paarText(bezeichnungen, p), 'Anschlüsse ' + (pole.length > 1 ? 'Pol ' + p.pol : ''));
-    });
-    // Im Erstellmodus folgt die Auswahl dem Vorschlag, wenn das Kennzeichen wechselt, bis die Lehrkraft selbst gewählt hat.
-    const aktuellerBmk = bmkVon(b);
-    let selbstGewaehlt = false;
-    sel.forEach((x) => x.addEventListener('change', () => { selbstGewaehlt = true; }));
-    return {
-      zeilen: pole.map((p, i) => feld(pole.length > 1 ? 'Anschlüsse Pol ' + p.pol : 'Anschlüsse', sel[i])),
-      werte: () => {
-        const aus = {};
-        pole.forEach((p, i) => {
-          const paar = sel[i].value === '' ? ['', ''] : sel[i].value.split('-');
-          aus[p.o] = paar[0];
-          aus[p.u] = paar[1] === undefined ? '' : paar[1];
-        });
-        return aus;
-      },
-      vorschau: (bmk) => {
-        if (!k.erstellen || selbstGewaehlt || bmk === aktuellerBmk) return;
-        const v = vorschlagFuer(k, b, bmk);
-        pole.forEach((p, i) => {
-          const t = Beschriftung.paarText(v, p);
-          if (Array.from(sel[i].options).some((o) => o.value === t)) sel[i].value = t;
-        });
-      },
-      fokus: sel[0],
-    };
+  /** Das Symbol, groß und in der Drehung des Plans, ohne Zustand und Beschriftung. */
+  function symbolBild(b, bild) {
+    const kopie = Object.assign({}, b, { id: '', x: 0, y: 0 });
+    return s('svg', { class: 'sp-anschlussbild-symbol', width: bild.breite, height: bild.hoehe, 'aria-hidden': 'true' },
+      s('g', { transform: 'translate(' + bild.versatz[0] + ' ' + bild.versatz[1] + ') scale(' + bild.zoom + ')' }, Symbole.zeichne(kopie, {})));
   }
 
-  /** Stufe „Freitext“: ein Eingabefeld je Anschluss. */
-  function anschlussFreitext(b, e) {
+  /** Stufe „Freitext“: ein Feld je Anschluss dort, wo seine Bezeichnung im Plan steht; Tab folgt den Polen. */
+  function anschlussFreitext(k, b, e) {
     const bezeichnungen = b.anschluesse || {};
+    const bild = Beschriftung.anschlussBild(b, Symbole.begrenzung(b));
     const eingaben = e.anschluesse.map((a) => {
-      const eingabe = h('input', { type: 'text', class: 'le-feld', maxlength: 8, 'aria-label': 'Anschluss ' + anschlussName(b, a.key) });
+      const platz = bild.felder.find((f) => f.key === a.key);
+      const eingabe = h('input', {
+        type: 'text', class: 'sp-anschlussfeld', maxlength: 8, autocomplete: 'off', 'aria-label': 'Anschluss ' + anschlussName(b, a.key),
+        title: 'Anschluss ' + anschlussName(b, a.key),
+        style: 'left:' + platz.x + 'px;top:' + platz.y + 'px;width:' + platz.breite + 'px;height:' + platz.hoehe + 'px',
+      });
       eingabe.value = typeof bezeichnungen[a.key] === 'string' ? bezeichnungen[a.key] : '';
       return eingabe;
     });
+    // Im Erstellmodus folgen die Felder dem Vorschlag, wenn das Kennzeichen wechselt, bis die Lehrkraft selbst getippt hat.
+    const aktuellerBmk = bmkVon(b);
+    let selbstGetippt = false;
+    eingaben.forEach((x) => x.addEventListener('input', () => { selbstGetippt = true; }));
+    const flaeche = h('div', { class: 'sp-anschlussbild', style: 'width:' + bild.breite + 'px;height:' + bild.hoehe + 'px' }, symbolBild(b, bild), ...eingaben);
     return {
-      zeilen: e.anschluesse.map((a, i) => feld('Anschluss ' + anschlussName(b, a.key), eingaben[i])),
+      zeilen: [h('div', { class: 'sp-anschlussgruppe', role: 'group', 'aria-label': 'Anschlüsse' }, h('span', { class: 'sp-feld-name', text: 'Anschlüsse' }), flaeche)],
       werte: () => {
         const aus = {};
         e.anschluesse.forEach((a, i) => { aus[a.key] = eingaben[i].value.trim(); });
         return aus;
       },
-      vorschau: () => {},
+      vorschau: (bmk) => {
+        if (!k.erstellen || selbstGetippt || bmk === aktuellerBmk) return;
+        const v = vorschlagFuer(k, b, bmk);
+        e.anschluesse.forEach((a, i) => { if (v[a.key]) eingaben[i].value = v[a.key]; });
+      },
       fokus: eingaben[0],
     };
   }
 
   function anschlussFelder(k, b, e) {
     if (e.rolle === 'text' || e.anschluesse.length === 0 || e.anschlussregel === 'fest') return null;
-    const stufe = k.stufen().anschluesse;
-    if (stufe === 'automatisch') return e.anschlussregel ? anschlussAutomatisch(k, b, e) : null;
-    const pole = Beschriftung.polPaare(b.typ);
-    if (stufe === 'auswahlliste' && e.auswahl && pole.length > 0) return anschlussListe(k, b, pole);
-    return anschlussFreitext(b, e);
+    if (k.stufen().anschluesse === 'automatisch') return e.anschlussregel ? anschlussAutomatisch(k, b, e) : null;
+    return anschlussFreitext(k, b, e);
   }
 
   // ---------------- Inhalt ----------------
@@ -256,14 +245,14 @@
   // ---------------- Lage ----------------
   /** Stellt das Feld rechts neben das Bauteil, wenn dort Platz ist, sonst links, und hält es im Editor. */
   function positioniereNeben(k, element, b) {
-    const { LINKS, STREIFEN } = k.masse;
+    const { LINKS, OBEN } = k.masse;
     const kb = Symbole.begrenzung(b);
     const r = k.svg.getBoundingClientRect();
     const hr = k.haupt.getBoundingClientRect();
     const z = k.ansicht.zoom;
     const rechts = r.left + (kb.x2 + LINKS) * z - hr.left + 16;
     const links = r.left + (kb.x1 + LINKS) * z - hr.left - 16;
-    const oben = r.top + (kb.y1 + STREIFEN) * z - hr.top;
+    const oben = r.top + (kb.y1 + OBEN) * z - hr.top;
     const breite = element.offsetWidth;
     const hoehe = element.offsetHeight;
     let x = rechts;
@@ -332,7 +321,7 @@
         return;
       }
       schliesse(true);
-      k.streifen.schliesse(true);
+      k.strompfade.schliesse(true);
       k.schliesseMenue();
       k.waehle([id]);
       k.status.meldung = '';

@@ -11,26 +11,26 @@
     {
       "id": "B2",
       "typ": "schiene",
-      "x": 80,
+      "x": 40,
       "y": 60,
       "leiter": "L2",
-      "laenge": 80
+      "laenge": 120
     },
     {
       "id": "B3",
       "typ": "schiene",
-      "x": 100,
+      "x": 40,
       "y": 80,
       "leiter": "L3",
-      "laenge": 80
+      "laenge": 140
     },
     {
       "id": "B4",
       "typ": "schiene",
-      "x": 200,
+      "x": 40,
       "y": 720,
       "leiter": "N",
-      "laenge": 480
+      "laenge": 640
     },
     {
       "id": "B5",

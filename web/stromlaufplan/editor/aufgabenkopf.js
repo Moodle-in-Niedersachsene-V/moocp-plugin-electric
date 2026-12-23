@@ -16,9 +16,10 @@
 
   const EditorTeile = global.EditorTeile;
   const Bib = global.PlanBibliothek;
+  const Beschriftung = global.PlanBeschriftung;
   const PlanSim = global.PlanSim;
-  if (!EditorTeile || !EditorTeile.dom || !Bib || !PlanSim) {
-    throw new Error('PlanAufgabenkopf: EditorTeile.dom, PlanBibliothek und PlanSim müssen vorher geladen sein.');
+  if (!EditorTeile || !EditorTeile.dom || !Bib || !PlanSim || !Beschriftung) {
+    throw new Error('PlanAufgabenkopf: EditorTeile.dom, PlanBibliothek, PlanSim und PlanBeschriftung müssen vorher geladen sein.');
   }
   const { h } = EditorTeile.dom;
 
@@ -40,8 +41,8 @@
   /** Die Gruppen der Beschriftung mit den Namen, die Lernende kennen, und den Wörtern der Stufen. */
   const GRUPPEN = [
     ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
-    ['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen. Im Erstellmodus siehst du die Auswahlliste.'],
-    ['strompfade', 'Strompfade', 'Ob der Editor die Strompfadnummern über den Zweigen selbst schreibt oder Lernende sie von Hand eintragen.'],
+    ['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen: in ein Bild des Symbols eintippen oder vom Editor vergeben lassen. Im Erstellmodus siehst du die Felder, schon ausgefüllt.'],
+    ['strompfade', 'Strompfade', 'Ob der Editor die Strompfadnummern an die Strompfade selbst schreibt oder Lernende sie von Hand eintragen.'],
   ];
   const STUFENNAME = { automatisch: 'automatisch', auswahlliste: 'Auswahlliste', freitext: 'Freitext', von_hand: 'von Hand' };
 
@@ -79,7 +80,7 @@
       h('span', { class: 'sp-ek-schalter-titel', id: fid('stufen'), text: 'Beschriftung der Lernenden:' }),
       ...GRUPPEN.map(([name, beschriftung, erklaerung]) => {
         const wahl = h('select', { class: 'le-feld sp-ek-wahl', id: fid('stufe-' + name) },
-          ...Bib.BESCHRIFTUNG_STUFEN[name].erlaubt.map((wert) => h('option', { value: wert, text: STUFENNAME[wert] })));
+          ...Beschriftung.erlaubteStufen(name).map((wert) => h('option', { value: wert, text: STUFENNAME[wert] })));
         stufenFelder[name] = wahl;
         return h('div', { class: 'sp-ek-pruef' }, h('label', { for: fid('stufe-' + name), text: beschriftung }), wahl, info(erklaerung));
       }));
@@ -135,7 +136,7 @@
       text.value = entwurf.aufgabentext;
       SCHALTER.forEach(([name]) => { schalterFelder[name].checked = entwurf.anzeige[name] === true; });
       sperre.checked = entwurf.vorgabeGesperrt === true;
-      const aktuell = Bib.beschriftungsstufen(entwurf.beschriftung);
+      const aktuell = Beschriftung.stufen(entwurf.beschriftung, false);
       GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
       zeigeBetriebsmittel();
     }
@@ -159,7 +160,7 @@
     });
     GRUPPEN.forEach(([name]) => stufenFelder[name].addEventListener('change', () => {
       entwurf.setzeStufe(name, stufenFelder[name].value);
-      // Die Stufe der Strompfade ändert den Streifen über dem Plan, und jede Stufe, was die Prüfung liest.
+      // Die Stufe der Strompfade ändert Nummern und Felder im Plan, und jede Stufe, was die Prüfung liest.
       k.zeichne();
       k.rueckmeldung.nachAenderung();
     }));

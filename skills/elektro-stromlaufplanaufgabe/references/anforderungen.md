@@ -52,7 +52,7 @@ Eine Formzeile hat `"art": "form"` und `regel` statt `ausdruck`:
 - Punkte einer Formzeile: `punkte` minus ein Punkt je Verstoß, nicht unter 0. Mit `punkte: 1` ist es alles oder nichts.
 - Eine Formzeile zählt nur, wenn ihre Regel im Plan etwas beurteilt hat (ein leerer Plan bekommt keine Formpunkte) und ihre Voraussetzungen erfüllt sind. Gib jeder Formzeile `setzt_voraus` auf eine Funktionsanforderung, die nur ein arbeitender Plan erfüllt (im Beispiel in `format.md` „einschalten“), sonst bekommt die unveränderte Vorgabe oder die Musterlösung ohne Leitungen Formpunkte, und die Prüfung meldet es.
 - Eine Formzeile kann nicht Voraussetzung einer anderen Zeile sein.
-- Auf der Beschriftungsstufe `automatisch` erfüllt der Editor `kennzeichen`, `anschluesse` bzw. `strompfade` selbst; eine Formzeile mit Punkten dafür weist die Prüfung ab. Wählt die Lehrkraft eine dieser Kategorien, braucht die Gruppe `auswahlliste` oder `freitext` (Strompfade: `von_hand`).
+- Auf der Beschriftungsstufe `automatisch` erfüllt der Editor `kennzeichen`, `anschluesse` bzw. `strompfade` selbst; eine Formzeile mit Punkten dafür weist die Prüfung ab. Wählt die Lehrkraft eine dieser Kategorien, braucht die Gruppe `auswahlliste` oder `freitext` (Anschlüsse: `freitext`, Strompfade: `von_hand`).
 - Die Formregeln sind allgemein und vergleichen nie mit der Musterlösung. Die Musterlösung muss alle fünf erfüllen, auch die, die die Aufgabe nicht bewertet.
 
 ## Punkte
