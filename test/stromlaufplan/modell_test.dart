@@ -635,6 +635,20 @@ globalThis.T = {
   });
 
   group('legeAn', () {
+    test('neuesBauteil ist, was legeAn anlegt, und ändert nichts', () {
+      final felder = {'leiter': 'N'};
+      final vorschau =
+          (erg('neuesBauteil', ['schiene', 43, 57, felder])['bauteil'] as Map)
+              .cast<String, Object?>();
+      expect(bauteile(), isEmpty);
+      final id = erg('legeAn', ['schiene', 43, 57, felder])['id'];
+      final angelegt = bauteile().single;
+      expect(angelegt['id'], id);
+      for (final feld in ['typ', 'x', 'y', 'leiter', 'laenge']) {
+        expect(angelegt[feld], vorschau[feld], reason: feld);
+      }
+    });
+
     test('setzt das Bauteil aufs Raster und lässt Vorgabewerte weg', () {
       final r = erg('legeAn', ['spule', 103, 207]);
       expect(r, {'ok': true, 'id': 'B1'});

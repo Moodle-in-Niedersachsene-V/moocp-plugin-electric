@@ -386,7 +386,10 @@
     return [griff(a.ende === 'anfang' ? li.x1 : li.x2, li.y1, 'sp-griff sp-griff-aktiv')];
   }
 
-  /** Zusammengehörige Symbole, Vorschau beim Ziehen einer Leitung, Auswahlrahmen, Hilfslinie und Griffe (billig, ohne alles neu zu zeichnen). */
+  /**
+   * Zusammengehörige Symbole, Vorschau beim Ziehen einer Leitung und beim Setzen eines Bauteils, Auswahlrahmen, Hilfslinie
+   * und Griffe (billig, ohne alles neu zu zeichnen).
+   */
   function zeichneVorschau(k) {
     const a = k.aktion;
     let teile = [];
@@ -395,7 +398,10 @@
     else if (a && a.art === 'rahmen' && a.bewegt) {
       teile = [s('rect', { class: 'sp-rahmen', x: Math.min(a.x0, a.x1), y: Math.min(a.y0, a.y1), width: Math.abs(a.x1 - a.x0), height: Math.abs(a.y1 - a.y0) })];
     }
-    if (k.fuehrung) teile.push(s('line', { class: 'sp-fuehrung', x1: k.fuehrung.x, y1: k.fuehrung.y1, x2: k.fuehrung.x, y2: k.fuehrung.y2 }));
+    const setzen = k.sim ? null : k.palette.vorschau();
+    if (setzen) teile.push(setzen.knoten);
+    const fuehrung = setzen ? setzen.fuehrung : k.fuehrung;
+    if (fuehrung) teile.push(s('line', { class: 'sp-fuehrung', x1: fuehrung.x, y1: fuehrung.y1, x2: fuehrung.x, y2: fuehrung.y2 }));
     const zugehoerige = k.sim ? [] : vorschauZugehoerige(k);
     k.vorschauEbene.replaceChildren(...zugehoerige.concat(teile, vorschauGriffe(k)));
   }
@@ -692,6 +698,7 @@
 
   function beiTaste(k, e) {
     if (e.key === 'Escape' && (k.menues.offen || k.dialoge.offen)) { schliesseOffenes(k, e); return; }
+    if (e.key === 'Escape' && k.leistenZug) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
     if (dateiTaste(k, e)) return;
     if (k.sim) {
       if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
@@ -992,7 +999,7 @@
       aktion: null,          // laufende Mausaktion (siehe zeiger.js)
       platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
       leistenZug: null,      // laufendes Ziehen aus der Leiste
-      fuehrung: null,        // Hilfslinie beim Setzen und Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
+      fuehrung: null,        // Hilfslinie beim Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
       hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
       markenListe: [],       // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }
       groesse: { x: 0, y: 0 },

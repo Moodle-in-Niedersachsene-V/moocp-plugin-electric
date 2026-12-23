@@ -7,7 +7,11 @@
  *     rahmen              das Element der Leiste
  *     eintraege           die Einträge { schluessel, typ, felder, name, titel, knopf }
  *     platziere(e, p)     setzt ein Bauteil des Eintrags e bei p (Plankoordinaten), wählt es und fragt bei einem Kontakt, wozu er gehört
- *     zeigeFuehrung(e, p) zeigt die Hilfslinie, an der das Bauteil unter dem Zeiger einrasten würde, oder entfernt sie
+ *     zeigeVorschau(e, p) merkt, dass der Zeiger mit dem Eintrag e bei p steht, und zeichnet die Vorschau
+ *     entferneVorschau()  nimmt die Vorschau wieder weg
+ *     vorschau()          null oder { knoten, fuehrung }: das Symbol an der Stelle, an die `platziere` das Bauteil setzen
+ *                         würde, und die Hilfslinie dazu; nur solange der Eintrag gezogen oder angeklickt ist
+ *     brichZiehenAb()     bricht ein Ziehen aus der Leiste ab, ohne etwas zu setzen (Esc)
  */
 (function (global) {
   'use strict';
@@ -44,6 +48,8 @@
   }
 
   function baue(k) {
+    /** Wo der Zeiger mit welchem Eintrag über der Fläche steht: { eintrag, punkt }, sonst null. */
+    let setzen = null;
     const leiste = h('div', { class: 'sp-bausteine-innen' });
     const eintraege = [];
     Bib.gruppen().forEach((name) => {
@@ -75,20 +81,42 @@
       else k.zeigeMeldung('Der Kontakt gehört zu einem Betriebsmittel, das es im Plan noch nicht gibt. Setze zuerst die Spule oder den Taster, dann wählst du es unter „Gehört zu“.', false);
     }
 
-    function platziere(eintrag, p) {
-      k.platzEintrag = null;
-      k.fuehrung = null;
+    /** Wo und mit welchen Anfangswerten das Bauteil entsteht; Vorschau und Setzen fragen beide hier. */
+    function entwurf(eintrag, p) {
       const lage = Einrasten.platzLage(k.modell.bauteile, eintrag, p);
-      const r = k.modell.legeAn(eintrag.typ, lage.x, lage.y, Object.assign({}, eintrag.felder, startwerte(eintrag.typ)));
-      if (!k.ergebnisAnzeigen(r)) { k.aktualisiereAnzeige(); return; }
+      return { lage: lage, felder: Object.assign({}, eintrag.felder, startwerte(eintrag.typ)) };
+    }
+
+    function platziere(eintrag, p) {
+      const { lage, felder } = entwurf(eintrag, p);
+      k.platzEintrag = null;
+      setzen = null;
+      const r = k.modell.legeAn(eintrag.typ, lage.x, lage.y, felder);
+      if (!k.ergebnisAnzeigen(r)) { k.zeichneVorschau(); k.aktualisiereAnzeige(); return; }
       k.waehle([r.id]);
       k.geaendert();
       fragePassendes(r.id);
     }
 
-    function zeigeFuehrung(eintrag, p) {
-      k.fuehrung = Einrasten.platzLage(k.modell.bauteile, eintrag, p).fuehrung;
+    function zeigeVorschau(eintrag, p) {
+      setzen = { eintrag: eintrag, punkt: p };
       k.zeichneVorschau();
+    }
+
+    function entferneVorschau() {
+      if (!setzen) return;
+      setzen = null;
+      k.zeichneVorschau();
+    }
+
+    // Die Lage wird erst beim Zeichnen bestimmt: Sie folgt so auch einem Plan, der sich unter dem ruhenden Zeiger ändert.
+    function vorschau() {
+      const aktiv = k.leistenZug ? k.leistenZug.eintrag : k.platzEintrag;
+      if (!setzen || setzen.eintrag !== aktiv) return null;
+      const { lage, felder } = entwurf(setzen.eintrag, setzen.punkt);
+      const neu = k.modell.neuesBauteil(setzen.eintrag.typ, lage.x, lage.y, felder);
+      if (!neu.ok) return null;
+      return { knoten: s('g', { class: 'sp-setzvorschau' }, Symbole.zeichne(neu.bauteil, {})), fuehrung: lage.fuehrung };
     }
 
     // ---------------- Ziehen und Anklicken ----------------
@@ -106,6 +134,8 @@
 
     function waehlePlatzEintrag(eintrag) {
       k.platzEintrag = k.platzEintrag === eintrag ? null : eintrag;
+      setzen = null;
+      k.zeichneVorschau();
       k.aktualisiereAnzeige();
     }
 
@@ -122,6 +152,7 @@
       k.schliesseMenue();
       k.status.meldung = '';
       fange(eintrag.knopf, e);
+      setzen = null;
       k.leistenZug = { eintrag: eintrag, zeiger: e.pointerId, x0: e.clientX, y0: e.clientY, geist: null };
     });
 
@@ -133,24 +164,30 @@
       const mass = Symbole.paletteMass(z.eintrag.typ);
       z.geist.style.left = (e.clientX - mass.breite / 2) + 'px';
       z.geist.style.top = (e.clientY - mass.hoehe / 2) + 'px';
-      if (imFlaechenbereich(e)) zeigeFuehrung(z.eintrag, k.punkt(e));
-      else if (k.fuehrung) { k.fuehrung = null; k.zeichneVorschau(); }
+      // Über der Fläche steht statt des Geists das Symbol selbst an der Stelle, an der es landet.
+      const ueberFlaeche = imFlaechenbereich(e);
+      z.geist.hidden = ueberFlaeche;
+      if (ueberFlaeche) zeigeVorschau(z.eintrag, k.punkt(e));
+      else entferneVorschau();
     });
 
     const leistenEnde = (e, abbruch) => {
       const z = k.leistenZug;
       if (!z || z.zeiger !== e.pointerId) return;
       k.leistenZug = null;
-      k.fuehrung = null;
       if (z.geist) {
         z.geist.remove();
         if (!abbruch && imFlaechenbereich(e)) { platziere(z.eintrag, k.punkt(e)); return; }
+        setzen = null;
         k.zeichneVorschau();
         k.aktualisiereAnzeige();
       } else if (!abbruch) {
         waehlePlatzEintrag(z.eintrag);
       }
     };
+    function brichZiehenAb() {
+      if (k.leistenZug) leistenEnde({ pointerId: k.leistenZug.zeiger }, true);
+    }
     leiste.addEventListener('pointerup', (e) => leistenEnde(e, false));
     leiste.addEventListener('pointercancel', (e) => leistenEnde(e, true));
     leiste.addEventListener('keydown', (e) => {
@@ -162,7 +199,7 @@
       }
     });
 
-    return { rahmen, eintraege, platziere, zeigeFuehrung };
+    return { rahmen, eintraege, platziere, zeigeVorschau, entferneVorschau, vorschau, brichZiehenAb };
   }
 
   global.PlanPalette = { baue };

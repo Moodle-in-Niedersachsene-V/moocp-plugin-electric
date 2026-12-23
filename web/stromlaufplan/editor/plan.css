@@ -118,6 +118,7 @@
 .sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
 .sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
+.sp-setzvorschau { opacity: .5; pointer-events: none; }
 
 /* --- Editor: Plan --- */
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

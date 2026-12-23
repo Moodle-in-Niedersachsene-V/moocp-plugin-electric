@@ -477,8 +477,7 @@
       if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e);
       if (!k.aktion) {
         setzeHover(e);
-        if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeFuehrung(k.platzEintrag, k.punkt(e));
-        else if (k.fuehrung && !k.leistenZug) { k.fuehrung = null; k.zeichneVorschau(); }
+        if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
         return;
       }
       const a = k.aktion;
@@ -535,7 +534,12 @@
 
     svg.addEventListener('pointerdown', beiRunter);
     svg.addEventListener('pointermove', beiBewegt);
-    svg.addEventListener('pointerleave', () => { if (!k.aktion) setzeHover(null); });
+    svg.addEventListener('pointerleave', () => {
+      if (k.aktion) return;
+      setzeHover(null);
+      // Ein Ziehen aus der Leiste führt die Leiste selbst: Sie hält den Zeiger.
+      if (!k.leistenZug) k.palette.entferneVorschau();
+    });
     svg.addEventListener('pointerup', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, false); });
     svg.addEventListener('pointercancel', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
     svg.addEventListener('lostpointercapture', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });

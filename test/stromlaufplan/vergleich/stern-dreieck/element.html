@@ -277,6 +277,7 @@
 .sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
 .sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
+.sp-setzvorschau { opacity: .5; pointer-events: none; }
 
 /* --- Editor: Plan --- */
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -7674,8 +7675,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       }
       return null;
     }
-    legeAn(typ, x, y, felder) {
-      if (this.nurLesen) return { ok: false };
+    neuesBauteil(typ, x, y, felder) {
       const e = PlanBibliothek.eintrag(typ);
       if (!e) return { ok: false, fehler: 'Den Bauteiltyp „' + typ + '“ gibt es nicht.' };
       if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return { ok: false };
@@ -7695,6 +7695,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const fehler = this._wendeFelderAn(b, f);
       if (fehler) return { ok: false, fehler: fehler };
       if (e.typ === 'schiene') b.x = Math.min(b.x, GRENZE - b.laenge);
+      return { ok: true, bauteil: b };
+    }
+    legeAn(typ, x, y, felder) {
+      if (this.nurLesen) return { ok: false };
+      const neu = this.neuesBauteil(typ, x, y, felder);
+      if (!neu.ok) return neu;
+      const b = neu.bauteil;
       const konflikt = this.kennzeichenFehler(b.bmk, typ, null);
       if (konflikt) return { ok: false, fehler: konflikt };
       return this.buche(() => {
@@ -9533,8 +9540,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e);
       if (!k.aktion) {
         setzeHover(e);
-        if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeFuehrung(k.platzEintrag, k.punkt(e));
-        else if (k.fuehrung && !k.leistenZug) { k.fuehrung = null; k.zeichneVorschau(); }
+        if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
         return;
       }
       const a = k.aktion;
@@ -9585,7 +9591,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     svg.addEventListener('pointerdown', beiRunter);
     svg.addEventListener('pointermove', beiBewegt);
-    svg.addEventListener('pointerleave', () => { if (!k.aktion) setzeHover(null); });
+    svg.addEventListener('pointerleave', () => {
+      if (k.aktion) return;
+      setzeHover(null);
+      if (!k.leistenZug) k.palette.entferneVorschau();
+    });
     svg.addEventListener('pointerup', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, false); });
     svg.addEventListener('pointercancel', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
     svg.addEventListener('lostpointercapture', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
@@ -9623,6 +9633,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       h('span', { class: 'sp-mini-feld' }, mini), h('span', { class: 'sp-eintragtext', text: eintrag.name }));
   }
   function baue(k) {
+    let setzen = null;
     const leiste = h('div', { class: 'sp-bausteine-innen' });
     const eintraege = [];
     Bib.gruppen().forEach((name) => {
@@ -9644,19 +9655,36 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (Beschriftung.gehoertZuKandidaten(k.modell.bauteile).length > 0) k.eigenschaften.oeffne(id);
       else k.zeigeMeldung('Der Kontakt gehört zu einem Betriebsmittel, das es im Plan noch nicht gibt. Setze zuerst die Spule oder den Taster, dann wählst du es unter „Gehört zu“.', false);
     }
-    function platziere(eintrag, p) {
-      k.platzEintrag = null;
-      k.fuehrung = null;
+    function entwurf(eintrag, p) {
       const lage = Einrasten.platzLage(k.modell.bauteile, eintrag, p);
-      const r = k.modell.legeAn(eintrag.typ, lage.x, lage.y, Object.assign({}, eintrag.felder, startwerte(eintrag.typ)));
-      if (!k.ergebnisAnzeigen(r)) { k.aktualisiereAnzeige(); return; }
+      return { lage: lage, felder: Object.assign({}, eintrag.felder, startwerte(eintrag.typ)) };
+    }
+    function platziere(eintrag, p) {
+      const { lage, felder } = entwurf(eintrag, p);
+      k.platzEintrag = null;
+      setzen = null;
+      const r = k.modell.legeAn(eintrag.typ, lage.x, lage.y, felder);
+      if (!k.ergebnisAnzeigen(r)) { k.zeichneVorschau(); k.aktualisiereAnzeige(); return; }
       k.waehle([r.id]);
       k.geaendert();
       fragePassendes(r.id);
     }
-    function zeigeFuehrung(eintrag, p) {
-      k.fuehrung = Einrasten.platzLage(k.modell.bauteile, eintrag, p).fuehrung;
+    function zeigeVorschau(eintrag, p) {
+      setzen = { eintrag: eintrag, punkt: p };
       k.zeichneVorschau();
+    }
+    function entferneVorschau() {
+      if (!setzen) return;
+      setzen = null;
+      k.zeichneVorschau();
+    }
+    function vorschau() {
+      const aktiv = k.leistenZug ? k.leistenZug.eintrag : k.platzEintrag;
+      if (!setzen || setzen.eintrag !== aktiv) return null;
+      const { lage, felder } = entwurf(setzen.eintrag, setzen.punkt);
+      const neu = k.modell.neuesBauteil(setzen.eintrag.typ, lage.x, lage.y, felder);
+      if (!neu.ok) return null;
+      return { knoten: s('g', { class: 'sp-setzvorschau' }, Symbole.zeichne(neu.bauteil, {})), fuehrung: lage.fuehrung };
     }
     function geistFuer(eintrag) {
       const mass = Symbole.paletteMass(eintrag.typ);
@@ -9670,6 +9698,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     function waehlePlatzEintrag(eintrag) {
       k.platzEintrag = k.platzEintrag === eintrag ? null : eintrag;
+      setzen = null;
+      k.zeichneVorschau();
       k.aktualisiereAnzeige();
     }
     const eintragVon = (ziel) => {
@@ -9684,6 +9714,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.schliesseMenue();
       k.status.meldung = '';
       fange(eintrag.knopf, e);
+      setzen = null;
       k.leistenZug = { eintrag: eintrag, zeiger: e.pointerId, x0: e.clientX, y0: e.clientY, geist: null };
     });
     leiste.addEventListener('pointermove', (e) => {
@@ -9694,23 +9725,28 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const mass = Symbole.paletteMass(z.eintrag.typ);
       z.geist.style.left = (e.clientX - mass.breite / 2) + 'px';
       z.geist.style.top = (e.clientY - mass.hoehe / 2) + 'px';
-      if (imFlaechenbereich(e)) zeigeFuehrung(z.eintrag, k.punkt(e));
-      else if (k.fuehrung) { k.fuehrung = null; k.zeichneVorschau(); }
+      const ueberFlaeche = imFlaechenbereich(e);
+      z.geist.hidden = ueberFlaeche;
+      if (ueberFlaeche) zeigeVorschau(z.eintrag, k.punkt(e));
+      else entferneVorschau();
     });
     const leistenEnde = (e, abbruch) => {
       const z = k.leistenZug;
       if (!z || z.zeiger !== e.pointerId) return;
       k.leistenZug = null;
-      k.fuehrung = null;
       if (z.geist) {
         z.geist.remove();
         if (!abbruch && imFlaechenbereich(e)) { platziere(z.eintrag, k.punkt(e)); return; }
+        setzen = null;
         k.zeichneVorschau();
         k.aktualisiereAnzeige();
       } else if (!abbruch) {
         waehlePlatzEintrag(z.eintrag);
       }
     };
+    function brichZiehenAb() {
+      if (k.leistenZug) leistenEnde({ pointerId: k.leistenZug.zeiger }, true);
+    }
     leiste.addEventListener('pointerup', (e) => leistenEnde(e, false));
     leiste.addEventListener('pointercancel', (e) => leistenEnde(e, true));
     leiste.addEventListener('keydown', (e) => {
@@ -9721,7 +9757,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         waehlePlatzEintrag(eintrag);
       }
     });
-    return { rahmen, eintraege, platziere, zeigeFuehrung };
+    return { rahmen, eintraege, platziere, zeigeVorschau, entferneVorschau, vorschau, brichZiehenAb };
   }
   global.PlanPalette = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -11358,7 +11394,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
     else if (a && a.art === 'rahmen' && a.bewegt) {
       teile = [s('rect', { class: 'sp-rahmen', x: Math.min(a.x0, a.x1), y: Math.min(a.y0, a.y1), width: Math.abs(a.x1 - a.x0), height: Math.abs(a.y1 - a.y0) })];
     }
-    if (k.fuehrung) teile.push(s('line', { class: 'sp-fuehrung', x1: k.fuehrung.x, y1: k.fuehrung.y1, x2: k.fuehrung.x, y2: k.fuehrung.y2 }));
+    const setzen = k.sim ? null : k.palette.vorschau();
+    if (setzen) teile.push(setzen.knoten);
+    const fuehrung = setzen ? setzen.fuehrung : k.fuehrung;
+    if (fuehrung) teile.push(s('line', { class: 'sp-fuehrung', x1: fuehrung.x, y1: fuehrung.y1, x2: fuehrung.x, y2: fuehrung.y2 }));
     const zugehoerige = k.sim ? [] : vorschauZugehoerige(k);
     k.vorschauEbene.replaceChildren(...zugehoerige.concat(teile, vorschauGriffe(k)));
   }
@@ -11602,6 +11641,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   function beiTaste(k, e) {
     if (e.key === 'Escape' && (k.menues.offen || k.dialoge.offen)) { schliesseOffenes(k, e); return; }
+    if (e.key === 'Escape' && k.leistenZug) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
     if (dateiTaste(k, e)) return;
     if (k.sim) {
       if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
@@ -11855,7 +11895,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       aktion: null,          // laufende Mausaktion (siehe zeiger.js)
       platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
       leistenZug: null,      // laufendes Ziehen aus der Leiste
-      fuehrung: null,        // Hilfslinie beim Setzen und Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
+      fuehrung: null,        // Hilfslinie beim Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
       hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
       markenListe: [],       // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }
       groesse: { x: 0, y: 0 },

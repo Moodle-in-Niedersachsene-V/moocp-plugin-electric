@@ -369,7 +369,7 @@ Der Editor ist ein Zusammenbau aus Teilen, die über einen gemeinsamen Kontext (
 
 Aufgaben der Lernenden:
 
-- **Bauteil setzen:** Ein Bauteil aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; es rastet auf das Raster ein und, wenn die Achse eines Bauteils darüber oder darunter fast passt, auf dessen Achse, mit einer Hilfslinie als Zeichen. Auf ein anderes Bauteil lässt es sich nicht setzen.
+- **Bauteil setzen:** Ein Bauteil aus der Leiste auf die Fläche ziehen oder in der Leiste anklicken und dann in die Fläche klicken; es rastet auf das Raster ein und, wenn die Achse eines Bauteils darüber oder darunter fast passt, auf dessen Achse, mit einer Hilfslinie als Zeichen. Schon vor dem Loslassen oder Klicken steht das Symbol blass an genau der Stelle, an der es landet; außerhalb der Fläche folgt beim Ziehen ein kleines Bild dem Zeiger. Esc bricht ab. Auf ein anderes Bauteil lässt es sich nicht setzen.
 - **Leitung ziehen:** Von einem Anschluss, einer Schiene oder einer Leitung zu einem Anschluss, einer Schiene oder einer Leitung ziehen. Der Weg läuft rechtwinklig um fremde Anschlüsse; gibt es keinen solchen Weg, lehnt der Editor die Leitung mit einem Satz in der Statuszeile ab.
 - **Schienen beginnen untereinander:** Eine neu gesetzte Schiene übernimmt das linke Ende der am weitesten links beginnenden; beim Ziehen (ganz oder am linken Griff) rastet ihr linkes Ende innerhalb von zwei Rastern an dem einer anderen ein. Es ist ein Einrasten, keine Kopplung: Alt und die Pfeiltasten verschieben frei.
 - **Schiene verlängern:** Eine ausgewählte Schiene hat an beiden Enden Griffe zum Ziehen.

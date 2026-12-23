@@ -11,8 +11,8 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 
 ## Schritte
 
-1. Bauteil setzen per Ziehen. Ein Bauteil aus der Leiste auf die Fläche ziehen. Erwartet: ein Geist folgt dem Zeiger, das Bauteil liegt nach dem Loslassen mit seiner Achse (dem ersten Anschluss) unter dem Zeiger auf dem Raster und ist gewählt.
-2. Bauteil setzen per Klick. Ein Bauteil in der Leiste anklicken, dann in die Fläche klicken. Erwartet: Eintrag in der Leiste hervorgehoben, Statuszeile nennt den nächsten Schritt, ein Klick setzt das Bauteil, Esc bricht ab.
+1. Bauteil setzen per Ziehen. Ein Bauteil aus der Leiste auf die Fläche ziehen. Erwartet: außerhalb der Fläche folgt ein Geist dem Zeiger; über der Fläche verschwindet er und das Symbol steht blass, in Größe des Plans, mit seiner Achse (dem ersten Anschluss) unter dem Zeiger auf dem Raster und springt von Rasterstelle zu Rasterstelle (eine Schiene gleich am linken Ende der vorhandenen). Beim Loslassen liegt das Bauteil genau dort und ist gewählt. Esc während des Ziehens setzt nichts.
+2. Bauteil setzen per Klick. Ein Bauteil in der Leiste anklicken, dann in die Fläche klicken. Erwartet: Eintrag in der Leiste hervorgehoben, Statuszeile nennt den nächsten Schritt, über der Fläche steht die blasse Vorschau wie beim Ziehen (verlässt der Zeiger die Fläche, verschwindet sie), ein Klick setzt das Bauteil dorthin, Esc bricht ab.
 3. Schienen. L1, L2, L3, N, PE aus der Versorgungsgruppe setzen. Erwartet: Schiene mit Leiterbeschriftung, jede neue beginnt links wie die vorhandenen. Eine Schiene oder ihren linken Griff nahe an das linke Ende einer anderen ziehen rastet ein, weiter weg oder mit Alt bleibt sie frei.
 4. Verschieben. Ein Bauteil am Körper ziehen, auch mehrere gewählte. Erwartet: Leitungen gehen mit; beim Loslassen schneidet ein Bauteil auf einer Leitung diese auf; ein Rückgängig-Schritt.
 5. Pfeiltasten. Auswahl mit den Pfeiltasten um ein Raster schieben.

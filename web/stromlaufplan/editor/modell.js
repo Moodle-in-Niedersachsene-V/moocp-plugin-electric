@@ -33,6 +33,8 @@
  * Loslassen mit `stelleWieder(von)`.
  *
  * Bearbeiten
+ *   neuesBauteil(typ, x, y, felder)    { ok, bauteil }: das Bauteil, wie legeAn es anlegt, noch ohne Kennung (für die
+ *                                      Vorschau beim Setzen); ändert nichts. Ob es dort liegen darf, prüft erst legeAn.
  *   legeAn(typ, x, y, felder)          neues Bauteil am Rasterpunkt; { ok, id }. Es darf nicht auf einem anderen liegen. `felder` (freiwillig) sind Anfangswerte:
  *                                      bmk, text, zeit, anschluesse, dreh, leiter, laenge. Fällt es mit zwei Anschlüssen
  *                                      auf eine Leitung, wird diese aufgeschnitten (siehe legeAb). Das Kennzeichen vergibt
@@ -648,8 +650,7 @@
     }
 
     // ---------------- Bearbeiten ----------------
-    legeAn(typ, x, y, felder) {
-      if (this.nurLesen) return { ok: false };
+    neuesBauteil(typ, x, y, felder) {
       const e = PlanBibliothek.eintrag(typ);
       if (!e) return { ok: false, fehler: 'Den Bauteiltyp „' + typ + '“ gibt es nicht.' };
       if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return { ok: false };
@@ -669,6 +670,14 @@
       const fehler = this._wendeFelderAn(b, f);
       if (fehler) return { ok: false, fehler: fehler };
       if (e.typ === 'schiene') b.x = Math.min(b.x, GRENZE - b.laenge);
+      return { ok: true, bauteil: b };
+    }
+
+    legeAn(typ, x, y, felder) {
+      if (this.nurLesen) return { ok: false };
+      const neu = this.neuesBauteil(typ, x, y, felder);
+      if (!neu.ok) return neu;
+      const b = neu.bauteil;
       const konflikt = this.kennzeichenFehler(b.bmk, typ, null);
       if (konflikt) return { ok: false, fehler: konflikt };
       return this.buche(() => {
