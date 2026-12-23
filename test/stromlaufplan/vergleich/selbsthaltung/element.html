@@ -92,6 +92,9 @@
   font-size: 12px;
   color: #444;
 }
+/* Hilfsknopf der Lehrkraft: steht rechts in der Statuszeile und fällt nicht auf. */
+.le-debugknopf { flex: 0 0 auto; margin: 2px 8px; padding: 2px 8px; font-size: 12px; color: #555; background: transparent; border-color: #C4C4C4; white-space: nowrap; }
+.le-debugknopf[hidden] { display: none; }
 
 /* --- Menü --- */
 .le-menue {
@@ -278,6 +281,7 @@
 .sp-rasterpunkt { fill: #B5B5B5; }
 .sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
 .sp-setzvorschau { opacity: .5; pointer-events: none; }
+.sp-setzvorschau.sp-ungueltig { opacity: 1; }
 
 /* --- Editor: Plan --- */
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -5316,7 +5320,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   function schwaerzeSchluessel(text) {
     return text
-      .replace(/\/[^\/\s"'<>?#\\]+(\/(?:logik|api)\/)/g, '/<Schlüssel>$1')
+      .replace(/\/[^\/\s"'<>?#\\]+(\/(?:logik|stromlaufplan|gemeinsam|api)\/)/g, '/<Schlüssel>$1')
       .replace(/([?&;](?:token|key|sesskey|schluessel|sitzung|session)=)[^&\s"'<>]+/gi, '$1<ausgelassen>');
   }
   function debugJson(wert) {
@@ -5330,12 +5334,77 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function versuche(holen) {
     try { return holen(); } catch (fehler) { return { fehler: fehler && fehler.message ? fehler.message : String(fehler) }; }
   }
+  function debugText(kopf, abschnitte) {
+    const teile = kopf.slice();
+    for (const [name, holen] of abschnitte) {
+      teile.push('', `## ${name}`, debugJson(versuche(holen)));
+    }
+    return schwaerzeSchluessel(teile.join('\n')) + '\n';
+  }
+  function nurErlaubte(aufgabe, erlaubt) {
+    if ((aufgabe.anzeige || {}).musterloesung === true) return aufgabe;
+    const ergebnis = {};
+    const fehlt = [];
+    for (const k of Object.keys(aufgabe)) {
+      if (erlaubt.includes(k)) ergebnis[k] = aufgabe[k];
+      else fehlt.push(k);
+    }
+    if (fehlt.length) ergebnis.ausgelassen = `Nur mit dem Schalter „Musterlösung“ steht hier die ganze Aufgabe (ausgelassen: ${fehlt.join(', ')}).`;
+    return ergebnis;
+  }
+  function umgebung(version) {
+    const ort = global.location;
+    return {
+      zeitpunkt: new Date().toISOString(),
+      browser: global.navigator ? global.navigator.userAgent : null,
+      adresse: ort ? `${ort.pathname}${ort.search}` : null,
+      version: version || null,
+    };
+  }
   function debugKnopfSichtbar({ erstellen, freigeschaltet }) {
     return !!erstellen || !!freigeschaltet;
   }
   const DEBUG_KLICKS = 5;
   const DEBUG_FENSTER_MS = 3000;
-  EditorTeile.debug = { letzteFehler, merkeFehler, schwaerzeSchluessel, debugJson, versuche, debugKnopfSichtbar, DEBUG_KLICKS, DEBUG_FENSTER_MS };
+  const KNOPF_TITEL = 'Debug-Informationen kopieren';
+  function baueKnopf() {
+    return EditorTeile.dom.h('button', {
+      type: 'button', class: 'le-knopf le-debugknopf', hidden: true, text: KNOPF_TITEL,
+      title: 'Kopiert den ganzen Stand des Werkzeugs (Aufgabe, Schaltung, Bewertung, Simulation) als Text, zum Einfügen in ein Gespräch mit der KI, wenn etwas seltsam läuft',
+    });
+  }
+  function verdrahteKnopf({ knopf, statusZeile, erstellen, ablageUi, text, melde, freischalten }) {
+    const beschriftung = knopf.textContent;
+    let timer = null;
+    function kopiert() {
+      knopf.textContent = 'Kopiert ✓';
+      melde('Debug-Informationen in die Zwischenablage kopiert: In das Gespräch mit der KI einfügen.');
+      global.clearTimeout(timer);
+      timer = global.setTimeout(() => { knopf.textContent = beschriftung; }, 2500);
+    }
+    knopf.addEventListener('click', () => ablageUi.kopiereText(text(), KNOPF_TITEL, kopiert));
+    if (erstellen) return;
+    let frei = false;
+    let druecke = [];
+    function betaetigt() {
+      if (frei) return;
+      const jetzt = Date.now();
+      druecke = druecke.filter((t) => jetzt - t < DEBUG_FENSTER_MS).concat(jetzt);
+      if (druecke.length < DEBUG_KLICKS) return;
+      frei = true;
+      freischalten();
+    }
+    statusZeile.addEventListener('click', betaetigt);
+    statusZeile.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      betaetigt();
+    });
+  }
+  EditorTeile.debug = {
+    letzteFehler, merkeFehler, schwaerzeSchluessel, debugJson, versuche, debugText, nurErlaubte, umgebung,
+    debugKnopfSichtbar, baueKnopf, verdrahteKnopf, DEBUG_KLICKS, DEBUG_FENSTER_MS,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -7697,22 +7766,26 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (e.typ === 'schiene') b.x = Math.min(b.x, GRENZE - b.laenge);
       return { ok: true, bauteil: b };
     }
+    platzFehler(b) {
+      const konflikt = this.kennzeichenFehler(b.bmk, b.typ, null);
+      if (konflikt) return konflikt;
+      this.bauteile.push(b);
+      try {
+        return this._ueberdeckung([b.id]) || this._schnittMitFesterLeitung([b.id]);
+      } finally {
+        this.bauteile.pop();
+      }
+    }
     legeAn(typ, x, y, felder) {
       if (this.nurLesen) return { ok: false };
       const neu = this.neuesBauteil(typ, x, y, felder);
       if (!neu.ok) return neu;
       const b = neu.bauteil;
-      const konflikt = this.kennzeichenFehler(b.bmk, typ, null);
-      if (konflikt) return { ok: false, fehler: konflikt };
+      const problem = this.platzFehler(b);
+      if (problem) return { ok: false, fehler: problem };
       return this.buche(() => {
-        const ausgang = this.momentaufnahme();
         b.id = this._neueId('B');
         this.bauteile.push(b);
-        const problem = this._ueberdeckung([b.id]) || this._schnittMitFesterLeitung([b.id]);
-        if (problem) {
-          this.stelleWieder(ausgang);
-          return { ok: false, fehler: problem };
-        }
         this._schneide([b.id]);
         return { ok: true, id: b.id };
       });
@@ -9159,6 +9232,95 @@ body { margin: 0; padding: .5rem; background: transparent; }
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
+  const EditorTeile = global.EditorTeile;
+  if (!EditorTeile || !EditorTeile.debug) throw new Error('PlanDebug: gemeinsam/editor/debug.js muss vorher geladen sein.');
+  const debug = EditorTeile.debug;
+  const KOPF = ['# Debug-Informationen Stromlaufplan-Editor', 'Jeder Abschnitt ist JSON. Pläne („schaltung“) stehen im Dateiformat des Editors (Bauteile, Leitungen, Strompfadnummern, Lage x/y); „antwort“ ist der Fingerabdruck, den die STACK-Frage als ans1 sendet.'];
+  const FELDER = ['titel', 'aufgabentext', 'betriebsmittel', 'anforderungen', 'beschriftung', 'vorgabe_gesperrt', 'anzeige', 'ausgangsstellung'];
+  const BETRIEBSMITTEL = ['kennzeichen', 'art', 'text', 'zeit'];
+  const ANFORDERUNG = ['id', 'art', 'ausdruck', 'regel', 'punkte', 'kategorie', 'setzt_voraus'];
+  const BESCHRIFTUNG = ['kennzeichen', 'anschluesse', 'strompfade'];
+  const ANZEIGE = ['feedback', 'musterloesung', 'export', 'zwischenablage', 'vollbild'];
+  const PLAN = ['bauteile', 'leitungen', 'strompfade'];
+  function nur(wert, namen) {
+    if (!wert || typeof wert !== 'object') return wert;
+    const ergebnis = {};
+    namen.forEach((n) => { if (wert[n] !== undefined) ergebnis[n] = wert[n]; });
+    return ergebnis;
+  }
+  function debugAufgabe(aufgabe) {
+    const anzeige = aufgabe.anzeige || {};
+    if (anzeige.musterloesung === true) return aufgabe;
+    const o = debug.nurErlaubte(aufgabe, FELDER);
+    const anforderung = anzeige.feedback === true ? ANFORDERUNG.concat('text') : ANFORDERUNG;
+    if (Array.isArray(o.betriebsmittel)) o.betriebsmittel = o.betriebsmittel.map((b) => nur(b, BETRIEBSMITTEL));
+    if (Array.isArray(o.anforderungen)) o.anforderungen = o.anforderungen.map((a) => nur(a, anforderung));
+    if (o.beschriftung !== undefined) o.beschriftung = nur(o.beschriftung, BESCHRIFTUNG);
+    if (o.anzeige !== undefined) o.anzeige = nur(o.anzeige, ANZEIGE);
+    if (o.ausgangsstellung !== undefined) o.ausgangsstellung = nur(o.ausgangsstellung, PLAN);
+    return o;
+  }
+  function bewertungVon(seite) {
+    const rm = seite.rueckmeldung;
+    const bewertung = rm ? { veraltet: !!rm.veraltet, rechnet: !!rm.rechnet, abgebrochen: !!rm.abgebrochen, bericht: rm.bericht } : null;
+    return seite.formen ? { pruefung: bewertung, formregelnLaufend: seite.formen } : bewertung;
+  }
+  const seitenInfo = (s) => ({
+    id: s.id, titel: s.titel || null, nurLesen: s.modell.nurLesen,
+    schaltung: debug.versuche(() => s.modell.schaltung()),
+    antwort: debug.versuche(() => global.PlanPruefung.antwort(s.modell.schaltung())),
+  });
+  function simulation(k) {
+    const sim = k.sim;
+    if (!sim) return { laeuft: false };
+    const steuerung = sim.steuerung;
+    const a = steuerung.anzeige();
+    return {
+      laeuft: true,
+      seite: k.seite.id,
+      betaetigt: a.betriebsmittel.filter((b) => b.betaetigt).map((b) => b.name),
+      gehalten: Array.from(sim.halten.values()).map((info) => info.kennzeichen),
+      zustand: steuerung.zustand(),
+      geraete: a.betriebsmittel,
+      innenleben: a.innenleben,
+      restzeiten: a.restzeiten,
+      schwingt: steuerung.schwingt(),
+      schwingende: steuerung.schwingendeNamen(),
+      schwingtImmer: steuerung.schwingtImmer(),
+      schwingBedingungen: steuerung.schwingBedingungen(),
+      zuGross: steuerung.zuGross(),
+      wettlauf: steuerung.wettlauf(),
+      ausgeloest: a.ausgeloest,
+      kurzschluss: a.ks || a.kurzschlussBleibt,
+      kurzschlussAusloeser: a.kurzschlussAusloeser,
+      diagnosen: a.diagnosen,
+      hinweise: sim.anlage.hinweise,
+    };
+  }
+  function abschnitte(k) {
+    const ansicht = k.erstellen ? 'Erstellmodus (Aufgabe erstellen oder ändern)' : k.lesen ? 'Abgegebene Lösung (nur lesen)' : 'Schülermodus';
+    return [
+      ['Allgemein', () => Object.assign({ ansicht }, debug.umgebung(k.optionen.version), {
+        editorModus: k.sim ? 'simulation' : 'bearbeiten',
+        angezeigteSeite: k.seite.id,
+        nurLesen: k.lesen,
+        zoom: k.ansicht.zoom,
+        statusmeldung: k.status.meldung || null,
+      }, k.erstellen ? { veraendertSeitSpeichern: k.datei.veraendert() } : {})],
+      ['Aufgabe', () => (k.erstellen ? k.entwurf.exportiere() : debugAufgabe(k.aufgabe))],
+      ['Angezeigte Seite: Schaltung', () => seitenInfo(k.seite)],
+      ['Weitere Seiten', () => k.satz.liste.filter((s) => s !== k.seite).map((s) => Object.assign(seitenInfo(s), { bewertung: bewertungVon(s) }))],
+      ['Beschriftungsstufen', () => k.stufen()],
+      ['Simulation', () => simulation(k)],
+      ['Bewertung der angezeigten Seite', () => bewertungVon(k.seite)],
+      ['Letzte Fehler der Seite', () => debug.letzteFehler.slice()],
+    ];
+  }
+  const text = (k) => debug.debugText(KOPF, abschnitte(k));
+  global.PlanDebug = { text, debugAufgabe };
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+  'use strict';
   const Bib = global.PlanBibliothek;
   const Leitungen = global.PlanLeitungen;
   const Einrasten = global.PlanEinrasten;
@@ -9672,11 +9834,21 @@ body { margin: 0; padding: .5rem; background: transparent; }
     function zeigeVorschau(eintrag, p) {
       setzen = { eintrag: eintrag, punkt: p };
       k.zeichneVorschau();
+      k.statusZeile.textContent = k.statusText();
     }
     function entferneVorschau() {
       if (!setzen) return;
       setzen = null;
       k.zeichneVorschau();
+      k.statusZeile.textContent = k.statusText();
+    }
+    function vorschauKnoten(b, grund) {
+      const symbol = Symbole.zeichne(b, {});
+      if (!grund) return s('g', { class: 'sp-setzvorschau' }, symbol);
+      symbol.classList.add('sp-ausgewaehlt');
+      const kb = Symbole.begrenzung(b);
+      const halo = s('rect', { class: 'sp-halo', x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 });
+      return s('g', { class: 'sp-setzvorschau sp-ungueltig' }, halo, symbol);
     }
     function vorschau() {
       const aktiv = k.leistenZug ? k.leistenZug.eintrag : k.platzEintrag;
@@ -9684,7 +9856,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const { lage, felder } = entwurf(setzen.eintrag, setzen.punkt);
       const neu = k.modell.neuesBauteil(setzen.eintrag.typ, lage.x, lage.y, felder);
       if (!neu.ok) return null;
-      return { knoten: s('g', { class: 'sp-setzvorschau' }, Symbole.zeichne(neu.bauteil, {})), fuehrung: lage.fuehrung };
+      const grund = k.modell.platzFehler(neu.bauteil);
+      return { knoten: vorschauKnoten(neu.bauteil, grund), fuehrung: lage.fuehrung, grund: grund };
     }
     function geistFuer(eintrag) {
       const mass = Symbole.paletteMass(eintrag.typ);
@@ -11133,12 +11306,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
     PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
+    PlanDebug: global.PlanDebug,
   };
   const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
   if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
-  const { klemme, textBreite, klon, dom, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche } = EditorTeile;
+  const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
-  if (!dom || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
+  if (!dom || !debug || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
     throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, pfad } = dom;
@@ -11242,12 +11416,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.dateiWahl = k.mitExport ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     k.entwurfWahl = erstellen ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     k.haupt = h('div', { class: 'sp-haupt' }, k.palette.rahmen, k.flaeche, k.rueckmeldung.rahmen);
-    k.statusZeile = h('div', { class: 'le-status', role: 'status' });
+    k.statusZeile = h('div', { class: 'le-status', role: 'status', tabindex: erstellen ? null : '0' });
+    k.debugKnopf = debug.baueKnopf();
     k.status = new Statuszeile(k.statusZeile, () => k.aktualisiereAnzeige());
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
-      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, null), k.entwurfWahl, k.dateiWahl);
+      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
     container.textContent = '';
     container.appendChild(k.wurzel);
     k.menues = new Menue(k.wurzel, k.kennung, k.aufraeumer);
@@ -11408,6 +11583,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
         + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
     }
     if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
+    const setzen = k.palette.vorschau();
+    if (setzen && setzen.grund) return setzen.grund;
     if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
     if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
     return k.zeiger.hinweis()
@@ -11456,6 +11633,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.wurzel.classList.toggle('sp-seite-vorgabe', k.erstellen && k.seite.id === 'eigen');
     k.wurzel.classList.toggle('sp-seite-probe', k.erstellen && k.seite.id === 'probe');
     k.lesenBand.hidden = !k.lesen;
+    k.debugKnopf.hidden = !debug.debugKnopfSichtbar({ erstellen: k.erstellen, freigeschaltet: k.debugFrei });
   }
   function aktualisierePruefen(k, simuliert) {
     const { knoepfe } = k;
@@ -11899,6 +12077,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
       markenListe: [],       // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }
       groesse: { x: 0, y: 0 },
+      debugFrei: false,      // Seiten für Lernende: Der Debug-Knopf ist freigeschaltet
       sim: null,             // die laufende Simulation (siehe sim-modus.js) oder null im Bearbeitungsmodus
       auswahl: new Auswahl(), // Kennungen: Bauteile (B…) und Leitungen (V…) gemischt
     };
@@ -11970,6 +12149,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
     verdrahteKnoepfe(k);
+    debug.verdrahteKnopf({
+      knopf: k.debugKnopf, statusZeile: k.statusZeile, erstellen: k.erstellen, ablageUi: k.ablageUi,
+      text: () => global.PlanDebug.text(k),
+      melde: (satz) => k.zeigeMeldung(satz, false),
+      freischalten: () => { k.debugFrei = true; k.aktualisiereAnzeige(); },
+    });
     if (k.knoepfe.pruefen) k.knoepfe.pruefen.addEventListener('click', () => k.rueckmeldung.pruefeVomKnopf());
     k.editor = baueSchnittstelle(k);
     k.zeichne();

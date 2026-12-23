@@ -635,6 +635,20 @@ globalThis.T = {
   });
 
   group('legeAn', () {
+    test('platzFehler nennt, was legeAn ablehnt, und ändert nichts', () {
+      js.rufe('T.neuEditor');
+      erg('legeAn', ['spule', 100, 200]);
+      final vorher = plan();
+      Object? pruefe(int x, int y) => js.wert(
+        '(function () { var n = T.m.neuesBauteil("spule", $x, $y, {}); '
+        'return T.m.platzFehler(n.bauteil); })()',
+      );
+      expect(pruefe(100, 210), contains('läge auf'));
+      expect(pruefe(300, 200), isNull);
+      expect(plan(), vorher);
+      expect(erg('legeAn', ['spule', 100, 210])['fehler'], pruefe(100, 210));
+    });
+
     test('neuesBauteil ist, was legeAn anlegt, und ändert nichts', () {
       final felder = {'leiter': 'N'};
       final vorschau =

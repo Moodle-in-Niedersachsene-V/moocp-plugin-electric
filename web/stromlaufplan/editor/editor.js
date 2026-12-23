@@ -6,7 +6,7 @@
  * Zu laden, in dieser Reihenfolge: gemeinsam/kern/ausdruck.js, auswertung.js, erkundung.js, kern/plan-bibliothek.js,
  * kern/plan-sim.js, kern/plan-pruef.js (nur für die Rückmeldung nötig), gemeinsam/editor/*.js, editor/leitungen.js,
  * editor/beschriftung.js, editor/symbole.js, editor/modell.js, editor/einrasten.js, editor/entwurf.js, editor/sim-steuerung.js,
- * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
+ * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, editor/debug-abschnitte.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
  * eigenschaften.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Stile:
  * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
  *
@@ -54,6 +54,10 @@
  *   beiFertig, beiAbbruch Erstellmodus: Funktionen für „Fertig – an die KI geben“ (Argument: der Entwurf) und „Abbrechen“
  *   hilfe                 Erstellmodus: die Hilfethemen { name: { titel, kurz, schritte? } } für den Knopf „Hilfe“ (editor/hilfe.js: PLAN_HILFE)
  *   warnungBeimVerlassen  Erstellmodus: true lässt den Browser vor dem Verlassen mit Ungespeichertem warnen
+ *   version               Text, den die Debug-Informationen nennen
+ *
+ * Knopf „Debug-Informationen kopieren“ (rechts in der Statuszeile): im Erstellmodus sichtbar, auf Seiten für Lernende erst
+ * nach fünfmaligem Betätigen der Statuszeile (gemeinsam/editor/debug.js); den Inhalt bestimmt editor/debug-abschnitte.js.
  *
  * Der Kontext `k` verbindet die Teile: Er hält den Zustand, den mehrere Teile lesen und ändern (`modell`, `seite`, `aktion`,
  * `sim`, `lesen` …), die Elemente der Oberfläche und die Dienste, die ein Teil vom anderen braucht (`zeichne`, `geaendert`,
@@ -76,12 +80,13 @@
     PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
+    PlanDebug: global.PlanDebug,
   };
   const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
   if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
-  const { klemme, textBreite, klon, dom, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche } = EditorTeile;
+  const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
-  if (!dom || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
+  if (!dom || !debug || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
     throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, pfad } = dom;
@@ -210,12 +215,15 @@
     k.dateiWahl = k.mitExport ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     k.entwurfWahl = erstellen ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     k.haupt = h('div', { class: 'sp-haupt' }, k.palette.rahmen, k.flaeche, k.rueckmeldung.rahmen);
-    k.statusZeile = h('div', { class: 'le-status', role: 'status' });
+    // Auf Seiten für Lernende fokussierbar, damit der versteckte Debug-Knopf auch mit der Tastatur erscheint; ohne Hinweis.
+    k.statusZeile = h('div', { class: 'le-status', role: 'status', tabindex: erstellen ? null : '0' });
+    // Er steht rechts in der Statuszeile: In der Werkzeugleiste ist kein Platz, und dort unten fällt er nicht auf.
+    k.debugKnopf = debug.baueKnopf();
     k.status = new Statuszeile(k.statusZeile, () => k.aktualisiereAnzeige());
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
-      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, null), k.entwurfWahl, k.dateiWahl);
+      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
     container.textContent = '';
     container.appendChild(k.wurzel);
     k.menues = new Menue(k.wurzel, k.kennung, k.aufraeumer);
@@ -416,6 +424,8 @@
         + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
     }
     if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
+    const setzen = k.palette.vorschau();
+    if (setzen && setzen.grund) return setzen.grund;
     if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
     if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
     return k.zeiger.hinweis()
@@ -469,6 +479,7 @@
     k.wurzel.classList.toggle('sp-seite-vorgabe', k.erstellen && k.seite.id === 'eigen');
     k.wurzel.classList.toggle('sp-seite-probe', k.erstellen && k.seite.id === 'probe');
     k.lesenBand.hidden = !k.lesen;
+    k.debugKnopf.hidden = !debug.debugKnopfSichtbar({ erstellen: k.erstellen, freigeschaltet: k.debugFrei });
   }
 
   /**
@@ -1003,6 +1014,7 @@
       hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
       markenListe: [],       // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }
       groesse: { x: 0, y: 0 },
+      debugFrei: false,      // Seiten für Lernende: Der Debug-Knopf ist freigeschaltet
       sim: null,             // die laufende Simulation (siehe sim-modus.js) oder null im Bearbeitungsmodus
       auswahl: new Auswahl(), // Kennungen: Bauteile (B…) und Leitungen (V…) gemischt
     };
@@ -1082,6 +1094,12 @@
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
     verdrahteKnoepfe(k);
+    debug.verdrahteKnopf({
+      knopf: k.debugKnopf, statusZeile: k.statusZeile, erstellen: k.erstellen, ablageUi: k.ablageUi,
+      text: () => global.PlanDebug.text(k),
+      melde: (satz) => k.zeigeMeldung(satz, false),
+      freischalten: () => { k.debugFrei = true; k.aktualisiereAnzeige(); },
+    });
     if (k.knoepfe.pruefen) k.knoepfe.pruefen.addEventListener('click', () => k.rueckmeldung.pruefeVomKnopf());
     k.editor = baueSchnittstelle(k);
 

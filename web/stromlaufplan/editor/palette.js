@@ -7,10 +7,12 @@
  *     rahmen              das Element der Leiste
  *     eintraege           die Einträge { schluessel, typ, felder, name, titel, knopf }
  *     platziere(e, p)     setzt ein Bauteil des Eintrags e bei p (Plankoordinaten), wählt es und fragt bei einem Kontakt, wozu er gehört
- *     zeigeVorschau(e, p) merkt, dass der Zeiger mit dem Eintrag e bei p steht, und zeichnet die Vorschau
+ *     zeigeVorschau(e, p) merkt, dass der Zeiger mit dem Eintrag e bei p steht, und zeichnet die Vorschau samt Statuszeile
  *     entferneVorschau()  nimmt die Vorschau wieder weg
- *     vorschau()          null oder { knoten, fuehrung }: das Symbol an der Stelle, an die `platziere` das Bauteil setzen
- *                         würde, und die Hilfslinie dazu; nur solange der Eintrag gezogen oder angeklickt ist
+ *     vorschau()          null oder { knoten, fuehrung, grund }: das Symbol an der Stelle, an die `platziere` das Bauteil
+ *                         setzen würde, die Hilfslinie dazu und, wenn die Stelle abgelehnt würde, der Satz dazu (sonst null;
+ *                         das Symbol ist dann rot wie ein verschobenes Bauteil); nur solange der Eintrag gezogen oder
+ *                         angeklickt ist
  *     brichZiehenAb()     bricht ein Ziehen aus der Leiste ab, ohne etwas zu setzen (Esc)
  */
 (function (global) {
@@ -101,12 +103,24 @@
     function zeigeVorschau(eintrag, p) {
       setzen = { eintrag: eintrag, punkt: p };
       k.zeichneVorschau();
+      k.statusZeile.textContent = k.statusText();
     }
 
     function entferneVorschau() {
       if (!setzen) return;
       setzen = null;
       k.zeichneVorschau();
+      k.statusZeile.textContent = k.statusText();
+    }
+
+    /** Das blasse Symbol; an einer abgelehnten Stelle mit denselben Klassen wie ein Bauteil, das beim Verschieben rot wird. */
+    function vorschauKnoten(b, grund) {
+      const symbol = Symbole.zeichne(b, {});
+      if (!grund) return s('g', { class: 'sp-setzvorschau' }, symbol);
+      symbol.classList.add('sp-ausgewaehlt');
+      const kb = Symbole.begrenzung(b);
+      const halo = s('rect', { class: 'sp-halo', x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 });
+      return s('g', { class: 'sp-setzvorschau sp-ungueltig' }, halo, symbol);
     }
 
     // Die Lage wird erst beim Zeichnen bestimmt: Sie folgt so auch einem Plan, der sich unter dem ruhenden Zeiger ändert.
@@ -116,7 +130,8 @@
       const { lage, felder } = entwurf(setzen.eintrag, setzen.punkt);
       const neu = k.modell.neuesBauteil(setzen.eintrag.typ, lage.x, lage.y, felder);
       if (!neu.ok) return null;
-      return { knoten: s('g', { class: 'sp-setzvorschau' }, Symbole.zeichne(neu.bauteil, {})), fuehrung: lage.fuehrung };
+      const grund = k.modell.platzFehler(neu.bauteil);
+      return { knoten: vorschauKnoten(neu.bauteil, grund), fuehrung: lage.fuehrung, grund: grund };
     }
 
     // ---------------- Ziehen und Anklicken ----------------

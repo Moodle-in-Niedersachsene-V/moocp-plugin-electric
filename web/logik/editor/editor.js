@@ -92,7 +92,7 @@
   }
   const { h, s, fange, pfad, ohneBrowser } = dom;
   const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
-  const { letzteFehler, schwaerzeSchluessel, debugJson, versuche, debugKnopfSichtbar, DEBUG_KLICKS, DEBUG_FENSTER_MS } = debug;
+  const { letzteFehler, versuche, debugKnopfSichtbar, DEBUG_KLICKS, DEBUG_FENSTER_MS } = debug;
 
   const LogoSim = global.LogoSim;
   if (!LogoSim) throw new Error('LogoEditor: LogoSim (kern/logo-sim.js) muss vorher geladen sein.');
@@ -2157,41 +2157,15 @@
   // ==================================================================
   // 3b. Debug-Informationen (Knopf „Debug-Informationen kopieren“ in den Ansichten der Lehrkraft)
   // ==================================================================
-  // Der Text soll für sich allein reichen, damit ein Gespräch mit einer KI das Verhalten nachrechnen kann. Er wird hier
-  // aus Abschnitten zusammengesetzt; die Oberfläche (starte) liefert nur die Abschnitte. Jeder Abschnitt wird einzeln
-  // gesammelt, damit der Knopf gerade dann funktioniert, wenn etwas kaputt ist.
+  // Der Text soll für sich allein reichen, damit ein Gespräch mit einer KI das Verhalten nachrechnen kann. Kopfzeile und
+  // Felder stehen hier, das Zusammensetzen in gemeinsam/editor/debug.js; die Oberfläche (starte) liefert die Abschnitte.
 
-  /**
-   * Der Text der Debug-Informationen: eine Kopfzeile, dann je Abschnitt eine Überschrift und JSON. `abschnitte` ist eine
-   * Liste [Name, Funktion]; scheitert eine Funktion, steht ihre Fehlermeldung im Abschnitt, und die übrigen bleiben.
-   */
-  function debugText(abschnitte) {
-    const teile = ['# Debug-Informationen LOGO-Editor', 'Jeder Abschnitt ist JSON. Schaltungen stehen im Dateiformat des Editors (neg_ein, neg_aus, Lage x/y); „antwort“ ist die Zahlenliste [bl, aus], die an den Prüfkern geht.'];
-    for (const [name, holen] of abschnitte) {
-      teile.push('', `## ${name}`, debugJson(versuche(holen)));
-    }
-    return schwaerzeSchluessel(teile.join('\n')) + '\n';
-  }
+  const DEBUG_KOPF = ['# Debug-Informationen LOGO-Editor', 'Jeder Abschnitt ist JSON. Schaltungen stehen im Dateiformat des Editors (neg_ein, neg_aus, Lage x/y); „antwort“ ist die Zahlenliste [bl, aus], die an den Prüfkern geht.'];
+  const debugText = (abschnitte) => debug.debugText(DEBUG_KOPF, abschnitte);
 
   /** Felder der Aufgabe, die eine Seite für Lernende ohnehin zeigt (Anforderungen: ADR 0008). */
   const DEBUG_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anforderungen', 'anzeige', 'ausgangsstellung'];
-
-  /**
-   * Die Aufgabe im Text der Debug-Informationen auf Seiten für Lernende: Mit dem Schalter „Musterlösung“ ganz, sonst nur
-   * die Felder in DEBUG_FELDER; was fehlt (Musterlösung, Gegenproben), nennt ein Vermerk. Eine Liste der erlaubten
-   * Felder statt der verbotenen, damit der Editor in der STACK-Frage die Namen verborgener Felder nicht mitbringt.
-   */
-  function debugAufgabe(aufgabe) {
-    if ((aufgabe.anzeige || {}).musterloesung === true) return aufgabe;
-    const ergebnis = {};
-    const fehlt = [];
-    for (const k of Object.keys(aufgabe)) {
-      if (DEBUG_FELDER.includes(k)) ergebnis[k] = aufgabe[k];
-      else fehlt.push(k);
-    }
-    if (fehlt.length) ergebnis.ausgelassen = `Nur mit dem Schalter „Musterlösung“ steht hier die ganze Aufgabe (ausgelassen: ${fehlt.join(', ')}).`;
-    return ergebnis;
-  }
+  const debugAufgabe = (aufgabe) => debug.nurErlaubte(aufgabe, DEBUG_FELDER);
 
   // ==================================================================
   // 4. Editor
@@ -2256,7 +2230,6 @@
     const aufgabenSeite = () => erstellen && seite.id !== 'probe';
     // Seiten für Lernende: Der Debug-Knopf erscheint erst nach fünfmaligem Betätigen der Statuszeile (debugKnopfSichtbar).
     let debugFrei = false;
-    let statusDruecke = [];
     let seite = satz.aktuell;
     let modell = seite.modell;
 
@@ -2313,10 +2286,7 @@
     const dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
     // Sichtbar nach debugKnopfSichtbar (gesetzt in aktualisiereAnzeige). Er steht rechts in der Statuszeile: In der
     // Werkzeugleiste des Erstellmodus ist neben der Seitenwahl kein Platz, und dort unten fällt er nicht auf.
-    const debugKnopf = h('button', {
-      type: 'button', class: 'le-knopf le-debugknopf', hidden: true, text: 'Debug-Informationen kopieren',
-      title: 'Kopiert den ganzen Stand des Werkzeugs (Aufgabe, Schaltung, Bewertung, Simulation) als Text, zum Einfügen in ein Gespräch mit der KI, wenn etwas seltsam läuft',
-    });
+    const debugKnopf = debug.baueKnopf();
     const werkzeugleiste = baueWerkzeugleiste(
       dateiKnopf,
       gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.loeschen),
@@ -4068,14 +4038,10 @@
 
     function debugAbschnitte() {
       const ansicht = erstellen ? 'Erstellmodus (Aufgabe erstellen oder ändern)' : lesen ? 'Abgegebene Lösung (nur lesen)' : 'Schülermodus';
-      const ort = global.location;
       const abschnitte = [
         ['Allgemein', () => ({
           ansicht,
-          zeitpunkt: new Date().toISOString(),
-          browser: global.navigator ? global.navigator.userAgent : null,
-          adresse: ort ? `${ort.pathname}${ort.search}` : null,
-          version: optionen.version || null,
+          ...debug.umgebung(optionen.version),
           editorModus: modusName,
           angezeigteSeite: seite.id,
           nurLesen: lesen,
@@ -4093,34 +4059,12 @@
       return abschnitte;
     }
 
-    const debugKnopfText = debugKnopf.textContent;
-    let debugTimer = null;
-    function debugKopiert() {
-      debugKnopf.textContent = 'Kopiert ✓';
-      zeigeMeldung('Debug-Informationen in die Zwischenablage kopiert: In das Gespräch mit der KI einfügen.', false);
-      global.clearTimeout(debugTimer);
-      debugTimer = global.setTimeout(() => { debugKnopf.textContent = debugKnopfText; }, 2500);
-    }
-    debugKnopf.addEventListener('click', () => {
-      ablageUi.kopiereText(debugText(debugAbschnitte()), 'Debug-Informationen kopieren', debugKopiert);
+    debug.verdrahteKnopf({
+      knopf: debugKnopf, statusZeile, erstellen, ablageUi,
+      text: () => debugText(debugAbschnitte()),
+      melde: (satz) => zeigeMeldung(satz, false),
+      freischalten: () => { debugFrei = true; aktualisiereAnzeige(); },
     });
-    // Seiten für Lernende: fünfmal die Statuszeile (Klick, oder Enter/Leertaste mit Fokus darauf) in drei Sekunden.
-    function statusBetaetigt() {
-      if (debugFrei) return;
-      const jetzt = Date.now();
-      statusDruecke = statusDruecke.filter((t) => jetzt - t < DEBUG_FENSTER_MS).concat(jetzt);
-      if (statusDruecke.length < DEBUG_KLICKS) return;
-      debugFrei = true;
-      aktualisiereAnzeige();
-    }
-    if (!erstellen) {
-      statusZeile.addEventListener('click', statusBetaetigt);
-      statusZeile.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        statusBetaetigt();
-      });
-    }
 
     // ---------------- Schnittstelle ----------------
     const seiteMitId = (id) => {

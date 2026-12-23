@@ -119,6 +119,7 @@
 .sp-rasterpunkt { fill: #B5B5B5; }
 .sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
 .sp-setzvorschau { opacity: .5; pointer-events: none; }
+.sp-setzvorschau.sp-ungueltig { opacity: 1; }
 
 /* --- Editor: Plan --- */
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

@@ -106,6 +106,7 @@ const planEditorDateien = <String>[
   'stromlaufplan/editor/sim-anzeige.js',
   'stromlaufplan/editor/rueckmeldung.js',
   'stromlaufplan/editor/pruefung.js',
+  'stromlaufplan/editor/debug-abschnitte.js',
   'stromlaufplan/editor/zeiger.js',
   'stromlaufplan/editor/palette.js',
   'stromlaufplan/editor/eigenschaften.js',

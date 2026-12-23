@@ -34,7 +34,9 @@
  *
  * Bearbeiten
  *   neuesBauteil(typ, x, y, felder)    { ok, bauteil }: das Bauteil, wie legeAn es anlegt, noch ohne Kennung (für die
- *                                      Vorschau beim Setzen); ändert nichts. Ob es dort liegen darf, prüft erst legeAn.
+ *                                      Vorschau beim Setzen); ändert nichts. Ob es dort liegen darf, sagt platzFehler.
+ *   platzFehler(bauteil)               der Satz, warum legeAn ein Bauteil von neuesBauteil dort ablehnt, sonst null; ändert
+ *                                      nichts
  *   legeAn(typ, x, y, felder)          neues Bauteil am Rasterpunkt; { ok, id }. Es darf nicht auf einem anderen liegen. `felder` (freiwillig) sind Anfangswerte:
  *                                      bmk, text, zeit, anschluesse, dreh, leiter, laenge. Fällt es mit zwei Anschlüssen
  *                                      auf eine Leitung, wird diese aufgeschnitten (siehe legeAb). Das Kennzeichen vergibt
@@ -673,22 +675,28 @@
       return { ok: true, bauteil: b };
     }
 
+    platzFehler(b) {
+      const konflikt = this.kennzeichenFehler(b.bmk, b.typ, null);
+      if (konflikt) return konflikt;
+      // Für die Rechnung steht es kurz in der Liste; ohne Kennung ist es das einzige mit ''.
+      this.bauteile.push(b);
+      try {
+        return this._ueberdeckung([b.id]) || this._schnittMitFesterLeitung([b.id]);
+      } finally {
+        this.bauteile.pop();
+      }
+    }
+
     legeAn(typ, x, y, felder) {
       if (this.nurLesen) return { ok: false };
       const neu = this.neuesBauteil(typ, x, y, felder);
       if (!neu.ok) return neu;
       const b = neu.bauteil;
-      const konflikt = this.kennzeichenFehler(b.bmk, typ, null);
-      if (konflikt) return { ok: false, fehler: konflikt };
+      const problem = this.platzFehler(b);
+      if (problem) return { ok: false, fehler: problem };
       return this.buche(() => {
-        const ausgang = this.momentaufnahme();
         b.id = this._neueId('B');
         this.bauteile.push(b);
-        const problem = this._ueberdeckung([b.id]) || this._schnittMitFesterLeitung([b.id]);
-        if (problem) {
-          this.stelleWieder(ausgang);
-          return { ok: false, fehler: problem };
-        }
         this._schneide([b.id]);
         return { ok: true, id: b.id };
       });
