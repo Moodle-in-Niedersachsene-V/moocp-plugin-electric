@@ -92,7 +92,7 @@ void main() {
     // Nur die Logikaufgabe misst die Rechenzeit im Kern und sucht den Einzelfehler.
     expect(logikKopf.difference(planKopf), {'ms', 'korrektur'});
     // Nur der Plan nennt Hinweise der Aufgabe und die Quellen der Suche.
-    expect(planKopf.difference(logikKopf), {'hinweise', 'quellen'});
+    expect(planKopf.difference(logikKopf), {'hinweise', 'quellen', 'fehlende'});
   });
 
   test('die Zeile einer Anforderung: gemeinsame Felder und je Art eigene', () {

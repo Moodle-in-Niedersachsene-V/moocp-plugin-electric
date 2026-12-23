@@ -76,7 +76,14 @@
  *       Das Antwortfeld ans3, mit z über die Zahlen des Fingerabdrucks. Ohne anzeige.feedback der Aufgabe bleibt der
  *       Text leer. Der Text sagt, was Punkte kostet, in 900 Zeichen: die nicht erfüllten Anforderungen mit ihrem Text, die
  *       Betriebsmittel, die im Plan fehlen, die Verstöße gegen die Formregeln mit dem Bauteil, das sie nennen, und ein
- *       Gegenbeispiel; bei einem Plan mit Fehlern deren Sätze, bei einem schwingenden Plan, was schwingt.
+ *       Gegenbeispiel; bei einem Plan mit Fehlern deren Sätze, bei einem schwingenden Plan, was schwingt. Fehlt ein
+ *       Betriebsmittel, das eine Anforderung nennt, stehen vorn die Sätze aus fehlBefund, und die betroffenen
+ *       Anforderungen heißen „nicht prüfbar“ statt „nicht erfüllt“.
+ *   fehlBefund(bericht) → { namen, fehltTeile, fehlt, hinweise, ursachen, sperre }
+ *       Die Sätze zu den fehlenden Betriebsmitteln eines gültigen Berichts, für den Text der Auswertung und die Anzeige des
+ *       Editors: namen (Kennzeichen, die Zeilen nennen), fehltTeile („Schütz Q1“), fehlt (der Satz darüber oder null),
+ *       hinweise [{ text, bauteile }] (die Sätze zu `abweichung`, dann die Vermutungen aus `kandidaten`), ursachen (je Zeile
+ *       von ergebnisse „Nicht prüfbar, …“ oder null), sperre (Satz, dass weitere Zeilen erst danach zählen, oder null).
  *   auswerter(aufgabe, kennung, schluessel) → { fehler } oder { aendere(schaltung, schreibe) }
  *       Bewertet zu jeder Änderung des Plans in einem Zug und ruft schreibe(antwort, auswertung) mit dem Fingerabdruck als
  *       Text („[2,16,…]“, das Antwortfeld ans1, wie bei der Logikaufgabe) und dem Text der Auswertung; bei einem
@@ -108,6 +115,11 @@
  *
  * Bericht: { gueltig, fehler, punkte, hoechstpunkte, schwingt, zustaende, hinweise [Satz],
  *            quellen: [{ name, kennzeichen, bauteil, art, ort, fremd }],   // in der Zählung von start und ablauf
+ *            fehlende: [{ kennzeichen, art,             // je Betriebsmittel der Aufgabe, das der Plan nicht (mit seiner Art) hat
+ *              abweichung,                               // Satz, wenn unter dem Kennzeichen etwas anderes steht, sonst null
+ *              bauteile: [Kennungen],                    // die Symbole unter dem Kennzeichen (leer ohne)
+ *              kandidaten: [{ bauteil, kennzeichen }] }], // Hauptsymbole gleicher Art, die kein Betriebsmittel der Aufgabe sind
+ *                                                        // ('' ohne Kennzeichen); Tatsachen, keine Zuordnung, ohne Punkte
  *            ergebnisse: [{ id, text, punkte, art, kategorie?, regel?, erfuellt, erreicht,
  *              nicht_angerechnet, grund, grund_id,        // erfüllt, aber 0 Punkte
  *              start, ablauf, gegenbeispiel,              // nur bei verletzter „immer“-Anforderung
@@ -1852,6 +1864,19 @@
     return texte;
   }
 
+  /** Die Betriebsmittel der Aufgabe, die dem Plan fehlen, mit dem, was er dazu hat (siehe Bericht.fehlende). */
+  function fehlendeDesBerichts(anlage) {
+    const fremde = anlage.betriebsmittel.filter((bm) => bm.fremd);
+    return anlage.betriebsmittel.filter((bm) => !bm.fremd && bm.abwesend).map((bm) => ({
+      kennzeichen: bm.kennzeichen,
+      art: bm.art,
+      abweichung: bm.abweichung === undefined ? null : bm.abweichung,
+      bauteile: bm.haupt.concat(bm.abhaengige),
+      kandidaten: [].concat(...fremde.filter((f) => f.planArt === bm.art)
+        .map((f) => f.haupt.map((id) => ({ bauteil: id, kennzeichen: f.kennzeichen })))),
+    }));
+  }
+
   /** Die Quellen, wie der Bericht sie nennt: Nummer (ab 1) ist die Stelle in der Liste. */
   function quellenDesBerichts(liste) {
     return liste.map((q) => ({ name: q.name, kennzeichen: q.kennzeichen, bauteil: q.bauteil, art: q.art, ort: q.ort, fremd: q.fremd }));
@@ -1867,6 +1892,7 @@
       zustaende: zustaende,
       hinweise: [],
       quellen: quellen,
+      fehlende: [],
       ergebnisse: [],
     };
   }
@@ -1888,6 +1914,7 @@
       zustaende: ergebnis.zustaende,
       hinweise: hinweiseVon(anlage, m),
       quellen: quellenDesBerichts(m.quellenListe),
+      fehlende: fehlendeDesBerichts(anlage),
       ergebnisse: ergebnisse,
     };
   }
@@ -2137,6 +2164,125 @@
   /** Der Text einer Zeile ohne den Punkt am Ende, damit er in Anführungszeichen mitten im Satz stehen kann. */
   const ohnePunkt = (r) => anfName(r).replace(/\.$/, '');
 
+  const SPERRE = 'Anforderungen, die darauf aufbauen, zählen erst, wenn das behoben ist.';
+
+  const oderListe = (namen) => (namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' oder ' + namen[namen.length - 1]);
+
+  /**
+   * Die Vermutungen zu den fehlenden Betriebsmitteln `eintraege` (aus Bericht.fehlende), je Art eine für die Bauteile ohne
+   * Kennzeichen und eine je fremdem Kennzeichen. Sie behaupten nicht, dass ein Bauteil das gesuchte ist.
+   */
+  function vermutungen(eintraege) {
+    const nachArt = new Map();
+    eintraege.forEach((f) => {
+      if (!nachArt.has(f.art)) nachArt.set(f.art, []);
+      nachArt.get(f.art).push(f);
+    });
+    const liste = [];
+    nachArt.forEach((gleiche, art) => {
+      const namen = gleiche.map((f) => f.kennzeichen);
+      const was = PlanSim.artName(art);
+      const nachName = new Map();
+      gleiche[0].kandidaten.forEach((k) => {
+        if (!nachName.has(k.kennzeichen)) nachName.set(k.kennzeichen, []);
+        nachName.get(k.kennzeichen).push(k.bauteil);
+      });
+      const ohne = nachName.get('');
+      if (ohne !== undefined) {
+        const eins = ohne.length === 1;
+        liste.push({
+          text: 'Im Plan steht ' + (eins ? '' : ohne.length + '-mal ') + was + ' ohne Kennzeichen. Soll ' + (eins ? 'das ' : 'eines davon ') +
+            oderListe(namen) + ' sein, trag dort dieses Kennzeichen ein.',
+          bauteile: ohne,
+        });
+      }
+      nachName.forEach((bauteile, name) => {
+        if (name === '') return;
+        liste.push({ text: 'Im Plan heißt ' + was + ' ' + name + '; die Aufgabe nennt ' + aufzaehlung(namen) + '.', bauteile: bauteile });
+      });
+    });
+    return liste;
+  }
+
+  /** Die Ursache in der Zeile: erst die Betriebsmittel, die schlicht fehlen, dann die Sätze zu dem, was anders dasteht. */
+  function ursacheVon(r, abweichungen) {
+    if (!Array.isArray(r.fehlt) || r.fehlt.length === 0 || r.erfuellt) return null;
+    const schlicht = [];
+    const saetze = [];
+    r.fehlt.forEach((name, i) => {
+      if (abweichungen.has(name)) saetze.push(abweichungen.get(name));
+      else schlicht.push(r.fehlt_arten[i] + ' ' + name);
+    });
+    if (schlicht.length === 0) return 'Nicht prüfbar: ' + saetze.join(' ');
+    const anfang = schlicht.length === 1 ? 'Nicht prüfbar, im Plan fehlt: ' : 'Nicht prüfbar, im Plan fehlen: ';
+    return [anfang + aufzaehlung(schlicht) + '.'].concat(saetze).join(' ');
+  }
+
+  /** Hängen Punkte an Zeilen, die an fehlenden Betriebsmitteln scheitern: alle Punkte oder die meisten Zeilen? */
+  function gesperrtDurchFehlendes(b) {
+    const nachId = new Map(b.ergebnisse.map((r) => [r.id, r]));
+    const ursprung = (r) => {
+      const vorher = r.nicht_angerechnet ? nachId.get(r.grund_id) : undefined;
+      return vorher !== undefined && vorher !== r ? ursprung(vorher) : r;
+    };
+    const wartende = b.ergebnisse.filter((r) => {
+      if (!r.nicht_angerechnet) return false;
+      const wurzel = ursprung(r);
+      return !wurzel.erfuellt && Array.isArray(wurzel.fehlt) && wurzel.fehlt.length > 0;
+    });
+    const mitPunkten = b.ergebnisse.filter((r) => r.punkte > 0);
+    return wartende.length > 0 && (b.punkte === 0 || wartende.length * 2 > mitPunkten.length);
+  }
+
+  function fehlBefund(b) {
+    const arten = new Map();
+    b.ergebnisse.forEach((r) => (r.fehlt || []).forEach((name, i) => {
+      if (!arten.has(name)) arten.set(name, r.fehlt_arten[i]);
+    }));
+    const namen = Array.from(arten.keys());
+    const eintraege = namen.map((name) => b.fehlende.find((f) => f.kennzeichen === name));
+    const anders = eintraege.filter((f) => f.abweichung !== null);
+    const abweichungen = new Map(anders.map((f) => [f.kennzeichen, f.abweichung]));
+    const teile = namen.map((name) => arten.get(name) + ' ' + name);
+    const eins = teile.length === 1;
+    return {
+      namen: namen,
+      fehltTeile: teile,
+      fehlt: teile.length === 0 ? null : (eins ? 'Im Plan fehlt: ' : 'Im Plan fehlen: ') + aufzaehlung(teile) +
+        (eins ? ' (so nennt es die Aufgabe).' : ' (so nennt die Aufgabe sie).'),
+      hinweise: anders.map((f) => ({ text: f.abweichung, bauteile: f.bauteile })).concat(vermutungen(eintraege)),
+      ursachen: b.ergebnisse.map((r) => ursacheVon(r, abweichungen)),
+      sperre: gesperrtDurchFehlendes(b) ? SPERRE : null,
+    };
+  }
+
+  /** Platz für die Sätze zu fehlenden Betriebsmitteln: höchstens die Hälfte, damit für den Rest Platz bleibt. */
+  const KOPF_PLATZ = TEXT_PLATZ / 2;
+  /** Platz für den Satz, wie viele Hinweise fehlen. */
+  const REST_PLATZ = ' (99 weitere Hinweise)'.length;
+
+  /** Der Anfang der Rückmeldung zu fehlenden Betriebsmitteln ('' ohne): der Satz dazu, die Hinweise, die Folge. */
+  function kopfText(befund) {
+    if (befund.fehlt === null) return '';
+    const platz = KOPF_PLATZ - (befund.sperre === null ? 0 : befund.sperre.length + 1);
+    const eins = befund.fehltTeile.length === 1;
+    const fehlt = befund.fehlt.length <= platz ? befund.fehlt : satzMitListe(eins ? 'Im Plan fehlt: ' : 'Im Plan fehlen: ',
+      befund.fehltTeile, ', ', eins ? ' (so nennt es die Aufgabe).' : ' (so nennt die Aufgabe sie).', platz);
+    const texte = [fehlt];
+    let belegt = fehlt.length;
+    const hinweise = befund.hinweise.map((h) => h.text);
+    let n = 0;
+    while (n < hinweise.length && belegt + 1 + hinweise[n].length + (n < hinweise.length - 1 ? REST_PLATZ : 0) <= platz) {
+      texte.push(hinweise[n]);
+      belegt += 1 + hinweise[n].length;
+      n++;
+    }
+    const uebrig = hinweise.length - n;
+    if (uebrig > 0) texte.push('(' + uebrig + (uebrig === 1 ? ' weiterer Hinweis)' : ' weitere Hinweise)'));
+    if (befund.sperre !== null) texte.push(befund.sperre);
+    return texte.join(' ');
+  }
+
   /**
    * Die Sätze der Rückmeldung als { anfang, teile, trenner, ende, ablauf }, in der Reihenfolge ihrer Wichtigkeit; leere fehlen.
    * `ablauf`: Die Teile sind Schritte, von denen der letzte zählt.
@@ -2148,21 +2294,13 @@
     const mitVerstoss = (r) => r.art === 'form' && r.verstoesse.length > 0;
     const verstoesseDer = (regel) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && (r.regel === 'absicherung') === regel)
       .map((r) => r.verstoesse.map((v) => mitPunkt(v.text))));
-    const fehlend = [];
-    verletzt.forEach((r) => (r.fehlt || []).forEach((name, i) => {
-      const mitArt = r.fehlt_arten[i] + ' ' + name;
-      if (fehlend.indexOf(mitArt) < 0) fehlend.push(mitArt);
-    }));
-    // Ein Gegenbeispiel zu einer Anforderung, die ein fehlendes Betriebsmittel nennt, sagt nichts: Es fehlt ja das Bauteil.
-    const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !(r.fehlt && r.fehlt.length > 0))[0];
+    // Eine Anforderung, die ein fehlendes Betriebsmittel nennt, ist nicht prüfbar, und ein Gegenbeispiel zu ihr sagt nichts.
+    const unpruefbar = (r) => Array.isArray(r.fehlt) && r.fehlt.length > 0;
+    const genannt = (liste) => liste.map((r) => '„' + ohnePunkt(r) + '“');
+    const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !unpruefbar(r))[0];
     const saetze = [
-      { anfang: 'Nicht erfüllt: ', teile: verletzt.filter((r) => !mitVerstoss(r)).map((r) => '„' + ohnePunkt(r) + '“'), trenner: ', ', ende: '.' },
-      {
-        anfang: fehlend.length === 1 ? 'Im Plan fehlt: ' : 'Im Plan fehlen: ',
-        teile: fehlend,
-        trenner: ', ',
-        ende: fehlend.length === 1 ? ' (so nennt es die Aufgabe).' : ' (so nennt die Aufgabe sie).',
-      },
+      { anfang: 'Nicht prüfbar, weil dafür im Plan etwas fehlt: ', teile: genannt(verletzt.filter(unpruefbar)), trenner: ', ', ende: '.' },
+      { anfang: 'Nicht erfüllt: ', teile: genannt(verletzt.filter((r) => !mitVerstoss(r) && !unpruefbar(r))), trenner: ', ', ende: '.' },
       { anfang: 'Absicherung: ', teile: verstoesseDer(true), trenner: ' ', ende: '' },
       { anfang: 'Formfehler: ', teile: verstoesseDer(false), trenner: ' ', ende: '' },
     ];
@@ -2171,16 +2309,18 @@
   }
 
   /**
-   * Die Rückmeldung als Text: was nicht erfüllt ist, soweit es Punkte kostet (die Punkte zeigt Maxima selbst), die Betriebsmittel,
-   * die im Plan fehlen, die Verstöße gegen die Formregeln mit dem Bauteil, das sie nennen, und ein Gegenbeispiel. Es sind höchstens
-   * TEXT_PLATZ Zeichen; jeder Satz bekommt gleich viel vom Rest, was ein Satz nicht braucht, bleibt für die folgenden.
+   * Die Rückmeldung als Text: vorn, was dem Plan an Betriebsmitteln fehlt (kopfText), dann, was nicht erfüllt ist, soweit es
+   * Punkte kostet (die Punkte zeigt Maxima selbst), die Verstöße gegen die Formregeln mit dem Bauteil, das sie nennen, und ein
+   * Gegenbeispiel. Es sind höchstens TEXT_PLATZ Zeichen; nach dem Kopf bekommt jeder Satz gleich viel vom Rest, was ein Satz
+   * nicht braucht, bleibt für die folgenden.
    */
   function rueckmeldungsText(b) {
     if (!b.gueltig) return 'Die Lösung kann nicht geprüft werden: ' + b.fehler.join(' ');
     if (b.schwingt) return b.ergebnisse[0].text;
     const saetze = rueckmeldungsSaetze(b);
-    const texte = [];
-    let rest = TEXT_PLATZ;
+    const kopf = kopfText(fehlBefund(b));
+    const texte = kopf === '' ? [] : [kopf];
+    let rest = TEXT_PLATZ - (kopf === '' ? 0 : kopf.length + 1);
     saetze.forEach((x, i) => {
       const platz = Math.floor(rest / (saetze.length - i));
       const satz = (x.ablauf ? satzMitAblauf : satzMitListe)(x.anfang, x.teile, x.trenner, x.ende, platz);
@@ -2482,6 +2622,6 @@
 
   return {
     GRENZE, MAX_QUELLEN, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
-    auswertungText, auswerter, vergleiche,
+    fehlBefund, auswertungText, auswerter, vergleiche,
   };
 });

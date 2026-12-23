@@ -1014,7 +1014,10 @@
       const planArt = planArtVon(g);
       const passt = planArt !== null && planArt === a.art;
       if (!passt) hinweise.push(abweichungsHinweis(kennzeichen, a.art, g, planArt));
-      liste.push(betriebsmittelVon(g, a.art, a, false, !passt));
+      const bm = betriebsmittelVon(g, a.art, a, false, !passt);
+      // Steht unter dem Kennzeichen etwas anderes, braucht die Rückmeldung den Satz dazu beim Betriebsmittel.
+      if (!passt && (planArt !== null || g.abhaengige.length > 0)) bm.abweichung = hinweise[hinweise.length - 1];
+      liste.push(bm);
     });
     return liste;
   }
@@ -1133,7 +1136,8 @@
    *                   Betriebsmittels, sonst null), art (der Aufgabe, bei fremden die des Plans), planArt (Antrieb des
    *                   ersten Hauptsymbols im Plan oder null), haupt [ids], abhaengige [ids], abwesend, fremd,
    *                   hilfskontakte (Feld der Bibliothek zum ersten Hauptsymbol, siehe plan-bibliothek.js, sonst null),
-   *                   liste, platz, text? und zeit? (nur wenn der Eintrag der Aufgabe sie als Text und als Zahl nennt) }
+   *                   liste, platz, text? und zeit? (nur wenn der Eintrag der Aufgabe sie als Text und als Zahl nennt),
+   *                   abweichung? (Satz; nur bei einem abwesenden, unter dessen Kennzeichen der Plan etwas anderes hat) }
    *                 abwesend: Der Plan hat kein passendes Hauptsymbol; das Betriebsmittel wirkt nie, seine Kontakte
    *                 bleiben in Ruhelage. fremd: Es gibt eine Aufgabe, und sie nennt das Betriebsmittel nicht.
    *                 liste ist 'bet', 'ausg', 'an' oder null, platz der Index darin (-1 bei null).

@@ -362,7 +362,7 @@
       }
       if (rm && rm.bericht) {
         teile.push(h('h2', { class: 'sp-fb-abschnitt', text: 'Punkte der Musterlösung' }));
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
         if (!rm.veraltet && an.gueltig && !an.schwingt && rm.bericht.punkte < rm.bericht.hoechstpunkte) {
           teile.push(h('div', { class: 'sp-fb-fehler', text: 'Die Musterlösung bekommt nicht alle Punkte. Die Prüfung der Aufgabe verlangt die volle Punktzahl: Baue die Musterlösung fertig oder ändere die Anforderungen.' }));
         }
@@ -380,7 +380,7 @@
         teile.push(notiz('Lernende sehen diese Rückmeldung nicht: „Lösung prüfen“ ist für sie nicht freigegeben.'));
       }
       if (rm.bericht) {
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
         ansichtKnoten(an, rm.veraltet, 'p').forEach((n) => teile.push(n));
       }
       return teile;

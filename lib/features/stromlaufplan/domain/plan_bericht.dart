@@ -78,6 +78,57 @@ class PlanQuelle {
   );
 }
 
+/// Ein Hauptsymbol im Plan, das zu einem fehlenden Betriebsmittel passen
+/// könnte: gleiche Art, aber kein Betriebsmittel der Aufgabe.
+class PlanKandidat {
+  /// Die Kennung des Bauteils im Plan.
+  final String bauteil;
+
+  /// Sein fremdes Kennzeichen, leer ohne Kennzeichen.
+  final String kennzeichen;
+
+  const PlanKandidat({required this.bauteil, required this.kennzeichen});
+
+  factory PlanKandidat.ausJson(JsonObjekt j) => PlanKandidat(
+    bauteil: j.text('bauteil'),
+    kennzeichen: j.text('kennzeichen'),
+  );
+}
+
+/// Ein Betriebsmittel der Aufgabe, das der Plan nicht (mit seiner Art) hat, mit
+/// dem, was der Plan dazu enthält. Tatsachen für die Rückmeldung: Sie ordnen
+/// kein Bauteil zu, und keine Punkte hängen daran.
+class PlanFehlendes {
+  final String kennzeichen;
+
+  /// Die Art, die die Aufgabe nennt.
+  final String art;
+
+  /// Der Satz dazu, wenn unter dem Kennzeichen etwas anderes steht (andere Art,
+  /// nur Kontakte), sonst `null`.
+  final String? abweichung;
+
+  /// Die Kennungen der Bauteile unter dem Kennzeichen.
+  final List<String> bauteile;
+  final List<PlanKandidat> kandidaten;
+
+  const PlanFehlendes({
+    required this.kennzeichen,
+    required this.art,
+    this.abweichung,
+    required this.bauteile,
+    required this.kandidaten,
+  });
+
+  factory PlanFehlendes.ausJson(JsonObjekt j) => PlanFehlendes(
+    kennzeichen: j.text('kennzeichen'),
+    art: j.text('art'),
+    abweichung: j.textOderNull('abweichung'),
+    bauteile: j.texte('bauteile'),
+    kandidaten: j.objekte('kandidaten', PlanKandidat.ausJson),
+  );
+}
+
 /// Ergebnis einer Zeile des Berichts. Die erste Zeile eines Berichts ist die
 /// eingebaute Anforderung „stabil“ (schwingt nicht, 0 Punkte).
 class PlanErgebnis {
@@ -195,6 +246,10 @@ class PlanBericht {
   /// Aufgabe in deren Reihenfolge, danach die fremden des Plans. Leer, wenn der
   /// Plan Fehler hat.
   final List<PlanQuelle> quellen;
+
+  /// Die Betriebsmittel der Aufgabe, die dem Plan fehlen, in der Reihenfolge der
+  /// Aufgabe. Leer, wenn der Plan Fehler hat.
+  final List<PlanFehlendes> fehlende;
   final List<PlanErgebnis> ergebnisse;
 
   /// Ob die Suche die Grenze der untersuchten Zustände erreicht hat
@@ -213,6 +268,7 @@ class PlanBericht {
     required this.zustaende,
     required this.hinweise,
     required this.quellen,
+    this.fehlende = const [],
     required this.ergebnisse,
   });
 
@@ -225,6 +281,7 @@ class PlanBericht {
     zustaende: j.ganzzahl('zustaende'),
     hinweise: j.texte('hinweise'),
     quellen: j.objekte('quellen', PlanQuelle.ausJson),
+    fehlende: j.objekte('fehlende', PlanFehlendes.ausJson),
     ergebnisse: j.objekte('ergebnisse', PlanErgebnis.ausJson),
   );
 }

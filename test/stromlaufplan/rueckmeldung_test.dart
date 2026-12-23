@@ -16,7 +16,7 @@ void main() {
     js = await PlanEditorZugriff.laden();
     js.ausfuehren('''
 function ansicht(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p)); }
-function ansichtMitPlan(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p), p, a); }
+function ansichtMitPlan(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p), p); }
 function formen(a, p) { return PlanRueckmeldung.formAnzeige(PlanPruef.formregeln(a, p)); }
 // Eine Uhr, die bei jeder Frage eine Millisekunde weiterläuft: Eine Scheibe von n ms erweitert etwa n Zustände.
 function scheiben(a, p, abbrechenNach) {

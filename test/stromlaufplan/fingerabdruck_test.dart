@@ -427,6 +427,130 @@ void main() {
       expect(text(plan('selbsthaltung')), isEmpty);
     });
 
+    /// Die Musterlösung, in der die Hauptsymbole mit [neu] ein anderes oder kein
+    /// Kennzeichen tragen.
+    Map<String, Object?> umbenannt(Map<String, String> neu) {
+      final p = kopie(beispielLoesung('selbsthaltung', 'muster'));
+      for (final b in (p['bauteile'] as List).cast<Map>()) {
+        final ersatz = neu[b['bmk']];
+        if (ersatz != null &&
+            b['typ'] != 'schliesser' &&
+            b['typ'] != 'hauptkontakt3') {
+          b['bmk'] = ersatz;
+        }
+      }
+      return p;
+    }
+
+    const sperre =
+        'Anforderungen, die darauf aufbauen, zählen erst, wenn das behoben ist.';
+    const fehltM1 =
+        'Im Plan fehlt: Drehstrommotor mit drei Klemmen M1 (so nennt es die Aufgabe).';
+
+    test('fehlt etwas, steht es vorn, mit Vermutung und Folge', () {
+      final t = text(umbenannt({'M1': ''}));
+      expect(
+        t,
+        startsWith(
+          '$fehltM1 Im Plan steht ein Drehstrommotor mit drei Klemmen ohne '
+          'Kennzeichen. Soll das M1 sein, trag dort dieses Kennzeichen ein. '
+          '$sperre Nicht prüfbar, weil dafür im Plan etwas fehlt: „',
+        ),
+      );
+      expect(t, isNot(contains('Nicht erfüllt')));
+      expect(t, isNot(contains('Gegenbeispiel')));
+    });
+
+    test('ein fremdes Kennzeichen an gleicher Art wird genannt', () {
+      expect(
+        text(umbenannt({'M1': 'M2'})),
+        startsWith(
+          '$fehltM1 Im Plan heißt ein Drehstrommotor mit drei Klemmen M2; '
+          'die Aufgabe nennt M1. $sperre ',
+        ),
+      );
+    });
+
+    test('ohne gleichartiges Bauteil gibt es keine Vermutung', () {
+      final p = umbenannt({});
+      (p['bauteile'] as List).removeWhere((b) => (b as Map)['typ'] == 'motor3');
+      (p['leitungen'] as List).clear();
+      final t = text(p);
+      expect(t, contains('Drehstrommotor mit drei Klemmen M1'));
+      expect(t, isNot(contains('Soll ')));
+      expect(t, isNot(contains('die Aufgabe nennt M1')));
+    });
+
+    test('zwei Kandidaten einer Art stehen in einem Satz', () {
+      expect(
+        text(umbenannt({'S0': '', 'S1': ''})),
+        contains(
+          'Im Plan steht 2-mal ein Taster ohne Kennzeichen. Soll eines davon '
+          'S1 oder S0 sein, trag dort dieses Kennzeichen ein.',
+        ),
+      );
+    });
+
+    test('steht etwas anderes unter dem Kennzeichen, folgt der Satz dazu', () {
+      final p = umbenannt({});
+      for (final b in (p['bauteile'] as List).cast<Map>()) {
+        if (b['bmk'] == 'S1') b['typ'] = 'schalter_s';
+      }
+      expect(
+        text(p),
+        contains(
+          '(so nennt es die Aufgabe). S1 ist in der Aufgabe ein Taster, im '
+          'Plan ein Schalter. ',
+        ),
+      );
+    });
+
+    test('der Bericht nennt, was der Plan zum Fehlenden hat', () {
+      final p = umbenannt({'M1': ''});
+      final b = kern.bericht(aufgabe, p);
+      final motor = (p['bauteile'] as List).cast<Map>().singleWhere(
+        (x) => x['typ'] == 'motor3',
+      )['id'];
+      expect(b['fehlende'], [
+        {
+          'kennzeichen': 'M1',
+          'art': 'motor3',
+          'abweichung': null,
+          'bauteile': <Object?>[],
+          'kandidaten': [
+            {'bauteil': motor, 'kennzeichen': ''},
+          ],
+        },
+      ]);
+      final kontakte = kern.bericht(aufgabe, umbenannt({'Q1': 'Q7'}));
+      final q1 = (kontakte['fehlende'] as List).cast<Map>().single;
+      expect(q1['abweichung'], startsWith('Q1 fehlt im Plan: Es gibt nur '));
+      expect(q1['bauteile'], isNotEmpty);
+      expect(
+        (q1['kandidaten'] as List).cast<Map>().single['kennzeichen'],
+        'Q7',
+      );
+      expect(kern.bericht(aufgabe, umbenannt({}))['fehlende'], isEmpty);
+    });
+
+    test('mit vielen Vermutungen bleibt Platz für den Rest', () {
+      final p = umbenannt({'M1': '', 'S0': 'S7', 'S1': 'S8', 'P1': 'P7'});
+      var nr = 0;
+      for (var i = 0; i < 12; i++) {
+        (p['bauteile'] as List).add({
+          'id': 'Z${nr++}',
+          'typ': 'leuchte',
+          'x': 1000 + i * 100,
+          'y': 1000,
+          'bmk': 'P${20 + i}',
+        });
+      }
+      final t = text(p);
+      expect(t.length, lessThanOrEqualTo(900));
+      expect(t, matches(RegExp(r'\(\d+ weitere(r Hinweis| Hinweise)\)')));
+      expect(t, contains('Nicht prüfbar'));
+    });
+
     test('höchstens 900 Zeichen; was nicht passt, wird gezählt', () {
       final leer = text(beispielLoesung('selbsthaltung', 'leer'));
       expect(leer.length, lessThanOrEqualTo(900));

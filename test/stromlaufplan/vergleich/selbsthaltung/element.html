@@ -1923,7 +1923,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const planArt = planArtVon(g);
       const passt = planArt !== null && planArt === a.art;
       if (!passt) hinweise.push(abweichungsHinweis(kennzeichen, a.art, g, planArt));
-      liste.push(betriebsmittelVon(g, a.art, a, false, !passt));
+      const bm = betriebsmittelVon(g, a.art, a, false, !passt);
+      if (!passt && (planArt !== null || g.abhaengige.length > 0)) bm.abweichung = hinweise[hinweise.length - 1];
+      liste.push(bm);
     });
     return liste;
   }
@@ -4598,6 +4600,17 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
     return texte;
   }
+  function fehlendeDesBerichts(anlage) {
+    const fremde = anlage.betriebsmittel.filter((bm) => bm.fremd);
+    return anlage.betriebsmittel.filter((bm) => !bm.fremd && bm.abwesend).map((bm) => ({
+      kennzeichen: bm.kennzeichen,
+      art: bm.art,
+      abweichung: bm.abweichung === undefined ? null : bm.abweichung,
+      bauteile: bm.haupt.concat(bm.abhaengige),
+      kandidaten: [].concat(...fremde.filter((f) => f.planArt === bm.art)
+        .map((f) => f.haupt.map((id) => ({ bauteil: id, kennzeichen: f.kennzeichen })))),
+    }));
+  }
   function quellenDesBerichts(liste) {
     return liste.map((q) => ({ name: q.name, kennzeichen: q.kennzeichen, bauteil: q.bauteil, art: q.art, ort: q.ort, fremd: q.fremd }));
   }
@@ -4611,6 +4624,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       zustaende: zustaende,
       hinweise: [],
       quellen: quellen,
+      fehlende: [],
       ergebnisse: [],
     };
   }
@@ -4631,6 +4645,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       zustaende: ergebnis.zustaende,
       hinweise: hinweiseVon(anlage, m),
       quellen: quellenDesBerichts(m.quellenListe),
+      fehlende: fehlendeDesBerichts(anlage),
       ergebnisse: ergebnisse,
     };
   }
@@ -4812,26 +4827,120 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   const mitPunkt = (satz) => (/[.!?]$/.test(satz) ? satz : satz + '.');
   const ohnePunkt = (r) => anfName(r).replace(/\.$/, '');
+  const SPERRE = 'Anforderungen, die darauf aufbauen, zählen erst, wenn das behoben ist.';
+  const oderListe = (namen) => (namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' oder ' + namen[namen.length - 1]);
+  function vermutungen(eintraege) {
+    const nachArt = new Map();
+    eintraege.forEach((f) => {
+      if (!nachArt.has(f.art)) nachArt.set(f.art, []);
+      nachArt.get(f.art).push(f);
+    });
+    const liste = [];
+    nachArt.forEach((gleiche, art) => {
+      const namen = gleiche.map((f) => f.kennzeichen);
+      const was = PlanSim.artName(art);
+      const nachName = new Map();
+      gleiche[0].kandidaten.forEach((k) => {
+        if (!nachName.has(k.kennzeichen)) nachName.set(k.kennzeichen, []);
+        nachName.get(k.kennzeichen).push(k.bauteil);
+      });
+      const ohne = nachName.get('');
+      if (ohne !== undefined) {
+        const eins = ohne.length === 1;
+        liste.push({
+          text: 'Im Plan steht ' + (eins ? '' : ohne.length + '-mal ') + was + ' ohne Kennzeichen. Soll ' + (eins ? 'das ' : 'eines davon ') +
+            oderListe(namen) + ' sein, trag dort dieses Kennzeichen ein.',
+          bauteile: ohne,
+        });
+      }
+      nachName.forEach((bauteile, name) => {
+        if (name === '') return;
+        liste.push({ text: 'Im Plan heißt ' + was + ' ' + name + '; die Aufgabe nennt ' + aufzaehlung(namen) + '.', bauteile: bauteile });
+      });
+    });
+    return liste;
+  }
+  function ursacheVon(r, abweichungen) {
+    if (!Array.isArray(r.fehlt) || r.fehlt.length === 0 || r.erfuellt) return null;
+    const schlicht = [];
+    const saetze = [];
+    r.fehlt.forEach((name, i) => {
+      if (abweichungen.has(name)) saetze.push(abweichungen.get(name));
+      else schlicht.push(r.fehlt_arten[i] + ' ' + name);
+    });
+    if (schlicht.length === 0) return 'Nicht prüfbar: ' + saetze.join(' ');
+    const anfang = schlicht.length === 1 ? 'Nicht prüfbar, im Plan fehlt: ' : 'Nicht prüfbar, im Plan fehlen: ';
+    return [anfang + aufzaehlung(schlicht) + '.'].concat(saetze).join(' ');
+  }
+  function gesperrtDurchFehlendes(b) {
+    const nachId = new Map(b.ergebnisse.map((r) => [r.id, r]));
+    const ursprung = (r) => {
+      const vorher = r.nicht_angerechnet ? nachId.get(r.grund_id) : undefined;
+      return vorher !== undefined && vorher !== r ? ursprung(vorher) : r;
+    };
+    const wartende = b.ergebnisse.filter((r) => {
+      if (!r.nicht_angerechnet) return false;
+      const wurzel = ursprung(r);
+      return !wurzel.erfuellt && Array.isArray(wurzel.fehlt) && wurzel.fehlt.length > 0;
+    });
+    const mitPunkten = b.ergebnisse.filter((r) => r.punkte > 0);
+    return wartende.length > 0 && (b.punkte === 0 || wartende.length * 2 > mitPunkten.length);
+  }
+  function fehlBefund(b) {
+    const arten = new Map();
+    b.ergebnisse.forEach((r) => (r.fehlt || []).forEach((name, i) => {
+      if (!arten.has(name)) arten.set(name, r.fehlt_arten[i]);
+    }));
+    const namen = Array.from(arten.keys());
+    const eintraege = namen.map((name) => b.fehlende.find((f) => f.kennzeichen === name));
+    const anders = eintraege.filter((f) => f.abweichung !== null);
+    const abweichungen = new Map(anders.map((f) => [f.kennzeichen, f.abweichung]));
+    const teile = namen.map((name) => arten.get(name) + ' ' + name);
+    const eins = teile.length === 1;
+    return {
+      namen: namen,
+      fehltTeile: teile,
+      fehlt: teile.length === 0 ? null : (eins ? 'Im Plan fehlt: ' : 'Im Plan fehlen: ') + aufzaehlung(teile) +
+        (eins ? ' (so nennt es die Aufgabe).' : ' (so nennt die Aufgabe sie).'),
+      hinweise: anders.map((f) => ({ text: f.abweichung, bauteile: f.bauteile })).concat(vermutungen(eintraege)),
+      ursachen: b.ergebnisse.map((r) => ursacheVon(r, abweichungen)),
+      sperre: gesperrtDurchFehlendes(b) ? SPERRE : null,
+    };
+  }
+  const KOPF_PLATZ = TEXT_PLATZ / 2;
+  const REST_PLATZ = ' (99 weitere Hinweise)'.length;
+  function kopfText(befund) {
+    if (befund.fehlt === null) return '';
+    const platz = KOPF_PLATZ - (befund.sperre === null ? 0 : befund.sperre.length + 1);
+    const eins = befund.fehltTeile.length === 1;
+    const fehlt = befund.fehlt.length <= platz ? befund.fehlt : satzMitListe(eins ? 'Im Plan fehlt: ' : 'Im Plan fehlen: ',
+      befund.fehltTeile, ', ', eins ? ' (so nennt es die Aufgabe).' : ' (so nennt die Aufgabe sie).', platz);
+    const texte = [fehlt];
+    let belegt = fehlt.length;
+    const hinweise = befund.hinweise.map((h) => h.text);
+    let n = 0;
+    while (n < hinweise.length && belegt + 1 + hinweise[n].length + (n < hinweise.length - 1 ? REST_PLATZ : 0) <= platz) {
+      texte.push(hinweise[n]);
+      belegt += 1 + hinweise[n].length;
+      n++;
+    }
+    const uebrig = hinweise.length - n;
+    if (uebrig > 0) texte.push('(' + uebrig + (uebrig === 1 ? ' weiterer Hinweis)' : ' weitere Hinweise)'));
+    if (befund.sperre !== null) texte.push(befund.sperre);
+    return texte.join(' ');
+  }
   function rueckmeldungsSaetze(b) {
     const gebraucht = new Set(b.ergebnisse.map((r) => r.grund_id).filter((id) => id !== undefined));
     const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && (r.punkte > 0 || gebraucht.has(r.id)));
     const mitVerstoss = (r) => r.art === 'form' && r.verstoesse.length > 0;
     const verstoesseDer = (regel) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && (r.regel === 'absicherung') === regel)
       .map((r) => r.verstoesse.map((v) => mitPunkt(v.text))));
-    const fehlend = [];
-    verletzt.forEach((r) => (r.fehlt || []).forEach((name, i) => {
-      const mitArt = r.fehlt_arten[i] + ' ' + name;
-      if (fehlend.indexOf(mitArt) < 0) fehlend.push(mitArt);
-    }));
-    const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !(r.fehlt && r.fehlt.length > 0))[0];
+    const unpruefbar = (r) => Array.isArray(r.fehlt) && r.fehlt.length > 0;
+    const genannt = (liste) => liste.map((r) => '„' + ohnePunkt(r) + '“');
+    const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !unpruefbar(r))[0];
     const saetze = [
-      { anfang: 'Nicht erfüllt: ', teile: verletzt.filter((r) => !mitVerstoss(r)).map((r) => '„' + ohnePunkt(r) + '“'), trenner: ', ', ende: '.' },
-      {
-        anfang: fehlend.length === 1 ? 'Im Plan fehlt: ' : 'Im Plan fehlen: ',
-        teile: fehlend,
-        trenner: ', ',
-        ende: fehlend.length === 1 ? ' (so nennt es die Aufgabe).' : ' (so nennt die Aufgabe sie).',
-      },
+      { anfang: 'Nicht prüfbar, weil dafür im Plan etwas fehlt: ', teile: genannt(verletzt.filter(unpruefbar)), trenner: ', ', ende: '.' },
+      { anfang: 'Nicht erfüllt: ', teile: genannt(verletzt.filter((r) => !mitVerstoss(r) && !unpruefbar(r))), trenner: ', ', ende: '.' },
       { anfang: 'Absicherung: ', teile: verstoesseDer(true), trenner: ' ', ende: '' },
       { anfang: 'Formfehler: ', teile: verstoesseDer(false), trenner: ' ', ende: '' },
     ];
@@ -4842,8 +4951,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     if (!b.gueltig) return 'Die Lösung kann nicht geprüft werden: ' + b.fehler.join(' ');
     if (b.schwingt) return b.ergebnisse[0].text;
     const saetze = rueckmeldungsSaetze(b);
-    const texte = [];
-    let rest = TEXT_PLATZ;
+    const kopf = kopfText(fehlBefund(b));
+    const texte = kopf === '' ? [] : [kopf];
+    let rest = TEXT_PLATZ - (kopf === '' ? 0 : kopf.length + 1);
     saetze.forEach((x, i) => {
       const platz = Math.floor(rest / (saetze.length - i));
       const satz = (x.ablauf ? satzMitAblauf : satzMitListe)(x.anfang, x.teile, x.trenner, x.ende, platz);
@@ -5091,7 +5201,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   return {
     GRENZE, MAX_QUELLEN, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
-    auswertungText, auswerter, vergleiche,
+    fehlBefund, auswertungText, auswerter, vergleiche,
   };
 });
 ;
@@ -9030,8 +9140,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   'use strict';
   const Anzeige = global.PlanSimAnzeige;
   const Bib = global.PlanBibliothek;
-  const Sim = global.PlanSim;
-  if (!Anzeige || !Bib || !Sim) throw new Error('PlanRueckmeldung: PlanSimAnzeige (editor/sim-anzeige.js), PlanBibliothek und PlanSim müssen vorher geladen sein.');
+  if (!Anzeige || !Bib) throw new Error('PlanRueckmeldung: PlanSimAnzeige (editor/sim-anzeige.js) und PlanBibliothek müssen vorher geladen sein.');
   const KATEGORIEN = {
     funktion: 'Funktion',
     sicherheit: 'Sicherheit',
@@ -9045,7 +9154,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const UNGUELTIG_TEXT = 'Die Lösung kann nicht geprüft werden:';
   const NICHTS_ZU_BEURTEILEN = 'Im Plan gibt es nichts, was diese Regel beurteilen könnte.';
   const WARTET_AUF_FEHLENDES = 'Wartet auf die fehlenden Betriebsmittel (siehe oben).';
-  const SPERRE = 'Anforderungen, die darauf aufbauen, zählen erst, wenn das behoben ist.';
   const REGELTEXT = {
     absicherung: 'Absicherung der Stromkreise',
     kennzeichen: 'Betriebsmittelkennzeichen',
@@ -9060,107 +9168,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function kategorieVon(r) {
     if (typeof r.kategorie === 'string' && r.kategorie !== '') return r.kategorie;
     return r.art === 'form' && typeof r.regel === 'string' ? r.regel : 'funktion';
-  }
-  function fehlendeBetriebsmittel(bericht) {
-    const gesehen = new Map();
-    bericht.ergebnisse.forEach((r) => {
-      const arten = Array.isArray(r.fehlt_arten) ? r.fehlt_arten : [];
-      (Array.isArray(r.fehlt) ? r.fehlt : []).forEach((name, i) => {
-        if (!gesehen.has(name)) gesehen.set(name, arten[i] || '');
-      });
-    });
-    return Array.from(gesehen, (e) => ({ name: e[0], art: e[1] }));
-  }
-  function fehltSatz(fehlende) {
-    if (fehlende.length === 0) return null;
-    const mitArt = fehlende.map((f) => (f.art ? f.art + ' ' : '') + f.name);
-    return fehlende.length === 1
-      ? 'Im Plan fehlt: ' + mitArt[0] + ' (so nennt es die Aufgabe).'
-      : 'Im Plan fehlen: ' + Anzeige.namenListe(mitArt) + ' (so nennt die Aufgabe sie).';
-  }
-  const FEHLT_ENDE = ' fehlt im Plan.';
-  function genaueSaetze(bericht, fehlende) {
-    const saetze = new Map();
-    fehlende.forEach((f) => {
-      const satz = bericht.hinweise.find((h) => h.indexOf(f.name + ' ist in der Aufgabe ') === 0 || h.indexOf(f.name + ' fehlt im Plan: ') === 0);
-      if (satz !== undefined) saetze.set(f.name, satz);
-    });
-    return saetze;
-  }
-  function ursacheVon(r, genaue) {
-    const arten = Array.isArray(r.fehlt_arten) ? r.fehlt_arten : [];
-    const schlicht = [];
-    const saetze = [];
-    r.fehlt.forEach((name, i) => {
-      if (genaue.has(name)) saetze.push(genaue.get(name));
-      else schlicht.push((arten[i] ? arten[i] + ' ' : '') + name);
-    });
-    if (schlicht.length === 0) return 'Nicht prüfbar: ' + saetze.join(' ');
-    const anfang = schlicht.length === 1 ? 'Nicht prüfbar, im Plan fehlt: ' : 'Nicht prüfbar, im Plan fehlen: ';
-    return [anfang + Anzeige.namenListe(schlicht) + '.'].concat(saetze).join(' ');
-  }
-  function kandidaten(plan, art, aufgabenKennzeichen) {
-    const ohne = [];
-    const fremd = new Map();
-    plan.bauteile.forEach((b) => {
-      const e = Bib.eintrag(b.typ);
-      if (!e || e.antrieb !== art) return;
-      const name = Bib.kennzeichenSchluessel(b.bmk);
-      if (name === '') ohne.push(b.id);
-      else if (!aufgabenKennzeichen.has(name)) {
-        if (!fremd.has(name)) fremd.set(name, []);
-        fremd.get(name).push(b.id);
-      }
-    });
-    return { ohne: ohne, fremd: fremd };
-  }
-  const oderListe = (namen) => (namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' oder ' + namen[namen.length - 1]);
-  function vermutungen(fehlende, plan, aufgabe) {
-    if (!plan || !aufgabe || !Array.isArray(aufgabe.betriebsmittel)) return [];
-    const artVon = new Map(aufgabe.betriebsmittel.map((b) => [Bib.kennzeichenSchluessel(b.kennzeichen), b.art]));
-    const nachArt = new Map();
-    fehlende.forEach((f) => {
-      const art = artVon.get(f.name);
-      if (art === undefined) return;
-      if (!nachArt.has(art)) nachArt.set(art, []);
-      nachArt.get(art).push(f.name);
-    });
-    const liste = [];
-    nachArt.forEach((namen, art) => {
-      const k = kandidaten(plan, art, artVon);
-      const was = Sim.artName(art);
-      if (k.ohne.length > 0) {
-        const eins = k.ohne.length === 1;
-        liste.push({
-          text: 'Im Plan steht ' + (eins ? '' : k.ohne.length + '-mal ') + was + ' ohne Kennzeichen. Soll ' + (eins ? 'das ' : 'eines davon ') +
-            oderListe(namen) + ' sein, trag dort dieses Kennzeichen ein.',
-          bauteile: k.ohne,
-        });
-      }
-      k.fremd.forEach((ids, name) => {
-        liste.push({ text: 'Im Plan heißt ' + was + ' ' + name + '; die Aufgabe nennt ' + Anzeige.namenListe(namen) + '.', bauteile: ids });
-      });
-    });
-    return liste;
-  }
-  function genaueHinweise(genaue, plan) {
-    return Array.from(genaue, (e) => ({
-      text: e[1],
-      bauteile: plan ? plan.bauteile.filter((b) => Bib.kennzeichenSchluessel(b.bmk) === e[0]).map((b) => b.id) : [],
-    }));
-  }
-  function gesperrtDurchFehlendes(bericht, nachId) {
-    const ursprung = (r) => {
-      const vorher = r.nicht_angerechnet && nachId.has(r.grund_id) ? bericht.ergebnisse[nachId.get(r.grund_id)] : null;
-      return vorher && vorher !== r ? ursprung(vorher) : r;
-    };
-    const wartende = bericht.ergebnisse.filter((r) => {
-      if (!r.nicht_angerechnet) return false;
-      const wurzel = ursprung(r);
-      return !wurzel.erfuellt && Array.isArray(wurzel.fehlt) && wurzel.fehlt.length > 0;
-    });
-    const mitPunkten = bericht.ergebnisse.filter((r) => r.punkte > 0);
-    return wartende.length > 0 && (bericht.punkte === 0 || wartende.length * 2 > mitPunkten.length);
   }
   function nurFehlendeKontakte(v, plan, fehlende) {
     if (!plan || v.bauteile.length === 0) return false;
@@ -9187,7 +9194,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       verstoesse: verstoesse,
     };
     if (art === 'falsch' && Array.isArray(r.fehlt) && r.fehlt.length > 0) {
-      z.grund = ursacheVon(r, kontext.genaue);
+      z.grund = kontext.ursachen[k];
     } else if (art === 'offen') {
       z.grund = r.grund;
       if (r.grund_id && nachId.has(r.grund_id) && sichtbar(bericht.ergebnisse[nachId.get(r.grund_id)], nachId.get(r.grund_id))) z.grundK = nachId.get(r.grund_id);
@@ -9207,14 +9214,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const bekannte = REIHENFOLGE.filter((n) => nach.has(n));
     return bekannte.concat(namen.filter((n) => REIHENFOLGE.indexOf(n) < 0)).map((n) => ({ kategorie: n, titel: titelVon(n), zeilen: nach.get(n) }));
   }
-  function hinweiseOhneWiederholung(bericht, fehlende, genaue) {
-    const gesagt = new Set(fehlende.map((f) => f.name + FEHLT_ENDE).concat(Array.from(genaue.values())));
+  function hinweiseOhneWiederholung(bericht, befund) {
+    const gesagt = new Set(befund.namen.map((name) => name + ' fehlt im Plan.').concat(befund.hinweise.map((h) => h.text)));
     return bericht.hinweise.filter((satz) => !gesagt.has(satz));
   }
   function leere() {
     return { gueltig: true, fehlerKopf: '', fehler: [], summe: null, schwingt: null, gruppen: [], fehlt: null, fehltHinweise: [], sperre: null, hinweise: [] };
   }
-  function anzeige(bericht, plan, aufgabe) {
+  function anzeige(bericht, plan) {
     const a = leere();
     a.summe = 'Punkte: ' + bericht.punkte + ' von ' + bericht.hoechstpunkte;
     if (!bericht.gueltig) {
@@ -9224,11 +9231,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       a.summe = null;
       return a;
     }
-    const fehlende = fehlendeBetriebsmittel(bericht);
-    const genaue = genaueSaetze(bericht, fehlende);
-    a.fehlt = fehltSatz(fehlende);
-    a.fehltHinweise = genaueHinweise(genaue, plan).concat(vermutungen(fehlende, plan, aufgabe));
-    a.hinweise = hinweiseOhneWiederholung(bericht, fehlende, genaue);
+    const befund = global.PlanPruef.fehlBefund(bericht);
+    a.fehlt = befund.fehlt;
+    a.fehltHinweise = befund.hinweise.map((h) => ({ text: h.text, bauteile: h.bauteile.slice() }));
+    a.hinweise = hinweiseOhneWiederholung(bericht, befund);
     const erste = bericht.ergebnisse[0];
     if (bericht.schwingt && erste) {
       a.summe = null;
@@ -9240,8 +9246,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return a;
     }
     const nachId = new Map(bericht.ergebnisse.map((r, k) => [r.id, k]));
-    if (gesperrtDurchFehlendes(bericht, nachId)) a.sperre = SPERRE;
-    const kontext = { plan: plan || null, fehlendeNamen: new Set(fehlende.map((f) => f.name)), genaue: genaue };
+    a.sperre = befund.sperre;
+    const kontext = { plan: plan || null, fehlendeNamen: new Set(befund.namen), ursachen: befund.ursachen };
     const zeilen = [];
     bericht.ergebnisse.forEach((r, k) => {
       if (!sichtbar(r, k)) return;
@@ -9288,7 +9294,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const ERST_MS = 100;
   const SCHEIBE_MS = 40;
   function berichtMitFehler(satz) {
-    return { gueltig: false, fehler: [satz], punkte: 0, hoechstpunkte: 0, schwingt: false, zustaende: 0, hinweise: [], quellen: [], ergebnisse: [] };
+    return { gueltig: false, fehler: [satz], punkte: 0, hoechstpunkte: 0, schwingt: false, zustaende: 0, hinweise: [], quellen: [], fehlende: [], ergebnisse: [] };
   }
   function fertigeSuche(bericht) {
     return { fertig: true, laufe: () => true, laufeSchritte: () => true, bericht: bericht };
@@ -11002,7 +11008,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       }
       if (rm && rm.bericht) {
         teile.push(h('h2', { class: 'sp-fb-abschnitt', text: 'Punkte der Musterlösung' }));
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
         if (!rm.veraltet && an.gueltig && !an.schwingt && rm.bericht.punkte < rm.bericht.hoechstpunkte) {
           teile.push(h('div', { class: 'sp-fb-fehler', text: 'Die Musterlösung bekommt nicht alle Punkte. Die Prüfung der Aufgabe verlangt die volle Punktzahl: Baue die Musterlösung fertig oder ändere die Anforderungen.' }));
         }
@@ -11018,7 +11024,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         teile.push(notiz('Lernende sehen diese Rückmeldung nicht: „Lösung prüfen“ ist für sie nicht freigegeben.'));
       }
       if (rm.bericht) {
-        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung, k.aufgabe));
+        const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
         ansichtKnoten(an, rm.veraltet, 'p').forEach((n) => teile.push(n));
       }
       return teile;

@@ -27,7 +27,7 @@
   const SCHEIBE_MS = 40;
 
   function berichtMitFehler(satz) {
-    return { gueltig: false, fehler: [satz], punkte: 0, hoechstpunkte: 0, schwingt: false, zustaende: 0, hinweise: [], quellen: [], ergebnisse: [] };
+    return { gueltig: false, fehler: [satz], punkte: 0, hoechstpunkte: 0, schwingt: false, zustaende: 0, hinweise: [], quellen: [], fehlende: [], ergebnisse: [] };
   }
 
   function fertigeSuche(bericht) {
