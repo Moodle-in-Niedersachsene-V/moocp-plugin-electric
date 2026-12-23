@@ -165,6 +165,12 @@ void main() {
             .every((e) => e.grund!.contains('schwingt')),
         isTrue,
       );
+      expect(
+        b.ergebnisse.map(
+          (e) => (e.nichtAngerechnet, e.erreichtOhneVoraussetzung),
+        ),
+        everyElement(anyOf((false, null), (true, 0))),
+      );
     });
 
     test('der leere Plan nennt, was fehlt', () {

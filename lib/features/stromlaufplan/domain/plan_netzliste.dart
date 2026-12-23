@@ -12,7 +12,13 @@ import 'stromlaufplan.dart';
 /// so geschrieben, dass sie den Aufbau des Textes nicht stören (siehe
 /// [planNetzliste]).
 class PlanSymbol {
-  PlanSymbol._(this.kennung, this.typ, this.kennzeichen, this.bezeichnungen);
+  PlanSymbol._(
+    this.kennung,
+    this.typ,
+    this.kennzeichen,
+    this.leiter,
+    this.bezeichnungen,
+  );
 
   /// Die Kennung des Bauteils im Plan.
   final String kennung;
@@ -22,6 +28,9 @@ class PlanSymbol {
   /// gibt.
   final String kennzeichen;
 
+  /// Der Leiter einer Schiene; leer bei allem anderen.
+  final String leiter;
+
   /// Die gesetzten Anschlussbezeichnungen, nach Anschluss.
   final Map<String, String> bezeichnungen;
 
@@ -29,6 +38,7 @@ class PlanSymbol {
   static final _typForm = RegExp(r'^[a-z][a-z0-9_]{0,31}$');
   static final _kennzeichenForm = RegExp(r'^[0-9]{0,2}[A-Z][0-9]{1,3}$');
   static final _bezeichnungForm = RegExp(r'^[0-9A-Za-z]{1,4}$');
+  static final _anschlussForm = RegExp(r'^[a-z][a-z0-9]{0,7}$');
 
   /// Das Bauteil als [PlanSymbol]; [nr] ersetzt eine Kennung, die nicht die Form
   /// B1, V2 … hat.
@@ -46,6 +56,7 @@ class PlanSymbol {
     final typ = bauteil['typ'];
     final bmk = bauteil['bmk'];
     final anschluesse = bauteil['anschluesse'];
+    final leiter = bauteil['leiter'];
     final kennzeichen = bmk is String
         ? bmk.trim().replaceFirst(RegExp(r'^-'), '')
         : '';
@@ -53,11 +64,16 @@ class PlanSymbol {
       id is String && _kennung.hasMatch(id) ? id : 'X$nr',
       typ is String && _typForm.hasMatch(typ) ? typ : 'unbekannt',
       kennzeichen.isEmpty ? '' : wert(kennzeichen, _kennzeichenForm),
+      leiter is String && leiter.isNotEmpty
+          ? wert(leiter, _bezeichnungForm)
+          : '',
       {
         if (anschluesse is Map)
           for (final e in anschluesse.entries)
-            if (e.key is String && e.value is String && e.value != '')
-              e.key as String: wert(e.value as String, _bezeichnungForm),
+            // Ein Schlüssel, den kein Anschluss hat, wäre freier Text.
+            if (e.key case final String key when _anschlussForm.hasMatch(key))
+              if (e.value case final String text when text.isNotEmpty)
+                key: wert(text, _bezeichnungForm),
       },
     );
   }

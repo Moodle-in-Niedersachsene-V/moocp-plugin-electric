@@ -122,6 +122,9 @@
  *                                                        // ('' ohne Kennzeichen); Tatsachen, keine Zuordnung, ohne Punkte
  *            ergebnisse: [{ id, text, punkte, art, kategorie?, regel?, erfuellt, erreicht,
  *              nicht_angerechnet, grund, grund_id,        // erfüllt, aber 0 Punkte
+ *              erreicht_ohne_voraussetzung,               // nur bei nicht_angerechnet: was die Zeile ohne ihre
+ *                                                         // Voraussetzung zählte (0, wenn der Plan schwingt oder die
+ *                                                         // Bedingung der Zeile nie eintritt)
  *              start, ablauf, gegenbeispiel,              // nur bei verletzter „immer“-Anforderung
  *              start_endstand,                            // nur wenn das Einschalten mehrere Endstände hat
  *              fehlt, fehlt_arten,                        // nur wenn die Zeile ein Betriebsmittel nennt, das der Plan nicht hat
@@ -166,7 +169,6 @@
   if (!ElektroAusdruck) throw new Error('PlanPruef: ElektroAusdruck (gemeinsam/kern/ausdruck.js) muss vorher geladen sein.');
   if (!ElektroAuswertung) throw new Error('PlanPruef: ElektroAuswertung (gemeinsam/kern/auswertung.js) muss vorher geladen sein.');
   const huelle = ElektroAuswertung.huelle;
-  const angerechnet = ElektroAuswertung.angerechnet;
 
   /** Höchstzahl untersuchter Zustände, wie bei der Logikaufgabe. */
   const GRENZE = 100000;
@@ -1800,12 +1802,24 @@
     return { zeile: r, grund: kopf + ', deshalb ist nichts sicher prüfbar.' };
   }
 
+  /**
+   * Trägt in die Zeile ein, was sie zählt: wert, wenn die Hülle ihrer Voraussetzungen erfüllt ist, sonst nichts. wert ist,
+   * was die Zeile ohne Voraussetzung zählte; an beidem rechnet nur diese Stelle. Schwingt der Plan, ist nichts prüfbar,
+   * und auch ohne Voraussetzung zählt nichts. Gibt den Wert ohne Voraussetzung zurück.
+   */
+  function rechneAn(r, daten, k, urteil, wert) {
+    const ohne = urteil.schwingt === null ? wert : 0;
+    const huelleErfuellt = huelle(k, daten.zeilen.map((z) => z.voraus)).every((v) => urteil.erfl[v] === 1);
+    r.erreicht = huelleErfuellt ? ohne : 0;
+    return ohne;
+  }
+
   function verhaltensZeile(daten, k, urteil, ergebnis, anlage, m) {
     const zeile = daten.zeilen[k];
     const erfl = urteil.erfl;
     const r = basisZeile(zeile);
     r.erfuellt = erfl[k] !== 0;
-    r.erreicht = urteil.schwingt === null && angerechnet(k, erfl, daten.zeilen) ? zeile.punkte : 0;
+    const ohne = rechneAn(r, daten, k, urteil, erfl[k] === 1 ? zeile.punkte : 0);
     const spur = daten.stelle[k] === null ? null : ergebnis.pruefungen[daten.stelle[k].haupt].spur;
     if (zeile.art === 'immer' && erfl[k] === 0 && spur !== null) {
       const feste = festeGroessen(zeile.baum, daten.slots);
@@ -1819,6 +1833,7 @@
     }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
+      r.erreicht_ohne_voraussetzung = ohne;
       if (urteil.schwingt !== null) r.grund = urteil.grund;
       else Object.assign(r, grundOhnePunkte(daten, k, erfl));
     }
@@ -1836,11 +1851,11 @@
     r.verstoesse = f.verstoesse;
     r.erfuellt = f.beurteilt > 0 && f.verstoesse.length === 0;
     const wert = f.beurteilt > 0 ? Math.max(0, zeile.punkte - f.verstoesse.length) : 0;
-    const huelleErfuellt = huelle(k, daten.zeilen.map((z) => z.voraus)).every((v) => urteil.erfl[v] === 1);
-    r.erreicht = urteil.schwingt === null && huelleErfuellt ? wert : 0;
+    const ohne = rechneAn(r, daten, k, urteil, wert);
     if (f.beurteilt === 0 && zeile.punkte > 0) r.grund = GRUND_NICHTS_ZU_BEURTEILEN;
     else if (wert > 0 && r.erreicht === 0) {
       r.nicht_angerechnet = true;
+      r.erreicht_ohne_voraussetzung = ohne;
       if (urteil.schwingt !== null) r.grund = urteil.grund;
       else Object.assign(r, grundOhnePunkte(daten, k, urteil.erfl));
     }

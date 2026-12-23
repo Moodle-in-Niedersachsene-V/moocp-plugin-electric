@@ -1069,6 +1069,7 @@ void main() {
         expect(z['erfuellt'], isTrue, reason: id);
         expect(z['nicht_angerechnet'], isTrue, reason: id);
         expect(z['grund_id'], 'laeuft', reason: id);
+        expect(z['erreicht_ohne_voraussetzung'], z['punkte'], reason: id);
       }
     });
 
@@ -1092,6 +1093,38 @@ void main() {
       expect(verletzt(ohne), containsAll(['einschalten', 'ausschalten']));
       // Eine Zeile, die selbst nicht verletzt ist, aber deren Hülle es ist.
       expect(z['nicht_angerechnet'], isTrue);
+    });
+
+    test('der Wert ohne Voraussetzung zieht die Verstöße ab', () {
+      final plan = kopie(beispielLoesung('selbsthaltung', 'muster'));
+      (plan['bauteile'] as List).removeWhere((b) => (b as Map)['id'] == 'B8');
+      for (final b in (plan['bauteile'] as List).cast<Map>()) {
+        if (b['id'] == 'B16') b['bmk'] = 'X';
+      }
+      final ohne = kopie(aufgabe);
+      for (final z in (ohne['anforderungen'] as List).cast<Map>()) {
+        if (z['art'] == 'form') z.remove('setzt_voraus');
+      }
+      final gesperrt = zeile(kern.bericht(aufgabe, plan), 'form_kennzeichen');
+      final frei = zeile(kern.bericht(ohne, plan), 'form_kennzeichen');
+      expect(gesperrt['erreicht'], 0);
+      expect(frei['erreicht'], lessThan(frei['punkte'] as int));
+      expect(gesperrt['erreicht_ohne_voraussetzung'], frei['erreicht']);
+      expect(frei.containsKey('erreicht_ohne_voraussetzung'), isFalse);
+    });
+
+    test('schwingt der Plan, zählt auch ohne Voraussetzung nichts', () {
+      final bericht = kern.bericht(
+        aufgabe,
+        beispielLoesung('selbsthaltung', 'flattert'),
+      );
+      final gesperrt = (bericht['ergebnisse'] as List).cast<Map>().where(
+        (z) => z['nicht_angerechnet'] == true,
+      );
+      expect(gesperrt, isNotEmpty);
+      for (final z in gesperrt) {
+        expect(z['erreicht_ohne_voraussetzung'], 0, reason: '${z['id']}');
+      }
     });
 
     test(

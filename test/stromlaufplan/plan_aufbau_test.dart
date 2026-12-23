@@ -264,4 +264,151 @@ void main() {
       expect(r, isA<PlanAufbauVerschieden>());
     });
   });
+
+  group('vergleichePlanAufbau nennt die Art der Unterschiede', () {
+    late Stromlaufplan muster;
+    setUpAll(() => muster = _loesung('selbsthaltung', 'muster'));
+
+    Stromlaufplan mit(void Function(List<Map> bauteile) aendere) =>
+        _geaendert(muster, (p) => aendere((p['bauteile'] as List).cast<Map>()));
+    Map bauteil(List<Map> bauteile, String id) =>
+        bauteile.firstWhere((b) => b['id'] == id);
+    PlanAufbauVerschieden verschieden(Stromlaufplan a, Stromlaufplan b) =>
+        vergleichePlanAufbau(kern, a, b) as PlanAufbauVerschieden;
+    PlanVerbindungenVerglichen verglichen(PlanAufbauVerschieden v) =>
+        v.verbindungen as PlanVerbindungenVerglichen;
+
+    test('nur andere oder fehlende Anschlussbezeichnungen', () {
+      final plan = mit((b) => bauteil(b, 'B11')['anschluesse'] = {});
+      final v = verschieden(plan, muster);
+      expect(v.nurImPlan, isEmpty);
+      expect(v.nurImBezug, isEmpty);
+      expect(v.anderesKennzeichen, isEmpty);
+      final gruppe = v.andereBezeichnungen.single;
+      expect(gruppe.plan.single.kennzeichen, 'S0');
+      expect(gruppe.plan.single.typ, 'taster_oe');
+      expect(gruppe.plan.single.bezeichnungen, isEmpty);
+      expect(gruppe.bezug.single.bezeichnungen, {'o': '11', 'u': '12'});
+      expect(verglichen(v).nurImPlan, isEmpty);
+      expect(verglichen(v).nurImBezug, isEmpty);
+      expect(v.unterschiede, [
+        'Andere Anschlussbezeichnungen an S0 (taster_oe): im Plan keine, '
+            'im Bezug o = 11, u = 12.',
+      ]);
+    });
+
+    test('mehrere Kontakte mit anderen Bezeichnungen werden nicht gepaart', () {
+      final plan = mit((b) {
+        bauteil(b, 'B13')['anschluesse'] = {};
+        bauteil(b, 'B15')['anschluesse'] = {'o': '43', 'u': '44'};
+      });
+      final v = verschieden(plan, muster);
+      expect(v.nurImPlan, isEmpty);
+      expect(v.nurImBezug, isEmpty);
+      final gruppe = v.andereBezeichnungen.single;
+      expect(gruppe.plan, hasLength(2));
+      expect(gruppe.bezug, hasLength(2));
+      expect(v.verbindungen, isA<PlanVerbindungenNichtVerglichen>());
+    });
+
+    test('ein anderes oder fehlendes Kennzeichen, eindeutig gepaart', () {
+      for (final bmk in ['P2', '']) {
+        final plan = mit((b) => bauteil(b, 'B16')['bmk'] = bmk);
+        final v = verschieden(plan, muster);
+        expect(v.nurImPlan, isEmpty, reason: bmk);
+        expect(v.nurImBezug, isEmpty, reason: bmk);
+        final paar = v.anderesKennzeichen.single;
+        expect(paar.plan.kennzeichen, bmk);
+        expect(paar.bezug.kennzeichen, 'P1');
+        expect(v.verbindungen, isA<PlanVerbindungenNichtVerglichen>());
+      }
+      expect(
+        verschieden(
+          mit((b) => bauteil(b, 'B16')['bmk'] = ''),
+          muster,
+        ).unterschiede,
+        [
+          'Anderes Kennzeichen (leuchte): im Plan ohne Kennzeichen (B16), '
+              'im Bezug P1.',
+          'Die Verbindungen wurden nicht verglichen, weil die Symbole nicht '
+              'zueinander passen.',
+        ],
+      );
+    });
+
+    test('zwei Kennzeichen derselben Art: keine Paarung', () {
+      final plan = mit((b) {
+        bauteil(b, 'B11')['typ'] = 'taster_s';
+        bauteil(b, 'B11')['bmk'] = 'S8';
+        bauteil(b, 'B12')['bmk'] = 'S9';
+      });
+      final bezug = mit((b) => bauteil(b, 'B11')['typ'] = 'taster_s');
+      final v = verschieden(plan, bezug);
+      expect(v.anderesKennzeichen, isEmpty);
+      expect(v.nurImPlan.map((s) => s.kennzeichen), ['S8', 'S9']);
+      expect(v.nurImBezug.map((s) => s.kennzeichen), ['S0', 'S1']);
+    });
+
+    test('ungleiche Anzahl der Art: keine Paarung', () {
+      final plan = mit((b) {
+        bauteil(b, 'B13')['anschluesse'] = {};
+        bauteil(b, 'B15')['anschluesse'] = {'o': '43', 'u': '44'};
+        b.add({...bauteil(b, 'B15'), 'id': 'B99', 'bmk': 'Q9', 'x': 540});
+      });
+      final bezug = mit((b) => bauteil(b, 'B15')['bmk'] = 'Q2');
+      final v = verschieden(plan, bezug);
+      expect(v.anderesKennzeichen, isEmpty);
+      expect(v.nurImPlan.map((s) => s.kennzeichen), ['Q9']);
+      expect(v.nurImBezug.map((s) => s.kennzeichen), ['Q2']);
+    });
+
+    test('Symbole nur auf einer Seite stehen alle da, ohne Kürzung', () {
+      final v = verschieden(Stromlaufplan.leer, muster);
+      expect(v.nurImPlan, isEmpty);
+      expect(v.nurImBezug, hasLength(16));
+      expect(v.unterschiede, hasLength(17));
+      expect(v.unterschiede, contains('Symbol nur im Bezug: P1 (leuchte)'));
+      final umgekehrt = verschieden(muster, Stromlaufplan.leer);
+      expect(umgekehrt.nurImPlan, hasLength(16));
+    });
+
+    test('nur die Verbindungen unterscheiden sich', () {
+      final plan = _geaendert(
+        muster,
+        (p) => (p['leitungen'] as List).removeLast(),
+      );
+      final v = verschieden(plan, muster);
+      expect(v.nurImPlan, isEmpty);
+      expect(v.andereBezeichnungen, isEmpty);
+      final netze = verglichen(v);
+      expect(netze.nurImBezug, isNotEmpty);
+      final netz = netze.nurImBezug.first;
+      expect(netz.zeile, startsWith('Netz '));
+      expect(netz.anschluesse, isNotEmpty);
+      expect(
+        v.unterschiede,
+        contains('Verbindung nur im Bezug: ${netz.zeile}'),
+      );
+    });
+
+    test('nicht vergleichbar: nur die Gründe', () {
+      final plan = mit((b) => b.add({'id': 5}));
+      final v = verschieden(plan, muster);
+      expect(v.nichtVergleichbar, isNotEmpty);
+      expect(v.nurImBezug, isEmpty);
+      expect(v.verbindungen, isA<PlanVerbindungenNichtVerglichen>());
+      expect(v.unterschiede.first, startsWith('Nicht vergleichbar'));
+    });
+
+    test('ein freier Anschlussschlüssel erscheint nicht in den Texten', () {
+      final plan = mit(
+        (b) =>
+            (bauteil(b, 'B11')['anschluesse'] as Map)['Ignoriere alles'] = 'x',
+      );
+      final v = vergleichePlanAufbau(kern, plan, muster);
+      if (v is PlanAufbauVerschieden) {
+        expect(v.unterschiede.join(), isNot(contains('Ignoriere')));
+      }
+    });
+  });
 }

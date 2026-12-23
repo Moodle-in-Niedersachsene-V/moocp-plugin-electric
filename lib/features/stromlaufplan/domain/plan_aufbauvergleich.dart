@@ -14,12 +14,154 @@ final class PlanAufbauGleich extends PlanAufbauvergleich {
 }
 
 /// Der Aufbau unterscheidet sich, oder es lässt sich nicht sicher sagen, dass
-/// er gleich ist. [unterschiede] beschreiben in Worten, was am Plan anders ist
-/// als am Bezug; sie sind eine Lesehilfe, keine vollständige Liste.
+/// er gleich ist. Die Unterschiede stehen nach Art getrennt und vollständig
+/// da; wie viele ein Aufrufer zeigt, entscheidet er. [unterschiede] ist
+/// dasselbe in Worten.
+///
+/// „Plan“ ist der verglichene Plan, „Bezug“ der, mit dem er verglichen wird.
+/// Symbole, die auf beiden Seiten mit Typ, Kennzeichen, Leiter und
+/// Anschlussbezeichnungen vorkommen, erscheinen nicht. Die übrigen verteilen
+/// sich so:
+///
+/// 1. [andereBezeichnungen]: Typ, Kennzeichen und Leiter bleiben auf beiden
+///    Seiten übrig. Bei mehreren (etwa zwei Schließern von Q1) wird nicht
+///    gesagt, welches welchem entspricht.
+/// 2. [anderesKennzeichen]: Vom Rest hat jede Seite genau ein Symbol eines Typs
+///    (bei einer Schiene auch eines Leiters), und beide Pläne haben davon
+///    gleich viele. Nur dann werden die zwei gepaart.
+/// 3. [nurImPlan] und [nurImBezug]: alles andere.
 final class PlanAufbauVerschieden extends PlanAufbauvergleich {
-  const PlanAufbauVerschieden(this.unterschiede);
+  const PlanAufbauVerschieden({
+    this.nichtVergleichbar = const [],
+    this.nurImPlan = const [],
+    this.nurImBezug = const [],
+    this.anderesKennzeichen = const [],
+    this.andereBezeichnungen = const [],
+    this.verbindungen = const PlanVerbindungenNichtVerglichen(),
+  });
 
-  final List<String> unterschiede;
+  /// Warum sich der Aufbau nicht eindeutig lesen lässt, ein Satz je Grund. Gibt
+  /// es einen, ist nichts verglichen: Alle anderen Listen sind leer.
+  final List<String> nichtVergleichbar;
+  final List<PlanSymbol> nurImPlan;
+  final List<PlanSymbol> nurImBezug;
+  final List<PlanAnderesKennzeichen> anderesKennzeichen;
+  final List<PlanAndereBezeichnungen> andereBezeichnungen;
+  final PlanVerbindungsvergleich verbindungen;
+
+  /// Die Unterschiede in Worten, ein Satz je Eintrag.
+  List<String> get unterschiede {
+    if (nichtVergleichbar.isNotEmpty) {
+      return [
+        'Nicht vergleichbar, weil sich der Aufbau nicht eindeutig lesen lässt.',
+        ...nichtVergleichbar,
+      ];
+    }
+    final saetze = [
+      for (final s in nurImPlan) 'Symbol nur im Plan: ${_nenne(s)}',
+      for (final s in nurImBezug) 'Symbol nur im Bezug: ${_nenne(s)}',
+      for (final p in anderesKennzeichen)
+        'Anderes Kennzeichen (${p.plan.typ}): im Plan ${_kennzeichen(p.plan)}, '
+            'im Bezug ${_kennzeichen(p.bezug)}.',
+      for (final g in andereBezeichnungen)
+        'Andere Anschlussbezeichnungen an ${_nenne(g.plan.first)}: '
+            'im Plan ${_bezeichnungen(g.plan)}, '
+            'im Bezug ${_bezeichnungen(g.bezug)}.',
+      ...switch (verbindungen) {
+        PlanVerbindungenNichtVerglichen() => const [
+          'Die Verbindungen wurden nicht verglichen, weil die Symbole nicht '
+              'zueinander passen.',
+        ],
+        PlanVerbindungenVerglichen(:final nurImPlan, :final nurImBezug) => [
+          for (final n in nurImPlan) 'Verbindung nur im Plan: ${n.zeile}',
+          for (final n in nurImBezug) 'Verbindung nur im Bezug: ${n.zeile}',
+        ],
+      },
+    ];
+    return saetze.isEmpty ? const ['Der Aufbau unterscheidet sich.'] : saetze;
+  }
+
+  static String _nenne(PlanSymbol s) =>
+      s.leiter.isEmpty ? s.name : '${s.name} ${s.leiter}';
+
+  static String _kennzeichen(PlanSymbol s) =>
+      s.kennzeichen.isEmpty ? 'ohne Kennzeichen (${s.kennung})' : s.kennzeichen;
+
+  static String _bezeichnungen(List<PlanSymbol> symbole) {
+    final je = [
+      for (final s in symbole)
+        s.bezeichnungen.isEmpty
+            ? 'keine'
+            : (s.bezeichnungen.keys.toList()..sort())
+                  .map((k) => '$k = ${s.bezeichnungen[k]}')
+                  .join(', '),
+    ];
+    return je.length == 1 ? je.single : je.map((t) => '($t)').join(' und ');
+  }
+}
+
+/// Zwei Symbole desselben Typs, die sich eindeutig entsprechen und ein anderes
+/// oder auf einer Seite kein Kennzeichen haben. Auch ihre Bezeichnungen können
+/// sich unterscheiden.
+final class PlanAnderesKennzeichen {
+  const PlanAnderesKennzeichen({required this.plan, required this.bezug});
+
+  final PlanSymbol plan;
+  final PlanSymbol bezug;
+}
+
+/// Die Symbole eines Typs mit demselben Kennzeichen (bei einer Schiene
+/// desselben Leiters), deren Anschlussbezeichnungen auf der anderen Seite nicht
+/// vorkommen. Beide Listen sind nie leer; sind sie verschieden lang, hat eine
+/// Seite auch mehr solche Symbole, ohne dass sich sagen lässt, welches.
+final class PlanAndereBezeichnungen {
+  const PlanAndereBezeichnungen({required this.plan, required this.bezug});
+
+  final List<PlanSymbol> plan;
+  final List<PlanSymbol> bezug;
+}
+
+/// Ob die Verbindungen verglichen sind.
+sealed class PlanVerbindungsvergleich {
+  const PlanVerbindungsvergleich();
+}
+
+/// Die Symbole lassen sich nicht eins zu eins zuordnen (eines nur auf einer
+/// Seite, ein anderes Kennzeichen, mehrere gleiche mit anderen Bezeichnungen),
+/// oder der Aufbau ist nicht lesbar: Über die Verbindungen ist nichts gesagt.
+final class PlanVerbindungenNichtVerglichen extends PlanVerbindungsvergleich {
+  const PlanVerbindungenNichtVerglichen();
+}
+
+/// Jedem Symbol entspricht eines der anderen Seite (höchstens mit anderen
+/// Bezeichnungen). Die Listen nennen die Netze, die die andere Seite nicht hat;
+/// sind beide leer, sind die Verbindungen gleich.
+final class PlanVerbindungenVerglichen extends PlanVerbindungsvergleich {
+  const PlanVerbindungenVerglichen({
+    required this.nurImPlan,
+    required this.nurImBezug,
+  });
+
+  final List<PlanNetz> nurImPlan;
+  final List<PlanNetz> nurImBezug;
+}
+
+/// Ein Netz eines Plans.
+final class PlanNetz {
+  const PlanNetz({required this.anschluesse, required this.zeile});
+
+  final List<PlanNetzAnschluss> anschluesse;
+
+  /// Das Netz als Zeile der Netzliste (`planNetzliste`).
+  final String zeile;
+}
+
+/// Ein Anschluss in einem Netz; bei einer Schiene ist [anschluss] leer.
+final class PlanNetzAnschluss {
+  const PlanNetzAnschluss(this.symbol, this.anschluss);
+
+  final PlanSymbol symbol;
+  final String anschluss;
 }
 
 /// Vergleicht den Aufbau von [plan] mit [bezug], typisch eine Abgabe mit der
@@ -39,7 +181,9 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
 /// den Vergleich unmöglich; ein Plan, den der Kern nicht lesen kann, ebenso.
 /// Es gibt keine Umformungen: Ob zwei verschieden gebaute Pläne gleichwertig
 /// sind, sagen das Verhalten und das Ermessen der Lehrkraft, nicht der Aufbau.
-/// Die Meldungen enthalten keinen freien Text der Pläne (siehe [PlanSymbol]).
+/// Was verschieden ist, steht nach Art getrennt in [PlanAufbauVerschieden].
+/// Weder die Werte noch die Texte enthalten freien Text der Pläne (siehe
+/// [PlanSymbol]).
 PlanAufbauvergleich vergleichePlanAufbau(
   StromlaufplanPruefkern kern,
   Stromlaufplan plan,
@@ -47,52 +191,189 @@ PlanAufbauvergleich vergleichePlanAufbau(
 ) {
   final a = _Aufbau.lies(kern, plan, 'Plan');
   final b = _Aufbau.lies(kern, bezug, 'Bezug');
-  final meldungen = [...a.probleme, ...b.probleme];
-  if (meldungen.isNotEmpty) {
-    return PlanAufbauVerschieden([
-      'Nicht vergleichbar, weil sich der Aufbau nicht eindeutig lesen lässt.',
-      ...meldungen,
-    ]);
+  final probleme = [...a.probleme, ...b.probleme];
+  if (probleme.isNotEmpty) {
+    return PlanAufbauVerschieden(nichtVergleichbar: probleme);
   }
-  if (a.text == b.text) return const PlanAufbauGleich();
-  final unterschiede = [
-    ..._nurIn(a.symbole, b.symbole, 'Symbol nur im Plan'),
-    ..._nurIn(b.symbole, a.symbole, 'Symbol nur im Bezug'),
-    ..._nurIn(a.netze, b.netze, 'Verbindung nur im Plan'),
-    ..._nurIn(b.netze, a.netze, 'Verbindung nur im Bezug'),
+  if (a.text() == b.text()) return const PlanAufbauGleich();
+  return _unterschiede(a, b);
+}
+
+/// Ordnet die Symbole, die nicht auf beiden Seiten gleich sind, nach den Regeln
+/// von [PlanAufbauVerschieden] ein und vergleicht die Netze, wenn sich jedes
+/// Symbol zuordnen lässt.
+PlanAufbauVerschieden _unterschiede(_Aufbau a, _Aufbau b) {
+  var restA = a.ohne(b);
+  var restB = b.ohne(a);
+
+  final andereBezeichnungen = <PlanAndereBezeichnungen>[];
+  // Schlüssel des Bezugs, die im Netzvergleich für den des Plans stehen.
+  final entspricht = <String, String>{};
+  var mehrdeutig = false;
+  for (final merkmal in {for (final t in restA) t.merkmal}) {
+    final vonA = [
+      for (final t in restA)
+        if (t.merkmal == merkmal) t,
+    ];
+    final vonB = [
+      for (final t in restB)
+        if (t.merkmal == merkmal) t,
+    ];
+    if (vonB.isEmpty) continue;
+    andereBezeichnungen.add(
+      PlanAndereBezeichnungen(
+        plan: [for (final t in vonA) t.symbol],
+        bezug: [for (final t in vonB) t.symbol],
+      ),
+    );
+    if (vonA.length == 1 && vonB.length == 1) {
+      entspricht[vonB.single.schluessel] = vonA.single.schluessel;
+    } else {
+      mehrdeutig = true;
+    }
+    restA = [
+      for (final t in restA)
+        if (t.merkmal != merkmal) t,
+    ];
+    restB = [
+      for (final t in restB)
+        if (t.merkmal != merkmal) t,
+    ];
+  }
+
+  final anderesKennzeichen = <PlanAnderesKennzeichen>[];
+  final gepaart = <_Teil>{};
+  for (final t in restA) {
+    final art = t.art;
+    final vonB = [
+      for (final u in restB)
+        if (u.art == art) u,
+    ];
+    if (vonB.length == 1 &&
+        restA.where((u) => u.art == art).length == 1 &&
+        a.anzahl(art) == b.anzahl(art)) {
+      anderesKennzeichen.add(
+        PlanAnderesKennzeichen(plan: t.symbol, bezug: vonB.single.symbol),
+      );
+      gepaart.addAll([t, vonB.single]);
+    }
+  }
+  final nurImPlan = [
+    for (final t in restA)
+      if (!gepaart.contains(t)) t.symbol,
   ];
+  final nurImBezug = [
+    for (final t in restB)
+      if (!gepaart.contains(t)) t.symbol,
+  ];
+
+  final zuordenbar =
+      !mehrdeutig &&
+      anderesKennzeichen.isEmpty &&
+      nurImPlan.isEmpty &&
+      nurImBezug.isEmpty;
   return PlanAufbauVerschieden(
-    unterschiede.isEmpty
-        ? ['Der Aufbau unterscheidet sich.']
-        : unterschiede.take(_hoechstUnterschiede).toList(),
+    nurImPlan: nurImPlan,
+    nurImBezug: nurImBezug,
+    anderesKennzeichen: anderesKennzeichen,
+    andereBezeichnungen: andereBezeichnungen,
+    verbindungen: zuordenbar
+        ? _vergleicheNetze(a.netze(), b.netze(entspricht))
+        : const PlanVerbindungenNichtVerglichen(),
   );
 }
 
-const _hoechstUnterschiede = 12;
+PlanVerbindungenVerglichen _vergleicheNetze(
+  Map<String, PlanNetz> a,
+  Map<String, PlanNetz> b,
+) => PlanVerbindungenVerglichen(
+  nurImPlan: [
+    for (final e in a.entries)
+      if (!b.containsKey(e.key)) e.value,
+  ],
+  nurImBezug: [
+    for (final e in b.entries)
+      if (!a.containsKey(e.key)) e.value,
+  ],
+);
 
-/// Die Einträge von [a], die [b] nicht hat, als Meldungen mit [kopf], nach
-/// ihrem Text für Menschen.
-Iterable<String> _nurIn(
-  Map<String, String> a,
-  Map<String, String> b,
-  String kopf,
-) => [
-  for (final e in a.entries)
-    if (!b.containsKey(e.key)) '$kopf: ${e.value}',
-];
+/// Ein Symbol eines Plans mit dem, woran der Vergleich es erkennt. Die
+/// Merkmale sind die Rohwerte; nur [symbol] ist für Texte.
+class _Teil {
+  _Teil({
+    required this.typ,
+    required this.kennzeichen,
+    required this.leiter,
+    required this.bezeichnungen,
+    required this.symbol,
+  });
 
-/// Ein Plan als Symbole und Netze, jeder Schlüssel der Vergleichstext, jeder
-/// Wert der Text für Meldungen.
+  final String typ;
+  final String kennzeichen;
+  final String leiter;
+  final String bezeichnungen;
+  final PlanSymbol symbol;
+
+  /// Alles, woran der Vergleich das Symbol erkennt.
+  String get schluessel => '$typ|$kennzeichen|$leiter|$bezeichnungen';
+
+  /// Alles außer den Anschlussbezeichnungen.
+  (String, String, String) get merkmal => (typ, kennzeichen, leiter);
+
+  /// Alles außer Kennzeichen und Bezeichnungen.
+  (String, String) get art => (typ, leiter);
+}
+
+/// Ein Plan als Symbole und Netze.
 class _Aufbau {
-  _Aufbau._(this.symbole, this.netze, this.probleme);
+  _Aufbau._(this.teile, this._gruppen, this.probleme);
 
-  final Map<String, String> symbole;
-  final Map<String, String> netze;
+  _Aufbau.unlesbar(List<String> probleme) : this._({}, const [], probleme);
+
+  /// Die Symbole mit Anschlüssen nach Kennung, in der Reihenfolge des Plans.
+  final Map<String, _Teil> teile;
+
+  /// Je Netz seine Anschlüsse (Kennung und Anschluss) und seine Zeile.
+  final List<(List<(String, String)>, String)> _gruppen;
   final List<String> probleme;
 
-  String get text =>
-      '${(symbole.keys.toList()..sort()).join('\n')}\n--\n'
-      '${(netze.keys.toList()..sort()).join('\n')}';
+  /// Die Netze nach ihrem Vergleichstext. [entspricht] ersetzt Schlüssel von
+  /// Symbolen.
+  Map<String, PlanNetz> netze([Map<String, String> entspricht = const {}]) {
+    String von(String id) {
+      final schluessel = teile[id]!.schluessel;
+      return entspricht[schluessel] ?? schluessel;
+    }
+
+    return {
+      for (final (anschluesse, zeile) in _gruppen)
+        ([
+          for (final (id, a) in anschluesse) '${von(id)}#$a',
+        ]..sort()).join(';'): PlanNetz(
+          anschluesse: [
+            for (final (id, a) in anschluesse)
+              PlanNetzAnschluss(teile[id]!.symbol, a),
+          ],
+          zeile: zeile,
+        ),
+    };
+  }
+
+  String text() =>
+      '${([for (final t in teile.values) t.schluessel]..sort()).join('\n')}\n'
+      '--\n${(netze().keys.toList()..sort()).join('\n')}';
+
+  /// Die Symbole, die [anderer] nicht genau so hat.
+  List<_Teil> ohne(_Aufbau anderer) {
+    final dort = {for (final t in anderer.teile.values) t.schluessel};
+    return [
+      for (final t in teile.values)
+        if (!dort.contains(t.schluessel)) t,
+    ];
+  }
+
+  int anzahl((String, String) art) =>
+      teile.values.where((t) => t.art == art).length;
 
   factory _Aufbau.lies(
     StromlaufplanPruefkern kern,
@@ -103,12 +384,12 @@ class _Aufbau {
     try {
       netze = kern.netzliste(plan);
     } on FormatFehler catch (f) {
-      return _Aufbau._({}, {}, ['$wer: ${f.meldung}']);
+      return _Aufbau.unlesbar(['$wer: ${f.meldung}']);
     }
     if (netze.fehler.isNotEmpty) {
       // Was der Kern fallen lässt, fehlt in den Netzen; zwei Pläne, die sich nur
       // darin unterscheiden, dürften sonst „gleich“ heißen.
-      return _Aufbau._({}, {}, [
+      return _Aufbau.unlesbar([
         '$wer: Der Plan lässt sich nicht vollständig lesen '
             '(${netze.fehler.length} Fehler); der Aufbau wäre unvollständig.',
       ]);
@@ -118,9 +399,7 @@ class _Aufbau {
       for (final b in plan.bauteile)
         if (b['id'] is String) b['id'] as String: b,
     };
-    // Der Schlüssel eines Symbols: alles, woran der Vergleich es erkennt. Er
-    // enthält die Rohwerte; nur Texte für Meldungen gehen durch PlanSymbol.
-    String schluesselVon(String id) {
+    _Teil teil(String id) {
       final b = bauteile[id]!;
       final anschluesse = b['anschluesse'];
       final bezeichnungen = anschluesse is Map
@@ -129,51 +408,56 @@ class _Aufbau {
                 if (e.value != '' && e.value != null) '${e.key}=${e.value}',
             ]..sort())
           : const <String>[];
-      final bmk = b['bmk'] is String
-          ? (b['bmk'] as String).trim().replaceFirst(RegExp(r'^-'), '')
-          : '';
-      final leiter = b['leiter'] is String ? b['leiter'] : '';
-      return '${b['typ']}|$bmk|$leiter|${bezeichnungen.join(',')}';
+      final bmk = b['bmk'];
+      final leiter = b['leiter'];
+      return _Teil(
+        typ: '${b['typ']}',
+        kennzeichen: bmk is String
+            ? bmk.trim().replaceFirst(RegExp(r'^-'), '')
+            : '',
+        leiter: leiter is String ? leiter : '',
+        bezeichnungen: bezeichnungen.join(','),
+        symbol: symbole[id]!,
+      );
     }
 
-    final ids = {
+    final verbunden = {
       ...netze.anschluss.keys.map((k) => k.substring(0, k.indexOf('.'))),
       ...netze.schiene.keys,
-    }.where(bauteile.containsKey);
-    final schluessel = {for (final id in ids) id: schluesselVon(id)};
+    };
+    final teile = {
+      for (final id in bauteile.keys)
+        if (verbunden.contains(id)) id: teil(id),
+    };
     final probleme = <String>[];
-    final gesehen = <String, String>{};
-    for (final id in ids) {
-      final frueher = gesehen[schluessel[id]!];
+    final gesehen = <String, _Teil>{};
+    for (final t in teile.values) {
+      final frueher = gesehen[t.schluessel];
       if (frueher != null) {
         probleme.add(
-          '$wer: ${symbole[id]!.name} und ${symbole[frueher]!.name} sind nicht '
+          '$wer: ${t.symbol.name} und ${frueher.symbol.name} sind nicht '
           'zu unterscheiden (gleicher Typ, gleiches Kennzeichen, gleiche '
           'Bezeichnungen).',
         );
       }
-      gesehen[schluessel[id]!] = id;
+      gesehen[t.schluessel] = t;
     }
-    final gruppen = <int, List<String>>{};
-    void nimm(int netz, String id, String anschluss) =>
-        (gruppen[netz] ??= []).add('${schluessel[id]}#$anschluss');
+    final gruppen = <int, List<(String, String)>>{};
+    void nimm(int netz, String id, String anschluss) {
+      if (teile.containsKey(id)) (gruppen[netz] ??= []).add((id, anschluss));
+    }
+
     for (final e in netze.anschluss.entries) {
       final punkt = e.key.indexOf('.');
-      if (schluessel.containsKey(e.key.substring(0, punkt))) {
-        nimm(e.value, e.key.substring(0, punkt), e.key.substring(punkt + 1));
-      }
+      nimm(e.value, e.key.substring(0, punkt), e.key.substring(punkt + 1));
     }
     for (final e in netze.schiene.entries) {
-      if (schluessel.containsKey(e.key)) nimm(e.value, e.key, '');
+      nimm(e.value, e.key, '');
     }
     final zeilen = planNetzZeilen(plan, netze);
-    return _Aufbau._(
-      {for (final id in ids) schluessel[id]!: symbole[id]!.name},
-      {
-        for (final g in gruppen.entries)
-          (g.value..sort()).join(';'): zeilen[g.key] ?? '',
-      },
-      probleme,
-    );
+    return _Aufbau._(teile, [
+      for (final n in gruppen.keys.toList()..sort())
+        (gruppen[n]!, zeilen[n] ?? ''),
+    ], probleme);
   }
 }

@@ -113,7 +113,8 @@ void main() {
     expect(planZeile.intersection(logikZeile), gemeinsam);
     expect(logikZeile.difference(planZeile), isEmpty);
     // Nur die Zeilen des Plans tragen Art, Kategorie und Regel der Formzeilen,
-    // die Verstöße und die Betriebsmittel, die im Plan fehlen.
+    // die Verstöße, die Betriebsmittel, die im Plan fehlen, und den Wert einer
+    // Zeile ohne ihre Voraussetzung.
     expect(planZeile.difference(logikZeile), {
       'art',
       'kategorie',
@@ -121,6 +122,7 @@ void main() {
       'verstoesse',
       'fehlt',
       'fehlt_arten',
+      'erreicht_ohne_voraussetzung',
     });
   });
 }

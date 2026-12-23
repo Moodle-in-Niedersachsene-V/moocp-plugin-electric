@@ -171,6 +171,11 @@ class PlanErgebnis {
   final String? grund;
   final String? grundId;
 
+  /// Nur bei [nichtAngerechnet]: was die Zeile ohne ihre Voraussetzung zählte,
+  /// bei Formzeilen also nach Abzug der Verstöße. 0, wenn auch dann nichts
+  /// zählte: Der Plan schwingt, oder die Bedingung der Zeile tritt nie ein.
+  final int? erreichtOhneVoraussetzung;
+
   /// Wie Berichte und Antworten die Zeile nennen: mit ihrem Text, ohne Text
   /// (oder bei leerem Text) mit ihrer Id.
   String get name => (text == null || text!.isEmpty) ? id : text!;
@@ -194,6 +199,7 @@ class PlanErgebnis {
     this.nichtAngerechnet = false,
     this.grund,
     this.grundId,
+    this.erreichtOhneVoraussetzung,
   });
 
   factory PlanErgebnis.ausJson(JsonObjekt j) => PlanErgebnis(
@@ -223,6 +229,9 @@ class PlanErgebnis {
     nichtAngerechnet: j.wahrheitswertOderNull('nicht_angerechnet') ?? false,
     grund: j.textOderNull('grund'),
     grundId: j.textOderNull('grund_id'),
+    erreichtOhneVoraussetzung: j.hat('erreicht_ohne_voraussetzung')
+        ? j.ganzzahl('erreicht_ohne_voraussetzung')
+        : null,
   );
 }
 

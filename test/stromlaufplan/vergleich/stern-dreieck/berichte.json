@@ -65,6 +65,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -124,6 +125,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -148,6 +150,7 @@
     "erfuellt": false,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -172,6 +175,7 @@
     "erfuellt": false,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -183,6 +187,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    }
@@ -219,6 +224,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "umschalten": {
@@ -227,6 +233,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "selbsthaltung": {
@@ -235,6 +242,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "ausschalten": {
@@ -243,6 +251,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "verriegelt": {
@@ -251,6 +260,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "kein_kurzschluss": {
@@ -259,6 +269,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "aus_oeffner": {
@@ -267,6 +278,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "motor_nur_mit_netzschuetz": {
@@ -275,6 +287,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "nur_auf_befehl": {
@@ -283,6 +296,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_absicherung": {
@@ -293,6 +307,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_kennzeichen": {
@@ -303,6 +318,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_anschluesse": {
@@ -313,6 +329,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_zeitrelais": {
@@ -323,6 +340,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    }
   }
@@ -361,6 +379,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -432,6 +451,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -443,6 +463,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -454,6 +475,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -465,6 +487,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    }
@@ -583,6 +606,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -849,6 +873,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -908,6 +933,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -919,6 +945,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -930,6 +957,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -941,6 +969,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    }
@@ -989,6 +1018,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    },
@@ -998,6 +1028,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    },
@@ -1007,6 +1038,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    },
@@ -1033,6 +1065,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    },
@@ -1042,6 +1075,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    },
@@ -1099,6 +1133,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    },
@@ -1110,6 +1145,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    },
@@ -1121,6 +1157,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    }
@@ -1234,6 +1271,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1293,6 +1331,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1304,6 +1343,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1315,6 +1355,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1326,6 +1367,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    }
@@ -1362,6 +1404,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "umschalten": {
@@ -1370,6 +1413,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "selbsthaltung": {
@@ -1378,6 +1422,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "ausschalten": {
@@ -1386,6 +1431,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "verriegelt": {
@@ -1394,6 +1440,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "kein_kurzschluss": {
@@ -1402,6 +1449,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "aus_oeffner": {
@@ -1410,6 +1458,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "motor_nur_mit_netzschuetz": {
@@ -1418,6 +1467,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "nur_auf_befehl": {
@@ -1426,6 +1476,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_absicherung": {
@@ -1436,6 +1487,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_kennzeichen": {
@@ -1446,6 +1498,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_anschluesse": {
@@ -1456,6 +1509,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
    "form_zeitrelais": {
@@ -1466,6 +1520,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    }
   }
@@ -1589,6 +1644,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1648,6 +1704,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1672,6 +1729,7 @@
     "erfuellt": false,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1696,6 +1754,7 @@
     "erfuellt": false,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1707,6 +1766,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    }
@@ -1798,6 +1858,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -1807,6 +1868,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -1816,6 +1878,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -1851,6 +1914,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -1875,6 +1939,7 @@
     "erfuellt": false,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -1886,6 +1951,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -1897,6 +1963,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    }
@@ -1949,6 +2016,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1982,6 +2050,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -1996,6 +2065,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -2020,6 +2090,7 @@
     "erfuellt": false,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -2031,6 +2102,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
@@ -2042,6 +2114,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    }
@@ -2059,6 +2132,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    },
@@ -2096,6 +2170,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    },
@@ -2129,6 +2204,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um“ erfüllt ist.",
     "grund_id": "umschalten"
    },
@@ -2143,6 +2219,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    },
@@ -2167,6 +2244,7 @@
     "erfuellt": false,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    },
@@ -2178,6 +2256,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    },
@@ -2189,6 +2268,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    }
@@ -2221,6 +2301,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um“ erfüllt ist.",
     "grund_id": "umschalten"
    },
@@ -2230,6 +2311,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Wenn K1 abgelaufen ist, schaltet die Anlage von Stern auf Dreieck um“ erfüllt ist.",
     "grund_id": "umschalten"
    },
@@ -2356,6 +2438,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2365,6 +2448,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2374,6 +2458,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2383,6 +2468,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2392,6 +2478,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2413,6 +2500,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2424,6 +2512,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 2,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2435,6 +2524,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2446,6 +2536,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
@@ -2457,6 +2548,7 @@
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    }
