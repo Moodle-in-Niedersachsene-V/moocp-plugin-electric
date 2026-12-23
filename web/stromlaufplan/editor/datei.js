@@ -139,12 +139,13 @@
       k.zeigeMeldung(meldung, false);
     }
 
+    // Die Frage nach Ungespeichertem kommt erst, wenn die Datei gewählt ist: Wer die Auswahl abbricht, wird nie gefragt, und gefragt wird nur einmal.
     function leseEntwurf(datei) {
       leseDatei(datei, (text) => {
         let quelle;
         try { quelle = JSON.parse(text); } catch (fehler) { k.zeigeMeldung('„' + datei.name + '“ ist keine gültige JSON-Datei.', true); return; }
         if (!Bib.istObjekt(quelle)) { k.zeigeMeldung('„' + datei.name + '“ enthält keine Aufgabe.', true); return; }
-        frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt es je Seite zurück.'));
+        frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt die Pläne je Seite zurück; Titel, Texte und Einstellungen im Kopf ändert es nicht.'));
       });
     }
 
@@ -185,7 +186,7 @@
       if (erstellen) {
         return [
           { text: 'Neu', titel: 'Eine leere Aufgabe beginnen', tu: () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')) },
-          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => frageWennVeraendert(() => k.entwurfWahl.click()) },
+          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => k.entwurfWahl.click() },
           { trenner: true },
           k.anKi
             ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }

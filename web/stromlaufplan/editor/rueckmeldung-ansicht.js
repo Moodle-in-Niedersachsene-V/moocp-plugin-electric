@@ -414,10 +414,13 @@
     function nachAenderung() {
       const s = k.seite;
       if (liveSeite(s)) live.plan();
-      const rm = s.rueckmeldung;
-      if (!rm) return;
-      rm.veraltet = stand(k.modell.schaltung()) !== rm.schluessel;
-      if (rm.veraltet && rm.rechnet) lauf.beendeLauf(rm);
+      // Eine Änderung von außen (Öffnen, die KI) ersetzt beide Seiten: Auch die nicht angezeigte hat eine Rückmeldung, die dann veraltet ist.
+      k.satz.liste.forEach((seite) => {
+        const rm = seite.rueckmeldung;
+        if (!rm) return;
+        rm.veraltet = stand(seite.modell.schaltung()) !== rm.schluessel;
+        if (rm.veraltet && rm.rechnet) lauf.beendeLauf(rm);
+      });
       zeichneRueckmeldung();
     }
 

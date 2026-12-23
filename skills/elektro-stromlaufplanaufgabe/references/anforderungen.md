@@ -99,7 +99,8 @@ Eine gute Gegenprobe ist die Musterlösung mit **genau einem** typischen Fehler 
 Lege an:
 
 - mindestens **einen zweiten richtigen Plan** mit anderem Aufbau als die Musterlösung (andere Spalten, die Selbsthaltung über einen anderen Hilfskontakt, die Meldeleuchte an anderer Stelle); er muss die volle Punktzahl bekommen,
-- je Sicherheitsanforderung **einen gefährlichen Plan**, der sie verletzt: Aus-Taster als Schließer, Wendeschütz ohne Schützverriegelung, ein überbrückter Pol am Hauptkontakt, ein Schütz, das dauernd erregt ist, der Motor direkt am Netz,
+- je Sicherheitsanforderung **einen gefährlichen Plan**, der sie verletzt: Bewertet `elektro_stromlaufplan_bewerten` einen gefährlichen Plan mit vielen Punkten (etwa ein Wendeschütz ohne Verriegelung mit fast voller Punktzahl), ist das ein Befund über das Schema, kein Grund, die Gegenprobe zu ändern: Der Sicherheitsanforderung fehlt Gewicht oder eine Voraussetzung. Zeig der Lehrkraft den Plan mit den Punkten als Gegenprobe, bevor du Gewichte änderst. Beispiele: Aus-Taster als Schließer, Wendeschütz ohne Schützverriegelung, ein überbrückter Pol am Hauptkontakt, ein Schütz, das dauernd erregt ist, der Motor direkt am Netz,
+- bei Anforderungen wie „bleibt eingeschaltet“ (halten) **Varianten mit Verriegelung**: dieselbe Selbsthaltung mit einem Öffner des Gegenschützes in der Spule oder ohne; die Anforderung muss beide richtig beurteilen, und ein Plan, der nur ohne Verriegelung hält, darf die Verriegelungsanforderung nicht erfüllen,
 - je Formregel mit Punkten einen Plan mit einem Verstoß (Steuerstromkreis ohne Sicherung, 13-14 am Öffner, ein falscher Kennbuchstabe),
 - auf Wunsch einen **flatternden Plan** (ein Schütz schaltet sich über seinen eigenen Öffner ab); er bekommt 0 Punkte.
 

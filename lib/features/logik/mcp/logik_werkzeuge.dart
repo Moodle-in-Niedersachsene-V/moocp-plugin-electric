@@ -393,6 +393,11 @@ final class LogikWerkzeuge implements Lebenszyklus {
           'elektro_logik_editor_lesen den aktuellen Stand, wende deine '
           'Änderung darauf an und ändere dann mit der neuen Standnummer.',
         ),
+        EditorAenderungAbgelehnt(:final grund) => Antwort.fehler(
+          'Der Editor hat die Änderung abgelehnt, nichts wurde geändert: '
+          '$grund Korrigiere den Entwurf und ändere noch einmal (dieselbe '
+          'Standnummer $nummer gilt weiter).',
+        ),
         EditorAenderungNichtBestaetigt() => const Antwort.fehler(
           'Der Editor hat die Änderung nicht rechtzeitig bestätigt: Das Fenster '
           'ist wohl geschlossen oder ruht im Hintergrund. Lies mit '

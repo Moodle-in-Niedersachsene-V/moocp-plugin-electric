@@ -186,7 +186,7 @@
           flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
           flaeche.scrollTop = a.st - (e.clientY - a.cy);
         },
-        beende() { svg.style.cursor = ''; },
+        beende() { k.svg.style.cursor = ''; },
       },
 
       ziehen: {

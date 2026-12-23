@@ -459,6 +459,11 @@ final class EditorDienst {
           'uebernommen' => EditorAenderungUebernommen(nummer),
           'aufgeschoben' => const EditorAenderungAufgeschoben(),
           'veraltet' => EditorAenderungVeraltet(nummer),
+          'abgelehnt' => EditorAenderungAbgelehnt(
+            quittung['grund'] is String
+                ? quittung['grund'] as String
+                : 'Ein Grund wurde nicht genannt.',
+          ),
           _ => null,
         };
         if (antwort == null) return 'quittung.ergebnis unbekannt.';

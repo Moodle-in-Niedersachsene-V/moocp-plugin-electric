@@ -115,7 +115,15 @@
       // Ein Feld, in das gerade getippt wird, bleibt bestehen: Die Eingabe ändert nur den Text, nicht die Liste.
       const gleich = tabelle.children.length === liste.length
         && liste.every((bm, i) => tabelle.children[i].firstChild.textContent === bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')');
-      if (gleich) return;
+      if (gleich) {
+        // Eine Änderung von außen kann den Text ändern, ohne dass Kennzeichen oder Art sich ändern.
+        liste.forEach((bm, i) => {
+          const feld = tabelle.children[i].lastChild;
+          const neu = typeof bm.text === 'string' ? bm.text : '';
+          if (feld.value !== neu) feld.value = neu;
+        });
+        return;
+      }
       tabelle.replaceChildren(...(liste.length
         ? liste.map((bm, i) => zeileKnoten(bm, i))
         : [h('p', { class: 'sp-ek-leer', text: 'Noch keine Betriebsmittel: Die KI trägt sie aus dem Aufgabentext ein.' })]));

@@ -135,8 +135,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'beende deine Antwort; warte nicht auf sie, sonst erreichen dich ihre '
         'Nachrichten nicht. 2. Mit elektro_stromlaufplan_editor_lesen siehst '
         'du, was sie gebaut hat; mit elektro_stromlaufplan_editor_aendern '
-        'baust du auf ihren Wunsch selbst etwas ein, sie sieht es sofort und '
-        'kann es mit Strg+Z zurücknehmen. 3. Sagt die Lehrkraft, sie sei '
+        'baust du auf ihren Wunsch selbst etwas ein, sie sieht es sofort; '
+        'Strg+Z nimmt Änderungen an den Plänen zurück, an Titel, Texten und '
+        'Einstellungen nicht. 3. Sagt die Lehrkraft, sie sei '
         'fertig, lies mit elektro_stromlaufplan_editor_lesen; hat sie '
         '„Fertig – an die KI geben“ noch nicht gedrückt, bitte sie darum, '
         'erst dann gibt das Lesen die fertige Aufgabe. Danach: Anforderungen '
@@ -207,6 +208,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           JsonObjekt.von(aufgabe, 'aufgabe'),
         );
       }
+      await _verlangeLadbar(quelle, 'Der Editor wurde nicht geöffnet');
       _sitzung = sitzung;
       try {
         await (await _planEditor).oeffne(
@@ -333,7 +335,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'bleiben soll; am besten der Entwurf aus '
         'elektro_stromlaufplan_editor_lesen, den du änderst) und die '
         'Standnummer, auf der er beruht. Die Lehrkraft sieht die Änderung '
-        'nach etwa einer Sekunde, und mit Strg+Z nimmt sie alles zurück. Hat '
+        'nach etwa einer Sekunde; mit Strg+Z nimmt sie Änderungen an den Plänen '
+        'zurück, an Titel, Texten und Einstellungen nicht. Hat '
         'die Lehrkraft seit dieser Standnummer selbst etwas geändert, wird die '
         'Änderung abgewiesen und nichts überschrieben: Lies dann mit '
         'elektro_stromlaufplan_editor_lesen neu und ändere noch einmal. Ist '
@@ -374,14 +377,16 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           'elektro_stromlaufplan_editor_lesen.',
         );
       }
+      await _verlangeLadbar(entwurf, 'Nichts wurde geändert');
       final ergebnis = await (await _planEditor).aendere(
         entwurf,
         basisNummer: nummer.toInt(),
       );
       return switch (ergebnis) {
         EditorAenderungUebernommen(:final nummer) => Antwort.text(
-          'Die Änderung ist im Editor. Die Lehrkraft sieht sie und kann sie '
-          'mit Strg+Z zurücknehmen. Neue Standnummer: $nummer.',
+          'Die Änderung ist im Editor. Die Lehrkraft sieht sie; Strg+Z nimmt '
+          'Änderungen an den Plänen zurück, an Titel, Texten und '
+          'Einstellungen nicht. Neue Standnummer: $nummer.',
         ),
         EditorAenderungAufgeschoben() => const Antwort.text(
           'Die Lehrkraft zieht gerade etwas im Editor. Die Änderung wird '
@@ -393,6 +398,11 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           'Standnummer $nummer etwas geändert (jetzt $aktuelleNummer). Lies mit '
           'elektro_stromlaufplan_editor_lesen den aktuellen Stand, wende deine '
           'Änderung darauf an und ändere dann mit der neuen Standnummer.',
+        ),
+        EditorAenderungAbgelehnt(:final grund) => Antwort.fehler(
+          'Der Editor hat die Änderung abgelehnt, nichts wurde geändert: '
+          '$grund Korrigiere den Entwurf und ändere noch einmal (dieselbe '
+          'Standnummer $nummer gilt weiter).',
         ),
         EditorAenderungNichtBestaetigt() => const Antwort.fehler(
           'Der Editor hat die Änderung nicht rechtzeitig bestätigt: Das Fenster '
@@ -781,6 +791,36 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           'Editor, aber es gibt keine.$ausweg',
         );
     }
+  }
+
+  /// Lehnt eine Vorgabe oder Musterlösung in [quelle] ab, die der Editor nicht
+  /// laden kann ([Anleitung] mit [folge] und den Sätzen des Editors): Sonst
+  /// meldete das Werkzeug Erfolg, und die Seite zeigte nur einen Startfehler.
+  Future<void> _verlangeLadbar(
+    Map<String, Object?>? quelle,
+    String folge,
+  ) async {
+    if (quelle == null) return;
+    Stromlaufplan? plan(String schluessel) {
+      final wert = quelle[schluessel];
+      return wert == null
+          ? null
+          : Stromlaufplan.ausJson(JsonObjekt.von(wert, schluessel));
+    }
+
+    final vorgabe = plan('ausgangsstellung');
+    final muster = plan('musterloesung');
+    final probleme = await _mitKern(
+      (kern) =>
+          PlanBewertung(kern).editorProbleme(vorgabe: vorgabe, muster: muster),
+    );
+    if (probleme.isEmpty) return;
+    throw Anleitung(
+      [
+        '$folge: Der Editor kann den Stand nicht laden.',
+        for (final m in probleme) '- $m',
+      ].join('\n'),
+    );
   }
 
   /// Lehnt eine Aufgabe mit Mängeln ab ([Anleitung] mit den Meldungen der

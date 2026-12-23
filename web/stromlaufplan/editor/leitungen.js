@@ -37,7 +37,8 @@
  *                  fremder Leitungen und läuft nicht längs einer fremden Linie. Ist das Ziel eine Linie (Leitung oder
  *                  Schiene, nicht unter `leitungen`), endet der Weg an dem Punkt darauf, den er zuerst erreicht und der
  *                  nichts anderes berührt. Nur zum Verlegen beim Laden, wo die festen Kandidaten von `verlege` in dichten
- *                  Plänen keinen Weg finden; null, wenn es keinen gibt.
+ *                  Plänen keinen Weg finden; null, wenn es keinen gibt. Ist `von` von Leitungen umstellt, die dort enden,
+ *                  beginnt der Weg auf einer von ihnen (nahe am Ziel): Ein Ende auf ihrer Linie ist mit ihr verbunden.
  *   verschiebeAbschnitt(linienzug, index, ziel)   Der innere Abschnitt `index` (zwischen Punkt index und index + 1,
  *                  1 <= index <= Punktzahl - 3) rückt quer zu sich auf die Koordinate von `ziel`; nur die zwei
  *                  Nachbarabschnitte werden länger oder kürzer, die Enden bleiben. Bei einem Endabschnitt null.
@@ -279,7 +280,7 @@
     }
   }
 
-  function suche(von, ziel, hindernisse) {
+  function sucheDirekt(von, ziel, hindernisse) {
     const h = hindernisse || {};
     const start = rasterPunkt(von);
     const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
@@ -465,6 +466,48 @@
 
   function vergleicheEintrag(a, b) {
     return a.k - b.k || a.n - b.n;
+  }
+
+  // Mehr Anfänge als diese probiert die Suche nicht: Gibt es von den nächsten keinen Weg, gibt es meist keinen.
+  const SUCHE_ANFAENGE = 12;
+
+  function suche(von, ziel, hindernisse) {
+    const direkt = sucheDirekt(von, ziel, hindernisse);
+    if (direkt !== null) return direkt;
+    // Ein Anschluss hat nur so viele freie Richtungen, wie Körper und Leitungen ihm lassen. Sind alle von Leitungen belegt,
+    // die dort enden, zweigt der Weg von einer von ihnen ab: Ein Ende auf ihrer Linie ist mit ihr und damit mit dem Anschluss verbunden.
+    const h = hindernisse || {};
+    const start = rasterPunkt(von);
+    const sperren = (h.anschluesse || []).map(rasterPunkt);
+    const enden = [];
+    const anfaenge = {};
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (!Array.isArray(zug) || zug.length < 2) return;
+      enden.push(rasterPunkt(zug[0]), rasterPunkt(zug[zug.length - 1]));
+    });
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (!Array.isArray(zug) || zug.length < 2) return;
+      if (!gleich(rasterPunkt(zug[0]), start) && !gleich(rasterPunkt(zug[zug.length - 1]), start)) return;
+      strecken(zug).forEach((st) => {
+        rasterpunkteAn(st, (x, y) => {
+          const p = [x, y];
+          if (!sperren.some((q) => gleich(q, p)) && !enden.some((q) => gleich(q, p))) anfaenge[schluesselVon(x, y)] = p;
+        });
+      });
+    });
+    const richtung = ziel.punkt ? rasterPunkt(ziel.punkt) : projiziere(start, ziel.linie);
+    const abstand = (p) => Math.abs(p[0] - richtung[0]) + Math.abs(p[1] - richtung[1]);
+    const liste = Object.keys(anfaenge)
+      .map((k) => anfaenge[k])
+      .sort((a, b) => abstand(a) - abstand(b) || a[0] - b[0] || a[1] - b[1])
+      .slice(0, SUCHE_ANFAENGE);
+    for (let i = 0; i < liste.length; i++) {
+      const weg = sucheDirekt(liste[i], ziel, hindernisse);
+      if (weg !== null) return weg;
+    }
+    return null;
   }
 
   function verschiebeAbschnitt(linienzug, index, ziel) {

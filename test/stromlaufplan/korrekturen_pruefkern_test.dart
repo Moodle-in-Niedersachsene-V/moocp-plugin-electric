@@ -273,6 +273,56 @@ void main() {
       ]);
     });
 
+    test('Schalter und Sensoren stehen beim Einschalten in ihren Worten, '
+        'im Plural richtig', () {
+      final s = PlanSkizze()
+        ..alleSchienen()
+        ..bauteil('A', 'schalter_s', 'S1')
+        ..bauteil('B', 'grenztaster_s', 'B1')
+        ..bauteil('C', 'naeherung_s', 'B2')
+        ..bauteil('P', 'leuchte', 'P1')
+        ..kette(['L1', 'A.o'])
+        ..kette(['A.u', 'B.o'])
+        ..kette(['B.u', 'C.o'])
+        ..kette(['C.u', 'P.o'])
+        ..kette(['P.u', 'N']);
+      final a = aufgabeAus({
+        'S1': 'schalter',
+        'B1': 'grenztaster',
+        'B2': 'naeherungsschalter',
+        'P1': 'leuchte',
+      }, 'nicht P1');
+      final b = kern.bericht(a, s.plan);
+      pruefeGegenbeispiel(kern, a, s.plan, b, 'a');
+      expect(gegenbeispiel(b), [
+        'Einschalten (S1 ist eingeschaltet, B1 und B2 sind betätigt) '
+            '→ P1 leuchtet',
+      ]);
+    });
+
+    test(
+      'ein Sensor wird betätigt und nicht mehr betätigt, nicht losgelassen',
+      () {
+        final s = PlanSkizze()
+          ..alleSchienen()
+          ..bauteil('B', 'grenztaster_s', 'B1')
+          ..bauteil('P', 'leuchte', 'P1')
+          ..kette(['L1', 'B.o'])
+          ..kette(['B.u', 'P.o'])
+          ..kette(['P.u', 'N']);
+        final a = aufgabeAus({
+          'B1': 'grenztaster',
+          'P1': 'leuchte',
+        }, 'nicht (vorher(P1) und nicht P1)');
+        final b = kern.bericht(a, s.plan);
+        pruefeGegenbeispiel(kern, a, s.plan, b, 'a');
+        expect(gegenbeispiel(b), [
+          'Einschalten (B1 ist betätigt) → P1 leuchtet',
+          'B1 nicht mehr betätigen → P1 erlischt',
+        ]);
+      },
+    );
+
     test('ein Taster, der wieder losgelassen wird, wird nicht gehalten', () {
       final s = PlanSkizze()
         ..alleSchienen()
@@ -334,7 +384,7 @@ void main() {
     test('ein Kontakt ohne Hauptsymbol nennt Kennzeichen und Art', () {
       expect(
         text('beschriftung-falsch'),
-        contains('Q3 (Schließer): Im Plan gibt es kein Betriebsmittel Q3'),
+        contains('Q3, Schließer: Im Plan gibt es kein Betriebsmittel Q3'),
       );
     });
 

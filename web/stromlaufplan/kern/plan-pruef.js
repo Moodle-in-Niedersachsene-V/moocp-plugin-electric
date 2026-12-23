@@ -827,7 +827,7 @@
     if (q.art === 'schalter') return q.name + (e.wert === 1 ? ' einschalten' : ' ausschalten');
     if (q.art === 'not_halt') return q.name + (e.wert === 1 ? ' betätigen' : ' entriegeln');
     if (q.art === 'taster') return q.name + (e.wert === 1 ? ' drücken' : ' loslassen');
-    return q.name + (e.wert === 1 ? ' betätigen' : ' loslassen');
+    return q.name + (e.wert === 1 ? ' betätigen' : ' nicht mehr betätigen');
   }
 
   function motorText(m) {
@@ -886,9 +886,23 @@
     return rest === '' ? 'nichts ändert sich' : rest;
   }
 
+  /** Wie eine Quelle heißt, die beim Einschalten an ist: ein Schalter ist eingeschaltet, alles andere (Not-Halt, Sensor) betätigt. */
+  function startZustandWort(q) {
+    return q.art === 'schalter' ? 'eingeschaltet' : 'betätigt';
+  }
+
   function einschaltenText(m, k) {
-    const an = m.startQuellen(k).map((q) => q.name);
-    return 'Einschalten' + (an.length > 0 ? ' (' + an.join(', ') + ' steht auf Ein)' : '');
+    const gruppen = new Map();
+    m.startQuellen(k).forEach((q) => {
+      const wort = startZustandWort(q);
+      if (!gruppen.has(wort)) gruppen.set(wort, []);
+      gruppen.get(wort).push(q.name);
+    });
+    const teile = Array.from(gruppen.keys()).map((wort) => {
+      const namen = gruppen.get(wort);
+      return aufzaehlung(namen) + (namen.length === 1 ? ' ist ' : ' sind ') + wort;
+    });
+    return 'Einschalten' + (teile.length > 0 ? ' (' + teile.join(', ') + ')' : '');
   }
 
   /** Ob der Taster der Quelle nach dem Schritt i des Ablaufs noch einmal losgelassen wird. */
@@ -1022,31 +1036,43 @@
   }
 
   // --- kennzeichen ---
-  function kennzeichenProblem(b, k) {
+  /** Ein Zusatz, der gleich benannte Symbole unterscheidet: der Strompfad von links, in dem das Bauteil steht (leer, wenn es in keinem steht). */
+  function ortVon(b, k) {
+    if (k.zweigeDesPlans === undefined) k.zweigeDesPlans = PlanSim.zweige(k.schaltung);
+    const i = k.zweigeDesPlans.findIndex((z) => z.bauteile.indexOf(b.id) >= 0);
+    return i < 0 ? '' : ' (' + (i + 1) + '. Strompfad von links)';
+  }
+
+  /** `ort` ist der Zusatz von ortVon, wenn ein anderes Symbol denselben Satz bekäme. */
+  function kennzeichenProblem(b, k, ort) {
     const e = PlanBibliothek.eintrag(b.typ);
     const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
-    if (name === '') return e.name + ' ohne Kennzeichen: Jedes Bauteil braucht ein Betriebsmittelkennzeichen.';
+    if (name === '') return e.name + ' ohne Kennzeichen' + ort + ': Jedes Bauteil braucht ein Betriebsmittelkennzeichen.';
+    const wer = symbolName(b) + ort;
     const teile = PlanBibliothek.zerlegeKennzeichen(b.bmk);
     if (teile === null) {
-      return name + ': Ein Kennzeichen besteht aus einem Kennbuchstaben und einer Zählnummer (zum Beispiel K7).';
+      return wer + ': Ein Kennzeichen besteht aus einem Kennbuchstaben und einer Zählnummer (zum Beispiel K7).';
     }
     const haupt = e.antrieb !== null ? b : k.haupt.get(name);
     if (haupt === undefined) {
-      return name + ' (' + e.name + '): Im Plan gibt es kein Betriebsmittel ' + name + ', zu dem dieser Kontakt gehört. ' +
+      return wer + ': Im Plan gibt es kein Betriebsmittel ' + name + ', zu dem dieser Kontakt gehört. ' +
         'Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts.';
     }
     const h = PlanBibliothek.eintrag(haupt.typ);
     if (Array.isArray(h.buchstaben) && h.buchstaben.length > 0 && h.buchstaben.indexOf(teile.buchstabe) < 0) {
-      return name + ': ' + grossAnfang(PlanSim.artName(h.antrieb)) + ' trägt den Kennbuchstaben ' + h.buchstaben.join(' oder ') + '.';
+      return wer + ': ' + grossAnfang(PlanSim.artName(h.antrieb)) + ' trägt den Kennbuchstaben ' + h.buchstaben.join(' oder ') + '.';
     }
     return null;
   }
 
   function kennzeichenRegel(k) {
     const verstoesse = [];
-    k.symbole.forEach((b) => {
-      const text = kennzeichenProblem(b, k);
-      if (text !== null) verstoesse.push(verstoss([b.id], text));
+    const texte = k.symbole.map((b) => kennzeichenProblem(b, k, ''));
+    k.symbole.forEach((b, i) => {
+      if (texte[i] === null) return;
+      // Zwei Symbole mit demselben Satz (zwei Schließer mit falschem Kennzeichen) sagt der Bericht nur unterscheidbar.
+      const doppelt = texte.filter((t) => t === texte[i]).length > 1;
+      verstoesse.push(verstoss([b.id], doppelt ? kennzeichenProblem(b, k, ortVon(b, k)) : texte[i]));
     });
     return ergebnisDerRegel(verstoesse, k.symbole.length);
   }
@@ -1075,8 +1101,21 @@
     return haupt === undefined ? null : PlanBibliothek.eintrag(haupt.typ).antrieb;
   }
 
+  /** Ob die Bezeichnung für irgendeine Art von Betriebsmittel stimmen würde, deren Regel von der allgemeinen abweicht. */
+  function stimmtFuerEineArt(b, paar) {
+    const regel = PlanBibliothek.ANSCHLUSSREGELN[PlanBibliothek.eintrag(b.typ).anschlussregel];
+    const arten = Object.keys(regel.besonders || {}).concat(regel.ohneOrdnungsziffer || []);
+    return arten.some((art) => PlanBibliothek.paarRichtig(b.typ, paar, { antrieb: art }));
+  }
+
   function hilfsKontaktText(b, e, paar, antrieb) {
     const regel = PlanBibliothek.ANSCHLUSSREGELN[e.anschlussregel];
+    const kennzeichen = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+    // Ohne Hauptsymbol kennt die Regel die Art des Betriebsmittels nicht: Sie kann nicht sagen, welche Bezeichnung stimmt.
+    if (antrieb === null && kennzeichen !== '' && stimmtFuerEineArt(b, paar)) {
+      return paar + ' hängt von der Art des Betriebsmittels ab, und im Plan steht kein Hauptsymbol mit dem Kennzeichen ' +
+        kennzeichen + ' (zum Beispiel die Spule, der Taster oder das Motorschutzrelais). Zeichne es, dann lässt sich die Bezeichnung beurteilen.';
+    }
     const art = e.ruhe === 'oe' ? 'Öffner' : 'Schließer';
     const anderes = e.ruhe === 'oe' ? 's' : 'oe';
     const teile = paar.split('-');
@@ -1354,7 +1393,8 @@
       return symbolName(b) + ': Ein Zeitrelais hat verzögerte Kontakte; ein gewöhnlicher Kontakt passt nicht dazu.';
     }
     if (e.rolle === 'spule' && e.verzoegerung !== null && k.umfeld.zeiten.has(name) && b.zeit !== k.umfeld.zeiten.get(name)) {
-      return symbolName(b) + ': Die eingestellte Zeit passt nicht zur Aufgabe.';
+      if (typeof b.zeit !== 'number') return symbolName(b) + ': Am Zeitrelais ist keine Zeit eingestellt.';
+      return symbolName(b) + ': Die eingestellte Zeit passt nicht zur Aufgabe (eingestellt: ' + String(b.zeit).replace('.', ',') + ' s).';
     }
     return null;
   }

@@ -2758,6 +2758,36 @@ T.sei = new EditorTeile.Seiten({}, true, {
         expect(netze(plan()), netze(original));
       });
 
+      for (final abstand in [60, 80]) {
+        test('ein Anschluss nimmt so viele Abzweige, wie Platz ist '
+            '(Spalten $abstand Pixel auseinander)', () {
+          final spulen = [for (var i = 0; i < 8; i++) i];
+          final original = schaltung(
+            [
+              b('L', 'schiene', 40, 40, {'leiter': 'L1', 'laenge': 800}),
+              b('N', 'schiene', 40, 560, {'leiter': 'N', 'laenge': 800}),
+              b('S0', 'oeffner', 60, 120, {'bmk': 'S0'}),
+              for (final i in spulen)
+                b('K$i', 'spule', 200 + abstand * i, 300, {'bmk': 'K$i'}),
+            ],
+            [
+              {'id': 'w0', 'von': 'L', 'nach': 'S0.o'},
+              for (final i in spulen) ...[
+                {'id': 'a$i', 'von': 'S0.u', 'nach': 'K$i.o'},
+                {'id': 'b$i', 'von': 'K$i.u', 'nach': 'N'},
+              ],
+            ],
+          );
+          expect(ruf('ladeFehler', [original]), isNull);
+          lade(original);
+          for (final i in spulen) {
+            expect(verbunden('S0.u', 'K$i.o'), isTrue, reason: 'K$i');
+          }
+          expect(verbunden('S0.u', 'S0.o'), isFalse);
+          expect(fehlerVon(plan()), isEmpty);
+        });
+      }
+
       test('löscht man das genannte Bauteil, geht die Leitung mit', () {
         lade(
           schaltung(

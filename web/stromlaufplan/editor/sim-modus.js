@@ -323,6 +323,11 @@
       lasseTasten();
     });
 
+    // Verliert das Fenster den Fokus, während eine Taste gehalten wird, kommt kein keyup an; ohne das hielte der Taster weiter.
+    const beiFensterBlur = () => { if (k.sim) lasseTasten(); };
+    global.addEventListener('blur', beiFensterBlur);
+    k.aufraeumer.push(() => global.removeEventListener('blur', beiFensterBlur));
+
     k.knoepfe.simulation.addEventListener('click', () => {
       if (k.sim) { beende(); return; }
       k.status.meldung = '';

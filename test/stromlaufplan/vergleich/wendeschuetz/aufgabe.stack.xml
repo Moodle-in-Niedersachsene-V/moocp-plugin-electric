@@ -2743,7 +2743,7 @@
     if (q.art === 'schalter') return q.name + (e.wert === 1 ? ' einschalten' : ' ausschalten');
     if (q.art === 'not_halt') return q.name + (e.wert === 1 ? ' betätigen' : ' entriegeln');
     if (q.art === 'taster') return q.name + (e.wert === 1 ? ' drücken' : ' loslassen');
-    return q.name + (e.wert === 1 ? ' betätigen' : ' loslassen');
+    return q.name + (e.wert === 1 ? ' betätigen' : ' nicht mehr betätigen');
   }
   function motorText(m) {
     if (m === null || !m.laeuft) return 'steht';
@@ -2789,9 +2789,21 @@
     if (nachher.ks) return rest === '' ? 'Kurzschluss' : 'Kurzschluss: ' + rest;
     return rest === '' ? 'nichts ändert sich' : rest;
   }
+  function startZustandWort(q) {
+    return q.art === 'schalter' ? 'eingeschaltet' : 'betätigt';
+  }
   function einschaltenText(m, k) {
-    const an = m.startQuellen(k).map((q) => q.name);
-    return 'Einschalten' + (an.length > 0 ? ' (' + an.join(', ') + ' steht auf Ein)' : '');
+    const gruppen = new Map();
+    m.startQuellen(k).forEach((q) => {
+      const wort = startZustandWort(q);
+      if (!gruppen.has(wort)) gruppen.set(wort, []);
+      gruppen.get(wort).push(q.name);
+    });
+    const teile = Array.from(gruppen.keys()).map((wort) => {
+      const namen = gruppen.get(wort);
+      return aufzaehlung(namen) + (namen.length === 1 ? ' ist ' : ' sind ') + wort;
+    });
+    return 'Einschalten' + (teile.length > 0 ? ' (' + teile.join(', ') + ')' : '');
   }
   function wirdLosgelassen(ablauf, i) {
     return ablauf.some((e, k) => k > i && e.q === ablauf[i].q && e.wert === 0);
@@ -2887,30 +2899,38 @@
   function ergebnisDerRegel(verstoesse, beurteilt) {
     return { verstoesse: verstoesse, beurteilt: beurteilt };
   }
-  function kennzeichenProblem(b, k) {
+  function ortVon(b, k) {
+    if (k.zweigeDesPlans === undefined) k.zweigeDesPlans = PlanSim.zweige(k.schaltung);
+    const i = k.zweigeDesPlans.findIndex((z) => z.bauteile.indexOf(b.id) >= 0);
+    return i < 0 ? '' : ' (' + (i + 1) + '. Strompfad von links)';
+  }
+  function kennzeichenProblem(b, k, ort) {
     const e = PlanBibliothek.eintrag(b.typ);
     const name = PlanBibliothek.kennzeichenSchluessel(b.bmk);
-    if (name === '') return e.name + ' ohne Kennzeichen: Jedes Bauteil braucht ein Betriebsmittelkennzeichen.';
+    if (name === '') return e.name + ' ohne Kennzeichen' + ort + ': Jedes Bauteil braucht ein Betriebsmittelkennzeichen.';
+    const wer = symbolName(b) + ort;
     const teile = PlanBibliothek.zerlegeKennzeichen(b.bmk);
     if (teile === null) {
-      return name + ': Ein Kennzeichen besteht aus einem Kennbuchstaben und einer Zählnummer (zum Beispiel K7).';
+      return wer + ': Ein Kennzeichen besteht aus einem Kennbuchstaben und einer Zählnummer (zum Beispiel K7).';
     }
     const haupt = e.antrieb !== null ? b : k.haupt.get(name);
     if (haupt === undefined) {
-      return name + ' (' + e.name + '): Im Plan gibt es kein Betriebsmittel ' + name + ', zu dem dieser Kontakt gehört. ' +
+      return wer + ': Im Plan gibt es kein Betriebsmittel ' + name + ', zu dem dieser Kontakt gehört. ' +
         'Ein Kontakt trägt das Kennzeichen seiner Spule oder seines Schaltgeräts.';
     }
     const h = PlanBibliothek.eintrag(haupt.typ);
     if (Array.isArray(h.buchstaben) && h.buchstaben.length > 0 && h.buchstaben.indexOf(teile.buchstabe) < 0) {
-      return name + ': ' + grossAnfang(PlanSim.artName(h.antrieb)) + ' trägt den Kennbuchstaben ' + h.buchstaben.join(' oder ') + '.';
+      return wer + ': ' + grossAnfang(PlanSim.artName(h.antrieb)) + ' trägt den Kennbuchstaben ' + h.buchstaben.join(' oder ') + '.';
     }
     return null;
   }
   function kennzeichenRegel(k) {
     const verstoesse = [];
-    k.symbole.forEach((b) => {
-      const text = kennzeichenProblem(b, k);
-      if (text !== null) verstoesse.push(verstoss([b.id], text));
+    const texte = k.symbole.map((b) => kennzeichenProblem(b, k, ''));
+    k.symbole.forEach((b, i) => {
+      if (texte[i] === null) return;
+      const doppelt = texte.filter((t) => t === texte[i]).length > 1;
+      verstoesse.push(verstoss([b.id], doppelt ? kennzeichenProblem(b, k, ortVon(b, k)) : texte[i]));
     });
     return ergebnisDerRegel(verstoesse, k.symbole.length);
   }
@@ -2932,8 +2952,18 @@
     const haupt = k.haupt.get(PlanBibliothek.kennzeichenSchluessel(b.bmk));
     return haupt === undefined ? null : PlanBibliothek.eintrag(haupt.typ).antrieb;
   }
+  function stimmtFuerEineArt(b, paar) {
+    const regel = PlanBibliothek.ANSCHLUSSREGELN[PlanBibliothek.eintrag(b.typ).anschlussregel];
+    const arten = Object.keys(regel.besonders || {}).concat(regel.ohneOrdnungsziffer || []);
+    return arten.some((art) => PlanBibliothek.paarRichtig(b.typ, paar, { antrieb: art }));
+  }
   function hilfsKontaktText(b, e, paar, antrieb) {
     const regel = PlanBibliothek.ANSCHLUSSREGELN[e.anschlussregel];
+    const kennzeichen = PlanBibliothek.kennzeichenSchluessel(b.bmk);
+    if (antrieb === null && kennzeichen !== '' && stimmtFuerEineArt(b, paar)) {
+      return paar + ' hängt von der Art des Betriebsmittels ab, und im Plan steht kein Hauptsymbol mit dem Kennzeichen ' +
+        kennzeichen + ' (zum Beispiel die Spule, der Taster oder das Motorschutzrelais). Zeichne es, dann lässt sich die Bezeichnung beurteilen.';
+    }
     const art = e.ruhe === 'oe' ? 'Öffner' : 'Schließer';
     const anderes = e.ruhe === 'oe' ? 's' : 'oe';
     const teile = paar.split('-');
@@ -3177,7 +3207,8 @@
       return symbolName(b) + ': Ein Zeitrelais hat verzögerte Kontakte; ein gewöhnlicher Kontakt passt nicht dazu.';
     }
     if (e.rolle === 'spule' && e.verzoegerung !== null && k.umfeld.zeiten.has(name) && b.zeit !== k.umfeld.zeiten.get(name)) {
-      return symbolName(b) + ': Die eingestellte Zeit passt nicht zur Aufgabe.';
+      if (typeof b.zeit !== 'number') return symbolName(b) + ': Am Zeitrelais ist keine Zeit eingestellt.';
+      return symbolName(b) + ': Die eingestellte Zeit passt nicht zur Aufgabe (eingestellt: ' + String(b.zeit).replace('.', ',') + ' s).';
     }
     return null;
   }
@@ -4672,7 +4703,7 @@
       y += dy * RASTER;
     }
   }
-  function suche(von, ziel, hindernisse) {
+  function sucheDirekt(von, ziel, hindernisse) {
     const h = hindernisse || {};
     const start = rasterPunkt(von);
     const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
@@ -4847,6 +4878,43 @@
   }
   function vergleicheEintrag(a, b) {
     return a.k - b.k || a.n - b.n;
+  }
+  const SUCHE_ANFAENGE = 12;
+  function suche(von, ziel, hindernisse) {
+    const direkt = sucheDirekt(von, ziel, hindernisse);
+    if (direkt !== null) return direkt;
+    const h = hindernisse || {};
+    const start = rasterPunkt(von);
+    const sperren = (h.anschluesse || []).map(rasterPunkt);
+    const enden = [];
+    const anfaenge = {};
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (!Array.isArray(zug) || zug.length < 2) return;
+      enden.push(rasterPunkt(zug[0]), rasterPunkt(zug[zug.length - 1]));
+    });
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (!Array.isArray(zug) || zug.length < 2) return;
+      if (!gleich(rasterPunkt(zug[0]), start) && !gleich(rasterPunkt(zug[zug.length - 1]), start)) return;
+      strecken(zug).forEach((st) => {
+        rasterpunkteAn(st, (x, y) => {
+          const p = [x, y];
+          if (!sperren.some((q) => gleich(q, p)) && !enden.some((q) => gleich(q, p))) anfaenge[schluesselVon(x, y)] = p;
+        });
+      });
+    });
+    const richtung = ziel.punkt ? rasterPunkt(ziel.punkt) : projiziere(start, ziel.linie);
+    const abstand = (p) => Math.abs(p[0] - richtung[0]) + Math.abs(p[1] - richtung[1]);
+    const liste = Object.keys(anfaenge)
+      .map((k) => anfaenge[k])
+      .sort((a, b) => abstand(a) - abstand(b) || a[0] - b[0] || a[1] - b[1])
+      .slice(0, SUCHE_ANFAENGE);
+    for (let i = 0; i < liste.length; i++) {
+      const weg = sucheDirekt(liste[i], ziel, hindernisse);
+      if (weg !== null) return weg;
+    }
+    return null;
   }
   function verschiebeAbschnitt(linienzug, index, ziel) {
     const p = punkteVon(linienzug);
@@ -7772,7 +7840,7 @@
           flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
           flaeche.scrollTop = a.st - (e.clientY - a.cy);
         },
-        beende() { svg.style.cursor = ''; },
+        beende() { k.svg.style.cursor = ''; },
       },
       ziehen: {
         bewege(a, e, p, weit) {
@@ -8884,6 +8952,9 @@
       k.sim.fokus = null;
       lasseTasten();
     });
+    const beiFensterBlur = () => { if (k.sim) lasseTasten(); };
+    global.addEventListener('blur', beiFensterBlur);
+    k.aufraeumer.push(() => global.removeEventListener('blur', beiFensterBlur));
     k.knoepfe.simulation.addEventListener('click', () => {
       if (k.sim) { beende(); return; }
       k.status.meldung = '';
@@ -9212,10 +9283,12 @@
     function nachAenderung() {
       const s = k.seite;
       if (liveSeite(s)) live.plan();
-      const rm = s.rueckmeldung;
-      if (!rm) return;
-      rm.veraltet = stand(k.modell.schaltung()) !== rm.schluessel;
-      if (rm.veraltet && rm.rechnet) lauf.beendeLauf(rm);
+      k.satz.liste.forEach((seite) => {
+        const rm = seite.rueckmeldung;
+        if (!rm) return;
+        rm.veraltet = stand(seite.modell.schaltung()) !== rm.schluessel;
+        if (rm.veraltet && rm.rechnet) lauf.beendeLauf(rm);
+      });
       zeichneRueckmeldung();
     }
     function nachSeitenwechsel() {
@@ -9316,7 +9389,14 @@
       zaehler.textContent = '(' + liste.length + ')';
       const gleich = tabelle.children.length === liste.length
         && liste.every((bm, i) => tabelle.children[i].firstChild.textContent === bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')');
-      if (gleich) return;
+      if (gleich) {
+        liste.forEach((bm, i) => {
+          const feld = tabelle.children[i].lastChild;
+          const neu = typeof bm.text === 'string' ? bm.text : '';
+          if (feld.value !== neu) feld.value = neu;
+        });
+        return;
+      }
       tabelle.replaceChildren(...(liste.length
         ? liste.map((bm, i) => zeileKnoten(bm, i))
         : [h('p', { class: 'sp-ek-leer', text: 'Noch keine Betriebsmittel: Die KI trägt sie aus dem Aufgabentext ein.' })]));
@@ -9466,7 +9546,7 @@
         let quelle;
         try { quelle = JSON.parse(text); } catch (fehler) { k.zeigeMeldung('„' + datei.name + '“ ist keine gültige JSON-Datei.', true); return; }
         if (!Bib.istObjekt(quelle)) { k.zeigeMeldung('„' + datei.name + '“ enthält keine Aufgabe.', true); return; }
-        frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt es je Seite zurück.'));
+        frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt die Pläne je Seite zurück; Titel, Texte und Einstellungen im Kopf ändert es nicht.'));
       });
     }
     function gibAnKi() {
@@ -9499,7 +9579,7 @@
       if (erstellen) {
         return [
           { text: 'Neu', titel: 'Eine leere Aufgabe beginnen', tu: () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')) },
-          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => frageWennVeraendert(() => k.entwurfWahl.click()) },
+          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => k.entwurfWahl.click() },
           { trenner: true },
           k.anKi
             ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }
@@ -13216,7 +13296,7 @@
       y += dy * RASTER;
     }
   }
-  function suche(von, ziel, hindernisse) {
+  function sucheDirekt(von, ziel, hindernisse) {
     const h = hindernisse || {};
     const start = rasterPunkt(von);
     const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
@@ -13391,6 +13471,43 @@
   }
   function vergleicheEintrag(a, b) {
     return a.k - b.k || a.n - b.n;
+  }
+  const SUCHE_ANFAENGE = 12;
+  function suche(von, ziel, hindernisse) {
+    const direkt = sucheDirekt(von, ziel, hindernisse);
+    if (direkt !== null) return direkt;
+    const h = hindernisse || {};
+    const start = rasterPunkt(von);
+    const sperren = (h.anschluesse || []).map(rasterPunkt);
+    const enden = [];
+    const anfaenge = {};
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (!Array.isArray(zug) || zug.length < 2) return;
+      enden.push(rasterPunkt(zug[0]), rasterPunkt(zug[zug.length - 1]));
+    });
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (!Array.isArray(zug) || zug.length < 2) return;
+      if (!gleich(rasterPunkt(zug[0]), start) && !gleich(rasterPunkt(zug[zug.length - 1]), start)) return;
+      strecken(zug).forEach((st) => {
+        rasterpunkteAn(st, (x, y) => {
+          const p = [x, y];
+          if (!sperren.some((q) => gleich(q, p)) && !enden.some((q) => gleich(q, p))) anfaenge[schluesselVon(x, y)] = p;
+        });
+      });
+    });
+    const richtung = ziel.punkt ? rasterPunkt(ziel.punkt) : projiziere(start, ziel.linie);
+    const abstand = (p) => Math.abs(p[0] - richtung[0]) + Math.abs(p[1] - richtung[1]);
+    const liste = Object.keys(anfaenge)
+      .map((k) => anfaenge[k])
+      .sort((a, b) => abstand(a) - abstand(b) || a[0] - b[0] || a[1] - b[1])
+      .slice(0, SUCHE_ANFAENGE);
+    for (let i = 0; i < liste.length; i++) {
+      const weg = sucheDirekt(liste[i], ziel, hindernisse);
+      if (weg !== null) return weg;
+    }
+    return null;
   }
   function verschiebeAbschnitt(linienzug, index, ziel) {
     const p = punkteVon(linienzug);
@@ -16316,7 +16433,7 @@
           flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
           flaeche.scrollTop = a.st - (e.clientY - a.cy);
         },
-        beende() { svg.style.cursor = ''; },
+        beende() { k.svg.style.cursor = ''; },
       },
       ziehen: {
         bewege(a, e, p, weit) {
@@ -17428,6 +17545,9 @@
       k.sim.fokus = null;
       lasseTasten();
     });
+    const beiFensterBlur = () => { if (k.sim) lasseTasten(); };
+    global.addEventListener('blur', beiFensterBlur);
+    k.aufraeumer.push(() => global.removeEventListener('blur', beiFensterBlur));
     k.knoepfe.simulation.addEventListener('click', () => {
       if (k.sim) { beende(); return; }
       k.status.meldung = '';
@@ -17756,10 +17876,12 @@
     function nachAenderung() {
       const s = k.seite;
       if (liveSeite(s)) live.plan();
-      const rm = s.rueckmeldung;
-      if (!rm) return;
-      rm.veraltet = stand(k.modell.schaltung()) !== rm.schluessel;
-      if (rm.veraltet && rm.rechnet) lauf.beendeLauf(rm);
+      k.satz.liste.forEach((seite) => {
+        const rm = seite.rueckmeldung;
+        if (!rm) return;
+        rm.veraltet = stand(seite.modell.schaltung()) !== rm.schluessel;
+        if (rm.veraltet && rm.rechnet) lauf.beendeLauf(rm);
+      });
       zeichneRueckmeldung();
     }
     function nachSeitenwechsel() {
@@ -17860,7 +17982,14 @@
       zaehler.textContent = '(' + liste.length + ')';
       const gleich = tabelle.children.length === liste.length
         && liste.every((bm, i) => tabelle.children[i].firstChild.textContent === bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')');
-      if (gleich) return;
+      if (gleich) {
+        liste.forEach((bm, i) => {
+          const feld = tabelle.children[i].lastChild;
+          const neu = typeof bm.text === 'string' ? bm.text : '';
+          if (feld.value !== neu) feld.value = neu;
+        });
+        return;
+      }
       tabelle.replaceChildren(...(liste.length
         ? liste.map((bm, i) => zeileKnoten(bm, i))
         : [h('p', { class: 'sp-ek-leer', text: 'Noch keine Betriebsmittel: Die KI trägt sie aus dem Aufgabentext ein.' })]));
@@ -18010,7 +18139,7 @@
         let quelle;
         try { quelle = JSON.parse(text); } catch (fehler) { k.zeigeMeldung('„' + datei.name + '“ ist keine gültige JSON-Datei.', true); return; }
         if (!Bib.istObjekt(quelle)) { k.zeigeMeldung('„' + datei.name + '“ enthält keine Aufgabe.', true); return; }
-        frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt es je Seite zurück.'));
+        frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt die Pläne je Seite zurück; Titel, Texte und Einstellungen im Kopf ändert es nicht.'));
       });
     }
     function gibAnKi() {
@@ -18043,7 +18172,7 @@
       if (erstellen) {
         return [
           { text: 'Neu', titel: 'Eine leere Aufgabe beginnen', tu: () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')) },
-          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => frageWennVeraendert(() => k.entwurfWahl.click()) },
+          { text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => k.entwurfWahl.click() },
           { trenner: true },
           k.anKi
             ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }
@@ -19273,7 +19402,7 @@ lk_anteil: lk_punkte / lk_hoechst;</text></feedbackvariables>
       <description>falsche Beschriftung: 18 von 29 Punkten</description>
       <testinput><name>ans1</name><value>[2,22,36,1364601836,378876261]</value></testinput>
       <testinput><name>ans2</name><value>"{}"</value></testinput>
-      <testinput><name>ans3</name><value>"18;541324157;Nicht erfüllt: „Q1 schaltet den Rechtslauf, Q2 den Linkslauf“, „Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist“, „Beim Umschalten entsteht kein Kurzschluss“. Formfehler: Q3 (…"</value></testinput>
+      <testinput><name>ans3</name><value>"18;1476242477;Nicht erfüllt: „Q1 schaltet den Rechtslauf, Q2 den Linkslauf“, „Q1 und Q2 sind gegeneinander verriegelt: Keines zieht an, solange das andere noch angezogen ist“, „Beim Umschalten entsteht kein Kurzschluss“. Formfehler: Q3,…"</value></testinput>
       <expected><name>prt1</name><expectedscore>0.6207000</expectedscore><expectedpenalty>0.1000000</expectedpenalty><expectedanswernote>prt1-1-F</expectedanswernote></expected>
     </qtest>
     <qtest>

@@ -11,7 +11,7 @@ import 'stromlaufplanaufgabe.dart';
 /// lesen kann.
 ///
 /// Die Bewertung und die Werkzeuge rufen `bewerte`, `bewerteBegrenzt`,
-/// `teilloesungsplaene`, `schaltungsfehler`, `aufgabeFehler`,
+/// `teilloesungsplaene`, `schaltungsfehler`, `editorLadefehler`, `aufgabeFehler`,
 /// `vorgabeUnterschiede`, `steigende` und
 /// `formverstoesse`; `fingerabdruck`, `auswertung`, `kuerzeAuswertung`,
 /// `kennzeichen` und `netzliste` sind die Schnittstelle für die STACK-Frage
@@ -50,6 +50,12 @@ abstract interface class StromlaufplanPruefkern {
     Stromlaufplanaufgabe aufgabe,
     Stromlaufplan schaltung,
   );
+
+  /// Der Satz des Editors, warum er [schaltung] nicht laden kann, etwa weil er
+  /// eine Leitung zwischen ihren Enden nicht verlegen kann; `null`, wenn er sie
+  /// lädt. Eine solche Vorgabe oder Musterlösung zeigt der Editor nur mit einem
+  /// Startfehler.
+  String? editorLadefehler(Stromlaufplan schaltung);
 
   /// Was der Kern an [aufgabe] nicht lesen kann, als Sätze (leer = in
   /// Ordnung): ungültige Betriebsmittel oder Anforderungen, unbekannte

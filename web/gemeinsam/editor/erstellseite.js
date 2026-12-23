@@ -94,7 +94,7 @@
       else if (text !== bekannt) { bekannt = text; nummer += 1; }
     }
 
-    // Meldet Stand und Nummer, bei einer Änderung der KI mit der Antwort darauf (quittung: {id, ergebnis}).
+    // Meldet Stand und Nummer, bei einer Änderung der KI mit der Antwort darauf (quittung: {id, ergebnis, grund?}).
     async function meldeStand(quittung) {
       const gesendet = nummer;
       const inhalt = { nummer: gesendet, stand: window.logoEditor.entwurf() };
@@ -118,6 +118,8 @@
         ed.uebernimmEntwurf(aenderung.entwurf);
       } catch (f) {
         ed.meldung('Eine Änderung der KI ließ sich nicht übernehmen: ' + f.message, true);
+        // Ohne Antwort wartete die KI auf eine Bestätigung, die nie kommt, und bekäme die falsche Ursache genannt.
+        if (antwort) await meldeStand({ id: aenderung.id, ergebnis: 'abgelehnt', grund: String(f.message) });
         return;
       }
       const nach = standText();

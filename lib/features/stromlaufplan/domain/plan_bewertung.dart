@@ -108,6 +108,7 @@ class PlanBewertung {
     final fehlerDerAufgabe = _kern.aufgabeFehler(aufgabe);
     meldungen.addAll(fehlerDerAufgabe);
     if (fehlerDerAufgabe.isEmpty) {
+      final gueltig = <String, Stromlaufplan>{};
       for (final (name, plan) in [
         ('Vorgabe', vorgabe),
         ('Musterlösung', muster),
@@ -116,8 +117,19 @@ class PlanBewertung {
         final fehler = _kern.schaltungsfehler(aufgabe, plan);
         if (fehler.isNotEmpty) {
           meldungen.add('$name ungültig: ${fehler.join(' ')}');
+        } else {
+          gueltig[name] = plan;
         }
       }
+      // Der Kern liest auch Leitungen, die der Editor nicht verlegen kann; Frage
+      // und Element würden dann mit einer Musterlösung entstehen, die im Editor
+      // nur den Startfehler zeigt.
+      meldungen.addAll(
+        editorProbleme(
+          vorgabe: gueltig['Vorgabe'],
+          muster: gueltig['Musterlösung'],
+        ),
+      );
       meldungen.addAll(_anlaufregel(aufgabe));
       // Eine gesperrte Vorgabe, die nicht in der Musterlösung steckt, lässt sich
       // in der Frage nie zusammen mit der Musterlösung abgeben: Die volle
@@ -194,6 +206,29 @@ class PlanBewertung {
       );
     }
     meldungen.addAll(_abweichendeGegenproben(aufgabe));
+    return meldungen;
+  }
+
+  /// Die Sätze, warum der Editor die [vorgabe] oder die [muster]lösung nicht
+  /// laden kann (leer = beide laden, fehlende zählen nicht). Ein Plan, den
+  /// schon der Kern nicht lesen kann, bleibt außen vor: das meldet
+  /// [pruefeAufgabe] anders.
+  List<String> editorProbleme({Stromlaufplan? vorgabe, Stromlaufplan? muster}) {
+    final meldungen = <String>[];
+    for (final (name, plan) in [
+      ('Die Vorgabe', vorgabe),
+      ('Die Musterlösung', muster),
+    ]) {
+      if (plan == null) continue;
+      final fehler = _kern.editorLadefehler(plan);
+      if (fehler == null) continue;
+      meldungen.add(
+        '$name lässt sich im Editor nicht laden: $fehler Der Editor zeigt '
+        'dann nur einen Startfehler. Findet er für eine Leitung keinen Weg, '
+        'zeichne sie in zwei Teilen oder lass sie von einer anderen Leitung '
+        'abzweigen (ihre id als Ende).',
+      );
+    }
     return meldungen;
   }
 

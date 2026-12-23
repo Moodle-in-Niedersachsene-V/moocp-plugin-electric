@@ -175,7 +175,10 @@ void main() {
         ]),
       );
       expect(r.verstoesse, hasLength(5));
-      expect(texte(r)[0], 'T1: Ein Taster trägt den Kennbuchstaben S.');
+      expect(
+        texte(r)[0],
+        'T1, Taster (Schließer): Ein Taster trägt den Kennbuchstaben S.',
+      );
       expect(texte(r)[1], contains('P oder E'));
       expect(texte(r)[3], contains('Q oder K'));
     });
@@ -336,6 +339,45 @@ void main() {
         _b('B', 'oeffner', bmk: 'Q1', an: {'o': '95', 'u': '96'}),
       ]);
       expect(regel('anschluesse', schuetz).verstoesse, hasLength(1));
+    });
+
+    test('95-96 ohne Hauptsymbol des Betriebsmittels: der Satz sagt, was '
+        'fehlt, und rät keine anderen Nummern', () {
+      final r = regel(
+        'anschluesse',
+        _plan([
+          _b('A', 'oeffner', bmk: 'F2', an: {'o': '95', 'u': '96'}),
+        ]),
+      );
+      final satz = texte(r).single;
+      expect(satz, allOf(contains('F2'), contains('kein Hauptsymbol')));
+      expect(satz, isNot(contains('passt nicht')));
+      expect(satz, isNot(contains('11-12')));
+      // Die Punkte bleiben: Die Bezeichnung gilt weiter als nicht richtig.
+      expect(r.verstoesse, hasLength(1));
+      // Eine Bezeichnung, die für keine Art stimmt, bekommt den Satz mit Rat.
+      final falsch = regel(
+        'anschluesse',
+        _plan([
+          _b('A', 'oeffner', bmk: 'F2', an: {'o': '17', 'u': '18'}),
+        ]),
+      );
+      expect(texte(falsch).single, contains('passt nicht zu einem Öffner'));
+    });
+
+    test('zwei Symbole mit demselben falschen Kennzeichen haben zwei '
+        'unterscheidbare Zeilen', () {
+      final r = regel(
+        'kennzeichen',
+        _plan([
+          _b('A', 'schliesser', bmk: 'Q9', x: 0),
+          _b('B', 'schliesser', bmk: 'Q9', x: 100),
+        ]),
+      );
+      final satz = texte(r);
+      expect(satz, hasLength(2));
+      expect(satz[0], isNot(satz[1]));
+      expect(satz[0], allOf(contains('Q9, Schließer'), contains('Strompfad')));
     });
 
     test('die Spule trägt A1 und A2', () {
@@ -781,7 +823,7 @@ void main() {
       );
       expect(
         texte(r).single,
-        'K1, Spule, anzugverzögert: Die eingestellte Zeit passt nicht zur Aufgabe.',
+        'K1, Spule, anzugverzögert: Die eingestellte Zeit passt nicht zur Aufgabe (eingestellt: 3 s).',
       );
       r = regel(
         'zeitrelais',
@@ -791,6 +833,7 @@ void main() {
       expect(r.verstoesse, hasLength(1));
       // Die Meldung nennt nicht den richtigen Wert.
       expect(texte(r).single, isNot(contains('5')));
+      expect(texte(r).single, contains('keine Zeit eingestellt'));
       r = regel(
         'zeitrelais',
         _plan([_b('A', 'spule_anzug', bmk: 'K1', zeit: 5.0)]),

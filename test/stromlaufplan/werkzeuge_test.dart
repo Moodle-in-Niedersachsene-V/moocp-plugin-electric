@@ -294,6 +294,52 @@ void main() {
       expect(seite.adresse, isNull, reason: 'es wurde nichts geöffnet');
     });
 
+    /// Die Aufgabe mit zwei Leitungen, die nur einander als Ende nennen: Der
+    /// Editor kann die Musterlösung nicht laden.
+    Map<String, Object?> unladbar() {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final muster = aufgabe['musterloesung']! as Map;
+      final erstes = (muster['bauteile'] as List).cast<Map>().first['id'];
+      (muster['leitungen'] as List).addAll([
+        {'id': 'zz1', 'von': 'zz2', 'nach': '$erstes'},
+        {'id': 'zz2', 'von': 'zz1', 'nach': '$erstes'},
+      ]);
+      return aufgabe;
+    }
+
+    test('eine Musterlösung, die der Editor nicht lädt, öffnet nichts und sagt '
+        'warum', () async {
+      final a = await rufe(werkzeuge.editor, {'aufgabe': unladbar()});
+      expect(a.fehler, isTrue);
+      expect(
+        a.text,
+        allOf(
+          contains('nicht geöffnet'),
+          contains('Die Musterlösung lässt sich im Editor nicht laden'),
+          contains('nennen nur einander als Ende'),
+        ),
+      );
+      expect(a.text, isNot(contains('ist im Browser')));
+      expect(seite.adresse, isNull);
+    });
+
+    test('eine Änderung mit unladbarer Musterlösung wird abgewiesen', () async {
+      seite.offenLassen = true;
+      await oeffne(_aufgabe('selbsthaltung'));
+      final a = await rufe(werkzeuge.editorAendern, {
+        'entwurf': unladbar(),
+        'standnummer': 0,
+      });
+      expect(a.fehler, isTrue);
+      expect(
+        a.text,
+        allOf(
+          contains('Nichts wurde geändert'),
+          contains('im Editor nicht laden'),
+        ),
+      );
+    });
+
     test('offener Editor: Stand und Standnummer', () async {
       seite.offenLassen = true;
       await oeffne(_aufgabe('selbsthaltung'));

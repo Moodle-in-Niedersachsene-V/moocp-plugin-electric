@@ -136,6 +136,12 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
   );
 
   @override
+  String? editorLadefehler(Stromlaufplan schaltung) {
+    final antwort = _rufe('editorLadefehler', [schaltung.alsJson()]);
+    return antwort is String ? antwort : null;
+  }
+
+  @override
   List<String> aufgabeFehler(Stromlaufplanaufgabe aufgabe) =>
       _texte(_rufe('aufgabeFehler', [aufgabe.alsJson()]));
 

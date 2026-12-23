@@ -673,6 +673,23 @@ void main() {
       },
     );
 
+    test('lehnt die Seite die Änderung ab, kommt ihr Grund an', () async {
+      final adresse = await oeffneEditor();
+      final ergebnis = dienst.aendere(entwurf: {'titel': 'KI'}, basisNummer: 0);
+      final a = await hole(adresse);
+
+      await melde(
+        adresse,
+        0,
+        {'titel': 'Lehrkraft'},
+        {'id': a['id'], 'ergebnis': 'abgelehnt', 'grund': 'Kein Weg.'},
+      );
+
+      final r = await ergebnis;
+      expect(r, isA<EditorAenderungAbgelehnt>());
+      expect((r as EditorAenderungAbgelehnt).grund, 'Kein Weg.');
+    });
+
     test('zieht die Lehrkraft gerade, meldet die Seite es', () async {
       final adresse = await oeffneEditor();
       final ergebnis = dienst.aendere(entwurf: {'titel': 'KI'}, basisNummer: 0);

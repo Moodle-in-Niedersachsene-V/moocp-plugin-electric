@@ -27,8 +27,20 @@ var ElektroPlanKern = (function () {
       return suche.laufeSchritte(schritte) ? suche.bericht : null;
     });
   }
+  // Die Musterlösung, wie der Editor sie schreibt: Leitungen mit `von` und `nach` sind verlegt und haben Punkte. Ohne das
+  // ließen die Teillösungen Leitungen auf ein Bauteil zeigen, das fehlt. Lässt sich der Plan nicht laden, bleibt er, wie er ist.
+  function alsImEditor(schaltung) {
+    if (schaltung === null || typeof schaltung !== 'object') return schaltung;
+    const modell = new PlanModell({});
+    return modell.ladeFehler(schaltung) === null && modell.lade(schaltung) ? modell.schaltung() : schaltung;
+  }
   function teilloesungen(aufgabe) {
-    return PlanPruef.teilloesungen(aufgabe);
+    if (aufgabe === null || typeof aufgabe !== 'object') return PlanPruef.teilloesungen(aufgabe);
+    return PlanPruef.teilloesungen(Object.assign({}, aufgabe, { musterloesung: alsImEditor(aufgabe.musterloesung) }));
+  }
+  // Der Satz des Editors, warum er den Plan nicht laden kann (null: er lädt); lies-Fehler gehören zu schaltungsfehler.
+  function editorLadefehler(schaltung) {
+    return new PlanModell({}).ladeFehler(schaltung);
   }
   function schaltungsfehler(aufgabe, schaltung) {
     return PlanSim.uebersetze(aufgabe, schaltung).fehler;
@@ -78,7 +90,7 @@ var ElektroPlanKern = (function () {
     return PlanPruef.vergleiche(aufgabe, alt, neu);
   }
   return {
-    bewerte, bewerteBegrenzt, teilloesungen, schaltungsfehler, aufgabeFehler, vorgabeUnterschiede, quellenZahl, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
+    bewerte, bewerteBegrenzt, teilloesungen, editorLadefehler, schaltungsfehler, aufgabeFehler, vorgabeUnterschiede, quellenZahl, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
     kennzeichen, netzliste, vergleiche,
   };
 })();

@@ -14,6 +14,8 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplan.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:test/test.dart';
 
+import '../support/plan_editor_zugriff.dart';
+
 const _beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
 
 String _lies(String pfad) => File(pfad).readAsStringSync();
@@ -75,6 +77,9 @@ class _OhneStatischePruefung implements StromlaufplanPruefkern {
     Stromlaufplanaufgabe aufgabe,
     Stromlaufplan schaltung,
   ) => const [];
+
+  @override
+  String? editorLadefehler(Stromlaufplan schaltung) => null;
 
   @override
   Set<String> steigende(Stromlaufplanaufgabe aufgabe, String ausdruck) =>
@@ -249,6 +254,53 @@ void main() {
       });
       expect(m, hasLength(1));
       expect(m.single, contains('Mehr als 10 Betätigungen und Schutzorgane'));
+    });
+  });
+
+  group('pruefeAufgabe: Plan, den der Editor nicht laden kann', () {
+    /// Zwei Leitungen, die nur einander als Ende nennen: Der Kern liest sie,
+    /// aber der Editor kann sie nicht verlegen.
+    void haengeUnverlegbareAn(Map<String, Object?> plan) {
+      final bauteil = (plan['bauteile'] as List).cast<Map>().first;
+      (plan['leitungen'] as List).addAll([
+        {'id': 'zz1', 'von': 'zz2', 'nach': '${bauteil['id']}'},
+        {'id': 'zz2', 'von': 'zz1', 'nach': '${bauteil['id']}'},
+      ]);
+    }
+
+    for (final feld in ['musterloesung', 'ausgangsstellung']) {
+      test('$feld: die Prüfung nennt den Satz des Editors', () {
+        final m = meldungen(
+          'selbsthaltung',
+          (j) => haengeUnverlegbareAn((j[feld] as Map).cast<String, Object?>()),
+        );
+        expect(
+          m,
+          contains(
+            allOf(
+              contains(
+                feld == 'musterloesung' ? 'Die Musterlösung' : 'Die Vorgabe',
+              ),
+              contains('im Editor nicht laden'),
+              contains('nennen nur einander als Ende'),
+            ),
+          ),
+        );
+      });
+    }
+
+    test('die Beispiele laden im Editor', () {
+      for (final beispiel in _beispiele) {
+        final aufgabe = _aufgabe(_json(beispiel));
+        expect(
+          bewertung.editorProbleme(
+            vorgabe: aufgabe.ausgangsstellung,
+            muster: aufgabe.musterloesung,
+          ),
+          isEmpty,
+          reason: beispiel,
+        );
+      }
     });
   });
 
@@ -742,6 +794,44 @@ void main() {
       expect(ohneSchuetz.bauteile.where((b) => b['bmk'] == 'Q1'), isNotEmpty);
       final ohneLeuchte = t.firstWhere((x) => x.kennzeichen == 'P1').plan;
       expect(ohneLeuchte.bauteile.where((b) => b['typ'] == 'leuchte'), isEmpty);
+    });
+
+    test('die Aufgabe des Skills mit von und nach gibt dieselben Tatsachen wie '
+        'nach dem Gang durch den Editor', () async {
+      final text = _lies(
+        'skills/elektro-stromlaufplanaufgabe/references/format.md',
+      ).replaceAll('\r\n', '\n');
+      final anfang = text.indexOf('```json\n') + '```json\n'.length;
+      final json = (jsonDecode(
+        text.substring(anfang, text.indexOf('```', anfang)),
+      ) as Map).cast<String, Object?>();
+      expect(
+        (json['musterloesung'] as Map)['leitungen'] as List,
+        contains(containsPair('von', 'B9.u1')),
+        reason: 'das Beispiel schreibt Leitungen mit von und nach',
+      );
+      Map<String, int> fakten(Map<String, Object?> j) => {
+        for (final t in bewertung.teilloesungen(_aufgabe(j)))
+          t.kennzeichen: t.punkte,
+      };
+
+      final editor = await PlanEditorZugriff.laden();
+      addTearDown(editor.freigeben);
+      editor.ausfuehren('''
+globalThis.T = { rund: function (s) {
+  const m = new PlanModell({});
+  if (!m.lade(s)) throw new Error('Der Editor lädt den Plan nicht.');
+  return m.schaltung();
+} };
+''');
+      final imEditor = {
+        ...json,
+        'musterloesung': editor.rufe('T.rund', [json['musterloesung']]),
+      };
+
+      final direkt = fakten(json);
+      expect(direkt, fakten(imEditor));
+      expect(direkt.values, contains(greaterThan(0)));
     });
 
     test('angerechnet nennt die Anforderungen mit Punkten', () {

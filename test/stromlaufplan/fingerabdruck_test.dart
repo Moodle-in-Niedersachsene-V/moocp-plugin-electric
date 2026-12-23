@@ -389,7 +389,7 @@ void main() {
       expect(
         t,
         contains(
-          'Formfehler: H1: Eine Leuchte trägt den Kennbuchstaben P oder E.',
+          'Formfehler: H1, Leuchte: Eine Leuchte trägt den Kennbuchstaben P oder E.',
         ),
       );
       expect(t, contains('Q1, Schließer: Die Ordnungsziffer 1'));

@@ -77,6 +77,14 @@ final class EditorAenderungNichtBestaetigt extends EditorAenderung {
   const EditorAenderungNichtBestaetigt();
 }
 
+/// Die Seite konnte die Änderung nicht übernehmen; [grund] ist ihr Satz dazu.
+/// Es wurde nichts geändert.
+final class EditorAenderungAbgelehnt extends EditorAenderung {
+  const EditorAenderungAbgelehnt(this.grund);
+
+  final String grund;
+}
+
 /// Es ist kein Editor offen.
 final class EditorAenderungKeinEditor extends EditorAenderung {
   const EditorAenderungKeinEditor();
