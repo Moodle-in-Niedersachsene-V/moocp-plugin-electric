@@ -2,7 +2,7 @@ import 'package:elektro/core/mcp/app_adresse.dart';
 import 'package:test/test.dart';
 
 void main() {
-  Object? mit(String adresse) => {'schnittstelle': 2, 'adresse': adresse};
+  Object? mit(String adresse) => {'schnittstelle': 3, 'adresse': adresse};
 
   test('eine Adresse auf dem eigenen Rechner gilt', () {
     expect(

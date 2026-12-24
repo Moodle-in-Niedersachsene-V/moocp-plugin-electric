@@ -4,7 +4,7 @@ Aktuelle Architektur und Interaktionsgestaltung. Nur der aktuelle Stand. Entsche
 
 ## Architektur
 
-Das Plugin ist ein Kommandozeilenprogramm in Dart ohne Flutter ([ADR 0001](adr/0001-dart-mit-quickjs.md)). moocp startet es und spricht es als MCP-Server auf `127.0.0.1` an, nach der Plugin-Schnittstelle 2 von moocp (moocp E42, [Beschreibung](https://github.com/Moodle-in-Niedersachsene-V/moocp/blob/main/docs/plugins/schnittstelle-v2.md); Abschnitt [Schnittstelle zu moocp](#schnittstelle-zu-moocp)). Eine eigene Oberfläche hat es nicht; der Editor läuft im Standardbrowser ([ADR 0002](adr/0002-editor-im-browser.md)).
+Das Plugin ist ein Kommandozeilenprogramm in Dart ohne Flutter ([ADR 0001](adr/0001-dart-mit-quickjs.md)). moocp startet es und spricht es als MCP-Server auf `127.0.0.1` an, nach der Plugin-Schnittstelle 3 von moocp (moocp E42, [Beschreibung](https://github.com/Moodle-in-Niedersachsene-V/moocp/blob/main/docs/plugins/schnittstelle-v2.md); Abschnitt [Schnittstelle zu moocp](#schnittstelle-zu-moocp)). Eine eigene Oberfläche hat es nicht; der Editor läuft im Standardbrowser ([ADR 0002](adr/0002-editor-im-browser.md)).
 
 ### Ordner
 
@@ -46,7 +46,7 @@ third_party/quickjs/          QuickJS-ng als Quelltext
 hook/build.dart               übersetzt QuickJS beim Bauen
 update_quickjs.sh             holt QuickJS neu, nur von Hand
 bauen.ps1, bauen.sh           bauen den Plugin-Ordner (dart build cli: bin/ und lib/ gehören zusammen), dazu LICENSE.md und LIZENZEN.txt (Hinweise auf fremden Code)
-create_installer.bat          baut den Plugin-Ordner und daraus mit installer/plugin.nsi (NSIS) den Installer elektro_setup_<Version>.exe
+erstelle_archiv.ps1           baut den Plugin-Ordner und daraus release/ mit dem Paket elektro_windows_<arch>_<Version>.moocp, seiner .sha256 und plugin.json (ADR 0023)
 starte_debug_plugin.ps1, .sh  starten das Plugin zum Entwickeln und hängen moocp daran
 test/                         Tests je Bereich (`core/`, `gemeinsam/`, `logik/`, `stromlaufplan/`, `support/` mit Hilfen für Tests), Beispiele unter test/logik/beispiele/ und test/stromlaufplan/beispiele/
 docs/images/                  Bilder der README; docs/images/quelle/ erzeugt sie mit Chrome (bilder.ps1, szene.html und plan-szene.html) und hat die Entwicklerseiten (stromlaufplan-szene.html, symbole.html, zwei-editoren.html, plan-und-logik.html)
@@ -75,7 +75,7 @@ Die Bibliothek bekommt nur Zeichenketten; das Plugin liest weiter keine Versuche
 
 ### Schnittstelle zu moocp
 
-Das Plugin meldet in `plugin.json` die Schnittstelle 2 und `"werkzeuge": true`, keine Zusatzadressen ([ADR 0006](adr/0006-kein-eigener-moodle-zugang.md)) und keine Aktionen; die Update-Quelle ist das eigene Repository. Alle Werkzeuge kehren in Sekunden zurück, deshalb nennt keines eine eigene Zeitgrenze (Vorgabe von moocp: 5 Minuten).
+Das Plugin meldet in `plugin.json` die Schnittstelle 3 (`apiVersion`, moocp ab 0.16) und `"tools": true`, keine Zusatzadressen ([ADR 0006](adr/0006-kein-eigener-moodle-zugang.md)) und keine Aktionen; die Update-Quelle ist das eigene Repository. Alle Werkzeuge kehren in Sekunden zurück, deshalb nennt keines eine eigene Zeitgrenze (Vorgabe von moocp: 5 Minuten).
 
 - **Ende von moocp** (`notifications/moocp/ende`): Das Plugin schließt den offenen Editor und endet, wie beim Ende seiner Standardeingabe; kommen beide, endet es einmal. Mit `--entwicklung` schließt es nur den Editor und läuft weiter, denn das Startskript des Entwicklers hält es über moocp hinaus am Leben.
 - **Ende eines Instanzprofils** (`notifications/moocp/profil` mit `abgemeldet`, `ausgeschaltet` oder `entfernt`): Ein offener Editor, der aus diesem Profil geöffnet wurde, endet ohne Stand. Ein Editor aus einem anderen Profil bleibt, ebenso ein fertiges Ergebnis, denn dazu ist kein Fenster mehr offen. `angemeldet` ändert nichts.

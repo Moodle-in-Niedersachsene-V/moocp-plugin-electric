@@ -6,7 +6,7 @@
 #   powershell -ExecutionPolicy Bypass -File bauen.ps1 [-Ziel <Zielordner>]
 #
 # bin\ und lib\ gehören zusammen: Das Programm sucht die QuickJS-Bibliothek in
-# lib\ neben seinem Ordner bin\. Deshalb nennt `programm` in plugin.json
+# lib\ neben seinem Ordner bin\. Deshalb nennt `program` in plugin.json
 # bin/elektro.exe, und der Zielordner ist der Ausgabeordner mit plugin.json
 # daneben. web\ (JS des Prüfkerns und Editor) liegt ebenfalls neben bin\: Das
 # Programm liest web\logik\kern\ zur Laufzeit von dort.
@@ -43,9 +43,9 @@ $ErrorActionPreference = 'Stop'
 $ordner = $PSScriptRoot
 $ausgabe = Join-Path $ordner 'build\cli'
 $beschreibung = Get-Content -LiteralPath (Join-Path $ordner 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$programm = [string]$beschreibung.programm
+$programm = [string]$beschreibung.program
 if (-not $programm) {
-    Write-Error 'plugin.json nennt kein programm.'
+    Write-Error 'plugin.json nennt kein program.'
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $ordner 'web\logik\kern\logo-sim.js') -PathType Leaf)) {

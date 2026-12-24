@@ -1,12 +1,14 @@
 {
+  "$schema": "https://raw.githubusercontent.com/Moodle-in-Niedersachsene-V/moocp/main/docs/plugins/plugin.schema.json",
   "name": "moocp-plugin-electric",
-  "kurzname": "elektro",
+  "shortName": "elektro",
   "version": "0.1.0",
-  "schnittstelle": 2,
-  "werkzeuge": true,
-  "programm": "bin/elektro.exe",
-  "herkunft": "moocp-plugin-electric von Tobias Steinmann",
-  "updateQuellen": ["Moodle-in-Niedersachsene-V/moocp-plugin-electric"],
+  "apiVersion": 3,
+  "tools": true,
+  "program": "bin/elektro.exe",
+  "publisher": "moocp-plugin-electric von Tobias Steinmann",
+  "description": "Logikaufgaben (LOGO!) und Stromlaufplanaufgaben für Moodle in Elektrotechnik und Mechatronik: Die Lehrkraft baut sie mit der KI, die Lernenden bauen und simulieren ihre Lösung in einem Editor im Browser.",
+  "updateSources": ["Moodle-in-Niedersachsene-V/moocp-plugin-electric"],
   "skills": ["elektro-logikaufgabe", "elektro-stromlaufplanaufgabe"],
-  "entwicklungsPort": 47902
+  "developmentPort": 47902
 }

@@ -11,7 +11,7 @@
 #
 # Was das Skript tut, siehe starte_debug_plugin.ps1: einen zufälligen Schlüssel
 # in MOOCP_PLUGIN_SCHLUESSEL legen, das Plugin mit `dart run bin/elektro.dart
-# --port <entwicklungsPort> --entwicklung` starten und moocp mit
+# --port <developmentPort> --entwicklung` starten und moocp mit
 # `--plugin-entwicklung <dieser Ordner>`. Enter startet das Plugin mit
 # demselben Schlüssel neu; Strg+C beendet das Plugin und das Skript.
 set -euo pipefail
@@ -23,10 +23,10 @@ if [[ ! -x "$MOOCP" ]]; then
   echo "moocp ist nicht zu finden: $MOOCP (erster Parameter)" >&2
   exit 2
 fi
-# Ohne jq: Die Zahl hinter "entwicklungsPort" in plugin.json.
-PORT="$(sed -n 's/.*"entwicklungsPort"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$ORDNER/plugin.json" | head -n 1)"
+# Ohne jq: Die Zahl hinter "developmentPort" in plugin.json.
+PORT="$(sed -n 's/.*"developmentPort"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$ORDNER/plugin.json" | head -n 1)"
 if [[ -z "$PORT" ]]; then
-  echo 'plugin.json nennt keinen entwicklungsPort.' >&2
+  echo 'plugin.json nennt keinen developmentPort.' >&2
   exit 2
 fi
 

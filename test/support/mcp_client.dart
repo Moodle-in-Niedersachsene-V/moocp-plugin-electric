@@ -56,7 +56,7 @@ final class TestVerbindung {
         protocol: McpProtocol.legacy,
         capabilities: ClientCapabilities(
           experimental: {
-            'moocp': {'schnittstelle': 2, 'adresse': adresse},
+            'moocp': {'schnittstelle': 3, 'adresse': adresse},
           },
         ),
       ),

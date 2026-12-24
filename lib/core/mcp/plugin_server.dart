@@ -57,11 +57,11 @@ final class PluginServer {
   /// das Profil abgemeldet, ausgeschaltet oder entfernt ist.
   final void Function(String profil)? beiProfilEnde;
 
-  /// Die Mitteilung, dass die App endet (moocp E42, Schnittstelle 2).
+  /// Die Mitteilung, dass die App endet (moocp E42).
   static const methodeEnde = 'notifications/moocp/ende';
 
-  /// Die Mitteilung über den Zustand eines Instanzprofils (moocp E42,
-  /// Schnittstelle 2); `params`: `profil` und `zustand`.
+  /// Die Mitteilung über den Zustand eines Instanzprofils (moocp E42);
+  /// `params`: `profil` und `zustand`.
   static const methodeProfil = 'notifications/moocp/profil';
 
   /// Die Zustände aus [methodeProfil], nach denen Fenster des Profils zugehen.

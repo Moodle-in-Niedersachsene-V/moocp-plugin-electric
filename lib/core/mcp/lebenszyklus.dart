@@ -1,5 +1,5 @@
 /// Was eine Funktion des Plugins tut, wenn moocp ein Ende meldet
-/// (Plugin-Schnittstelle 2, moocp E42): eigene Fenster schließen. Der
+/// (Plugin-Schnittstelle 3, moocp E42): eigene Fenster schließen. Der
 /// MCP-Server kennt die Funktionen nicht; er ruft nur diese Schnittstelle.
 abstract interface class Lebenszyklus {
   /// Das Instanzprofil [profil] (technischer Name wie in `moocp/profil`) ist

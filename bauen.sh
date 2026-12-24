@@ -9,7 +9,7 @@
 # Vorgabe für den Zielordner ist build/elektro in diesem Projekt. bin/ und lib/
 # gehören zusammen (siehe bauen.ps1); web/ liegt daneben.
 #
-# plugin.json nennt als `programm` bisher nur bin/elektro.exe, das Programm für
+# plugin.json nennt als `program` bisher nur bin/elektro.exe, das Programm für
 # Windows. Auf dem Mac und unter Linux heißt es bin/elektro; das Skript baut
 # trotzdem und meldet danach mit Exit-Code 2, dass das Plugin so nicht von
 # moocp startet. Ein Programm je Plattform in plugin.json gibt es nicht; die
@@ -22,10 +22,10 @@ ORDNER="$(cd "$(dirname "$0")" && pwd)"
 ZIEL="${1:-$ORDNER/build/elektro}"
 DART="${DART:-dart}"
 
-# Ohne jq: der Text hinter "programm" in plugin.json.
-PROGRAMM="$(sed -n 's/.*"programm"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$ORDNER/plugin.json" | head -n 1)"
+# Ohne jq: der Text hinter "program" in plugin.json.
+PROGRAMM="$(sed -n 's/.*"program"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$ORDNER/plugin.json" | head -n 1)"
 if [[ -z "$PROGRAMM" ]]; then
-  echo 'plugin.json nennt kein programm.' >&2
+  echo 'plugin.json nennt kein program.' >&2
   exit 2
 fi
 if [[ ! -f "$ORDNER/web/logik/kern/logo-sim.js" ]]; then
