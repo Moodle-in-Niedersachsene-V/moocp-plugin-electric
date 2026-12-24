@@ -86,6 +86,16 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 72. Abgelehnte Stelle beim Setzen. Ein Bauteil aus der Leiste über ein anderes führen (ziehen, und nach Anklicken des Eintrags nur mit dem Zeiger). Erwartet: Die Vorschau ist rot gerahmt wie beim Verschieben, die Statuszeile nennt den Grund; an freier Stelle wieder blass, ohne Grund.
 73. Fehlendes Kennzeichen. Musterlösung der Aufgabe `selbsthaltung`, Motor ohne Kennzeichen, laden und „Lösung prüfen“. Erwartet: ganz oben die rote Warnung „Im Plan fehlt: Drehstrommotor mit drei Klemmen M1 …“ mit der Vermutung zum Motor ohne Kennzeichen (Klick wählt ihn) und „Anforderungen, die darauf aufbauen, …“; in der Zeile „Der Motor M1 kann laufen.“ „Nicht prüfbar, im Plan fehlt: …“, kein Gegenbeispiel.
 74. Fehlendes Kennzeichen in der Testfrage. In Moodle die Frage zur Aufgabe `selbsthaltung` mit Rückmeldung, denselben Plan wie in 73 zeichnen, prüfen. Erwartet: Der Text beginnt mit „Im Plan fehlt: …“, der Vermutung zum Motor ohne Kennzeichen und „Anforderungen, die darauf aufbauen, …“; danach „Nicht prüfbar, weil dafür im Plan etwas fehlt: …“, die betroffenen Anforderungen stehen nicht unter „Nicht erfüllt“.
+75. LOGO!, Programm öffnen. `stromlaufplan-szene.html?aufgabe=selbsthaltung&loesung=leer&modus=loesen`, Editor etwa 800 × 760 und 1200 × 760: LOGO! setzen, Doppelklick. Erwartet: Band „Programm der LOGO! 230RCE“ (mit Kennzeichen „Programm von K1“), leerer Editor der Logikaufgabe an der Stelle des Plans, Fokus darin.
+76. LOGO!, Programm bauen. I1 und Q1 setzen, verbinden, „Fertig“. Erwartet: Plan wie vorher, LOGO! gewählt, Satz mit Strg+Z in der Statuszeile, Eigenschaften nennen den Umfang; Strg+Z und Strg+Y nehmen das ganze Programm zurück und holen es wieder.
+77. LOGO!, „Abbrechen“ ohne Änderung (keine Frage) und mit Änderung (Frage; „Weiter bearbeiten“ und Esc bleiben im Programm, „Verwerfen“ stellt das vorige her, kein Rückgängig-Schritt).
+78. LOGO!, nur Tastatur. Tab bis „Programm“, Enter, Umschalt+Tab ins Band, Esc. Erwartet: zurück im Plan, LOGO! gewählt, Enter öffnet ihre Eigenschaften.
+79. LOGO!, „Aus Datei laden …“ mit einer Datei aus einer Logikaufgabe, einem Stromlaufplan und einer fremden Datei. Erwartet: die erste wird geladen (Strg+Z holt das vorige), die anderen je mit einem Satz im Band abgelehnt.
+80. LOGO!, Simulation, Lesemodus, unlesbares Programm (`inneres: { bloecke: 'kaputt' }` über `editor.lade`). Erwartet: in der Simulation Knopf mit Begründung gesperrt; nach `editor.sperre()` nur Ansicht mit „Zurück zum Plan“; unlesbar mit Frage „Leer beginnen“, „Abbrechen“ holt es zurück.
+81. LOGO!, Erstellmodus (`modus=erstellen`), Vorgabe und Musterlösung. Erwartet: Das Band nennt die Seite, das Programm steht im Entwurf.
+82. LOGO!, Vollbild im Plan, dann Programm öffnen und schließen. Erwartet: Vollbild bleibt.
+83. LOGO!, Eigenschaftenfeld bei 800 px Breite. Erwartet: Es verdeckt weder Symbol noch Kennzeichen, wenn daneben, darunter oder darüber Platz ist.
+84. Beschriftungen mit und ohne `logik/editor/editor.css` (Stylesheet in der Seite abschalten). Erwartet: gleiche Schrift und Farbe, auch Strompfadnummern und „✕ ausgelöst“.
 
 ## Lauf
 
@@ -163,3 +173,11 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 | 70 | gesehen, ok (echter Klick auf das Kästchen; Löschen einer Schiene mit echter Taste): `vorgabe_gesperrt` wahr im Entwurf, Schiene ließ sich löschen. Konsole ohne Fehler außer einem 404 (Favicon der Entwicklerseite) |
 | 71 | gesehen, ok (`wendeschuetz`: fünf Klicks im Lösungsmodus, sofort da im Erstellmodus, Text gelesen); Tastatur und Zwischenablage des Systems nicht geprüft |
 | 72 | gesehen, ok (Schließer auf Spule Q1, nach Anklicken des Eintrags); beim Ziehen nur die Meldung nach dem Loslassen gesehen |
+| 75–77 | gesehen, ok (echte Maus und Tasten in Edge ohne Fenster, 800 und 1200 px) |
+| 78 | gesehen, ok (echte Tasten, 800 px) |
+| 79 | gesehen, ok (Dateien über das Dateifeld gesetzt; der Dateidialog des Browsers wurde nicht gespielt) |
+| 80 | gesehen, ok; Doppelklick im Lesemodus auf den Teil der LOGO!, den die Rückmeldung nicht verdeckt |
+| 81 | gesehen, ok (Plan über `editor.lade`) |
+| 82 | gesehen, ok (Berechtigung für Vollbild über die Entwicklerwerkzeuge gesetzt) |
+| 83 | gesehen, ok an drei Stellen des Plans; Platz nur darunter oder darüber nicht gespielt |
+| 84 | gesehen, ok (berechnete Stile aller Texte verglichen, Plan und Simulation mit ausgelöstem Schutzorgan: kein Unterschied) |

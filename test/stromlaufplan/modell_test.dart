@@ -41,6 +41,13 @@ globalThis.T = {
     T.m.vergissVerlauf();
     return true;
   },
+  // Die Programmansicht öffnet das Programm des Bauteils `id`; `programm` ist der Stand, mit dem ihr Editor beginnt.
+  sitzung: function (id, programm, leer) {
+    T.s = new PlanProgramm.Sitzung(T.m, id);
+    if (leer) T.s.beginneLeer();
+    T.s.beginne(programm);
+    return true;
+  },
   neuEditor: function () {
     // Körper wie die Zeichnung der Symbole: Der Rand liegt auf der Anschlusslinie.
     const breite = { schliesser: [-9, 0], spule: [-12, 12], leuchte: [-10, 10] };
@@ -3653,6 +3660,133 @@ T.sei = new EditorTeile.Seiten({}, true, {
         'Im Plan ist schon eine LOGO! 230RCE. Mehr als eine geht nicht.',
       );
       expect(bauteile(), hasLength(1));
+    });
+
+    group('Programmansicht', () {
+      const mitLage = {
+        'bloecke': [
+          {
+            'id': 'Q1',
+            'typ': 'Q',
+            'ein': ['I1'],
+            'x': 40,
+            'y': 40,
+          },
+        ],
+      };
+      const anderes = {
+        'bloecke': [
+          {
+            'id': 'Q2',
+            'typ': 'Q',
+            'ein': ['I2'],
+          },
+        ],
+      };
+      void oeffne([Object? inneres = programm, bool leer = false]) {
+        lade(
+          schaltung([
+            logo({'inneres': inneres}),
+          ]),
+        );
+        js.rufe('T.sitzung', ['B1', mitLage, leer]);
+      }
+
+      Object? s(String name, [List<Object?> args = const []]) =>
+          js.rufe('T.ruf', ['s.$name', args]);
+
+      test('jede Änderung steht sofort im Plan, zusammen ein Schritt', () {
+        oeffne();
+        s('schreibe', [programm]);
+        s('schreibe', [anderes]);
+        expect(bauteil('B1')['inneres'], anderes);
+        expect(s('veraendert'), isTrue);
+        expect(s('uebernimm'), isTrue);
+        ruf('rueckgaengig');
+        expect(bauteil('B1')['inneres'], programm);
+        ruf('wiederholen');
+        expect(bauteil('B1')['inneres'], anderes);
+      });
+
+      test('Abbrechen stellt den Plan ohne Schritt wieder her', () {
+        oeffne();
+        final vorher = text(plan());
+        s('schreibe', [anderes]);
+        expect(s('verwirf'), isTrue);
+        expect(text(plan()), vorher);
+        ruf('rueckgaengig');
+        expect(text(plan()), vorher);
+      });
+
+      test('ohne Änderung bleibt das Programm Zeichen für Zeichen', () {
+        oeffne();
+        s('schreibe', [anderes]);
+        s('schreibe', [mitLage]);
+        expect(s('veraendert'), isFalse);
+        expect(bauteil('B1')['inneres'], programm);
+        expect(s('uebernimm'), isFalse);
+      });
+
+      test('ein unlesbares Programm kommt mit Abbrechen und Strg+Z zurück', () {
+        const kaputt = {'bloecke': 'kaputt'};
+        oeffne(kaputt, true);
+        expect(bauteil('B1'), isNot(contains('inneres')));
+        expect(s('veraendert'), isFalse);
+        expect(s('verwirf'), isTrue);
+        expect(bauteil('B1')['inneres'], kaputt);
+
+        oeffne(kaputt, true);
+        expect(s('uebernimm'), isTrue);
+        ruf('rueckgaengig');
+        expect(bauteil('B1')['inneres'], kaputt);
+      });
+    });
+
+    test('ihr Umfang als Text', () {
+      String umfang(Object? inneres) {
+        final u = js.rufe('PlanSim.umfangInneres', [
+          logo({'inneres': inneres}),
+        ]) as Map;
+        expect(u['lesbar'], u['text'] != 'nicht lesbar');
+        return u['text'] as String;
+      }
+
+      Map<String, Object?> und(String id) => {
+        'id': id,
+        'typ': 'AND',
+        'ein': [null, null, null, null],
+      };
+      expect(umfang(null), 'leer');
+      expect(umfang({'bloecke': <Object?>[]}), 'leer');
+      expect(umfang(programm), 'nur Ein- und Ausgänge');
+      expect(
+        umfang({
+          'bloecke': [und('B001')],
+        }),
+        '1 Baustein',
+      );
+      expect(
+        umfang({
+          'bloecke': [und('B001'), und('B002')],
+        }),
+        '2 Bausteine',
+      );
+      expect(umfang({'bloecke': 'kaputt'}), 'nicht lesbar');
+      expect(
+        js.rufe('PlanSim.umfangInneres', [b('B2', 'spule', 0, 0)]),
+        isNull,
+      );
+    });
+
+    test('beim Laden fällt eine Drehung weg, zwei bleiben stehen', () {
+      lade(
+        schaltung([
+          logo({'dreh': 90}),
+          b('B2', 'logo', 100, 400),
+        ]),
+      );
+      expect(bauteile(), hasLength(2));
+      expect(bauteil('B1'), isNot(contains('dreh')));
     });
 
     test('ein Kontakt kann nicht zu ihr gehören', () {

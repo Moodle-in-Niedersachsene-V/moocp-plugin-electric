@@ -301,11 +301,31 @@ class PlanBewertung {
   List<String> tatsachen(Stromlaufplanaufgabe aufgabe) => [
     ..._quellenTatsache(aufgabe),
     ..._programmTatsachen(aufgabe),
+    ..._zuordnungTatsache(aufgabe),
     if (!aufgabe.anforderungen.any((a) => a.kategorie == 'sicherheit'))
       'Keine Anforderung der Kategorie „Sicherheit“: Die Aufgabe prüft nichts '
           'wie „Aus-Taster als Öffner“, „nicht beide Richtungen zugleich“ oder '
           '„Motor nur mit Schütz“. Die Lehrkraft fragen, ob das so gewollt ist.',
   ];
+
+  /// Bewertet die Aufgabe die Zuordnungsliste und erfüllt schon die Vorgabe die
+  /// Regel, gibt es dafür Punkte ohne eigene Liste.
+  List<String> _zuordnungTatsache(Stromlaufplanaufgabe aufgabe) {
+    final vorgabe = aufgabe.ausgangsstellung;
+    final bewertet = aufgabe.anforderungen.any(
+      (a) => a.art == 'form' && a.regel == 'zuordnung',
+    );
+    if (!bewertet || vorgabe == null) return const [];
+    final ergebnis = _kern.formverstoesse(aufgabe, vorgabe).regeln['zuordnung'];
+    if (ergebnis == null ||
+        ergebnis.beurteilt == 0 ||
+        ergebnis.verstoesse.isNotEmpty) {
+      return const [];
+    }
+    return const [
+      'Die Vorgabe erfüllt die Regel Zuordnungsliste schon vollständig.',
+    ];
+  }
 
   /// Je LOGO! der Musterlösung, die auch mit leerem Programm die volle
   /// Punktzahl bekommt: Dann bewertet die Aufgabe das Programm nicht.

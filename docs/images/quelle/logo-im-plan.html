@@ -4,15 +4,13 @@
   <meta charset="utf-8">
   <title>LOGO! im Plan: Platzprobe (Entwicklerseite)</title>
   <link rel="stylesheet" href="../../../web/gemeinsam/editor/teile.css">
-  <link rel="stylesheet" href="../../../web/logik/editor/editor.css">
   <link rel="stylesheet" href="../../../web/stromlaufplan/editor/plan.css">
+  <link rel="stylesheet" href="../../../web/logik/editor/editor.css">
   <style>
     body { margin: 0; font: 14px/1.35 "Segoe UI", Arial, sans-serif; background: #E9EBEE; }
     /* Die Breite setzt logo-im-plan.js aus der Adresse; die Höhe ist fest. */
     #kasten { display: flex; height: 760px; background: #fff; overflow: hidden; }
-    #kasten.programm, #kasten.ueber { flex-direction: column; }
-    #band { flex: 0 0 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; box-sizing: border-box; background: #ECEFF1; border-bottom: 1px solid #607D8B; }
-    #band strong { margin-right: auto; }
+    #kasten.ueber { flex-direction: column; }
     .halter { flex: 1 1 0; min-width: 0; min-height: 0; }
     #kasten.neben .halter + .halter { border-left: 2px solid #607D8B; }
     #kasten.ueber .halter + .halter { border-top: 2px solid #607D8B; }
@@ -30,6 +28,8 @@
   <script src="../../../web/gemeinsam/kern/erkundung.js"></script>
   <script src="../../../web/stromlaufplan/kern/plan-bibliothek.js"></script>
   <script src="../../../web/stromlaufplan/kern/plan-sim.js"></script>
+  <script src="../../../web/logik/kern/logo-sim.js"></script>
+  <script src="../../../web/stromlaufplan/kern/plan-logo.js"></script>
   <script src="../../../web/stromlaufplan/kern/plan-pruef.js"></script>
   <script src="../../../web/stromlaufplan/editor/hilfe.js"></script>
   <script src="../../../web/gemeinsam/editor/grund.js"></script>
@@ -57,13 +57,13 @@
   <script src="../../../web/stromlaufplan/editor/zeiger.js"></script>
   <script src="../../../web/stromlaufplan/editor/palette.js"></script>
   <script src="../../../web/stromlaufplan/editor/eigenschaften.js"></script>
+  <script src="../../../web/stromlaufplan/editor/programm.js"></script>
   <script src="../../../web/stromlaufplan/editor/strompfade.js"></script>
   <script src="../../../web/stromlaufplan/editor/sim-modus.js"></script>
   <script src="../../../web/stromlaufplan/editor/rueckmeldung-ansicht.js"></script>
   <script src="../../../web/stromlaufplan/editor/aufgabenkopf.js"></script>
   <script src="../../../web/stromlaufplan/editor/datei.js"></script>
   <script src="../../../web/stromlaufplan/editor/editor.js"></script>
-  <script src="../../../web/logik/kern/logo-sim.js"></script>
   <script src="../../../web/logik/kern/logo-pruef.js"></script>
   <script src="../../../web/logik/editor/hilfe.js"></script>
   <script src="../../../web/logik/editor/editor.js"></script>

@@ -62,10 +62,11 @@
  *                                      zum Entfernen; nur verzögerte Spulen), anschluesse ({ schlüssel: Text }, '' entfernt),
  *                                      bei Schienen auch leiter und laenge. '' bei text entfernt den Text. Lehnt ein
  *                                      zweites Hauptsymbol unter einem Kennzeichen ab (kennzeichenFehler).
- *   setzeInneres(id, daten)            ersetzt das Innenleben eines Bauteils der Rolle `inneres` (das Programm der LOGO!,
+ *   setzeInneres(id, daten, von)       ersetzt das Innenleben eines Bauteils der Rolle `inneres` (das Programm der LOGO!,
  *                                      `bauteil.inneres`) in einem Schritt; undefined oder null nimmt es weg. Auch bei
  *                                      einem festen Bauteil: Fest sind Lage und Beschriftung, nicht das Programm.
  *                                      Ein solches Bauteil dreht sich nicht, und legeAn lehnt ein zweites desselben Typs ab.
+ *                                      Beim Laden fällt eine Drehung weg; zwei in einem geladenen Plan bleiben stehen.
  *   verschiebeMarke(id, name, versatz, von)  setzt den Versatz [dx, dy] der Beschriftung `name` ('bmk', 'text' oder ein
  *                                      Anschlussschlüssel), absolut gegenüber dem Platz, den die Zeichnung vorsieht;
  *                                      [0, 0] oder null stellt diesen Platz wieder her.
@@ -207,6 +208,7 @@
     if (n.bmk === undefined) n.bmk = '';
     if (n.anschluesse === undefined) n.anschluesse = {};
     if (n.lage === undefined) n.lage = {};
+    if (hatInnenleben(n.typ)) n.dreh = 0;
     return n;
   }
 
@@ -847,13 +849,13 @@
       });
     }
 
-    setzeInneres(id, daten) {
+    setzeInneres(id, daten, von) {
       if (this.nurLesen) return { ok: false };
       const b = this._bauteil(id);
       if (!b || !hatInnenleben(b.typ)) return { ok: false };
       const neu = daten === undefined || daten === null ? undefined : klon(daten);
       if (JSON.stringify(neu) === JSON.stringify(b.inneres)) return { ok: false };
-      return this._bearbeite(null, () => {
+      return this._bearbeite(von, () => {
         const ziel = this._bauteil(id);
         if (neu === undefined) delete ziel.inneres;
         else ziel.inneres = neu;

@@ -19,11 +19,12 @@
   'use strict';
 
   const Bib = global.PlanBibliothek;
+  const PlanSim = global.PlanSim;
   const Symbole = global.PlanSymbole;
   const Beschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
-  if (!Bib || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
-    throw new Error('PlanEigenschaften: PlanBibliothek, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!Bib || !PlanSim || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
+    throw new Error('PlanEigenschaften: PlanBibliothek, PlanSim, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { h, s } = EditorTeile.dom;
 
@@ -193,25 +194,16 @@
   }
 
   // ---------------- Programm ----------------
-  /** Wie groß das Programm in `b.inneres` ist; die Ein- und Ausgänge zählen nicht als Bausteine. */
-  function programmUmfang(b) {
-    const daten = b.inneres;
-    if (daten === undefined || daten === null) return 'leer';
-    const { bloecke } = daten;
-    if (!Array.isArray(bloecke)) return 'nicht lesbar';
-    if (bloecke.length === 0) return 'leer';
-    const n = bloecke.filter((x) => x && x.typ !== 'I' && x.typ !== 'Q').length;
-    return n === 0 ? 'nur Ein- und Ausgänge' : n === 1 ? '1 Baustein' : n + ' Bausteine';
-  }
-
   /** Zeile mit dem Umfang des Programms und dem Knopf, der es öffnet: { element, knopf }. */
   function programmZeile(k, b, oeffnen) {
     const knopf = h('button', { type: 'button', class: 'le-knopf', text: 'Programm bearbeiten …' });
-    knopf.disabled = typeof k.oeffneProgramm !== 'function';
-    knopf.title = knopf.disabled ? 'Die Programmansicht gibt es hier noch nicht.' : 'Das Programm der LOGO! ansehen und ändern';
+    const hindernis = k.programm.hindernis();
+    knopf.disabled = hindernis !== '';
+    knopf.title = hindernis || 'Das Programm der LOGO! ansehen und ändern';
+    const umfang = PlanSim.umfangInneres(b);
     knopf.addEventListener('click', oeffnen);
     const element = h('div', { class: 'sp-feld sp-feld-programm' }, h('span', { class: 'sp-feld-name', text: 'Programm' }),
-      h('span', { class: 'sp-feld-eingabe' }, h('span', { class: 'sp-festtext', text: programmUmfang(b) }), knopf));
+      h('span', { class: 'sp-feld-eingabe' }, h('span', { class: 'sp-festtext', text: umfang ? umfang.text : '–' }), knopf));
     return { element: element, knopf: knopf };
   }
 
@@ -278,22 +270,40 @@
   }
 
   // ---------------- Lage ----------------
-  /** Stellt das Feld rechts neben das Bauteil, wenn dort Platz ist, sonst links, und hält es im Editor. */
+  /** Das Rechteck um Symbol und Beschriftung in Planlagen: Das Feld soll auch das Kennzeichen nicht verdecken. */
+  function rechteckMitBeschriftung(k, b) {
+    const aus = Object.assign({}, Symbole.begrenzung(b));
+    k.markenListe.filter((m) => m.id === b.id).forEach((m) => {
+      aus.x1 = Math.min(aus.x1, m.x1);
+      aus.y1 = Math.min(aus.y1, m.y1);
+      aus.x2 = Math.max(aus.x2, m.x2);
+      aus.y2 = Math.max(aus.y2, m.y2);
+    });
+    return aus;
+  }
+
+  /** Stellt das Feld rechts neben das Bauteil, sonst links, darunter oder darüber, wo Platz ist, und hält es im Editor. */
   function positioniereNeben(k, element, b) {
     const { LINKS, OBEN } = k.masse;
-    const kb = Symbole.begrenzung(b);
+    const kb = rechteckMitBeschriftung(k, b);
     const r = k.svg.getBoundingClientRect();
     const hr = k.haupt.getBoundingClientRect();
     const z = k.ansicht.zoom;
     const rechts = r.left + (kb.x2 + LINKS) * z - hr.left + 16;
     const links = r.left + (kb.x1 + LINKS) * z - hr.left - 16;
     const oben = r.top + (kb.y1 + OBEN) * z - hr.top;
+    const unten = r.top + (kb.y2 + OBEN) * z - hr.top;
     const breite = element.offsetWidth;
     const hoehe = element.offsetHeight;
     let x = rechts;
-    if (x + breite > hr.width - 8) x = Math.max(8, links - breite);
+    let y = oben;
+    if (rechts + breite > hr.width - 8) {
+      x = links - breite;
+      // Neben einem breiten Symbol (der LOGO!) ist oft auf keiner Seite Platz, darunter oder darüber aber schon.
+      if (x < 8) y = unten + 16 + hoehe <= hr.height - 8 || oben - 16 - hoehe < 8 ? unten + 16 : oben - 16 - hoehe;
+    }
     element.style.left = Math.max(8, Math.min(x, hr.width - breite - 8)) + 'px';
-    element.style.top = Math.max(8, Math.min(oben, hr.height - hoehe - 8)) + 'px';
+    element.style.top = Math.max(8, Math.min(y, hr.height - hoehe - 8)) + 'px';
   }
 
   /** Rückt das Feld nach oben, wenn es unten aus dem Editor ragt. */

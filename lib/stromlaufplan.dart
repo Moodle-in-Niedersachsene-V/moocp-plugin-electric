@@ -1,8 +1,10 @@
 /// Bewertung von Stromlaufplanaufgaben als Bibliothek: aus einer STACK-Frage
 /// dieses Plugins und einer Antwort die Tatsachen rechnen (Punkte nach
 /// Verhalten, Bericht je Anforderung, Abnahme der Auswertung), ohne das Plugin
-/// zu starten. Dazu der Plan als kurzer Text ([netzliste]) und der Vergleich
-/// zweier Pläne im Aufbau ([vergleicheAufbau]), beides ohne eigene Bewertung.
+/// zu starten. Dazu der Plan als kurzer Text ([netzliste]), der Vergleich
+/// zweier Pläne im Aufbau ([vergleicheAufbau]) und je LOGO! die Tatsachen zu
+/// ihrer Zuordnungsliste ([StromlaufplanPruefkern.zuordnung]), alles ohne eigene
+/// Bewertung.
 ///
 /// Gegenstück zu `package:elektro/logik.dart` mit denselben Funktionsnamen
 /// (`aufgabeAusFragenvariablen`, `frageDatenAusFragenvariablen`,
@@ -35,6 +37,7 @@ export 'features/stromlaufplan/domain/plan_bewertung.dart';
 export 'features/stromlaufplan/domain/plan_frage_daten.dart';
 export 'features/stromlaufplan/domain/plan_netzliste.dart';
 export 'features/stromlaufplan/domain/plan_pruefkern.dart';
+export 'features/stromlaufplan/domain/plan_zuordnung.dart';
 export 'features/stromlaufplan/domain/stromlaufplan.dart';
 export 'features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 export 'core/json/json_lesen.dart' show JsonObjekt, FormatFehler;

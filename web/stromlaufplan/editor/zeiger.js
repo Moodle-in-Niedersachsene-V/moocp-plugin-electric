@@ -122,7 +122,11 @@
         const wer = t.art === 'leitung' ? 'Leitung' : k.bauteilName(k.bauteilMitId(t.id));
         return wer + ' gehört zur gesperrten Vorgabe und lässt sich nicht ändern. Leitungen lassen sich daran anschließen: von hier oder zu hier ziehen.';
       }
-      if (t.art === 'bauteil') return k.bauteilName(k.bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
+      if (t.art === 'bauteil') {
+        const name = k.bauteilName(k.bauteilMitId(t.id));
+        if (k.programm.hat(t.id)) return name + ': Doppelklick öffnet das Programm, Enter die Eigenschaften. Ziehen verschiebt, Entf löscht.';
+        return name + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
+      }
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
       if (t.art === 'schiene') {
         return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
@@ -440,7 +444,6 @@
     const { beginneSchieben, beginneAnTreffer } = beginnenFuer(k, treffer);
 
     // ---------------- Ereignisse ----------------
-    // ---------------- Ereignisse ----------------
     // Ein Doppelklick wird beim zweiten Drücken erkannt, nicht am Ereignis dblclick: Das erste Drücken zeichnet die Fläche
     // neu, das Element darunter verschwindet, und der Browser meldet dann keinen Doppelklick mehr.
     function istDoppelklick(e) {
@@ -450,16 +453,25 @@
       return doppelt;
     }
 
+    /** Öffnet das Programm des Bauteils unter `p`, sonst seine Eigenschaften; seine Beschriftung öffnet immer die Eigenschaften. */
     function beiDoppelklick(p) {
-      const id = bauteilVonTreffer(trefferBei(p));
-      if (id) k.eigenschaften.oeffne(id);
+      const t = trefferBei(p);
+      const id = bauteilVonTreffer(t);
+      if (id && t.art !== 'marke' && k.programm.hat(id)) k.oeffneProgramm(id);
+      else if (id) k.eigenschaften.oeffne(id);
     }
 
     function beiRunter(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       k.wurzel.focus({ preventScroll: true });
       if (k.sim) { k.simModus.zeigerRunter(e); return; }
-      if (k.lesen) { beginneSchieben(e); return; }
+      if (k.lesen) {
+        if (istDoppelklick(e)) {
+          e.preventDefault();
+          beiDoppelklick(k.punkt(e));
+        } else beginneSchieben(e);
+        return;
+      }
       if (k.aktion) return;
       if (k.status.meldung) { k.status.meldung = ''; k.aktualisiereAnzeige(); }
       const p = k.punkt(e);
@@ -526,6 +538,7 @@
       k.zeichne();
       const eintraege = [];
       const eigenschaftenId = k.auswahlEigenschaften();
+      if (eigenschaftenId !== null && k.programm.hat(eigenschaftenId)) eintraege.push({ text: 'Programm bearbeiten …', kuerzel: 'Doppelklick', titel: 'Das Programm der LOGO! ansehen und ändern', tu: () => k.oeffneProgramm(eigenschaftenId) });
       if (eigenschaftenId !== null) eintraege.push({ text: 'Eigenschaften …', kuerzel: 'Enter', titel: 'Kennzeichen, Text und Anschlüsse eintragen', tu: () => k.eigenschaften.oeffne(eigenschaftenId) });
       if (k.auswahlDrehbar()) eintraege.push({ text: 'Drehen', kuerzel: 'R', tu: k.dreheAuswahl });
       eintraege.push({ text: 'Löschen', kuerzel: 'Entf', tu: k.loescheAuswahl });

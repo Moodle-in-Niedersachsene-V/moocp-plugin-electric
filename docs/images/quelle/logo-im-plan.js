@@ -1,7 +1,7 @@
 // Entwicklerseite: Wie viel Platz hat der Logik-Editor, wenn er als Programmansicht im Stromlaufplan-Editor steckt?
 // Ein Kasten von 760 px Höhe mit unveränderten Editoren; darunter die gemessenen Maße.
 // Aufruf: logo-im-plan.html?breite=800|1000|1200&ansicht=programm|neben|ueber&leisten=0|1
-//   programm  nur der Logik-Editor unter dem Band, das dem Plan-Editor gehören würde (die Knöpfe tun nichts)
+//   programm  der Plan-Editor mit einer LOGO!, deren Programmansicht offen ist
 //   neben     Plan-Editor links, Logik-Editor rechts
 //   ueber     Plan-Editor oben, Logik-Editor unten
 //   leisten=0 blendet Bausteinleisten und Rückmeldung beider Editoren aus
@@ -25,21 +25,16 @@
     return e;
   }
 
+  const PROGRAMM = { bloecke: [
+    { id: 'E1', typ: 'I', eingang: 'I1' },
+    { id: 'E2', typ: 'I', eingang: 'I2' },
+    { id: 'B001', typ: 'RS', ein: ['E1', 'E2'] },
+    { id: 'Q1', typ: 'Q', ein: ['B001'] },
+  ] };
+
   function starteLogik(behaelter) {
-    const nummern = (anzahl) => Array.from({ length: anzahl }, (_, i) => i + 1);
-    const aufgabe = {
-      eingaenge: nummern(8).map((n) => ({ id: 'I' + n, art: 'taster_schliesser' })),
-      ausgaenge: nummern(4).map((n) => ({ id: 'Q' + n })),
-      titel: 'Programm von K1',
-      anzeige: {},
-    };
-    const stand = { bloecke: [
-      { id: 'E1', typ: 'I', eingang: 'I1' },
-      { id: 'E2', typ: 'I', eingang: 'I2' },
-      { id: 'B001', typ: 'RS', ein: ['E1', 'E2'] },
-      { id: 'Q1', typ: 'Q', ein: ['B001'] },
-    ] };
-    return window.LogoEditor.starte(behaelter, aufgabe, { fuellen: true, stand: stand });
+    const aufgabe = Object.assign(window.PlanLogo.aufgabe(), { titel: 'Programm von K1', anzeige: {} });
+    return window.LogoEditor.starte(behaelter, aufgabe, { fuellen: true, stand: PROGRAMM });
   }
 
   function starte(behaelter, aufgabe, loesung) {
@@ -97,12 +92,15 @@
 
   if (ansicht === 'programm') {
     const behaelter = element('div', { className: 'halter' });
-    kasten.append(
-      element('div', { id: 'band' }, [element('strong', { textContent: 'Programm von K1' })].concat(
-        ['Aus Datei laden …', 'Fertig', 'Abbrechen'].map((text) => element('button', { type: 'button', className: 'le-knopf', textContent: text })))),
-      behaelter);
-    window.logik = starteLogik(behaelter);
-    beobachte();
+    kasten.append(behaelter);
+    laden('aufgabe.json').then((aufgabe) => {
+      window.plan = starte(behaelter, aufgabe, { bauteile: [{ id: 'B1', typ: 'logo', x: 200, y: 200, bmk: 'K1', inneres: PROGRAMM }], leitungen: [] });
+      kasten.querySelector('.sp-knopf-programm').click();
+      beobachte();
+    }).catch((f) => {
+      behaelter.textContent = 'Fehler: ' + f.message;
+      console.error(f);
+    });
   } else {
     const links = element('div', { className: 'halter' });
     const rechts = element('div', { className: 'halter' });

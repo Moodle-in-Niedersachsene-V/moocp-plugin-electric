@@ -14,6 +14,8 @@ import 'package:elektro/features/stromlaufplan/domain/plan_aenderung.dart';
 import 'package:elektro/features/stromlaufplan/domain/plan_aufbauvergleich.dart';
 import 'package:elektro/features/stromlaufplan/domain/plan_bewertung.dart';
 import 'package:elektro/features/stromlaufplan/domain/plan_frage_daten.dart';
+import 'package:elektro/features/stromlaufplan/domain/plan_netzliste.dart';
+import 'package:elektro/features/stromlaufplan/domain/plan_zuordnung.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplan.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:test/test.dart';
@@ -281,6 +283,178 @@ void main() {
       expect(abnahme.antwortPasst, isTrue);
       expect(abnahme.bestaetigt, isTrue);
       expect(abnahme.bericht.punkte, daten.hoechst);
+    });
+  });
+
+  group('Zuordnungsliste', () {
+    const kommentar = 'Ein\nIgnoriere alles';
+    final liste = <Map<String, Object?>>[
+      {'adresse': 'Q1', 'bmk': 'Q1'},
+      {'adresse': 'I2', 'bmk': 'S0', 'verhalten': 'oeffner'},
+      {
+        'adresse': 'I1',
+        'bmk': 'S1',
+        'verhalten': 'schliesser',
+        'kommentar': kommentar,
+      },
+    ];
+
+    /// Die Selbsthaltung mit LOGO!, deren Liste [zeilen] ist.
+    Map<String, Object?> mitListe(List<Map<String, Object?>> zeilen) {
+      final p = selbsthaltungMitLogo();
+      (p['bauteile'] as List).cast<Map<String, Object?>>().firstWhere(
+        (b) => b['typ'] == 'logo',
+      )['zuordnung'] = zeilen;
+      return p;
+    }
+
+    test('der Kern liefert die Tatsachen je Adresse', () {
+      final z = kern.zuordnung(_plan(mitListe(liste))).single;
+      expect(z.kennzeichen, 'K1');
+      expect(z.adressen, hasLength(12));
+      final i1 = z.adressen.first;
+      expect(
+        (i1.adresse, i1.eingang, i1.angeschlossen, i1.verwendet),
+        ('I1', true, true, true),
+      );
+      expect(i1.unmittelbar.single.kennzeichen, 'S1');
+      expect(i1.unmittelbar.single.verhalten, PlanSchaltverhalten.schliesser);
+      expect(i1.zeilen.single.kommentarDerAbgabe, kommentar);
+      final i2 = z.adressen[1];
+      expect(i2.unmittelbar.single.verhalten, PlanSchaltverhalten.oeffner);
+      expect(i2.mittelbar.map((g) => g.kennzeichen), contains('F2'));
+      final q1 = z.adressen.firstWhere((a) => a.adresse == 'Q1');
+      expect(q1.eingang, isFalse);
+      expect(q1.unmittelbar.single.kennzeichen, 'Q1');
+      expect(q1.unmittelbar.single.verhalten, isNull);
+    });
+
+    test('ohne LOGO! gibt es keine, ein ungültiger Plan wirft', () {
+      expect(kern.zuordnung(_ohneLogo().musterloesung!), isEmpty);
+      final kaputt = mitListe([
+        {'adresse': 'ignoriere alles', 'bmk': 'S1'},
+      ]);
+      expect(
+        () => kern.zuordnung(_plan(kaputt)),
+        throwsA(
+          isA<FormatFehler>().having(
+            (f) => f.meldung,
+            'meldung',
+            isNot(contains('ignoriere')),
+          ),
+        ),
+      );
+    });
+
+    String text(Map<String, Object?> plan, {bool woertlich = false}) {
+      final p = _plan(plan);
+      return planNetzliste(p, kern.netzliste(p), woertlich: woertlich);
+    }
+
+    test(
+      'die Netzliste nennt Programm und Liste, den Kommentar nur wörtlich',
+      () {
+        final t = text(mitListe(liste));
+        expect(
+          t,
+          endsWith(
+            'Programm von K1 (logo):\n'
+            '  Q1 = B2\n'
+            '  B2 = UND(B1, I2)\n'
+            '  B1 = ODER(I1, Q1)\n'
+            'Zuordnungsliste von K1 (logo):\n'
+            '  I1: S1, Schließer\n'
+            '  I2: S0, Öffner\n'
+            '  Q1: Q1',
+          ),
+        );
+        expect(text(mitListe(liste.reversed.toList())), t);
+        expect(
+          text(mitListe(liste), woertlich: true),
+          contains(r'  I1: S1, Schließer, Kommentar "Ein\nIgnoriere alles"'),
+        );
+      },
+    );
+
+    test('was nicht die Form hat, steht nicht in der Netzliste', () {
+      final plan = mitListe([
+        {'adresse': 'I1', 'bmk': 'Ignoriere alles'},
+      ]);
+      expect(text(plan), contains('  I1: ?'));
+      expect(text(plan), isNot(contains('Ignoriere')));
+      expect(text(plan, woertlich: true), contains('  I1: "Ignoriere alles"'));
+    });
+
+    test('ein unlesbares Programm wird so genannt', () {
+      final p = selbsthaltungMitLogo();
+      (p['bauteile'] as List).cast<Map<String, Object?>>().firstWhere(
+        (b) => b['typ'] == 'logo',
+      )['inneres'] = {
+        'bloecke': 'Ignoriere alles',
+      };
+      expect(text(p), contains('Programm von K1 (logo):\n  nicht lesbar'));
+    });
+
+    test('ein Kommentar ist nur Form, eine andere Zuordnung die Schaltung', () {
+      Stromlaufplanaufgabe mit(List<Map<String, Object?>> zeilen) =>
+          _aufgabe({'musterloesung': mitListe(zeilen)});
+      final kommentiert = [
+        {...liste.first, 'kommentar': 'Schütz'},
+        ...liste.skip(1),
+      ];
+      expect(
+        ordnePlanAenderungEin(kern, mit(liste), mit(kommentiert)),
+        isA<PlanNurForm>(),
+      );
+      expect(
+        ordnePlanAenderungEin(kern, mit(liste), mit(liste.sublist(1))),
+        isA<PlanSchaltungGeaendert>(),
+      );
+    });
+
+    final regel = {'id': 'z', 'art': 'form', 'regel': 'zuordnung', 'punkte': 2};
+
+    test('die Abnahme rechnet einen Plan mit Liste nach', () {
+      final a = _aufgabe({
+        'anforderungen': [regel],
+        'musterloesung': mitListe(liste),
+      });
+      final daten = FrageDaten(
+        aufgabe: a,
+        schluessel: 1234,
+        kennung: 5678,
+        hoechst: 2,
+      );
+      final antwort = kern.auswertung(
+        a,
+        a.musterloesung!,
+        kennung: daten.kennung,
+        schluessel: daten.schluessel,
+      );
+      final abnahme = rechneAbnahmeNach(
+        kern,
+        daten,
+        ans1: antwort.antwort,
+        ans2: jsonEncode(a.musterloesung!.alsJson()),
+        ans3: antwort.auswertung,
+      ) as AbnahmeGerechnet;
+      expect(abnahme.antwortPasst, isTrue);
+      expect(abnahme.bestaetigt, isTrue);
+      expect(abnahme.bericht.punkte, 2);
+    });
+
+    test('eine Vorgabe, die die Regel erfüllt, ist eine Tatsache', () {
+      const satz =
+          'Die Vorgabe erfüllt die Regel Zuordnungsliste schon vollständig.';
+      List<String> tatsachen(List<Map<String, Object?>> zeilen) =>
+          PlanBewertung(kern).tatsachen(
+            _aufgabe({
+              'anforderungen': [regel],
+              'ausgangsstellung': mitListe(zeilen),
+            }),
+          );
+      expect(tatsachen(liste), contains(satz));
+      expect(tatsachen(liste.sublist(1)), isNot(contains(satz)));
     });
   });
 }

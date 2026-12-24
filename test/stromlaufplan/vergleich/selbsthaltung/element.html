@@ -207,10 +207,12 @@
   stroke-linejoin: round;
 }
 
-/* --- Schrift im Symbol --- */
-.sp-text { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); stroke: none; pointer-events: none; user-select: none; }
+/* --- Schrift im Symbol ---
+   Alle Regeln für SVG-Texte beginnen mit „.sp-wurzel“: Mit dem Editor für das Programm der LOGO! ist auch logik/editor/editor.css
+   geladen, und dessen „.le-wurzel svg text“ ist genauer als eine einzelne Klasse. */
+.sp-wurzel .sp-text { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); stroke: none; pointer-events: none; user-select: none; }
 .sp-fett { font-weight: 700; }
-.sp-platzhalter { fill: #999; }
+.sp-wurzel .sp-platzhalter { fill: #999; }
 
 /* --- LOGO!: Anzeige und die Marken der Ein- und Ausgänge in der Simulation --- */
 .sp-k.sp-logo-anzeige { fill: #ECEFF1; }
@@ -268,6 +270,15 @@
 .sp-fuellen { height: 100%; min-height: 0; }
 .sp-fuellen .sp-haupt { flex: 1 1 auto; min-height: 0; }
 .sp-fuellen .sp-flaeche { height: auto; min-height: 0; }
+/* Die Hülle hält den Plan und die Programmansicht der LOGO!, von denen immer nur eines zu sehen ist; das Vollbild gilt für beide. */
+.sp-huelle > [hidden] { display: none; }
+.sp-huelle:fullscreen > .le-wurzel { height: 100%; border: 0; }
+.sp-programm { min-height: 0; }
+.sp-programm-band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 5px 10px; background: #E8F1FB; border-bottom: 2px solid var(--le-auswahl); color: #0D3B73; }
+.sp-programm-meldung { flex: 1 1 160px; min-width: 0; font-size: 13px; }
+.sp-programm-meldung.sp-fehler { color: #B00020; font-weight: 700; }
+.sp-programm-halter { flex: 1 1 auto; min-height: 0; }
+.sp-programm-halter > .le-wurzel { border: 0; }
 .sp-haupt { position: relative; display: flex; min-height: 0; }
 
 .sp-bausteine { position: relative; flex: 0 0 232px; background: #FAFAFA; border-right: 1px solid #B5B5B5; user-select: none; }
@@ -298,12 +309,12 @@
 .sp-leitung.sp-gewaehlt { stroke: var(--sp-ausgewaehlt); stroke-width: 2.5; }
 .sp-punkt { fill: var(--sp-strich); }
 .sp-halo { fill: rgba(25, 118, 210, .08); stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 3 2; pointer-events: none; }
-.sp-bmk, .sp-anschlusstext, .sp-freitext { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); pointer-events: none; user-select: none; }
+.sp-wurzel .sp-bmk, .sp-wurzel .sp-anschlusstext, .sp-wurzel .sp-freitext { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); pointer-events: none; user-select: none; }
 .sp-bmk { font-size: 12px; font-weight: 700; }
 .sp-anschlusstext { font-size: 10px; }
-.sp-freitext { font-size: 10px; fill: #5F5F5F; }
-.sp-strompfad { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #37474F; pointer-events: none; user-select: none; }
-.sp-strompfad-hand { fill: #1B1B1B; }
+.sp-wurzel .sp-freitext { font-size: 10px; fill: #5F5F5F; }
+.sp-wurzel .sp-strompfad { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #37474F; pointer-events: none; user-select: none; }
+.sp-wurzel .sp-strompfad-hand { fill: #1B1B1B; }
 .sp-strompfad-feld { position: absolute; z-index: 5; box-sizing: border-box; padding: 0; border: 1px solid #8A8F96; border-radius: 3px; background: #fff; font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; text-align: center; }
 /* Leer: noch auszufüllen. Ohne Strompfad: eine gespeicherte Nummer, die an keiner Stelle gilt. */
 .sp-strompfad-feld.sp-leer { border: 1px dashed #C77700; background: #FFF1D0; }
@@ -406,8 +417,8 @@
 .sp-bedienbar:focus-visible .sp-l, .sp-bedienbar:focus-visible .sp-k, .sp-bedienbar:focus-visible .sp-wirk { stroke: var(--sp-betaetigt); }
 .sp-bedienhalo { fill: rgba(25, 118, 210, .12); stroke-dasharray: none; }
 /* Ausgelöst steht als Wort daneben, in der Warnfarbe: Rot heißt im Plan „führt einen Außenleiter“. */
-.sp-ausgeloestmarke { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: var(--sp-kurzschluss); paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
-.sp-countdown { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
+.sp-wurzel .sp-ausgeloestmarke { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: var(--sp-kurzschluss); paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
+.sp-wurzel .sp-countdown { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
 
 /* --- Rückmeldung (rechts, schmälert die Fläche) --- */
 .sp-rueckmeldung { position: relative; flex: 0 0 330px; background: #FAFAFA; border-left: 1px solid #B5B5B5; }
@@ -1786,7 +1797,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
-    ['pruefform', 'klemmen'].forEach((f) => {
+    ['pruefform', 'klemmen', 'umfang'].forEach((f) => {
       if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
         throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
       }
@@ -1799,11 +1810,19 @@ body { margin: 0; padding: .5rem; background: transparent; }
       ereignisse: verhalten.ereignisse,
       pruefform: verhalten.pruefform,
       klemmen: verhalten.klemmen,
+      umfang: verhalten.umfang,
     });
   }
-  function pruefformInneres(bauteil) {
+  function angemeldetesVerhalten(bauteil) {
     const e = PlanBibliothek.eintrag(bauteil.typ);
-    const v = e !== null && e.inneres !== null ? INNERES.get(e.inneres) : undefined;
+    return e !== null && e.inneres !== null ? INNERES.get(e.inneres) : undefined;
+  }
+  function umfangInneres(bauteil) {
+    const v = angemeldetesVerhalten(bauteil);
+    return v === undefined || v.umfang === undefined ? null : v.umfang(kopiereJson(bauteil.inneres));
+  }
+  function pruefformInneres(bauteil) {
+    const v = angemeldetesVerhalten(bauteil);
     return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
   }
   function pruefformZuordnung(bauteil) {
@@ -3473,7 +3492,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres, pruefformInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
+    registriereInneres, pruefformInneres, umfangInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
   };
 });
 ;
@@ -8517,6 +8536,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     if (n.bmk === undefined) n.bmk = '';
     if (n.anschluesse === undefined) n.anschluesse = {};
     if (n.lage === undefined) n.lage = {};
+    if (hatInnenleben(n.typ)) n.dreh = 0;
     return n;
   }
   function bauteilTitel(b) {
@@ -9063,13 +9083,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
         return { ok: true };
       });
     }
-    setzeInneres(id, daten) {
+    setzeInneres(id, daten, von) {
       if (this.nurLesen) return { ok: false };
       const b = this._bauteil(id);
       if (!b || !hatInnenleben(b.typ)) return { ok: false };
       const neu = daten === undefined || daten === null ? undefined : klon(daten);
       if (JSON.stringify(neu) === JSON.stringify(b.inneres)) return { ok: false };
-      return this._bearbeite(null, () => {
+      return this._bearbeite(von, () => {
         const ziel = this._bauteil(id);
         if (neu === undefined) delete ziel.inneres;
         else ziel.inneres = neu;
@@ -10586,7 +10606,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
         const wer = t.art === 'leitung' ? 'Leitung' : k.bauteilName(k.bauteilMitId(t.id));
         return wer + ' gehört zur gesperrten Vorgabe und lässt sich nicht ändern. Leitungen lassen sich daran anschließen: von hier oder zu hier ziehen.';
       }
-      if (t.art === 'bauteil') return k.bauteilName(k.bauteilMitId(t.id)) + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
+      if (t.art === 'bauteil') {
+        const name = k.bauteilName(k.bauteilMitId(t.id));
+        if (k.programm.hat(t.id)) return name + ': Doppelklick öffnet das Programm, Enter die Eigenschaften. Ziehen verschiebt, Entf löscht.';
+        return name + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
+      }
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
       if (t.art === 'schiene') {
         return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
@@ -10864,14 +10888,22 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return doppelt;
     }
     function beiDoppelklick(p) {
-      const id = bauteilVonTreffer(trefferBei(p));
-      if (id) k.eigenschaften.oeffne(id);
+      const t = trefferBei(p);
+      const id = bauteilVonTreffer(t);
+      if (id && t.art !== 'marke' && k.programm.hat(id)) k.oeffneProgramm(id);
+      else if (id) k.eigenschaften.oeffne(id);
     }
     function beiRunter(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       k.wurzel.focus({ preventScroll: true });
       if (k.sim) { k.simModus.zeigerRunter(e); return; }
-      if (k.lesen) { beginneSchieben(e); return; }
+      if (k.lesen) {
+        if (istDoppelklick(e)) {
+          e.preventDefault();
+          beiDoppelklick(k.punkt(e));
+        } else beginneSchieben(e);
+        return;
+      }
       if (k.aktion) return;
       if (k.status.meldung) { k.status.meldung = ''; k.aktualisiereAnzeige(); }
       const p = k.punkt(e);
@@ -10931,6 +10963,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.zeichne();
       const eintraege = [];
       const eigenschaftenId = k.auswahlEigenschaften();
+      if (eigenschaftenId !== null && k.programm.hat(eigenschaftenId)) eintraege.push({ text: 'Programm bearbeiten …', kuerzel: 'Doppelklick', titel: 'Das Programm der LOGO! ansehen und ändern', tu: () => k.oeffneProgramm(eigenschaftenId) });
       if (eigenschaftenId !== null) eintraege.push({ text: 'Eigenschaften …', kuerzel: 'Enter', titel: 'Kennzeichen, Text und Anschlüsse eintragen', tu: () => k.eigenschaften.oeffne(eigenschaftenId) });
       if (k.auswahlDrehbar()) eintraege.push({ text: 'Drehen', kuerzel: 'R', tu: k.dreheAuswahl });
       eintraege.push({ text: 'Löschen', kuerzel: 'Entf', tu: k.loescheAuswahl });
@@ -11122,11 +11155,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
 (function (global) {
   'use strict';
   const Bib = global.PlanBibliothek;
+  const PlanSim = global.PlanSim;
   const Symbole = global.PlanSymbole;
   const Beschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
-  if (!Bib || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
-    throw new Error('PlanEigenschaften: PlanBibliothek, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!Bib || !PlanSim || !Symbole || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
+    throw new Error('PlanEigenschaften: PlanBibliothek, PlanSim, PlanSymbole, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { h, s } = EditorTeile.dom;
   const feld = (name, ...kinder) => h('label', { class: 'sp-feld' }, h('span', { class: 'sp-feld-name', text: name }), ...kinder);
@@ -11258,22 +11292,15 @@ body { margin: 0; padding: .5rem; background: transparent; }
     eingabe.value = b.zeit === undefined ? '' : String(b.zeit).replace('.', ',');
     return eingabe;
   }
-  function programmUmfang(b) {
-    const daten = b.inneres;
-    if (daten === undefined || daten === null) return 'leer';
-    const { bloecke } = daten;
-    if (!Array.isArray(bloecke)) return 'nicht lesbar';
-    if (bloecke.length === 0) return 'leer';
-    const n = bloecke.filter((x) => x && x.typ !== 'I' && x.typ !== 'Q').length;
-    return n === 0 ? 'nur Ein- und Ausgänge' : n === 1 ? '1 Baustein' : n + ' Bausteine';
-  }
   function programmZeile(k, b, oeffnen) {
     const knopf = h('button', { type: 'button', class: 'le-knopf', text: 'Programm bearbeiten …' });
-    knopf.disabled = typeof k.oeffneProgramm !== 'function';
-    knopf.title = knopf.disabled ? 'Die Programmansicht gibt es hier noch nicht.' : 'Das Programm der LOGO! ansehen und ändern';
+    const hindernis = k.programm.hindernis();
+    knopf.disabled = hindernis !== '';
+    knopf.title = hindernis || 'Das Programm der LOGO! ansehen und ändern';
+    const umfang = PlanSim.umfangInneres(b);
     knopf.addEventListener('click', oeffnen);
     const element = h('div', { class: 'sp-feld sp-feld-programm' }, h('span', { class: 'sp-feld-name', text: 'Programm' }),
-      h('span', { class: 'sp-feld-eingabe' }, h('span', { class: 'sp-festtext', text: programmUmfang(b) }), knopf));
+      h('span', { class: 'sp-feld-eingabe' }, h('span', { class: 'sp-festtext', text: umfang ? umfang.text : '–' }), knopf));
     return { element: element, knopf: knopf };
   }
   function baueFestInhalt(k, b, oeffnen) {
@@ -11330,21 +11357,36 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     return { element: element, fehlerText: fehlerText, fokus: () => erstes.focus({ preventScroll: true }), anwenden: anwenden };
   }
+  function rechteckMitBeschriftung(k, b) {
+    const aus = Object.assign({}, Symbole.begrenzung(b));
+    k.markenListe.filter((m) => m.id === b.id).forEach((m) => {
+      aus.x1 = Math.min(aus.x1, m.x1);
+      aus.y1 = Math.min(aus.y1, m.y1);
+      aus.x2 = Math.max(aus.x2, m.x2);
+      aus.y2 = Math.max(aus.y2, m.y2);
+    });
+    return aus;
+  }
   function positioniereNeben(k, element, b) {
     const { LINKS, OBEN } = k.masse;
-    const kb = Symbole.begrenzung(b);
+    const kb = rechteckMitBeschriftung(k, b);
     const r = k.svg.getBoundingClientRect();
     const hr = k.haupt.getBoundingClientRect();
     const z = k.ansicht.zoom;
     const rechts = r.left + (kb.x2 + LINKS) * z - hr.left + 16;
     const links = r.left + (kb.x1 + LINKS) * z - hr.left - 16;
     const oben = r.top + (kb.y1 + OBEN) * z - hr.top;
+    const unten = r.top + (kb.y2 + OBEN) * z - hr.top;
     const breite = element.offsetWidth;
     const hoehe = element.offsetHeight;
     let x = rechts;
-    if (x + breite > hr.width - 8) x = Math.max(8, links - breite);
+    let y = oben;
+    if (rechts + breite > hr.width - 8) {
+      x = links - breite;
+      if (x < 8) y = unten + 16 + hoehe <= hr.height - 8 || oben - 16 - hoehe < 8 ? unten + 16 : oben - 16 - hoehe;
+    }
     element.style.left = Math.max(8, Math.min(x, hr.width - breite - 8)) + 'px';
-    element.style.top = Math.max(8, Math.min(oben, hr.height - hoehe - 8)) + 'px';
+    element.style.top = Math.max(8, Math.min(y, hr.height - hoehe - 8)) + 'px';
   }
   function halteImEditor(k, element) {
     const oben = element.offsetTop;
@@ -11428,6 +11470,203 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return { oeffne, schliesse, offen: () => (panel ? panel.id : null) };
   }
   global.PlanEigenschaften = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+  'use strict';
+  const Bib = global.PlanBibliothek;
+  const PlanSim = global.PlanSim;
+  const Entwurf = global.PlanEntwurf;
+  const EditorTeile = global.EditorTeile;
+  if (!Bib || !PlanSim || !Entwurf || !EditorTeile || !EditorTeile.dom) {
+    throw new Error('PlanProgramm: PlanBibliothek, PlanSim, PlanEntwurf und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  }
+  const { h } = EditorTeile.dom;
+  class Sitzung {
+    constructor(modell, id) {
+      this.modell = modell;
+      this.id = id;
+      this.vorher = modell.merke();
+      this.leer = false;
+      this.anfang = '';
+      this.text = '';
+    }
+    beginneLeer() {
+      this.leer = true;
+      this._stelleAnfangHer();
+    }
+    beginne(programm) {
+      this.anfang = JSON.stringify(programm);
+      this.text = this.anfang;
+    }
+    schreibe(programm) {
+      this.text = JSON.stringify(programm);
+      if (this.text === this.anfang) this._stelleAnfangHer();
+      else this.modell.setzeInneres(this.id, programm, this.vorher);
+    }
+    _stelleAnfangHer() {
+      if (this.leer) this.modell.setzeInneres(this.id, null, this.vorher);
+      else this.modell.stelleWieder(this.vorher);
+    }
+    veraendert() {
+      return this.text !== this.anfang;
+    }
+    uebernimm() {
+      return this.modell.verbuche(this.vorher);
+    }
+    verwirf() {
+      if (this.modell.merke() === this.vorher) return false;
+      this.modell.stelleWieder(this.vorher);
+      return true;
+    }
+  }
+  const SEITE = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
+  const titelFuer = (b) => 'Programm ' + (typeof b.bmk === 'string' && b.bmk !== '' ? 'von ' + b.bmk : 'der ' + Bib.eintrag(b.typ).name);
+  function aufgabeFuer(b) {
+    return Object.assign(global.PlanLogo.aufgabe(), { titel: titelFuer(b), anzeige: {} });
+  }
+  function starteProgrammeditor(k, behaelter, b, programm, beiAenderung) {
+    return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(b), {
+      fuellen: true, stand: programm, nurLesen: k.lesen, version: k.optionen.version,
+      lesenHinweis: 'Nur Ansicht: Das Programm lässt sich nicht ändern, aber ausprobieren.', beiAenderung: beiAenderung,
+    });
+  }
+  function baueBand(k, titel) {
+    const knopf = (klasse, name, tipp) => h('button', { type: 'button', class: ('le-knopf ' + klasse).trim(), title: tipp, text: name });
+    const mitDatei = !k.lesen && (k.erstellen || k.mitExport);
+    const laden = mitDatei ? knopf('', 'Aus Datei laden …', 'Ein gespeichertes Programm aus einer Logikaufgabe laden (.json oder .html)') : null;
+    const fertig = k.lesen ? knopf('le-knopf-ok', 'Zurück zum Plan', 'Die Programmansicht schließen (Esc)') : knopf('le-knopf-ok', 'Fertig', 'Das Programm in die LOGO! übernehmen und zurück zum Plan');
+    const abbrechen = k.lesen ? null : knopf('', 'Abbrechen', 'Zurück zum Plan; die LOGO! behält das Programm von vorher (Esc)');
+    const meldung = h('span', { class: 'sp-programm-meldung', role: 'status' });
+    const element = h('div', { class: 'sp-programm-band', role: 'group', 'aria-label': titel }, h('strong', { text: titel }), meldung, laden, fertig, abbrechen);
+    const melde = (text, fehler) => {
+      meldung.textContent = text;
+      meldung.classList.toggle('sp-fehler', !!fehler);
+    };
+    return { element, melde, laden, fertig, abbrechen };
+  }
+  function baue(k) {
+    let ansicht = null;
+    const hat = (id) => {
+      const b = k.bauteilMitId(id);
+      const e = b ? Bib.eintrag(b.typ) : null;
+      return !!e && !!global.PlanLogo && e.inneres === global.PlanLogo.TYP;
+    };
+    const bauteile = () => k.modell.bauteile.map((b) => b.id).filter(hat);
+    function hindernis() {
+      if (k.sim) return 'Beende zuerst die Simulation, dann lässt sich das Programm öffnen.';
+      return global.PlanLogo && global[global.PlanLogo.EDITOR] ? '' : 'Die Programmansicht ist auf dieser Seite nicht geladen.';
+    }
+    function zeigeStattPlan(element) {
+      if (!k.optionen.fuellen) element.style.height = k.wurzel.offsetHeight + 'px';
+      const scroll = { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop };
+      k.wurzel.hidden = true;
+      k.huelle.append(element);
+      return scroll;
+    }
+    function zeigePlan(a) {
+      a.logik.beende();
+      a.element.remove();
+      k.wurzel.hidden = false;
+      k.waehle([a.id]);
+      k.zeichne();
+      k.flaeche.scrollLeft = a.scroll.x;
+      k.flaeche.scrollTop = a.scroll.y;
+      k.wurzel.focus({ preventScroll: true });
+    }
+    function schliesse(uebernehmen) {
+      if (!ansicht) return;
+      const a = ansicht;
+      ansicht = null;
+      const zurueckgesetzt = !k.lesen && !uebernehmen && a.sitzung.verwirf();
+      const gebucht = !k.lesen && uebernehmen && a.sitzung.uebernimm();
+      zeigePlan(a);
+      if (zurueckgesetzt) k.geaendert();
+      if (gebucht) k.zeigeMeldung('Das ' + a.titel + ' ist übernommen. Strg+Z nimmt es zurück.', false);
+    }
+    function brichAb() {
+      const a = ansicht;
+      if (k.lesen || !a.sitzung.veraendert()) { schliesse(false); return; }
+      a.dialoge.frage('Änderungen verwerfen?', 'Das ' + a.titel + ' ist dann wieder so, wie es beim Öffnen war.', 'Verwerfen', () => schliesse(false), null, 'Weiter bearbeiten');
+    }
+    function ladeText(text, name, melde) {
+      const wer = '„' + name + '“';
+      if (Entwurf.standLesen(text).schaltung) {
+        melde(wer + ' enthält einen Stromlaufplan, kein Programm. Gebraucht wird eine Datei, die in einer Logikaufgabe gespeichert wurde.', true);
+        return;
+      }
+      const r = global[global.PlanLogo.EDITOR].standLesen(text, global.PlanLogo.aufgabe(), { andereAufgabe: true });
+      if (r.fehler) { melde(wer + ' wurde nicht geladen: ' + r.fehler, true); return; }
+      if (!PlanSim.umfangInneres({ typ: global.PlanLogo.TYP, inneres: r.schaltung }).lesbar) {
+        melde(wer + ' wurde nicht geladen: Das Programm darin ist nicht lesbar.', true);
+        return;
+      }
+      if (!ansicht.logik.lade(r.schaltung)) { melde(wer + ' wurde nicht geladen; der Grund steht unten in der Statuszeile.', true); return; }
+      const fehlt = global.PlanLogo.ausgelassen(r.schaltung, ansicht.logik.schaltung());
+      melde(wer + ' ist geladen. ' + (fehlt.length ? 'Unbekannt und ausgelassen: ' + fehlt.join(', ') + '. ' : '') + 'Strg+Z holt das vorige Programm zurück.', fehlt.length > 0);
+    }
+    function verdrahteBand(band, element) {
+      band.fertig.addEventListener('click', () => schliesse(true));
+      if (band.abbrechen) band.abbrechen.addEventListener('click', brichAb);
+      if (!band.laden) return;
+      const wahl = h('input', { type: 'file', accept: '.json,.html,.htm,application/json,text/html', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      element.append(wahl);
+      band.laden.addEventListener('click', () => k.ablageUi.waehleDatei(wahl, () => band.melde('Die Dateiauswahl lässt sich hier nicht öffnen.', true)));
+      wahl.addEventListener('change', () => {
+        const datei = wahl.files && wahl.files[0];
+        wahl.value = '';
+        if (datei) k.datei.leseDatei(datei, (text) => { if (ansicht) ladeText(text, datei.name, band.melde); }, band.melde);
+      });
+    }
+    function beiTaste(e, band) {
+      if (e.key !== 'Escape') return;
+      if (ansicht.dialoge.offen) { e.preventDefault(); ansicht.dialoge.schliesse(); }
+      else if (band.element.contains(e.target)) { e.preventDefault(); brichAb(); }
+    }
+    function zeige(b, unlesbar) {
+      const id = b.id;
+      const sitzung = new Sitzung(k.modell, id);
+      if (unlesbar) sitzung.beginneLeer();
+      const programm = unlesbar ? null : b.inneres;
+      const titel = titelFuer(b);
+      const band = baueBand(k, titel + (k.erstellen || k.seite.id === 'muster' ? ' (' + SEITE[k.seite.id] + ')' : ''));
+      const halter = h('div', { class: 'sp-programm-halter' });
+      const element = h('div', { class: 'le-wurzel sp-programm' + (k.optionen.fuellen ? ' sp-fuellen' : ''), tabindex: '-1' }, band.element, halter);
+      const scroll = zeigeStattPlan(element);
+      const logik = starteProgrammeditor(k, halter, b, programm || undefined, (editor) => {
+        band.melde('', false);
+        sitzung.schreibe(editor.schaltung());
+        k.geaendert();
+      });
+      sitzung.beginne(logik.schaltung());
+      ansicht = { id, titel, sitzung, logik, element, scroll, dialoge: new EditorTeile.Dialog(element) };
+      verdrahteBand(band, element);
+      element.addEventListener('keydown', (e) => beiTaste(e, band));
+      const fokussiere = () => halter.firstElementChild.focus({ preventScroll: true });
+      element.addEventListener('focus', fokussiere);
+      fokussiere();
+      if (unlesbar) k.geaendert();
+      const fehlt = global.PlanLogo.ausgelassen(programm, logik.schaltung());
+      if (fehlt.length) band.melde('Unbekannt und hier ausgelassen: ' + fehlt.join(', ') + '. In der LOGO! bleiben sie, bis du etwas änderst.', true);
+    }
+    function oeffne(id) {
+      if (ansicht || !hat(id)) return;
+      const grund = hindernis();
+      if (grund) { k.zeigeMeldung(grund, true); return; }
+      k.eigenschaften.schliesse(true);
+      k.strompfade.schliesse(true);
+      k.schliesseMenue();
+      k.dialoge.schliesse();
+      k.platzEintrag = null;
+      const b = k.bauteilMitId(id);
+      if (PlanSim.umfangInneres(b).lesbar) { zeige(b, false); return; }
+      const satz = 'Das ' + titelFuer(b) + ' lässt sich nicht lesen.';
+      if (k.lesen) { k.zeigeMeldung(satz, true); return; }
+      k.dialoge.frage('Programm nicht lesbar', satz + ' Du kannst mit einem leeren Programm neu beginnen. Das bisherige holst du danach mit „Abbrechen“ oder im Plan mit Strg+Z zurück.',
+        'Leer beginnen', () => zeige(b, true), null, 'Zurück zum Plan');
+    }
+    return { bauteile, hat, hindernis, oeffne, offen: () => (ansicht ? ansicht.id : null), schliesse };
+  }
+  global.PlanProgramm = { baue, Sitzung };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -12421,9 +12660,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.zeigeMeldung(m, false);
       return { ok: true, meldung: m };
     }
-    function leseDatei(datei, beiText) {
+    function leseDatei(datei, beiText, melde) {
       const leser = new global.FileReader();
-      leser.onerror = () => k.zeigeMeldung('„' + datei.name + '“ konnte nicht gelesen werden.', true);
+      leser.onerror = () => (melde || k.zeigeMeldung)('„' + datei.name + '“ konnte nicht gelesen werden.', true);
       leser.onload = () => beiText(String(leser.result));
       leser.readAsText(datei, 'utf-8');
     }
@@ -12561,7 +12800,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         k.aufraeumer.push(() => global.removeEventListener('beforeunload', vorVerlassen));
       }
     }
-    return { eintraege, stand, ladeStand, uebernimmEntwurf, veraendert };
+    return { eintraege, stand, ladeStand, leseDatei, uebernimmEntwurf, veraendert };
   }
   global.PlanDatei = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -12577,7 +12816,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const NOETIG = {
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
-    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
+    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften, PlanProgramm: global.PlanProgramm,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
     PlanDebug: global.PlanDebug,
@@ -12615,6 +12854,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       ...ansichtKnoepfe(k.mitVollbild),
       drehen: symbolKnopf('le-nur-bearbeiten', 'Auswahl um 90° drehen (R)', 'Drehen', '⟳'),
       eigenschaften: symbolKnopf('le-nur-bearbeiten', 'Eigenschaften des gewählten Bauteils: Kennzeichen, Text, Anschlüsse (Enter oder Doppelklick)', 'Eigenschaften', '✎'),
+      programm: symbolKnopf('sp-knopf-programm', '', 'Programm', '▤'),
       muster: nur(mitMuster, () => textKnopf('sp-knopf-muster', 'Zwischen deiner Lösung und der Musterlösung umschalten', 'Musterlösung', { 'aria-pressed': 'false' })),
       musterZurueck: nur(mitMuster, () => textKnopf('', 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', 'Musterlösung zurücksetzen', { hidden: true })),
       seiteVorgabe: nur(erstellen, () => seiteKnopf('vorgabe', 'Vorgabe bearbeiten: damit beginnen die Lernenden', 'Vorgabe', true)),
@@ -12639,7 +12879,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       : null;
     return baueWerkzeugleiste(
       k.dateiKnopf,
-      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen),
+      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       seitenwahl,
       knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
@@ -12697,8 +12937,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
       k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
+    k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
     container.textContent = '';
-    container.appendChild(k.wurzel);
+    container.appendChild(k.huelle);
     k.menues = new Menue(k.wurzel, k.kennung, k.aufraeumer);
     k.dialoge = new Dialog(k.wurzel, () => k.menues.schliesse());
     k.ablageUi = new AblageOberflaeche(k.wurzel, k.dialoge, k.aufraeumer);
@@ -12856,20 +13097,35 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return k.sim.hinweis || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
         + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
     }
-    if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
+    if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. ' + (k.programm.bauteile().length ? 'Ein Doppelklick auf die LOGO! zeigt ihr Programm. ' : '') + 'Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
     const setzen = k.palette.vorschau();
     if (setzen && setzen.grund) return setzen.grund;
     if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
     if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
+    const gewaehlt = k.auswahl.ids();
+    const drehen = !gewaehlt.length || auswahlDrehbar(k) ? 'R dreht, ' : '';
+    const doppelklick = gewaehlt.length === 1 && k.programm.hat(gewaehlt[0]) ? 'Doppelklick öffnet das Programm, Enter die Eigenschaften, ' : 'Doppelklick auf ein Bauteil beschriftet es, ';
     return k.zeiger.hinweis()
       || 'Bauteile aus der Leiste auf die Fläche ziehen. Leitung: von einem Anschluss, einer Schiene oder Leitung zu einem Anschluss, einer Schiene oder Leitung ziehen. '
-      + 'Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, Doppelklick auf ein Bauteil beschriftet es, R dreht, Entf löscht, Strg+Mausrad zoomt.';
+      + 'Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, ' + doppelklick + drehen + 'Entf löscht, Strg+Mausrad zoomt.';
   }
   function auswahlEigenschaften(k) {
     const ids = k.auswahl.ids().filter(k.bauteilMitId);
     if (ids.length !== 1 || k.auswahl.ids().length !== 1) return null;
     const e = Bib.eintrag(k.bauteilMitId(ids[0]).typ);
     return e && e.typ !== 'schiene' ? ids[0] : null;
+  }
+  function programmBauteil(k) {
+    const ids = k.programm.bauteile();
+    const gewaehlt = ids.filter((id) => k.auswahl.enthaelt(id));
+    return gewaehlt.length === 1 ? gewaehlt[0] : ids.length === 1 ? ids[0] : null;
+  }
+  function aktualisiereProgrammknopf(k) {
+    const knopf = k.knoepfe.programm;
+    const grund = k.programm.hindernis() || (programmBauteil(k) === null ? 'Wähle zuerst das Bauteil, dessen Programm du öffnen willst.' : '');
+    knopf.hidden = k.programm.bauteile().length === 0;
+    knopf.disabled = grund !== '';
+    knopf.title = grund || (k.lesen ? 'Das Programm der LOGO! ansehen (Doppelklick auf die LOGO!)' : 'Das Programm der LOGO! ansehen und ändern (Doppelklick auf die LOGO!)');
   }
   function auswahlDrehbar(k) {
     return k.auswahl.ids().some((id) => {
@@ -12886,6 +13142,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     knoepfe.loeschen.disabled = !k.auswahl.ids().some(k.gibtEs) || gesperrt;
     knoepfe.drehen.disabled = !auswahlDrehbar(k) || gesperrt;
     knoepfe.eigenschaften.disabled = auswahlEigenschaften(k) === null || gesperrt;
+    aktualisiereProgrammknopf(k);
     if (knoepfe.pruefen) aktualisierePruefen(k, simuliert);
     knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
     knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
@@ -13121,6 +13378,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const neu = findeSeite(k, id);
     if (!neu) throw new Error('Unbekannte Seite „' + id + '“ (' + k.satz.liste.map((x) => x.id).join(', ') + ').');
     if (neu === k.seite) return;
+    k.programm.schliesse(true);
     const warSim = k.sim !== null;
     if (warSim) k.simModus.stoppe();
     k.schliesseMenue();
@@ -13180,7 +13438,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const textSpan = knopf.querySelector('.le-knopf-text');
     const symbolSpan = knopf.querySelector('.le-knopf-symbol');
     const zeigeZustand = () => {
-      const an = document.fullscreenElement === k.wurzel;
+      const an = document.fullscreenElement === k.huelle;
       knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
       knopf.title = an ? 'Vollbild beenden (Esc)' : 'Editor im Vollbild zeigen (Esc beendet es)';
       knopf.setAttribute('aria-label', an ? 'Vollbild beenden' : 'Vollbild');
@@ -13191,7 +13449,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     knopf.setAttribute('aria-pressed', 'false');
     knopf.addEventListener('click', () => {
       try {
-        const antwort = document.fullscreenElement === k.wurzel ? document.exitFullscreen() : k.wurzel.requestFullscreen();
+        const antwort = document.fullscreenElement === k.huelle ? document.exitFullscreen() : k.huelle.requestFullscreen();
         if (antwort && typeof antwort.catch === 'function') antwort.catch(fehler);
       } catch (f) { fehler(f); }
     });
@@ -13224,6 +13482,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const id = auswahlEigenschaften(k);
       if (id !== null) k.eigenschaften.oeffne(id);
     });
+    knoepfe.programm.addEventListener('click', () => {
+      const id = programmBauteil(k);
+      if (id !== null) k.oeffneProgramm(id);
+    });
     if (knoepfe.hilfe) knoepfe.hilfe.addEventListener('click', () => zeigeHilfe(k));
     k.wurzel.addEventListener('keydown', (e) => beiTaste(k, e));
     verdrahteSeiten(k);
@@ -13231,6 +13493,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   function sperreEditor(k) {
     if (k.lesen || k.erstellen) return;
+    k.programm.schliesse(true);
     k.lesen = true;
     k.satz.sperre();
     k.aktion = null;
@@ -13246,6 +13509,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     if (k.rueckmeldung.kannPruefen()) k.rueckmeldung.pruefe();
   }
   function beende(k) {
+    k.programm.schliesse(true);
     k.simModus.stoppe();
     k.eigenschaften.schliesse(false);
     k.strompfade.schliesse(false);
@@ -13274,6 +13538,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         if (abgelehnt) { k.zeigeMeldung('Nicht geladen: ' + abgelehnt, true); return false; }
         const vorgabe = ziel === k.eigen ? ziel.modell.pruefeVorgabe(schaltung) : { schaltung: schaltung };
         if (vorgabe.fehler) { k.zeigeMeldung('Nicht geladen: ' + vorgabe.fehler, true); return false; }
+        k.programm.schliesse(true);
         wechsleSeite(k, ziel.id);
         k.modell.lade(vorgabe.schaltung);
         k.auswahl.leere();
@@ -13288,6 +13553,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         if (neu !== undefined) {
           if (neu !== 'bearbeiten' && neu !== 'simulation') throw new Error('Unbekannter Modus „' + neu + '“ (bearbeiten, simulation).');
           if (neu === 'simulation') {
+            k.programm.schliesse(true);
             k.status.meldung = '';
             k.simModus.starte();
           } else {
@@ -13307,7 +13573,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       einpassen: () => k.ansicht.einpassen(false),
       entwurf: () => (k.erstellen ? k.entwurf.exportiere() : null),
       veraendert: k.datei.veraendert,
-      zieht: () => !!k.aktion || !!k.leistenZug,
+      zieht: () => !!k.aktion || !!k.leistenZug || k.programm.offen() !== null,
       uebernimmEntwurf: k.datei.uebernimmEntwurf,
       meldung: (text, fehler) => k.zeigeMeldung(text, fehler),
       beende: () => beende(k),
@@ -13419,6 +13685,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
+    k.programm = global.PlanProgramm.baue(k);
+    k.oeffneProgramm = k.programm.oeffne;
     k.strompfade = global.PlanStrompfade.baue(k);
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);

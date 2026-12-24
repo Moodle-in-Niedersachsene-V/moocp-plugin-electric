@@ -232,7 +232,8 @@ final class PlanNetzAnschluss {
 /// dasselbe Programm ([PlanNetze.innenleben]); ein Anschluss heißt nach seinem
 /// Symbol und seinem Platz am Symbol. Ohne Bedeutung sind die Kennungen der
 /// Bauteile und Leitungen, ihre Reihenfolge in der Datei, Lage, Verlauf der
-/// Leitungen und freie Texte.
+/// Leitungen und freie Texte. Auch die Zuordnungsliste eines Bauteils mit
+/// Innenleben zählt nicht: Sie erklärt den Aufbau, gehört aber nicht dazu.
 ///
 /// Im Zweifel ist das Ergebnis „verschieden“, nie fälschlich „gleich“: Zwei
 /// Symbole mit gleichem Typ, Kennzeichen und gleichen Bezeichnungen (oder zwei

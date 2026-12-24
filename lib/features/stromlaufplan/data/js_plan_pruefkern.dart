@@ -5,7 +5,9 @@ import '../../../core/js/js_engine.dart';
 import '../../../core/stack/auswertung_kuerzung.dart';
 import '../../../core/json/json_lesen.dart';
 import '../domain/plan_bericht.dart';
+import '../domain/plan_netzliste.dart';
 import '../domain/plan_pruefkern.dart';
+import '../domain/plan_zuordnung.dart';
 import '../domain/stromlaufplan.dart';
 import '../domain/stromlaufplanaufgabe.dart';
 import 'plan_klebstoff.dart';
@@ -291,6 +293,28 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
         ]),
       );
     });
+  }
+
+  @override
+  List<PlanZuordnung> zuordnung(Stromlaufplan schaltung) {
+    final antwort = _rufe('zuordnung', [schaltung.alsJson()]);
+    if (antwort case {'gueltig': false, 'fehler': final List<Object?> fehler}) {
+      // Die Sätze des Kerns zitieren den Plan; sie bleiben drinnen.
+      throw FormatFehler(
+        'Der Plan lässt sich nicht lesen (${fehler.length} Fehler).',
+      );
+    }
+    final symbole = planSymbole(schaltung);
+    return _alsAntwort(
+      () => JsonObjekt.von(antwort, 'Zuordnung').objekte(
+        'bauteile',
+        (j) => PlanZuordnung.ausJson(
+          j,
+          kennung: symbole[j.text('kennung')]?.kennung ?? '?',
+        ),
+        pflicht: true,
+      ),
+    );
   }
 
   @override

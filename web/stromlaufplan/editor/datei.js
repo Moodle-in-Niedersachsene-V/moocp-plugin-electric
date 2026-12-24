@@ -9,6 +9,7 @@
  *     stand()               der Stand der eigenen Lösung { plan_stand, titel, schaltung }
  *     ladeStand(text, name, herkunft)   lädt einen Stand in die eigene Lösung, im Erstellmodus auf die gezeigte Seite;
  *                           gibt { ok, meldung } zurück
+ *     leseDatei(datei, beiText, melde)  liest eine gewählte Datei als Text
  *     uebernimmEntwurf(quelle)          Erstellmodus: ersetzt Felder und Pläne, als Rückgängig-Schritt je Seite
  *     veraendert()          Erstellmodus: Gibt es Ungespeichertes?
  */
@@ -96,10 +97,10 @@
       return { ok: true, meldung: m };
     }
 
-    /** Liest eine Datei als Text; `beiText` bekommt ihn. */
-    function leseDatei(datei, beiText) {
+    /** Liest eine Datei als Text; `beiText` bekommt ihn. `melde(text, fehler)` sagt, dass es nicht ging (ohne Angabe: die Statuszeile). */
+    function leseDatei(datei, beiText, melde) {
       const leser = new global.FileReader();
-      leser.onerror = () => k.zeigeMeldung('„' + datei.name + '“ konnte nicht gelesen werden.', true);
+      leser.onerror = () => (melde || k.zeigeMeldung)('„' + datei.name + '“ konnte nicht gelesen werden.', true);
       leser.onload = () => beiText(String(leser.result));
       leser.readAsText(datei, 'utf-8');
     }
@@ -261,7 +262,7 @@
       }
     }
 
-    return { eintraege, stand, ladeStand, uebernimmEntwurf, veraendert };
+    return { eintraege, stand, ladeStand, leseDatei, uebernimmEntwurf, veraendert };
   }
 
   global.PlanDatei = { baue };

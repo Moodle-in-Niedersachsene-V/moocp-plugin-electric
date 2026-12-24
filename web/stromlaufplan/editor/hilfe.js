@@ -28,7 +28,7 @@
     },
     beschriften: {
       titel: 'Beschriften',
-      kurz: 'Ein Doppelklick auf ein Bauteil öffnet ein kleines Feld mit Kennzeichen, freiem Text und den Anschlussbezeichnungen. Die Anschlussbezeichnungen tippst du in die Felder am Bild des Symbols. Jede Beschriftung ist ein eigener Text und lässt sich an eine bessere Stelle ziehen. Sollen Strompfadnummern von Hand gesetzt werden, steht an jedem Strompfad oben ein Feld dafür. Die Kennzeichen müssen zu den Betriebsmitteln der Aufgabe passen, denn die Anforderungen sprechen die Bauteile mit ihren Kennzeichen an.',
+      kurz: 'Ein Doppelklick auf ein Bauteil öffnet ein kleines Feld mit Kennzeichen, freiem Text und den Anschlussbezeichnungen. Bei der LOGO! öffnet er ihr Programm; ihr Kennzeichen änderst du mit Enter. Die Anschlussbezeichnungen tippst du in die Felder am Bild des Symbols. Jede Beschriftung ist ein eigener Text und lässt sich an eine bessere Stelle ziehen. Sollen Strompfadnummern von Hand gesetzt werden, steht an jedem Strompfad oben ein Feld dafür. Die Kennzeichen müssen zu den Betriebsmitteln der Aufgabe passen, denn die Anforderungen sprechen die Bauteile mit ihren Kennzeichen an.',
     },
     simulation: {
       titel: 'Simulation',

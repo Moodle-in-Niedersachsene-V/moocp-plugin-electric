@@ -1,6 +1,10 @@
 import 'dart:convert';
 
+import '../../../core/json/json_lesen.dart';
+import '../../logik/domain/netzliste.dart';
+import '../../logik/domain/schaltung.dart';
 import 'plan_pruefkern.dart';
+import 'plan_zuordnung.dart';
 import 'stromlaufplan.dart';
 
 /// Ein Bauteil des Plans mit dem, was ein Text über es sagen darf. Ein
@@ -131,6 +135,24 @@ Map<String, PlanSymbol> planSymbole(
 /// stehen nicht darin, ein Kennzeichen, einen Typ oder eine Bezeichnung, die
 /// nicht die Form eines Plans haben, ersetzt `?` (siehe [PlanSymbol]).
 ///
+/// Nach den Netzen folgen je Bauteil mit Innenleben (die LOGO!) sein Programm
+/// als [netzliste] der Logikaufgabe und, falls es eine hat, seine
+/// Zuordnungsliste, nach Adresse sortiert:
+///
+/// ```text
+/// Programm von K1 (logo):
+///   Q1 = B2
+///   B2 = UND(B1, I2)
+///   B1 = ODER(I1, Q1)
+/// Zuordnungsliste von K1 (logo):
+///   I1: S1, Schließer
+///   Q1: Q1
+/// ```
+///
+/// Ein Programm, das sich nicht lesen lässt, heißt `nicht lesbar`; freie Texte
+/// darin stehen auch mit [woertlich] nicht im Text. Der Kommentar einer Zeile
+/// der Liste ist freier Text und steht nur mit [woertlich] darin.
+///
 /// Mit [woertlich] stehen Kennzeichen und Anschlussbezeichnungen darin, wie der
 /// Plan sie schreibt (ein Kennzeichen ohne Leerraum am Rand und ohne führendes
 /// „-“): ein Wort aus Buchstaben, Ziffern und `. _ + / -` unverändert, alles
@@ -143,7 +165,114 @@ String planNetzliste(
   Stromlaufplan plan,
   PlanNetze netze, {
   bool woertlich = false,
-}) => planNetzZeilen(plan, netze, woertlich: woertlich).values.join('\n');
+}) => [
+  ...planNetzZeilen(plan, netze, woertlich: woertlich).values,
+  ..._innenlebenZeilen(plan, netze, woertlich: woertlich),
+].join('\n');
+
+/// Programm und Zuordnungsliste der Bauteile mit Innenleben, nach deren Namen
+/// geordnet.
+List<String> _innenlebenZeilen(
+  Stromlaufplan plan,
+  PlanNetze netze, {
+  required bool woertlich,
+}) {
+  final symbole = planSymbole(plan, woertlich: woertlich);
+  final abschnitte = <(String, List<String>)>[];
+  for (final b in plan.bauteile) {
+    final id = b['id'];
+    if (!netze.innenleben.containsKey(id)) continue;
+    final name = symbole[id]!.name;
+    final liste = b['zuordnung'];
+    abschnitte.add((
+      name,
+      [
+        'Programm von $name:',
+        for (final zeile in _programm(b['inneres']).split('\n'))
+          if (zeile.isNotEmpty) '  $zeile',
+        if (liste != null && !(liste is List && liste.isEmpty)) ...[
+          'Zuordnungsliste von $name:',
+          ..._listenZeilen(liste, woertlich: woertlich),
+        ],
+      ],
+    ));
+  }
+  // Gleiche Namen trennt der Inhalt, damit die Reihenfolge in der Datei nichts
+  // ändert.
+  final texte =
+      [for (final (name, zeilen) in abschnitte) (name, zeilen.join('\n'))]
+        ..sort((a, b) {
+          final n = a.$1.compareTo(b.$1);
+          return n != 0 ? n : a.$2.compareTo(b.$2);
+        });
+  return [for (final (_, text) in texte) text];
+}
+
+String _programm(Object? inneres) {
+  if (inneres == null) return netzliste(Schaltung.leer);
+  try {
+    return netzliste(Schaltung.ausJson(JsonObjekt.von(inneres, 'Programm')));
+  } on FormatFehler {
+    return 'nicht lesbar';
+  }
+}
+
+/// So viele Zeilen nimmt der Kern an (`MAX_ZUORDNUNGEN` in `plan-sim.js`).
+const _hoechstZeilen = 64;
+
+final _adressForm = RegExp(r'^[IQ][0-9]{1,2}$');
+
+List<String> _listenZeilen(Object liste, {required bool woertlich}) {
+  if (liste is! List || liste.length > _hoechstZeilen) {
+    return const ['  nicht lesbar'];
+  }
+  String wert(Object? text, RegExp form) =>
+      text is String && form.hasMatch(text)
+      ? text
+      : woertlich && text is String
+      ? PlanSymbol._alsWert(text)
+      : '?';
+  final zeilen = <(String, int, String)>[];
+  for (final z in liste) {
+    if (z is! Map) {
+      zeilen.add(('?', 0, '  ?: nicht lesbar'));
+      continue;
+    }
+    final adresse = wert(z['adresse'], _adressForm);
+    final bmk = z['bmk'];
+    final kennzeichen = PlanSymbol.von(
+      {'bmk': bmk},
+      0,
+      woertlich: woertlich,
+    ).kennzeichen;
+    final eingang = adresse.startsWith('I');
+    final verhalten = switch (PlanSchaltverhalten.ausText(
+      z['verhalten'] is String ? z['verhalten'] as String : null,
+    )) {
+      PlanSchaltverhalten.schliesser when eingang => ', Schließer',
+      PlanSchaltverhalten.oeffner when eingang => ', Öffner',
+      _ => '',
+    };
+    final kommentar = z['kommentar'];
+    final text =
+        '  $adresse: '
+        '${kennzeichen.isEmpty ? 'ohne Betriebsmittel' : kennzeichen}'
+        '$verhalten'
+        '${woertlich && kommentar is String && kommentar.isNotEmpty ? ', Kommentar ${PlanSymbol._alsWert(kommentar)}' : ''}';
+    zeilen.add((
+      adresse.isEmpty ? '?' : adresse[0],
+      int.tryParse(adresse.substring(1)) ?? 0,
+      text,
+    ));
+  }
+  // Eingänge vor Ausgängen (I vor Q), dann nach Nummer.
+  zeilen.sort((a, b) {
+    var r = a.$1.compareTo(b.$1);
+    if (r == 0) r = a.$2.compareTo(b.$2);
+    return r != 0 ? r : a.$3.compareTo(b.$3);
+  });
+  return [for (final z in zeilen) z.$3];
+}
 
 /// Die Zeilen von [planNetzliste] nach der Nummer des Netzes (ab 0); Netze ohne
 /// Anschluss und ohne Schiene haben keine.

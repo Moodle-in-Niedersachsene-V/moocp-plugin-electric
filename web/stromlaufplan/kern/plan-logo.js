@@ -10,6 +10,10 @@
  *   TYP          der Bauteiltyp und der Name des Verhaltens
  *   aufgabe()    { eingaenge: I1 bis I8, ausgaenge: Q1 bis Q4 }: die Klemmen, wie LogoSim und der Logikeditor sie lesen
  *   leer()       das leere Programm; alle Ausgänge bleiben 0
+ *   ausgelassen(daten, geladen)   die Kennungen der Teile des lesbaren Programms `daten`, die in `geladen` fehlen (was der
+ *                Programmeditor beim Laden nicht kannte)
+ *   EDITOR       der globale Name des Editors, der das Programm zeigt (logik/editor/editor.js). Er steht hier und nicht im
+ *                Stromlaufplan-Editor, weil eine Frage ohne LOGO! nichts von ihm trägt.
  *
  * Das Programm steht in `bauteil.inneres` als Schaltung der Logikaufgabe: { bloecke, einstellungen? }. Fehlt es oder ist es
  * null, gilt das leere. Die Lagen der Bausteine zählen nicht (`pruefform`), und `einstellungen` liest hier niemand: Die
@@ -27,6 +31,7 @@
   if (!LogoSim) throw new Error('PlanLogo: LogoSim (logik/kern/logo-sim.js) muss vorher geladen sein.');
 
   const TYP = 'logo';
+  const EDITOR = 'LogoEditor';
   const EINGAENGE = [1, 2, 3, 4, 5, 6, 7, 8];
   const AUSGAENGE = [1, 2, 3, 4];
   /** Wie die Klemmen im Programm und in der Zuordnungsliste heißen. */
@@ -165,6 +170,20 @@
     return netz === null || netz.fehler.length > 0 ? ['ungueltig', daten] : LogoSim.antwortAusNetz(netz);
   }
 
+  /** Wie groß das Programm ist; Ein- und Ausgänge zählen nicht als Bausteine. */
+  function umfang(daten) {
+    const programm = programmAus(daten);
+    if (programm === null) return { lesbar: false, text: 'nicht lesbar' };
+    if (programm.bloecke.length === 0) return { lesbar: true, text: 'leer' };
+    const n = programm.bloecke.filter((b) => b.typ !== 'I' && b.typ !== 'Q').length;
+    return { lesbar: true, text: n === 0 ? 'nur Ein- und Ausgänge' : n === 1 ? '1 Baustein' : n + ' Bausteine' };
+  }
+
+  function ausgelassen(daten, geladen) {
+    const da = geladen.bloecke.map((b) => b.id);
+    return programmAus(daten).bloecke.map((b) => b.id).filter((id) => da.indexOf(id) < 0);
+  }
+
   function klemmen(z) {
     const plan = netzZu(z.k).plan;
     const ausgaenge = netzZu(z.k).ausgaenge.map((i) => plan[i]);
@@ -185,7 +204,8 @@
     ereignisse: () => [],
     pruefform: pruefform,
     klemmen: klemmen,
+    umfang: umfang,
   });
 
-  return { TYP, aufgabe, leer };
+  return { TYP, EDITOR, aufgabe, leer, ausgelassen };
 });

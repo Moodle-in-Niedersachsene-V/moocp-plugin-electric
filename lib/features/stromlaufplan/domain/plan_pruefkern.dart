@@ -1,4 +1,5 @@
 import 'plan_bericht.dart';
+import 'plan_zuordnung.dart';
 import 'stromlaufplan.dart';
 import 'stromlaufplanaufgabe.dart';
 
@@ -14,8 +15,8 @@ import 'stromlaufplanaufgabe.dart';
 /// `teilloesungsplaene`, `schaltungsfehler`, `editorLadefehler`, `aufgabeFehler`,
 /// `offeneEntscheidungen`, `vorgabeUnterschiede`, `steigende` und
 /// `formverstoesse`; `fingerabdruck`, `auswertung`, `kuerzeAuswertung`,
-/// `kennzeichen` und `netzliste` sind die Schnittstelle für die STACK-Frage
-/// (Testfälle und Abnahme in Dart) und das Zurücklesen.
+/// `kennzeichen`, `netzliste` und `zuordnung` sind die Schnittstelle für die
+/// STACK-Frage (Testfälle und Abnahme in Dart) und das Zurücklesen.
 abstract interface class StromlaufplanPruefkern {
   /// Bewertet [plaene] gegen [aufgabe]; ein Bericht je Plan in derselben
   /// Reihenfolge. Ein ungültiger Plan ergibt einen Bericht mit
@@ -143,6 +144,12 @@ abstract interface class StromlaufplanPruefkern {
 
   /// Die elektrischen Netze von [schaltung] nach der einen Verbindungsregel.
   PlanNetze netzliste(Stromlaufplan schaltung);
+
+  /// Je Bauteil mit Innenleben (die LOGO!), was Verdrahtung, Programm und
+  /// Zuordnungsliste von [schaltung] je Adresse sagen; leer ohne ein solches
+  /// Bauteil. Wirft [FormatFehler], wenn sich [schaltung] nicht als Plan lesen
+  /// lässt.
+  List<PlanZuordnung> zuordnung(Stromlaufplan schaltung);
 
   /// Vergleicht das Verhalten von [alt] und [neu], zwei Plänen von [aufgabe]:
   /// Zeigen beide bei jeder Folge von Betätigungen ab dem Einschalten nach

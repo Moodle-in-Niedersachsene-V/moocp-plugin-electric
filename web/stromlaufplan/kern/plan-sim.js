@@ -89,7 +89,10 @@
  *       Klemmen nicht beschreibt. Dieselben Sätze stehen in `anlage.hinweise`.
  *   undListe(namen) → Text
  *       Mehrere Namen als Aufzählung mit „und“.
- *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse, pruefform?, klemmen? })
+ *   umfangInneres(bauteil) → { lesbar, text }
+ *       Wie groß das Innenleben des Bauteils ist, als Text für den Editor („leer“, „3 Bausteine“), und ob es sich lesen lässt;
+ *       null, wenn das Verhalten seinen Umfang nicht nennt.
+ *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse, pruefform?, klemmen?, umfang? })
  *       Meldet das Verhalten eines Bauteils mit Innenleben an (docs/adr/0020-editoren-sind-komponenten.md); die
  *       Verträge stehen an der Funktion. Die Bibliothek erklärt zu einem Typ mit `inneres: '<name>'` die Klemmen
  *       (siehe plan-bibliothek.js).
@@ -809,9 +812,11 @@
    *                          verwendet }], ausgaenge: [{ name, angesteuert }] }, in der Reihenfolge der Bibliothek. leer: Es
    *                          gibt kein Programm; verwendet: Es liest den Eingang; angesteuert: Etwas darin bestimmt den
    *                          Ausgang. Nur damit nennen Hinweise und Gegenbeispiele die Klemmen; am Verhalten ändert es nichts.
+   *   umfang(daten)          (darf fehlen) daten wie bei `erzeuge` → { lesbar, text }: ein Text für den Editor, wie groß das
+   *                          Innenleben ist, und ob `erzeuge` es überhaupt lesen kann; sie wirft nie.
    *
-   * Ein Name ohne Text, ein bereits angemeldeter Name, eine fehlende Pflichtfunktion, ein Feld `pruefform` oder `klemmen`,
-   * das keine Funktion ist, und eine Beschreibung mit einer falschen Zahl von Klemmen sind Programmierfehler.
+   * Ein Name ohne Text, ein bereits angemeldeter Name, eine fehlende Pflichtfunktion, ein Feld `pruefform`, `klemmen` oder
+   * `umfang`, das keine Funktion ist, und eine Beschreibung mit einer falschen Zahl von Klemmen sind Programmierfehler.
    */
   function registriereInneres(name, verhalten) {
     if (typeof name !== 'string' || name === '') throw new Error('PlanSim: Der Name eines Innenlebens muss ein Text sein.');
@@ -820,7 +825,7 @@
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
-    ['pruefform', 'klemmen'].forEach((f) => {
+    ['pruefform', 'klemmen', 'umfang'].forEach((f) => {
       if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
         throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
       }
@@ -833,12 +838,23 @@
       ereignisse: verhalten.ereignisse,
       pruefform: verhalten.pruefform,
       klemmen: verhalten.klemmen,
+      umfang: verhalten.umfang,
     });
   }
 
-  function pruefformInneres(bauteil) {
+  /** Das angemeldete Verhalten zum Typ eines Bauteils, undefined ohne Innenleben oder ohne Anmeldung. */
+  function angemeldetesVerhalten(bauteil) {
     const e = PlanBibliothek.eintrag(bauteil.typ);
-    const v = e !== null && e.inneres !== null ? INNERES.get(e.inneres) : undefined;
+    return e !== null && e.inneres !== null ? INNERES.get(e.inneres) : undefined;
+  }
+
+  function umfangInneres(bauteil) {
+    const v = angemeldetesVerhalten(bauteil);
+    return v === undefined || v.umfang === undefined ? null : v.umfang(kopiereJson(bauteil.inneres));
+  }
+
+  function pruefformInneres(bauteil) {
+    const v = angemeldetesVerhalten(bauteil);
     return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
   }
 
@@ -3164,6 +3180,6 @@
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres, pruefformInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
+    registriereInneres, pruefformInneres, umfangInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
   };
 });

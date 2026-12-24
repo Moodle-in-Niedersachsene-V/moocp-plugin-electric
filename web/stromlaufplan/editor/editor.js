@@ -7,7 +7,7 @@
  * kern/plan-sim.js, kern/plan-pruef.js (nur für die Rückmeldung nötig), gemeinsam/editor/*.js, editor/leitungen.js,
  * editor/beschriftung.js, editor/symbole.js, editor/modell.js, editor/einrasten.js, editor/entwurf.js, editor/sim-steuerung.js,
  * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, editor/debug-abschnitte.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
- * eigenschaften.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Stile:
+ * eigenschaften.js, programm.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Stile:
  * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
  *
  * Schnittstelle:
@@ -36,7 +36,7 @@
  *                          Auswertung scheitert oder eine gespeicherte Lösung nicht lädt
  *   editor.beende()        baut den Editor ab: nimmt alle Hörer an Dokument und Fenster ab
  * Nur im Erstellmodus: editor.entwurf() (die Entwurfsdatei als Objekt), editor.veraendert() (Ungespeichertes?),
- *   editor.zieht() (läuft gerade ein Ziehen?), editor.uebernimmEntwurf(quelle) (ersetzt Felder und beide Seiten, je Seite ein
+ *   editor.zieht() (läuft gerade ein Ziehen oder ist das Programm eines Bauteils offen? Dann wartet eine Änderung der KI), editor.uebernimmEntwurf(quelle) (ersetzt Felder und beide Seiten, je Seite ein
  *   Rückgängig-Schritt).
  * PlanEditor.standErzeugen, PlanEditor.standLesen und PlanEditor.Entwurf sind die von editor/entwurf.js.
  *
@@ -64,9 +64,9 @@
  * Der Kontext `k` verbindet die Teile: Er hält den Zustand, den mehrere Teile lesen und ändern (`modell`, `seite`, `aktion`,
  * `sim`, `lesen` …), die Elemente der Oberfläche und die Dienste, die ein Teil vom anderen braucht (`zeichne`, `geaendert`,
  * `zeigeMeldung` …). Jeder Teil wird mit ihm gebaut und gibt sein eigenes Objekt zurück, das unter seinem Namen am Kontext
- * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
- * Freiwillig: `k.oeffneProgramm(id)` öffnet das Programm eines Bauteils mit Innenleben; fehlt es, ist der Knopf in den
- * Eigenschaften gesperrt.
+ * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.programm`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
+ * `k.huelle` umschließt die Wurzel des Plans und die Programmansicht (programm.js), die ihren Platz einnimmt; sie ist das
+ * Element des Vollbilds. `k.oeffneProgramm(id)` öffnet das Programm eines Bauteils mit Innenleben.
  */
 (function (global) {
   'use strict';
@@ -81,7 +81,7 @@
   const NOETIG = {
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
-    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
+    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften, PlanProgramm: global.PlanProgramm,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
     PlanDebug: global.PlanDebug,
@@ -136,6 +136,7 @@
       ...ansichtKnoepfe(k.mitVollbild),
       drehen: symbolKnopf('le-nur-bearbeiten', 'Auswahl um 90° drehen (R)', 'Drehen', '⟳'),
       eigenschaften: symbolKnopf('le-nur-bearbeiten', 'Eigenschaften des gewählten Bauteils: Kennzeichen, Text, Anschlüsse (Enter oder Doppelklick)', 'Eigenschaften', '✎'),
+      programm: symbolKnopf('sp-knopf-programm', '', 'Programm', '▤'),
       muster: nur(mitMuster, () => textKnopf('sp-knopf-muster', 'Zwischen deiner Lösung und der Musterlösung umschalten', 'Musterlösung', { 'aria-pressed': 'false' })),
       musterZurueck: nur(mitMuster, () => textKnopf('', 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', 'Musterlösung zurücksetzen', { hidden: true })),
       seiteVorgabe: nur(erstellen, () => seiteKnopf('vorgabe', 'Vorgabe bearbeiten: damit beginnen die Lernenden', 'Vorgabe', true)),
@@ -161,7 +162,7 @@
       : null;
     return baueWerkzeugleiste(
       k.dateiKnopf,
-      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen),
+      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       seitenwahl,
       knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
@@ -228,8 +229,9 @@
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
       k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
+    k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
     container.textContent = '';
-    container.appendChild(k.wurzel);
+    container.appendChild(k.huelle);
     k.menues = new Menue(k.wurzel, k.kennung, k.aufraeumer);
     k.dialoge = new Dialog(k.wurzel, () => k.menues.schliesse());
     k.ablageUi = new AblageOberflaeche(k.wurzel, k.dialoge, k.aufraeumer);
@@ -427,14 +429,18 @@
       return k.sim.hinweis || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
         + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
     }
-    if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
+    if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. ' + (k.programm.bauteile().length ? 'Ein Doppelklick auf die LOGO! zeigt ihr Programm. ' : '') + 'Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
     const setzen = k.palette.vorschau();
     if (setzen && setzen.grund) return setzen.grund;
     if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
     if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
+    // Die LOGO! dreht sich nicht, und ein Doppelklick öffnet ihr Programm statt der Eigenschaften.
+    const gewaehlt = k.auswahl.ids();
+    const drehen = !gewaehlt.length || auswahlDrehbar(k) ? 'R dreht, ' : '';
+    const doppelklick = gewaehlt.length === 1 && k.programm.hat(gewaehlt[0]) ? 'Doppelklick öffnet das Programm, Enter die Eigenschaften, ' : 'Doppelklick auf ein Bauteil beschriftet es, ';
     return k.zeiger.hinweis()
       || 'Bauteile aus der Leiste auf die Fläche ziehen. Leitung: von einem Anschluss, einer Schiene oder Leitung zu einem Anschluss, einer Schiene oder Leitung ziehen. '
-      + 'Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, Doppelklick auf ein Bauteil beschriftet es, R dreht, Entf löscht, Strg+Mausrad zoomt.';
+      + 'Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, ' + doppelklick + drehen + 'Entf löscht, Strg+Mausrad zoomt.';
   }
 
   /** Die Kennung des einen gewählten Bauteils, dessen Eigenschaften sich öffnen lassen, sonst null. */
@@ -443,6 +449,21 @@
     if (ids.length !== 1 || k.auswahl.ids().length !== 1) return null;
     const e = Bib.eintrag(k.bauteilMitId(ids[0]).typ);
     return e && e.typ !== 'schiene' ? ids[0] : null;
+  }
+
+  /** Das Bauteil, dessen Programm der Knopf „Programm“ öffnet: das gewählte, sonst das einzige; null, wenn beides nicht zutrifft. */
+  function programmBauteil(k) {
+    const ids = k.programm.bauteile();
+    const gewaehlt = ids.filter((id) => k.auswahl.enthaelt(id));
+    return gewaehlt.length === 1 ? gewaehlt[0] : ids.length === 1 ? ids[0] : null;
+  }
+
+  function aktualisiereProgrammknopf(k) {
+    const knopf = k.knoepfe.programm;
+    const grund = k.programm.hindernis() || (programmBauteil(k) === null ? 'Wähle zuerst das Bauteil, dessen Programm du öffnen willst.' : '');
+    knopf.hidden = k.programm.bauteile().length === 0;
+    knopf.disabled = grund !== '';
+    knopf.title = grund || (k.lesen ? 'Das Programm der LOGO! ansehen (Doppelklick auf die LOGO!)' : 'Das Programm der LOGO! ansehen und ändern (Doppelklick auf die LOGO!)');
   }
 
   function auswahlDrehbar(k) {
@@ -462,6 +483,7 @@
     knoepfe.loeschen.disabled = !k.auswahl.ids().some(k.gibtEs) || gesperrt;
     knoepfe.drehen.disabled = !auswahlDrehbar(k) || gesperrt;
     knoepfe.eigenschaften.disabled = auswahlEigenschaften(k) === null || gesperrt;
+    aktualisiereProgrammknopf(k);
     if (knoepfe.pruefen) aktualisierePruefen(k, simuliert);
     knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
     knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
@@ -749,6 +771,7 @@
     const neu = findeSeite(k, id);
     if (!neu) throw new Error('Unbekannte Seite „' + id + '“ (' + k.satz.liste.map((x) => x.id).join(', ') + ').');
     if (neu === k.seite) return;
+    k.programm.schliesse(true);
     // Eine laufende Simulation beginnt auf der neuen Seite von vorn.
     const warSim = k.sim !== null;
     if (warSim) k.simModus.stoppe();
@@ -816,7 +839,7 @@
     const textSpan = knopf.querySelector('.le-knopf-text');
     const symbolSpan = knopf.querySelector('.le-knopf-symbol');
     const zeigeZustand = () => {
-      const an = document.fullscreenElement === k.wurzel;
+      const an = document.fullscreenElement === k.huelle;
       knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
       knopf.title = an ? 'Vollbild beenden (Esc)' : 'Editor im Vollbild zeigen (Esc beendet es)';
       knopf.setAttribute('aria-label', an ? 'Vollbild beenden' : 'Vollbild');
@@ -827,7 +850,7 @@
     knopf.setAttribute('aria-pressed', 'false');
     knopf.addEventListener('click', () => {
       try {
-        const antwort = document.fullscreenElement === k.wurzel ? document.exitFullscreen() : k.wurzel.requestFullscreen();
+        const antwort = document.fullscreenElement === k.huelle ? document.exitFullscreen() : k.huelle.requestFullscreen();
         if (antwort && typeof antwort.catch === 'function') antwort.catch(fehler);
       } catch (f) { fehler(f); }
     });
@@ -863,6 +886,10 @@
       const id = auswahlEigenschaften(k);
       if (id !== null) k.eigenschaften.oeffne(id);
     });
+    knoepfe.programm.addEventListener('click', () => {
+      const id = programmBauteil(k);
+      if (id !== null) k.oeffneProgramm(id);
+    });
     if (knoepfe.hilfe) knoepfe.hilfe.addEventListener('click', () => zeigeHilfe(k));
     k.wurzel.addEventListener('keydown', (e) => beiTaste(k, e));
     verdrahteSeiten(k);
@@ -875,6 +902,7 @@
   /** Lesemodus nachträglich einschalten. */
   function sperreEditor(k) {
     if (k.lesen || k.erstellen) return;
+    k.programm.schliesse(true);
     k.lesen = true;
     k.satz.sperre();
     k.aktion = null;
@@ -892,6 +920,7 @@
 
   /** Baut den Editor ab: alle Hörer an Dokument und Fenster, offenes Menü und Fenster. */
   function beende(k) {
+    k.programm.schliesse(true);
     k.simModus.stoppe();
     k.eigenschaften.schliesse(false);
     k.strompfade.schliesse(false);
@@ -926,6 +955,7 @@
         // Die Vorgabe gilt nur für die eigene Lösung; ein Stand, der sie verändert, wird abgelehnt.
         const vorgabe = ziel === k.eigen ? ziel.modell.pruefeVorgabe(schaltung) : { schaltung: schaltung };
         if (vorgabe.fehler) { k.zeigeMeldung('Nicht geladen: ' + vorgabe.fehler, true); return false; }
+        k.programm.schliesse(true);
         wechsleSeite(k, ziel.id);
         k.modell.lade(vorgabe.schaltung);
         k.auswahl.leere();
@@ -940,6 +970,7 @@
         if (neu !== undefined) {
           if (neu !== 'bearbeiten' && neu !== 'simulation') throw new Error('Unbekannter Modus „' + neu + '“ (bearbeiten, simulation).');
           if (neu === 'simulation') {
+            k.programm.schliesse(true);
             k.status.meldung = '';
             k.simModus.starte();
           } else {
@@ -960,7 +991,7 @@
       einpassen: () => k.ansicht.einpassen(false),
       entwurf: () => (k.erstellen ? k.entwurf.exportiere() : null),
       veraendert: k.datei.veraendert,
-      zieht: () => !!k.aktion || !!k.leistenZug,
+      zieht: () => !!k.aktion || !!k.leistenZug || k.programm.offen() !== null,
       uebernimmEntwurf: k.datei.uebernimmEntwurf,
       meldung: (text, fehler) => k.zeigeMeldung(text, fehler),
       beende: () => beende(k),
@@ -1094,6 +1125,8 @@
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
+    k.programm = global.PlanProgramm.baue(k);
+    k.oeffneProgramm = k.programm.oeffne;
     k.strompfade = global.PlanStrompfade.baue(k);
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
