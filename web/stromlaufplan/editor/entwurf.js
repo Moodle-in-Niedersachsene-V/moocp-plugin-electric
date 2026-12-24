@@ -147,6 +147,14 @@
       else bm.text = text;
     }
 
+    /** Setzt die Arten, die beim Betriebsmittel an `index` neben seiner eigenen zulässig sind; ohne solche entfällt das Feld. */
+    setzeAuchZulaessig(index, arten) {
+      const bm = this.betriebsmittel[index];
+      if (!istObjekt(bm)) return;
+      if (arten.length === 0) delete bm.auch_zulaessig;
+      else bm.auch_zulaessig = arten.slice();
+    }
+
     /** Alles außer den Plänen, was der Entwurf trägt (für den Vergleich vorher und nachher). */
     felder() {
       return [this.titel, this.aufgabentext, this.betriebsmittel, this.anzeige, this.beschriftung, this.vorgabeGesperrt, this.rest];

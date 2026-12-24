@@ -322,7 +322,9 @@
 .sp-ek-text { resize: vertical; min-height: 2.6em; }
 .sp-ek-betriebsmittel { margin-bottom: 2px; font-size: 12px; }
 .sp-ek-betriebsmittel summary { cursor: pointer; font-weight: 600; color: #444; }
-.sp-ek-bm { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; margin-top: 4px; }
+.sp-ek-bm { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; gap: 4px 12px; margin-top: 4px; }
 .sp-ek-bmzeile { display: flex; flex-direction: column; gap: 1px; }
 .sp-ek-bmname { font-weight: 600; color: #444; }
+.sp-ek-bmarten { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: #444; }
+.sp-ek-bmarten label { display: inline-flex; align-items: center; gap: 4px; }
 .sp-ek-leer { margin: 2px 0; color: #666; }

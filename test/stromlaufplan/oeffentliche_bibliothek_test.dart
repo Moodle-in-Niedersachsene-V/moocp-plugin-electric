@@ -18,33 +18,33 @@ import 'package:test/test.dart';
 import '../support/plan_frage_beispiel.dart';
 
 /// Die Punkte, die die Bewertung den Lösungen der Beispiele gibt (Höchstpunkte:
-/// selbsthaltung 24, wendeschuetz und stern-dreieck 29).
+/// selbsthaltung 25, wendeschuetz und stern-dreieck 30).
 const _erwartet = <String, Map<String, int>>{
   'selbsthaltung': {
     'aus-als-schliesser': 6,
-    'beschriftung-falsch': 19,
+    'beschriftung-falsch': 20,
     'flattert': 0,
     'kurzschluss-taster': 10,
     'leer': 0,
-    'motor-am-netz': 21,
-    'muster': 24,
-    'ohne-selbsthaltung': 21,
-    'ohne-sicherung': 22,
-    'pol-ueberbrueckt': 22,
+    'motor-am-netz': 22,
+    'muster': 25,
+    'ohne-selbsthaltung': 22,
+    'ohne-sicherung': 23,
+    'pol-ueberbrueckt': 23,
     'schuetz-dauernd-erregt': 5,
   },
   'wendeschuetz': {
-    'beschriftung-falsch': 18,
+    'beschriftung-falsch': 19,
     'flattert': 0,
     'kurzschluss-taster': 8,
     'leer': 0,
-    'motor-am-netz': 19,
-    'muster': 29,
-    'ohne-linkslauf': 20,
-    'ohne-selbsthaltung': 27,
-    'ohne-sicherung': 27,
-    'ohne-verriegelung': 22,
-    'pol-ueberbrueckt': 27,
+    'motor-am-netz': 20,
+    'muster': 30,
+    'ohne-linkslauf': 21,
+    'ohne-selbsthaltung': 28,
+    'ohne-sicherung': 28,
+    'ohne-verriegelung': 23,
+    'pol-ueberbrueckt': 28,
     'schuetz-q1-dauernd-erregt': 3,
     'schuetz-q2-dauernd-erregt': 0,
   },
@@ -53,11 +53,11 @@ const _erwartet = <String, Map<String, int>>{
     'flattert': 0,
     'kurzschluss-taster': 7,
     'leer': 0,
-    'muster': 29,
-    'ohne-selbsthaltung': 27,
-    'ohne-sicherung': 27,
+    'muster': 30,
+    'ohne-selbsthaltung': 28,
+    'ohne-sicherung': 28,
     'ohne-verriegelung': 7,
-    'pol-ueberbrueckt': 27,
+    'pol-ueberbrueckt': 28,
     'schuetz-q1-dauernd-erregt': 3,
   },
 };
@@ -156,6 +156,44 @@ void main() {
     });
   });
 
+  group(
+    'eine Aufgabe, der die Entscheidung über das andere Schutzgerät fehlt',
+    () {
+      // Wie eine Frage, die es ohne die Regel geraeteart schon in Moodle gibt.
+      Stromlaufplanaufgabe ohneEntscheidung() {
+        final json = daten('selbsthaltung').aufgabe.alsJson();
+        final alle = json['anforderungen'] as List;
+        final ohne = [
+          for (final z in alle)
+            if ((z as Map)['regel'] != 'geraeteart') z,
+        ];
+        expect(ohne, hasLength(alle.length - 1));
+        return Stromlaufplanaufgabe.ausJsonText(
+          jsonEncode({...json, 'anforderungen': ohne}),
+        );
+      }
+
+      test('ist lesbar und bewertbar', () {
+        final aufgabe = ohneEntscheidung();
+        expect(kern.aufgabeFehler(aufgabe), isEmpty);
+        final [bericht] = kern.bewerte(aufgabe, [aufgabe.musterloesung!]);
+        expect(bericht.gueltig, isTrue);
+        expect(bericht.punkte, 24);
+        expect(bericht.hoechstpunkte, 24);
+        expect(PlanBewertung(kern).teilloesungen(aufgabe), isNotEmpty);
+      });
+
+      test('die Prüfung beim Erstellen verlangt die Entscheidung', () {
+        final aufgabe = ohneEntscheidung();
+        final satz = startsWith(
+          'F2 ist ein Motorschutzrelais; dieselbe Schutzfunktion erfüllt auch ',
+        );
+        expect(kern.offeneEntscheidungen(aufgabe), [satz]);
+        expect(PlanBewertung(kern).pruefeAufgabe(aufgabe), [satz]);
+      });
+    },
+  );
+
   group('Abnahme jeder Lösung der Beispiele', () {
     for (final b in planBeispiele) {
       test('$b: Punkte, Bestätigung und frische Auswertung', () {
@@ -231,21 +269,21 @@ void main() {
           'selbsthaltung',
           ans1: a.ans1,
           ans2: a.ans2,
-          ans3: [24, ...teile.skip(1)].join(';'),
+          ans3: [25, ...teile.skip(1)].join(';'),
         ),
       );
       expect(g.bestaetigt, isFalse);
-      expect(g.auswertung!.punkte, 24);
+      expect(g.auswertung!.punkte, 25);
       expect(g.antwortPasst, isTrue);
-      expect(g.bericht.punkte, 21);
-      expect(g.neueAuswertung!.punkte, 21);
+      expect(g.bericht.punkte, 22);
+      expect(g.neueAuswertung!.punkte, 22);
     });
 
     test('Punkte über dem Höchstwert und geänderter Text: nicht bestätigt', () {
       final a = antwort('selbsthaltung', 'muster');
       final teile = a.ans3.split(';');
       for (final ans3 in [
-        [25, ...teile.skip(1)].join(';'),
+        [26, ...teile.skip(1)].join(';'),
         '${a.ans3} x',
         'Auswertung',
         '',
@@ -274,7 +312,7 @@ void main() {
       );
       expect(g.auswertung, isNull);
       expect(g.bestaetigt, isFalse);
-      expect(g.bericht.punkte, 24);
+      expect(g.bericht.punkte, 25);
     });
 
     test('ans2 eines anderen Plans: passt nicht zu ans1', () {
@@ -291,8 +329,8 @@ void main() {
       expect(g.antwortPasst, isFalse);
       // ans1 und ans3 gehören zusammen; die Frage nähme sie an.
       expect(g.bestaetigt, isTrue);
-      expect(g.auswertung!.punkte, 24);
-      expect(g.bericht.punkte, 21);
+      expect(g.auswertung!.punkte, 25);
+      expect(g.bericht.punkte, 22);
     });
 
     test('ans1 oder ans3 einer anderen Frage: nicht bestätigt', () {
@@ -427,7 +465,7 @@ void main() {
         expect(g.bestaetigt, isFalse);
         expect(g.auswertung, isNull);
         expect(g.antwortPasst, isTrue);
-        expect(g.bericht.punkte, 24);
+        expect(g.bericht.punkte, 25);
       });
     }
 
@@ -654,7 +692,7 @@ void main() {
           ans3: a.ans3,
         ),
       );
-      expect(g.bericht.punkte, 29);
+      expect(g.bericht.punkte, 30);
 
       final l = logik.frageDatenAusFragenvariablen(logikVariablen);
       final muster = jsonEncode(l.aufgabe.musterloesung!.alsJson());

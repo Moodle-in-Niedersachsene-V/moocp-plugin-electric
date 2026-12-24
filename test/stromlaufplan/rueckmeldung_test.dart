@@ -17,7 +17,7 @@ void main() {
     js.ausfuehren('''
 function ansicht(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p)); }
 function ansichtMitPlan(a, p) { return PlanRueckmeldung.anzeige(PlanPruef.bericht(a, p), p); }
-function formen(a, p) { return PlanRueckmeldung.formAnzeige(PlanPruef.formregeln(a, p)); }
+function formen(a, p) { return PlanRueckmeldung.formAnzeige(PlanPruef.formregeln(a, p), PlanPruef.musterregeln(a)); }
 // Eine Uhr, die bei jeder Frage eine Millisekunde weiterläuft: Eine Scheibe von n ms erweitert etwa n Zustände.
 function scheiben(a, p, abbrechenNach) {
   var uhr = 0, aufrufe = [], fertige = [];
@@ -58,12 +58,19 @@ function scheiben(a, p, abbrechenNach) {
     test('die Musterlösung erfüllt alles, in Gruppen nach Kategorie', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'muster');
       expect(an['gueltig'], isTrue);
-      expect(an['summe'], 'Punkte: 24 von 24');
+      expect(an['summe'], 'Punkte: 25 von 25');
       expect(nichtOk(an), isEmpty);
       expect(an['hinweise'], isEmpty);
       expect(
         [for (final g in (an['gruppen'] as List).cast<Map>()) g['titel']],
-        ['Funktion', 'Sicherheit', 'Absicherung', 'Kennzeichen', 'Anschlüsse'],
+        [
+          'Funktion',
+          'Sicherheit',
+          'Absicherung',
+          'Geforderte Geräte',
+          'Kennzeichen',
+          'Anschlüsse',
+        ],
       );
       // Die erfüllte Zeile ohne Punkte („laeuft“) und die eingebaute „stabil“ sind nicht zu sehen.
       expect(zeilen(an).map((z) => z['id']), isNot(contains('laeuft')));
@@ -72,7 +79,7 @@ function scheiben(a, p, abbrechenNach) {
 
     test('ein Verhaltensfehler zeigt das Gegenbeispiel als Schritte', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'ohne-selbsthaltung');
-      expect(an['summe'], 'Punkte: 21 von 24');
+      expect(an['summe'], 'Punkte: 22 von 25');
       final falsch = nichtOk(an).single;
       expect(falsch['id'], 'selbsthaltung');
       expect(falsch['art'], 'falsch');
@@ -96,6 +103,7 @@ function scheiben(a, p, abbrechenNach) {
         'einschalten',
         'selbsthaltung',
         'kein_kurzschluss',
+        'form_geraete',
         'form_kennzeichen',
         'form_anschluesse',
       ]);
@@ -146,7 +154,7 @@ function scheiben(a, p, abbrechenNach) {
       expect(leer['fehlt'], startsWith('Im Plan fehlen: '));
       expect(leer['fehlt'], contains(' und '));
       expect(leer['fehlt'], endsWith('(so nennt die Aufgabe sie).'));
-      expect(leer['summe'], 'Punkte: 0 von 24');
+      expect(leer['summe'], 'Punkte: 0 von 25');
       expect(ansicht(aufgabe, 'selbsthaltung', 'muster')['fehlt'], isNull);
     });
 
@@ -178,7 +186,7 @@ function scheiben(a, p, abbrechenNach) {
     test('der leere Plan: Formzeilen, die nichts beurteilen, sagen es', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'leer');
       final form = zeilen(an).where((z) => z['form'] == true);
-      expect(form, hasLength(3));
+      expect(form, hasLength(4));
       for (final z in form) {
         expect(z['art'], 'falsch');
         expect(z['verstoesse'], isEmpty);

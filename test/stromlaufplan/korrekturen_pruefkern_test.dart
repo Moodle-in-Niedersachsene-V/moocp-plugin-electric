@@ -174,7 +174,7 @@ void main() {
       }
       final b = kern.bericht(aufgabe, p);
       expect(b['gueltig'], isTrue);
-      expect(b['punkte'], 24);
+      expect(b['punkte'], 25);
       expect((b['quellen'] as List), hasLength(3));
     });
 

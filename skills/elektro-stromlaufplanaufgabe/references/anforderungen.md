@@ -44,16 +44,18 @@ Eine Formzeile hat `"art": "form"` und `regel` statt `ausdruck`:
 | `regel` | prüft | Kategorie im Gespräch |
 |---|---|---|
 | `absicherung` | Zwischen jedem Verbraucher (Spule, Leuchte, Motor) und jedem Außenleiter liegt ein Schutzorgan mit Kurzschlussschutz (Sicherung, Leitungsschutzschalter, Motorschutzschalter; das Motorschutzrelais zählt nicht). | Absicherung |
+| `motorschutz` | In der Zuleitung jedes Motors liegt in jedem Außenleiter ein Gerät mit Überlastauslösung (Motorschutzrelais oder Motorschutzschalter), gleich mit welchem Kennzeichen; je ungeschütztem Motor ein Verstoß. Bei `motor6` genügt es im Wicklungsstrang. Ohne Motor im Plan beurteilt die Regel nichts und gibt keine Punkte. | Motorschutz, bei Aufgaben mit Motor |
 | `kennzeichen` | Jedes Symbol hat ein Kennzeichen der Form Buchstabe mit Ziffern (Anlagenziffer davor erlaubt) mit dem richtigen Kennbuchstaben; jeder Kontakt gehört zu einem Hauptsymbol im Plan. | Kennzeichen |
 | `anschluesse` | Anschlussbezeichnungen nach den Regeln in `format.md`, je Betriebsmittel jede Ordnungsziffer einmal. | Anschlüsse |
 | `strompfade` | Jeder Zweig hat genau eine Strompfadnummer, keine steht über keinem Zweig, die Nummern steigen von links nach rechts. Nur bei `strompfade: "von_hand"`. | Strompfade |
 | `zeitrelais` | Verzögerte Kontakte gehören zu einem Zeitrelais derselben Art (anzug/abfall), kein einfacher Kontakt an einem Zeitrelais; nennt die Aufgabe `zeit`, trägt die Spule diese Zeit. | bei Aufgaben mit Zeitrelais, siehe Skill |
+| `geraeteart` | Die Schutzorgane der Aufgabe sind im Plan die geforderten Geräte (`art` oder `auch_zulaessig`); jedes andere Gerät ist ein Verstoß, auch eines, das als vorhanden gilt („Schutzorgane in der Aufgabe“ unten). Andere Betriebsmittel beurteilt die Regel nicht. | siehe Skill, „Schutz im Aufgabentext und in der Bewertung“ |
 
 - Punkte einer Formzeile: `punkte` minus ein Punkt je Verstoß, nicht unter 0. Mit `punkte: 1` ist es alles oder nichts.
 - Eine Formzeile zählt nur, wenn ihre Regel im Plan etwas beurteilt hat (ein leerer Plan bekommt keine Formpunkte) und ihre Voraussetzungen erfüllt sind. Gib jeder Formzeile `setzt_voraus` auf eine Funktionsanforderung, die nur ein arbeitender Plan erfüllt (im Beispiel in `format.md` „einschalten“), sonst bekommt die unveränderte Vorgabe oder die Musterlösung ohne Leitungen Formpunkte, und die Prüfung meldet es.
 - Eine Formzeile kann nicht Voraussetzung einer anderen Zeile sein.
 - Auf der Beschriftungsstufe `automatisch` erfüllt der Editor `kennzeichen`, `anschluesse` bzw. `strompfade` selbst; eine Formzeile mit Punkten dafür weist die Prüfung ab. Wählt die Lehrkraft eine dieser Kategorien, braucht die Gruppe `auswahlliste` oder `freitext` (Anschlüsse: `freitext`, Strompfade: `von_hand`).
-- Die Formregeln sind allgemein und vergleichen nie mit der Musterlösung. Die Musterlösung muss alle fünf erfüllen, auch die, die die Aufgabe nicht bewertet.
+- Die Formregeln sind allgemein und vergleichen nie mit der Musterlösung. Die Musterlösung muss sie alle erfüllen, auch die, die die Aufgabe nicht bewertet; nur `motorschutz` und `geraeteart` gelten für sie erst, wenn die Aufgabe sie bewertet.
 
 ## Punkte
 
@@ -92,13 +94,26 @@ Schalten mehrere Geräte im selben Schritt und nimmt das Schalten des einen eine
 
 ## Schutzorgane in der Aufgabe
 
-Die Bewertung löst nur Schutzorgane der Aufgabe von Hand aus. **Nenne in `betriebsmittel` jedes Schutzorgan, von dessen Auslösen eine Anforderung spricht**, meist das Motorschutzrelais („löst F2 aus, fällt Q1 ab“), auch ein Schutzorgan, dessen Hilfskontakt etwas schaltet (eine Störmeldeleuchte an 97-98). Ein Schutzorgan, das die Aufgabe nicht nennt (im Beispiel in `format.md` die Steuersicherung F1), wird mitsimuliert und löst nur bei einem Kurzschluss aus; was sein Auslösen von Hand bewirken würde, prüft keine Anforderung. Jedes genannte Schutzorgan ist eine Quelle der Suche (höchstens 10 zusammen), und Lernende müssen es mit genau diesem Kennzeichen und dieser Art zeichnen; nenne deshalb keines, von dem keine Anforderung spricht.
+Die Bewertung löst nur Schutzorgane der Aufgabe von Hand aus. **Nenne in `betriebsmittel` jedes Schutzorgan, von dessen Auslösen eine Anforderung spricht**, meist das Motorschutzrelais („löst F2 aus, fällt Q1 ab“), auch ein Schutzorgan, dessen Hilfskontakt etwas schaltet (eine Störmeldeleuchte an 97-98). Ein Schutzorgan, das die Aufgabe nicht nennt (im Beispiel in `format.md` die Steuersicherung F1), wird mitsimuliert und löst nur bei einem Kurzschluss aus; was sein Auslösen von Hand bewirken würde, prüft keine Anforderung. Jedes genannte Schutzorgan ist eine Quelle der Suche (höchstens 10 zusammen), und Lernende müssen es mit genau diesem Kennzeichen zeichnen; nenne deshalb keines, von dem keine Anforderung spricht. Ob überhaupt ein Schutz da ist, prüfen `absicherung` und `motorschutz` ohne Eintrag in `betriebsmittel`.
+
+Ein anderes Schutzorgan unter diesem Kennzeichen gilt als vorhanden, wenn es mit dem geforderten mindestens eine Schutzfunktion teilt (Kurzschluss oder Überlast): Motorschutzrelais und Motorschutzschalter entsprechen einander, ebenso Sicherung, Leitungsschutzschalter und Motorschutzschalter. Motorschutzrelais und Sicherung haben nichts gemeinsam: Die Sicherung statt des Relais fehlt, und jede Anforderung, die es nennt, ist verletzt. Bei allen anderen Arten gibt es keine Entsprechung; ein Schalter statt des Tasters fehlt immer.
+
+**Die Aufgabe muss sagen, was ein entsprechendes Gerät wert ist**, sonst weist die Prüfung sie ab. Was du vorschlägst, steht im Skill, „Schutz im Aufgabentext und in der Bewertung“:
+
+| Entscheidung der Lehrkraft | Aufgabe |
+|---|---|
+| gleich richtig, volle Punkte | jede entsprechende Art in `auch_zulaessig` am Betriebsmittel, etwa `["motorschutzschalter"]` beim Motorschutzrelais |
+| mit Abzug | eine Formzeile mit `"regel": "geraeteart"` und mindestens 1 Punkt, `setzt_voraus` wie bei den anderen Formzeilen |
+
+- **Beurteilt wird das gezeichnete Gerät.** „Löst F2 aus, fällt Q1 ab“ ist mit einem Motorschutzschalter nur erfüllt, wenn sein Hilfskontakt im Steuerstromkreis liegt, und zwar ein **Schließer** (13-14): Er ist zu, solange der Schalter eingeschaltet ist. Wer nur das Symbol tauscht und den Öffner 95-96 des Relais stehen lässt, dessen Schütz zieht nie an. „Löst F2 aus, steht M1“ erfüllt der Motorschutzschalter dagegen von selbst. Verlangt der Text nur, dass der Motor steht, schreib die Anforderung am Motor, nicht am Schütz. Eine Schutzfunktion, die dem gezeichneten Gerät fehlt, bewerten `absicherung` und `motorschutz`.
+- **Wie viel der Abzug ausmacht:** Ein anderes Gerät ist ein Verstoß und kostet einen Punkt, auch wenn die Zeile mehr Punkte hat. Soll die Verwechslung leichter wiegen, bekommen die übrigen Zeilen mehr Punkte; schwerer wiegen als ein Punkt kann sie nicht, denn eine Formzeile kann nicht Voraussetzung anderer Zeilen sein.
+- Zusammen mit `auch_zulaessig` sind die dort genannten Geräte kein Verstoß.
 
 ## Gegenproben
 
 Eine **Gegenprobe** ist ein gespeicherter Plan, den die Aufgabe richtig beurteilen muss. Sie ist der Nachweis, dass die Anforderungen das Gewünschte finden, und in der STACK-Frage zugleich ein Testfall. Du schreibst sie in `gegenproben` (`{ "name": "ohne Selbsthaltung", "schaltung": { "bauteile": [ … ], "leitungen": [ … ] } }`); der Editor bearbeitet sie nicht. Hat die Lehrkraft für eine Gegenprobe Punkte festgelegt, trägst du sie als `punkte` ein; `elektro_stromlaufplan_pruefen` meldet jede, die andere Punkte bekommt. Erfinde keine Soll-Punkte.
 
-Eine gute Gegenprobe ist die Musterlösung mit **genau einem** typischen Fehler von Lernenden: Kopiere die Musterlösung (mit denselben Ids) und nimm ein Bauteil, eine Leitung oder eine Bezeichnung weg oder ändere sie. Dann verletzt sie die Zeile, die den Fehler finden soll, und sonst nur, was daraus folgt. Beispiel „ohne Selbsthaltung“ zur Aufgabe in `format.md`: die Musterlösung ohne den Schließer B13 und ohne die Leitungen W18 und W20; sie bekommt 21 von 24 Punkten, nur „Q1 bleibt eingeschaltet“ ist verletzt (Ablauf: S1 drücken, S1 loslassen, Q1 fällt ab). Viele Fehler verletzen mehrere Zeilen zugleich: In derselben Aufgabe kostet der Aus-Taster als Schließer Einschalten, Halten, Ausschalten und „Aus als Öffner“ (6 von 24), ein dauernd erregtes Schütz Ausschalten, „nur auf Befehl“ und die Absicherung (5 von 24).
+Eine gute Gegenprobe ist die Musterlösung mit **genau einem** typischen Fehler von Lernenden: Kopiere die Musterlösung (mit denselben Ids) und nimm ein Bauteil, eine Leitung oder eine Bezeichnung weg oder ändere sie. Dann verletzt sie die Zeile, die den Fehler finden soll, und sonst nur, was daraus folgt. Beispiel „ohne Selbsthaltung“ zur Aufgabe in `format.md`: die Musterlösung ohne den Schließer B13 und ohne die Leitungen W18 und W20; sie bekommt 22 von 25 Punkten, nur „Q1 bleibt eingeschaltet“ ist verletzt (Ablauf: S1 drücken, S1 loslassen, Q1 fällt ab). Viele Fehler verletzen mehrere Zeilen zugleich: In derselben Aufgabe kostet der Aus-Taster als Schließer Einschalten, Halten, Ausschalten und „Aus als Öffner“ (6 von 25), ein dauernd erregtes Schütz Ausschalten, „nur auf Befehl“ und die Absicherung (5 von 25).
 
 Lege an:
 

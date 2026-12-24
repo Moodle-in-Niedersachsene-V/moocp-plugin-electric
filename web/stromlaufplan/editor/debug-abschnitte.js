@@ -18,7 +18,7 @@
   // Dieselben Felder, die die STACK-Frage in ihren Editor gibt (lib/features/stromlaufplan/data/plan_stack_bloecke.dart,
   // ADR 0008). Ein Element trägt die ganze Aufgabe; ohne diese Listen stünde sie im Text.
   const FELDER = ['titel', 'aufgabentext', 'betriebsmittel', 'anforderungen', 'beschriftung', 'vorgabe_gesperrt', 'anzeige', 'ausgangsstellung'];
-  const BETRIEBSMITTEL = ['kennzeichen', 'art', 'text', 'zeit'];
+  const BETRIEBSMITTEL = ['kennzeichen', 'art', 'auch_zulaessig', 'text', 'zeit'];
   const ANFORDERUNG = ['id', 'art', 'ausdruck', 'regel', 'punkte', 'kategorie', 'setzt_voraus'];
   const BESCHRIFTUNG = ['kennzeichen', 'anschluesse', 'strompfade'];
   const ANZEIGE = ['feedback', 'musterloesung', 'export', 'zwischenablage', 'vollbild'];

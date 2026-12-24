@@ -8,8 +8,9 @@
  *     rahmen     der Kopf
  *     zeige()    schreibt den Stand des Entwurfs in die Felder (nach einer Änderung der KI oder nach „Öffnen“ und „Neu“)
  *
- * Die Betriebsmittel (Kennzeichen und Art) legt die KI mit der Lehrkraft fest; hier trägt die Lehrkraft nur ihren Text ein, mit dem
- * Lernende sie in der Aufgabe wiederfinden.
+ * Die Betriebsmittel (Kennzeichen und Art) legt die KI mit der Lehrkraft fest; hier trägt die Lehrkraft ihren Text ein, mit dem
+ * Lernende sie in der Aufgabe wiederfinden, und wählt, welche anderen Arten ebenso richtig sind (nur die, die PlanPruef neben der
+ * geforderten zulässt, etwa bei Schutzorganen).
  */
 (function (global) {
   'use strict';
@@ -34,6 +35,9 @@
     ['zwischenablage', 'Zwischenablage',
       'Lernende bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'],
   ];
+
+  const ARTEN_ERKLAERUNG = 'Zeichnen Lernende unter diesem Kennzeichen eines der angekreuzten Geräte, gilt es als ebenso richtig und gibt volle Punkte. '
+    + 'Ohne Häkchen fehlt es; nur ein Schutzorgan, das vor demselben schützt wie das genannte, gilt trotzdem als vorhanden und kostet einen Punkt (Formregel „Geforderte Geräte“). Lernende erfahren es nur, wenn es im Aufgabentext steht.';
 
   const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
     + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
@@ -96,35 +100,64 @@
       h('div', { class: 'sp-ek-zeile' }, stufen, sperreGruppe),
       betriebsmittel);
 
-    /** Der Text eines Betriebsmittels; das Feld ändert nur den Text, Kennzeichen und Art stehen fest. */
+    const bmName = (bm) => bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')';
+    const bmText = (bm) => (typeof bm.text === 'string' ? bm.text : '');
+    const auchZulaessig = (bm, art) => Array.isArray(bm.auch_zulaessig) && bm.auch_zulaessig.indexOf(art) >= 0;
+    /** Die angezeigten Betriebsmittel: { name, eingabe, arten: [{ art, feld }] } in der Reihenfolge des Entwurfs. */
+    let zeilen = [];
+
+    /** Die Häkchen für die Arten, die neben der des Betriebsmittels zulässig sein können; null, wenn es keine gibt. */
+    function artenKnoten(bm, index, arten) {
+      if (arten.length === 0) return null;
+      const titelId = fid('bm-arten-' + index);
+      return h('div', { class: 'sp-ek-bmarten', role: 'group', 'aria-labelledby': titelId },
+        h('span', { id: titelId, text: 'auch zulässig:' }),
+        ...arten.map(({ art, feld }) => {
+          feld.id = titelId + '-' + art;
+          feld.addEventListener('change', () => {
+            entwurf.setzeAuchZulaessig(index, arten.filter((a) => a.feld.checked).map((a) => a.art));
+            k.aktualisiereAnzeige();
+            k.rueckmeldung.nachAenderung();
+          });
+          return h('label', { for: feld.id }, feld, ' ' + PlanSim.artName(art));
+        }), info(ARTEN_ERKLAERUNG));
+    }
+
+    /** Die Zeile eines Betriebsmittels: Kennzeichen und Art stehen fest, der Text und die weiteren zulässigen Arten sind änderbar. */
     function zeileKnoten(bm, index) {
       const eingabe = h('input', {
         class: 'le-feld', id: fid('bm-' + index), type: 'text', maxlength: '120', autocomplete: 'off',
-        placeholder: 'z. B. Hauptschütz', value: typeof bm.text === 'string' ? bm.text : '',
+        placeholder: 'z. B. Hauptschütz', value: bmText(bm),
       });
       eingabe.addEventListener('input', () => {
         entwurf.setzeBetriebsmitteltext(index, eingabe.value);
         k.aktualisiereAnzeige();
       });
+      const arten = global.PlanPruef.kombinierbareArten(bm.art).map((art) => {
+        const feld = h('input', { type: 'checkbox' });
+        feld.checked = auchZulaessig(bm, art);
+        return { art, feld };
+      });
+      zeilen.push({ name: bmName(bm), eingabe, arten });
       return h('div', { class: 'sp-ek-bmzeile' },
-        h('label', { for: fid('bm-' + index), class: 'sp-ek-bmname', text: bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')' }), eingabe);
+        h('label', { for: fid('bm-' + index), class: 'sp-ek-bmname', text: bmName(bm) }), eingabe, artenKnoten(bm, index, arten));
     }
 
     function zeigeBetriebsmittel() {
       const liste = entwurf.betriebsmittel;
       zaehler.textContent = '(' + liste.length + ')';
       // Ein Feld, in das gerade getippt wird, bleibt bestehen: Die Eingabe ändert nur den Text, nicht die Liste.
-      const gleich = tabelle.children.length === liste.length
-        && liste.every((bm, i) => tabelle.children[i].firstChild.textContent === bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')');
+      const gleich = liste.length > 0 && zeilen.length === liste.length && liste.every((bm, i) => zeilen[i].name === bmName(bm));
       if (gleich) {
-        // Eine Änderung von außen kann den Text ändern, ohne dass Kennzeichen oder Art sich ändern.
+        // Eine Änderung von außen kann Text und weitere Arten ändern, ohne dass Kennzeichen oder Art sich ändern.
         liste.forEach((bm, i) => {
-          const feld = tabelle.children[i].lastChild;
-          const neu = typeof bm.text === 'string' ? bm.text : '';
-          if (feld.value !== neu) feld.value = neu;
+          const { eingabe, arten } = zeilen[i];
+          if (eingabe.value !== bmText(bm)) eingabe.value = bmText(bm);
+          arten.forEach(({ art, feld }) => { feld.checked = auchZulaessig(bm, art); });
         });
         return;
       }
+      zeilen = [];
       tabelle.replaceChildren(...(liste.length
         ? liste.map((bm, i) => zeileKnoten(bm, i))
         : [h('p', { class: 'sp-ek-leer', text: 'Noch keine Betriebsmittel: Die KI trägt sie aus dem Aufgabentext ein.' })]));

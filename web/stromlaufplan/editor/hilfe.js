@@ -44,7 +44,7 @@
     },
     kopf: {
       titel: 'Titel, Aufgabentext und Freigaben',
-      kurz: 'Über der Werkzeugleiste trägst du Titel und Aufgabentext ein, die Texte der Betriebsmittel, welche Knöpfe Lernende bekommen (Lösung prüfen, Musterlösung, Speichern und Öffnen, Zwischenablage) und wie sie beschriften: Kennzeichen automatisch, aus einer Auswahlliste oder als Freitext, Anschlüsse automatisch oder als Freitext, Strompfadnummern automatisch oder von Hand. Die Betriebsmittel selbst legt die KI mit dir fest.',
+      kurz: 'Über der Werkzeugleiste trägst du Titel und Aufgabentext ein, die Texte der Betriebsmittel und bei Schutzorganen, welche anderen ebenso richtig sind, welche Knöpfe Lernende bekommen (Lösung prüfen, Musterlösung, Speichern und Öffnen, Zwischenablage) und wie sie beschriften: Kennzeichen automatisch, aus einer Auswahlliste oder als Freitext, Anschlüsse automatisch oder als Freitext, Strompfadnummern automatisch oder von Hand. Die Betriebsmittel selbst legt die KI mit dir fest.',
     },
     fertig: {
       titel: 'Fertig – an die KI geben',

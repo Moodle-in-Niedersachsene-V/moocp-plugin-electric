@@ -27,6 +27,9 @@
  *   polPaare(typ)                 [{ pol, o, u }]: die Anschlussschlüssel je Pol, o der erste, u der zweite
  *   kennzeichenSchluessel(bmk)    das Kennzeichen, wie es verglichen wird: ohne Leerraum am Rand und ohne führendes „-“
  *                                 (docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md); '' bei allem, was kein Text ist
+ *   schutzfunktionen(art)         wovor ein Betriebsmittel der Art schützt: ['kurzschluss', 'ueberlast'], eines davon oder keines
+ *   entspricht(art, gefordert)    ob zwei verschiedene Arten mindestens eine Schutzfunktion gemeinsam haben; eine Art ohne
+ *                                 Schutzfunktion hat keine Entsprechung
  *   zerlegeKennzeichen(bmk)       { buchstabe, nummer (Text) } für die Form Anlagenziffern, Großbuchstabe, Zahl, sonst null
  *   beschriftungsstufen(beschriftung)  { kennzeichen, anschluesse, strompfade }: die Stufen aus `aufgabe.beschriftung`;
  *                                 was fehlt oder unbekannt ist, bekommt die Vorgabe (freitext, freitext, automatisch)
@@ -38,8 +41,8 @@
  *                                 der Anschlüsse eines Innenlebens (siehe unten); die Tabelle bleibt dann unverändert.
  *
  * Eintrag: { typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb,
- *            buchstaben, anschlussregel, hilfskontakte, kurzschlussschutz, inneres, versorgung, eingaenge,
- *            ausgaenge }
+ *            buchstaben, anschlussregel, hilfskontakte, kurzschlussschutz, ueberlastschutz, inneres,
+ *            versorgung, eingaenge, ausgaenge }
  *   pole           1 oder 3 bei Schutzorganen und Kontakten, sonst null
  *   rolle          quelle, schutz, kontakt, spule, verbraucher, inneres oder text
  *   ruhe           bei Kontakten 's' (Schließer) oder 'oe' (Öffner), sonst null
@@ -56,6 +59,8 @@
  *   kurzschlussschutz  nur bei Schutzorganen: true, wenn das Gerät einen Kurzschluss selbst abschaltet. Dann löst es
  *                  aus, wenn ein Pol Kurzschlussstrom führt, und seine Hauptpole öffnen beim Auslösen. false: Die
  *                  Hauptpole leiten immer (Motorschutzrelais). Bei allen anderen Zeilen false.
+ *   ueberlastschutz  nur bei Schutzorganen: true, wenn das Gerät einen Motor vor Überlast schützt (Motorschutzschalter und
+ *                  Motorschutzrelais; der Überlastauslöser eines Leitungsschutzschalters schützt die Leitung). Sonst false.
  *   inneres        nur bei Bauteilen mit eigenem Verhalten (docs/adr/0020-editoren-sind-komponenten.md): der Name,
  *                  unter dem `PlanSim.registriereInneres` das Verhalten kennt; sonst null. Die Tabelle dieser Datei
  *                  enthält kein solches Bauteil; `ergaenze` trägt eines ein. Seine Rolle ist `inneres`. Die Klemmen
@@ -256,6 +261,7 @@
       anschlussregel: null,
       hilfskontakte: null,
       kurzschlussschutz: false,
+      ueberlastschutz: false,
       inneres: null,
       versorgung: null,
       eingaenge: null,
@@ -268,10 +274,11 @@
 
   neu('schiene', 'Versorgung', 'Schiene', { rolle: 'quelle', anschluesse: [] });
 
-  function schutz(typ, name, symbol, pole, antrieb, buchstaben, hilfskontakte, kurzschlussschutz) {
+  function schutz(typ, name, symbol, pole, antrieb, buchstaben, hilfskontakte, schuetztVor) {
     neu(typ, 'Schutz', name, {
       hilfskontakte: hilfskontakte,
-      kurzschlussschutz: kurzschlussschutz,
+      kurzschlussschutz: schuetztVor.indexOf('kurzschluss') >= 0,
+      ueberlastschutz: schuetztVor.indexOf('ueberlast') >= 0,
       symbol: symbol,
       pole: pole,
       anschluesse: polAnschluesse(pole),
@@ -281,12 +288,12 @@
       anschlussregel: 'haupt',
     });
   }
-  schutz('sicherung1', 'Schmelzsicherung, einpolig', 'sicherung', 1, 'sicherung', ['F'], 'hauptpole', true);
-  schutz('sicherung3', 'Schmelzsicherung, dreipolig', 'sicherung', 3, 'sicherung', ['F'], 'hauptpole', true);
-  schutz('ls1', 'Leitungsschutzschalter, einpolig', 'ls', 1, 'leitungsschutzschalter', ['F'], 'hauptpole', true);
-  schutz('ls3', 'Leitungsschutzschalter, dreipolig', 'ls', 3, 'leitungsschutzschalter', ['F'], 'hauptpole', true);
-  schutz('motorschutzschalter', 'Motorschutzschalter', 'motorschutzschalter', 3, 'motorschutzschalter', ['Q', 'F'], 'hauptpole', true);
-  schutz('motorschutzrelais', 'Motorschutzrelais', 'motorschutzrelais', 3, 'motorschutzrelais', ['F'], 'ausloesung', false);
+  schutz('sicherung1', 'Schmelzsicherung, einpolig', 'sicherung', 1, 'sicherung', ['F'], 'hauptpole', ['kurzschluss']);
+  schutz('sicherung3', 'Schmelzsicherung, dreipolig', 'sicherung', 3, 'sicherung', ['F'], 'hauptpole', ['kurzschluss']);
+  schutz('ls1', 'Leitungsschutzschalter, einpolig', 'ls', 1, 'leitungsschutzschalter', ['F'], 'hauptpole', ['kurzschluss']);
+  schutz('ls3', 'Leitungsschutzschalter, dreipolig', 'ls', 3, 'leitungsschutzschalter', ['F'], 'hauptpole', ['kurzschluss']);
+  schutz('motorschutzschalter', 'Motorschutzschalter', 'motorschutzschalter', 3, 'motorschutzschalter', ['Q', 'F'], 'hauptpole', ['kurzschluss', 'ueberlast']);
+  schutz('motorschutzrelais', 'Motorschutzrelais', 'motorschutzrelais', 3, 'motorschutzrelais', ['F'], 'ausloesung', ['ueberlast']);
 
   function kontakt(typ, name, ruhe, felder) {
     neu(typ, felder.gruppe, name, Object.assign({ pole: 1, rolle: 'kontakt', ruhe: ruhe }, felder));
@@ -414,6 +421,17 @@
     return typen().filter((e) => e.gruppe === gruppe);
   }
 
+  function schutzfunktionen(art) {
+    const e = typen().find((x) => x.rolle === 'schutz' && x.antrieb === art);
+    if (e === undefined) return [];
+    return (e.kurzschlussschutz ? ['kurzschluss'] : []).concat(e.ueberlastschutz ? ['ueberlast'] : []);
+  }
+
+  function entspricht(art, gefordert) {
+    const vorhanden = schutzfunktionen(art);
+    return art !== gefordert && schutzfunktionen(gefordert).some((f) => vorhanden.indexOf(f) >= 0);
+  }
+
   /** Die Pole eines Symbols: je Anschluss `o<n>` der Partner `u<n>` (bei einem Symbol ohne Zahl `o` und `u`). */
   function polPaare(typ) {
     const e = eintrag(typ);
@@ -467,6 +485,7 @@
     hat, istObjekt, BESCHRIFTUNG_STUFEN,
     RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, TEXT_ZEICHEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
     eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
+    schutzfunktionen, entspricht,
     kennzeichenSchluessel, zerlegeKennzeichen, beschriftungsstufen,
   };
 });

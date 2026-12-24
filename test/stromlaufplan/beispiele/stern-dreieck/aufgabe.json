@@ -111,6 +111,7 @@
       "text": "Die Betriebsmittelkennzeichen entsprechen der Norm."
     },
     { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["anlauf"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." },
+    { "id": "form_geraete", "art": "form", "regel": "geraeteart", "punkte": 1, "setzt_voraus": ["anlauf"], "text": "Als Motorschutz ist das geforderte Gerät eingebaut." },
     {
       "id": "form_zeitrelais",
       "art": "form",

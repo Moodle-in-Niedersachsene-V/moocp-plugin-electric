@@ -92,7 +92,9 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 
 ### S3 Stromlaufplanaufgabe prüfen und bewerten
 
-- Punkte gibt es für das Verhalten des Plans in allen erreichbaren Zuständen (Anforderungen wie bei der Logikaufgabe, gegliedert nach Funktion und Sicherheit) und für die Form nach fünf allgemeinen Normregeln (Absicherung, Kennzeichen, Anschlussbezeichnungen, Strompfadnummern, Zeitrelais), ein Punkt Abzug je Verstoß. Keine Regel vergleicht mit der Musterlösung oder kennt eine Ausnahme für eine Aufgabe ([ADR 0013](adr/0013-formregeln-mit-eigenen-punkten.md)). Die Bewertung darf strenger sein als die Lehrkraft, nie großzügiger; Teilpunkte nach Augenmaß vergibt die Lehrkraft beim Nachbewerten.
+- Punkte gibt es für das Verhalten des Plans in allen erreichbaren Zuständen (Anforderungen wie bei der Logikaufgabe, gegliedert nach Funktion und Sicherheit) und für die Form nach sieben allgemeinen Formregeln (Absicherung, Motorschutz, Kennzeichen, Anschlussbezeichnungen, Strompfadnummern, Zeitrelais, geforderte Geräte), ein Punkt Abzug je Verstoß. Keine Regel vergleicht mit der Musterlösung oder kennt eine Ausnahme für eine Aufgabe ([ADR 0013](adr/0013-formregeln-mit-eigenen-punkten.md)). Die Bewertung darf strenger sein als die Lehrkraft, nie großzügiger; Teilpunkte nach Augenmaß vergibt die Lehrkraft beim Nachbewerten.
+- Ob jeder Stromkreis gegen Kurzschluss und jeder Motor gegen Überlast geschützt ist, lässt sich unabhängig von Gerät und Kennzeichen bewerten, auch wenn der Aufgabentext keinen Schutz erwähnt.
+- Fordert die Aufgabe ein bestimmtes Schutzorgan, gilt ein anderes mit gemeinsamer Schutzfunktion (gegen Kurzschluss oder gegen Überlast) als vorhanden und wird nach seinem Verhalten beurteilt. Was es wert ist, entscheidet die Lehrkraft: gleich richtig oder mit Abzug; eine Aufgabe ohne diese Entscheidung weist die Prüfung ab ([ADR 0017](adr/0017-ein-kennzeichen-ein-betriebsmittel.md)).
 - Der Ablauf einer Zeit ist in der Bewertung ein Ereignis wie ein Tastendruck; die Sekunden prüft nur die Formregel Zeitrelais, wenn die Aufgabe einen Sollwert nennt.
 - Ein Plan mit mehr als 10 Betätigungen, Schutzorganen der Aufgabe und Zeitrelais zusammen bekommt 0 Punkte mit einem Satz, was zu entfernen ist.
 - Vor dem Einspielen prüft das Plugin die Aufgabe: Der leere Plan, die unveränderte Vorgabe und die Musterlösung ohne Leitungen bekommen 0 Punkte, die Musterlösung die volle Punktzahl, jede Gegenprobe mit Soll-Punkten genau diese; jede Leuchte und jeder Motor hat eine Anlauf-Regel oder ausdrücklich keine. Als Tatsachen nennt sie die Punkte der Teillösungen (die Musterlösung ohne je ein Schütz, Zeitrelais, eine Leuchte oder einen Motor) und ob eine Anforderung der Kategorie Sicherheit fehlt.
@@ -106,7 +108,8 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 ### S5 Beratung zur Stromlaufplanaufgabe
 
 - Kommen im Gespräch Stromlaufplan, Schützsteuerung, verbindungsprogrammierte Steuerung, Selbsthaltung, Wendeschütz- oder Stern-Dreieck-Schaltung vor, bietet die KI Stromlaufplanaufgaben an.
-- Welche Kategorien zählen (Funktion, Sicherheit, Absicherung, Kennzeichen, Anschlüsse, Strompfade), fragt die KI ab, jede mit einer kurzen Erklärung; Sicherheit ist vorausgewählt. Ebenso die Stufen der Beschriftung.
+- Welche Kategorien zählen (Funktion, Sicherheit, Absicherung, Motorschutz, Kennzeichen, Anschlüsse, Strompfade), fragt die KI ab, jede mit einer kurzen Erklärung; Sicherheit ist vorausgewählt. Ebenso die Stufen der Beschriftung.
+- Bei Aufgaben mit Verbrauchern oder Motoren spricht die KI den Schutz an: ob der Text ihn erwähnt oder das Drandenken zur Aufgabe gehört, ob sein Vorhandensein bewertet wird und was ein anderes Schutzorgan als das geforderte gilt. Die Entscheidung trifft die Lehrkraft.
 
 ## Nicht-funktionale Anforderungen
 

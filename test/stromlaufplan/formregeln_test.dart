@@ -1,5 +1,6 @@
-// Die fünf Formregeln des Prüfkerns (PlanPruef.formregeln und die Zeilen mit
-// art "form"): Kennzeichen, Anschlüsse, Strompfade, Absicherung, Zeitrelais.
+// Die Formregeln des Prüfkerns (PlanPruef.formregeln und die Zeilen mit
+// art "form"): Kennzeichen, Anschlüsse, Strompfade, Absicherung,
+// Motorschutz, Zeitrelais (geraeteart: schutzgeraete_test.dart).
 // Je Art von Verstoß ein Fall, dazu saubere Pläne, die Punkteformel, die
 // Hülle von setzt_voraus, die Prüfung der Aufgabe und die Vorschläge des
 // Editors, die gegen keine Regel verstoßen dürfen.
@@ -811,6 +812,178 @@ void main() {
     });
   });
 
+  group('motorschutz', () {
+    Map<String, Object?> kreis(
+      List<Map<String, Object?>> teile,
+      List<(String, String)> drahte,
+    ) => _plan([
+      _schiene('L1', 'L1', 20),
+      _schiene('L2', 'L2', 40),
+      _schiene('L3', 'L3', 60),
+      ...teile,
+    ], drahte: drahte);
+
+    Map<String, Object?> geraet(String id, String typ) =>
+        _b(id, typ, bmk: 'F2', x: 100, y: 100);
+
+    /// L1 bis L3 an [id] oben, seine Pole unten an die Klemmen [klemmen].
+    List<(String, String)> ueber(String id, List<String> klemmen) => [
+      for (final (i, k) in klemmen.indexed) ...[
+        ('L${i + 1}', '$id.o${i + 1}'),
+        ('$id.u${i + 1}', k),
+      ],
+    ];
+
+    final motor = _b('M', 'motor3', bmk: 'M1', x: 100, y: 300);
+    const klemmen = ['M.u1', 'M.v1', 'M.w1'];
+
+    test('Motorschutzrelais und Motorschutzschalter schützen den Motor', () {
+      for (final typ in ['motorschutzrelais', 'motorschutzschalter']) {
+        sauber(
+          'motorschutz',
+          kreis([motor, geraet('F', typ)], ueber('F', klemmen)),
+          1,
+        );
+      }
+    });
+
+    test('Sicherung und Leitungsschutzschalter schützen ihn nicht', () {
+      for (final typ in ['sicherung3', 'ls3', 'hauptkontakt3']) {
+        final r = regel(
+          'motorschutz',
+          kreis([motor, geraet('F', typ)], ueber('F', klemmen)),
+        );
+        expect(texte(r), [
+          'M1, Drehstrommotor, drei Klemmen hat keinen Motorschutz: Zwischen L1, L2 und L3 und M1 liegt kein Motorschutzrelais und kein Motorschutzschalter.',
+        ], reason: typ);
+        expect(ids(r, 0), ['M']);
+      }
+    });
+
+    test('ein Außenleiter am Schutz vorbei genügt für den Verstoß', () {
+      final r = regel(
+        'motorschutz',
+        kreis(
+          [motor, geraet('F', 'motorschutzrelais')],
+          [...ueber('F', klemmen).take(4), ('L3', 'M.w1')],
+        ),
+      );
+      expect(texte(r).single, contains('Zwischen L3 und M1'));
+    });
+
+    test('jeder Motor braucht seinen Schutz; je einer ein Verstoß', () {
+      final zweiter = _b('N', 'motor3', bmk: 'M2', x: 300, y: 300);
+      final r = regel(
+        'motorschutz',
+        kreis(
+          [motor, zweiter, geraet('F', 'motorschutzrelais')],
+          [
+            ...ueber('F', klemmen),
+            ('L1', 'N.u1'),
+            ('L2', 'N.v1'),
+            ('L3', 'N.w1'),
+          ],
+        ),
+      );
+      expect(r.beurteilt, 2);
+      expect(ids(r, 0), ['N']);
+      expect(r.verstoesse, hasLength(1));
+    });
+
+    test('ohne Motor ist nichts zu beurteilen, eine Spule zählt nicht', () {
+      final r = regel(
+        'motorschutz',
+        kreis([_b('Q', 'spule', bmk: 'Q1')], [('L1', 'Q.o')]),
+      );
+      expect(r.beurteilt, 0);
+      expect(r.verstoesse, isEmpty);
+    });
+
+    group('Motor mit sechs Klemmen', () {
+      final sechs = _b('M', 'motor6', bmk: 'M1', x: 100, y: 300);
+      final stern = _b('S', 'hauptkontakt3', bmk: 'Q2', x: 100, y: 500);
+      final dreieck = _b('D', 'hauptkontakt3', bmk: 'Q3', x: 300, y: 100);
+      const sternDraehte = [
+        ('M.u2', 'S.o1'),
+        ('M.v2', 'S.o2'),
+        ('M.w2', 'S.o3'),
+        ('S.u1', 'S.u2'),
+        ('S.u2', 'S.u3'),
+      ];
+      const amNetz = [('L1', 'D.o1'), ('L2', 'D.o2'), ('L3', 'D.o3')];
+      const hinterSchutz = [
+        ('F.u1', 'D.o1'),
+        ('F.u2', 'D.o2'),
+        ('F.u3', 'D.o3'),
+      ];
+      const dreieckUnten = [
+        ('D.u1', 'M.w2'),
+        ('D.u2', 'M.u2'),
+        ('D.u3', 'M.v2'),
+      ];
+
+      List<Map<String, Object?>> teile(String typ) => [
+        sechs,
+        stern,
+        dreieck,
+        geraet('F', typ),
+      ];
+
+      test('Schutz in der Zuleitung vor beiden Schützen', () {
+        sauber(
+          'motorschutz',
+          kreis(teile('motorschutzrelais'), [
+            ...ueber('F', klemmen),
+            ...sternDraehte,
+            ...hinterSchutz,
+            ...dreieckUnten,
+          ]),
+          1,
+        );
+      });
+
+      test('Schutz im Wicklungsstrang: das Dreieckschütz liegt am Netz', () {
+        final draehte = [
+          ...ueber('F', klemmen),
+          ...sternDraehte,
+          ...amNetz,
+          ...dreieckUnten,
+        ];
+        sauber('motorschutz', kreis(teile('motorschutzrelais'), draehte), 1);
+        expect(
+          regel('motorschutz', kreis(teile('ls3'), draehte)).verstoesse,
+          hasLength(1),
+        );
+      });
+
+      test('Schutz nur vor dem Dreieckschütz: in Stern ungeschützt', () {
+        final r = regel(
+          'motorschutz',
+          kreis(teile('motorschutzrelais'), [
+            ('L1', 'M.u1'),
+            ('L2', 'M.v1'),
+            ('L3', 'M.w1'),
+            ('L1', 'F.o1'),
+            ('L2', 'F.o2'),
+            ('L3', 'F.o3'),
+            ...sternDraehte,
+            ...hinterSchutz,
+            ...dreieckUnten,
+          ]),
+        );
+        expect(r.verstoesse, hasLength(1));
+      });
+
+      test('ein offenes Wicklungsende ersetzt keinen Schutz', () {
+        final r = regel(
+          'motorschutz',
+          kreis([sechs], [('L1', 'M.u1'), ('L2', 'M.v1'), ('L3', 'M.w1')]),
+        );
+        expect(r.verstoesse, hasLength(1));
+      });
+    });
+  });
+
   group('zeitrelais', () {
     final spuleK1 = _b('A', 'spule_anzug', bmk: 'K1', zeit: 5);
 
@@ -980,7 +1153,7 @@ void main() {
       final z = zeile(bericht, 'form_kennzeichen');
       expect(z['verstoesse'], hasLength(7));
       expect(z['erreicht'], 0);
-      expect(bericht['punkte'], 24 - 3);
+      expect(bericht['punkte'], 25 - 3);
     });
 
     test('mit einem Punkt ist die Zeile alles oder nichts', () {
@@ -1323,8 +1496,13 @@ void main() {
       expect(geschenkt(u), isEmpty);
     });
 
-    test('Absicherung und Zeitrelais lassen sich nie automatisch erfüllen', () {
-      for (final regel in ['absicherung', 'zeitrelais']) {
+    test('Regeln ohne Beschriftung lassen sich nie automatisch erfüllen', () {
+      for (final regel in [
+        'absicherung',
+        'motorschutz',
+        'zeitrelais',
+        'geraeteart',
+      ]) {
         final a = nurFormzeile(regel, 2);
         a['beschriftung'] = {
           'kennzeichen': 'automatisch',

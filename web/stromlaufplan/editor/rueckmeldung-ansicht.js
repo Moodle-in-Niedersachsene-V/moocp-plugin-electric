@@ -231,7 +231,7 @@
       // Der Kern meldet eine Aufgabe, die er nicht lesen kann, als { fehler }; sonst kommt ein Ergebnis mit `gueltig`.
       const ergebnis = global.PlanPruef.formregeln(k.aufgabe, k.modell.schaltung());
       s.formen = ergebnis.regeln === undefined ? { gueltig: false, fehler: [ergebnis.fehler], regeln: {} } : ergebnis;
-      s.formAn = Modell.formAnzeige(s.formen);
+      s.formAn = Modell.formAnzeige(s.formen, global.PlanPruef.musterregeln(k.aufgabe));
       zeichne();
     }
 
@@ -323,7 +323,7 @@
       : k.mitFeedback || (k.mitNachbewertung && k.lesen));
     // Was die Prüfung liest, ist der Plan und im Erstellmodus die Aufgabe, die sich unter ihr ändern kann.
     const stand = (schaltung) => Pruefung.schluessel(schaltung) + (erstellen
-      ? '|' + JSON.stringify([k.entwurf.beschriftung, k.aufgabe.anforderungen, k.entwurf.betriebsmittel.map((b) => [b.kennzeichen, b.art, b.zeit])])
+      ? '|' + JSON.stringify([k.entwurf.beschriftung, k.aufgabe.anforderungen, k.entwurf.betriebsmittel.map((b) => [b.kennzeichen, b.art, b.auch_zulaessig, b.zeit])])
       : '');
     /** Die Seite zeigt die Formverstöße der Musterlösung live (nur der Erstellmodus). */
     const liveSeite = (s) => k.mitFormLive && s.id === 'muster';

@@ -12,7 +12,7 @@ import 'stromlaufplanaufgabe.dart';
 ///
 /// Die Bewertung und die Werkzeuge rufen `bewerte`, `bewerteBegrenzt`,
 /// `teilloesungsplaene`, `schaltungsfehler`, `editorLadefehler`, `aufgabeFehler`,
-/// `vorgabeUnterschiede`, `steigende` und
+/// `offeneEntscheidungen`, `vorgabeUnterschiede`, `steigende` und
 /// `formverstoesse`; `fingerabdruck`, `auswertung`, `kuerzeAuswertung`,
 /// `kennzeichen` und `netzliste` sind die Schnittstelle für die STACK-Frage
 /// (Testfälle und Abnahme in Dart) und das Zurücklesen.
@@ -65,6 +65,13 @@ abstract interface class StromlaufplanPruefkern {
   /// Formregeln verstößt.
   List<String> aufgabeFehler(Stromlaufplanaufgabe aufgabe);
 
+  /// Was beim Erstellen von [aufgabe] noch zu entscheiden ist, als Sätze (leer =
+  /// nichts): für jedes Schutzorgan, das eine Anforderung nennt, was ein Gerät
+  /// mit derselben Schutzfunktion an seiner Stelle wert ist. Kein Fehler im
+  /// Sinn von [aufgabeFehler]: Die Aufgabe ist lesbar, und [bewerte] rechnet
+  /// sie; dann gilt ein solches Gerät ohne Abzug als vorhanden.
+  List<String> offeneEntscheidungen(Stromlaufplanaufgabe aufgabe);
+
   /// Was an den gesperrten Teilen der Vorgabe von [aufgabe] in [schaltung]
   /// fehlt oder anders ist, als Aufzählung mit den Namen der Teile; `null`, wenn
   /// die Vorgabe nicht gesperrt ist oder in [schaltung] steckt (die Lage der
@@ -88,7 +95,7 @@ abstract interface class StromlaufplanPruefkern {
   Set<String> steigende(Stromlaufplanaufgabe aufgabe, String ausdruck);
 
   /// Die Formregeln für [schaltung]; [aufgabe] liefert nur die Stufe der
-  /// Strompfadnummern und die Sollzeiten.
+  /// Strompfadnummern, die Sollzeiten und die geforderten Arten.
   PlanFormregeln formverstoesse(
     Stromlaufplanaufgabe aufgabe,
     Stromlaufplan schaltung,

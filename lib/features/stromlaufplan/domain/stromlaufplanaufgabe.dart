@@ -12,6 +12,10 @@ class Betriebsmittel {
 
   /// `taster`, `schuetz`, `motor3` …; die Gültigkeit prüft der Prüfkern.
   final String art;
+
+  /// Weitere Arten, die unter diesem Kennzeichen ebenso richtig sind wie [art];
+  /// welche sich zusammen zulassen lassen, prüft der Prüfkern.
+  final List<String> auchZulaessig;
   final String? text;
 
   /// Sollzeit eines Zeitrelais in Sekunden; die Formregel `zeitrelais` prüft
@@ -27,6 +31,7 @@ class Betriebsmittel {
   const Betriebsmittel({
     required this.kennzeichen,
     required this.art,
+    this.auchZulaessig = const [],
     this.text,
     this.zeit,
     this.anlaufschutz,
@@ -36,6 +41,7 @@ class Betriebsmittel {
   static const _bekannt = {
     'kennzeichen',
     'art',
+    'auch_zulaessig',
     'text',
     'zeit',
     'anlaufschutz',
@@ -44,6 +50,7 @@ class Betriebsmittel {
   factory Betriebsmittel.ausJson(JsonObjekt j) => Betriebsmittel(
     kennzeichen: j.text('kennzeichen'),
     art: j.text('art'),
+    auchZulaessig: j.texte('auch_zulaessig'),
     text: j.textOderNull('text'),
     zeit: j.zahlOderNull('zeit'),
     anlaufschutz: j.wahrheitswertOderNull('anlaufschutz'),
@@ -53,6 +60,7 @@ class Betriebsmittel {
   Map<String, Object?> alsJson() => {
     'kennzeichen': kennzeichen,
     'art': art,
+    if (auchZulaessig.isNotEmpty) 'auch_zulaessig': auchZulaessig,
     'text': ?text,
     'zeit': ?zeit,
     'anlaufschutz': ?anlaufschutz,

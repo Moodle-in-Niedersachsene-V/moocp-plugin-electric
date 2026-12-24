@@ -183,7 +183,7 @@ void main() {
       expect(nach, [
         matches(RegExp(r'^lk_schluessel: \d+;$')),
         matches(RegExp(r'^lk_kennung: \d+;$')),
-        matches(RegExp(r'^lk_hoechst: 29;$')),
+        matches(RegExp(r'^lk_hoechst: 30;$')),
         matches(RegExp(r'^lk_muster: \[2,\d+,\d+,\d+,\d+\];$')),
       ]);
       final muster = kern.fingerabdruck(
@@ -376,7 +376,7 @@ void main() {
           'gegenproben': [erste],
         }),
       );
-      expect(frage.tests[2].punkte, closeTo(7 / 24, 0.0001));
+      expect(frage.tests[2].punkte, closeTo(7 / 25, 0.0001));
     });
 
     test('ein zu langer Rückmeldetext wird gekürzt, der Hash passt dazu', () {

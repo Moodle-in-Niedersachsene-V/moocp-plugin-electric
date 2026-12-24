@@ -206,6 +206,15 @@ void main() {
       expect(r, isA<PlanBetriebsmittelGeaendert>());
     });
 
+    test('eine weitere zulässige Art', () {
+      final r = einordnen(
+        (a) => _liste(a['betriebsmittel']).singleWhere(
+          (b) => b['kennzeichen'] == 'F2',
+        )['auch_zulaessig'] = ['motorschutzschalter'],
+      );
+      expect(r, isA<PlanBetriebsmittelGeaendert>());
+    });
+
     test('ein Betriebsmittel fällt weg oder kommt dazu', () {
       expect(
         einordnen((a) => (a['betriebsmittel'] as List).removeLast()),

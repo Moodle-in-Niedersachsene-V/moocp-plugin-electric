@@ -466,7 +466,7 @@ void main() {
       final plan = _wendeschuetzOhneTasterOeffner();
       final b = kern.bericht(aufgabe, plan);
       expect(b['schwingt'], isFalse);
-      expect((b['punkte'], b['hoechstpunkte']), (22, 29));
+      expect((b['punkte'], b['hoechstpunkte']), (23, 30));
       expect(verletzt(b), {'richtung', 'verriegelt', 'kein_kurzschluss'});
       for (final id in verletzt(b)) {
         pruefeGegenbeispiel(kern, aufgabe, plan, b, id);
@@ -508,7 +508,7 @@ void main() {
         final plan = _sternDreieckOhneZeit();
         final b = kern.bericht(aufgabe, plan);
         expect(b['schwingt'], isFalse);
-        expect((b['punkte'], b['hoechstpunkte']), (7, 29));
+        expect((b['punkte'], b['hoechstpunkte']), (7, 30));
         for (final id in verletzt(b)) {
           pruefeGegenbeispiel(kern, aufgabe, plan, b, id);
         }

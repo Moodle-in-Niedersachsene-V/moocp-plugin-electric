@@ -104,25 +104,27 @@ void main() {
   });
 
   group('Bibliothek erklärt es', () {
-    test('die zwei Felder stehen an den Zeilen der Schutzorgane', () {
+    test('die Felder stehen an den Zeilen der Schutzorgane', () {
       final erwartet = {
-        'sicherung1': ('hauptpole', true),
-        'sicherung3': ('hauptpole', true),
-        'ls1': ('hauptpole', true),
-        'ls3': ('hauptpole', true),
-        'motorschutzschalter': ('hauptpole', true),
-        'motorschutzrelais': ('ausloesung', false),
+        'sicherung1': ('hauptpole', true, false),
+        'sicherung3': ('hauptpole', true, false),
+        'ls1': ('hauptpole', true, false),
+        'ls3': ('hauptpole', true, false),
+        'motorschutzschalter': ('hauptpole', true, true),
+        'motorschutzrelais': ('ausloesung', false, true),
       };
-      for (final MapEntry(key: typ, value: (folgt, schutz))
+      for (final MapEntry(key: typ, value: (folgt, schutz, ueberlast))
           in erwartet.entries) {
         final e = kern.rufe('PlanBibliothek.eintrag', [typ]) as Map;
         expect(e['hilfskontakte'], folgt, reason: typ);
         expect(e['kurzschlussschutz'], schutz, reason: typ);
+        expect(e['ueberlastschutz'], ueberlast, reason: typ);
       }
       final kontakt =
           kern.rufe('PlanBibliothek.eintrag', ['schliesser']) as Map;
       expect(kontakt['hilfskontakte'], isNull);
       expect(kontakt['kurzschlussschutz'], isFalse);
+      expect(kontakt['ueberlastschutz'], isFalse);
     });
   });
 }

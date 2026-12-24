@@ -74,6 +74,9 @@ class _OhneStatischePruefung implements StromlaufplanPruefkern {
   List<String> aufgabeFehler(Stromlaufplanaufgabe aufgabe) => const [];
 
   @override
+  List<String> offeneEntscheidungen(Stromlaufplanaufgabe aufgabe) => const [];
+
+  @override
   List<String> schaltungsfehler(
     Stromlaufplanaufgabe aufgabe,
     Stromlaufplan schaltung,
@@ -497,7 +500,7 @@ void main() {
       expect(m, hasLength(1));
       expect(
         m.single,
-        startsWith('Die unveränderte Vorgabe bekommt 24 Punkte'),
+        startsWith('Die unveränderte Vorgabe bekommt 25 Punkte'),
       );
     });
 
@@ -534,7 +537,7 @@ void main() {
       expect(m, hasLength(1));
       expect(
         m.single,
-        startsWith('Musterlösung erreicht nur 21/24 (selbsthaltung'),
+        startsWith('Musterlösung erreicht nur 22/25 (selbsthaltung'),
       );
     });
   });
@@ -547,8 +550,8 @@ void main() {
 
     test('Gegenproben mit genau den festgelegten Punkten bestehen', () {
       final m = meldungen('selbsthaltung', (j) {
-        gegenprobe(j, 'ohne Selbsthaltung')['punkte'] = 21;
-        gegenprobe(j, 'Steuerstromkreis ohne Sicherung')['punkte'] = 22;
+        gegenprobe(j, 'ohne Selbsthaltung')['punkte'] = 22;
+        gegenprobe(j, 'Steuerstromkreis ohne Sicherung')['punkte'] = 23;
       });
       expect(m, isEmpty);
     });
@@ -562,7 +565,7 @@ void main() {
       expect(
         m.single,
         startsWith(
-          'Die Gegenprobe „ohne Selbsthaltung“ bekommt 21 Punkte, die Lehrkraft hat 18 Punkte festgelegt.',
+          'Die Gegenprobe „ohne Selbsthaltung“ bekommt 22 Punkte, die Lehrkraft hat 18 Punkte festgelegt.',
         ),
       );
     });
@@ -779,14 +782,14 @@ void main() {
     // Punkte der Musterlösung ohne das Hauptsymbol des Betriebsmittels, als
     // Tatsache festgehalten; die Beispielaufgaben sind die Messlatte.
     const erwartet = {
-      'selbsthaltung': {'Q1': 0, 'P1': 23, 'M1': 0},
+      'selbsthaltung': {'Q1': 0, 'P1': 24, 'M1': 0},
       'wendeschuetz': {'Q1': 0, 'Q2': 1, 'M1': 0},
-      'stern-dreieck': {'Q1': 0, 'Q2': 5, 'Q3': 5, 'K1': 18, 'M1': 0},
+      'stern-dreieck': {'Q1': 0, 'Q2': 5, 'Q3': 5, 'K1': 19, 'M1': 0},
     };
     const hoechst = {
-      'selbsthaltung': 24,
-      'wendeschuetz': 29,
-      'stern-dreieck': 29,
+      'selbsthaltung': 25,
+      'wendeschuetz': 30,
+      'stern-dreieck': 30,
     };
 
     for (final MapEntry(key: beispiel, value: punkte) in erwartet.entries) {
@@ -865,7 +868,7 @@ globalThis.T = { rund: function (s) {
         t.angerechnet,
         containsAll(['einschalten', 'selbsthaltung', 'form_kennzeichen']),
       );
-      expect(t.punkte, 23);
+      expect(t.punkte, 24);
     });
 
     test(
@@ -903,7 +906,7 @@ globalThis.T = { rund: function (s) {
       final aufgabe = _aufgabe(_json('selbsthaltung'));
       final bericht = kern.bewerte(aufgabe, [aufgabe.musterloesung!]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('24 von 24 Punkten'));
+      expect(text, startsWith('25 von 25 Punkten'));
       expect(text, contains('✓ Mit S1 wird das Schütz Q1 eingeschaltet'));
       expect(text, isNot(contains('✗')));
     });
@@ -919,7 +922,7 @@ globalThis.T = { rund: function (s) {
         ),
       ]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('21 von 24 Punkten'));
+      expect(text, startsWith('22 von 25 Punkten'));
       expect(
         text,
         contains('✗ Q1 bleibt eingeschaltet, wenn S1 losgelassen wird. (0/3)'),
@@ -938,7 +941,7 @@ globalThis.T = { rund: function (s) {
         ),
       ]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('19 von 24 Punkten'));
+      expect(text, startsWith('20 von 25 Punkten'));
       expect(text, contains('        - '));
     });
 
@@ -950,7 +953,7 @@ globalThis.T = { rund: function (s) {
         ),
       ]).single;
       final text = berichtText(bericht);
-      expect(text, startsWith('0 von 24 Punkten'));
+      expect(text, startsWith('0 von 25 Punkten'));
       expect(
         text,
         contains('✗ Die Schaltung schwingt, es gibt 0 Punkte: Q1 schaltet'),

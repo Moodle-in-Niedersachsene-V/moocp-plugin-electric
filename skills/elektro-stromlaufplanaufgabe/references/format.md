@@ -29,7 +29,8 @@ Eine vollständige Aufgabe (die Selbsthaltung mit Meldeleuchte; Leitungen mit `v
     { "id": "kein_kurzschluss", "art": "immer", "ausdruck": "nicht kurzschluss", "punkte": 1, "kategorie": "sicherheit", "setzt_voraus": ["einschalten"], "text": "Es entsteht kein Kurzschluss." },
     { "id": "form_absicherung", "art": "form", "regel": "absicherung", "punkte": 2, "setzt_voraus": ["einschalten"], "text": "Hauptstromkreis und Steuerstromkreis sind abgesichert." },
     { "id": "form_kennzeichen", "art": "form", "regel": "kennzeichen", "punkte": 3, "setzt_voraus": ["einschalten"], "text": "Die Betriebsmittelkennzeichen entsprechen der Norm." },
-    { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["einschalten"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." }
+    { "id": "form_anschluesse", "art": "form", "regel": "anschluesse", "punkte": 3, "setzt_voraus": ["einschalten"], "text": "Die Anschlüsse sind nach der Norm bezeichnet." },
+    { "id": "form_geraete", "art": "form", "regel": "geraeteart", "punkte": 1, "setzt_voraus": ["einschalten"], "text": "Als Motorschutz ist das geforderte Gerät eingebaut." }
   ],
   "beschriftung": { "kennzeichen": "auswahlliste", "anschluesse": "freitext", "strompfade": "automatisch" },
   "vorgabe_gesperrt": false,
@@ -95,13 +96,13 @@ Eine vollständige Aufgabe (die Selbsthaltung mit Meldeleuchte; Leitungen mit `v
 ## Felder der Aufgabe
 
 - `titel`, `aufgabentext`: Der `aufgabentext` ist die Notiz, aus der der Text über dem Editor entsteht: was die Anlage tun soll. Reiner Text ohne HTML und Markdown; eine Leerzeile (`\n\n`) trennt Absätze, ein einzelner Umbruch beginnt eine neue Zeile. Lernende lesen den Text in Moodle (Fragetext bzw. Seitentext); ein Technologieschema als Bild steht nur dort (eigenes HTML über den Parameter `aufgabentext`).
-- `betriebsmittel`: jedes Betriebsmittel, das eine Anforderung nennt, mit `kennzeichen`, `art` und optional `text` (kurze Bedeutung für Lernende, etwa „Aus“, „Rechtslauf“), `zeit` (Sollzeit eines Zeitrelais in Sekunden) und `anlaufschutz` (nur `false`, siehe `anforderungen.md`). Die Liste legt fest, was die Bewertung betätigt und beobachtet; ein Plan wird nach ihr bewertet, nicht nach der Musterlösung. Jedes Kennzeichen kommt einmal vor und lässt sich in Ausdrücken schreiben (ein Buchstabe mit Ziffern, davor darf eine Anlagenziffer stehen: `Q1`, `1Q1`); `kurzschluss` ist reserviert. Der Editor legt keine Betriebsmittel an: Du trägst sie ein, die Lehrkraft ändert dort nur ihre Texte.
+- `betriebsmittel`: jedes Betriebsmittel, das eine Anforderung nennt, mit `kennzeichen`, `art` und optional `text` (kurze Bedeutung für Lernende, etwa „Aus“, „Rechtslauf“), `auch_zulaessig` (Liste weiterer Arten, die unter diesem Kennzeichen ebenso richtig sind, siehe unten), `zeit` (Sollzeit eines Zeitrelais in Sekunden) und `anlaufschutz` (nur `false`, siehe `anforderungen.md`). Die Liste legt fest, was die Bewertung betätigt und beobachtet; ein Plan wird nach ihr bewertet, nicht nach der Musterlösung. Jedes Kennzeichen kommt einmal vor und lässt sich in Ausdrücken schreiben (ein Buchstabe mit Ziffern, davor darf eine Anlagenziffer stehen: `Q1`, `1Q1`); `kurzschluss` ist reserviert. Der Editor legt keine Betriebsmittel an: Du trägst sie ein, die Lehrkraft ändert dort nur ihre Texte und kreuzt weitere zulässige Arten an.
 - `anforderungen`: siehe `anforderungen.md`. Je Zeile `id`, `art` (`immer`, `erreichbar` oder `form`), bei Verhalten `ausdruck`, bei Form `regel`, `punkte`, optional `kategorie` (`funktion` oder `sicherheit`, nur zur Gruppierung der Rückmeldung), `setzt_voraus` und `text`.
 - `beschriftung`: wie Lernende beschriften. `kennzeichen` `automatisch` (der Editor schlägt vor), `auswahlliste` (Buchstabe und Zahl zur Wahl, auch falsche Buchstaben) oder `freitext`; `anschluesse` `automatisch` oder `freitext`; `strompfade` `automatisch` (der Editor nummeriert, nichts wird gespeichert) oder `von_hand`. Ohne Angabe gilt `freitext`, `freitext`, `automatisch`; unbekannte Werte zählen wie die fehlende Angabe.
 - `vorgabe_gesperrt` (`true` oder `false`, ohne Angabe `false`): Lernende können Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften, aber neue Leitungen daran anschließen. Im Editor heißt das Häkchen „Vorgabe sperren“. Die Bewertung liest es nie.
 - `anzeige`: `feedback` („Lösung prüfen“), `musterloesung`, `export` (Speichern und Öffnen als Datei), `zwischenablage`, jeder `true` oder `false`. Fehlt einer der ersten drei, meldet `elektro_stromlaufplan_pruefen` ihn; trag alle vier ein. Dazu der freiwillige Schalter `vollbild` (nur im Element wirksam; setz ihn nie von dir aus).
 - `ausgangsstellung`: die Vorgabe, mit der Lernende beginnen, meist nur die Schienen, auch leer (`{ "bauteile": [], "leitungen": [] }`) oder mit einem vorbereiteten Hauptstromkreis. Sie darf keine Punkte bringen.
-- `musterloesung`: ein richtiger Plan; er muss die volle Punktzahl erreichen und darf gegen keine der fünf Formregeln verstoßen, auch gegen keine, die die Aufgabe nicht bewertet.
+- `musterloesung`: ein richtiger Plan; er muss die volle Punktzahl erreichen und darf gegen keine Formregel verstoßen, auch gegen keine, die die Aufgabe nicht bewertet (`motorschutz` und `geraeteart` nur, wenn die Aufgabe sie bewertet). Bei mehreren zulässigen Arten zeigt sie die, die die Lehrkraft gewählt hat.
 - `gegenproben`: je `name`, `schaltung` (ein Plan) und optional `punkte` (die Soll-Punkte der Lehrkraft); siehe `anforderungen.md`. Der Editor bearbeitet sie nicht.
 
 ### Arten der Betriebsmittel
@@ -124,7 +125,9 @@ Eine vollständige Aufgabe (die Selbsthaltung mit Meldeleuchte; Leitungen mit `v
 | `motor3` | `motor3` | M | läuft |
 | `motor6` | `motor6` | M | läuft |
 
-Ein Betriebsmittel der Aufgabe zählt im Plan nur, wenn dort ein Hauptsymbol mit seinem Kennzeichen steht, dessen Art passt; sonst fehlt es (es wirkt nie, und jede Anforderung, die es nennt, ist verletzt), und der Bericht sagt es („S1 ist in der Aufgabe ein Taster, im Plan ein Schalter“).
+Ein Betriebsmittel der Aufgabe zählt im Plan nur, wenn dort ein Hauptsymbol mit seinem Kennzeichen steht, dessen Art `art` ist, in `auch_zulaessig` steht oder, bei Schutzorganen, eine Schutzfunktion mit `art` teilt; sonst fehlt es (es wirkt nie, und jede Anforderung, die es nennt, ist verletzt), und der Bericht sagt es („S1 ist in der Aufgabe ein Taster, im Plan ein Schalter“). Nennt eine Anforderung ein Schutzorgan, muss die Aufgabe sagen, was ein solches anderes Gerät wert ist: mit `auch_zulaessig` oder mit der Formregel `geraeteart` (`anforderungen.md`, „Schutzorgane in der Aufgabe“).
+
+`auch_zulaessig` verbindet nur Arten, die die Bewertung gleich betätigt und beobachtet: die vier Schutzorgane untereinander (`sicherung`, `leitungsschutzschalter`, `motorschutzschalter`, `motorschutzrelais`) sowie `grenztaster` und `naeherungsschalter`. Jede andere Verbindung, etwa Taster und Schalter, weist `elektro_stromlaufplan_pruefen` mit dem Grund ab. Beispiel: `{ "kennzeichen": "F2", "art": "motorschutzrelais", "auch_zulaessig": ["motorschutzschalter"] }`.
 
 ## Plan
 
@@ -177,7 +180,7 @@ Du schreibst eine Leitung mit ihren Enden: `{ "id": "W14", "von": "B9.u1", "nach
 
 ## Entwurf für den Editor
 
-Der `entwurf` von `elektro_stromlaufplan_editor` und `elektro_stromlaufplan_editor_aendern` hat den Aufbau der Aufgabe: `titel`, `aufgabentext`, `betriebsmittel` (immer, der Editor legt keine an), `anzeige`, `beschriftung` und, wenn du sie schon kennst, `ausgangsstellung` und `musterloesung` mit Positionen; `vorgabe_gesperrt` nur, wenn die Lehrkraft es will. Fehlende Schalter in `anzeige` zeigt der Editor als nicht gesetzte Häkchen. Die Lehrkraft ändert im Kopf des Editors Titel, Aufgabentext, die Texte der Betriebsmittel, die Häkchen unter „Für Lernende freigeben“, die Stufen der Beschriftung und „Vorgabe sperren“; im fertigen Stand gelten ihre Werte, du übernimmst sie. Anforderungen und Gegenproben gehen durch den Editor unverändert hindurch. Der fertige Stand trägt das Merkmal `entwurf` nicht mehr.
+Der `entwurf` von `elektro_stromlaufplan_editor` und `elektro_stromlaufplan_editor_aendern` hat den Aufbau der Aufgabe: `titel`, `aufgabentext`, `betriebsmittel` (immer, der Editor legt keine an), `anzeige`, `beschriftung` und, wenn du sie schon kennst, `ausgangsstellung` und `musterloesung` mit Positionen; `vorgabe_gesperrt` nur, wenn die Lehrkraft es will. Fehlende Schalter in `anzeige` zeigt der Editor als nicht gesetzte Häkchen. Die Lehrkraft ändert im Kopf des Editors Titel, Aufgabentext, die Texte und weiteren zulässigen Arten der Betriebsmittel, die Häkchen unter „Für Lernende freigeben“, die Stufen der Beschriftung und „Vorgabe sperren“; im fertigen Stand gelten ihre Werte, du übernimmst sie. Anforderungen und Gegenproben gehen durch den Editor unverändert hindurch. Der fertige Stand trägt das Merkmal `entwurf` nicht mehr.
 
 ## Simulationsmodell
 

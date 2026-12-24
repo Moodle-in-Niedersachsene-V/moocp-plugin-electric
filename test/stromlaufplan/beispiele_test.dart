@@ -59,6 +59,8 @@ const _beispiele = {
 
 const _formregeln = {
   'absicherung',
+  'motorschutz',
+  'geraeteart',
   'kennzeichen',
   'anschluesse',
   'strompfade',

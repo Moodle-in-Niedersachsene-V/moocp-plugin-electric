@@ -8,7 +8,7 @@
  *   anzeige(bericht, plan)  Ansicht eines Berichts (siehe unten). `plan` (die geprüfte Schaltung) ist freiwillig und lässt
  *                          Kontakte weg, deren Spule oder Schaltgerät im Plan noch fehlt (sie stehen bei „fehlt“, kein
  *                          Beschriftungsfehler).
- *   formAnzeige(regeln)    Ansicht der Formregeln allein (Ergebnis von PlanPruef.formregeln), für die Musterlösung der Lehrkraft;
+ *   formAnzeige(regeln, namen)  Ansicht der Formregeln `namen` allein (Ergebnis von PlanPruef.formregeln), für die Musterlösung der Lehrkraft;
  *                          dieselbe Gestalt wie anzeige, ohne Punkte
  *   ungueltigText          der Anfang des Satzes, wenn sich die Lösung nicht prüfen lässt
  *   KATEGORIEN             Kennung → Titel der Gruppen in ihrer Reihenfolge
@@ -50,6 +50,8 @@
     funktion: 'Funktion',
     sicherheit: 'Sicherheit',
     absicherung: 'Absicherung',
+    motorschutz: 'Motorschutz',
+    geraeteart: 'Geforderte Geräte',
     kennzeichen: 'Kennzeichen',
     anschluesse: 'Anschlüsse',
     strompfade: 'Strompfade',
@@ -62,6 +64,8 @@
   /** Wie die Regeln in der Anzeige der Lehrkraft heißen; die Reihenfolge ist die der Anzeige. */
   const REGELTEXT = {
     absicherung: 'Absicherung der Stromkreise',
+    motorschutz: 'Motorschutz jedes Motors',
+    geraeteart: 'Geforderte Geräte',
     kennzeichen: 'Betriebsmittelkennzeichen',
     anschluesse: 'Anschlussbezeichnungen',
     strompfade: 'Strompfadnummern',
@@ -197,8 +201,8 @@
     };
   }
 
-  /** Die Ansicht der Formregeln allein: eine Gruppe mit einer Zeile je Regel. */
-  function formAnzeige(ergebnis) {
+  /** Die Ansicht der Formregeln allein: eine Gruppe mit einer Zeile je Regel aus `namen`. */
+  function formAnzeige(ergebnis, namen) {
     const a = leere();
     if (!ergebnis.gueltig) {
       a.gueltig = false;
@@ -206,7 +210,7 @@
       a.fehler = ergebnis.fehler.slice();
       return a;
     }
-    const zeilen = Object.keys(REGELTEXT).filter((name) => ergebnis.regeln[name]).map((name, k) => formZeile(name, ergebnis, k));
+    const zeilen = Object.keys(REGELTEXT).filter((name) => namen.indexOf(name) >= 0 && ergebnis.regeln[name]).map((name, k) => formZeile(name, ergebnis, k));
     const anzahl = zeilen.reduce((n, z) => n + z.verstoesse.length, 0);
     a.summe = anzahl === 0 ? 'Keine Formverstöße' : anzahl === 1 ? 'Ein Formverstoß' : anzahl + ' Formverstöße';
     a.gruppen = [{ kategorie: 'form', titel: 'Form der Musterlösung', zeilen: zeilen }];

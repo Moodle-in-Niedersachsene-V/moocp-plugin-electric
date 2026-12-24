@@ -1,6 +1,6 @@
 {
  "beschriftung-falsch": {
-  "punkte": "7 von 29",
+  "punkte": "7 von 30",
   "zustaende": 22,
   "zeilen": {
    "stabil": 0,
@@ -179,6 +179,18 @@
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -194,7 +206,7 @@
   }
  },
  "flattert": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 2,
   "zeilen": {
    "stabil": {
@@ -332,6 +344,17 @@
     "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -346,7 +369,7 @@
   }
  },
  "kurzschluss-taster": {
-  "punkte": "7 von 29",
+  "punkte": "7 von 30",
   "zustaende": 19,
   "zeilen": {
    "stabil": 0,
@@ -479,6 +502,18 @@
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -494,7 +529,7 @@
   }
  },
  "leer": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 1,
   "zeilen": {
    "stabil": 0,
@@ -680,6 +715,15 @@
     "erreicht": 0,
     "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -692,7 +736,7 @@
   }
  },
  "muster": {
-  "punkte": "29 von 29",
+  "punkte": "30 von 30",
   "zustaende": 11,
   "zeilen": {
    "stabil": 0,
@@ -709,11 +753,12 @@
    "form_absicherung": 2,
    "form_kennzeichen": 3,
    "form_anschluesse": 3,
+   "form_geraete": 1,
    "form_zeitrelais": 1
   }
  },
  "ohne-selbsthaltung": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -751,11 +796,12 @@
    "form_absicherung": 2,
    "form_kennzeichen": 3,
    "form_anschluesse": 3,
+   "form_geraete": 1,
    "form_zeitrelais": 1
   }
  },
  "ohne-sicherung": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 11,
   "zeilen": {
    "stabil": 0,
@@ -804,11 +850,12 @@
    },
    "form_kennzeichen": 3,
    "form_anschluesse": 3,
+   "form_geraete": 1,
    "form_zeitrelais": 1
   }
  },
  "ohne-verriegelung": {
-  "punkte": "7 von 29",
+  "punkte": "7 von 30",
   "zustaende": 22,
   "zeilen": {
    "stabil": 0,
@@ -961,6 +1008,18 @@
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -976,7 +1035,7 @@
   }
  },
  "pol-ueberbrueckt": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 11,
   "zeilen": {
    "stabil": 0,
@@ -1003,11 +1062,12 @@
    "form_absicherung": 2,
    "form_kennzeichen": 3,
    "form_anschluesse": 3,
+   "form_geraete": 1,
    "form_zeitrelais": 1
   }
  },
  "schuetz-q1-dauernd-erregt": {
-  "punkte": "3 von 29",
+  "punkte": "3 von 30",
   "zustaende": 16,
   "zeilen": {
    "stabil": 0,
@@ -1149,6 +1209,18 @@
     "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
     "grund_id": "anlauf"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn die Situation eintritt, die „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ prüft; sie kommt in dieser Schaltung nie vor.",
+    "grund_id": "anlauf"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -1164,7 +1236,7 @@
   }
  },
  "Gegenprobe ohne Selbsthaltung": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -1202,11 +1274,12 @@
    "form_absicherung": 2,
    "form_kennzeichen": 3,
    "form_anschluesse": 3,
+   "form_geraete": 1,
    "form_zeitrelais": 1
   }
  },
  "Gegenprobe ohne Schützverriegelung": {
-  "punkte": "7 von 29",
+  "punkte": "7 von 30",
   "zustaende": 22,
   "zeilen": {
    "stabil": 0,
@@ -1359,6 +1432,18 @@
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -1374,7 +1459,7 @@
   }
  },
  "Gegenprobe Q2 über eigenen Öffner": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 2,
   "zeilen": {
    "stabil": {
@@ -1512,6 +1597,17 @@
     "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -1526,7 +1622,7 @@
   }
  },
  "Gegenprobe Steuerstromkreis ohne Sicherung": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 11,
   "zeilen": {
    "stabil": 0,
@@ -1575,11 +1671,12 @@
    },
    "form_kennzeichen": 3,
    "form_anschluesse": 3,
+   "form_geraete": 1,
    "form_zeitrelais": 1
   }
  },
  "Gegenprobe falsche Beschriftung": {
-  "punkte": "7 von 29",
+  "punkte": "7 von 30",
   "zustaende": 22,
   "zeilen": {
    "stabil": 0,
@@ -1758,6 +1855,18 @@
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -1773,7 +1882,7 @@
   }
  },
  "ohne Q1": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -1955,6 +2064,18 @@
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -1970,7 +2091,7 @@
   }
  },
  "ohne Q2": {
-  "punkte": "5 von 29",
+  "punkte": "5 von 30",
   "zustaende": 11,
   "zeilen": {
    "stabil": 0,
@@ -2106,6 +2227,18 @@
     "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
     "grund_id": "anlauf"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 läuft der Motor in Stern an: Q1 und Q2 ziehen an“ erfüllt ist.",
+    "grund_id": "anlauf"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -2121,7 +2254,7 @@
   }
  },
  "ohne Q3": {
-  "punkte": "5 von 29",
+  "punkte": "5 von 30",
   "zustaende": 11,
   "zeilen": {
    "stabil": 0,
@@ -2260,6 +2393,18 @@
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
    },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen alle Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
+   },
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -2275,7 +2420,7 @@
   }
  },
  "ohne K1": {
-  "punkte": "18 von 29",
+  "punkte": "19 von 30",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -2341,6 +2486,7 @@
     "erreicht": 1
    },
    "form_anschluesse": 3,
+   "form_geraete": 1,
    "form_zeitrelais": {
     "text": "Zeitrelais, Spule und verzögerte Kontakte passen zusammen und haben die geforderte Zeit.",
     "punkte": 1,
@@ -2365,7 +2511,7 @@
   }
  },
  "ohne M1": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 11,
   "zeilen": {
    "stabil": 0,
@@ -2537,6 +2683,18 @@
     "erreicht": 0,
     "nicht_angerechnet": true,
     "erreicht_ohne_voraussetzung": 3,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Der Motor M1 kann laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    },

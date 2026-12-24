@@ -18,20 +18,20 @@ _Fall _f(Set<String>? verletzt, int punkte) =>
 
 final _faelle = <String, Map<String, _Fall>>{
   'selbsthaltung': {
-    'muster': _f({}, 24),
+    'muster': _f({}, 25),
     // Ohne F1 sind Q1 und P1 nicht abgesichert: zwei Verstöße, die 2 Punkte
     // der Absicherung kosten.
-    'ohne-sicherung': _f({}, 22),
+    'ohne-sicherung': _f({}, 23),
     // Ein Fehler in der Leuchte kostet nur ihre Anforderung (P1 fehlt) und je
     // zwei Verstöße gegen Kennzeichen und Anschlüsse.
-    'beschriftung-falsch': _f({'meldung'}, 19),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 21),
+    'beschriftung-falsch': _f({'meldung'}, 20),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 22),
     // Der Motor am Netz erfüllt „Q1 -> M1“ trivial, nicht aber „M1 -> Q1“; dazu
     // fehlt ihm die Absicherung (ein Verstoß).
-    'motor-am-netz': _f({'motor_nur_mit_schuetz'}, 21),
+    'motor-am-netz': _f({'motor_nur_mit_schuetz'}, 22),
     // Ein Pol der Hauptkontakte von Q1 ist überbrückt: Der Motor ist bei
     // abgefallenem Q1 nicht spannungsfrei, läuft aber nicht.
-    'pol-ueberbrueckt': _f({'motor_nur_mit_schuetz'}, 22),
+    'pol-ueberbrueckt': _f({'motor_nur_mit_schuetz'}, 23),
     // Ein Zusatztaster legt L1 an L2: Ein Kurzschluss, der mit S9 allein
     // entsteht und die Funktion stört.
     'kurzschluss-taster': _f({
@@ -53,9 +53,9 @@ final _faelle = <String, Map<String, _Fall>>{
     'flattert': _f(null, 0),
   },
   'wendeschuetz': {
-    'muster': _f({}, 29),
-    'ohne-sicherung': _f({}, 27),
-    'pol-ueberbrueckt': _f({'motor_nur_mit_schuetz'}, 27),
+    'muster': _f({}, 30),
+    'ohne-sicherung': _f({}, 28),
+    'pol-ueberbrueckt': _f({'motor_nur_mit_schuetz'}, 28),
     'kurzschluss-taster': _f({
       'einschalten',
       'einschalten_links',
@@ -63,34 +63,34 @@ final _faelle = <String, Map<String, _Fall>>{
       'verriegelt',
       'kein_kurzschluss',
     }, 8),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 27),
-    'ohne-verriegelung': _f({'richtung', 'verriegelt', 'kein_kurzschluss'}, 22),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 28),
+    'ohne-verriegelung': _f({'richtung', 'verriegelt', 'kein_kurzschluss'}, 23),
     'beschriftung-falsch': _f({
       'richtung',
       'verriegelt',
       'kein_kurzschluss',
-    }, 18),
+    }, 19),
     'motor-am-netz': _f({
       'richtung',
       'verriegelt',
       'kein_kurzschluss',
       'motor_nur_mit_schuetz',
-    }, 19),
+    }, 20),
     'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 3),
     // „laeuft“ (Rechtslauf erreichbar) ist verletzt, also zählt nichts.
     'schuetz-q2-dauernd-erregt': _f(null, 0),
     // Ohne den Linkslauf sind Richtung, Verriegelung und Kurzschlussfreiheit
     // nur leer erfüllt; sie setzen „einschalten_links“ voraus.
-    'ohne-linkslauf': _f({'einschalten_links'}, 20),
+    'ohne-linkslauf': _f({'einschalten_links'}, 21),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
   'stern-dreieck': {
-    'muster': _f({}, 29),
+    'muster': _f({}, 30),
     // Ohne F1 sind drei Spulen und K1 nicht abgesichert: vier Verstöße, die die
     // 2 Punkte der Absicherung kosten.
-    'ohne-sicherung': _f({}, 27),
-    'pol-ueberbrueckt': _f({'motor_nur_mit_netzschuetz'}, 27),
+    'ohne-sicherung': _f({}, 28),
+    'pol-ueberbrueckt': _f({'motor_nur_mit_netzschuetz'}, 28),
     // Der Zusatztaster stört schon den Anlauf; was danach kommt, zählt nicht.
     'kurzschluss-taster': _f({
       'anlauf',
@@ -98,7 +98,7 @@ final _faelle = <String, Map<String, _Fall>>{
       'verriegelt',
       'kein_kurzschluss',
     }, 7),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 27),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 28),
     'schuetz-q1-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 3),
     // selbsthaltung und umschalten setzen anlauf voraus: erfüllt, aber ohne
     // Punkte.
@@ -290,7 +290,7 @@ void main() {
       expect(verletzt(bericht), {'meldung'});
       // meldung (1 Punkt) und die Absicherung: Q1 und P1 hängen jetzt ohne
       // Schutzorgan an L1, zwei Verstöße bei 2 Punkten.
-      expect(bericht['punkte'], 24 - 1 - 2);
+      expect(bericht['punkte'], 25 - 1 - 2);
     });
 
     test('ein dauernd erregtes Schütz bekommt höchstens die Hälfte', () {

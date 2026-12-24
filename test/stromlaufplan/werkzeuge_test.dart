@@ -672,7 +672,7 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('fragen_importieren'));
       expect(a.text, isNot(contains('fragen_version_importieren')));
-      expect(a.text, contains('24 Punkte'));
+      expect(a.text, contains('25 Punkte'));
       final datei = a.text.split('\n')[1];
       expect(datei, endsWith('.xml'));
       // Relativ zum Arbeitsordner: ein absoluter Pfad trüge den Benutzernamen.

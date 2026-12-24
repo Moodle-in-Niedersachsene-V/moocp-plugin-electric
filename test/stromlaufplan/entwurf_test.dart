@@ -83,6 +83,21 @@ void main() {
       );
     });
 
+    test('die weiteren zulässigen Arten stehen am Betriebsmittel, ohne eine entfällt das Feld', () {
+      expect(
+        js.wert(
+          '(function () { '
+          'const e = new PlanEntwurf.Entwurf({betriebsmittel: [{kennzeichen: "F2", art: "motorschutzrelais"}]});'
+          'e.setzeAuchZulaessig(0, ["motorschutzschalter"]);'
+          'const mit = e.exportiere().betriebsmittel[0].auch_zulaessig;'
+          'e.setzeAuchZulaessig(0, []);'
+          'return [mit, "auch_zulaessig" in e.betriebsmittel[0]].join()'
+          ' })()',
+        ),
+        'motorschutzschalter,false',
+      );
+    });
+
     test('eine Quelle mit unlesbarer Seite ist ein EntwurfFehler', () {
       expect(
         js.wert(

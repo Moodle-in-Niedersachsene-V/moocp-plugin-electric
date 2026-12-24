@@ -1,6 +1,6 @@
 {
  "beschriftung-falsch": {
-  "punkte": "18 von 29",
+  "punkte": "19 von 30",
   "zustaende": 37,
   "zeilen": {
    "stabil": 0,
@@ -135,11 +135,12 @@
     ],
     "erfuellt": false,
     "erreicht": 1
-   }
+   },
+   "form_geraete": 1
   }
  },
  "flattert": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 2,
   "zeilen": {
    "stabil": {
@@ -285,11 +286,22 @@
     "nicht_angerechnet": true,
     "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    }
   }
  },
  "kurzschluss-taster": {
-  "punkte": "8 von 29",
+  "punkte": "8 von 30",
   "zustaende": 34,
   "zeilen": {
    "stabil": 0,
@@ -443,11 +455,23 @@
     "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
     "grund_id": "einschalten"
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
    }
   }
  },
  "leer": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 1,
   "zeilen": {
    "stabil": 0,
@@ -658,11 +682,20 @@
     "erfuellt": false,
     "erreicht": 0,
     "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": false,
+    "erreicht": 0,
+    "grund": "Im Plan gibt es nichts, was diese Regel beurteilen könnte."
    }
   }
  },
  "motor-am-netz": {
-  "punkte": "19 von 29",
+  "punkte": "20 von 30",
   "zustaende": 35,
   "zeilen": {
    "stabil": 0,
@@ -751,11 +784,12 @@
     "erreicht": 1
    },
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "muster": {
-  "punkte": "29 von 29",
+  "punkte": "30 von 30",
   "zustaende": 18,
   "zeilen": {
    "stabil": 0,
@@ -772,11 +806,12 @@
    "motor_nur_mit_schuetz": 2,
    "form_absicherung": 2,
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "ohne-linkslauf": {
-  "punkte": "20 von 29",
+  "punkte": "21 von 30",
   "zustaende": 17,
   "zeilen": {
    "stabil": 0,
@@ -836,11 +871,12 @@
    "motor_nur_mit_schuetz": 2,
    "form_absicherung": 2,
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "ohne-selbsthaltung": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 17,
   "zeilen": {
    "stabil": 0,
@@ -878,11 +914,12 @@
    "motor_nur_mit_schuetz": 2,
    "form_absicherung": 2,
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "ohne-sicherung": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 18,
   "zeilen": {
    "stabil": 0,
@@ -919,11 +956,12 @@
     "erreicht": 0
    },
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "ohne-verriegelung": {
-  "punkte": "22 von 29",
+  "punkte": "23 von 30",
   "zustaende": 38,
   "zeilen": {
    "stabil": 0,
@@ -1018,11 +1056,12 @@
    "motor_nur_mit_schuetz": 2,
    "form_absicherung": 2,
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "pol-ueberbrueckt": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 18,
   "zeilen": {
    "stabil": 0,
@@ -1049,11 +1088,12 @@
    },
    "form_absicherung": 2,
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "schuetz-q1-dauernd-erregt": {
-  "punkte": "3 von 29",
+  "punkte": "3 von 30",
   "zustaende": 16,
   "zeilen": {
    "stabil": 0,
@@ -1192,11 +1232,23 @@
     "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen beide Schütze ab“ erfüllt ist.",
     "grund_id": "ausschalten"
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S0 und beim Auslösen von F2 fallen beide Schütze ab“ erfüllt ist.",
+    "grund_id": "ausschalten"
    }
   }
  },
  "schuetz-q2-dauernd-erregt": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 16,
   "zeilen": {
    "stabil": 0,
@@ -1358,11 +1410,23 @@
     "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
     "grund_id": "laeuft"
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
    }
   }
  },
  "Gegenprobe ohne Selbsthaltung von Q1": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 17,
   "zeilen": {
    "stabil": 0,
@@ -1400,11 +1464,12 @@
    "motor_nur_mit_schuetz": 2,
    "form_absicherung": 2,
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "Gegenprobe ohne Schützverriegelung": {
-  "punkte": "22 von 29",
+  "punkte": "23 von 30",
   "zustaende": 38,
   "zeilen": {
    "stabil": 0,
@@ -1499,11 +1564,12 @@
    "motor_nur_mit_schuetz": 2,
    "form_absicherung": 2,
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "Gegenprobe Q1 über eigenen Öffner": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 2,
   "zeilen": {
    "stabil": {
@@ -1649,11 +1715,22 @@
     "nicht_angerechnet": true,
     "erreicht_ohne_voraussetzung": 0,
     "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 0,
+    "grund": "Die Schaltung schwingt, deshalb ist nichts sicher prüfbar."
    }
   }
  },
  "Gegenprobe Steuerstromkreis ohne Sicherung": {
-  "punkte": "27 von 29",
+  "punkte": "28 von 30",
   "zustaende": 18,
   "zeilen": {
    "stabil": 0,
@@ -1690,11 +1767,12 @@
     "erreicht": 0
    },
    "form_kennzeichen": 3,
-   "form_anschluesse": 3
+   "form_anschluesse": 3,
+   "form_geraete": 1
   }
  },
  "Gegenprobe falsche Beschriftung": {
-  "punkte": "18 von 29",
+  "punkte": "19 von 30",
   "zustaende": 37,
   "zeilen": {
    "stabil": 0,
@@ -1829,11 +1907,12 @@
     ],
     "erfuellt": false,
     "erreicht": 1
-   }
+   },
+   "form_geraete": 1
   }
  },
  "ohne Q1": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 17,
   "zeilen": {
    "stabil": 0,
@@ -2020,11 +2099,23 @@
     "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
     "grund_id": "laeuft"
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
    }
   }
  },
  "ohne Q2": {
-  "punkte": "1 von 29",
+  "punkte": "1 von 30",
   "zustaende": 17,
   "zeilen": {
    "stabil": 0,
@@ -2195,11 +2286,23 @@
     "erreicht_ohne_voraussetzung": 3,
     "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
     "grund_id": "einschalten"
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
+    "grund": "Zählt erst, wenn „Mit S1 wird Q1 eingeschaltet, wenn nichts anderes dagegen steht“ erfüllt ist.",
+    "grund_id": "einschalten"
    }
   }
  },
  "ohne M1": {
-  "punkte": "0 von 29",
+  "punkte": "0 von 30",
   "zustaende": 18,
   "zeilen": {
    "stabil": 0,
@@ -2363,6 +2466,18 @@
     "erreicht": 0,
     "nicht_angerechnet": true,
     "erreicht_ohne_voraussetzung": 3,
+    "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
+    "grund_id": "laeuft"
+   },
+   "form_geraete": {
+    "text": "Als Motorschutz ist das geforderte Gerät eingebaut.",
+    "punkte": 1,
+    "regel": "geraeteart",
+    "verstoesse": [],
+    "erfuellt": true,
+    "erreicht": 0,
+    "nicht_angerechnet": true,
+    "erreicht_ohne_voraussetzung": 1,
     "grund": "Zählt erst, wenn „Der Motor M1 kann im Rechtslauf laufen“ erfüllt ist.",
     "grund_id": "laeuft"
    }

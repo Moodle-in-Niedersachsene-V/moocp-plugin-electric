@@ -50,6 +50,9 @@ var ElektroPlanKern = (function () {
   function aufgabeFehler(aufgabe) {
     return PlanPruef.pruefeAufgabe(aufgabe);
   }
+  function offeneEntscheidungen(aufgabe) {
+    return PlanPruef.offeneEntscheidungen(aufgabe);
+  }
   // Die Rechnung der Sperre im Editor (PlanModell), nicht eine zweite: null, wenn die Vorgabe nicht gesperrt ist oder
   // in der Schaltung steckt.
   function vorgabeUnterschiede(aufgabe, schaltung) {
@@ -92,7 +95,7 @@ var ElektroPlanKern = (function () {
     return PlanPruef.vergleiche(aufgabe, alt, neu);
   }
   return {
-    bewerte, bewerteBegrenzt, teilloesungen, editorLadefehler, schaltungsfehler, aufgabeFehler, vorgabeUnterschiede, quellenZahl, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
+    bewerte, bewerteBegrenzt, teilloesungen, editorLadefehler, schaltungsfehler, aufgabeFehler, offeneEntscheidungen, vorgabeUnterschiede, quellenZahl, steigende, formverstoesse, fingerabdruck, auswertung, kuerzeAuswertung,
     kennzeichen, netzliste, vergleiche,
   };
 })();

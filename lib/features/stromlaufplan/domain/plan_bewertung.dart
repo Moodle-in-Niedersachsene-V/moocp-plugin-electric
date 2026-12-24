@@ -64,7 +64,9 @@ class PlanBewertung {
     List<Stromlaufplan> plaene,
   ) => _kern.bewerte(aufgabe, plaene);
 
-  /// Statische Prüfung der Aufgabe, dann leerer Plan (muss 0 Punkte bekommen),
+  /// Statische Prüfung der Aufgabe samt den Entscheidungen, die beim Erstellen
+  /// noch fehlen ([StromlaufplanPruefkern.offeneEntscheidungen]; bewerten lässt
+  /// sie sich auch ohne sie), dann leerer Plan (muss 0 Punkte bekommen),
   /// unveränderte Vorgabe (0 Punkte), Musterlösung ohne Leitungen (0 Punkte),
   /// Musterlösung (volle Punkte) und
   /// Gegenproben mit festgelegten Punkten. Leer = Aufgabe in Ordnung. Die
@@ -107,6 +109,7 @@ class PlanBewertung {
     // kein Plan bewerten.
     final fehlerDerAufgabe = _kern.aufgabeFehler(aufgabe);
     meldungen.addAll(fehlerDerAufgabe);
+    meldungen.addAll(_kern.offeneEntscheidungen(aufgabe));
     if (fehlerDerAufgabe.isEmpty) {
       final gueltig = <String, Stromlaufplan>{};
       for (final (name, plan) in [

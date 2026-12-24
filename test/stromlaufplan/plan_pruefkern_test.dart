@@ -40,12 +40,12 @@ Stromlaufplanaufgabe _geaendert(
 /// sie festhalten (Verhalten und Form zusammen).
 const _punkte = {
   'selbsthaltung': {
-    'muster': 24,
-    'ohne-sicherung': 22,
-    'beschriftung-falsch': 19,
-    'ohne-selbsthaltung': 21,
-    'motor-am-netz': 21,
-    'pol-ueberbrueckt': 22,
+    'muster': 25,
+    'ohne-sicherung': 23,
+    'beschriftung-falsch': 20,
+    'ohne-selbsthaltung': 22,
+    'motor-am-netz': 22,
+    'pol-ueberbrueckt': 23,
     'kurzschluss-taster': 10,
     'schuetz-dauernd-erregt': 5,
     'aus-als-schliesser': 6,
@@ -53,21 +53,21 @@ const _punkte = {
     'flattert': 0,
   },
   'wendeschuetz': {
-    'muster': 29,
-    'ohne-sicherung': 27,
-    'ohne-selbsthaltung': 27,
-    'ohne-verriegelung': 22,
-    'pol-ueberbrueckt': 27,
+    'muster': 30,
+    'ohne-sicherung': 28,
+    'ohne-selbsthaltung': 28,
+    'ohne-verriegelung': 23,
+    'pol-ueberbrueckt': 28,
     'kurzschluss-taster': 8,
     'leer': 0,
     'flattert': 0,
   },
   'stern-dreieck': {
-    'muster': 29,
-    'ohne-sicherung': 27,
-    'ohne-selbsthaltung': 27,
+    'muster': 30,
+    'ohne-sicherung': 28,
+    'ohne-selbsthaltung': 28,
     'ohne-verriegelung': 7,
-    'pol-ueberbrueckt': 27,
+    'pol-ueberbrueckt': 28,
     'kurzschluss-taster': 7,
     'leer': 0,
     'flattert': 0,
@@ -101,7 +101,7 @@ void main() {
         final b = kern.bewerte(aufgabe, [
           _loesung('selbsthaltung', 'muster'),
         ]).single;
-        expect(b.hoechstpunkte, 24);
+        expect(b.hoechstpunkte, 25);
         expect(b.punkte, b.hoechstpunkte);
         expect(b.schwingt, isFalse);
         expect([for (final q in b.quellen) q.name], ['S0', 'S1', 'F2']);
@@ -114,7 +114,7 @@ void main() {
           [for (final e in b.ergebnisse.skip(1)) e.id],
           [for (final a in aufgabe.anforderungen) a.id],
         );
-        expect(b.ergebnisse.fold(0, (s, e) => s + e.erreicht), 24);
+        expect(b.ergebnisse.fold(0, (s, e) => s + e.erreicht), 25);
         final form = b.ergebnisse.firstWhere((e) => e.art == 'form');
         expect(form.regel, isNotNull);
         expect(form.verstoesse, isEmpty);
@@ -191,7 +191,7 @@ void main() {
         _loesung('selbsthaltung', 'muster'),
         _loesung('selbsthaltung', 'ohne-sicherung'),
       ]);
-      expect([for (final b in berichte) b.punkte], [0, 24, 22]);
+      expect([for (final b in berichte) b.punkte], [0, 25, 23]);
       expect(kern.bewerte(aufgabe, const []), isEmpty);
     });
 
@@ -207,7 +207,7 @@ void main() {
       expect(b.fehler, isNotEmpty);
       expect(b.punkte, 0);
       expect(b.ergebnisse, isEmpty);
-      expect(b.hoechstpunkte, 24);
+      expect(b.hoechstpunkte, 25);
     });
 
     test('eine Aufgabe, die sich nicht bewerten lässt, wirft FormatFehler', () {
@@ -299,7 +299,9 @@ void main() {
         'anschluesse',
         'strompfade',
         'absicherung',
+        'motorschutz',
         'zeitrelais',
+        'geraeteart',
       });
       expect(f.regeln.values.expand((r) => r.verstoesse), isEmpty);
       expect(f.regeln['kennzeichen']!.beurteilt, greaterThan(0));
@@ -364,7 +366,7 @@ void main() {
       final e = kern.auswertung(aufgabe, plan, kennung: 4711, schluessel: 99);
       expect(jsonDecode(e.antwort), kern.fingerabdruck(plan));
       final teile = e.auswertung.split(';');
-      expect(teile.first, '21');
+      expect(teile.first, '22');
       expect(teile[2], contains('Nicht erfüllt'));
       expect(
         int.parse(teile[1]),
@@ -372,7 +374,7 @@ void main() {
           schluessel: 99,
           kennung: 4711,
           zahlen: kern.fingerabdruck(plan),
-          punkte: 21,
+          punkte: 22,
           text: teile.sublist(2).join(';'),
         ),
       );
@@ -382,7 +384,7 @@ void main() {
           schluessel: 100,
           kennung: 4711,
           zahlen: kern.fingerabdruck(plan),
-          punkte: 21,
+          punkte: 22,
           text: teile[2],
         ),
         isNot(int.parse(teile[1])),
@@ -399,7 +401,7 @@ void main() {
         kennung: 1,
         schluessel: 2,
       );
-      expect(e.auswertung, matches(RegExp(r'^21;\d+;$')));
+      expect(e.auswertung, matches(RegExp(r'^22;\d+;$')));
     });
 
     test(
@@ -420,7 +422,7 @@ void main() {
         final kurz = kuerze(laenge - 10);
         expect(utf8.encode(kurz).length, lessThanOrEqualTo(laenge - 10));
         final teile = kurz.split(';');
-        expect(teile.first, '21');
+        expect(teile.first, '22');
         expect(teile.sublist(2).join(';'), endsWith('…'));
         expect(
           int.parse(teile[1]),
@@ -428,7 +430,7 @@ void main() {
             schluessel: 99,
             kennung: 4711,
             zahlen: kern.fingerabdruck(plan),
-            punkte: 21,
+            punkte: 22,
             text: teile.sublist(2).join(';'),
           ),
         );

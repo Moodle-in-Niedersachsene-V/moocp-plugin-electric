@@ -15,16 +15,26 @@
  * `PlanPruef:`.
  *
  *   pruefeAufgabe(aufgabe) → [Satz]
- *       Was die Bewertung an der Aufgabe nicht lesen kann: Betriebsmittel ohne Kennzeichen oder Art, doppelte oder
+ *       Was die Bewertung an der Aufgabe nicht lesen kann: Betriebsmittel ohne Kennzeichen oder Art, weitere
+ *       zulässige Arten, die sich mit der geforderten nicht zusammen zulassen lassen (kombinierbareArten), doppelte oder
  *       unlesbare Kennzeichen, das reservierte Wort `kurzschluss` als Kennzeichen, mehr als 10 Quellen, keine
  *       Anforderungen, Anforderungen, die sich nicht lesen lassen (unbekannter Name, unbekannte Voraussetzung), eine
  *       Formzeile mit unbekannter Regel, mit Punkten für eine Regel, die der Editor selbst erfüllt (Stufe „automatisch“),
- *       oder als Voraussetzung einer anderen Zeile, und eine Musterlösung, die gegen eine der fünf Formregeln verstößt
- *       (gleich ob die Aufgabe die Regel bewertet).
+ *       oder als Voraussetzung einer anderen Zeile, und eine Musterlösung, die gegen eine Formregel verstößt
+ *       (gleich ob die Aufgabe die Regel bewertet; motorschutz und geraeteart nur, wenn sie es tut, siehe musterregeln).
+ *   offeneEntscheidungen(aufgabe) → [Satz]
+ *       Was beim Erstellen noch zu entscheiden ist, obwohl sich die Aufgabe lesen und bewerten lässt: jedes Schutzorgan,
+ *       das eine Anforderung nennt, wenn die Aufgabe nicht sagt, was ein entsprechendes an seiner Stelle wert ist
+ *       (`auch_zulaessig` oder eine Zeile mit der Regel geraeteart und Punkten).
  *   formregeln(aufgabe, schaltung) → { gueltig, fehler, regeln } oder { fehler: 'Satz' }
- *       Die fünf Formregeln (kennzeichen, anschluesse, strompfade, absicherung, zeitrelais) für einen Plan; je Regel
+ *       Die Formregeln (kennzeichen, anschluesse, strompfade, absicherung, motorschutz, zeitrelais, geraeteart) für einen
+ *       Plan; je Regel
  *       { verstoesse: [{ bauteile: [Kennungen], text }], beurteilt }. Die Aufgabe liefert nur die Stufe der
- *       Strompfadnummern und die geforderten Zeiten. Ein Plan mit Fehlern hat gueltig false und keine Regeln.
+ *       Strompfadnummern, die geforderten Zeiten und die geforderten Geräte. Ein Plan mit Fehlern hat gueltig false und keine Regeln.
+ *   musterregeln(aufgabe) → [Regel]
+ *       Die Formregeln, die die Musterlösung dieser Aufgabe einhalten muss.
+ *   kombinierbareArten(art) → [Art]
+ *       Die Arten, die neben dieser unter `auch_zulaessig` stehen dürfen: Die Bewertung betätigt und beobachtet sie gleich.
  *   quellen(aufgabe) → [{ kennzeichen, art, ort }]
  *       Die Ereignisquellen der Aufgabe in der Reihenfolge ihrer Betriebsmittel. `ort` ist 'bet' (Taster, Schalter,
  *       Not-Halt, Grenztaster, Näherungsschalter: umschalten), 'ausg' (Schutzorgan: auslösen oder zurücksetzen) oder
@@ -101,7 +111,7 @@
  * angeschlossen sind, und alle solchen Symbole sind Öffner (Schließer). spannung(X) ist 1, wenn an mindestens einer
  * Klemme des Motors ein Außenleiter liegt (L1, L2 oder L3, auch nur einer); N und PE allein zählen nicht. So fällt auf,
  * wenn ein Pol an einem abgefallenen Schütz überbrückt ist. Ein Betriebsmittel der Aufgabe, das der Plan nicht hat (oder
- * mit anderer Art hat), liefert immer 0. Eine Anforderung, die ein solches fehlendes Betriebsmittel nennt, ist nie
+ * mit einer Art, die weder zulässig ist noch der geforderten entspricht), liefert immer 0. Eine Anforderung, die ein solches fehlendes Betriebsmittel nennt, ist nie
  * erfüllt (Bericht: `fehlt`): Was es nicht gibt, hält nichts ein, auch nicht, weil es immer 0 bleibt.
  *
  * Betriebsmittel, die der Plan zusätzlich hat (fremde), sehen die Anforderungen nicht, aber ein fremder Taster,
@@ -115,10 +125,11 @@
  *
  * Bericht: { gueltig, fehler, punkte, hoechstpunkte, schwingt, zustaende, hinweise [Satz],
  *            quellen: [{ name, kennzeichen, bauteil, art, ort, fremd }],   // in der Zählung von start und ablauf
- *            fehlende: [{ kennzeichen, art,             // je Betriebsmittel der Aufgabe, das der Plan nicht (mit seiner Art) hat
+ *            fehlende: [{ kennzeichen, art,             // je Betriebsmittel der Aufgabe, das der Plan nicht (mit einer zulässigen Art) hat
+ *              auch_zulaessig,                           // die weiteren zulässigen Arten, nur wenn die Aufgabe welche nennt
  *              abweichung,                               // Satz, wenn unter dem Kennzeichen etwas anderes steht, sonst null
  *              bauteile: [Kennungen],                    // die Symbole unter dem Kennzeichen (leer ohne)
- *              kandidaten: [{ bauteil, kennzeichen }] }], // Hauptsymbole gleicher Art, die kein Betriebsmittel der Aufgabe sind
+ *              kandidaten: [{ bauteil, kennzeichen, art }] }], // Hauptsymbole zulässiger Art, die kein Betriebsmittel der Aufgabe sind
  *                                                        // ('' ohne Kennzeichen); Tatsachen, keine Zuordnung, ohne Punkte
  *            ergebnisse: [{ id, text, punkte, art, kategorie?, regel?, erfuellt, erreicht,
  *              nicht_angerechnet, grund, grund_id,        // erfüllt, aber 0 Punkte
@@ -144,7 +155,8 @@
  *   Formregeln (art 'form'): Die Zeile bringt `max(0, punkte − Anzahl der Verstöße)`, aber nur, wenn die Regel im Plan
  *   etwas beurteilt hat (ein Plan ohne Bauteile bekommt keine Formpunkte), der Plan nicht schwingt und die Hülle der
  *   Voraussetzungen erfüllt ist. erfuellt heißt: beurteilt und kein Verstoß. Schienen und freie Texte beurteilt keine
- *   Regel. Die Regeln lesen den Plan und von der Aufgabe nur die Stufe der Strompfadnummern und die Zeiten.
+ *   Regel. Die Regeln lesen den Plan und von der Aufgabe nur die Stufe der Strompfadnummern, die Zeiten und, für
+ *   geraeteart, Kennzeichen und Arten der Schutzorgane.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) {
@@ -232,15 +244,57 @@
   // ------------------------------------------------------------------
   // Aufgabe lesen
   // ------------------------------------------------------------------
+  const MOTOREN = ['motor3', 'motor6'];
   const FUNKTIONEN = {
     oeffner: PlanBibliothek.HAND_UND_SENSOR,
     schliesser: PlanBibliothek.HAND_UND_SENSOR,
-    rechts: ['motor3', 'motor6'],
-    links: ['motor3', 'motor6'],
+    rechts: MOTOREN,
+    links: MOTOREN,
     stern: ['motor6'],
     dreieck: ['motor6'],
-    spannung: ['motor3', 'motor6'],
+    spannung: MOTOREN,
   };
+
+  /**
+   * Woran die Bewertung eine Art unterscheidet: der Ort der Quelle, ob sie beim Einschalten in jeder Stellung steht, wie sie
+   * betätigt wird und welche Funktionen eine Anforderung auf sie anwenden kann. null bei einer Art, deren Zustand nicht allein
+   * das Ereignis bestimmt: Schütz, Zeitrelais, Leuchte und Motor folgen dem Plan nach Regeln ihrer Art.
+   */
+  function beobachtungVon(art) {
+    const ort = ortDerArt(art);
+    if (ort !== 'bet' && ort !== 'ausg') return null;
+    const q = { name: '', ort: ort, art: art };
+    return JSON.stringify([
+      ort, SCHALTEND.indexOf(art) >= 0, ereignisText(q, { wert: 1 }), ereignisText(q, { wert: 0 }), startZustandWort(q),
+      Object.keys(FUNKTIONEN).filter((f) => FUNKTIONEN[f].indexOf(art) >= 0),
+    ]);
+  }
+
+  function kombinierbareArten(art) {
+    const beobachtung = beobachtungVon(art);
+    if (beobachtung === null) return [];
+    return antriebe(() => true).filter((a) => a !== art && beobachtungVon(a) === beobachtung);
+  }
+
+  /** Die Fehler der weiteren zulässigen Arten des Eintrags `a`, dessen eigene Art es gibt. */
+  function pruefeAuchZulaessig(a, wer, arten, fehler) {
+    if (a.auch_zulaessig === undefined || a.auch_zulaessig === null) return;
+    if (!Array.isArray(a.auch_zulaessig)) {
+      fehler.push('Betriebsmittel ' + wer + ': auch_zulaessig muss eine Liste von Arten sein.');
+      return;
+    }
+    const erlaubt = kombinierbareArten(a.art);
+    PlanSim.zulaessigeArten(a).slice(1).forEach((art) => {
+      if (arten.indexOf(art) < 0) fehler.push('Betriebsmittel ' + wer + ': Die Art „' + art + '“ gibt es nicht.');
+      else if (erlaubt.indexOf(art) < 0) {
+        fehler.push(
+          'Betriebsmittel ' + wer + ': ' + grossAnfang(PlanSim.artName(a.art)) + ' und ' + PlanSim.artName(art) +
+            ' lassen sich nicht zusammen zulassen. Die Bewertung betätigt oder beobachtet beide verschieden; ' +
+            'eine Anforderung an ' + wer + ' hieße je nach Gerät etwas anderes.'
+        );
+      }
+    });
+  }
 
   function pruefeBetriebsmittelEintrag(a, nr, arten, fehler) {
     if (!istObjekt(a)) {
@@ -248,8 +302,9 @@
       return;
     }
     if (!istText(a.kennzeichen)) fehler.push('Betriebsmittel Nr. ' + nr + ': Es fehlt das Kennzeichen.');
-    if (arten.indexOf(a.art) < 0) {
-      const wer = istText(a.kennzeichen) ? a.kennzeichen.trim() : 'Nr. ' + nr;
+    const wer = istText(a.kennzeichen) ? a.kennzeichen.trim() : 'Nr. ' + nr;
+    if (arten.indexOf(a.art) >= 0) pruefeAuchZulaessig(a, wer, arten, fehler);
+    else {
       fehler.push('Betriebsmittel ' + wer + ': Die Art „' + a.art + '“ gibt es nicht.');
     }
   }
@@ -528,7 +583,35 @@
   }
 
   function pruefeAufgabe(aufgabe) {
-    return liesAufgabe(aufgabe).fehler.concat(musterloesungSaetze(aufgabe));
+    const g = liesAufgabe(aufgabe);
+    return g.fehler.concat(musterloesungSaetze(aufgabe));
+  }
+
+  /** Getrennt von pruefeAufgabe: Eine Frage, die es schon gibt, muss ohne diese Angaben lesbar und bewertbar bleiben. */
+  function offeneEntscheidungen(aufgabe) {
+    const g = liesAufgabe(aufgabe);
+    return g.daten === null ? [] : offeneGeraete(g.daten);
+  }
+
+  /**
+   * Je Schutzorgan, das eine Anforderung nennt, ein Satz, wenn ein entsprechendes Gerät als vorhanden gälte, ohne dass die
+   * Aufgabe sagt, was das wert ist: Die Bewertung wäre sonst großzügiger als die Aufgabe, und niemand merkte es.
+   */
+  function offeneGeraete(daten) {
+    if (daten.zeilen.some((z) => z.regel === 'geraeteart' && z.punkte > 0)) return [];
+    const saetze = [];
+    daten.umfeld.schutzorgane.forEach((arten, name) => {
+      if (!daten.zeilen.some((z) => z.genannt.indexOf(name) >= 0)) return;
+      const offen = antriebe((e) => PlanBibliothek.entspricht(e.antrieb, arten[0])).filter((art) => arten.indexOf(art) < 0);
+      if (offen.length === 0) return;
+      saetze.push(
+        name + ' ist ' + PlanSim.oderListe(arten.map(PlanSim.artName)) + '; dieselbe Schutzfunktion erfüllt auch ' +
+          PlanSim.oderListe(offen.map(PlanSim.artName)) + '. Legen Sie fest, was ein solches Gerät an dieser Stelle wert ist: ' +
+          'als weitere zulässige Art (auch_zulaessig, volle Punkte) oder mit der Formregel „' + REGELNAMEN.geraeteart +
+          '“ (geraeteart, eigene Punkte, mindestens 1).'
+      );
+    });
+    return saetze;
   }
 
   function aufgabeDaten(aufgabe) {
@@ -1186,14 +1269,21 @@
   // ------------------------------------------------------------------
   // Formregeln
   // ------------------------------------------------------------------
-  const FORMREGELN = ['kennzeichen', 'anschluesse', 'strompfade', 'absicherung', 'zeitrelais'];
+  const FORMREGELN = ['kennzeichen', 'anschluesse', 'strompfade', 'absicherung', 'motorschutz', 'zeitrelais', 'geraeteart'];
   const REGELNAMEN = {
     kennzeichen: 'Betriebsmittelkennzeichen',
     anschluesse: 'Anschlussbezeichnungen',
     strompfade: 'Strompfadnummern',
     absicherung: 'Absicherung',
+    motorschutz: 'Motorschutz',
     zeitrelais: 'Zeitrelais',
+    geraeteart: 'Geforderte Geräte',
   };
+  /**
+   * Regeln, die nur für die Musterlösung einer Aufgabe gelten, die sie bewertet: Ob ein Motor einen Überlastschutz und ob ein
+   * Betriebsmittel genau das geforderte Gerät sein muss, legt erst die Aufgabe fest. Die übrigen gelten für jeden Plan.
+   */
+  const REGELN_DER_AUFGABE = ['motorschutz', 'geraeteart'];
   /** Die Stufe der Beschriftung, auf der der Editor eine Regel selbst erfüllt: Punkte dafür wären geschenkt. */
   const STUFE_DER_REGEL = { kennzeichen: 'kennzeichen', anschluesse: 'anschluesse', strompfade: 'strompfade' };
   /** Wie weit eine Strompfadnummer seitlich vom Zweig stehen darf und noch zu ihm gehört (Pixel). */
@@ -1216,14 +1306,19 @@
     return { bauteile: bauteile, text: text };
   }
 
-  /** Die Stufen und Zeiten der Aufgabe, die die Formregeln lesen; nie die Musterlösung. */
+  /** Was die Formregeln von der Aufgabe lesen: Stufen, Zeiten und je Schutzorgan die zulässigen Arten, die geforderte zuerst; nie die Musterlösung. */
   function formUmfeld(aufgabe) {
     const zeiten = new Map();
+    const schutzorgane = new Map();
     const roh = Array.isArray(aufgabe.betriebsmittel) ? aufgabe.betriebsmittel : [];
-    roh.forEach((b) => {
-      if (istObjekt(b) && typeof b.zeit === 'number') zeiten.set(PlanBibliothek.kennzeichenSchluessel(b.kennzeichen), b.zeit);
+    roh.filter(istObjekt).forEach((b) => {
+      const name = PlanBibliothek.kennzeichenSchluessel(b.kennzeichen);
+      if (typeof b.zeit === 'number') zeiten.set(name, b.zeit);
+      if (name !== '' && !schutzorgane.has(name) && PlanBibliothek.schutzfunktionen(b.art).length > 0) {
+        schutzorgane.set(name, PlanSim.zulaessigeArten(b));
+      }
     });
-    return { stufen: PlanBibliothek.beschriftungsstufen(aufgabe.beschriftung), zeiten: zeiten };
+    return { stufen: PlanBibliothek.beschriftungsstufen(aufgabe.beschriftung), zeiten: zeiten, schutzorgane: schutzorgane };
   }
 
   function wirdBeurteilt(b) {
@@ -1520,8 +1615,8 @@
   }
 
   // --- absicherung ---
-  /** Wurzeln der Netze, die ein Schaltstück (alle Kontakte geschlossen, Schutzorgane ohne Kurzschlussschutz leitend) verbindet. */
-  function verbundeneNetze(anlage) {
+  /** Wurzeln der Netze, die verbunden sind, wenn alle Kontakte geschlossen sind und nur die Schutzorgane trennen, die `schuetzt` nennt. */
+  function verbundeneNetze(anlage, schuetzt) {
     const eltern = [];
     for (let n = 0; n < anlage.netze.anzahl; n++) eltern.push(n);
     const finde = (x) => {
@@ -1534,7 +1629,7 @@
     };
     anlage.bauteile.forEach((b) => {
       const e = PlanBibliothek.eintrag(b.typ);
-      const leitet = e.rolle === 'kontakt' || (e.rolle === 'schutz' && !e.kurzschlussschutz);
+      const leitet = e.rolle === 'kontakt' || (e.rolle === 'schutz' && !schuetzt(e));
       if (leitet) {
         PlanBibliothek.polPaare(b.typ).forEach((p) => {
           if (b.netze[p.o] !== undefined && b.netze[p.u] !== undefined) vereine(b.netze[p.o], b.netze[p.u]);
@@ -1577,11 +1672,14 @@
     return rolle === 'spule' || rolle === 'verbraucher';
   }
 
+  /** „Zwischen L1 und L2 und M1“: die Außenleiter und das Bauteil b der Anlage, das sie ungeschützt erreichen. */
+  function zwischen(leiter, b) {
+    return 'Zwischen ' + aufzaehlung(Array.from(leiter).sort()) + ' und ' + (b.bmk || symbolName(b));
+  }
+
   function absicherungRegel(k) {
-    const finde = verbundeneNetze(k.anlage);
+    const finde = verbundeneNetze(k.anlage, (e) => e.kurzschlussschutz);
     const phasen = phasenJeVerbund(k.anlage, finde);
-    const symbolDe = new Map();
-    k.symbole.forEach((b) => symbolDe.set(b.id, b));
     const verstoesse = [];
     let beurteilt = 0;
     k.anlage.bauteile.filter(istVerbraucher).forEach((b) => {
@@ -1592,11 +1690,92 @@
         if (menge !== undefined) menge.forEach((p) => erreicht.add(p));
       });
       if (erreicht.size === 0) return;
-      const text = symbolName(symbolDe.get(b.id)) + ' ist nicht abgesichert: Zwischen ' + aufzaehlung(Array.from(erreicht).sort()) +
-        ' und ' + (PlanBibliothek.kennzeichenSchluessel(symbolDe.get(b.id).bmk) || symbolName(symbolDe.get(b.id))) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
+      const text = symbolName(b) + ' ist nicht abgesichert: ' + zwischen(erreicht, b) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
       verstoesse.push(verstoss([b.id], text));
     });
     return ergebnisDerRegel(verstoesse, beurteilt);
+  }
+
+  // --- motorschutz ---
+  /**
+   * Die Wicklungen eines Motors als Listen ihrer herausgeführten Klemmen: beim Motor mit sechs Klemmen beide Enden (U1 und U2),
+   * bei drei Klemmen das eine; das andere liegt am Sternpunkt im Motor.
+   */
+  function wicklungen(b) {
+    const enden = new Map();
+    PlanBibliothek.eintrag(b.typ).anschluesse.forEach((a) => {
+      const wicklung = a.key.charAt(0);
+      if (!enden.has(wicklung)) enden.set(wicklung, []);
+      enden.get(wicklung).push(a.key);
+    });
+    return Array.from(enden.values());
+  }
+
+  /**
+   * Die Außenleiter, die die Wicklungen des Motors ungeschützt speisen. Eine Wicklung ist geschützt, wenn kein Außenleiter ihre
+   * Enden erreicht oder wenn an einem Ende nur ein Schutzorgan hängt: Dann fließt ihr ganzer Strom durch das Schutzorgan,
+   * auch wenn das andere Ende daran vorbei an ein Schütz geht (Schutz im Wicklungsstrang).
+   */
+  function ungeschuetzteLeiter(b, finde, phasen, nurHinterSchutz) {
+    const leiter = new Set();
+    wicklungen(b).forEach((klemmen) => {
+      const verbuende = klemmen.filter((key) => b.netze[key] !== undefined).map((key) => finde(b.netze[key]));
+      if (verbuende.some(nurHinterSchutz)) return;
+      verbuende.forEach((w) => (phasen.get(w) || []).forEach((p) => leiter.add(p)));
+    });
+    return leiter;
+  }
+
+  /** Ob an einem Verbund genau eine Klemme eines Verbrauchers, keine Schiene und mindestens ein Schutzorgan `schuetzt` hängt. */
+  function einzelnHinterSchutz(anlage, finde, schuetzt) {
+    const besetzung = new Map();
+    const zaehle = (netz) => besetzung.set(finde(netz), (besetzung.get(finde(netz)) || 0) + 1);
+    for (let n = 0; n < anlage.netze.anzahl; n++) anlage.netze.leiter[n].forEach(() => zaehle(n));
+    anlage.bauteile.filter(istVerbraucher).forEach((b) => Object.keys(b.netze).forEach((key) => zaehle(b.netze[key])));
+    const anSchutz = new Set();
+    anlage.bauteile.filter((b) => schuetzt(PlanBibliothek.eintrag(b.typ)))
+      .forEach((b) => Object.keys(b.netze).forEach((key) => anSchutz.add(finde(b.netze[key]))));
+    return (w) => besetzung.get(w) === 1 && anSchutz.has(w);
+  }
+
+  function motorschutzRegel(k) {
+    const schuetzt = (e) => e.ueberlastschutz;
+    const finde = verbundeneNetze(k.anlage, schuetzt);
+    const phasen = phasenJeVerbund(k.anlage, finde);
+    const nurHinterSchutz = einzelnHinterSchutz(k.anlage, finde, schuetzt);
+    const motoren = k.anlage.bauteile.filter((b) => MOTOREN.indexOf(PlanBibliothek.eintrag(b.typ).antrieb) >= 0);
+    const verstoesse = [];
+    motoren.forEach((b) => {
+      const leiter = ungeschuetzteLeiter(b, finde, phasen, nurHinterSchutz);
+      if (leiter.size === 0) return;
+      verstoesse.push(verstoss([b.id], symbolName(b) + ' hat keinen Motorschutz: ' + zwischen(leiter, b) +
+        ' liegt kein Motorschutzrelais und kein Motorschutzschalter.'));
+    });
+    return ergebnisDerRegel(verstoesse, motoren.length);
+  }
+
+  // --- geraeteart ---
+  /**
+   * Die Schutzorgane der Aufgabe sind im Plan die geforderten Geräte. Nur bei ihnen gilt ein anderes Gerät als vorhanden und
+   * braucht hier seinen Preis; jede andere falsche Art fehlt schon in den Anforderungen. Beurteilt sind die, zu deren
+   * Kennzeichen der Plan ein Hauptsymbol hat. Ein fehlendes neben einem beurteilten ist auch ein Verstoß: Sonst stünde, wer es
+   * weglässt, bei dieser Regel besser da als jemand, der ein entsprechendes einbaut.
+   */
+  function geraeteartRegel(k) {
+    const verstoesse = [];
+    let beurteilt = 0;
+    k.umfeld.schutzorgane.forEach((arten, name) => {
+      const gefordert = ' gefordert ist ' + PlanSim.oderListe(arten.map(PlanSim.artName)) + '.';
+      const haupt = k.haupt.get(name);
+      if (haupt === undefined) {
+        verstoesse.push(verstoss([], name + ' fehlt,' + gefordert));
+        return;
+      }
+      beurteilt++;
+      const art = PlanBibliothek.eintrag(haupt.typ).antrieb;
+      if (arten.indexOf(art) < 0) verstoesse.push(verstoss([haupt.id], name + ' ist ' + PlanSim.artName(art) + ',' + gefordert));
+    });
+    return ergebnisDerRegel(beurteilt === 0 ? [] : verstoesse, beurteilt);
   }
 
   // --- zeitrelais ---
@@ -1641,7 +1820,9 @@
     anschluesse: anschluesseRegel,
     strompfade: strompfadeRegel,
     absicherung: absicherungRegel,
+    motorschutz: motorschutzRegel,
     zeitrelais: zeitrelaisRegel,
+    geraeteart: geraeteartRegel,
   };
 
   /** Die Verstöße und die Zahl der beurteilten Einheiten je Regel für einen gelesenen Plan ohne Fehler. */
@@ -1653,17 +1834,24 @@
     return aus;
   }
 
+  function musterregeln(aufgabe) {
+    const zeilen = Array.isArray(aufgabe.anforderungen) ? aufgabe.anforderungen : [];
+    const bewertet = (regel) => zeilen.some((a) => istObjekt(a) && a.art === 'form' && a.regel === regel);
+    return FORMREGELN.filter((regel) => REGELN_DER_AUFGABE.indexOf(regel) < 0 || bewertet(regel));
+  }
+
   /**
-   * Die Sätze der Prüfung der Aufgabe zur Musterlösung: Sie muss gegen keine der fünf Regeln verstoßen, gleich ob
-   * die Aufgabe die Regel bewertet. Die Regeln selbst lesen die Musterlösung nie.
+   * Die Sätze der Prüfung der Aufgabe zur Musterlösung: Sie muss gegen keine der musterregeln verstoßen. Die Regeln selbst
+   * lesen die Musterlösung nie.
    */
   function musterloesungSaetze(aufgabe) {
     if (!istObjekt(aufgabe) || !istObjekt(aufgabe.musterloesung)) return [];
     const k = formKontext(formUmfeld(aufgabe), aufgabe.musterloesung);
     if (k.fehler.length > 0) return ['Die Musterlösung ist kein gültiger Plan: ' + k.fehler.join(' ')];
     const saetze = [];
-    const ergebnis = bewerteRegeln(FORMREGELN, k);
-    FORMREGELN.forEach((regel) => {
+    const regeln = musterregeln(aufgabe);
+    const ergebnis = bewerteRegeln(regeln, k);
+    regeln.forEach((regel) => {
       ergebnis[regel].verstoesse.forEach((v) => {
         saetze.push('Die Musterlösung verstößt gegen die Regel „' + REGELNAMEN[regel] + '“: ' + v.text);
       });
@@ -1690,12 +1878,17 @@
   // ------------------------------------------------------------------
   // Punkte und Bericht
   // ------------------------------------------------------------------
-  /** Die Betriebsmittel, die die Zeile nennt und die der Plan nicht (oder mit anderer Art) hat. */
   /** Die Art eines Betriebsmittels für einen Satz mit dem Kennzeichen davor („Leuchte“ für P1). */
   function artOhneArtikel(art) {
     return grossAnfang(PlanSim.artName(art).replace(/^eine? /, ''));
   }
 
+  /** Die zulässigen Arten eines Betriebsmittels der Aufgabe für einen solchen Satz („Motorschutzrelais oder Motorschutzschalter“). */
+  function artenOhneArtikel(bm) {
+    return PlanSim.oderListe([bm.art].concat(bm.auchZulaessig || []).map(artOhneArtikel));
+  }
+
+  /** Die Betriebsmittel, die die Zeile nennt und die der Plan nicht (oder mit einer nicht zulässigen Art) hat. */
   function fehlendeBetriebsmittel(zeile, anlage) {
     return zeile.genannt.filter((name) => anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)].abwesend);
   }
@@ -1829,7 +2022,7 @@
     const fehlt = fehlendeBetriebsmittel(zeile, anlage);
     if (fehlt.length > 0) {
       r.fehlt = fehlt;
-      r.fehlt_arten = fehlt.map((name) => artOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)].art));
+      r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
     }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
@@ -1882,14 +2075,16 @@
   /** Die Betriebsmittel der Aufgabe, die dem Plan fehlen, mit dem, was er dazu hat (siehe Bericht.fehlende). */
   function fehlendeDesBerichts(anlage) {
     const fremde = anlage.betriebsmittel.filter((bm) => bm.fremd);
-    return anlage.betriebsmittel.filter((bm) => !bm.fremd && bm.abwesend).map((bm) => ({
-      kennzeichen: bm.kennzeichen,
-      art: bm.art,
-      abweichung: bm.abweichung === undefined ? null : bm.abweichung,
-      bauteile: bm.haupt.concat(bm.abhaengige),
-      kandidaten: [].concat(...fremde.filter((f) => f.planArt === bm.art)
-        .map((f) => f.haupt.map((id) => ({ bauteil: id, kennzeichen: f.kennzeichen })))),
-    }));
+    return anlage.betriebsmittel.filter((bm) => !bm.fremd && bm.abwesend).map((bm) => {
+      const weitere = bm.auchZulaessig || [];
+      const passt = (f) => f.planArt === bm.art || weitere.indexOf(f.planArt) >= 0;
+      return Object.assign({ kennzeichen: bm.kennzeichen, art: bm.art }, weitere.length > 0 ? { auch_zulaessig: weitere } : {}, {
+        abweichung: bm.abweichung === undefined ? null : bm.abweichung,
+        bauteile: bm.haupt.concat(bm.abhaengige),
+        kandidaten: [].concat(...fremde.filter(passt)
+          .map((f) => f.haupt.map((id) => ({ bauteil: id, kennzeichen: f.kennzeichen, art: f.planArt })))),
+      });
+    });
   }
 
   /** Die Quellen, wie der Bericht sie nennt: Nummer (ab 1) ist die Stelle in der Liste. */
@@ -2181,24 +2376,24 @@
 
   const SPERRE = 'Anforderungen, die darauf aufbauen, zählen erst, wenn das behoben ist.';
 
-  const oderListe = (namen) => (namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' oder ' + namen[namen.length - 1]);
-
   /**
-   * Die Vermutungen zu den fehlenden Betriebsmitteln `eintraege` (aus Bericht.fehlende), je Art eine für die Bauteile ohne
+   * Die Vermutungen zu den fehlenden Betriebsmitteln `eintraege` (aus Bericht.fehlende), je zulässiger Art eine für die Bauteile ohne
    * Kennzeichen und eine je fremdem Kennzeichen. Sie behaupten nicht, dass ein Bauteil das gesuchte ist.
    */
   function vermutungen(eintraege) {
     const nachArt = new Map();
     eintraege.forEach((f) => {
-      if (!nachArt.has(f.art)) nachArt.set(f.art, []);
-      nachArt.get(f.art).push(f);
+      PlanSim.zulaessigeArten(f).forEach((art) => {
+        if (!nachArt.has(art)) nachArt.set(art, []);
+        nachArt.get(art).push(f);
+      });
     });
     const liste = [];
     nachArt.forEach((gleiche, art) => {
       const namen = gleiche.map((f) => f.kennzeichen);
       const was = PlanSim.artName(art);
       const nachName = new Map();
-      gleiche[0].kandidaten.forEach((k) => {
+      gleiche[0].kandidaten.filter((k) => k.art === art).forEach((k) => {
         if (!nachName.has(k.kennzeichen)) nachName.set(k.kennzeichen, []);
         nachName.get(k.kennzeichen).push(k.bauteil);
       });
@@ -2207,7 +2402,7 @@
         const eins = ohne.length === 1;
         liste.push({
           text: 'Im Plan steht ' + (eins ? '' : ohne.length + '-mal ') + was + ' ohne Kennzeichen. Soll ' + (eins ? 'das ' : 'eines davon ') +
-            oderListe(namen) + ' sein, trag dort dieses Kennzeichen ein.',
+            PlanSim.oderListe(namen) + ' sein, trag dort dieses Kennzeichen ein.',
           bauteile: ohne,
         });
       }
@@ -2307,8 +2502,10 @@
     const gebraucht = new Set(b.ergebnisse.map((r) => r.grund_id).filter((id) => id !== undefined));
     const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && (r.punkte > 0 || gebraucht.has(r.id)));
     const mitVerstoss = (r) => r.art === 'form' && r.verstoesse.length > 0;
-    const verstoesseDer = (regel) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && (r.regel === 'absicherung') === regel)
+    const verstoesseDer = (gehoertDazu) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && gehoertDazu(r.regel))
       .map((r) => r.verstoesse.map((v) => mitPunkt(v.text))));
+    // Was am Aufbau fehlt oder falsch ist, steht unter dem Namen seiner Regel, die Beschriftung unter „Formfehler“.
+    const eigene = ['absicherung', 'motorschutz', 'geraeteart'];
     // Eine Anforderung, die ein fehlendes Betriebsmittel nennt, ist nicht prüfbar, und ein Gegenbeispiel zu ihr sagt nichts.
     const unpruefbar = (r) => Array.isArray(r.fehlt) && r.fehlt.length > 0;
     const genannt = (liste) => liste.map((r) => '„' + ohnePunkt(r) + '“');
@@ -2316,9 +2513,11 @@
     const saetze = [
       { anfang: 'Nicht prüfbar, weil dafür im Plan etwas fehlt: ', teile: genannt(verletzt.filter(unpruefbar)), trenner: ', ', ende: '.' },
       { anfang: 'Nicht erfüllt: ', teile: genannt(verletzt.filter((r) => !mitVerstoss(r) && !unpruefbar(r))), trenner: ', ', ende: '.' },
-      { anfang: 'Absicherung: ', teile: verstoesseDer(true), trenner: ' ', ende: '' },
-      { anfang: 'Formfehler: ', teile: verstoesseDer(false), trenner: ' ', ende: '' },
-    ];
+    ].concat(eigene.map((regel) => (
+      { anfang: REGELNAMEN[regel] + ': ', teile: verstoesseDer((r) => r === regel), trenner: ' ', ende: '' }
+    ))).concat([
+      { anfang: 'Formfehler: ', teile: verstoesseDer((r) => eigene.indexOf(r) < 0), trenner: ' ', ende: '' },
+    ]);
     if (beispiel) saetze.push({ anfang: 'Gegenbeispiel zu „' + ohnePunkt(beispiel) + '“: ', teile: beispiel.gegenbeispiel, trenner: '; ', ende: '.', ablauf: true });
     return saetze.filter((x) => x.teile.length > 0);
   }
@@ -2636,7 +2835,8 @@
   }
 
   return {
-    GRENZE, MAX_QUELLEN, pruefeAufgabe, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln, fingerabdruck,
+    GRENZE, MAX_QUELLEN, pruefeAufgabe, offeneEntscheidungen, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln,
+    musterregeln, kombinierbareArten, fingerabdruck,
     fehlBefund, auswertungText, auswerter, vergleiche,
   };
 });

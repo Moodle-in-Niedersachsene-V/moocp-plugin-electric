@@ -518,7 +518,7 @@ void main() {
           'abweichung': null,
           'bauteile': <Object?>[],
           'kandidaten': [
-            {'bauteil': motor, 'kennzeichen': ''},
+            {'bauteil': motor, 'kennzeichen': '', 'art': 'motor3'},
           ],
         },
       ]);

@@ -39,6 +39,10 @@
  *       Drehung, keine Kennung), zählt nicht mit; sie wirft nie. Ohne lesbare Bauteile ist das Ergebnis leer.
  *   artName(art) → Text
  *       Wie die Art eines Betriebsmittels in Sätzen heißt, mit unbestimmtem Artikel („ein Taster“).
+ *   oderListe(namen) → Text
+ *       Mehrere Namen als Aufzählung mit „oder“.
+ *   zulaessigeArten(eintrag) → [Art]
+ *       Die Arten, mit denen ein Betriebsmittel der Aufgabe als vorhanden gilt: `art`, dann die aus `auch_zulaessig`.
  *   uebersetze(aufgabe, schaltung) → anlage
  *       Betriebsmittel (Symbole mit gleichem Kennzeichen, docs/adr/0017-ein-kennzeichen-ein-betriebsmittel.md),
  *       Abgleich mit der Aufgabe und Netze je Anschluss; die Form der Anlage steht an der Funktion. Betriebsmittel,
@@ -897,6 +901,17 @@
     return Object.prototype.hasOwnProperty.call(ARTNAMEN, art) ? ARTNAMEN[art] : 'ein Betriebsmittel „' + art + '“';
   }
 
+  /** Mehrere Namen als Aufzählung mit „oder“. */
+  function oderListe(namen) {
+    return namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' oder ' + namen[namen.length - 1];
+  }
+
+  /** Die Arten, mit denen ein Eintrag der Aufgabe als vorhanden gilt: die geforderte, dann die weiteren, ohne Doppelte. */
+  function zulaessigeArten(eintrag) {
+    const weitere = Array.isArray(eintrag.auch_zulaessig) ? eintrag.auch_zulaessig : [];
+    return [eintrag.art].concat(weitere).filter((art, i, alle) => alle.indexOf(art) === i);
+  }
+
   /** Die Art als Name in Sätzen, ohne Artikel und ohne die Verzögerung: „Schütz“, „Zeitrelais“. */
   function kurzName(art) {
     const text = artName(art).replace(/^eine? /, '').replace(/^(anzug|abfall)verzögertes /, '');
@@ -992,17 +1007,19 @@
     return bm;
   }
 
-  /** Der Hinweis, warum das Betriebsmittel der Aufgabe mit der Art `art` im Plan nicht vorkommt (Gruppe g, Art planArt). */
-  function abweichungsHinweis(kennzeichen, art, g, planArt) {
-    if (planArt !== null) return kennzeichen + ' ist in der Aufgabe ' + artName(art) + ', im Plan ' + artName(planArt) + '.';
+  /** Der Hinweis, warum das Betriebsmittel der Aufgabe mit den zulässigen Arten `arten` im Plan nicht vorkommt (Gruppe g, Art planArt). */
+  function abweichungsHinweis(kennzeichen, arten, g, planArt) {
+    if (planArt !== null) {
+      return kennzeichen + ' ist in der Aufgabe ' + oderListe(arten.map(artName)) + ', im Plan ' + artName(planArt) + '.';
+    }
     if (g.abhaengige.length > 0) return kennzeichen + ' fehlt im Plan: Es gibt nur Kontakte mit diesem Kennzeichen.';
     return kennzeichen + ' fehlt im Plan.';
   }
 
   /**
    * Die Betriebsmittel, die die Aufgabe nennt, in der Reihenfolge der Aufgabe; ein Kennzeichen zählt nur einmal. Hat
-   * der Plan kein Hauptsymbol mit dem Kennzeichen und der Art, ist das Betriebsmittel abwesend und `hinweise` nennt es.
-   * Die Kennzeichen kommen in `beruehrt`.
+   * der Plan kein Hauptsymbol mit dem Kennzeichen, dessen Art zulässig ist oder der geforderten entspricht
+   * (PlanBibliothek.entspricht), ist das Betriebsmittel abwesend und `hinweise` nennt es. Die Kennzeichen kommen in `beruehrt`.
    */
   function betriebsmittelDerAufgabe(eintraege, gruppen, beruehrt, hinweise) {
     const liste = [];
@@ -1012,9 +1029,12 @@
       beruehrt.add(kennzeichen);
       const g = gruppen.get(kennzeichen) || { kennzeichen: kennzeichen, haupt: [], abhaengige: [] };
       const planArt = planArtVon(g);
-      const passt = planArt !== null && planArt === a.art;
-      if (!passt) hinweise.push(abweichungsHinweis(kennzeichen, a.art, g, planArt));
+      const arten = zulaessigeArten(a);
+      const passt = planArt !== null
+        && (arten.indexOf(planArt) >= 0 || PlanBibliothek.entspricht(planArt, a.art));
+      if (!passt) hinweise.push(abweichungsHinweis(kennzeichen, arten, g, planArt));
       const bm = betriebsmittelVon(g, a.art, a, false, !passt);
+      if (arten.length > 1) bm.auchZulaessig = arten.slice(1);
       // Steht unter dem Kennzeichen etwas anderes, braucht die Rückmeldung den Satz dazu beim Betriebsmittel.
       if (!passt && (planArt !== null || g.abhaengige.length > 0)) bm.abweichung = hinweise[hinweise.length - 1];
       liste.push(bm);
@@ -1118,7 +1138,8 @@
    * Übersetzt einen Plan in die Anlage, mit der `auswerten` und `schritt` arbeiten. Die Prüfung des Plans (`lies`, die
    * Kennzeichen, die Bauteile mit Innenleben) füllt `fehler`; die Anlage entsteht auch dann, aus dem, was sich lesen ließ.
    * aufgabe darf null sein: Dann gilt alles im Plan, nichts ist fremd oder fehlt. Ein Betriebsmittel der Aufgabe gilt
-   * nur, wenn der Plan ein Hauptsymbol mit seinem Kennzeichen und derselben Art hat. Fremde Betriebsmittel (der Plan
+   * nur, wenn der Plan ein Hauptsymbol mit seinem Kennzeichen und einer zulässigen Art hat (der geforderten oder einer aus
+   * `auch_zulaessig`) oder einer, die der geforderten entspricht. Fremde Betriebsmittel (der Plan
    * hat mehr als die Aufgabe, auch Hauptsymbole ohne Kennzeichen) werden mitsimuliert und sind markiert; sie sind nie
    * ein Fehler. Eine Anlage darf nach der Übersetzung nicht mehr verändert werden: Auswertungen werden je Anlage
    * gemerkt.
@@ -1137,6 +1158,7 @@
    *                   ersten Hauptsymbols im Plan oder null), haupt [ids], abhaengige [ids], abwesend, fremd,
    *                   hilfskontakte (Feld der Bibliothek zum ersten Hauptsymbol, siehe plan-bibliothek.js, sonst null),
    *                   liste, platz, text? und zeit? (nur wenn der Eintrag der Aufgabe sie als Text und als Zahl nennt),
+   *                   auchZulaessig? (die weiteren zulässigen Arten, nur wenn die Aufgabe welche nennt),
    *                   abweichung? (Satz; nur bei einem abwesenden, unter dessen Kennzeichen der Plan etwas anderes hat) }
    *                 abwesend: Der Plan hat kein passendes Hauptsymbol; das Betriebsmittel wirkt nie, seine Kontakte
    *                 bleiben in Ruhelage. fremd: Es gibt eine Aufgabe, und sie nennt das Betriebsmittel nicht.
@@ -2890,7 +2912,7 @@
 
   return {
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
+    lies, netze, zweige, artName, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };

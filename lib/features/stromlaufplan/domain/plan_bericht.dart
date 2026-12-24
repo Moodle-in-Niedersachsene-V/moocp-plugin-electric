@@ -79,7 +79,7 @@ class PlanQuelle {
 }
 
 /// Ein Hauptsymbol im Plan, das zu einem fehlenden Betriebsmittel passen
-/// könnte: gleiche Art, aber kein Betriebsmittel der Aufgabe.
+/// könnte: eine zulässige Art, aber kein Betriebsmittel der Aufgabe.
 class PlanKandidat {
   /// Die Kennung des Bauteils im Plan.
   final String bauteil;
@@ -87,22 +87,34 @@ class PlanKandidat {
   /// Sein fremdes Kennzeichen, leer ohne Kennzeichen.
   final String kennzeichen;
 
-  const PlanKandidat({required this.bauteil, required this.kennzeichen});
+  /// Seine Art; bei mehreren zulässigen Arten nicht immer die, die die Aufgabe
+  /// zuerst nennt.
+  final String? art;
+
+  const PlanKandidat({
+    required this.bauteil,
+    required this.kennzeichen,
+    this.art,
+  });
 
   factory PlanKandidat.ausJson(JsonObjekt j) => PlanKandidat(
     bauteil: j.text('bauteil'),
     kennzeichen: j.text('kennzeichen'),
+    art: j.textOderNull('art'),
   );
 }
 
-/// Ein Betriebsmittel der Aufgabe, das der Plan nicht (mit seiner Art) hat, mit
-/// dem, was der Plan dazu enthält. Tatsachen für die Rückmeldung: Sie ordnen
+/// Ein Betriebsmittel der Aufgabe, das der Plan nicht (mit einer zulässigen Art)
+/// hat, mit dem, was der Plan dazu enthält. Tatsachen für die Rückmeldung: Sie ordnen
 /// kein Bauteil zu, und keine Punkte hängen daran.
 class PlanFehlendes {
   final String kennzeichen;
 
   /// Die Art, die die Aufgabe nennt.
   final String art;
+
+  /// Die weiteren Arten, die die Aufgabe unter diesem Kennzeichen zulässt.
+  final List<String> auchZulaessig;
 
   /// Der Satz dazu, wenn unter dem Kennzeichen etwas anderes steht (andere Art,
   /// nur Kontakte), sonst `null`.
@@ -115,6 +127,7 @@ class PlanFehlendes {
   const PlanFehlendes({
     required this.kennzeichen,
     required this.art,
+    this.auchZulaessig = const [],
     this.abweichung,
     required this.bauteile,
     required this.kandidaten,
@@ -123,6 +136,7 @@ class PlanFehlendes {
   factory PlanFehlendes.ausJson(JsonObjekt j) => PlanFehlendes(
     kennzeichen: j.text('kennzeichen'),
     art: j.text('art'),
+    auchZulaessig: j.texte('auch_zulaessig'),
     abweichung: j.textOderNull('abweichung'),
     bauteile: j.texte('bauteile'),
     kandidaten: j.objekte('kandidaten', PlanKandidat.ausJson),
@@ -160,7 +174,7 @@ class PlanErgebnis {
   final List<String>? schwingend;
 
   /// Nur bei Verhaltenszeilen, die ein Betriebsmittel nennen, das der Plan nicht
-  /// (oder mit anderer Art) hat: dessen Kennzeichen.
+  /// (oder mit einer nicht zulässigen Art) hat: dessen Kennzeichen.
   final List<String>? fehlt;
 
   /// Nur bei Formzeilen: die Verstöße.
@@ -311,8 +325,8 @@ class FormregelErgebnis {
   );
 }
 
-/// Die fünf Formregeln (`kennzeichen`, `anschluesse`, `strompfade`,
-/// `absicherung`, `zeitrelais`) für einen Plan.
+/// Die Formregeln (`kennzeichen`, `anschluesse`, `strompfade`, `absicherung`,
+/// `motorschutz`, `zeitrelais`, `geraeteart`) für einen Plan.
 class PlanFormregeln {
   /// Ob der Plan lesbar ist; sonst nennt [fehler] die Gründe und [regeln] ist leer.
   final bool gueltig;

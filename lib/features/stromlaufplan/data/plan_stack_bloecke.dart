@@ -20,6 +20,7 @@ String planIdnummerZu(String titel) => 'plan-${idnummerStammZu(titel)}';
 Map<String, Object?> _betriebsmittel(Betriebsmittel b) => {
   'kennzeichen': b.kennzeichen,
   'art': b.art,
+  if (b.auchZulaessig.isNotEmpty) 'auch_zulaessig': b.auchZulaessig,
   'text': ?b.text,
   'zeit': ?b.zeit,
   // `anlaufschutz` ist eine Entscheidung der Lehrkraft für die Prüfung der
