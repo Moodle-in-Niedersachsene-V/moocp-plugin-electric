@@ -67,6 +67,7 @@ final _tabelle = <String, _Zeile>{
   'leuchte': ('Verbraucher', null, 'verbraucher', 'leuchte', ['P', 'E'], null),
   'motor3': ('Verbraucher', null, 'verbraucher', 'motor3', ['M'], 'fest'),
   'motor6': ('Verbraucher', null, 'verbraucher', 'motor6', ['M'], 'fest'),
+  'logo': ('Steuergeräte', null, 'inneres', 'logo', ['K', 'A'], 'fest'),
   'text': ('Sonstiges', null, 'text', null, <String>[], null),
 };
 

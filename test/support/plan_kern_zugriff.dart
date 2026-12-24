@@ -4,7 +4,7 @@ import 'dart:io';
 import 'js_zugriff.dart';
 
 /// Roher Zugriff auf die Kerndateien des Stromlaufplans (`plan-bibliothek.js`,
-/// `plan-sim.js`, `plan-pruef.js`) in QuickJS für die Kerntests. Wie `KernZugriff` für die
+/// `plan-sim.js`, `plan-logo.js`, `plan-pruef.js`) in QuickJS für die Kerntests. Wie `KernZugriff` für die
 /// Logikaufgabe: Aufgerufen wird mit JSON, zurück kommt JSON.
 class PlanKernZugriff extends JsZugriff {
   PlanKernZugriff._(super.engine);
@@ -16,6 +16,8 @@ class PlanKernZugriff extends JsZugriff {
     ['gemeinsam', 'kern', 'erkundung.js'],
     ['stromlaufplan', 'kern', 'plan-bibliothek.js'],
     ['stromlaufplan', 'kern', 'plan-sim.js'],
+    ['logik', 'kern', 'logo-sim.js'],
+    ['stromlaufplan', 'kern', 'plan-logo.js'],
     ['stromlaufplan', 'kern', 'plan-pruef.js'],
   ];
 

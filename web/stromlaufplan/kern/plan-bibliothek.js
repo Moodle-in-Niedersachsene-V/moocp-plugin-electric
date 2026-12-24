@@ -17,7 +17,8 @@
  *   eintrag(typ)                  der Tabelleneintrag oder null
  *   typen()                       alle Einträge in der Reihenfolge der Tabelle
  *   typenDerGruppe(gruppe)        die Einträge einer Gruppe
- *   gruppen()                     die Gruppen in der Reihenfolge der Leiste
+ *   gruppen()                     die Gruppen in der Reihenfolge der Leiste; eine Gruppe darf leer sein (Steuergeräte, solange
+ *                                 keine Datei ein solches Bauteil einträgt)
  *   anschlussLagen(bauteil)       absolute Lage [{key, x, y}] der Anschlüsse eines gesetzten Bauteils, in der Reihenfolge
  *                                 der Tabelle; wirft bei einem unbekannten Typ
  *   schienenLinie(bauteil)        die Linie {x1, y1, x2, y2} einer Schiene
@@ -354,7 +355,7 @@
 
   neu('text', 'Sonstiges', 'Freier Text', { rolle: 'text', anschluesse: [] });
 
-  const GRUPPEN = ['Versorgung', 'Schutz', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Sonstiges'];
+  const GRUPPEN = ['Versorgung', 'Schutz', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Steuergeräte', 'Sonstiges'];
 
   // ------------------------------------------------------------------
   // Abfragen

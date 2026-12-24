@@ -1155,7 +1155,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     rolle: 'verbraucher', antrieb: 'motor6', anschluesse: motorAnschluesse(true), buchstaben: ['M'], anschlussregel: 'fest',
   });
   neu('text', 'Sonstiges', 'Freier Text', { rolle: 'text', anschluesse: [] });
-  const GRUPPEN = ['Versorgung', 'Schutz', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Sonstiges'];
+  const GRUPPEN = ['Versorgung', 'Schutz', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Steuergeräte', 'Sonstiges'];
   function eintrag(typ) {
     return typeof typ === 'string' && Object.prototype.hasOwnProperty.call(EINTRAEGE, typ) ? EINTRAEGE[typ] : null;
   }
@@ -1709,7 +1709,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   function anschlussAusdehnung(b) {
     const e = PlanBibliothek.eintrag(b.typ);
-    if (!e || e.anschluesse.length === 0 || keinKennungsText(b.id)) return null;
+    if (!e || e.anschluesse.length === 0 || e.inneres !== null || keinKennungsText(b.id)) return null;
     if (typeof b.x !== 'number' || typeof b.y !== 'number' || !isFinite(b.x) || !isFinite(b.y)) return null;
     if (PlanBibliothek.DREHUNGEN.indexOf(b.dreh) < 0) return null;
     const xs = PlanBibliothek.anschlussLagen(b).map((a) => a.x);
@@ -1747,13 +1747,25 @@ body { margin: 0; padding: .5rem; background: transparent; }
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
+    ['pruefform', 'klemmen'].forEach((f) => {
+      if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
+        throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
+      }
+    });
     if (INNERES.has(name)) throw new Error('PlanSim: Das Innenleben „' + name + '“ ist bereits angemeldet.');
     INNERES.set(name, {
       erzeuge: verhalten.erzeuge,
       schritt: verhalten.schritt,
       schluessel: verhalten.schluessel,
       ereignisse: verhalten.ereignisse,
+      pruefform: verhalten.pruefform,
+      klemmen: verhalten.klemmen,
     });
+  }
+  function pruefformInneres(bauteil) {
+    const e = PlanBibliothek.eintrag(bauteil.typ);
+    const v = e !== null && e.inneres !== null ? INNERES.get(e.inneres) : undefined;
+    return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
   }
   function verhaltenVon(c) {
     const v = INNERES.get(c.verhalten);
@@ -1791,6 +1803,48 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     return r;
   }
+  function istAngeschlossen(anlage, netz) {
+    return netz >= 0 && (anlage.netzAnschluesse[netz].length >= 2 || anlage.netze.leiter[netz].length > 0);
+  }
+  function beschreibeKlemmen(verhalten, c, anlage) {
+    if (verhalten.klemmen === undefined) return;
+    const k = verhalten.klemmen(kopiereJson(c.start));
+    if (k.eingaenge.length !== c.eingaenge.length || k.ausgaenge.length !== c.ausgaenge.length) {
+      throw new Error('PlanSim: Das Innenleben von ' + c.bezeichnung + ' beschreibt nicht jede seiner Klemmen.');
+    }
+    const belegt = (netz) => istAngeschlossen(anlage, netz);
+    c.klemmen = {
+      leer: k.leer,
+      eingaenge: k.eingaenge.map((x, i) => ({ name: x.name, verwendet: x.verwendet, angeschlossen: belegt(c.eingaenge[i]) })),
+      ausgaenge: k.ausgaenge.map((x, i) => ({ name: x.name, angesteuert: x.angesteuert, angeschlossen: c.ausgaenge[i].filter(belegt).length })),
+    };
+  }
+  function programmHinweise(c) {
+    if (c.klemmen === undefined) return [];
+    const wer = c.bezeichnung;
+    const alle = c.klemmen.ausgaenge.map((x, i) => i);
+    if (c.klemmen.leer) return [{ text: 'Das Programm von ' + wer + ' ist leer.', ausgaenge: alle }];
+    const saetze = [];
+    const melde = (namen, satz, ausgaenge) => {
+      if (namen.length > 0) saetze.push({ text: satz(undListe(namen), namen.length === 1), ausgaenge: ausgaenge });
+    };
+    const ein = (passt) => c.klemmen.eingaenge.filter(passt).map((x) => x.name);
+    const aus = (passt) => alle.filter((i) => passt(c.klemmen.ausgaenge[i]));
+    const namen = (liste) => liste.map((i) => c.klemmen.ausgaenge[i].name);
+    melde(ein((x) => x.verwendet && !x.angeschlossen), (n) => (
+      'Das Programm von ' + wer + ' verwendet ' + n + ', an ' + n + ' ist nichts angeschlossen.'), []);
+    melde(ein((x) => !x.verwendet && x.angeschlossen), (n) => (
+      'An ' + n + ' von ' + wer + ' ist etwas angeschlossen, das Programm verwendet ' + n + ' nicht.'), []);
+    const ungesteuert = aus((x) => !x.angesteuert && x.angeschlossen > 0);
+    melde(namen(ungesteuert), (n) => (
+      'An ' + n + ' von ' + wer + ' ist etwas angeschlossen, das Programm steuert ' + n + ' nicht an.'), ungesteuert);
+    melde(namen(aus((x) => x.angesteuert && x.angeschlossen === 0)), (n) => (
+      'Das Programm von ' + wer + ' steuert ' + n + ' an, an ' + n + ' ist nichts angeschlossen.'), []);
+    melde(namen(aus((x) => x.angesteuert && x.angeschlossen === 1)), (n, eins) => (
+      'Das Programm von ' + wer + ' steuert ' + n + ' an, an ' + n + ' ist ' + (eins ? '' : 'jeweils ') +
+        'nur eine der beiden Klemmen angeschlossen.'), []);
+    return saetze;
+  }
   function innenlebenDerAnlage(b, e, start, erster, anlage, zweigeDesPlans) {
     const kennzeichen = kennzeichenVon(b.bmk);
     const bt = anlage.bauteile.find((x) => x.id === b.id);
@@ -1821,7 +1875,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
         }
         const r = erzeugeInneres(v, b, name, fehler);
         if (r === null) return;
-        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans));
+        const c = innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans);
+        beschreibeKlemmen(v, c, anlage);
+        programmHinweise(c).forEach((s) => anlage.hinweise.push(s.text));
+        anlage.inneres.push(c);
         erster += e.ausgaenge.length;
       });
   }
@@ -1851,9 +1908,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
     leuchte: 'eine Leuchte',
     motor3: 'ein Drehstrommotor mit drei Klemmen',
     motor6: 'ein Drehstrommotor mit sechs Klemmen',
+    logo: 'eine LOGO! 230RCE',
   };
   function artName(art) {
     return Object.prototype.hasOwnProperty.call(ARTNAMEN, art) ? ARTNAMEN[art] : 'ein Betriebsmittel „' + art + '“';
+  }
+  function undListe(namen) {
+    return namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
   }
   function oderListe(namen) {
     return namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' oder ' + namen[namen.length - 1];
@@ -3362,9 +3423,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   return {
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
+    lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres,
+    registriereInneres, pruefformInneres, programmHinweise, istAngeschlossen,
   };
 });
 ;
@@ -3400,6 +3461,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const STABIL = { id: 'stabil', text: 'Die Schaltung schwingt nicht (kein Schütz und kein Relais schaltet ständig hin und her).', punkte: 0 };
   const GRUND_NIE = 'Die Situation, die diese Anforderung prüft, kommt in dieser Schaltung nie vor.';
   const { istObjekt, hat: hatEigenes } = PlanBibliothek;
+  const aufzaehlung = PlanSim.undListe;
   function istText(v) {
     return typeof v === 'string' && v.trim() !== '';
   }
@@ -3418,6 +3480,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     if (antriebe((e) => e.rolle === 'schutz').indexOf(art) >= 0) return 'ausg';
     if (antriebe((e) => e.rolle === 'spule' && e.verzoegerung !== null).indexOf(art) >= 0) return 'zeit';
     return null;
+  }
+  function hatGroesse(art) {
+    return antriebe((e) => e.rolle === 'inneres').indexOf(art) < 0;
   }
   function listeDesOrts(ort) {
     return ort === 'zeit' ? 'an' : ort;
@@ -3504,7 +3569,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const namen = new Map();
     const slots = [];
     const nachName = new Map();
-    betriebsmittel.forEach((b) => {
+    betriebsmittel.filter((b) => hatGroesse(b.art)).forEach((b) => {
       nachName.set(b.kennzeichen, b);
       slots.push({ wie: 'wert', kennzeichen: b.kennzeichen, art: b.art });
       namen.set(b.kennzeichen, { art: 'a', k: slots.length - 1 });
@@ -3524,7 +3589,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     Object.keys(FUNKTIONEN).forEach((f) => {
       funktionen[f] = (arg) => (nachName.has(arg) && FUNKTIONEN[f].indexOf(nachName.get(arg).art) >= 0 ? slotFuer(f, arg) : null);
     });
-    return { namen: namen, slots: slots, optionen: { funktionen: funktionen, muster: NAMENMUSTER } };
+    const ohneGroesse = betriebsmittel.filter((b) => !hatGroesse(b.art)).map((b) => b.kennzeichen);
+    return { namen: namen, slots: slots, ohneGroesse: ohneGroesse, optionen: { funktionen: funktionen, muster: NAMENMUSTER } };
   }
   function parseAusdruck(text, raum) {
     try {
@@ -3540,6 +3606,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         fehler.push('„' + KURZSCHLUSS + '“ ist ein reservierter Name und darf kein Kennzeichen sein.');
         return;
       }
+      if (raum.ohneGroesse.indexOf(b.kennzeichen) >= 0) return;
       const gelesen = parseAusdruck(b.kennzeichen, raum);
       const baum = gelesen.baum === undefined ? null : gelesen.baum;
       if (baum === null || baum.op !== 'var' || baum.v !== raum.namen.get(b.kennzeichen)) {
@@ -3577,12 +3644,17 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     const gelesen = parseAusdruck(a.ausdruck, raum);
     if (gelesen.fehler !== undefined) {
-      fehler.push(name + ': ' + gelesen.fehler + naechsterSchritt(gelesen.fehler));
+      fehler.push(name + ': ' + gelesen.fehler + naechsterSchritt(gelesen.fehler, raum));
       return null;
     }
     return gelesen.baum;
   }
-  function naechsterSchritt(satz) {
+  function naechsterSchritt(satz, raum) {
+    const innen = raum.ohneGroesse.find((name) => satz.indexOf('Unbekannter Name „' + name + '“') === 0);
+    if (innen !== undefined) {
+      return ' ' + innen + ' steht zwar unter „betriebsmittel“, hat aber keinen Zustand, den eine Anforderung lesen kann: ' +
+        'Beschreibe, was die Betriebsmittel an seinen Klemmen tun sollen (Schütze, Leuchten, Motoren).';
+    }
     if (satz.indexOf('Unbekannter Name') === 0) {
       return ' Gültig sind die Kennzeichen der Betriebsmittel der Aufgabe und „' + KURZSCHLUSS + '“: Fehlt das ' +
         'Betriebsmittel, trage es unter „betriebsmittel“ ein, sonst schreibe den Ausdruck um.';
@@ -3763,7 +3835,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function alleAngeschlossen(anlage, b) {
     return PlanBibliothek.eintrag(b.typ).anschluesse.every((a) => {
       const netz = b.netze[a.key];
-      return netz !== undefined && (anlage.netzAnschluesse[netz].length >= 2 || anlage.netze.leiter[netz].length > 0);
+      return netz !== undefined && PlanSim.istAngeschlossen(anlage, netz);
     });
   }
   function wirksameKontakte(anlage, bmIndex) {
@@ -3828,7 +3900,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return wert;
   }
   function kannNetzeAendern(anlage, bmIndex) {
-    const hatAnderes = (netz) => anlage.netzAnschluesse[netz].length >= 2 || anlage.netze.leiter[netz].length > 0;
+    const hatAnderes = (netz) => PlanSim.istAngeschlossen(anlage, netz);
     return anlage.bauteile.some((b) => {
       const e = PlanBibliothek.eintrag(b.typ);
       if (b.bm !== bmIndex || (e.rolle !== 'kontakt' && e.rolle !== 'schutz')) return false;
@@ -3929,24 +4001,54 @@ body { margin: 0; padding: .5rem; background: transparent; }
       alle: () => Array.from(motoren.keys()),
     };
   }
+  function innenBeobachter(anlage) {
+    const innere = new Map();
+    anlage.inneres.forEach((c, i) => {
+      if (c.klemmen === undefined) return;
+      innere.set(i, { versorgt: false, ein: c.eingaenge.map(() => [false, false]), aus: c.ausgaenge.map(() => false) });
+    });
+    const stellungen = [];
+    const ausgaenge = (z) => innere.forEach((x, i) => (
+      z.inneres[anlage.inneres[i].id].aus.forEach((v, k) => { if (v === 1) x.aus[k] = true; })));
+    return {
+      beobachtet: (z, a) => {
+        ausgaenge(z);
+        innere.forEach((x, i) => {
+          if (a.innere[i].versorgt !== 1) return;
+          x.versorgt = true;
+          a.innere[i].ein.forEach((v, k) => { x.ein[k][v] = true; });
+        });
+      },
+      schritt: (r) => { if (innere.size > 0) r.endstaende.forEach((x) => x.weg.forEach((w) => ausgaenge(w.zustand))); },
+      stellung: (st) => { if (innere.size > 0) stellungen.push(st); },
+      stellungen: () => stellungen,
+      von: (i) => innere.get(i),
+      alle: () => Array.from(innere.keys()),
+    };
+  }
   function neuerBeobachter(daten, anlage) {
     const aktiv = daten.slots.map(() => 0);
     const gesehen = new Set();
     const diagnosen = [];
     const motoren = motorBeobachter(anlage);
+    const innere = innenBeobachter(anlage);
     return {
       motoren: motoren,
-      beobachtet: (vektor, a) => {
+      innere: innere,
+      beobachtet: (vektor, z, a) => {
         vektor.forEach((v, k) => { if (v === 1) aktiv[k] = 1; });
         motoren.beobachtet(a);
+        innere.beobachtet(z, a);
       },
       stellung: (schluessel, z) => {
         if (gesehen.size >= MAX_DIAGNOSESTELLUNGEN || gesehen.has(schluessel)) return;
         gesehen.add(schluessel);
-        const d = ohneFehler(PlanSim.diagnosen(anlage, stellungVon(anlage, z)));
+        const st = stellungVon(anlage, z);
+        innere.stellung(st);
+        const d = ohneFehler(PlanSim.diagnosen(anlage, st));
         d.filter((x) => x.bauteil === undefined).forEach((x) => diagnosen.push(x));
       },
-      nieAktiv: (kennzeichen) => aktiv[daten.betriebsmittel.findIndex((b) => b.kennzeichen === kennzeichen)] === 0,
+      nieAktiv: (kennzeichen) => aktiv[daten.slots.findIndex((s) => s.wie === 'wert' && s.kennzeichen === kennzeichen)] === 0,
       diagnosen: () => diagnosen,
     };
   }
@@ -3971,6 +4073,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const merkeZuGross = (r) => { zuGross = zuGross || r.zuGross; };
     const zustandDesFalls = (r, endstand) => {
       merkeZuGross(r);
+      beobachter.innere.schritt(r);
       return r.schwingen !== null || r.zuGross ? null : r.endstaende[endstand || 0].zustand;
     };
     const ergebnis = (z, e) => {
@@ -4005,7 +4108,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       beobachte: (z) => {
         const a = ohneFehler(PlanSim.auswerten(anlage, stellungVon(anlage, z)));
         const vektor = leser.map((l) => l(z, a));
-        beobachter.beobachtet(vektor, a);
+        beobachter.beobachtet(vektor, z, a);
         return vektor;
       },
     };
@@ -4109,6 +4212,55 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     return teile;
   }
+  const genannteEingaenge = (c) => c.klemmen.eingaenge.map((x, k) => k).filter((k) => c.klemmen.eingaenge[k].verwendet || c.klemmen.eingaenge[k].angeschlossen);
+  const genannteAusgaenge = (c) => c.klemmen.ausgaenge.map((x, k) => k).filter((k) => c.klemmen.ausgaenge[k].angesteuert || c.klemmen.ausgaenge[k].angeschlossen > 0);
+  function klemmenText(c, bild) {
+    if (!bild.versorgt) return c.bezeichnung + ' ist nicht versorgt';
+    const eins = genannteEingaenge(c).filter((k) => bild.ein[k] === 1).map((k) => c.klemmen.eingaenge[k].name)
+      .concat(genannteAusgaenge(c).filter((k) => bild.aus[k] === 1).map((k) => c.klemmen.ausgaenge[k].name));
+    const alle = genannteEingaenge(c).length + genannteAusgaenge(c).length;
+    if (eins.length === 0) return 'an ' + c.bezeichnung + ': alles 0';
+    return 'an ' + c.bezeichnung + ': ' + eins.map((n) => n + ' = 1').join(', ') + (eins.length < alle ? ', sonst alles 0' : '');
+  }
+  function bleibtText(c, bild) {
+    return [1, 0].map((wert) => ({ wert: wert, namen: genannteAusgaenge(c).filter((k) => bild.aus[k] === wert).map((k) => c.klemmen.ausgaenge[k].name) }))
+      .filter((g) => g.namen.length > 0)
+      .map((g) => aufzaehlung(g.namen) + (g.namen.length === 1 ? ' bleibt ' : ' bleiben ') + g.wert).join(', ');
+  }
+  function klemmenAenderungen(anlage, davor, verlauf) {
+    const vorn = [];
+    const hinten = [];
+    const bilder = verlauf.bilder;
+    anlage.inneres.filter((c) => c.klemmen !== undefined).forEach((c) => {
+      const vorher = davor.innenleben[c.id];
+      const nachher = bilder[bilder.length - 1].innenleben[c.id];
+      const wann = (lies) => letzteAenderung(bilder, davor, (a) => lies(a.innenleben[c.id]));
+      const geschaltet = c.klemmen.ausgaenge.map((x, k) => k).filter((k) => vorher.aus[k] !== nachher.aus[k]);
+      if (vorher.versorgt !== nachher.versorgt) {
+        const aus = geschaltet.map((k) => c.klemmen.ausgaenge[k].name);
+        hinten.push({ bild: wann((x) => x.versorgt), text: nachher.versorgt
+          ? c.bezeichnung + ' ist jetzt versorgt, ' + klemmenText(c, nachher)
+          : c.bezeichnung + ' verliert die Versorgung' + (aus.length > 0 ? ' und schaltet ' + aufzaehlung(aus) + ' aus' : '') });
+        return;
+      }
+      for (let i = 0; i < bilder.length; i++) {
+        const hier = geschaltet.filter((k) => wann((x) => x.aus[k]) === i);
+        const teile = [1, 0].map((wert) => ({ wert: wert, namen: hier.filter((k) => nachher.aus[k] === wert).map((k) => c.klemmen.ausgaenge[k].name) }))
+          .filter((g) => g.namen.length > 0)
+          .map((g) => (g.namen.length === 1 ? 'Ausgang ' : 'die Ausgänge ') + aufzaehlung(g.namen) + (g.wert === 1 ? ' ein' : ' aus'));
+        if (teile.length > 0) vorn.push({ bild: i, text: c.bezeichnung + ' schaltet ' + teile.join(' und ') });
+      }
+      const ein = genannteEingaenge(c).filter((k) => vorher.ein[k] !== nachher.ein[k]);
+      if (ein.length === 0) return;
+      const bleibt = geschaltet.length === 0 ? bleibtText(c, nachher) : '';
+      hinten.push({
+        bild: Math.max.apply(null, ein.map((k) => wann((x) => x.ein[k]))),
+        text: 'an ' + c.bezeichnung + ': ' + ein.map((k) => c.klemmen.eingaenge[k].name + ' = ' + nachher.ein[k]).join(', ') +
+          (bleibt === '' ? '' : '; ' + bleibt),
+      });
+    });
+    return { vorn: vorn, hinten: hinten };
+  }
   function zurueckgeschaltet(anlage, davor, verlauf) {
     const teile = [];
     const nachher = verlauf.bilder[verlauf.bilder.length - 1];
@@ -4141,14 +4293,20 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function aenderungenText(anlage, davor, e, verlauf) {
     const nachher = verlauf.bilder[verlauf.bilder.length - 1];
     const sichtbar = sichtbare(anlage, nachher);
-    const aenderungen = sichtbar.reduce((summe, s) => summe.concat(aenderungenVon(s, davor, verlauf, e)), [])
-      .concat(zurueckgeschaltet(anlage, davor, verlauf));
+    const klemmen = klemmenAenderungen(anlage, davor, verlauf);
+    const aenderungen = sichtbar.reduce((summe, s) => summe.concat(aenderungenVon(s, davor, verlauf, e)), klemmen.vorn)
+      .concat(zurueckgeschaltet(anlage, davor, verlauf), klemmen.hinten);
     const noch = sichtbar.filter((s) => davor.betriebsmittel[s.index].ausgeloest && s.jetzt.ausgeloest)
       .map((s) => s.bm.name + ' ist noch ausgelöst');
     const teile = erzaehle(verlauf, aenderungen).concat(noch);
     return teile.length === 0 ? 'nichts ändert sich' : teile.join(', ');
   }
   function startText(anlage, verlauf) {
+    const bild = verlauf.bilder[verlauf.bilder.length - 1];
+    const klemmen = anlage.inneres.filter((c) => c.klemmen !== undefined).map((c) => klemmenText(c, bild.innenleben[c.id]));
+    return [startTextAussen(anlage, verlauf)].concat(klemmen).join('; ');
+  }
+  function startTextAussen(anlage, verlauf) {
     const nachher = verlauf.bilder[verlauf.bilder.length - 1];
     if (verlauf.entscheidungen.every((x) => x === null)) return zustandText(anlage, nachher);
     const stromlos = { betriebsmittel: nachher.betriebsmittel.map(() => ({ angezogen: false })) };
@@ -4519,7 +4677,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
     return ergebnisDerRegel(zweigProbleme(zweige, marken, k).concat(verstoesse), zweige.length);
   }
-  function verbundeneNetze(anlage, schuetzt) {
+  function verbundeneNetze(anlage, trennt) {
     const eltern = [];
     for (let n = 0; n < anlage.netze.anzahl; n++) eltern.push(n);
     const finde = (x) => {
@@ -4532,14 +4690,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     };
     anlage.bauteile.forEach((b) => {
       const e = PlanBibliothek.eintrag(b.typ);
-      const leitet = e.rolle === 'kontakt' || (e.rolle === 'schutz' && !schuetzt(e));
-      if (leitet) {
+      if ((e.rolle === 'kontakt' || e.rolle === 'schutz') && !trennt(e, b)) {
         PlanBibliothek.polPaare(b.typ).forEach((p) => {
           if (b.netze[p.o] !== undefined && b.netze[p.u] !== undefined) vereine(b.netze[p.o], b.netze[p.u]);
         });
       }
       if (e.inneres !== null) {
-        e.ausgaenge.forEach((paar) => {
+        e.ausgaenge.forEach((paar, i) => {
+          if (trennt(e, b, i)) return;
           const von = paar[0];
           const nach = paar[1];
           const a = b.netze[von];
@@ -4562,13 +4720,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     return phasen;
   }
-  function aufzaehlung(namen) {
-    if (namen.length < 2) return namen.join('');
-    return namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
-  }
   function istVerbraucher(b) {
     const rolle = PlanBibliothek.eintrag(b.typ).rolle;
-    return rolle === 'spule' || rolle === 'verbraucher';
+    return rolle === 'spule' || rolle === 'verbraucher' || rolle === 'inneres';
+  }
+  function verbraucherNetze(b) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    const klemmen = e.inneres === null ? Object.keys(b.netze) : [e.versorgung.leiter, e.versorgung.neutral];
+    return klemmen.filter((key) => b.netze[key] !== undefined).map((key) => b.netze[key]);
   }
   function zwischen(leiter, b) {
     return 'Zwischen ' + aufzaehlung(Array.from(leiter).sort()) + ' und ' + (b.bmk || symbolName(b));
@@ -4585,8 +4744,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.anlage.bauteile.filter(istVerbraucher).forEach((b) => {
       beurteilt++;
       const erreicht = new Set();
-      Object.keys(b.netze).forEach((schluessel) => {
-        const menge = phasen.get(finde(b.netze[schluessel]));
+      verbraucherNetze(b).forEach((netz) => {
+        const menge = phasen.get(finde(netz));
         if (menge !== undefined) menge.forEach((p) => erreicht.add(p));
       });
       if (erreicht.size === 0) return;
@@ -4617,7 +4776,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const besetzung = new Map();
     const zaehle = (netz) => besetzung.set(finde(netz), (besetzung.get(finde(netz)) || 0) + 1);
     for (let n = 0; n < anlage.netze.anzahl; n++) anlage.netze.leiter[n].forEach(() => zaehle(n));
-    anlage.bauteile.filter(istVerbraucher).forEach((b) => Object.keys(b.netze).forEach((key) => zaehle(b.netze[key])));
+    anlage.bauteile.filter(istVerbraucher).forEach((b) => verbraucherNetze(b).forEach(zaehle));
     const anSchutz = new Set();
     anlage.bauteile.filter((b) => schuetzt(PlanBibliothek.eintrag(b.typ)))
       .forEach((b) => Object.keys(b.netze).forEach((key) => anSchutz.add(finde(b.netze[key]))));
@@ -4790,6 +4949,90 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
     return saetze.length > 0 ? saetze.join(' ') : null;
   }
+  function haengtAnFremdemSchutz(anlage, m, i, k, wert) {
+    const fremde = anlage.betriebsmittel.filter((bm) => bm.fremd && bm.liste === 'ausg').map((bm) => bm.platz);
+    return fremde.some((platz) => m.beobachter.innere.stellungen().some((st) => {
+      const ausg = st.ausg.slice();
+      ausg[platz] = 1;
+      const x = ohneFehler(PlanSim.auswerten(anlage, Object.assign({}, st, { ausg: ausg }))).innere[i];
+      return x.versorgt === 1 && x.ein[k] !== wert;
+    }));
+  }
+  function nieSaetze(anlage, m, i) {
+    const c = anlage.inneres[i];
+    const gesehen = m.beobachter.innere.von(i);
+    if (!gesehen.versorgt) {
+      return [{ text: c.bezeichnung + ' ist in keinem Zustand versorgt: Nötig sind ein Außenleiter und der Neutralleiter an den Versorgungsklemmen.',
+        ausgaenge: c.ausgaenge.map((x, k) => k) }];
+    }
+    if (c.klemmen.leer) return [];
+    const saetze = [];
+    let unsicher = false;
+    c.klemmen.eingaenge.forEach((x, k) => {
+      const werte = gesehen.ein[k];
+      if (!x.verwendet || !x.angeschlossen || (werte[0] && werte[1])) return;
+      const wert = werte[1] ? 1 : 0;
+      if (haengtAnFremdemSchutz(anlage, m, i, k, wert)) unsicher = true;
+      else saetze.push({ text: 'Eingang ' + x.name + ' von ' + c.bezeichnung + ' ist immer ' + wert + '.', ausgaenge: [] });
+    });
+    if (unsicher) return saetze;
+    c.klemmen.ausgaenge.forEach((x, k) => {
+      if (!x.angesteuert || x.angeschlossen < 2 || gesehen.aus[k]) return;
+      saetze.push({ text: 'Ausgang ' + x.name + ' von ' + c.bezeichnung + ' ist in keinem Zustand 1.', ausgaenge: [k] });
+    });
+    return saetze;
+  }
+  function noetigeSlots(baum) {
+    if (baum.op === 'var') return [baum.v.k];
+    if (baum.op === 'und') return noetigeSlots(baum.l).concat(noetigeSlots(baum.r));
+    if (baum.op === 'oder') {
+      const rechts = noetigeSlots(baum.r);
+      return noetigeSlots(baum.l).filter((k) => rechts.indexOf(k) >= 0);
+    }
+    return [];
+  }
+  function totOhneAusgang(anlage, i, k) {
+    const tot = new Set();
+    const id = anlage.inneres[i].id;
+    for (;;) {
+      const vorher = tot.size;
+      const finde = verbundeneNetze(anlage, (e, b, nr) => (nr === undefined ? e.ruhe === 's' && tot.has(b.bm) : b.id === id && nr === k));
+      const mit = (passt) => {
+        const wurzeln = new Set();
+        for (let n = 0; n < anlage.netze.anzahl; n++) if (anlage.netze.leiter[n].some(passt)) wurzeln.add(finde(n));
+        return (netz) => netz !== undefined && wurzeln.has(finde(netz));
+      };
+      const phase = mit((leiter) => PlanSim.PHASEN.indexOf(leiter) >= 0);
+      const neutral = mit((leiter) => leiter === 'N');
+      anlage.betriebsmittel.forEach((bm, index) => {
+        if (bm.abwesend || tot.has(index)) return;
+        const haupt = anlage.bauteile.find((b) => b.id === bm.haupt[0]);
+        const n = haupt.netze;
+        if (istMotor(bm)) {
+          if (!['u1', 'v1', 'w1'].every((key) => phase(n[key]))) tot.add(index);
+        } else if (istVerbraucher(haupt) && PlanBibliothek.eintrag(haupt.typ).inneres === null) {
+          if (!(phase(n.o) && neutral(n.u)) && !(phase(n.u) && neutral(n.o))) tot.add(index);
+        }
+      });
+      if (tot.size === vorher) return tot;
+    }
+  }
+  function grundAmInneren(zeile, daten, anlage, m) {
+    const noetig = noetigeSlots(zeile.baum).filter((k) => daten.slots[k].wie !== 'spannung' && daten.slots[k].wie !== 'kurzschluss')
+      .map((k) => bmIndexDerAufgabe(anlage, daten.slots[k].kennzeichen));
+    const texte = [];
+    m.beobachter.innere.alle().forEach((i) => {
+      PlanSim.programmHinweise(anlage.inneres[i]).concat(nieSaetze(anlage, m, i)).forEach((s) => {
+        const erklaert = s.ausgaenge.some((k) => {
+          if (m.beobachter.innere.von(i).aus[k]) return false;
+          const tot = totOhneAusgang(anlage, i, k);
+          return noetig.some((index) => tot.has(index));
+        });
+        if (erklaert && texte.indexOf(s.text) < 0) texte.push(s.text);
+      });
+    });
+    return texte.length > 0 ? texte.join(' ') : null;
+  }
   function basisZeile(zeile) {
     const r = { id: zeile.id, text: zeile.text, punkte: zeile.punkte, art: zeile.art };
     if (zeile.kategorie !== undefined) r.kategorie = zeile.kategorie;
@@ -4877,8 +5120,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
     }
     if (zeile.art === 'erreichbar' && !r.erfuellt && fehlt.length === 0) {
-      const grund = grundAmMotor(zeile, daten, anlage, m);
-      if (grund !== null) r.grund = grund;
+      const gruende = [grundAmMotor(zeile, daten, anlage, m), grundAmInneren(zeile, daten, anlage, m)].filter((g) => g !== null);
+      if (gruende.length > 0) r.grund = gruende.join(' ');
     }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
@@ -4910,8 +5153,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const erfl = schwingt === null ? urteile(daten, anlage, ergebnis) : daten.zeilen.map((z) => (z.art === 'form' ? 0 : 1));
     return { schwingt: schwingt, erfl: erfl };
   }
-  function hinweiseVon(anlage, m) {
+  function hinweiseVon(anlage, m, vollstaendig) {
     const texte = anlage.hinweise.slice();
+    if (vollstaendig) m.beobachter.innere.alle().forEach((i) => nieSaetze(anlage, m, i).forEach((s) => texte.push(s.text)));
     m.beobachter.diagnosen().forEach((d) => {
       const satz = d.kennzeichen + ': ' + d.text;
       if (m.beobachter.nieAktiv(d.kennzeichen) && texte.indexOf(satz) < 0) texte.push(satz);
@@ -4967,7 +5211,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       hoechstpunkte: daten.hoechstpunkte,
       schwingt: urteil.schwingt !== null,
       zustaende: ergebnis.zustaende,
-      hinweise: hinweiseVon(anlage, m),
+      hinweise: hinweiseVon(anlage, m, urteil.schwingt === null),
       quellen: quellenDesBerichts(m.quellenListe),
       fehlende: fehlendeDesBerichts(anlage),
       ergebnisse: ergebnisse,
@@ -5066,7 +5310,23 @@ body { margin: 0; padding: .5rem; background: transparent; }
         schaltung: Object.assign({}, muster, { bauteile: muster.bauteile.filter((b) => haupt.indexOf(b) < 0) }),
       });
     });
-    return liste;
+    return liste.concat(mitLeeremInneren(muster));
+  }
+  function mitLeeremInneren(muster) {
+    return muster.bauteile.filter((b) => {
+      const e = istObjekt(b) ? PlanBibliothek.eintrag(b.typ) : null;
+      return e !== null && e.inneres !== null;
+    }).map((b) => {
+      const ohne = Object.assign({}, b);
+      delete ohne.inneres;
+      return {
+        kennzeichen: PlanBibliothek.kennzeichenSchluessel(b.bmk),
+        art: PlanBibliothek.eintrag(b.typ).antrieb,
+        bauteile: [b.id],
+        ohneInneres: true,
+        schaltung: Object.assign({}, muster, { bauteile: muster.bauteile.map((x) => (x === b ? ohne : x)) }),
+      };
+    });
   }
   function bericht(aufgabe, schaltung, optionen) {
     const suche = starteBewertung(aufgabe, schaltung, optionen);
@@ -5111,7 +5371,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     const bmk = typeof b.bmk === 'string' ? b.bmk.trim() : b.bmk;
     return gemeinsam.concat([bmk === undefined ? '' : bmk, b.anschluesse === undefined ? {} : b.anschluesse, b.zeit, b.laenge,
-      b.leiter, b.inneres]);
+      b.leiter, PlanSim.pruefformInneres(b)]);
   }
   function fingerabdruck(schaltung) {
     const fehler = fingerabdruckFehler(schaltung);
@@ -5314,7 +5574,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     };
   }
   function vergleichsSlots(daten) {
-    const slots = daten.betriebsmittel.map((b) => ({ wie: 'wert', kennzeichen: b.kennzeichen, art: b.art }));
+    const slots = daten.betriebsmittel.filter((b) => hatGroesse(b.art)).map((b) => ({ wie: 'wert', kennzeichen: b.kennzeichen, art: b.art }));
     slots.push({ wie: 'kurzschluss', kennzeichen: KURZSCHLUSS, art: null });
     daten.betriebsmittel.forEach((b) => {
       Object.keys(FUNKTIONEN).forEach((f) => {
@@ -9015,6 +9275,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
           geordneteSchluessel(b.anschluesse || {}, schluessel).forEach((k) => {
             if (b.anschluesse[k] !== '') bezeichnungen.push([k, b.anschluesse[k] ]);
           });
+          const inneres = global.PlanSim.pruefformInneres(b);
           return [
             b.id,
             b.typ,
@@ -9022,7 +9283,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
             bezeichnungen,
             b.zeit === undefined ? null : b.zeit,
             b.leiter === undefined ? null : b.leiter,
-            b.inneres === undefined ? null : b.inneres,
+            inneres === undefined ? null : inneres,
           ];
         });
       const strompfade = this.strompfade

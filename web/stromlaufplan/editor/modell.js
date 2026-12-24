@@ -1421,6 +1421,7 @@
           geordneteSchluessel(b.anschluesse || {}, schluessel).forEach((k) => {
             if (b.anschluesse[k] !== '') bezeichnungen.push([k, b.anschluesse[k] ]);
           });
+          const inneres = global.PlanSim.pruefformInneres(b);
           return [
             b.id,
             b.typ,
@@ -1428,7 +1429,7 @@
             bezeichnungen,
             b.zeit === undefined ? null : b.zeit,
             b.leiter === undefined ? null : b.leiter,
-            b.inneres === undefined ? null : b.inneres,
+            inneres === undefined ? null : inneres,
           ];
         });
       const strompfade = this.strompfade

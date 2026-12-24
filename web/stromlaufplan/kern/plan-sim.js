@@ -31,7 +31,8 @@
  *       deren waagerechte Anschlussausdehnungen sich überlappen (auch bei einem gemeinsamen Randpunkt, die Hülle der
  *       Überlappung): Ein dreipoliges Symbol ist eine einzige Ausdehnung und zählt einmal, ein paralleler Zweig
  *       (Selbsthaltung) hat andere Spalten und damit eigene Nummer. Schienen und freie Texte haben keine Anschlüsse und
- *       gehören nie zu einem Zweig. Gebildet wird nur aus den Lagen der Bauteile, nie aus Leitungen (ein um 90° gedrehtes
+ *       gehören nie zu einem Zweig, ebenso wenig ein Bauteil mit Innenleben: An seinen Klemmen enden mehrere Strompfade,
+ *       und seine Breite fasste sie zu einem zusammen. Gebildet wird nur aus den Lagen der Bauteile, nie aus Leitungen (ein um 90° gedrehtes
  *       Bauteil kann deshalb zwei Spalten zu einem Zweig verbinden). `nr` ist die laufende Nummer ab „1“ als Text (so
  *       nummeriert die Stufe „automatisch“), `x1` und `x2` sind die äußeren Ränder der Ausdehnung, `bauteile` die
  *       Kennungen, sortiert. Hängt nicht von der Reihenfolge der Eingabe ab. Wie `lies` und `netze` nimmt die Funktion
@@ -39,6 +40,8 @@
  *       Drehung, keine Kennung), zählt nicht mit; sie wirft nie. Ohne lesbare Bauteile ist das Ergebnis leer.
  *   artName(art) → Text
  *       Wie die Art eines Betriebsmittels in Sätzen heißt, mit unbestimmtem Artikel („ein Taster“).
+ *   istAngeschlossen(anlage, netz) → true oder false
+ *       Ob an dem Netz mehr hängt als ein einzelner Anschluss.
  *   oderListe(namen) → Text
  *       Mehrere Namen als Aufzählung mit „oder“.
  *   zulaessigeArten(eintrag) → [Art]
@@ -72,7 +75,16 @@
  *   anzeige(anlage, zustand) → was eine Anzeige braucht, oder { fehler }; alles darin sind Kopien
  *   zustandsSchluessel(anlage, zustand) → Text oder { fehler }
  *       Der Zustand als Schlüssel für die Suche der Bewertung (ohne `ks`); die Form steht an der Funktion.
- *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse })
+ *   pruefformInneres(bauteil) → JSON-Wert
+ *       Was am Innenleben eines Bauteils für sein Verhalten zählt, für den Fingerabdruck und den Vergleich zweier Fassungen
+ *       eines Plans: das Ergebnis von `pruefform` des angemeldeten Verhaltens, ohne eines `bauteil.inneres` unverändert.
+ *   programmHinweise(c) → [{ text, ausgaenge: [Index] }]
+ *       Wo Programm und Verdrahtung des Bauteils c aus `anlage.inneres` nicht zusammenpassen, als Tatsachen; `ausgaenge`
+ *       sind die Ausgänge, von denen der Satz sagt, dass das Programm sie nicht ansteuert. Leer, wenn das Verhalten seine
+ *       Klemmen nicht beschreibt. Dieselben Sätze stehen in `anlage.hinweise`.
+ *   undListe(namen) → Text
+ *       Mehrere Namen als Aufzählung mit „und“.
+ *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse, pruefform?, klemmen? })
  *       Meldet das Verhalten eines Bauteils mit Innenleben an (docs/adr/0020-editoren-sind-komponenten.md); die
  *       Verträge stehen an der Funktion. Die Bibliothek erklärt zu einem Typ mit `inneres: '<name>'` die Klemmen
  *       (siehe plan-bibliothek.js).
@@ -687,10 +699,10 @@
   // ------------------------------------------------------------------
   // Zweige (Strompfade)
   // ------------------------------------------------------------------
-  /** Die waagerechte Ausdehnung { id, x1, x2 } der Anschlüsse eines gelesenen Bauteils; null, wenn es sie nicht gibt. */
+  /** Die waagerechte Ausdehnung { id, x1, x2 } der Anschlüsse eines gelesenen Bauteils; null, wenn es zu keinem Zweig gehört. */
   function anschlussAusdehnung(b) {
     const e = PlanBibliothek.eintrag(b.typ);
-    if (!e || e.anschluesse.length === 0 || keinKennungsText(b.id)) return null;
+    if (!e || e.anschluesse.length === 0 || e.inneres !== null || keinKennungsText(b.id)) return null;
     if (typeof b.x !== 'number' || typeof b.y !== 'number' || !isFinite(b.x) || !isFinite(b.y)) return null;
     if (PlanBibliothek.DREHUNGEN.indexOf(b.dreh) < 0) return null;
     const xs = PlanBibliothek.anschlussLagen(b).map((a) => a.x);
@@ -732,11 +744,12 @@
 
   /**
    * Meldet das Verhalten eines Bauteils mit Innenleben an (docs/adr/0020-editoren-sind-komponenten.md). Die Bibliothek
-   * nennt es mit dem Feld `inneres` einer Zeile. Alle vier Funktionen sind rein und sehen nie etwas anderes als ihre
+   * nennt es mit dem Feld `inneres` einer Zeile. Alle Funktionen sind rein und sehen nie etwas anderes als ihre
    * Argumente: keine Uhr, kein Zufall. Zustände sind undurchsichtige JSON-Werte; der Kern gibt der Komponente immer
    * eine Kopie.
    *
    *   erzeuge(daten)         daten ist `bauteil.inneres` des Plans (zum Beispiel die Schaltung eines Logikprogramms).
+   *                          Fehlt es (undefined), gilt das leere Innenleben, und das ist kein Fehler.
    *                          → { fehler?: [Sätze], zustand }. Einmal je Bauteil beim Übersetzen. Die Einträge von
    *                          `fehler` (darf fehlen) werden Fehler des Plans; der Kern setzt den Namen des Bauteils
    *                          davor und liest `fehler` vor `zustand`. Ohne Fehler muss `zustand` da sein. Eine Ausnahme
@@ -756,8 +769,17 @@
    *   ereignisse(zustand)    → Liste ausstehender Zeitereignisse, [] wenn es keine gibt. Der Kern ruft sie nicht auf und
    *                          führt keine Zeitereignisse eines Bauteils mit Innenleben aus: `ereignisse` und `schritt` des
    *                          Kerns kennen nur die Zeitabläufe der Relais.
+   *   pruefform(daten)       (darf fehlen) daten wie bei `erzeuge` → JSON-Wert, der für zwei Innenleben gleich ist, wenn
+   *                          sie sich nur in etwas unterscheiden, was `erzeuge` nicht liest (die Lage eines Bausteins).
+   *                          Muss auch zu Daten, die `erzeuge` ablehnt, einen Wert liefern; sie wirft nie.
+   *   klemmen(zustand)       (darf fehlen) Für ein Bauteil mit einem Programm, das Lernende schreiben: wie die Klemmen darin
+   *                          heißen und was es mit ihnen tut. zustand ist der aus `erzeuge`. → { leer, eingaenge: [{ name,
+   *                          verwendet }], ausgaenge: [{ name, angesteuert }] }, in der Reihenfolge der Bibliothek. leer: Es
+   *                          gibt kein Programm; verwendet: Es liest den Eingang; angesteuert: Etwas darin bestimmt den
+   *                          Ausgang. Nur damit nennen Hinweise und Gegenbeispiele die Klemmen; am Verhalten ändert es nichts.
    *
-   * Ein Name ohne Text, ein bereits angemeldeter Name und eine fehlende Funktion sind Programmierfehler.
+   * Ein Name ohne Text, ein bereits angemeldeter Name, eine fehlende Pflichtfunktion, ein Feld `pruefform` oder `klemmen`,
+   * das keine Funktion ist, und eine Beschreibung mit einer falschen Zahl von Klemmen sind Programmierfehler.
    */
   function registriereInneres(name, verhalten) {
     if (typeof name !== 'string' || name === '') throw new Error('PlanSim: Der Name eines Innenlebens muss ein Text sein.');
@@ -766,13 +788,26 @@
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
+    ['pruefform', 'klemmen'].forEach((f) => {
+      if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
+        throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
+      }
+    });
     if (INNERES.has(name)) throw new Error('PlanSim: Das Innenleben „' + name + '“ ist bereits angemeldet.');
     INNERES.set(name, {
       erzeuge: verhalten.erzeuge,
       schritt: verhalten.schritt,
       schluessel: verhalten.schluessel,
       ereignisse: verhalten.ereignisse,
+      pruefform: verhalten.pruefform,
+      klemmen: verhalten.klemmen,
     });
+  }
+
+  function pruefformInneres(bauteil) {
+    const e = PlanBibliothek.eintrag(bauteil.typ);
+    const v = e !== null && e.inneres !== null ? INNERES.get(e.inneres) : undefined;
+    return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
   }
 
   /** Das Verhalten zu einem Bauteil der Anlage; fehlt es in dieser Umgebung, ist das ein Programmierfehler. */
@@ -821,6 +856,53 @@
     return r;
   }
 
+  /** Ob an dem Netz mehr hängt als ein einzelner Anschluss: ein weiterer oder eine Schiene. -1 ist kein Netz. */
+  function istAngeschlossen(anlage, netz) {
+    return netz >= 0 && (anlage.netzAnschluesse[netz].length >= 2 || anlage.netze.leiter[netz].length > 0);
+  }
+
+  /** Trägt in den Eintrag c ein, was sein Verhalten über die Klemmen sagt, und was im Plan daran angeschlossen ist. */
+  function beschreibeKlemmen(verhalten, c, anlage) {
+    if (verhalten.klemmen === undefined) return;
+    const k = verhalten.klemmen(kopiereJson(c.start));
+    if (k.eingaenge.length !== c.eingaenge.length || k.ausgaenge.length !== c.ausgaenge.length) {
+      throw new Error('PlanSim: Das Innenleben von ' + c.bezeichnung + ' beschreibt nicht jede seiner Klemmen.');
+    }
+    const belegt = (netz) => istAngeschlossen(anlage, netz);
+    c.klemmen = {
+      leer: k.leer,
+      eingaenge: k.eingaenge.map((x, i) => ({ name: x.name, verwendet: x.verwendet, angeschlossen: belegt(c.eingaenge[i]) })),
+      ausgaenge: k.ausgaenge.map((x, i) => ({ name: x.name, angesteuert: x.angesteuert, angeschlossen: c.ausgaenge[i].filter(belegt).length })),
+    };
+  }
+
+  function programmHinweise(c) {
+    if (c.klemmen === undefined) return [];
+    const wer = c.bezeichnung;
+    const alle = c.klemmen.ausgaenge.map((x, i) => i);
+    if (c.klemmen.leer) return [{ text: 'Das Programm von ' + wer + ' ist leer.', ausgaenge: alle }];
+    const saetze = [];
+    const melde = (namen, satz, ausgaenge) => {
+      if (namen.length > 0) saetze.push({ text: satz(undListe(namen), namen.length === 1), ausgaenge: ausgaenge });
+    };
+    const ein = (passt) => c.klemmen.eingaenge.filter(passt).map((x) => x.name);
+    const aus = (passt) => alle.filter((i) => passt(c.klemmen.ausgaenge[i]));
+    const namen = (liste) => liste.map((i) => c.klemmen.ausgaenge[i].name);
+    melde(ein((x) => x.verwendet && !x.angeschlossen), (n) => (
+      'Das Programm von ' + wer + ' verwendet ' + n + ', an ' + n + ' ist nichts angeschlossen.'), []);
+    melde(ein((x) => !x.verwendet && x.angeschlossen), (n) => (
+      'An ' + n + ' von ' + wer + ' ist etwas angeschlossen, das Programm verwendet ' + n + ' nicht.'), []);
+    const ungesteuert = aus((x) => !x.angesteuert && x.angeschlossen > 0);
+    melde(namen(ungesteuert), (n) => (
+      'An ' + n + ' von ' + wer + ' ist etwas angeschlossen, das Programm steuert ' + n + ' nicht an.'), ungesteuert);
+    melde(namen(aus((x) => x.angesteuert && x.angeschlossen === 0)), (n) => (
+      'Das Programm von ' + wer + ' steuert ' + n + ' an, an ' + n + ' ist nichts angeschlossen.'), []);
+    melde(namen(aus((x) => x.angesteuert && x.angeschlossen === 1)), (n, eins) => (
+      'Das Programm von ' + wer + ' steuert ' + n + ' an, an ' + n + ' ist ' + (eins ? '' : 'jeweils ') +
+        'nur eine der beiden Klemmen angeschlossen.'), []);
+    return saetze;
+  }
+
   /** Der Eintrag in `anlage.inneres` zu dem Bauteil b mit dem Eintrag e der Bibliothek; `erster` s. `uebersetze`. */
   function innenlebenDerAnlage(b, e, start, erster, anlage, zweigeDesPlans) {
     const kennzeichen = kennzeichenVon(b.bmk);
@@ -857,7 +939,10 @@
         }
         const r = erzeugeInneres(v, b, name, fehler);
         if (r === null) return;
-        anlage.inneres.push(innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans));
+        const c = innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans);
+        beschreibeKlemmen(v, c, anlage);
+        programmHinweise(c).forEach((s) => anlage.hinweise.push(s.text));
+        anlage.inneres.push(c);
         erster += e.ausgaenge.length;
       });
   }
@@ -895,10 +980,16 @@
     leuchte: 'eine Leuchte',
     motor3: 'ein Drehstrommotor mit drei Klemmen',
     motor6: 'ein Drehstrommotor mit sechs Klemmen',
+    logo: 'eine LOGO! 230RCE',
   };
 
   function artName(art) {
     return Object.prototype.hasOwnProperty.call(ARTNAMEN, art) ? ARTNAMEN[art] : 'ein Betriebsmittel „' + art + '“';
+  }
+
+  /** Mehrere Namen als Aufzählung mit „und“. */
+  function undListe(namen) {
+    return namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
   }
 
   /** Mehrere Namen als Aufzählung mit „oder“. */
@@ -1146,7 +1237,8 @@
    *
    * anlage = {
    *   fehler        Sätze: Fehler aus lies, Kennzeichenkonflikte, Fehler der Bauteile mit Innenleben
-   *   hinweise      Sätze zu fehlenden oder falschen Betriebsmitteln der Aufgabe (keine Fehler)
+   *   hinweise      Sätze zu fehlenden oder falschen Betriebsmitteln der Aufgabe und zu Klemmen, an denen Programm und
+   *                 Verdrahtung eines Bauteils mit Innenleben nicht zusammenpassen (keine Fehler)
    *   netze         Ergebnis von `netze`, siehe oben
    *   bauteile      je Bauteil mit Kennung und Bibliothekseintrag außer Text, nach id sortiert:
    *                 { id, typ, bmk (Kennzeichen ohne Leerraum und führendes -), bm (Index in betriebsmittel oder -1),
@@ -1171,7 +1263,10 @@
    *   inneres       je Bauteil mit Innenleben, nach Kennung sortiert: { id, verhalten (Name bei registriereInneres),
    *                 bezeichnung (wie `name` bei einem Betriebsmittel), start (Zustand aus erzeuge), erster (Platz
    *                 des ersten Ausgangs in `aus` der Stellung), leiter, neutral (Netze der Versorgungsklemmen),
-   *                 eingaenge [Netz je Eingang], ausgaenge [je Ausgang ein Paar Netz, Netz] }; ein fehlendes Netz ist -1
+   *                 eingaenge [Netz je Eingang], ausgaenge [je Ausgang ein Paar Netz, Netz],
+   *                 klemmen? (nur wenn das Verhalten sie beschreibt: { leer, eingaenge: [{ name, verwendet, angeschlossen }],
+   *                 ausgaenge: [{ name, angesteuert, angeschlossen (0, 1 oder 2: wie viele Klemmen des Paars) }] }) };
+   *                 ein fehlendes Netz ist -1
    * }
    */
   function uebersetze(aufgabe, schaltung) {
@@ -3024,8 +3119,8 @@
 
   return {
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
+    lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres,
+    registriereInneres, pruefformInneres, programmHinweise, istAngeschlossen,
   };
 });

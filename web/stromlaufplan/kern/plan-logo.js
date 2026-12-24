@@ -12,7 +12,8 @@
  *   leer()       das leere Programm; alle Ausgänge bleiben 0
  *
  * Das Programm steht in `bauteil.inneres` als Schaltung der Logikaufgabe: { bloecke, einstellungen? }. Fehlt es oder ist es
- * null, gilt das leere. `einstellungen` liest hier niemand: Die Schalterstellungen kommen aus dem Plan.
+ * null, gilt das leere. Die Lagen der Bausteine zählen nicht (`pruefform`), und `einstellungen` liest hier niemand: Die
+ * Schalterstellungen kommen aus dem Plan.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) {
@@ -53,7 +54,7 @@
   }
 
   PlanBibliothek.ergaenze(TYP, {
-    gruppe: 'Sonstiges',
+    gruppe: 'Steuergeräte',
     name: 'LOGO! 230RCE',
     symbol: 'logo',
     rolle: 'inneres',
@@ -114,6 +115,12 @@
     return netz;
   }
 
+  /** Das Programm aus `bauteil.inneres`, null, wenn LogoSim es nicht lesen kann. */
+  function programmAus(daten) {
+    const programm = daten === undefined || daten === null ? leer() : daten;
+    return istObjekt(programm) && Array.isArray(programm.bloecke) && programm.bloecke.every(istBaustein) ? programm : null;
+  }
+
   function istListeOderFehlt(v) {
     return v === undefined || v === null || Array.isArray(v);
   }
@@ -128,10 +135,8 @@
   }
 
   function erzeuge(daten) {
-    const programm = daten === undefined || daten === null ? leer() : daten;
-    if (!istObjekt(programm) || !Array.isArray(programm.bloecke) || !programm.bloecke.every(istBaustein)) {
-      return { fehler: ['Das Programm ist nicht lesbar.'] };
-    }
+    const programm = programmAus(daten);
+    if (programm === null) return { fehler: ['Das Programm ist nicht lesbar.'] };
     const netz = LogoSim.uebersetze(aufgabe(), programm, false);
     if (netz.fehler.length > 0) return { fehler: netz.fehler };
     // Beim Einschalten sind alle Bausteine im Zustand 0; ein negierter Ausgang zeigt dann 1.
@@ -147,12 +152,36 @@
     return { zustand: { k: z.k, w: r.werte }, aus: netz.ausgaenge.map((i) => r.werte[i]), stabil: r.stabil };
   }
 
+  /**
+   * Die Zahlenliste des Programms: Sie enthält Bausteine, Verbindungen und Negationen, aber keine Lagen. Ein Programm mit
+   * Fehlern hat keine; dann zählt alles, was darin steht.
+   */
+  function pruefform(daten) {
+    const programm = programmAus(daten);
+    const netz = programm === null ? null : LogoSim.uebersetze(aufgabe(), programm, false);
+    return netz === null || netz.fehler.length > 0 ? ['ungueltig', daten] : LogoSim.antwortAusNetz(netz);
+  }
+
+  function klemmen(z) {
+    const plan = netzZu(z.k).plan;
+    const ausgaenge = netzZu(z.k).ausgaenge.map((i) => plan[i]);
+    const liest = (i) => plan.some((b) => b.quellen.some((q) => q !== null && q.art === 'e' && q.i === i));
+    return {
+      // Ein negierter Ausgang ohne Verbindung ist 1: Wer nur ihn setzt, hat etwas programmiert.
+      leer: plan.every((b) => ausgaenge.indexOf(b) >= 0 && b.quellen[0] === null && b.negAus === 0),
+      eingaenge: EINGAENGE.map((n, i) => ({ name: 'I' + n, verwendet: liest(i) })),
+      ausgaenge: AUSGAENGE.map((n, i) => ({ name: 'Q' + n, angesteuert: ausgaenge[i].quellen[0] !== null })),
+    };
+  }
+
   PlanSim.registriereInneres(TYP, {
     erzeuge: erzeuge,
     schritt: schritt,
     // Das Programm ändert sich in einem Lauf nie; verschieden sind nur die Werte.
     schluessel: (z) => z.w.join(''),
     ereignisse: () => [],
+    pruefform: pruefform,
+    klemmen: klemmen,
   });
 
   return { TYP, aufgabe, leer };
