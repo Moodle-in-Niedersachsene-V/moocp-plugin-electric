@@ -63,7 +63,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 ### L6 Anzeige-Schalter
 
-Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern und Öffnen; als Datei, im Test als HTML-Seite, im Element als JSON; im Element trägt der Rahmen dann `allow-downloads`, ohne Export bleibt dort nur die Zwischenablage), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export) und freiwillig **Vollbild** (nur im Element, Rahmen mit `allowfullscreen`; im Test nicht möglich). Ein Rahmen mit mehr Rechten schreibt moocp nur mit Codeausnahme und der Zustimmung der Lehrkraft.
+Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern und Öffnen; den Dateinamen legt die Person beim Speichern selbst fest, ohne Vorschlag beim ersten Mal; als Datei, im Test als HTML-Seite, im Element als JSON; im Element trägt der Rahmen dann `allow-downloads`, ohne Export bleibt dort nur die Zwischenablage), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export) und freiwillig **Vollbild** (nur im Element, Rahmen mit `allowfullscreen`; im Test nicht möglich). Ein Rahmen mit mehr Rechten schreibt moocp nur mit Codeausnahme und der Zustimmung der Lehrkraft.
 
 ### L7 Beratung
 

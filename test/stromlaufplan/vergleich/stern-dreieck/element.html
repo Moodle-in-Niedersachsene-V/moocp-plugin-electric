@@ -144,6 +144,8 @@
 .le-feld { flex: 1; min-width: 0; padding: 4px 6px; font: inherit; border: 1px solid #9A9A9A; border-radius: 3px; background: #fff; }
 .le-form-hinweis { margin: 0 0 12px; font-size: 12px; color: #555; }
 .le-form-knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
+.le-namenzeile { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.le-endung { font-family: Consolas, "Courier New", monospace; color: #444; }
 .le-frage-text { margin: 0 0 10px; }
 .le-zwischenfeld { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .le-stand-text { display: block; width: 100%; margin: 0 0 6px; font: 12px/1.3 Consolas, "Courier New", monospace; resize: vertical; }
@@ -5868,6 +5870,37 @@ body { margin: 0; padding: .5rem; background: transparent; }
       + skriptAuf + standAlsSkript(stand, form) + skriptZu + '\n'
       + skriptAuf + '\n' + skript + '\n' + skriptZu + '\n</body>\n</html>\n';
   }
+  const VERBOTENE_ZEICHEN = '\\/:*?"<>|';
+  const GERAETENAMEN = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+  const NAME_HOECHSTENS = 100;
+  function zerlegeDateiname(name) {
+    const text = String(name);
+    const m = /(\.entwurf)?\.[A-Za-z0-9]+$/.exec(text);
+    return m ? { stamm: text.slice(0, m.index), endung: m[0] } : { stamm: text, endung: '' };
+  }
+  function pruefeDateiname(eingabe, endung) {
+    let stamm = String(eingabe).trim();
+    const letzte = endung.slice(endung.lastIndexOf('.'));
+    for (const e of [endung, letzte]) {
+      if (e && stamm.toLowerCase().endsWith(e.toLowerCase())) { stamm = stamm.slice(0, -e.length).trim(); break; }
+    }
+    const nein = (meldung) => ({ stamm, meldung });
+    if (!stamm) return nein('Gib einen Dateinamen ein.');
+    const zeichen = Array.from(stamm);
+    const verboten = zeichen.filter((c, i) => VERBOTENE_ZEICHEN.indexOf(c) >= 0 && zeichen.indexOf(c) === i);
+    if (verboten.length) return nein('Diese Zeichen darf ein Dateiname nicht enthalten: ' + verboten.join(' '));
+    if (zeichen.some((c) => c.charCodeAt(0) < 32)) return nein('Der Name enthält ein unsichtbares Zeichen, zum Beispiel einen Tabulator.');
+    if (stamm.charAt(0) === '.' || stamm.charAt(stamm.length - 1) === '.') return nein('Ein Dateiname darf nicht mit einem Punkt beginnen oder enden.');
+    if (GERAETENAMEN.test(stamm)) return nein('„' + stamm + '“ ist unter Windows reserviert. Wähle einen anderen Namen.');
+    if (stamm.length > NAME_HOECHSTENS) return nein('Der Name ist zu lang (höchstens ' + NAME_HOECHSTENS + ' Zeichen).');
+    return { stamm, meldung: '' };
+  }
+  function vorbelegung(zuletzt, erstellen, abgeleitet) {
+    return zuletzt || (erstellen ? abgeleitet : '');
+  }
+  function nachDialogFehler(fehler) {
+    return fehler && fehler.name === 'AbortError' ? 'abbruch' : 'herunterladen';
+  }
   function dateiEintraegeZwischenablage(o) {
     const eintraege = [{
       text: 'In Zwischenablage kopieren',
@@ -5911,6 +5944,71 @@ body { margin: 0; padding: .5rem; background: transparent; }
       this.dialoge = dialoge;
       this.aufraeumer = aufraeumer;
       this.speichernSeit = 0;
+      this.zuletztName = '';
+    }
+    vergissDateiname() { this.zuletztName = ''; }
+    speichereUnterNamen(datei, o) {
+      const dialoge = this.dialoge;
+      const { stamm, endung } = zerlegeDateiname(datei.name);
+      const feld = h('input', { type: 'text', class: 'le-feld', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Dateiname' });
+      feld.value = vorbelegung(this.zuletztName, o.erstellen, stamm);
+      const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
+      const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Speichern' });
+      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
+      const pruefe = () => {
+        const r = pruefeDateiname(feld.value, endung);
+        meldungZeile.textContent = r.meldung;
+        ok.disabled = !!r.meldung;
+        return r;
+      };
+      const bestaetige = () => {
+        const r = pruefe();
+        if (r.meldung) return;
+        dialoge.schliesse();
+        this.schreibeDatei(r.stamm, endung, datei, o);
+      };
+      feld.addEventListener('input', pruefe);
+      feld.addEventListener('keydown', (ev) => {
+        const strgS = (ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 's';
+        if (ev.key !== 'Enter' && !strgS) return;
+        ev.preventDefault();
+        bestaetige();
+      });
+      ok.addEventListener('click', bestaetige);
+      zu.addEventListener('click', () => dialoge.schliesse());
+      dialoge.oeffne('Speichern', h('div', { class: 'le-dialog-inhalt' },
+        h('p', { class: 'le-frage-text', text: 'Gib deiner Datei einen Namen, an dem du sie später wiedererkennst.' }),
+        h('div', { class: 'le-namenzeile' }, feld, h('span', { class: 'le-endung', text: endung })),
+        meldungZeile, h('div', { class: 'le-form-knoepfe' }, ok, zu)), false);
+      pruefe();
+      feld.focus({ preventScroll: true });
+      feld.select();
+    }
+    schreibeDatei(stamm, endung, datei, o) {
+      const name = stamm + endung;
+      const ladeHerunter = () => {
+        try {
+          this.merkeSpeichern();
+          this.herunterladen(name, datei.text, datei.mime);
+        } catch (fehler) { o.misslungen(fehler); return; }
+        this.zuletztName = stamm;
+        o.gespeichert(name, true);
+      };
+      if (typeof global.showSaveFilePicker !== 'function') { ladeHerunter(); return; }
+      const ausweichen = (fehler) => { if (nachDialogFehler(fehler) === 'herunterladen') ladeHerunter(); };
+      let wahl;
+      try {
+        const art = String(datei.mime || 'application/json').split(';')[0];
+        wahl = global.showSaveFilePicker({ suggestedName: name, types: [{ accept: { [art]: [endung] } }] });
+      } catch (fehler) { ausweichen(fehler); return; }
+      wahl.then((griff) => {
+        griff.createWritable()
+          .then((strom) => strom.write(datei.text).then(() => strom.close()))
+          .then(() => {
+            this.zuletztName = pruefeDateiname(griff.name, endung).stamm;
+            o.gespeichert(griff.name, false);
+          }, o.misslungen);
+      }, ausweichen);
     }
     _frist(f, ms, beimAbbau) {
       const aufraeumen = () => {
@@ -6005,7 +6103,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       feld.focus({ preventScroll: true });
     }
   }
-  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml, dateiEintraegeLoesung, dateiEintraegeZwischenablage };
+  EditorTeile.ablage = {
+    standAlsText, standAlsSkript, seiteAlsHtml, zerlegeDateiname, pruefeDateiname, vorbelegung, nachDialogFehler,
+    dateiEintraegeLoesung, dateiEintraegeZwischenablage,
+  };
   EditorTeile.AblageOberflaeche = AblageOberflaeche;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -11649,22 +11750,21 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (typeof optionen.beiDownload === 'function') optionen.beiDownload(ergebnis);
     }
     function speichere() {
-      const ergebnis = { ok: false, fehler: '' };
       const s = stand();
       const d = typeof optionen.dateiErzeugen === 'function'
         ? optionen.dateiErzeugen(s)
         : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(s, null, 1) + '\n', mime: 'application/json' };
-      try {
-        ablageUi.merkeSpeichern();
-        ablageUi.herunterladen(d.name, d.text, d.mime);
-        ergebnis.ok = true;
-        k.zeigeMeldung('„' + d.name + '“ wird heruntergeladen.', false);
-      } catch (fehler) {
-        ergebnis.fehler = fehlerText(fehler);
-        k.zeigeMeldung('Das Speichern ist nicht gelungen.', true);
-      }
-      meldeDownload(ergebnis);
-      return ergebnis;
+      ablageUi.speichereUnterNamen(d, {
+        erstellen: false,
+        gespeichert: (name, heruntergeladen) => {
+          k.zeigeMeldung('„' + name + (heruntergeladen ? '“ wird heruntergeladen.' : '“ ist gespeichert.'), false);
+          meldeDownload({ ok: true, fehler: '' });
+        },
+        misslungen: (fehler) => {
+          k.zeigeMeldung('Das Speichern ist nicht gelungen.', true);
+          meldeDownload({ ok: false, fehler: fehlerText(fehler) });
+        },
+      });
     }
     function ladeStand(text, name, herkunft) {
       if (k.lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
@@ -11726,6 +11826,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         return;
       }
       basis = entwurf.schluessel();
+      ablageUi.vergissDateiname();
       k.passeEin();
       k.zeigeMeldung(meldung, false);
     }
@@ -11753,10 +11854,16 @@ body { margin: 0; padding: .5rem; background: transparent; }
       if (k.knoepfe.fertig) k.knoepfe.fertig.disabled = anKiLaeuft;
     }
     function schreibeEntwurf() {
-      const name = dateiname(entwurf.titel);
-      ablageUi.herunterladen(name, formatiereJson(entwurf.exportiere()) + '\n');
-      basis = entwurf.schluessel();
-      k.zeigeMeldung('Gespeichert als ' + name + ' im Download-Ordner.', false);
+      const schluessel = entwurf.schluessel();
+      const datei = { name: dateiname(entwurf.titel), text: formatiereJson(entwurf.exportiere()) + '\n', mime: 'application/json' };
+      ablageUi.speichereUnterNamen(datei, {
+        erstellen: true,
+        gespeichert: (name, heruntergeladen) => {
+          basis = schluessel;
+          k.zeigeMeldung('Gespeichert als ' + name + (heruntergeladen ? ' im Download-Ordner.' : '.'), false);
+        },
+        misslungen: () => k.zeigeMeldung('Das Speichern ist nicht gelungen.', true),
+      });
     }
     function brecheAb() {
       const tu = () => Promise.resolve().then(() => optionen.beiAbbruch()).catch((f) => k.zeigeMeldung('Das Abbrechen ist nicht gelungen: ' + fehlerText(f), true));
@@ -11771,7 +11878,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
           { trenner: true },
           k.anKi
             ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }
-            : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter', tu: schreibeEntwurf },
+            : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert den Entwurf als Datei *.entwurf.json', tu: schreibeEntwurf },
           { trenner: true },
           ...ablage.dateiEintraegeZwischenablage({ angezeigteSeite: true, sim: k.sim !== null, kopieren: kopiereStand, laden: ladeAusZwischenablage }),
         ];

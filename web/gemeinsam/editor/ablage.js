@@ -4,7 +4,11 @@
  * der Behälter der Seite heißt, gibt der Editor als `form` mit: { variable, anfang, ende, behaelterId }. Das Erzeugen
  * und Lesen eines Stands bleibt beim Editor, denn es hängt vom Format seiner Aufgabe ab.
  *
- * Dazu der Oberflächenteil (global EditorTeile.AblageOberflaeche): Herunterladen, Dateiauswahl, Kopieren in die
+ * „Speichern“ fragt immer nach dem Dateinamen: Lernende sollen ihre Dateien selbst benennen und ablegen. Vorgeschlagen
+ * wird Lernenden beim ersten Mal nichts, danach ihr letzter Name; im Erstellmodus der Name, den der Editor ableitet. Die
+ * Endung setzt der Editor.
+ *
+ * Dazu der Oberflächenteil (global EditorTeile.AblageOberflaeche): Speichern, Herunterladen, Dateiauswahl, Kopieren in die
  * Zwischenablage mit seinen Rückwegen, das Fenster zum Einfügen und der Hinweis bei gesperrtem Herunterladen, außerdem
  * die Einträge des Menüs „Datei“ für Lösungen (`ablage.dateiEintraegeLoesung`) und für die Zwischenablage allein, wie sie
  * der Erstellmodus braucht (`ablage.dateiEintraegeZwischenablage`). Wird nach dom.js geladen
@@ -46,6 +50,56 @@
       + '</head>\n<body>\n<div id="' + form.behaelterId + '"></div>\n'
       + skriptAuf + standAlsSkript(stand, form) + skriptZu + '\n'
       + skriptAuf + '\n' + skript + '\n' + skriptZu + '\n</body>\n</html>\n';
+  }
+
+  /** Zeichen, die Windows, macOS oder Linux in einem Dateinamen nicht zulassen. */
+  const VERBOTENE_ZEICHEN = '\\/:*?"<>|';
+  /** Gerätenamen, die Windows auch mit Endung nicht als Datei anlegt. */
+  const GERAETENAMEN = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+  const NAME_HOECHSTENS = 100;
+
+  /** Teilt einen Dateinamen in Stamm und Endung; „.entwurf.json“ gilt als eine Endung. */
+  function zerlegeDateiname(name) {
+    const text = String(name);
+    const m = /(\.entwurf)?\.[A-Za-z0-9]+$/.exec(text);
+    return m ? { stamm: text.slice(0, m.index), endung: m[0] } : { stamm: text, endung: '' };
+  }
+
+  /**
+   * Prüft den eingegebenen Namen für eine Datei mit der Endung `endung`. Gibt { stamm, meldung } zurück; ist `meldung`
+   * leer, darf unter `stamm` + `endung` gespeichert werden. Eine mitgetippte Endung fällt weg, damit sie nicht doppelt
+   * dasteht. Unzulässige Zeichen werden nicht ersetzt, sondern abgelehnt: Die Person soll den Namen selbst wählen.
+   */
+  function pruefeDateiname(eingabe, endung) {
+    let stamm = String(eingabe).trim();
+    const letzte = endung.slice(endung.lastIndexOf('.'));
+    for (const e of [endung, letzte]) {
+      if (e && stamm.toLowerCase().endsWith(e.toLowerCase())) { stamm = stamm.slice(0, -e.length).trim(); break; }
+    }
+    const nein = (meldung) => ({ stamm, meldung });
+    if (!stamm) return nein('Gib einen Dateinamen ein.');
+    const zeichen = Array.from(stamm);
+    const verboten = zeichen.filter((c, i) => VERBOTENE_ZEICHEN.indexOf(c) >= 0 && zeichen.indexOf(c) === i);
+    if (verboten.length) return nein('Diese Zeichen darf ein Dateiname nicht enthalten: ' + verboten.join(' '));
+    if (zeichen.some((c) => c.charCodeAt(0) < 32)) return nein('Der Name enthält ein unsichtbares Zeichen, zum Beispiel einen Tabulator.');
+    if (stamm.charAt(0) === '.' || stamm.charAt(stamm.length - 1) === '.') return nein('Ein Dateiname darf nicht mit einem Punkt beginnen oder enden.');
+    if (GERAETENAMEN.test(stamm)) return nein('„' + stamm + '“ ist unter Windows reserviert. Wähle einen anderen Namen.');
+    if (stamm.length > NAME_HOECHSTENS) return nein('Der Name ist zu lang (höchstens ' + NAME_HOECHSTENS + ' Zeichen).');
+    return { stamm, meldung: '' };
+  }
+
+  /** Womit das Namensfeld beginnt: dem zuletzt gewählten Namen, im Erstellmodus sonst dem abgeleiteten. */
+  function vorbelegung(zuletzt, erstellen, abgeleitet) {
+    return zuletzt || (erstellen ? abgeleitet : '');
+  }
+
+  /**
+   * Was auf einen gescheiterten Speicherdialog des Browsers folgt: Bricht die Person ihn ab („AbortError“), wird nichts
+   * gespeichert; jeder andere Fehler heißt, dass der Dialog hier nicht geht (etwa in einem abgeschotteten Rahmen), und
+   * die Datei wird heruntergeladen.
+   */
+  function nachDialogFehler(fehler) {
+    return fehler && fehler.name === 'AbortError' ? 'abbruch' : 'herunterladen';
   }
 
   /**
@@ -113,6 +167,86 @@
       this.dialoge = dialoge;
       this.aufraeumer = aufraeumer;
       this.speichernSeit = 0;
+      this.zuletztName = '';
+    }
+
+    /** Vergisst den zuletzt gewählten Namen: für eine andere Aufgabe im selben Editor. */
+    vergissDateiname() { this.zuletztName = ''; }
+
+    /**
+     * „Speichern“: fragt in einem Fenster nach dem Namen und speichert dann `datei` { name, text, mime }, wobei `name`
+     * nur die Endung und im Erstellmodus den Vorschlag liefert. `o`: erstellen, gespeichert(name, heruntergeladen) und
+     * misslungen(fehler). Bricht die Person ab, wird keines von beiden aufgerufen.
+     */
+    speichereUnterNamen(datei, o) {
+      const dialoge = this.dialoge;
+      const { stamm, endung } = zerlegeDateiname(datei.name);
+      const feld = h('input', { type: 'text', class: 'le-feld', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Dateiname' });
+      feld.value = vorbelegung(this.zuletztName, o.erstellen, stamm);
+      const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
+      const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Speichern' });
+      const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
+      const pruefe = () => {
+        const r = pruefeDateiname(feld.value, endung);
+        meldungZeile.textContent = r.meldung;
+        ok.disabled = !!r.meldung;
+        return r;
+      };
+      // Läuft im Klick oder Tastendruck selbst: Nur dann öffnet der Browser seinen Speicherdialog.
+      const bestaetige = () => {
+        const r = pruefe();
+        if (r.meldung) return;
+        dialoge.schliesse();
+        this.schreibeDatei(r.stamm, endung, datei, o);
+      };
+      feld.addEventListener('input', pruefe);
+      feld.addEventListener('keydown', (ev) => {
+        const strgS = (ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 's';
+        if (ev.key !== 'Enter' && !strgS) return;
+        ev.preventDefault();
+        bestaetige();
+      });
+      ok.addEventListener('click', bestaetige);
+      zu.addEventListener('click', () => dialoge.schliesse());
+      dialoge.oeffne('Speichern', h('div', { class: 'le-dialog-inhalt' },
+        h('p', { class: 'le-frage-text', text: 'Gib deiner Datei einen Namen, an dem du sie später wiedererkennst.' }),
+        h('div', { class: 'le-namenzeile' }, feld, h('span', { class: 'le-endung', text: endung })),
+        meldungZeile, h('div', { class: 'le-form-knoepfe' }, ok, zu)), false);
+      pruefe();
+      feld.focus({ preventScroll: true });
+      feld.select();
+    }
+
+    /**
+     * Speichert `datei` unter `stamm` + `endung`: über den Speicherdialog des Browsers, in dem die Person auch den Ordner
+     * wählt; wo es ihn nicht gibt oder er hier nicht erlaubt ist (Firefox, abgeschotteter Rahmen), durch Herunterladen.
+     */
+    schreibeDatei(stamm, endung, datei, o) {
+      const name = stamm + endung;
+      const ladeHerunter = () => {
+        try {
+          this.merkeSpeichern();
+          this.herunterladen(name, datei.text, datei.mime);
+        } catch (fehler) { o.misslungen(fehler); return; }
+        this.zuletztName = stamm;
+        o.gespeichert(name, true);
+      };
+      if (typeof global.showSaveFilePicker !== 'function') { ladeHerunter(); return; }
+      const ausweichen = (fehler) => { if (nachDialogFehler(fehler) === 'herunterladen') ladeHerunter(); };
+      let wahl;
+      try {
+        // Der Dialog nimmt nur den Medientyp ohne Zusätze wie „;charset=utf-8“ an.
+        const art = String(datei.mime || 'application/json').split(';')[0];
+        wahl = global.showSaveFilePicker({ suggestedName: name, types: [{ accept: { [art]: [endung] } }] });
+      } catch (fehler) { ausweichen(fehler); return; }
+      wahl.then((griff) => {
+        griff.createWritable()
+          .then((strom) => strom.write(datei.text).then(() => strom.close()))
+          .then(() => {
+            this.zuletztName = pruefeDateiname(griff.name, endung).stamm;
+            o.gespeichert(griff.name, false);
+          }, o.misslungen);
+      }, ausweichen);
     }
 
     /**
@@ -239,6 +373,9 @@
     }
   }
 
-  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml, dateiEintraegeLoesung, dateiEintraegeZwischenablage };
+  EditorTeile.ablage = {
+    standAlsText, standAlsSkript, seiteAlsHtml, zerlegeDateiname, pruefeDateiname, vorbelegung, nachDialogFehler,
+    dateiEintraegeLoesung, dateiEintraegeZwischenablage,
+  };
   EditorTeile.AblageOberflaeche = AblageOberflaeche;
 })(typeof window !== 'undefined' ? window : globalThis);

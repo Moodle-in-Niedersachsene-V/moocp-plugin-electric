@@ -12,11 +12,14 @@
     #leiste a { color: #9CCBFF; margin-right: 8px; }
     #leiste a.aktiv { color: #fff; font-weight: 700; text-decoration: none; }
     #leiste div { margin: 2px 0; }
+    #aufgabentext { flex: 0 0 auto; max-height: 30vh; overflow: auto; padding: 4px 10px; border-bottom: 1px solid #ccc; }
+    #aufgabentext p { margin: 4px 0; white-space: pre-line; }
     #editor { flex: 1 1 auto; min-height: 0; }
   </style>
 </head>
 <body>
   <div id="leiste"></div>
+  <div id="aufgabentext" hidden></div>
   <div id="editor"></div>
   <script src="../../../web/gemeinsam/kern/ausdruck.js"></script>
   <script src="../../../web/gemeinsam/kern/auswertung.js"></script>

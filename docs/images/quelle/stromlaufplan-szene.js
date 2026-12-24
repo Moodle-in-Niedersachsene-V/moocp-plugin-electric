@@ -111,6 +111,23 @@
     l.append(z1, z2, z3, z4);
   }
 
+  /**
+   * Der Aufgabentext über dem Editor, wie ihn Lernende in Moodle lesen. Die Absatzregel entspricht aufgabentextAlsHtml
+   * (lib/core/moodle/aufgabentext.dart), die es nur in Dart gibt: Eine Leerzeile beginnt einen Absatz, ein einzelner Umbruch
+   * eine Zeile (hier über white-space: pre-line); textContent maskiert den Text.
+   */
+  function zeigeAufgabentext(text) {
+    const rein = String(text || '').replace(/\r\n?/g, '\n').replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/g, '');
+    if (!rein) return;
+    const kasten = document.getElementById('aufgabentext');
+    rein.split(/\n(?:[ \t]*\n)+/).forEach((absatz) => {
+      const p = document.createElement('p');
+      p.textContent = absatz;
+      kasten.append(p);
+    });
+    kasten.hidden = false;
+  }
+
   const behaelter = document.getElementById('editor');
   Promise.all([
     laden(BASIS + aufgabeName + '/aufgabe.json'),
@@ -123,6 +140,7 @@
     leiste(window.PlanBeschriftung.stufen(aufgabe.beschriftung, false));
     const optionen = { fuellen: true, vollbild: true, modus: modus };
     if (modus === 'loesen') {
+      zeigeAufgabentext(aufgabe.aufgabentext);
       if (!aufgabe.anzeige) aufgabe.anzeige = {};
       aufgabe.anzeige.export = true;
       aufgabe.anzeige.zwischenablage = true;

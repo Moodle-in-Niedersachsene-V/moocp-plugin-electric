@@ -47,8 +47,9 @@
  *   stand                 Schaltung, mit der die eigene Lösung beginnt (statt der Vorgabe)
  *   fuellen               true: der Editor füllt die Höhe seines Behälters (sonst eine feste Höhe)
  *   vollbild              true: Knopf „Vollbild“ (nur Lösungsmodus, nur wo der Browser Vollbild erlaubt)
- *   dateiErzeugen         Funktion (stand) → { name, text, mime } für „Speichern“; null: Speichern geht hier nicht
- *   beiDownload           Funktion ({ ok, fehler }) nach jedem Download-Versuch
+ *   dateiErzeugen         Funktion (stand) → { name, text, mime } für „Speichern“; null: Speichern geht hier nicht. Den
+ *                         Dateinamen wählt die Person selbst, aus `name` kommt nur die Endung (gemeinsam/editor/ablage.js)
+ *   beiDownload           Funktion ({ ok, fehler }) nach jedem Speicherversuch, nicht nach einem Abbruch
  *   beiAenderung          Funktion (editor, seite) nach jeder Änderung des Plans
  *   beiStart              Erstellmodus: Funktion (editor), wenn der Editor steht
  *   startMeldung          Erstellmodus: Text, den die Statuszeile beim Start zeigt

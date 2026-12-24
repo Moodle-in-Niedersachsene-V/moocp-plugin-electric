@@ -46,11 +46,12 @@
  *   stand               Schaltung, mit der die eigene Lösung beginnt (statt der Ausgangsstellung)
  *   fuellen             true: der Editor füllt die Höhe seines Behälters (sonst 62 % der Fensterhöhe)
  *   dateiErzeugen       Funktion (stand) → { name, text, mime } für „Speichern“ im Menü „Datei“ (nur mit anzeige.export); fehlt
- *                       sie, lädt der Editor den Stand als JSON herunter; null: Speichern geht hier nicht, der Menüpunkt fehlt
+ *                       sie, speichert der Editor den Stand als JSON; null: Speichern geht hier nicht, der Menüpunkt fehlt.
+ *                       Den Dateinamen wählt die Person selbst, aus `name` kommt nur die Endung (ablage.js)
  *   vollbild            true: Knopf „Vollbild“ in der Gruppe „Ansicht“ (nur Lösungsmodus). Er erscheint nur, wo der Browser Vollbild
  *                       erlaubt (document.fullscreenEnabled; ein Rahmen braucht dafür allowfullscreen), sonst fehlt er ganz.
  *                       Der Editor füllt dann den Bildschirm; Esc oder derselbe Knopf („Vollbild beenden“) kehrt zurück.
- *   beiDownload         Funktion ({ ok, fehler }) nach jedem Download-Versuch (Diagnose)
+ *   beiDownload         Funktion ({ ok, fehler }) nach jedem Speicherversuch, nicht nach einem Abbruch (Diagnose)
  *   beiFertig           nur Erstellmodus: Funktion (entwurf) → Promise. Mit ihr heißt der Menüpunkt „Fertig – an die KI geben“
  *                       (statt „Speichern“) und gibt den Entwurf (Aufbau: Entwurf.exportiere) an die Funktion statt in den Download-Ordner;
  *                       lehnt das Promise ab, bleibt der Entwurf stehen und der Fehler erscheint in der Meldung
@@ -3275,10 +3276,19 @@
     }
 
     function schreibeDatei() {
-      const name = dateiname(entwurf.titel);
-      ablageUi.herunterladen(name, formatiereJson(entwurf.exportiere()) + '\n');
-      basis = entwurf.schluessel();
-      setzeKopfMeldung(`Gespeichert als ${name} im Download-Ordner. Sag der KI: Entwurf liegt im Download-Ordner.`, false);
+      // Stand und Schlüssel gehören zusammen: Was während des Speicherdialogs geändert wird, gilt als ungespeichert.
+      const schluessel = entwurf.schluessel();
+      const datei = { name: dateiname(entwurf.titel), text: formatiereJson(entwurf.exportiere()) + '\n', mime: 'application/json' };
+      ablageUi.speichereUnterNamen(datei, {
+        erstellen: true,
+        gespeichert: (name, heruntergeladen) => {
+          basis = schluessel;
+          setzeKopfMeldung(heruntergeladen
+            ? 'Gespeichert als ' + name + ' im Download-Ordner. Sag der KI: Entwurf liegt im Download-Ordner.'
+            : 'Gespeichert als ' + name + '. Sag der KI, in welchem Ordner der Entwurf liegt.', false);
+        },
+        misslungen: () => setzeKopfMeldung('Das Speichern ist nicht gelungen.', true),
+      });
     }
 
     /** „Für die KI speichern“: Gibt es Auffälligkeiten, zeigt ein Fenster sie zuerst; gespeichert werden darf trotzdem. */
@@ -3321,26 +3331,34 @@
       });
     }
 
-    /** Speichert den Stand als Datei: HTML-Seite mit dem Editor (optionen.dateiErzeugen) oder JSON. Meldet das Ergebnis an beiDownload. */
-    function ladeStandHerunter() {
-      const ergebnis = { ok: false, fehler: '' };
+    /**
+     * Speichert den Stand als Datei (HTML-Seite mit dem Editor aus optionen.dateiErzeugen, sonst JSON) unter dem Namen,
+     * den die Person wählt. Meldet das Ergebnis an beiDownload; ein Abbruch ist keines.
+     */
+    function speichereStand() {
+      const melde = (ergebnis) => {
+        if (typeof optionen.beiDownload !== 'function') return;
+        try { optionen.beiDownload(ergebnis); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
+      };
+      const misslungen = (fehler) => {
+        zeigeMeldung('Das Speichern ist nicht gelungen.', true);
+        melde({ ok: false, fehler: fehler && fehler.message ? fehler.message : String(fehler) });
+      };
+      let d;
       try {
         const stand = standObjekt();
-        const d = typeof optionen.dateiErzeugen === 'function'
+        d = typeof optionen.dateiErzeugen === 'function'
           ? optionen.dateiErzeugen(stand)
           : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(stand, null, 1) + '\n', mime: 'application/json' };
-        ablageUi.merkeSpeichern();
-        ablageUi.herunterladen(d.name, d.text, d.mime);
-        ergebnis.ok = true;
-        zeigeMeldung('„' + d.name + '“ wird heruntergeladen.', false);
-      } catch (fehler) {
-        ergebnis.fehler = fehler && fehler.message ? fehler.message : String(fehler);
-        zeigeMeldung('Das Speichern ist nicht gelungen.', true);
-      }
-      if (typeof optionen.beiDownload === 'function') {
-        try { optionen.beiDownload(ergebnis); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
-      }
-      return ergebnis;
+      } catch (fehler) { misslungen(fehler); return; }
+      ablageUi.speichereUnterNamen(d, {
+        erstellen: false,
+        gespeichert: (name, heruntergeladen) => {
+          zeigeMeldung('„' + name + (heruntergeladen ? '“ wird heruntergeladen.' : '“ ist gespeichert.'), false);
+          melde({ ok: true, fehler: '' });
+        },
+        misslungen,
+      });
     }
 
     /** Die Nummern der Ein- und Ausgänge der Aufgabe (im Erstellmodus folgen sie dem, was auf den Seiten liegt). */
@@ -3418,7 +3436,7 @@
         }
         eintraege.push({ trenner: true }, anKi
           ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI und beendet den Editor', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: speichern }
-          : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter, die die KI liest', tu: speichern });
+          : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert den Entwurf als Datei *.entwurf.json, die die KI liest', tu: speichern });
         eintraege.push({ trenner: true }, ...ablage.dateiEintraegeZwischenablage({ angezeigteSeite: true, sim, kopieren: kopiereStand, laden: ladeAusZwischenablage }));
         return eintraege;
       }
@@ -3428,7 +3446,7 @@
           oeffnen: 'Lädt eine gespeicherte Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung',
           speichern: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',
         },
-        oeffnen: waehleDatei, speichern: ladeStandHerunter, kopieren: kopiereStand, laden: ladeAusZwischenablage,
+        oeffnen: waehleDatei, speichern: speichereStand, kopieren: kopiereStand, laden: ladeAusZwischenablage,
       });
     }
 
