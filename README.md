@@ -78,15 +78,30 @@ Die Logikaufgabe steckt vollständig dort, wo sie eingesetzt ist. Wer sie an zwe
 | Frage in einem Test (STACK) | ja, der Editor wertet im Browser der Lernenden aus, Moodle übernimmt die Punkte; oder ein Test nur zum Üben | wird im Versuch gespeichert |
 | Textseite | keine, auf Wunsch Feedback im Browser | nicht gespeichert |
 | Textfeld | keine, auf Wunsch Feedback im Browser | nicht gespeichert |
-| Beschreibung einer Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | nicht gespeichert; das Plugin gibt den Stand nicht selbst ab, Lernende geben ihn von Hand ab |
+| Beschreibung einer Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | als Abgabe gespeichert, wenn Lernende aus dem Editor abgeben (siehe [Abgeben aus dem Editor](#abgeben-aus-dem-editor)); sonst nicht |
 
 Grenzen, die man kennen sollte:
 
-- **Eine Bewertung gibt es nur im Test.** Textseite, Textfeld und Aufgabe zeigen die Aufgabe als Datei im Moodle-Rahmen; sie lässt sich laden, und eine geschickte Person findet darin die Musterlösung und die Anforderungen, auch wenn der Knopf aus ist. Für Übungen ist das hingenommen, für Prüfungen nicht.
-- **Ein Element merkt sich nichts.** Beim Neuladen beginnen Lernende von vorn. Wer einen Stand sichern oder abgeben soll, nutzt die Zwischenablage (siehe unten). In einem Test dagegen steht der Stand im Versuch. Für dauerhaftes Üben im Test stellt die Lehrkraft unbegrenzte Versuche, „Jeder Versuch baut auf dem letzten auf“ und, wenn es zählen soll, „Bester Versuch“ ein; die KI kennt die Einstellungen.
+- **Punkte aus dem Editor gibt es nur im Test.** In einer Aktivität Aufgabe beurteilt die Lehrkraft die Abgabe selbst. Textseite, Textfeld und Aufgabe zeigen die Aufgabe als Datei im Moodle-Rahmen; sie lässt sich laden, und eine geschickte Person findet darin die Musterlösung und die Anforderungen, auch wenn der Knopf aus ist. Für Übungen ist das hingenommen, für Prüfungen nicht.
+- **Der Editor auf einer Textseite oder in einem Textfeld merkt sich nichts.** Beim Neuladen beginnen Lernende von vorn; wer einen Stand sichern soll, nutzt die Zwischenablage (siehe unten). In einem Test dagegen steht der Stand im Versuch. Für dauerhaftes Üben im Test stellt die Lehrkraft unbegrenzte Versuche, „Jeder Versuch baut auf dem letzten auf“ und, wenn es zählen soll, „Bester Versuch“ ein; die KI kennt die Einstellungen.
 - **Höchstens 8 Eingänge** je Logikaufgabe, sonst wird die Bewertung zu langsam.
 - **Die Musterlösung nach der Abgabe** zeigt Moodle im Test nach den Überprüfungsoptionen („Allgemeines Feedback“). Bei Prüfungen „erst nach Testende“ wählen.
 - Weitere Textfelder (Abschnitt, Buchkapitel) sind in der ersten Version nicht vorgesehen.
+
+#### Abgeben aus dem Editor
+
+In der Beschreibung einer Aktivität Aufgabe geben Lernende ihre Lösung mit „Abgeben“ rechts oben direkt aus dem Editor ab, bei Logikaufgaben und Stromlaufplanaufgaben gleich. Der Editor übergibt den Stand an Moodles Seite „Abgabe bearbeiten“; gespeichert wird dort mit dem Knopf von Moodle. Wer die Aufgabe später wieder öffnet, findet seinen gespeicherten Stand vor, arbeitet weiter und gibt neu ab. Hat jemand nach dem Abgeben noch etwas geändert, erinnert ein Streifen unter der Zeichenfläche daran, noch einmal „Abgeben“ zu drücken.
+
+Sagen Sie der KI, wozu die Aufgabe da ist; die Einstellungen leitet sie daraus ab:
+
+- **Üben:** Lernende kommen beliebig oft wieder und geben neue Fassungen ab. In Moodle steht für Sie immer die letzte. „Aufgabe abgeben“ in Moodle ist dafür nicht nötig.
+- **Bewerten:** Lernende arbeiten bis zum Termin an ihrem Entwurf und geben ihn mit „Aufgabe abgeben“ einmal verbindlich ab; danach ändert sich nichts mehr, außer Sie öffnen die Abgabe wieder. Die Punkte vergeben Sie. Weil Musterlösung und Anforderungen in der Seite lesbar sind, ist für eine Klassenarbeit der Test der richtige Ort.
+
+Beim Einrichten zeigt moocp ein rotes Fenster: In der Beschreibung der Aufgabe läuft dann ein festes Skript von moocp, der Abgabebaustein, der den Stand ins Abgabefeld einträgt. Speichern als Datei und Vollbild (`export`, `vollbild`) gehen in einer solchen Aufgabe nicht; die Zwischenablage bleibt als Weg von Hand.
+
+**Eine Abgabe ansehen:** In Moodle steht ein Satz und darunter eine lange Zeichenfolge ab `MOOCP-STAND`. Kopieren Sie beides, öffnen Sie die Aufgabe (oder eine Seite des Editors, den die KI Ihnen öffnet) und wählen Sie „Datei“ → „Aus Zwischenablage laden“. In der Aufgabe braucht das den Schalter `zwischenablage`.
+
+An einer Moodle-Instanz ist das noch nicht ausprobiert: Spielen Sie es vor dem Einsatz einmal mit einem Testlernenden durch, vom Abgeben bis zum Wiederkommen. In der Moodle-App erscheint der Knopf nicht.
 
 #### Was Lernende sehen dürfen: die Anzeige-Schalter
 
@@ -100,7 +115,7 @@ Je Logikaufgabe entscheidet die Lehrkraft einzeln über diese Schalter. Sie habe
 | `zwischenablage` | Menü „Datei“: Stand als Text kopieren und wieder laden; unabhängig von `export` |
 | `vollbild` | Knopf „Vollbild“ in der Gruppe „Ansicht“ (nur im Moodle-Element, nicht im Test) |
 
-Im Test erreicht die Musterlösung den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, ohne ihre Texte) stehen dort immer, weil der Editor selbst bewertet; ihre Texte nur mit `feedback`. Das ist für Klausuren im Safe Exam Browser und für Übungstests gedacht ([ADR 0008](docs/adr/0008-bewertung-im-browser.md)). Im Moodle-Element sperrt der Rahmen Herunterladen und Vollbild, solange Sie sie nicht freischalten. Mit `export` bzw. `vollbild` trägt der Rahmen die Rechte `allow-downloads` bzw. `allowfullscreen`; dann schreibt moocp die Seite nur, wenn Sie in der roten Codewarnung zustimmen (beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei von Neuem). Das Herunterladen legt eine Datei auf den Rechner der Lernenden (ob „Speichern“ im Element klappt, hängt vom Browser ab; die Zwischenablage ist der sichere Weg): sinnvoll, wenn sie ihren Stand sichern oder als Datei abgeben sollen. Vollbild lohnt bei großen Schaltungen und kleinen Bildschirmen. Ohne `export` bleibt im Element nur die Zwischenablage; „Öffnen …“ und „Speichern“ gehören beide zu `export` und kosten die Codewarnung. Im Test gibt es kein Vollbild: Der Rahmen stammt von STACK, und der Browser lehnt Vollbild darin ab; Herunterladen geht dort mit `export`.
+Im Test erreicht die Musterlösung den Browser der Lernenden nur, wenn der Schalter an ist, auch nicht versteckt im Quelltext. Die Anforderungen (Ausdrücke und Punkte, ohne ihre Texte) stehen dort immer, weil der Editor selbst bewertet; ihre Texte nur mit `feedback`. Das ist für Klausuren im Safe Exam Browser und für Übungstests gedacht ([ADR 0008](docs/adr/0008-bewertung-im-browser.md)). Im Moodle-Element sperrt der Rahmen Herunterladen und Vollbild, solange Sie sie nicht freischalten. Mit `export` bzw. `vollbild` trägt der Rahmen die Rechte `allow-downloads` bzw. `allowfullscreen`; dann schreibt moocp die Seite nur, wenn Sie in der roten Codewarnung zustimmen (beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei von Neuem). Das Herunterladen legt eine Datei auf den Rechner der Lernenden (ob „Speichern“ im Element klappt, hängt vom Browser ab; die Zwischenablage ist der sichere Weg): sinnvoll, wenn sie ihren Stand auf dem eigenen Rechner sichern sollen. Vollbild lohnt bei großen Schaltungen und kleinen Bildschirmen. Ohne `export` bleibt im Element nur die Zwischenablage; „Öffnen …“ und „Speichern“ gehören beide zu `export` und kosten die Codewarnung. Im Test gibt es kein Vollbild: Der Rahmen stammt von STACK, und der Browser lehnt Vollbild darin ab; Herunterladen geht dort mit `export`.
 
 #### Mit der KI anlegen und ändern
 
@@ -200,7 +215,7 @@ Für eine Gruppe, die der Editor automatisch beschriftet, gibt es keine Formpunk
 
 #### Wo man sie einsetzt
 
-Wie die Logikaufgabe: als Frage in einem Test (STACK) mit Bewertung und gespeichertem Stand, oder als Element auf einer Textseite, in einem Textfeld oder in der Beschreibung einer Aktivität Aufgabe, ohne Bewertung und ohne gespeicherten Stand. Die Tabelle und die Grenzen dort (Abschnitt [Wo man sie einsetzt](#wo-man-sie-einsetzt)) gelten ebenso, auch die Anzeige-Schalter (Abschnitt [Was Lernende sehen dürfen](#was-lernende-sehen-dürfen-die-anzeige-schalter)); im Kopf des Editors heißt der Kasten „Für Lernende freigeben:“. Was anders ist:
+Wie die Logikaufgabe: als Frage in einem Test (STACK) mit Bewertung und gespeichertem Stand, oder als Element auf einer Textseite, in einem Textfeld oder in der Beschreibung einer Aktivität Aufgabe, ohne Punkte aus dem Editor; in der Aktivität Aufgabe können Lernende aus dem Editor abgeben ([Abgeben aus dem Editor](#abgeben-aus-dem-editor)), sonst bleibt der Stand nicht gespeichert. Die Tabelle und die Grenzen dort (Abschnitt [Wo man sie einsetzt](#wo-man-sie-einsetzt)) gelten ebenso, auch die Anzeige-Schalter (Abschnitt [Was Lernende sehen dürfen](#was-lernende-sehen-dürfen-die-anzeige-schalter)); im Kopf des Editors heißt der Kasten „Für Lernende freigeben:“. Was anders ist:
 
 - **Höchstens 10 Betätigungen, Schutzorgane der Aufgabe und Zeitrelais** zusammen, auch solche, die Lernende zusätzlich zeichnen; mehr lassen sich nicht in vernünftiger Zeit prüfen. Ein Plan mit mehr bekommt 0 Punkte, und die Rückmeldung sagt, was zu entfernen ist. Eine Aufgabe, deren Prüfung zu lange dauert, meldet das Plugin beim Prüfen, mit dem, was zu verkleinern ist.
 - **Die Testfrage ist groß** (rund 1,3 MB XML, mit einer LOGO! rund 1,8 MB), weil der ganze Editor darin steckt.
@@ -365,6 +380,7 @@ Die Seiten unter `docs/images/quelle/` laden die Editoren unverändert aus `web/
 - `stromlaufplan-szene.html`: der Stromlaufplan-Editor mit einer Beispielaufgabe, im Lösungs- oder Erstellmodus (`?aufgabe=selbsthaltung&loesung=muster&modus=loesen`); im Lösungsmodus steht wie in Moodle der Aufgabentext über dem Editor; die Leiste oben wählt Aufgabe, Lösung, Stufen der Beschriftung, Rückmeldung und Lesemodus, die Parameter stehen im Kopf von `stromlaufplan-szene.js`.
 - `stromlaufplan-szene.html?logo=1`: dieselbe Seite mit einer verdrahteten Steuerung mit LOGO!; `&programm=klein|gross` gibt ihr ein Programm, `&liste=1` drei Zeilen der Zuordnungsliste, `&live=feld|symbol` wählt, wo die Simulation das Programm zeigt.
 - `logo-im-plan.html`: Platzprobe der Programmansicht in einem 760 Pixel hohen Kasten (`?breite=800|1000|1200&ansicht=programm|neben|ueber&leisten=0|1`).
+- `abgabe.html`: das Abgeben aus dem Editor ohne Moodle, mit dem erzeugten Element beider Editoren und dem echten Abgabebaustein aus einem Checkout von moocp. Vorher `dart run docs/images/quelle/abgabe.dart <Pfad zum Checkout von moocp>` ausführen; das legt Elemente und Baustein nach `build/abgabe/` (nach jeder Änderung an den Editoren wiederholen). Die Seite ahmt die Aufgabenseite und „Abgabe bearbeiten“ nach, samt Speichern und „Aufgabe abgeben“: `?aufgabe=stromlaufplan|logik&stand=leer|gespeichert|abgegeben&seite=aufgabe|bearbeiten`, dazu `&feld=fremd|beschaedigt` (anderer Text im Abgabefeld, beschädigter Stand), `&baustein=aus` (ohne Baustein) oder `&baustein=<Adresse>` und `&element=<Adresse>` für andere Dateien. Ob ein echtes Moodle sich ebenso verhält, zeigt sie nicht.
 - `symbole.html`: alle Schaltzeichen der Bauteilbibliothek.
 - `zwei-editoren.html` und `plan-und-logik.html`: zwei Editoren auf einer Seite (zwei Logikeditoren bzw. ein Plan- und ein Logikeditor), mit einem Zähler der Hörer an Dokument und Fenster, der zeigt, dass jeder Editor beim Abbauen alles abnimmt.
 

@@ -690,7 +690,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'Text. Eine Datei gleichen Namens wird ersetzt. Schaltet die Aufgabe '
         'anzeige.export (Herunterladen) oder anzeige.vollbild frei, trägt der '
         'Rahmen mehr Rechte; moocp schreibt ihn dann nur mit code_ausnahme '
-        '(siehe Antwort).',
+        '(siehe Antwort). Für die Beschreibung einer Aktivität Aufgabe, in '
+        'der Lernende aus dem Editor abgeben, setze mit_abgabe.',
     wirkung: Wirkung.schreibend,
     eingabe: JsonSchema.object(
       properties: {
@@ -712,6 +713,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               'Datei kommt. Ohne aufgabe nach dem Öffnen des Editors mit einem '
               'Element (datei) dessen Ordner.',
         ),
+        'mit_abgabe': JsonSchema.boolean(description: mitAbgabeBeschreibung),
       },
     ),
     aufruf: (aufruf) => _melde(() async {
@@ -721,6 +723,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       final neu = textParameter(aufruf.argumente, 'aufgabentext');
+      final mitAbgabe = wahrheitswertParameter(aufruf.argumente, 'mit_abgabe');
       Druckwahl? wahl;
       return legeElementAb(
         arbeitsordner: arbeitsordner,
@@ -736,9 +739,18 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
             feld: aufgabe.aufgabentext,
             neu: neu,
           );
-          return PlanElementErzeuger(quellen)
-              .erzeuge(aufgabe, aufgabentextHtml: wahl?.html);
+          return PlanElementErzeuger(quellen).erzeuge(
+            aufgabe,
+            aufgabentextHtml: wahl?.html,
+            abgabe: waehleAbgabe(
+              gewuenscht: mitAbgabe,
+              ordner: ziel,
+              dateiname: '${dateinamenStammZu(aufgabe.titel)}.html',
+              bisherigerName: ausEditor ? _sitzung.elementName : null,
+            ),
+          );
         },
+        zwischenablage: aufgabe.anzeige.zwischenablage == true,
         textHinweis: () => wahl?.hinweis,
         lesbarHinweis:
             'Für die Lehrkraft: Lernende können die Datei lesen, auch '

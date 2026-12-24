@@ -13,6 +13,7 @@ import 'dart:math';
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/stack/stack_text.dart';
+import 'package:elektro/core/web/gemeinsame_quellen.dart';
 import 'package:elektro/features/stromlaufplan/data/js_plan_pruefkern.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_druck_fassung.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_quellen.dart';
@@ -331,10 +332,14 @@ void main() {
         for (final m in RegExp(r'<script src="([^"]+)"').allMatches(html))
           p.posix.normalize(p.posix.join('stromlaufplan/editor', m[1]!)),
       ];
-      // `erstellseite.js` lädt nur die Seite des Erstellmodus.
+      // `erstellseite.js` lädt nur die Seite des Erstellmodus, und `abgabe.js`
+      // steht in keiner Frage: Die Seite liest damit abgegebene Stände.
       expect(seite, [
         ..._kernDateien,
-        ...planEditorDateien,
+        planEditorDateien.first,
+        ...gemeinsameEditorDateien,
+        abgabeDatei,
+        ...planEditorDateien.skip(1 + gemeinsameEditorDateien.length),
         ...planLogoEditorDateien,
         'gemeinsam/editor/erstellseite.js',
       ]);

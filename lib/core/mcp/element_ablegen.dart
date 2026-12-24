@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../moodle/element_datei.dart';
+import '../moodle/element_regeln.dart';
 import 'arbeitsordner.dart';
 import 'werkzeug.dart';
 
@@ -32,6 +33,48 @@ String codeausnahmeHinweis(ElementDatei element) {
       'nicht zurück.';
 }
 
+/// Die Beschreibung des Parameters `mit_abgabe`, gleich für beide
+/// Aufgabenarten.
+const mitAbgabeBeschreibung =
+    'Optional: `true` für die Beschreibung einer Aktivität Aufgabe, in der '
+    'Lernende ihren Stand mit „Abgeben“ direkt aus dem Editor abgeben und beim '
+    'nächsten Öffnen wiederfinden; danach in moocp abgabebaustein_setzen. Geht '
+    'nicht zusammen mit anzeige.export oder anzeige.vollbild. An jeder anderen '
+    'Stelle weglassen. Ohne Angabe bleibt es, wie es das bisherige Element '
+    'gleichen Namens im Ordner hatte.';
+
+/// Ob das neue Element abgibt: [gewuenscht] (der Parameter), sonst wie das
+/// bisherige in `dateien/` von [ordner]. Wer nur die Aufgabe ändert, soll das
+/// Abgeben nicht unbemerkt verlieren.
+bool waehleAbgabe({
+  required bool? gewuenscht,
+  required String ordner,
+  required String dateiname,
+  required String? bisherigerName,
+}) {
+  if (gewuenscht != null) return gewuenscht;
+  for (final name in {?bisherigerName, dateiname}) {
+    final alt = File(p.join(ordner, 'dateien', name));
+    if (alt.existsSync()) return gibtStandAb(alt.readAsStringSync());
+  }
+  return false;
+}
+
+String _abgabeHinweis({required bool zwischenablage}) => [
+  'Dieses Element gibt ab: Es gehört in die Beschreibung einer Aktivität '
+      'Aufgabe, dort als einziges, das abgibt. Schreib zuerst die Beschreibung '
+      'mit dem Ausschnitt, dann ruf in moocp abgabebaustein_setzen auf (aktion '
+      'einfuegen); steht der Abgabebaustein schon in der Beschreibung, lass ihn '
+      'unverändert stehen. Ohne ihn zeigt der Editor keinen Knopf „Abgeben“.',
+  if (!zwischenablage)
+    'anzeige.zwischenablage ist aus: Geht das Abgeben einmal nicht, etwa in '
+        'der Moodle-App, kommen Lernende nicht an ihren Stand. Schalte es ein, '
+        'wenn die Lehrkraft nichts anderes will.',
+  'Haben Lernende schon abgegeben und ändert sich die Aufgabe, lädt ihr '
+      'Stand nur, wenn er noch zu ihr passt; sonst sagt der Editor es ihnen. '
+      'Sag das der Lehrkraft, bevor du die Aufgabe änderst.',
+].join('\n');
+
 /// Legt das Element im Arbeitsordner ab und antwortet mit den Pfaden, dem
 /// Ausschnitt für den Text der Seite und den Hinweisen für die KI.
 ///
@@ -42,6 +85,7 @@ String codeausnahmeHinweis(ElementDatei element) {
 /// feststeht: Ein falscher Ordner wird vor einem Fehler der Datei gemeldet.
 /// [erzeuge] bekommt den Zielordner und darf vor dem Schreiben lesen, was dort
 /// liegt; [textHinweis] liefert danach, was zum Text der Seite zu sagen ist.
+/// [zwischenablage] sagt, ob die Aufgabe sie Lernenden freigibt.
 /// [lesbarHinweis] sagt der Lehrkraft, was Lernende in der Datei lesen können;
 /// `null`, wenn es nichts zu sagen gibt.
 Future<Antwort> legeElementAb({
@@ -50,6 +94,7 @@ Future<Antwort> legeElementAb({
   required String? sitzungsOrdner,
   required String titel,
   required ElementDatei Function(String ziel) erzeuge,
+  required bool zwischenablage,
   String? Function()? textHinweis,
   required String? lesbarHinweis,
 }) async {
@@ -99,6 +144,7 @@ Future<Antwort> legeElementAb({
         'Die Datei liegt im eigenen Ordner des Plugins; gib moocp den Ordner '
             '„${arbeitsordner.fuerAntwort(ziel)}“ als Ordner mit dateien/ an.',
       if (erzeugt.brauchtCodeausnahme) codeausnahmeHinweis(erzeugt),
+      if (erzeugt.abgabe) _abgabeHinweis(zwischenablage: zwischenablage),
       ?textHinweis?.call(),
       ?lesbarHinweis,
     ].join('\n'),

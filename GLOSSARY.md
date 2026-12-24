@@ -34,6 +34,9 @@
 - **Nachbewerten:** Die Lehrkraft öffnet einen Versuch, der Editor rechnet die Auswertung im Browser der Lehrkraft aus, sie trägt die Punkte mit „Bewertung überschreiben“ ein; nötig bei einer nicht bestätigten Auswertung, möglich immer, etwa für Teilpunkte bei einem Einzelfehler.
 - **Feedback:** „Lösung prüfen“ im Editor durch den JS-Kern; keine Note.
 - **Anzeige-Schalter:** Freigaben der Lehrkraft für Lernende: Feedback, Musterlösung, Export (Herunterladen), Zwischenablage und, freiwillig, Vollbild (nur im Element).
+- **Abgeben aus dem Editor:** Lernende übergeben den Stand des Editors mit „Abgeben“ an die Abgabe einer Aktivität Aufgabe ([ADR 0026](docs/adr/0026-abgabe-ueber-den-abgabebaustein.md)). Gespeichert und endgültig abgegeben wird in Moodle.
+- **Abgabebaustein:** das feste Skript von moocp in der Beschreibung einer Aktivität Aufgabe, das den Stand eines Elements ins Abgabefeld einträgt und den gespeicherten zurückgibt (Begriff aus moocp).
+- **Stand:** was der Editor von einer Lösung speichert: in Datei, Zwischenablage, Versuch oder Abgabe dasselbe Format.
 - **Entwurf:** eine Aufgabe ohne Anforderungen, wie sie aus dem Erstellmodus kommt (bei der Stromlaufplanaufgabe: Titel, Aufgabentext, Betriebsmittel, Schalter, Stufen der Beschriftung, Vorgabe und Musterlösung); die KI ergänzt Anforderungen und Gegenproben. Als Datei `*.entwurf.json`.
 
 ## Stromlaufplanaufgaben

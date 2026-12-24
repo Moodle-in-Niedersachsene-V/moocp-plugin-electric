@@ -13,7 +13,9 @@ import 'dart:io';
 
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/json/json_lesen.dart';
+import 'package:elektro/core/moodle/element_regeln.dart' show gibtStandAb;
 import 'package:elektro/features/logik/data/element_datei.dart' as logik;
+import 'package:elektro/features/logik/data/stack_bloecke.dart' show pruefeCode;
 import 'package:elektro/features/logik/data/stack_quellen.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart';
@@ -345,6 +347,37 @@ void main() {
       );
       expect(beide['code'], contains('{ fuellen: true, vollbild: true }'));
       expect(beide['rahmen'], isNot(contains('allow-same-origin')));
+    });
+
+    test('für die Aktivität Aufgabe: gibt ab, und nur dort', () {
+      final a = _mit(_json('selbsthaltung'), feedback: true);
+      final ohne = erzeuger.erzeuge(a);
+      expect(gibtStandAb(ohne.html), isFalse);
+      expect(ohne.html, isNot(contains('moocpSubmission')));
+      expect(ohne.html, isNot(contains('le-abgabeband')));
+
+      final mit = erzeuger.erzeuge(a, abgabe: true);
+      expect(gibtStandAb(mit.html), isTrue);
+      expect(elementFehler(mit.html), isEmpty);
+      expect(mit.rahmen, ohne.rahmen);
+      final code = _skript(mit.html);
+      expect(
+        code,
+        contains('window.EditorTeile.abgabe.starte(window.PlanEditor, kasten,'),
+      );
+      expect(() => pruefeCode(code, 'Element'), returnsNormally);
+      expect(code, isNot(matches(RegExp(r'\b(import|fetch)\b'))));
+      final engine = JsEngine();
+      addTearDown(engine.freigeben);
+      final r = engine.auswerten('new Function(${jsonEncode(code)}); 1');
+      expect(r.istFehler, isFalse, reason: r.text);
+      expect(
+        () => erzeuger.erzeuge(
+          _mit(_json('selbsthaltung'), export: true),
+          abgabe: true,
+        ),
+        throwsA(isA<ElementFehler>()),
+      );
     });
 
     test('das Skript ist ein übersetzbares JavaScript-Programm', () {

@@ -45,7 +45,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 | Frage in der Aktivität Test (STACK) | im Browser der Lernenden (JS-Prüfkern); Maxima prüft nur, dass die Auswertung zur Abgabe gehört | ja, im Versuch |
 | Textseite | keine, auf Wunsch Feedback im Browser | nein |
 | Textfeld | keine, auf Wunsch Feedback im Browser | nein |
-| Beschreibung der Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | nein; Lernende speichern ihren Stand mit Export als Datei und geben ihn von Hand ab, oder sie kopieren ihn (Zwischenablage), wenn die Lehrkraft das freigibt |
+| Beschreibung der Aktivität Aufgabe | keine, auf Wunsch Feedback im Browser | ja, als Abgabe: Lernende geben ihren Stand mit „Abgeben“ aus dem Editor ab und finden ihn beim nächsten Öffnen wieder (L6a); ohne den Abgabebaustein von moocp nur von Hand über Zwischenablage oder Datei |
 
 - Ein Test kann bewertet sein oder nur der Übung dienen, etwa mit unbegrenzten Versuchen, „Jeder Versuch baut auf dem letzten auf“ und „Bester Versuch“.
 - Weitere Textfelder (Abschnitt, Buchkapitel, Beschreibungen) sind nicht Teil der ersten Version.
@@ -65,10 +65,20 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 Je Logikaufgabe entscheidet die Lehrkraft einzeln, ohne Vorgabewert: Feedback („Lösung prüfen“), Musterlösung während der Bearbeitung, Export (Speichern und Öffnen; den Dateinamen legt die Person beim Speichern selbst fest, ohne Vorschlag beim ersten Mal; als Datei, im Test als HTML-Seite, im Element als JSON; im Element trägt der Rahmen dann `allow-downloads`, ohne Export bleibt dort nur die Zwischenablage), **Zwischenablage** (Stand als Text kopieren und laden; unabhängig vom Export) und freiwillig **Vollbild** (nur im Element, Rahmen mit `allowfullscreen`; im Test nicht möglich). Ein Rahmen mit mehr Rechten schreibt moocp nur mit Codeausnahme und der Zustimmung der Lehrkraft.
 
+### L6a Abgeben aus dem Editor
+
+Gilt für Logikaufgabe und Stromlaufplanaufgabe in der Beschreibung einer Aktivität Aufgabe ([ADR 0026](adr/0026-abgabe-ueber-den-abgabebaustein.md)):
+
+- „Abgeben“ übergibt den Stand an die Abgabe in Moodle; gespeichert und endgültig abgegeben wird mit den Knöpfen von Moodle. Der Knopf erscheint nur, wenn die Person gerade abgeben kann.
+- Beim nächsten Öffnen steht der gespeicherte Stand im Editor. Er ersetzt nie eine Arbeit, die schon begonnen ist.
+- Unterscheidet sich der Stand vom zuletzt übergebenen, sagt der Editor, dass „Abgeben“ noch einmal zu drücken ist. Ist ein Stand zu groß (über 64 KiB) oder lässt er sich nicht laden, sagt der Editor es in der Sprache der Lernenden.
+- Lehrkräfte können den Text einer Abgabe im Editor öffnen; ein beschädigter wird nicht geladen.
+- Der Weg von Hand über die Zwischenablage bleibt möglich. An allen anderen Einsatzorten ändert sich nichts.
+
 ### L7 Beratung
 
 - Kommt im Gespräch Steuerungstechnik vor (SPS, LOGO!, Verknüpfungssteuerung, Selbsthaltung, Schütz, Not-Aus, Lernfeld …), bietet die KI Logikaufgaben von sich aus an, mit einem kurzen didaktischen Vorschlag. Die Lehrkraft muss die Funktion nicht kennen.
-- Die KI berät zum Einsatzort: Ein Test speichert und kann bewerten; Textseite, Textfeld und Aufgabe speichern nichts, und in einer Aufgabe kann das Plugin den Stand nicht selbst abgeben. Für eine Bewertung nur der Test, weil ein Element die Musterlösung für geschickte Lernende lesbar enthält. Herunterladen und Vollbild im Element rät sie nur, wenn die Lehrkraft es will, und nennt den Preis: die rote Codewarnung von moocp beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei.
+- Die KI berät zum Einsatzort: Ein Test speichert und kann bewerten; in einer Aktivität Aufgabe geben Lernende ihren Stand aus dem Editor ab, und die Lehrkraft beurteilt ihn selbst; Textseite und Textfeld speichern nichts. Bei einer Aktivität Aufgabe fragt sie nach dem pädagogischen Zweck (üben und beliebig oft weiterarbeiten, eine verbindliche Arbeit, oder nur zeigen), nicht nach Einstellungen, und leitet die Einstellungen daraus ab. Für eine Klassenarbeit nur der Test, weil ein Element die Musterlösung für geschickte Lernende lesbar enthält. Herunterladen und Vollbild im Element rät sie nur, wenn die Lehrkraft es will, und nennt den Preis: die rote Codewarnung von moocp beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei.
 
 ### L8 Weitere Funktionen
 

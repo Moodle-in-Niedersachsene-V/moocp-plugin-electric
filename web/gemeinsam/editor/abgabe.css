@@ -1,0 +1,7 @@
+/*
+ * Das Band der Abgabe (abgabe.js), über der Statuszeile. Die Datei steht wie abgabe.js nur im Element für die Aktivität
+ * Aufgabe, nach den Stilen des Editors.
+ */
+.le-abgabeband { border-top: 2px solid var(--le-muster); border-bottom: 0; font-weight: 400; }
+.le-abgabeband-hinweis { background: #FFF1D0; border-top-color: #C77700; color: #6B4200; }
+.le-abgabeband-fehler { background: #FDECEA; border-top-color: #B00020; color: #8E0000; }

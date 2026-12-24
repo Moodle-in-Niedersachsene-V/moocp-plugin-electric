@@ -23,12 +23,13 @@ const _blockId = 'elektro-logikaufgabe';
 /// speichert den Stand als JSON (Vorgabe des Editors ohne `dateiErzeugen`;
 /// „Öffnen …“ liest ihn wieder). Die Option `vollbild` setzt nur, wer
 /// `allowfullscreen` am Rahmen hat; der Editor zeigt den Knopf ohnehin nur, wo
-/// der Browser Vollbild erlaubt.
-String _start({required bool vollbild}) =>
+/// der Browser Vollbild erlaubt. Mit [abgabe] startet ihn `abgabe.js`, das ihn
+/// mit dem Abgabebaustein von moocp verbindet.
+String _start({required bool vollbild, required bool abgabe}) =>
     '''
 
   var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
-  window.LogoEditor.starte(document.getElementById('logo-editor'), AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });''';
+  window.${abgabe ? 'EditorTeile.abgabe.starte(window.LogoEditor, ' : 'LogoEditor.starte('}document.getElementById('logo-editor'), AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });''';
 
 /// Erzeugt aus einer Logikaufgabe die Element-Datei (ADR 0004): ein
 /// vollständiges HTML-Dokument ohne eigenen CSP-Kopf (den setzt moocp) mit
@@ -41,12 +42,18 @@ class ElementErzeuger {
   const ElementErzeuger(this._quellen);
 
   /// In der Papierfassung steht [aufgabentextHtml], ohne ihn das Feld
-  /// `aufgabentext` in Absätzen.
+  /// `aufgabentext` in Absätzen. Mit [abgabe] ist das Element für die
+  /// Beschreibung einer Aktivität Aufgabe: Lernende geben ihren Stand daraus ab
+  /// und finden ihn wieder (ADR 0026).
   ///
   /// Wirft [LogikFormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse
-  /// im Aufgabentext).
-  ElementDatei erzeuge(Logikaufgabe aufgabe, {String? aufgabentextHtml}) {
+  /// im Aufgabentext) oder [abgabe] nicht zu den Anzeige-Schaltern passt.
+  ElementDatei erzeuge(
+    Logikaufgabe aufgabe, {
+    String? aufgabentextHtml,
+    bool abgabe = false,
+  }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
       throw const LogikFormatFehler('titel fehlt.');
@@ -61,11 +68,11 @@ class ElementErzeuger {
       _quellen.logoSim,
       if (aufgabe.anzeige.feedback == true) _quellen.logoPruef,
       _quellen.hilfe,
-      _quellen.editor,
+      abgabe ? _quellen.editorMitAbgabe : _quellen.editor,
     ].map(ohneKommentare);
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
-    final start = _start(vollbild: vollbild);
+    final start = _start(vollbild: vollbild, abgabe: abgabe);
     final aufgabentext = aufgabe.aufgabentext;
     final drucktext =
         aufgabentextHtml ??
@@ -79,12 +86,13 @@ class ElementErzeuger {
       blockJson: aufgabe.alsJson(),
       code:
           "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
-      css: _quellen.editorCss,
+      css: [_quellen.editorCss, if (abgabe) _quellen.abgabeCss].join('\n'),
       papier: (stamm) =>
           DruckFassungErzeuger(_quellen)
               .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),
       herunterladen: herunterladen,
       vollbild: vollbild,
+      abgabe: abgabe,
     );
   }
 }

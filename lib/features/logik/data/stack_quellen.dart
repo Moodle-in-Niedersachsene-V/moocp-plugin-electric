@@ -23,8 +23,15 @@ class StackQuellen {
   /// `editor.js`, so wie sie hintereinander geladen werden.
   final String editor;
 
+  /// Wie [editor], mit `abgabe.js` ([abgabeDatei]) dazwischen: nur für das
+  /// Element in der Aktivität Aufgabe.
+  final String editorMitAbgabe;
+
   /// Die gemeinsamen Stile ([gemeinsameEditorStile]) und danach `editor.css`.
   final String editorCss;
+
+  /// Der Stil zu [editorMitAbgabe] ([abgabeStil]), nach [editorCss].
+  final String abgabeCss;
 
   /// `logo-kern.mac` unverändert. Der Maxima-Kern ist nicht im Bewertungsweg der
   /// Frage (die Frage prüft nur die Auswertung des Editors, [abnahmeMac]); er
@@ -42,6 +49,8 @@ class StackQuellen {
     required this.editorCss,
     required this.kernMac,
     required this.abnahmeMac,
+    this.editorMitAbgabe = '',
+    this.abgabeCss = '',
   });
 
   /// Liest die Quellen aus `web/logik/` im Ordner [webOrdner]; ohne Angabe
@@ -70,6 +79,7 @@ class StackQuellen {
       for (final datei in gemeinsameEditorStile) liesAus(web, datei),
     ];
 
+    final editor = lies('editor/editor.js');
     return StackQuellen(
       logoSim: [
         liesAus(web, ausdruckDatei),
@@ -80,7 +90,13 @@ class StackQuellen {
         lies('kern/logo-pruef.js'),
       ].join('\n'),
       hilfe: lies('editor/hilfe.js'),
-      editor: [...gemeinsam, lies('editor/editor.js')].join('\n'),
+      editor: [...gemeinsam, editor].join('\n'),
+      editorMitAbgabe: [
+        ...gemeinsam,
+        liesAus(web, abgabeDatei),
+        editor,
+      ].join('\n'),
+      abgabeCss: liesAus(web, abgabeStil),
       editorCss: [...gemeinsamCss, lies('editor/editor.css')].join('\n'),
       kernMac: lies('kern/logo-kern.mac'),
       abnahmeMac: lies('kern/logo-abnahme.mac'),

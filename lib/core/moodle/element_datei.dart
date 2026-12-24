@@ -32,6 +32,10 @@ class ElementDatei {
   /// Das Recht „Vollbild“ trägt der Rahmen (`allowfullscreen`).
   final bool vollbild;
 
+  /// Das Element gibt seinen Stand an den Abgabebaustein von moocp: für die
+  /// Beschreibung einer Aktivität Aufgabe.
+  final bool abgabe;
+
   /// Die Papierfassung (HTML-Block, nur im Druck sichtbar).
   final String papierfassung;
 
@@ -45,6 +49,7 @@ class ElementDatei {
     required this.rahmen,
     required this.herunterladen,
     required this.vollbild,
+    required this.abgabe,
     required this.papierfassung,
     required this.dateien,
   });
@@ -63,8 +68,10 @@ class ElementDatei {
 /// Skript [code]. [papier] zeichnet die Papierfassung zum Dateinamenstamm.
 /// Mit [textSicher] stehen die Texte im Block so, dass kein Text der Lehrkraft
 /// die Prüfregeln auslöst (`jsonFuerCode`).
+/// [abgabe] sagt, dass [code] seinen Stand an den Abgabebaustein gibt.
 /// Wirft [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer
-/// Adresse im Aufgabentext).
+/// Adresse im Aufgabentext) oder wenn sie mit einem Rahmen, der mehr Rechte
+/// trägt, abgeben soll.
 ElementDatei baueElement({
   required String titel,
   required String behaelterId,
@@ -75,8 +82,20 @@ ElementDatei baueElement({
   required DruckFassung Function(String stamm) papier,
   required bool herunterladen,
   required bool vollbild,
+  bool abgabe = false,
   bool textSicher = false,
 }) {
+  // Der Abgabebaustein hört nur auf Rahmen mit genau sandbox="allow-scripts",
+  // und moocp setzt ihn nur neben ein Element ohne weitere Rechte.
+  if (abgabe && (herunterladen || vollbild)) {
+    throw const ElementFehler(
+      'Abgeben aus dem Element geht nicht zusammen mit anzeige.export '
+      '(Herunterladen) oder anzeige.vollbild: Der Rahmen trüge mehr Rechte, '
+      'und der Abgabebaustein von moocp beachtet ihn dann nicht. Setze beide '
+      'auf false (der Stand kommt aus der Abgabe zurück; zum Mitnehmen gibt es '
+      'anzeige.zwischenablage) oder erzeuge das Element mit mit_abgabe: false.',
+    );
+  }
   // Ein „</script“ im Code oder „</style“ im Stil beendete das Element
   // vorzeitig; die Quellen enthalten das nicht, ein Austausch könnte es.
   for (final (text, was) in [(code, 'script'), (css, 'style')]) {
@@ -124,6 +143,7 @@ $code
     ),
     herunterladen: herunterladen,
     vollbild: vollbild,
+    abgabe: abgabe,
     papierfassung: druck.html,
     dateien: druck.dateien,
   );

@@ -31,6 +31,12 @@ const gemeinsameEditorDateien = <String>[
   'gemeinsam/editor/leiste.js',
 ];
 
+/// Das Abgeben aus dem Editor in der Aktivität Aufgabe. Es steht nur im Element
+/// dafür, nach [gemeinsameEditorDateien] und vor den Dateien der Aufgabenart,
+/// und in den beiden Seiten `erstellen.html`; [abgabeStil] nach allen Stilen.
+const abgabeDatei = 'gemeinsam/editor/abgabe.js';
+const abgabeStil = 'gemeinsam/editor/abgabe.css';
+
 /// Die gemeinsamen Stile unter `web/`, in der Reihenfolge, in der sie vor dem
 /// Stil einer Aufgabenart gelten ([StackQuellen.editorCss] liest sie hier). Die
 /// beiden Seiten verweisen mit je einem `link` auf dieselben Dateien.

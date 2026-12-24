@@ -34,6 +34,13 @@ class PlanStackQuellen {
   /// ohne `hilfe.js` ([planEditorDateien]).
   final String editor;
 
+  /// Wie [editor], mit `abgabe.js` ([abgabeDatei]) nach den gemeinsamen
+  /// Dateien: nur für das Element in der Aktivität Aufgabe.
+  final String editorMitAbgabe;
+
+  /// Der Stil zu [editorMitAbgabe] ([abgabeStil]), nach allen anderen.
+  final String abgabeCss;
+
   /// Die gemeinsamen Stile und `plan.css` ([planEditorStile]).
   final String editorCss;
 
@@ -59,6 +66,8 @@ class PlanStackQuellen {
     this.logoKern = '',
     this.logoEditor = '',
     this.logoCss = '',
+    this.editorMitAbgabe = '',
+    this.abgabeCss = '',
   });
 
   /// Die Stile der Seite; mit [mitLogo] auch die des Editors für das Programm.
@@ -90,6 +99,12 @@ class PlanStackQuellen {
       pruef: lies(planPruefDatei),
       hilfe: lies(hilfeDatei),
       editor: liesAlle(planEditorDateien.skip(1)),
+      editorMitAbgabe: liesAlle([
+        ...gemeinsameEditorDateien,
+        abgabeDatei,
+        ...planEditorDateien.skip(1 + gemeinsameEditorDateien.length),
+      ]),
+      abgabeCss: lies(abgabeStil),
       editorCss: liesAlle(planEditorStile),
       abnahmeMac: lies('logik/kern/logo-abnahme.mac'),
       logoKern: liesAlle(planLogoKernDateien),

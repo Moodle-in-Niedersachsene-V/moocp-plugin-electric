@@ -33,6 +33,15 @@ String? textParameter(Map<String, dynamic> argumente, String name) {
   throw Anleitung('„$name“ muss ein Text sein, nicht ${_art(wert)}.');
 }
 
+/// Der Parameter [name] als Wahrheitswert; `null`, wenn er fehlt. Hat er einen
+/// anderen Typ, ist das eine [Anleitung] (siehe [objektParameter]).
+bool? wahrheitswertParameter(Map<String, dynamic> argumente, String name) {
+  final wert = argumente[name];
+  if (wert == null) return null;
+  if (wert is bool) return wert;
+  throw Anleitung('„$name“ muss true oder false sein, nicht ${_art(wert)}.');
+}
+
 String _art(Object wert) => switch (wert) {
   String() => 'ein Text',
   num() => 'eine Zahl',

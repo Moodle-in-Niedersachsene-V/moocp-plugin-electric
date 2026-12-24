@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elektro/core/js/js_engine.dart';
+import 'package:elektro/core/moodle/element_regeln.dart' show gibtStandAb;
 import 'package:elektro/features/logik/data/element_datei.dart';
 import 'package:elektro/features/logik/data/stack_frage.dart';
 import 'package:elektro/features/logik/domain/json_lesen.dart';
@@ -142,6 +143,48 @@ void main() {
         ),
         throwsA(isA<LogikFormatFehler>()),
       );
+    });
+  });
+
+  group('Für die Aktivität Aufgabe', () {
+    test('gibt ab, und nur dort steht der Code dafür', () {
+      final a = _mit(_aufgabe('muehle-band'), feedback: true);
+      final ohne = erzeuger.erzeuge(a);
+      expect(ohne.abgabe, isFalse);
+      expect(gibtStandAb(ohne.html), isFalse);
+      expect(ohne.html, isNot(contains('moocpSubmission')));
+      expect(ohne.html, isNot(contains('le-abgabeband')));
+
+      final mit = erzeuger.erzeuge(a, abgabe: true);
+      expect(mit.abgabe, isTrue);
+      expect(gibtStandAb(mit.html), isTrue);
+      expect(elementFehler(mit.html), isEmpty);
+      expect(mit.rahmen, contains('<iframe sandbox="allow-scripts" src='));
+      expect(mit.rahmen, ohne.rahmen);
+      expect(
+        _skript(mit.html),
+        contains('window.EditorTeile.abgabe.starte(window.LogoEditor, '),
+      );
+      expect(mit.html, contains('.le-abgabeband {'));
+      expect(aufgabeAusElement(mit.html).alsJson(), a.alsJson());
+    });
+
+    test('nicht mit einem Rahmen, der mehr Rechte trägt', () {
+      for (final a in [
+        _mit(_aufgabe('muehle-band'), export: true),
+        _mit(_aufgabe('muehle-band'), weitere: {'vollbild': true}),
+      ]) {
+        expect(
+          () => erzeuger.erzeuge(a, abgabe: true),
+          throwsA(
+            isA<ElementFehler>().having(
+              (f) => f.meldung,
+              'meldung',
+              contains('Abgabebaustein'),
+            ),
+          ),
+        );
+      }
     });
   });
 
@@ -339,6 +382,38 @@ void main() {
       fehler('<iframe></iframe>', 'Rahmen');
       fehler('<base href="x">', '<base>');
       fehler('<meta http-equiv="refresh" content="0">', 'http-equiv');
+    });
+
+    test('lassen genau die beiden Nachrichten an den Abgabebaustein zu', () {
+      List<String> im(String code) => elementFehler('<script>$code</script>');
+      const anmelden =
+          "parent.postMessage({ moocpSubmission: 1, type: 'register' }, '*');";
+      const abgeben =
+          "parent.postMessage({ moocpSubmission: 1, type: 'submit', state: stand }, '*');";
+      for (final gut in [
+        anmelden,
+        abgeben,
+        '$anmelden\n$abgeben',
+        'window.parent.postMessage({moocpSubmission:1,type:"register"},"*")',
+        'parent.postMessage({moocpSubmission:1,type:"submit",state},"*")',
+      ]) {
+        expect(im(gut), isEmpty, reason: gut);
+      }
+      for (final schlecht in [
+        anmelden.replaceFirst('1', '2'),
+        anmelden.replaceFirst('register', 'load'),
+        anmelden.replaceFirst("'*'", 'ziel'),
+        anmelden.replaceFirst("'register'", "'register', mehr: 1"),
+        abgeben.replaceFirst('stand', 'JSON.stringify(stand)'),
+        abgeben.replaceFirst('stand', 'a.b'),
+        '$anmelden parent.postMessage(1, "*");',
+        '$abgeben top.location = 1;',
+        'a.$anmelden parent.document;',
+      ]) {
+        expect(im(schlecht), [contains('parent')], reason: schlecht);
+      }
+      expect(gibtStandAb('<script>$anmelden</script>'), isTrue);
+      expect(gibtStandAb('<script>$abgeben</script>'), isFalse);
     });
 
     test('lassen Erlaubtes durch', () {

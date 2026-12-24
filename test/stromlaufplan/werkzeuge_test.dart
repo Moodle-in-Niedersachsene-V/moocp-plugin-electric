@@ -1003,6 +1003,55 @@ void main() {
       expect(a.text, contains('code_ausnahme'));
     });
 
+    test('mit_abgabe: das Element gibt ab und bleibt dabei', () async {
+      Future<Antwort> erzeuge(
+        Map<String, Object?> weitere, {
+        String name = 'mit',
+        bool zwischenablage = false,
+        bool export = false,
+      }) {
+        final ordner = Directory(p.join(arbeit, name))..createSync();
+        return element({
+          'aufgabe': {
+            ..._aufgabe('selbsthaltung'),
+            'anzeige': {
+              'feedback': true,
+              'musterloesung': false,
+              'export': export,
+              'zwischenablage': zwischenablage,
+            },
+          },
+          'ordner': ordner.path,
+          ...weitere,
+        });
+      }
+
+      final ohne = await erzeuge({}, name: 'ohne');
+      expect(ohne.text, isNot(contains('abgabebaustein_setzen')));
+
+      final mit = await erzeuge({'mit_abgabe': true});
+      expect(mit.fehler, isFalse, reason: mit.text);
+      expect(mit.text, contains('<iframe sandbox="allow-scripts" src='));
+      expect(mit.text, contains('abgabebaustein_setzen'));
+      expect(mit.text, contains('anzeige.zwischenablage ist aus'));
+
+      // Wer nur die Aufgabe ändert, verliert das Abgeben nicht.
+      final wieder = await erzeuge({}, zwischenablage: true);
+      expect(wieder.text, contains('abgabebaustein_setzen'));
+      expect(wieder.text, isNot(contains('anzeige.zwischenablage ist aus')));
+
+      final export = await erzeuge({}, export: true);
+      expect(export.fehler, isTrue);
+      expect(export.text, contains('mit_abgabe: false'));
+
+      final aus = await erzeuge({'mit_abgabe': false});
+      expect(aus.text, isNot(contains('abgabebaustein_setzen')));
+
+      final falsch = await erzeuge({'mit_abgabe': 'ja'});
+      expect(falsch.fehler, isTrue);
+      expect(falsch.text, contains('true oder false'));
+    });
+
     test('ohne aufgabe: die fertige Aufgabe aus dem Editor', () async {
       await oeffne(_aufgabe('selbsthaltung'));
       await seite.beendet.future;

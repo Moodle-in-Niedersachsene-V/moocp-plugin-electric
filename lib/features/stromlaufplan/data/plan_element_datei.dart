@@ -25,14 +25,15 @@ const _behaelterId = 'plan-editor';
 /// trägt der Rahmen `allow-downloads` (nur mit Codeausnahme), und „Speichern“
 /// speichert den Stand als JSON. Die Option `vollbild` setzt nur, wer
 /// `allowfullscreen` am Rahmen hat; der Editor zeigt den Knopf ohnehin nur, wo
-/// der Browser Vollbild erlaubt.
-String _start({required bool vollbild}) =>
+/// der Browser Vollbild erlaubt. Mit [abgabe] startet ihn `abgabe.js`, das ihn
+/// mit dem Abgabebaustein von moocp verbindet.
+String _start({required bool vollbild, required bool abgabe}) =>
     '''
 
   var kasten = document.getElementById('$_behaelterId');
   try {
     var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
-    window.PlanEditor.starte(kasten, AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });
+    window.${abgabe ? 'EditorTeile.abgabe.starte(window.PlanEditor, ' : 'PlanEditor.starte('}kasten, AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });
   } catch (fehler) {
     // Statt eines leeren Rahmens sagt das Element, was nicht geht; die Konsole bekommt die Ausnahme auch.
     if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
@@ -63,14 +64,17 @@ class PlanElementErzeuger {
   const PlanElementErzeuger(this._quellen);
 
   /// In der Papierfassung steht [aufgabentextHtml], ohne ihn das Feld
-  /// `aufgabentext` in Absätzen.
+  /// `aufgabentext` in Absätzen. Mit [abgabe] ist das Element für die
+  /// Beschreibung einer Aktivität Aufgabe: Lernende geben ihren Stand daraus ab
+  /// und finden ihn wieder (ADR 0026).
   ///
   /// Wirft [FormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse im
-  /// Aufgabentext).
+  /// Aufgabentext) oder [abgabe] nicht zu den Anzeige-Schaltern passt.
   ElementDatei erzeuge(
     Stromlaufplanaufgabe aufgabe, {
     String? aufgabentextHtml,
+    bool abgabe = false,
   }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
@@ -92,7 +96,7 @@ class PlanElementErzeuger {
       _quellen.sim,
       if (logo) _quellen.logoKern,
       if (mitPruefung) _quellen.pruef,
-      _quellen.editor,
+      abgabe ? _quellen.editorMitAbgabe : _quellen.editor,
       if (logo) _quellen.logoEditor,
     ].map(ohneKommentare);
     final herunterladen = aufgabe.anzeige.export == true;
@@ -109,13 +113,17 @@ class PlanElementErzeuger {
       blockId: _blockId,
       blockJson: aufgabe.alsJson(),
       code:
-          "(function () {\n  'use strict';\n${[...teile, _start(vollbild: vollbild)].join('\n;\n')}\n})();",
-      css: _quellen.css(mitLogo: logo),
+          "(function () {\n  'use strict';\n${[...teile, _start(vollbild: vollbild, abgabe: abgabe)].join('\n;\n')}\n})();",
+      css: [
+        _quellen.css(mitLogo: logo),
+        if (abgabe) _quellen.abgabeCss,
+      ].join('\n'),
       papier: (stamm) =>
           PlanDruckFassungErzeuger(_quellen)
               .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),
       herunterladen: herunterladen,
       vollbild: vollbild,
+      abgabe: abgabe,
       textSicher: true,
     );
   }
