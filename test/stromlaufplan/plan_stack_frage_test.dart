@@ -23,6 +23,8 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart'
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/logo_plaene.dart';
+
 const _beispiele = 'test/stromlaufplan/beispiele';
 const _vergleich = 'test/stromlaufplan/vergleich';
 const _version = '2026101500';
@@ -83,6 +85,25 @@ Map<String, Object?> _mitGeheimem(Map<String, Object?> j) {
     (g['schaltung'] as Map)['x_plan'] = '$_geheim-gegenplan';
   }
   return k;
+}
+
+/// Die Kerndateien des Prüfkerns mit Schrägstrichen.
+final _kernDateien = [
+  for (final d in PlanQuellen.dateien) d.replaceAll(r'\', '/'),
+];
+
+/// Die Spur jeder Datei, ihre erste lange Codezeile, steht in [block] in der
+/// Reihenfolge von [dateien].
+void _erwarteInReihenfolge(String block, List<String> dateien) {
+  var ab = 0;
+  for (final d in dateien) {
+    final zeile = fuerStack(ohneKommentare(_lies(p.join('web', d))))
+        .split('\n')
+        .firstWhere((z) => z.trim().length > 30);
+    final stelle = block.indexOf(zeile, ab);
+    expect(stelle, greaterThanOrEqualTo(0), reason: '$d ab Stelle $ab');
+    ab = stelle;
+  }
 }
 
 /// Die Fragenvariablen und die Testfälle sind nur für Lehrkräfte da; Moodle
@@ -274,21 +295,31 @@ void main() {
     });
 
     test('der Block trägt alle Dateien des Editors in Ladereihenfolge', () {
-      final dateien = [
-        for (final d in PlanQuellen.dateien) d.replaceAll(r'\', '/'),
+      _erwarteInReihenfolge(frage.fragetext, [
+        for (final d in _kernDateien)
+          if (!planLogoKernDateien.contains(d)) d,
         ...planEditorDateien,
-      ];
-      // Die Spur jeder Datei: ihre erste lange Codezeile.
-      var ab = 0;
-      for (final d in dateien) {
-        final zeile = fuerStack(ohneKommentare(_lies(p.join('web', d))))
-            .split('\n')
-            .firstWhere((z) => z.trim().length > 30);
-        final stelle = frage.fragetext.indexOf(zeile, ab);
-        expect(stelle, greaterThanOrEqualTo(0), reason: '$d ab Stelle $ab');
-        ab = stelle;
-      }
+      ]);
     });
+
+    test(
+      'mit LOGO! trägt er auch ihren Kern und den Editor ihres Programms',
+      () {
+        final j = _json('selbsthaltung');
+        final mitLogo = erzeuger.erzeuge(
+          _ausJson({
+            ...mitK1(j),
+            'musterloesung': selbsthaltungMitLogo(),
+            'gegenproben': <Object?>[],
+          }),
+        );
+        _erwarteInReihenfolge(mitLogo.fragetext, [
+          ..._kernDateien,
+          ...planEditorDateien,
+          ...planLogoEditorDateien,
+        ]);
+      },
+    );
 
     test('planEditorDateien ist die Liste von erstellen.html', () {
       final html = _lies('web/stromlaufplan/editor/erstellen.html');
@@ -296,13 +327,11 @@ void main() {
         for (final m in RegExp(r'<script src="([^"]+)"').allMatches(html))
           p.posix.normalize(p.posix.join('stromlaufplan/editor', m[1]!)),
       ];
-      final kernDateien = [
-        for (final d in PlanQuellen.dateien) d.replaceAll(r'\', '/'),
-      ];
       // `erstellseite.js` lädt nur die Seite des Erstellmodus.
       expect(seite, [
-        ...kernDateien,
+        ..._kernDateien,
         ...planEditorDateien,
+        ...planLogoEditorDateien,
         'gemeinsam/editor/erstellseite.js',
       ]);
     });

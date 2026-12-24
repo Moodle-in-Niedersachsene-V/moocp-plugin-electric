@@ -33,6 +33,11 @@ final class PlanAufbauGleich extends PlanAufbauvergleich {
 ///    gleich viele. Nur dann werden die zwei gepaart.
 /// 3. [nurImPlan] und [nurImBezug]: alles andere.
 ///
+/// Unabhängig davon nennt [anderesProgramm] die Bauteile mit Innenleben (die
+/// LOGO!), die sich in Typ, Kennzeichen und Leiter entsprechen (oder nach Regel
+/// 2 gepaart sind), deren Programm sich aber unterscheidet; verglichen wird die
+/// Prüfform des Kerns, die Lage der Bausteine zählt also nicht.
+///
 /// Diese Listen gelten auch, wenn sich Symbole nicht unterscheiden lassen, denn
 /// sie zählen nur. Die Verbindungen lassen sich dann nicht vergleichen
 /// ([PlanVerbindungenNichtVerglichen.ununterscheidbar]); sind alle Listen leer,
@@ -47,6 +52,7 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
     this.nurImBezug = const [],
     this.anderesKennzeichen = const [],
     this.andereBezeichnungen = const [],
+    this.anderesProgramm = const [],
     this.verbindungen = const PlanVerbindungenNichtVerglichen(),
   });
 
@@ -58,6 +64,10 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
   final List<PlanSymbol> nurImBezug;
   final List<PlanAnderesKennzeichen> anderesKennzeichen;
   final List<PlanAndereBezeichnungen> andereBezeichnungen;
+
+  /// Die Bauteile des Plans, deren Programm ein anderes ist als beim
+  /// entsprechenden Bauteil des Bezugs.
+  final List<PlanSymbol> anderesProgramm;
   final PlanVerbindungsvergleich verbindungen;
 
   /// Die Unterschiede in Worten, ein Satz je Eintrag.
@@ -78,6 +88,7 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
         'Andere Anschlussbezeichnungen an ${_nenne(g.plan.first)}: '
             'im Plan ${_bezeichnungen(g.plan)}, '
             'im Bezug ${_bezeichnungen(g.bezug)}.',
+      for (final s in anderesProgramm) 'Anderes Programm: ${_nenne(s)}.',
       ...switch (verbindungen) {
         PlanVerbindungenNichtVerglichen(:final ununterscheidbar)
             when ununterscheidbar.isEmpty =>
@@ -217,7 +228,8 @@ final class PlanNetzAnschluss {
 ///
 /// Gleich heißt: dieselben Symbole (Typ, Kennzeichen und Anschlussbezeichnungen,
 /// bei einer Schiene der Leiter) und dieselbe Aufteilung ihrer Anschlüsse auf
-/// Netze (`StromlaufplanPruefkern.netzliste`); ein Anschluss heißt nach seinem
+/// Netze (`StromlaufplanPruefkern.netzliste`), bei Bauteilen mit Innenleben auch
+/// dasselbe Programm ([PlanNetze.innenleben]); ein Anschluss heißt nach seinem
 /// Symbol und seinem Platz am Symbol. Ohne Bedeutung sind die Kennungen der
 /// Bauteile und Leitungen, ihre Reihenfolge in der Datei, Lage, Verlauf der
 /// Leitungen und freie Texte.
@@ -302,6 +314,7 @@ PlanAufbauVerschieden _unterschiede(
 
   final anderesKennzeichen = <PlanAnderesKennzeichen>[];
   final gepaart = <_Teil>{};
+  final gepaartMitAnderemKennzeichen = <(_Teil, _Teil)>[];
   for (final t in restA) {
     final art = t.art;
     final vonB = [
@@ -315,6 +328,7 @@ PlanAufbauVerschieden _unterschiede(
         PlanAnderesKennzeichen(plan: t.symbol, bezug: vonB.single.symbol),
       );
       gepaart.addAll([t, vonB.single]);
+      gepaartMitAnderemKennzeichen.add((t, vonB.single));
     }
   }
   final nurImPlan = [
@@ -337,10 +351,43 @@ PlanAufbauVerschieden _unterschiede(
     nurImBezug: nurImBezug,
     anderesKennzeichen: anderesKennzeichen,
     andereBezeichnungen: andereBezeichnungen,
+    anderesProgramm: _anderesProgramm(a, b, gepaartMitAnderemKennzeichen),
     verbindungen: zuordenbar
         ? _vergleicheNetze(a.netze(), b.netze(entspricht))
         : PlanVerbindungenNichtVerglichen(ununterscheidbar: ununterscheidbar),
   );
+}
+
+/// Die Symbole des Plans, deren Programm beim entsprechenden Symbol des Bezugs
+/// fehlt: je Typ, Kennzeichen und Leiter nach Anzahl verglichen, dazu die
+/// [gepaart]en mit anderem Kennzeichen. Was nur eine Seite hat, ist schon als
+/// Symbol genannt.
+List<PlanSymbol> _anderesProgramm(
+  _Aufbau a,
+  _Aufbau b,
+  List<(_Teil, _Teil)> gepaart,
+) {
+  final dort = <(String, String, String), List<String>>{};
+  for (final t in b.teile.values) {
+    if (t.programm case final programm?) {
+      (dort[t.merkmal] ??= []).add(programm);
+    }
+  }
+  final rest = <_Teil>[];
+  for (final t in a.teile.values) {
+    final programm = t.programm;
+    final gleichartige = dort[t.merkmal];
+    if (programm == null || gleichartige == null) continue;
+    if (!gleichartige.remove(programm)) rest.add(t);
+  }
+  return [
+    // Ohne übrige Programme der Gegenseite fehlt ihr das Symbol, nicht nur das
+    // Programm.
+    for (final t in rest)
+      if (dort[t.merkmal]!.isNotEmpty) t.symbol,
+    for (final (t, u) in gepaart)
+      if (t.programm != u.programm) t.symbol,
+  ];
 }
 
 PlanVerbindungenVerglichen _vergleicheNetze(
@@ -365,6 +412,7 @@ class _Teil {
     required this.kennzeichen,
     required this.leiter,
     required this.bezeichnungen,
+    required this.programm,
     required this.symbol,
   });
 
@@ -372,6 +420,11 @@ class _Teil {
   final String kennzeichen;
   final String leiter;
   final String bezeichnungen;
+
+  /// Die Prüfform des Innenlebens; `null` ohne Innenleben. Sie gehört nicht zu
+  /// [schluessel], damit die Verbindungen auch bei anderem Programm verglichen
+  /// werden.
+  final String? programm;
   final PlanSymbol symbol;
 
   /// Alles, woran der Vergleich das Symbol erkennt.
@@ -420,7 +473,7 @@ class _Aufbau {
   }
 
   String text() =>
-      '${([for (final t in teile.values) t.schluessel]..sort()).join('\n')}\n'
+      '${([for (final t in teile.values) '${t.schluessel}|${t.programm}']..sort()).join('\n')}\n'
       '--\n${(netze().keys.toList()..sort()).join('\n')}';
 
   /// Die Symbole, die [anderer] nicht genau so hat, nach Anzahl: Von gleichen
@@ -500,6 +553,7 @@ class _Aufbau {
             : '',
         leiter: leiter is String ? leiter : '',
         bezeichnungen: bezeichnungen.join(','),
+        programm: netze.innenleben[id],
         symbol: symbole[id]!,
       );
     }

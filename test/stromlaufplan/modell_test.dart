@@ -3559,4 +3559,109 @@ T.sei = new EditorTeile.Seiten({}, true, {
       expect(ruf('lade', [stand]), isFalse);
     });
   });
+
+  group('LOGO!', () {
+    const programm = {
+      'bloecke': [
+        {
+          'id': 'Q1',
+          'typ': 'Q',
+          'ein': ['I1'],
+        },
+      ],
+    };
+    Map<String, Object?> logo([Map<String, Object?> mehr = const {}]) =>
+        b('B1', 'logo', 100, 100, {'bmk': 'K1', ...mehr});
+
+    test('setzeInneres ist ein Rückgängig-Schritt und ändert den Aufbau', () {
+      lade(schaltung([logo()]));
+      final vorher = ruf('strukturSchluessel');
+      gebuchtUndUmkehrbar(() {
+        expect(erg('setzeInneres', ['B1', programm])['ok'], isTrue);
+      });
+      expect(bauteil('B1')['inneres'], programm);
+      expect(ruf('strukturSchluessel'), isNot(vorher));
+      expect(erg('setzeInneres', ['B1', programm])['ok'], isFalse);
+      expect(erg('setzeInneres', ['B1', null])['ok'], isTrue);
+      expect(bauteil('B1'), isNot(contains('inneres')));
+    });
+
+    test('nur ein Bauteil mit Innenleben hat ein Programm', () {
+      lade(schaltung([b('B1', 'spule', 100, 100)]));
+      expect(erg('setzeInneres', ['B1', programm])['ok'], isFalse);
+      expect(erg('setzeInneres', ['B9', programm])['ok'], isFalse);
+    });
+
+    test('fest: Programm ja, Verschieben und Umbeschriften nein', () {
+      final vorgabe = schaltung([logo()]);
+      js.rufe('T.neuGesperrt', [vorgabe]);
+      expect(erg('setzeInneres', ['B1', programm])['ok'], isTrue);
+      expect(
+        erg('verschiebe', [
+          ['B1'],
+          10,
+          0,
+        ])['ok'],
+        isFalse,
+      );
+      expect(
+        erg('beschrifte', [
+          'B1',
+          {'bmk': 'K2'},
+        ])['ok'],
+        isFalse,
+      );
+      // Ein anderes Programm als das der Vorgabe ist keine veränderte Vorgabe.
+      expect(ruf('vorgabeAbweichung', [plan()]), isNull);
+    });
+
+    test('dreht nicht', () {
+      lade(schaltung([logo()]));
+      final r = erg('drehe', [
+        ['B1'],
+        90,
+      ]);
+      expect(r['ok'], isFalse);
+      expect(r['fehler'], 'Die LOGO! 230RCE lässt sich nicht drehen.');
+      expect(
+        erg('neuesBauteil', [
+          'logo',
+          0,
+          0,
+          {'dreh': 90},
+        ])['ok'],
+        isFalse,
+      );
+      lade(schaltung([logo(), b('B2', 'spule', 500, 100)]));
+      expect(
+        erg('drehe', [
+          ['B1', 'B2'],
+          90,
+        ])['ok'],
+        isTrue,
+      );
+      expect(bauteil('B1'), isNot(contains('dreh')));
+      expect(bauteil('B2')['dreh'], 90);
+    });
+
+    test('eine zweite wird nicht gelegt', () {
+      lade(schaltung([logo()]));
+      final r = erg('legeAn', ['logo', 500, 100]);
+      expect(r['ok'], isFalse);
+      expect(
+        r['fehler'],
+        'Im Plan ist schon eine LOGO! 230RCE. Mehr als eine geht nicht.',
+      );
+      expect(bauteile(), hasLength(1));
+    });
+
+    test('ein Kontakt kann nicht zu ihr gehören', () {
+      expect(
+        js.rufe('PlanBeschriftung.gehoertZuKandidaten', [
+          [logo()],
+        ]),
+        isEmpty,
+      );
+    });
+  });
 }

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:test/test.dart';
 
 import '../support/logo_plaene.dart';
@@ -260,12 +258,6 @@ void main() {
       () async {
         final editor = await PlanEditorZugriff.laden();
         addTearDown(editor.freigeben);
-        for (final datei in [
-          'logik/kern/logo-sim.js',
-          'stromlaufplan/kern/plan-logo.js',
-        ]) {
-          editor.ausfuehren(File('web/$datei').readAsStringSync());
-        }
         // Ohne `lade`: Der Schlüssel hängt nur an Bauteilen und Leitungen.
         editor.ausfuehren(
           'function strukturVon(plan) { const m = new PlanModell({});'

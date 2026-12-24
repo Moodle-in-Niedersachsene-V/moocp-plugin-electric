@@ -29,6 +29,8 @@
   const TYP = 'logo';
   const EINGAENGE = [1, 2, 3, 4, 5, 6, 7, 8];
   const AUSGAENGE = [1, 2, 3, 4];
+  /** Wie die Klemmen im Programm und in der Zuordnungsliste heißen. */
+  const ADRESSEN = { eingaenge: EINGAENGE.map((n) => 'I' + n), ausgaenge: AUSGAENGE.map((n) => 'Q' + n) };
   const { hat, istObjekt } = PlanBibliothek;
 
   /**
@@ -37,8 +39,8 @@
    */
   function aufgabe() {
     return {
-      eingaenge: EINGAENGE.map((n) => ({ id: 'I' + n, art: 'taster_schliesser' })),
-      ausgaenge: AUSGAENGE.map((n) => ({ id: 'Q' + n })),
+      eingaenge: ADRESSEN.eingaenge.map((id) => ({ id: id, art: 'taster_schliesser' })),
+      ausgaenge: ADRESSEN.ausgaenge.map((id) => ({ id: id })),
     };
   }
 
@@ -70,6 +72,7 @@
     versorgung: { leiter: 'l1', neutral: 'n' },
     eingaenge: EINGAENGE.map((n) => 'i' + n),
     ausgaenge: AUSGAENGE.map((n) => ['q' + n + '1', 'q' + n + '2']),
+    adressen: ADRESSEN,
   });
 
   // ------------------------------------------------------------------
@@ -169,8 +172,8 @@
     return {
       // Ein negierter Ausgang ohne Verbindung ist 1: Wer nur ihn setzt, hat etwas programmiert.
       leer: plan.every((b) => ausgaenge.indexOf(b) >= 0 && b.quellen[0] === null && b.negAus === 0),
-      eingaenge: EINGAENGE.map((n, i) => ({ name: 'I' + n, verwendet: liest(i) })),
-      ausgaenge: AUSGAENGE.map((n, i) => ({ name: 'Q' + n, angesteuert: ausgaenge[i].quellen[0] !== null })),
+      eingaenge: ADRESSEN.eingaenge.map((name, i) => ({ name: name, verwendet: liest(i) })),
+      ausgaenge: ADRESSEN.ausgaenge.map((name, i) => ({ name: name, angesteuert: ausgaenge[i].quellen[0] !== null })),
     };
   }
 

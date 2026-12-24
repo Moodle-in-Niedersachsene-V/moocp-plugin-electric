@@ -16,6 +16,27 @@ const planBibliothekDatei = 'stromlaufplan/kern/plan-bibliothek.js';
 const planSimDatei = 'stromlaufplan/kern/plan-sim.js';
 const planPruefDatei = 'stromlaufplan/kern/plan-pruef.js';
 
+/// Der Kern der LOGO! 230RCE: die Simulation der Logikaufgabe (braucht
+/// `ausdruck.js`) und ihr Bauteil im Stromlaufplan (braucht Bibliothek und
+/// Simulation des Plans). Der Prüfkern lädt ihn immer; Frage und Element tragen
+/// ihn nur bei einer Aufgabe mit LOGO!
+/// (`Stromlaufplanaufgabe.enthaeltLogo`).
+const planLogoKernDateien = <String>[
+  'logik/kern/logo-sim.js',
+  'stromlaufplan/kern/plan-logo.js',
+];
+
+/// Der Editor der Logikaufgabe, in dem das Programm der LOGO! erscheint, samt
+/// Hilfetexten; er braucht [planLogoKernDateien] und die gemeinsamen
+/// Editor-Dateien. Frage und Element tragen ihn nur bei einer Aufgabe mit LOGO!.
+const planLogoEditorDateien = <String>[
+  'logik/editor/hilfe.js',
+  'logik/editor/editor.js',
+];
+
+/// Die Stile zu [planLogoEditorDateien]; sie gelten nach [planEditorStile].
+const planLogoStile = <String>['logik/editor/editor.css'];
+
 /// Die Dateien des Modells des Editors (ohne Oberfläche), die der Prüfkern in
 /// Dart zusätzlich lädt: Ob die Musterlösung die gesperrte Vorgabe enthält,
 /// entscheidet dieselbe Rechnung wie die Sperre im Editor
@@ -51,6 +72,7 @@ class PlanQuellen {
     p.normalize(erkundungDatei),
     p.normalize(planBibliothekDatei),
     p.normalize(planSimDatei),
+    for (final datei in planLogoKernDateien) p.normalize(datei),
     p.normalize(planPruefDatei),
   ];
 
@@ -88,8 +110,9 @@ class PlanQuellen {
 }
 
 /// Die Dateien des Plan-Editors unter `web/` in Ladereihenfolge, wie
-/// `stromlaufplan/editor/erstellen.html` sie nach den Kernen nennt (ohne die
-/// Seite `erstellseite.js`, die nur dort spricht): erst die Hilfetexte, dann die
+/// `stromlaufplan/editor/erstellen.html` sie nach den Kernen nennt (dahinter
+/// [planLogoEditorDateien]; ohne die Seite `erstellseite.js`, die nur dort
+/// spricht): erst die Hilfetexte, dann die
 /// gemeinsamen Editor-Dateien, dann die des Stromlaufplans, zuletzt `editor.js`.
 /// Die STACK-Frage trägt sie alle; ein Test hält die Liste und die Seite
 /// zusammen.

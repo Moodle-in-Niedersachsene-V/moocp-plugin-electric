@@ -302,6 +302,7 @@ void main() {
         'motorschutz',
         'zeitrelais',
         'geraeteart',
+        'zuordnung',
       });
       expect(f.regeln.values.expand((r) => r.verstoesse), isEmpty);
       expect(f.regeln['kennzeichen']!.beurteilt, greaterThan(0));

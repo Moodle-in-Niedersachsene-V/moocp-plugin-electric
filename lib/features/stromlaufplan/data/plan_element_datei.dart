@@ -50,7 +50,8 @@ String _start({required bool vollbild}) =>
 
 /// Erzeugt aus einer Stromlaufplanaufgabe die Element-Datei: ein vollständiges
 /// HTML-Dokument ohne eigenen CSP-Kopf (den setzt moocp) mit dem Editor im
-/// Lösungsmodus, dem Prüfkern nur bei `anzeige.feedback` und der Aufgabe als
+/// Lösungsmodus, dem Prüfkern nur bei `anzeige.feedback`, dem Kern und Editor
+/// der LOGO! nur bei einer Aufgabe mit LOGO! und der Aufgabe als
 /// JSON-Block (ADR 0004): vollständig mit Musterlösung, Gegenproben und allem,
 /// was die Lehrkraft entschieden hat, damit die Aufgabe am Einsatzort ohne
 /// Verlust gelesen und geändert werden kann. Lernende können den Block lesen;
@@ -82,13 +83,17 @@ class PlanElementErzeuger {
       );
     }
     final mitPruefung = aufgabe.anzeige.feedback == true;
-    // Die Prüfung braucht die gemeinsamen Kerne; die Simulation läuft auch
-    // ohne sie. Die Hilfe gibt es nur im Erstellmodus.
+    // Die Prüfung und die LOGO! brauchen die gemeinsamen Kerne; die Simulation
+    // läuft sonst ohne sie. Die Hilfe des Plan-Editors gibt es nur im
+    // Erstellmodus.
+    final logo = aufgabe.enthaeltLogo;
     final teile = [
-      if (mitPruefung) _quellen.kernGemeinsam,
+      if (mitPruefung || logo) _quellen.kernGemeinsam,
       _quellen.sim,
+      if (logo) _quellen.logoKern,
       if (mitPruefung) _quellen.pruef,
       _quellen.editor,
+      if (logo) _quellen.logoEditor,
     ].map(ohneKommentare);
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
@@ -105,7 +110,7 @@ class PlanElementErzeuger {
       blockJson: aufgabe.alsJson(),
       code:
           "(function () {\n  'use strict';\n${[...teile, _start(vollbild: vollbild)].join('\n;\n')}\n})();",
-      css: _quellen.editorCss,
+      css: _quellen.css(mitLogo: logo),
       papier: (stamm) =>
           PlanDruckFassungErzeuger(_quellen)
               .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),

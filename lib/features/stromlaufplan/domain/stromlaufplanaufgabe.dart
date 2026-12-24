@@ -330,6 +330,18 @@ class Stromlaufplanaufgabe {
     weitere: Map.unmodifiable(j.ohne(_bekannt)),
   );
 
+  /// Ob ein Plan der Aufgabe (Vorgabe, Musterlösung oder Gegenprobe) eine LOGO!
+  /// enthält. Nur dann tragen STACK-Frage und Element ihren Kern und den Editor
+  /// für ihr Programm.
+  bool get enthaeltLogo => [
+    ?ausgangsstellung,
+    ?musterloesung,
+    for (final g in gegenproben) g.schaltung,
+  ].any((p) => p.bauteile.any((b) => b['typ'] == _logoTyp));
+
+  /// Der Bauteiltyp der LOGO! (`PlanLogo.TYP`).
+  static const _logoTyp = 'logo';
+
   Map<String, Object?> alsJson() => {
     'titel': ?titel,
     'aufgabentext': ?aufgabentext,

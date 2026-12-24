@@ -62,6 +62,10 @@
  *                                      zum Entfernen; nur verzögerte Spulen), anschluesse ({ schlüssel: Text }, '' entfernt),
  *                                      bei Schienen auch leiter und laenge. '' bei text entfernt den Text. Lehnt ein
  *                                      zweites Hauptsymbol unter einem Kennzeichen ab (kennzeichenFehler).
+ *   setzeInneres(id, daten)            ersetzt das Innenleben eines Bauteils der Rolle `inneres` (das Programm der LOGO!,
+ *                                      `bauteil.inneres`) in einem Schritt; undefined oder null nimmt es weg. Auch bei
+ *                                      einem festen Bauteil: Fest sind Lage und Beschriftung, nicht das Programm.
+ *                                      Ein solches Bauteil dreht sich nicht, und legeAn lehnt ein zweites desselben Typs ab.
  *   verschiebeMarke(id, name, versatz, von)  setzt den Versatz [dx, dy] der Beschriftung `name` ('bmk', 'text' oder ein
  *                                      Anschlussschlüssel), absolut gegenüber dem Platz, den die Zeichnung vorsieht;
  *                                      [0, 0] oder null stellt diesen Platz wieder her.
@@ -235,12 +239,24 @@
     delete o.lage;
     delete o.text;
     delete o.fest;
+    // Das Programm ist die Lösung der Lernenden, auch in einer LOGO! der Vorgabe: Fest sind nur Lage und Beschriftung.
+    if (hatInnenleben(o.typ)) delete o.inneres;
     return JSON.stringify(o);
   }
 
   function istText(b) {
     const e = PlanBibliothek.eintrag(b.typ);
     return !!e && e.rolle === 'text';
+  }
+
+  /** Ein Bauteil mit Innenleben (die LOGO!): Es dreht nicht, und im Plan gibt es höchstens eines je Typ. */
+  function hatInnenleben(typ) {
+    const e = PlanBibliothek.eintrag(typ);
+    return !!e && e.rolle === 'inneres';
+  }
+
+  function nichtDrehbar(typ) {
+    return 'Die ' + PlanBibliothek.eintrag(typ).name + ' lässt sich nicht drehen.';
   }
 
   // ------------------------------------------------------------------
@@ -668,6 +684,7 @@
         if (f.dreh !== 0 && (e.typ === 'schiene' || e.rolle === 'text')) {
           return { ok: false, fehler: 'Dieses Bauteil lässt sich nicht drehen.' };
         }
+        if (f.dreh !== 0 && hatInnenleben(typ)) return { ok: false, fehler: nichtDrehbar(typ) };
         b.dreh = f.dreh;
       }
       const fehler = this._wendeFelderAn(b, f);
@@ -677,6 +694,10 @@
     }
 
     platzFehler(b) {
+      if (hatInnenleben(b.typ) && this.bauteile.some((o) => o.typ === b.typ)) {
+        const art = global.PlanSim.artName(PlanBibliothek.eintrag(b.typ).antrieb);
+        return 'Im Plan ist schon ' + art + '. Mehr als eine geht nicht.';
+      }
       const konflikt = this.kennzeichenFehler(b.bmk, b.typ, null);
       if (konflikt) return konflikt;
       // Für die Rechnung steht es kurz in der Liste; ohne Kennung ist es das einzige mit ''.
@@ -736,12 +757,15 @@
       const winkel = grad === undefined ? 90 : grad;
       if (winkel !== 90 && winkel !== 180 && winkel !== 270) return { ok: false };
       return this._bearbeite(null, () => {
-        const kennungen = this._bauteilKennungen(ids).filter((id) => {
+        const drehbar = this._bauteilKennungen(ids).filter((id) => {
           const b = this._bauteil(id);
           const e = PlanBibliothek.eintrag(b.typ);
           return e && e.rolle !== 'quelle' && e.anschluesse.length > 0;
         });
-        if (kennungen.length === 0) return { ok: false };
+        const kennungen = drehbar.filter((id) => !hatInnenleben(this._bauteil(id).typ));
+        if (kennungen.length === 0) {
+          return drehbar.length === 0 ? { ok: false } : { ok: false, fehler: nichtDrehbar(this._bauteil(drehbar[0]).typ) };
+        }
         const gesperrt = this.festSatz(kennungen, 'drehen');
         if (gesperrt !== '') return { ok: false, fehler: gesperrt };
         const ausgang = this.momentaufnahme();
@@ -819,6 +843,20 @@
       if (JSON.stringify(b) === JSON.stringify(vorhanden)) return { ok: false };
       return this._bearbeite(null, () => {
         this.bauteile[this.bauteile.indexOf(this._bauteil(id))] = b;
+        return { ok: true };
+      });
+    }
+
+    setzeInneres(id, daten) {
+      if (this.nurLesen) return { ok: false };
+      const b = this._bauteil(id);
+      if (!b || !hatInnenleben(b.typ)) return { ok: false };
+      const neu = daten === undefined || daten === null ? undefined : klon(daten);
+      if (JSON.stringify(neu) === JSON.stringify(b.inneres)) return { ok: false };
+      return this._bearbeite(null, () => {
+        const ziel = this._bauteil(id);
+        if (neu === undefined) delete ziel.inneres;
+        else ziel.inneres = neu;
         return { ok: true };
       });
     }

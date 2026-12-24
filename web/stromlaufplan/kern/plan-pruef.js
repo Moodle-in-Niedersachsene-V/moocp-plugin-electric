@@ -21,16 +21,26 @@
  *       Anforderungen, Anforderungen, die sich nicht lesen lassen (unbekannter Name, unbekannte Voraussetzung), eine
  *       Formzeile mit unbekannter Regel, mit Punkten für eine Regel, die der Editor selbst erfüllt (Stufe „automatisch“),
  *       oder als Voraussetzung einer anderen Zeile, und eine Musterlösung, die gegen eine Formregel verstößt
- *       (gleich ob die Aufgabe die Regel bewertet; motorschutz und geraeteart nur, wenn sie es tut, siehe musterregeln).
+ *       (gleich ob die Aufgabe die Regel bewertet; motorschutz, geraeteart und zuordnung nur, wenn sie es tut, siehe
+ *       musterregeln).
  *   offeneEntscheidungen(aufgabe) → [Satz]
  *       Was beim Erstellen noch zu entscheiden ist, obwohl sich die Aufgabe lesen und bewerten lässt: jedes Schutzorgan,
  *       das eine Anforderung nennt, wenn die Aufgabe nicht sagt, was ein entsprechendes an seiner Stelle wert ist
  *       (`auch_zulaessig` oder eine Zeile mit der Regel geraeteart und Punkten).
  *   formregeln(aufgabe, schaltung) → { gueltig, fehler, regeln } oder { fehler: 'Satz' }
- *       Die Formregeln (kennzeichen, anschluesse, strompfade, absicherung, motorschutz, zeitrelais, geraeteart) für einen
- *       Plan; je Regel
+ *       Die Formregeln (kennzeichen, anschluesse, strompfade, absicherung, motorschutz, zeitrelais, geraeteart,
+ *       zuordnung) für einen Plan; je Regel
  *       { verstoesse: [{ bauteile: [Kennungen], text }], beurteilt }. Die Aufgabe liefert nur die Stufe der
  *       Strompfadnummern, die geforderten Zeiten und die geforderten Geräte. Ein Plan mit Fehlern hat gueltig false und keine Regeln.
+ *   zuordnung(schaltung) → { gueltig, fehler, bauteile: [{ kennung, kennzeichen, adressen }] }
+ *       Je Bauteil mit Innenleben, dessen Klemmen Adressen haben, was die Regel zuordnung liest: je Adresse, erst die der
+ *       Eingänge, { adresse, eingang, angeschlossen (ein Eingang: Seine Klemme liegt an einer Schiene oder ein Weg führt
+ *       über Kontakte dorthin; ein Ausgang: Er schaltet etwas), leiter (die Schienen, an denen ein Eingang unmittelbar
+ *       liegt), verwendet (vom Programm; false auch, wenn das Verhalten seine Klemmen nicht beschreibt), unmittelbar,
+ *       mittelbar (je [{ kennzeichen, verhalten }], nach Kennzeichen sortiert; verhalten ist 'schliesser' oder 'oeffner', null
+ *       bei Ausgängen und wo die Verdrahtung es nicht eindeutig sagt), zeilen: [{ kennzeichen, verhalten, kommentar }] }.
+ *       `zeilen` sind die der Liste ('' und null, was fehlt); `kommentar` ist freier Text aus der Abgabe und kommt sonst
+ *       nirgends vor. Ein Plan mit Fehlern hat gueltig false und keine Bauteile.
  *   musterregeln(aufgabe) → [Regel]
  *       Die Formregeln, die die Musterlösung dieser Aufgabe einhalten muss.
  *   kombinierbareArten(art) → [Art]
@@ -62,8 +72,9 @@
  *   fingerabdruck(schaltung) → [2, Zahl der Bauteile, Zahl der Leitungen, h1, h2] oder { fehler: 'Satz' }
  *       Das Antwortfeld ans1 der STACK-Frage: die Formatversion, zwei Zahlen und zwei 31-Bit-Prüfsummen über die
  *       Prüfform des Plans (alles, was die Bewertung liest: auch `text`, `lage` und `zeit` nach ihrem Typ, denn ein
- *       Feld mit falschem Typ liest die Bewertung anders als ein fehlendes, und Textbauteile mit Kennung und Lage; ohne
- *       den Inhalt freier Texte und Beschriftungslagen und ohne `fest`; die Zahl der Bauteile zählt Textbauteile nicht).
+ *       Feld mit falschem Typ liest die Bewertung anders als ein fehlendes, Zuordnungslisten in ihrer Prüfform
+ *       (PlanSim.pruefformZuordnung) und Textbauteile mit Kennung und Lage; ohne den Inhalt freier Texte und
+ *       Beschriftungslagen und ohne `fest`; die Zahl der Bauteile zählt Textbauteile nicht).
  *       Eine Schaltung, die sich nicht lesen lässt (kein Objekt, Listen fehlen, Einträge keine Objekte),
  *       ist ein Eingabefehler. Ein Plan mit Fehlern in seinen Werten bekommt trotzdem einen Fingerabdruck.
  *   vergleiche(aufgabe, a, b, optionen) → { ergebnis: 'gleich', zustaende } oder
@@ -1433,7 +1444,7 @@
   // ------------------------------------------------------------------
   // Formregeln
   // ------------------------------------------------------------------
-  const FORMREGELN = ['kennzeichen', 'anschluesse', 'strompfade', 'absicherung', 'motorschutz', 'zeitrelais', 'geraeteart'];
+  const FORMREGELN = ['kennzeichen', 'anschluesse', 'strompfade', 'absicherung', 'motorschutz', 'zeitrelais', 'geraeteart', 'zuordnung'];
   const REGELNAMEN = {
     kennzeichen: 'Betriebsmittelkennzeichen',
     anschluesse: 'Anschlussbezeichnungen',
@@ -1442,12 +1453,14 @@
     motorschutz: 'Motorschutz',
     zeitrelais: 'Zeitrelais',
     geraeteart: 'Geforderte Geräte',
+    zuordnung: 'Zuordnungsliste',
   };
   /**
-   * Regeln, die nur für die Musterlösung einer Aufgabe gelten, die sie bewertet: Ob ein Motor einen Überlastschutz und ob ein
-   * Betriebsmittel genau das geforderte Gerät sein muss, legt erst die Aufgabe fest. Die übrigen gelten für jeden Plan.
+   * Regeln, die nur für die Musterlösung einer Aufgabe gelten, die sie bewertet: Ob ein Motor einen Überlastschutz, ob ein
+   * Betriebsmittel genau das geforderte Gerät und ob eine Zuordnungsliste geführt sein muss, legt erst die Aufgabe fest. Die
+   * übrigen gelten für jeden Plan.
    */
-  const REGELN_DER_AUFGABE = ['motorschutz', 'geraeteart'];
+  const REGELN_DER_AUFGABE = ['motorschutz', 'geraeteart', 'zuordnung'];
   /** Die Stufe der Beschriftung, auf der der Editor eine Regel selbst erfüllt: Punkte dafür wären geschenkt. */
   const STUFE_DER_REGEL = { kennzeichen: 'kennzeichen', anschluesse: 'anschluesse', strompfade: 'strompfade' };
   /** Wie weit eine Strompfadnummer seitlich vom Zweig stehen darf und noch zu ihm gehört (Pixel). */
@@ -1994,6 +2007,253 @@
     return ergebnisDerRegel(verstoesse, beurteilt);
   }
 
+  // --- zuordnung ---
+  /**
+   * Die Schaltwege der Anlage: Knoten sind die Netze, wobei alle Netze mit einer Schiene, gleich mit welchem Leiter, ein
+   * einziger sind; Kanten sind die Pole der Kontakte und Schutzorgane und die Ausgänge der Bauteile mit Innenleben. Verbraucher,
+   * Versorgungs- und Eingangsklemmen verbinden nichts.
+   *   pole             [{ a, z (Knoten), bauteil (aus der Anlage), ausgang (bei einem Ausgang seine Nummer, sonst null) }]
+   *   amWeg(netz)      Menge der Nummern in `pole`, die auf einem Weg ohne Wiederholung vom Netz zu einer Schiene liegen
+   *   dauernd(netz)    ob das Netz an einer Schiene liegt oder nur Schutzorgane dazwischen sind: Was dort hängt, schaltet
+   *                    niemand, auch wenn ein Weg über einen zweiten Anschluss an das Netz zurückführt
+   */
+  function schaltwege(anlage) {
+    const leiter = anlage.netze.leiter;
+    const SCHIENE = anlage.netze.anzahl;
+    const knoten = (netz) => (leiter[netz].length > 0 ? SCHIENE : netz);
+    const pole = [];
+    const nachbarn = [];
+    for (let n = 0; n <= SCHIENE; n++) nachbarn.push([]);
+    const nimm = (b, von, nach, ausgang) => {
+      if (b.netze[von] === undefined || b.netze[nach] === undefined) return;
+      const p = { a: knoten(b.netze[von]), z: knoten(b.netze[nach]), bauteil: b, ausgang: ausgang };
+      pole.push(p);
+      if (p.a === p.z) return;
+      nachbarn[p.a].push(pole.length - 1);
+      nachbarn[p.z].push(pole.length - 1);
+    };
+    anlage.bauteile.forEach((b) => {
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (e.rolle === 'kontakt' || e.rolle === 'schutz') PlanBibliothek.polPaare(b.typ).forEach((p) => nimm(b, p.o, p.u, null));
+      if (e.inneres !== null) e.ausgaenge.forEach((p, i) => nimm(b, p[0], p[1], i));
+    });
+
+    /**
+     * Mit einer gedachten Kante vom Netz zur Schiene sind es die Kanten, die mit ihr auf einem Kreis liegen, also ihr Block
+     * (zweifach zusammenhängende Komponente). Tiefensuche ohne Rekursion: Ein Plan darf beliebig lange Ketten haben.
+     */
+    const blockZu = (start) => {
+      const nummer = new Map().set(SCHIENE, 0).set(start, 1);
+      const tief = new Map().set(start, 1);
+      const offen = [];
+      const weg = [{ v: start, kante: -1, i: 0 }];
+      while (weg.length > 0) {
+        const hier = weg[weg.length - 1];
+        const v = hier.v;
+        if (hier.i < nachbarn[v].length) {
+          const kante = nachbarn[v][hier.i++];
+          if (kante === hier.kante) continue;
+          const w = pole[kante].a === v ? pole[kante].z : pole[kante].a;
+          if (!nummer.has(w)) {
+            offen.push(kante);
+            nummer.set(w, nummer.size);
+            tief.set(w, nummer.get(w));
+            weg.push({ v: w, kante: kante, i: 0 });
+          } else if (nummer.get(w) < nummer.get(v)) {
+            offen.push(kante);
+            tief.set(v, Math.min(tief.get(v), nummer.get(w)));
+          }
+          continue;
+        }
+        weg.pop();
+        if (weg.length === 0) break;
+        const davor = weg[weg.length - 1].v;
+        if (tief.get(v) >= nummer.get(davor)) offen.splice(offen.lastIndexOf(hier.kante));
+        else tief.set(davor, Math.min(tief.get(davor), tief.get(v)));
+      }
+      return new Set(offen);
+    };
+    const gemerkt = new Map();
+    const amWeg = (netz) => {
+      const start = knoten(netz);
+      if (!gemerkt.has(start)) gemerkt.set(start, start === SCHIENE ? new Set() : blockZu(start));
+      return gemerkt.get(start);
+    };
+    const finde = verbundeneNetze(anlage, (e) => e.rolle !== 'schutz');
+    const versorgte = new Set();
+    leiter.forEach((liste, n) => { if (liste.length > 0) versorgte.add(finde(n)); });
+    return { pole: pole, amWeg: amWeg, dauernd: (netz) => versorgte.has(finde(netz)) };
+  }
+
+  /**
+   * Sammelt Betriebsmittel nach Kennzeichen: `nimm(b, nah, ruhe)` für ein Bauteil der Anlage; was einmal `nah` ist, ist
+   * unmittelbar. Symbole ohne Kennzeichen lassen sich nicht nennen und fehlen.
+   */
+  function geraeteSammler() {
+    const nachName = new Map();
+    const liste = (nah) => Array.from(nachName.keys()).sort().filter((name) => nachName.get(name).nah === nah).map((name) => {
+      const ruhen = nachName.get(name).ruhen;
+      const ruhe = ruhen.size === 1 ? Array.from(ruhen)[0] : null;
+      return { kennzeichen: name, verhalten: ruhe === 's' ? 'schliesser' : ruhe === 'oe' ? 'oeffner' : null };
+    });
+    return {
+      nimm: (b, nah, ruhe) => {
+        if (b.bmk === '') return;
+        if (!nachName.has(b.bmk)) nachName.set(b.bmk, { nah: false, ruhen: new Set() });
+        const x = nachName.get(b.bmk);
+        x.nah = x.nah || nah;
+        x.ruhen.add(ruhe);
+      },
+      ergebnis: () => ({ unmittelbar: liste(true), mittelbar: liste(false) }),
+    };
+  }
+
+  /**
+   * Was der Eingang am Netz `netz` liest: die Betriebsmittel mit einem Pol auf einem Weg zur Schiene, unmittelbar die, deren
+   * Pol an der Klemme endet. Wer die Klemme nur berührt (die Rückseite eines Tasters an der gemeinsamen Zuleitung), schaltet
+   * sie nicht und gehört nicht dazu.
+   */
+  function eingangsBezug(wege, anlage, netz) {
+    const sammler = geraeteSammler();
+    const am = wege.amWeg(netz);
+    am.forEach((nr) => {
+      const p = wege.pole[nr];
+      sammler.nimm(p.bauteil, p.a === netz || p.z === netz, PlanBibliothek.eintrag(p.bauteil.typ).ruhe);
+    });
+    const leiter = anlage.netze.leiter[netz];
+    return Object.assign({ angeschlossen: leiter.length > 0 || am.size > 0, leiter: leiter.slice() }, sammler.ergebnis());
+  }
+
+  /**
+   * Was der Ausgang k des Bauteils `id` schaltet: Verbraucher, zu deren Klemme ein Weg von einer Schiene über ihn führt, unmittelbar
+   * die, deren Klemme an ihm liegt. Ein Bauteil mit Innenleben, dessen Eingang er schaltet, zählt nur mittelbar: Es lässt
+   * sich nennen, aber neben einem Verbraucher (eine Rückmeldung) muss es niemand.
+   */
+  function ausgangsBezug(wege, anlage, id, k) {
+    const sammler = geraeteSammler();
+    const nr = wege.pole.findIndex((p) => p.bauteil.id === id && p.ausgang === k);
+    const pol = wege.pole[nr];
+    let angeschlossen = false;
+    const pruefe = (b, netz, istEingang) => {
+      if (wege.dauernd(netz) || !wege.amWeg(netz).has(nr)) return;
+      angeschlossen = true;
+      sammler.nimm(b, !istEingang && (pol.a === netz || pol.z === netz), null);
+    };
+    anlage.bauteile.filter(istVerbraucher).forEach((b) => {
+      verbraucherNetze(b).forEach((netz) => pruefe(b, netz, false));
+      const e = PlanBibliothek.eintrag(b.typ);
+      if (e.inneres !== null) e.eingaenge.forEach((key) => { if (b.netze[key] !== undefined) pruefe(b, b.netze[key], true); });
+    });
+    return Object.assign({ angeschlossen: angeschlossen, leiter: [] }, sammler.ergebnis());
+  }
+
+  function symbolZu(k, id) {
+    return k.symbole.find((b) => b.id === id);
+  }
+
+  /**
+   * Je Bauteil mit Innenleben, dessen Klemmen Adressen haben: { c (aus `anlage.inneres`), adressen }, Form siehe `zuordnung`;
+   * jede Adresse hat dazu `klemmen`, die Netze ihrer Klemmen.
+   */
+  function bezuegeDesPlans(k) {
+    const innere = k.anlage.inneres.filter((c) => PlanBibliothek.eintrag(symbolZu(k, c.id).typ).adressen !== null);
+    if (innere.length === 0) return [];
+    const wege = schaltwege(k.anlage);
+    return innere.map((c) => {
+      const b = symbolZu(k, c.id);
+      const namen = PlanBibliothek.eintrag(b.typ).adressen;
+      const zeilen = (adresse) => (b.zuordnung || []).filter((z) => z.adresse === adresse).map((z) => ({
+        kennzeichen: PlanBibliothek.kennzeichenSchluessel(z.bmk),
+        verhalten: z.verhalten === undefined ? null : z.verhalten,
+        kommentar: z.kommentar === undefined ? '' : z.kommentar,
+      }));
+      const adresse = (name, eingang, klemmen, verwendet, bezug) => (
+        Object.assign({ adresse: name, eingang: eingang, klemmen: klemmen, verwendet: verwendet }, bezug, { zeilen: zeilen(name) }));
+      return {
+        c: c,
+        adressen: c.eingaenge.map((netz, i) => adresse(namen.eingaenge[i], true, [netz],
+          c.klemmen !== undefined && c.klemmen.eingaenge[i].verwendet, eingangsBezug(wege, k.anlage, netz)))
+          .concat(c.ausgaenge.map((paar, i) => adresse(namen.ausgaenge[i], false, paar,
+            c.klemmen !== undefined && c.klemmen.ausgaenge[i].angesteuert, ausgangsBezug(wege, k.anlage, c.id, i)))),
+      };
+    });
+  }
+
+  const VERHALTENSWORT = { schliesser: 'Schließer', oeffner: 'Öffner' };
+
+  /**
+   * Warum eine Adresse als nicht angeschlossen gilt. Hängt an ihr etwas (derselbe Maßstab wie bei
+   * PlanSim.programmHinweise), sagt der Satz, was fehlt: „nicht angeschlossen“ wäre im Plan sichtbar falsch.
+   */
+  function lueckeText(anlage, x) {
+    if (!x.klemmen.some((netz) => PlanSim.istAngeschlossen(anlage, netz))) return 'im Plan ist ' + x.adresse + ' nicht angeschlossen.';
+    return x.eingang ? 'im Plan führt von ' + x.adresse + ' kein Weg zu einer Schiene.' : 'im Plan schaltet der Ausgang nichts.';
+  }
+
+  /** Warum das Betriebsmittel `name` nicht an die angeschlossene Adresse x gehört, als Satz. */
+  function falschesGeraetText(k, x, name) {
+    const anfang = 'Die Liste nennt ' + name;
+    if (!k.symbole.some((b) => PlanBibliothek.kennzeichenSchluessel(b.bmk) === name)) return anfang + '; im Plan gibt es kein ' + name + '.';
+    if (!x.eingang) return anfang + ', der Ausgang schaltet ' + name + ' nicht.';
+    if (x.leiter.length > 0) return anfang + ', ' + x.adresse + ' liegt aber direkt an ' + aufzaehlung(x.leiter) + '.';
+    const beruehrt = k.anlage.bauteile.some((b) => b.bmk === name && Object.keys(b.netze).some((key) => b.netze[key] === x.klemmen[0]));
+    return anfang + ', ' + (beruehrt ? name + ' schaltet ' + x.adresse + ' nicht.' : 'an ' + x.adresse + ' ist ' + name + ' nicht angeschlossen.');
+  }
+
+  /** Meldet mit `sagt(namen, text)`, was die Zeilen der Adresse x vom Plan unterscheidet; namen sind die genannten Betriebsmittel. */
+  function pruefeAdresse(k, x, sagt) {
+    const zeilen = [];
+    x.zeilen.filter((z) => z.kennzeichen !== '').forEach((z) => {
+      if (zeilen.some((y) => y.kennzeichen === z.kennzeichen)) sagt([z.kennzeichen], 'Die Liste nennt ' + z.kennzeichen + ' mehrfach.');
+      else zeilen.push(z);
+    });
+    const genannt = (g) => zeilen.some((z) => z.kennzeichen === g.kennzeichen);
+    if (!x.angeschlossen) {
+      const luecke = lueckeText(k.anlage, x);
+      if (x.verwendet) sagt([], 'Das Programm ' + (x.eingang ? 'verwendet ' + x.adresse : 'steuert ' + x.adresse + ' an') + ', ' + luecke);
+      else zeilen.forEach((z) => sagt([z.kennzeichen], 'Die Liste nennt ' + z.kennzeichen + ', ' + luecke));
+      return;
+    }
+    x.unmittelbar.filter((g) => !genannt(g)).forEach((g) => sagt([g.kennzeichen], x.eingang
+      ? g.kennzeichen + ' ist angeschlossen, fehlt aber in der Liste.'
+      : 'Der Ausgang schaltet ' + g.kennzeichen + ', in der Liste fehlt ' + g.kennzeichen + '.'));
+    if (x.unmittelbar.length === 0 && x.mittelbar.length > 0 && !x.mittelbar.some(genannt)) {
+      sagt([], 'In der Liste fehlt, was ' + (x.eingang ? 'an ' + x.adresse + ' angeschlossen ist.' : 'der Ausgang schaltet.'));
+    }
+    zeilen.forEach((z) => {
+      const name = z.kennzeichen;
+      const g = x.unmittelbar.concat(x.mittelbar).find((y) => y.kennzeichen === name);
+      if (g === undefined) sagt([name], falschesGeraetText(k, x, name));
+      else if (g.verhalten === null || g.verhalten === z.verhalten) return;
+      else if (z.verhalten === null) sagt([name], 'Für ' + name + ' fehlt das Schaltverhalten.');
+      else {
+        sagt([name], name + ' ist als ' + VERHALTENSWORT[g.verhalten] + ' angeschlossen, die Liste sagt ' + VERHALTENSWORT[z.verhalten] + '.');
+      }
+    });
+  }
+
+  /**
+   * Die Zuordnungsliste jedes Bauteils mit Innenleben stimmt mit Verdrahtung und Programm desselben Plans überein und ist
+   * vollständig. Beurteilt sind die Adressen, die angeschlossen sind, die das Programm benutzt oder zu denen die Liste ein
+   * Betriebsmittel nennt. Die Liste ist eine Erklärung der Lösung, kein Maß für sie: Welche Adresse wofür steht, ist frei.
+   */
+  function zuordnungRegel(k) {
+    const verstoesse = [];
+    let beurteilt = 0;
+    const innere = bezuegeDesPlans(k);
+    innere.forEach((i) => {
+      i.adressen.filter((x) => x.angeschlossen || x.verwendet || x.zeilen.some((z) => z.kennzeichen !== '')).forEach((x) => {
+        beurteilt++;
+        pruefeAdresse(k, x, (namen, text) => {
+          const symbole = k.symbole.filter((b) => b.id !== i.c.id && namen.indexOf(PlanBibliothek.kennzeichenSchluessel(b.bmk)) >= 0);
+          const wo = innere.length > 1 ? i.c.bezeichnung + ', ' : '';
+          verstoesse.push(verstoss([i.c.id].concat(symbole.map((b) => b.id)), wo + x.adresse + ': ' + text));
+        });
+      });
+    });
+    return ergebnisDerRegel(verstoesse, beurteilt);
+  }
+
   const REGELFUNKTIONEN = {
     kennzeichen: kennzeichenRegel,
     anschluesse: anschluesseRegel,
@@ -2002,6 +2262,7 @@
     motorschutz: motorschutzRegel,
     zeitrelais: zeitrelaisRegel,
     geraeteart: geraeteartRegel,
+    zuordnung: zuordnungRegel,
   };
 
   /** Die Verstöße und die Zahl der beurteilten Einheiten je Regel für einen gelesenen Plan ohne Fehler. */
@@ -2561,6 +2822,24 @@
     return { gueltig: true, fehler: [], regeln: bewerteRegeln(FORMREGELN, k) };
   }
 
+  function zuordnung(schaltung) {
+    const k = formKontext(null, schaltung);
+    if (k.fehler.length > 0) return { gueltig: false, fehler: k.fehler, bauteile: [] };
+    return {
+      gueltig: true,
+      fehler: [],
+      bauteile: bezuegeDesPlans(k).map((x) => ({
+        kennung: x.c.id,
+        kennzeichen: PlanBibliothek.kennzeichenSchluessel(symbolZu(k, x.c.id).bmk),
+        adressen: x.adressen.map((a) => {
+          const aus = Object.assign({}, a);
+          delete aus.klemmen;
+          return aus;
+        }),
+      })),
+    };
+  }
+
   /** Die Arten der Betriebsmittel, deren Hauptsymbol für eine Teillösung fehlt: was gebaut wird und etwas tut. */
   function fuerTeilloesung(art) {
     return art === 'schuetz' || art === 'zeitrelais_anzug' || art === 'zeitrelais_abfall' || art === 'leuchte' ||
@@ -2641,6 +2920,11 @@
     return null;
   }
 
+  function hatInnenleben(b) {
+    const e = PlanBibliothek.eintrag(b.typ);
+    return e !== null && e.inneres !== null;
+  }
+
   function istTextbauteil(b) {
     const e = PlanBibliothek.eintrag(b.typ);
     return !!e && e.rolle === 'text';
@@ -2670,7 +2954,8 @@
    * Leitungen verweisen darauf, und eine doppelte macht den Plan ungültig), Lage und Drehung und damit, dass `text`, `lage`, `bmk` und `anschluesse` gültig sind, über die Gültigkeit des Plans; auch
    * eine `zeit` an einem Textbauteil macht ihn ungültig. Alles weitere liest sie nur bei einem Bauteil, das kein Text
    * ist: Dort gehen `bmk`, `anschluesse` und `zeit` mit ihrem Wert ein, und ein fehlendes Feld unterscheidet sich von
-   * einem mit null. Von einem Innenleben zählt seine Prüfform (`PlanSim.pruefformInneres`).
+   * einem mit null. Von einem Innenleben zählt seine Prüfform (`PlanSim.pruefformInneres`), ebenso von seiner Zuordnungsliste
+   * (`PlanSim.pruefformZuordnung`); Bauteile ohne Innenleben haben dafür keine Stelle.
    */
   function bauteilZeile(b) {
     const gemeinsam = [b.id, b.typ, b.x, b.y, b.dreh === undefined ? 0 : b.dreh, feldGueltig(b.text, 'text'), feldGueltig(b.lage, 'objekt')];
@@ -2679,7 +2964,7 @@
     }
     const bmk = typeof b.bmk === 'string' ? b.bmk.trim() : b.bmk;
     return gemeinsam.concat([bmk === undefined ? '' : bmk, b.anschluesse === undefined ? {} : b.anschluesse, b.zeit, b.laenge,
-      b.leiter, PlanSim.pruefformInneres(b)]);
+      b.leiter, PlanSim.pruefformInneres(b)], hatInnenleben(b) ? [PlanSim.pruefformZuordnung(b)] : []);
   }
 
   function fingerabdruck(schaltung) {
@@ -2867,7 +3152,7 @@
     const verstoesseDer = (gehoertDazu) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && gehoertDazu(r.regel))
       .map((r) => r.verstoesse.map((v) => mitPunkt(v.text))));
     // Was am Aufbau fehlt oder falsch ist, steht unter dem Namen seiner Regel, die Beschriftung unter „Formfehler“.
-    const eigene = ['absicherung', 'motorschutz', 'geraeteart'];
+    const eigene = ['absicherung', 'motorschutz', 'geraeteart', 'zuordnung'];
     // Eine Anforderung, die ein fehlendes Betriebsmittel nennt, ist nicht prüfbar, und ein Gegenbeispiel zu ihr sagt nichts.
     const unpruefbar = (r) => Array.isArray(r.fehlt) && r.fehlt.length > 0;
     const genannt = (liste) => liste.map((r) => '„' + ohnePunkt(r) + '“');
@@ -3200,7 +3485,7 @@
 
   return {
     GRENZE, MAX_QUELLEN, pruefeAufgabe, offeneEntscheidungen, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln,
-    musterregeln, kombinierbareArten, fingerabdruck,
+    zuordnung, musterregeln, kombinierbareArten, fingerabdruck,
     fehlBefund, auswertungText, auswerter, vergleiche,
   };
 });

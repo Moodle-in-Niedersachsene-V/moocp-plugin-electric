@@ -87,9 +87,18 @@ var ElektroPlanKern = (function () {
   function kennzeichen(schluessel, kennung, zahlen, punkte, text) {
     return ElektroAuswertung.kennzeichen(schluessel, kennung, zahlen, punkte, text);
   }
+  // Je Bauteil mit Innenleben seine Prüfform als Text; die Lage der Bausteine eines Programms steht nicht darin.
+  function innenlebenFormen(schaltung) {
+    const formen = {};
+    ((schaltung && schaltung.bauteile) || []).forEach((b) => {
+      const e = b && PlanBibliothek.eintrag(b.typ);
+      if (e && e.inneres !== null && typeof b.id === 'string') formen[b.id] = ElektroErkundung.kanonisch(PlanSim.pruefformInneres(b));
+    });
+    return formen;
+  }
   function netzliste(schaltung) {
     // Was `lies` an dem Plan nicht lesen kann, gehört zu den Netzen: Wer sie vergleicht, muss wissen, ob der Plan vollständig gelesen ist.
-    return Object.assign({}, PlanSim.netze(schaltung), { fehler: PlanSim.lies(schaltung).fehler });
+    return Object.assign({}, PlanSim.netze(schaltung), { fehler: PlanSim.lies(schaltung).fehler, innenleben: innenlebenFormen(schaltung) });
   }
   function vergleiche(aufgabe, alt, neu) {
     return PlanPruef.vergleiche(aufgabe, alt, neu);

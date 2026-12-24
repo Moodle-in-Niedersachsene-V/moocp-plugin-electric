@@ -48,6 +48,13 @@
 .sp-fett { font-weight: 700; }
 .sp-platzhalter { fill: #999; }
 
+/* --- LOGO!: Anzeige und die Marken der Ein- und Ausgänge in der Simulation --- */
+.sp-k.sp-logo-anzeige { fill: #ECEFF1; }
+.sp-k.sp-logo-anzeige.sp-logo-an { fill: #E2F3C4; }
+.sp-k.sp-logo-anzeige.sp-logo-dunkel { fill: #546E7A; }
+.sp-l.sp-logo-bild.sp-logo-dunkel { stroke: #78909C; }
+.sp-k.sp-logo-marke.sp-logo-ein { fill: var(--sp-erregt-strich); stroke: var(--sp-erregt-strich); }
+
 /* --- Zustand: erregte Spule, leuchtende Lampe, laufender Motor --- */
 .sp-erregt .sp-spule { fill: var(--sp-erregt); stroke: var(--sp-erregt-strich); }
 .sp-leuchtet .sp-lampe { fill: var(--sp-leuchtet); }
@@ -155,6 +162,8 @@
 .sp-festtext { padding-top: 5px; font-size: 13px; }
 .sp-feld-fehler { margin: -2px 0 0 104px; font-size: 12px; color: #B00020; }
 .sp-feld-fehler:empty { display: none; }
+.sp-feld-hinweis { font-size: 12px; color: #555; }
+.sp-feld-programm .sp-feld-eingabe { flex-direction: column; align-items: flex-start; }
 .sp-panel-knoepfe { padding: 8px 10px 10px; border-top: 1px solid #E4E4E4; }
 .sp-anschlussgruppe { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .sp-anschlussgruppe .sp-feld-name { flex: 0 0 auto; padding-top: 0; }

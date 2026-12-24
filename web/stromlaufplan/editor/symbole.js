@@ -24,6 +24,9 @@
  *   stoerung     'gefahr' | 'steht': Ein Motor hat Spannung und läuft nicht; er bekommt einen Warnrahmen (sp-stoerung),
  *                bei 'gefahr' pulsierend
  *   kurzschluss  das Bauteil liegt im Kurzschluss
+ *   innenleben   nur bei Bauteilen mit Innenleben: { versorgt, ein: [0/1 je Eingang], aus: [0/1 je Ausgang] } aus
+ *                anzeige.innenleben. Die LOGO! zeigt damit ihre Anzeige beleuchtet oder dunkel und je Ein- und Ausgang
+ *                eine Marke (leer 0, gefüllt 1); ohne Versorgung ist die Anzeige dunkel und es gibt keine Marken
  *   palette      Symbol für die Leiste: nie mit Schrift (Schrift wird zu Strichen), nie mit Zustand
  * Die Klassen (sp-erregt, sp-leuchtet, sp-ausgeloest, sp-laeuft, sp-kurzschluss, sp-betaetigt, sp-geschlossen) setzt
  * `zeichne` auf die Gruppe; plan.css färbt danach.
@@ -488,6 +491,63 @@
   }
   SYMBOLE.motor3 = motorSymbol(false);
   SYMBOLE.motor6 = motorSymbol(true);
+
+  // Die Kleinsteuerung: ein Kasten mit den aufgedruckten Klemmenbezeichnungen, dem Namen und einer Anzeige als festem
+  // Bild. Die Klemmen stehen in der Zeile der Bibliothek; der Kasten ragt seitlich 10 über die äußersten hinaus und
+  // lässt oben und unten 10 für die Anschlussleitungen.
+  const LOGO_RAND = 10;
+  const LOGO_SCHRIFT = 10;
+  /** Höhen von oben: Bezeichnungen oben, Marken der Eingänge, Anzeige, Name, Marken der Ausgänge, „Q1“, „1“ und „2“. */
+  const LOGO_Y = { oben: 22, markeEin: 25, anzeige: 38, anzeigeHoehe: 34, name: 87, markeAus: 94, ausgang: 114, klemme: 126 };
+
+  /** Die Marke eines Ein- oder Ausgangs: leer bei 0, gefüllt bei 1. */
+  function logoMarke(x, y, wert) {
+    return rechteck(x - 4, y, 8, 6, 'sp-k sp-logo-marke' + (wert ? ' sp-logo-ein' : ''));
+  }
+
+  /** Das feste Bild auf der Anzeige: drei Zeilen; `stand` ist '' (Plan), 'an' (versorgt) oder 'dunkel'. */
+  function logoAnzeige(stand) {
+    const y = LOGO_Y.anzeige;
+    const zusatz = stand === '' ? '' : ' sp-logo-' + stand;
+    const zeile = (dy, breite) => linie(60, y + dy, 60 + breite, y + dy, 'sp-l sp-logo-bild' + zusatz);
+    return [rechteck(40, y, 120, LOGO_Y.anzeigeHoehe, 'sp-k sp-logo-anzeige' + zusatz), zeile(9, 80), zeile(17, 52), zeile(25, 66)];
+  }
+
+  /** Das Zeichen der Leiste: klein gezeichnet, weil das große dort auf Haarlinien schrumpfte. */
+  function logoPalette() {
+    const kinder = [rechteck(0, 6, 44, 28, 'sp-k sp-logo')];
+    for (let x = 6; x <= 38; x += 8) kinder.push(linie(x, 0, x, 6), linie(x, 34, x, 40));
+    kinder.push(rechteck(9, 13, 26, 14, 'sp-k sp-logo-anzeige'), linie(13, 18, 31, 18), linie(13, 22, 25, 22));
+    return gruppe('sp-symbol', ...kinder);
+  }
+
+  SYMBOLE.logo = (bauteil, zustand) => {
+    if (zustand.palette) return logoPalette();
+    const e = Bib.eintrag(bauteil.typ);
+    const lage = new Map(e.anschluesse.map((a) => [a.key, a]));
+    const xWerte = e.anschluesse.map((a) => a.x);
+    const unten = Math.max(...e.anschluesse.map((a) => a.y));
+    const links = Math.min(...xWerte) - LOGO_RAND;
+    const rechts = Math.max(...xWerte) + LOGO_RAND;
+    const innen = zustand.innenleben;
+    const versorgt = !!innen && innen.versorgt;
+    const kinder = [rechteck(links, LOGO_RAND, rechts - links, unten - 2 * LOGO_RAND, 'sp-k sp-logo')];
+    const text = (x, y, inhalt, klasse) => kinder.push(schrift(bauteil, x, y, inhalt, LOGO_SCHRIFT, 'middle', klasse));
+    e.anschluesse.forEach((a) => kinder.push(linie(a.x, a.y, a.x, a.y === 0 ? LOGO_RAND : unten - LOGO_RAND)));
+    [e.versorgung.leiter, e.versorgung.neutral].concat(e.eingaenge).forEach((key) => text(lage.get(key).x, LOGO_Y.oben, key.toUpperCase()));
+    e.ausgaenge.forEach((paar, i) => {
+      const x1 = lage.get(paar[0]).x;
+      const x2 = lage.get(paar[1]).x;
+      text((x1 + x2) / 2, LOGO_Y.ausgang, 'Q' + (i + 1), 'sp-text sp-fett');
+      text(x1, LOGO_Y.klemme, '1');
+      text(x2, LOGO_Y.klemme, '2');
+      if (versorgt) kinder.push(logoMarke((x1 + x2) / 2, LOGO_Y.markeAus, innen.aus[i]));
+    });
+    if (versorgt) e.eingaenge.forEach((key, i) => kinder.push(logoMarke(lage.get(key).x, LOGO_Y.markeEin, innen.ein[i])));
+    logoAnzeige(!innen ? '' : versorgt ? 'an' : 'dunkel').forEach((k) => kinder.push(k));
+    text((links + rechts) / 2, LOGO_Y.name, e.name, 'sp-text sp-fett');
+    return gruppe('sp-symbol', ...kinder);
+  };
 
   /** Schiene: Linie über ihre Länge, links davon der Name des Leiters. */
   SYMBOLE.schiene = (bauteil, zustand) => {

@@ -326,7 +326,7 @@ class FormregelErgebnis {
 }
 
 /// Die Formregeln (`kennzeichen`, `anschluesse`, `strompfade`, `absicherung`,
-/// `motorschutz`, `zeitrelais`, `geraeteart`) für einen Plan.
+/// `motorschutz`, `zeitrelais`, `geraeteart`, `zuordnung`) für einen Plan.
 class PlanFormregeln {
   /// Ob der Plan lesbar ist; sonst nennt [fehler] die Gründe und [regeln] ist leer.
   final bool gueltig;

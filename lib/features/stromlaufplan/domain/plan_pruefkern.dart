@@ -207,7 +207,8 @@ final class PlanVerhaltenUnbestimmt extends PlanVerhaltensvergleich {
   final String grund;
 }
 
-/// Die Musterlösung ohne das Hauptsymbol eines Betriebsmittels.
+/// Die Musterlösung ohne das Hauptsymbol eines Betriebsmittels oder mit leerem
+/// Innenleben eines Bauteils ([ohneInneres]).
 class PlanOhneHauptsymbol {
   /// Kennzeichen und Art des Betriebsmittels, dessen Hauptsymbol fehlt.
   final String kennzeichen;
@@ -217,11 +218,16 @@ class PlanOhneHauptsymbol {
   final List<String> bauteile;
   final Stromlaufplan plan;
 
+  /// `true`: Statt eines Hauptsymbols fehlt das Innenleben eines Bauteils (das
+  /// Programm der LOGO!); [bauteile] nennt das Bauteil, das im Plan bleibt.
+  final bool ohneInneres;
+
   const PlanOhneHauptsymbol({
     required this.kennzeichen,
     required this.art,
     required this.bauteile,
     required this.plan,
+    this.ohneInneres = false,
   });
 }
 
@@ -248,8 +254,14 @@ class PlanNetze {
   /// den er lesen konnte. Leer = der Plan ist vollständig gelesen.
   final List<String> fehler;
 
+  /// Je Bauteil mit Innenleben, was daran für sein Verhalten zählt
+  /// (`PlanSim.pruefformInneres`, bei der LOGO! ihr Programm ohne Lagen) als
+  /// Text nach Bauteilkennung: Gleicher Text heißt gleiches Verhalten.
+  final Map<String, String> innenleben;
+
   const PlanNetze({
     this.fehler = const [],
+    this.innenleben = const {},
     required this.anzahl,
     required this.anschluss,
     required this.leitung,

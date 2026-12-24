@@ -9,10 +9,16 @@ class PlanSymboleZugriff extends JsZugriff {
   PlanSymboleZugriff._(super.engine);
 
   /// Ladereihenfolge wie im Editor: gemeinsame DOM-Bausteine, Bibliothek,
-  /// Symbole.
+  /// Symbole. Die Dateien der LOGO! tragen ihre Zeile in die Bibliothek ein.
   static const _dateien = [
     ['gemeinsam', 'editor', 'dom.js'],
+    ['gemeinsam', 'kern', 'ausdruck.js'],
+    ['gemeinsam', 'kern', 'auswertung.js'],
+    ['gemeinsam', 'kern', 'erkundung.js'],
     ['stromlaufplan', 'kern', 'plan-bibliothek.js'],
+    ['stromlaufplan', 'kern', 'plan-sim.js'],
+    ['logik', 'kern', 'logo-sim.js'],
+    ['stromlaufplan', 'kern', 'plan-logo.js'],
     ['stromlaufplan', 'editor', 'symbole.js'],
   ];
 

@@ -1,6 +1,8 @@
 /*
  * Das Feld „Eigenschaften“ des Stromlaufplan-Editors (global PlanEigenschaften): Kennzeichen, freier Text,
- * Anschlussbezeichnungen und die Zeit verzögerter Spulen eines Bauteils, je nach den Stufen der Beschriftung. Bei Freitext
+ * Anschlussbezeichnungen und die Zeit verzögerter Spulen eines Bauteils, je nach den Stufen der Beschriftung; bei einem
+ * Bauteil mit Programm dazu dessen Umfang und „Programm bearbeiten …“ (ruft `k.oeffneProgramm(id)`), auch wenn das
+ * Bauteil zur gesperrten Vorgabe gehört. Bei Freitext
  * steht für die Anschlüsse ein Bild des Symbols mit einem Feld je Anschluss da, das Kennzeichen schlägt die im Plan
  * vorhandenen vor. Kein Fenster,
  * das die Fläche sperrt: Es steht neben dem Bauteil. Die Regeln dahinter stehen in editor/beschriftung.js; hier ist nur die
@@ -190,8 +192,40 @@
     return eingabe;
   }
 
+  // ---------------- Programm ----------------
+  /** Wie groß das Programm in `b.inneres` ist; die Ein- und Ausgänge zählen nicht als Bausteine. */
+  function programmUmfang(b) {
+    const daten = b.inneres;
+    if (daten === undefined || daten === null) return 'leer';
+    const { bloecke } = daten;
+    if (!Array.isArray(bloecke)) return 'nicht lesbar';
+    if (bloecke.length === 0) return 'leer';
+    const n = bloecke.filter((x) => x && x.typ !== 'I' && x.typ !== 'Q').length;
+    return n === 0 ? 'nur Ein- und Ausgänge' : n === 1 ? '1 Baustein' : n + ' Bausteine';
+  }
+
+  /** Zeile mit dem Umfang des Programms und dem Knopf, der es öffnet: { element, knopf }. */
+  function programmZeile(k, b, oeffnen) {
+    const knopf = h('button', { type: 'button', class: 'le-knopf', text: 'Programm bearbeiten …' });
+    knopf.disabled = typeof k.oeffneProgramm !== 'function';
+    knopf.title = knopf.disabled ? 'Die Programmansicht gibt es hier noch nicht.' : 'Das Programm der LOGO! ansehen und ändern';
+    knopf.addEventListener('click', oeffnen);
+    const element = h('div', { class: 'sp-feld sp-feld-programm' }, h('span', { class: 'sp-feld-name', text: 'Programm' }),
+      h('span', { class: 'sp-feld-eingabe' }, h('span', { class: 'sp-festtext', text: programmUmfang(b) }), knopf));
+    return { element: element, knopf: knopf };
+  }
+
+  /** Das Feld eines festen Bauteils mit Programm: Kennzeichen und Lage stehen fest, nur das Programm lässt sich öffnen. */
+  function baueFestInhalt(k, b, oeffnen) {
+    const programm = programmZeile(k, b, oeffnen);
+    const element = h('div', { class: 'sp-panel-inhalt' },
+      h('div', { class: 'sp-feld-hinweis', text: 'Gehört zur gesperrten Vorgabe: Beschriftung und Lage sind fest, das Programm nicht.' }),
+      programm.element);
+    return { element: element, fehlerText: () => '', fokus: () => programm.knopf.focus({ preventScroll: true }), anwenden: () => ({ ok: false, fehler: '' }) };
+  }
+
   /** Der Inhalt des Feldes „Eigenschaften“ für das Bauteil `b`: { element, anwenden(), fehlerText(), fokus() }. */
-  function baueInhalt(k, b, uebernehmenKnopf) {
+  function baueInhalt(k, b, uebernehmenKnopf, oeffneProgramm) {
     const e = Bib.eintrag(b.typ);
     const nurText = e.rolle === 'text';
     const kennzeichen = nurText ? null : kennzeichenFelder(k, b, e);
@@ -219,6 +253,7 @@
     zeilen.push(feld(nurText ? 'Text' : 'Freier Text', textFeld));
     if (anschluesse) zeilen.push(...anschluesse.zeilen);
     if (zeitFeld) zeilen.push(feld('Zeit (Sekunden)', zeitFeld), zeitFehlerZeile);
+    if (e.rolle === 'inneres') zeilen.push(programmZeile(k, b, oeffneProgramm).element);
     const element = h('div', { class: 'sp-panel-inhalt' }, ...zeilen);
     element.addEventListener('input', aktualisiere);
     element.addEventListener('change', aktualisiere);
@@ -292,7 +327,7 @@
       const element = h('div', { class: 'sp-panel', role: 'group', 'aria-label': 'Eigenschaften' },
         h('div', { class: 'sp-panel-kopf' }, h('strong', { text: 'Eigenschaften: ' + k.bauteilName(b) }), zu),
         inhalt.element,
-        h('div', { class: 'le-form-knoepfe sp-panel-knoepfe' }, uebernehmen, schliessen));
+        h('div', { class: 'le-form-knoepfe sp-panel-knoepfe' }, ...(uebernehmen ? [uebernehmen, schliessen] : [schliessen])));
       const versuche = () => { if (!inhalt.fehlerText()) schliesse(true); };
       element.addEventListener('keydown', (ev) => {
         ev.stopPropagation();
@@ -306,7 +341,7 @@
       });
       zu.addEventListener('click', () => schliesse(false));
       schliessen.addEventListener('click', () => schliesse(false));
-      uebernehmen.addEventListener('click', versuche);
+      if (uebernehmen) uebernehmen.addEventListener('click', versuche);
       return element;
     }
 
@@ -314,7 +349,8 @@
       const b = k.bauteilMitId(id);
       const e = b ? Bib.eintrag(b.typ) : null;
       if (k.lesen || k.sim || !e || e.typ === 'schiene') return;
-      if (k.modell.istFest(id)) {
+      const fest = k.modell.istFest(id);
+      if (fest && e.rolle !== 'inneres') {
         k.waehle([id]);
         k.zeichne();
         k.zeigeMeldung(k.modell.festSatz([id], 'umbeschriften'), true);
@@ -326,8 +362,14 @@
       k.waehle([id]);
       k.status.meldung = '';
       k.zeichne();
-      const uebernehmen = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Übernehmen und schließen (Enter)', text: 'Übernehmen' });
-      const inhalt = baueInhalt(k, b, uebernehmen);
+      const uebernehmen = fest ? null : h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Übernehmen und schließen (Enter)', text: 'Übernehmen' });
+      // Erst übernehmen, was in den Feldern steht; ein ungültiger Eintrag hält das Feld offen.
+      const programm = () => {
+        if (inhalt.fehlerText()) return;
+        schliesse(true);
+        k.oeffneProgramm(id);
+      };
+      const inhalt = fest ? baueFestInhalt(k, b, programm) : baueInhalt(k, b, uebernehmen, programm);
       const element = baueFeld(b, inhalt, uebernehmen);
       k.haupt.append(element);
       positioniereNeben(k, element, b);
@@ -336,6 +378,8 @@
       if (beobachter) beobachter.observe(element);
       panel = { id: id, element: element, anwenden: inhalt.anwenden, bauteil: k.bauteilName(b), beobachter: beobachter };
       inhalt.fokus();
+      // Ein gesperrter Knopf nimmt den Fokus nicht; ohne ihn im Feld schlösse Esc es nicht.
+      if (!element.contains(document.activeElement)) element.querySelector('.le-dialog-zu').focus({ preventScroll: true });
     }
 
     // Ein Druck außerhalb übernimmt, was gilt. Der Hörer lebt so lange wie der Editor und geht mit ihm.

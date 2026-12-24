@@ -78,6 +78,11 @@
  *   pruefformInneres(bauteil) → JSON-Wert
  *       Was am Innenleben eines Bauteils für sein Verhalten zählt, für den Fingerabdruck und den Vergleich zweier Fassungen
  *       eines Plans: das Ergebnis von `pruefform` des angemeldeten Verhaltens, ohne eines `bauteil.inneres` unverändert.
+ *   pruefformZuordnung(bauteil) → JSON-Wert
+ *       Was an der Zuordnungsliste eines Bauteils mit Innenleben zählt, für den Fingerabdruck und den Vergleich zweier
+ *       Fassungen eines Plans: je Zeile mit Betriebsmittel [Adresse, Kennzeichen, Schaltverhalten oder null], sortiert. Die
+ *       Reihenfolge der Zeilen, Kommentare und Zeilen ohne Betriebsmittel ändern sie nicht. Eine fehlende Liste gilt wie eine
+ *       leere; eine, die den Plan ungültig macht, steht unverändert darin. Für andere Bauteile null.
  *   programmHinweise(c) → [{ text, ausgaenge: [Index] }]
  *       Wo Programm und Verdrahtung des Bauteils c aus `anlage.inneres` nicht zusammenpassen, als Tatsachen; `ausgaenge`
  *       sind die Ausgänge, von denen der Satz sagt, dass das Programm sie nicht ansteuert. Leer, wenn das Verhalten seine
@@ -269,6 +274,30 @@
     merke(x.id);
   }
 
+  /** So viele Zeilen darf eine Zuordnungsliste haben. */
+  const MAX_ZUORDNUNGEN = 64;
+  const VERHALTEN_DER_ZUORDNUNG = ['schliesser', 'oeffner'];
+
+  /**
+   * Was die Zuordnungsliste des Bauteils b (`b.zuordnung`, e ist sein Eintrag in der Bibliothek) unlesbar macht, als Satz,
+   * sonst null. Eine Zeile ist { adresse, bmk?, verhalten?, kommentar? }: Adresse des Bauteils, Kennzeichen des
+   * Betriebsmittels daran ('' oder fehlend: Zeile ohne Betriebsmittel), nur bei Eingängen sein Schaltverhalten
+   * ('schliesser', 'oeffner' oder fehlend: nicht angegeben) und freier Text. Nur Bauteile mit Innenleben haben eine.
+   */
+  function zuordnungFehler(b, e) {
+    if (e === null || e.inneres === null || b.zuordnung === undefined) return null;
+    const adressen = e.adressen === null ? [] : e.adressen.eingaenge.concat(e.adressen.ausgaenge);
+    const textOderFehlt = (w) => w === undefined || typeof w === 'string';
+    const lesbar = (z) => istObjekt(z) && adressen.indexOf(z.adresse) >= 0 && textOderFehlt(z.bmk) && textOderFehlt(z.kommentar) &&
+      (z.verhalten === undefined || VERHALTEN_DER_ZUORDNUNG.indexOf(z.verhalten) >= 0);
+    if (!Array.isArray(b.zuordnung) || !b.zuordnung.every(lesbar)) return 'Die Zuordnungsliste ist nicht lesbar.';
+    if (b.zuordnung.length > MAX_ZUORDNUNGEN) return 'Die Zuordnungsliste darf höchstens ' + MAX_ZUORDNUNGEN + ' Zeilen haben.';
+    if (b.zuordnung.some((z) => z.kommentar !== undefined && z.kommentar.length > PlanBibliothek.TEXT_ZEICHEN)) {
+      return 'Ein Kommentar der Zuordnungsliste darf höchstens ' + PlanBibliothek.TEXT_ZEICHEN + ' Zeichen lang sein.';
+    }
+    return null;
+  }
+
   function pruefeBauteil(b, nr, fehler) {
     const name = bauteilName(b, nr);
     const e = PlanBibliothek.eintrag(b.typ);
@@ -294,6 +323,8 @@
     if (b.lage !== undefined && !istObjekt(b.lage)) {
       fehler.push(name + ': Die Verschiebung der Beschriftungen muss als Objekt angegeben werden.');
     }
+    const zuordnung = zuordnungFehler(b, e);
+    if (zuordnung !== null) fehler.push(name + ': ' + zuordnung);
     if (e && e.typ === 'schiene') {
       if (PlanBibliothek.LEITER.indexOf(b.leiter) < 0) {
         fehler.push(name + ': Der Leiter muss L1, L2, L3, N oder PE sein.');
@@ -494,7 +525,8 @@
    * Liest und prüft eine Schaltung.
    *
    *   schaltung  { bauteile: [...], leitungen: [...], strompfade?: [...] }; ein Bauteil hat id, typ, x, y und je nach
-   *              Typ dreh, bmk, text, anschluesse, lage, zeit (Spule) oder leiter und laenge (Schiene); eine Leitung hat
+   *              Typ dreh, bmk, text, anschluesse, lage, zeit (Spule), leiter und laenge (Schiene) oder inneres und
+   *              zuordnung (Bauteil mit Innenleben, siehe zuordnungFehler); eine Leitung hat
    *              id und entweder `punkte` oder `von` und `nach`; ein Strompfad hat x und nr.
    *   Ergebnis   { fehler, bauteile, leitungen, strompfade }
    *     fehler       Sätze zu allem, was ohne Netzbildung auffällt (Fehler des Plans); leer, wenn die Schaltung gültig ist
@@ -808,6 +840,17 @@
     const e = PlanBibliothek.eintrag(bauteil.typ);
     const v = e !== null && e.inneres !== null ? INNERES.get(e.inneres) : undefined;
     return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
+  }
+
+  function pruefformZuordnung(bauteil) {
+    const e = PlanBibliothek.eintrag(bauteil.typ);
+    if (e === null || e.inneres === null) return null;
+    if (zuordnungFehler(bauteil, e) !== null) return ['ungueltig', bauteil.zuordnung];
+    // Das Schaltverhalten an einem Ausgang liest niemand.
+    const verhalten = (z) => (z.verhalten !== undefined && e.adressen.eingaenge.indexOf(z.adresse) >= 0 ? z.verhalten : null);
+    return (bauteil.zuordnung || []).filter((z) => PlanBibliothek.kennzeichenSchluessel(z.bmk) !== '')
+      .map((z) => [z.adresse, PlanBibliothek.kennzeichenSchluessel(z.bmk), verhalten(z)])
+      .sort((x, y) => vergleiche(JSON.stringify(x), JSON.stringify(y)));
   }
 
   /** Das Verhalten zu einem Bauteil der Anlage; fehlt es in dieser Umgebung, ist das ein Programmierfehler. */
@@ -3121,6 +3164,6 @@
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres, pruefformInneres, programmHinweise, istAngeschlossen,
+    registriereInneres, pruefformInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
   };
 });

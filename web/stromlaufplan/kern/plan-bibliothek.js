@@ -43,7 +43,7 @@
  *
  * Eintrag: { typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb,
  *            buchstaben, anschlussregel, hilfskontakte, kurzschlussschutz, ueberlastschutz, inneres,
- *            versorgung, eingaenge, ausgaenge }
+ *            versorgung, eingaenge, ausgaenge, adressen }
  *   pole           1 oder 3 bei Schutzorganen und Kontakten, sonst null
  *   rolle          quelle, schutz, kontakt, spule, verbraucher, inneres oder text
  *   ruhe           bei Kontakten 's' (Schließer) oder 'oe' (Öffner), sonst null
@@ -72,7 +72,10 @@
  *                  und am Knoten der Klemme genau ein Außenleiter liegt
  *     ausgaenge    Klemmenpaare [a, z] in der Reihenfolge der Ausgänge 0, 1, …; das Paar leitet, solange der
  *                  Ausgang 1 ist. Versorgungs- und Eingangsklemmen leiten nie.
- *                  Ohne Innenleben sind `inneres`, `versorgung`, `eingaenge` und `ausgaenge` null.
+ *     adressen     { eingaenge: [Name], ausgaenge: [Name] }  wie die Ein- und Ausgänge in Programm und Zuordnungsliste
+ *                  heißen, in derselben Reihenfolge; jeder Name nur einmal. Darf fehlen (null): Dann hat das Bauteil keine
+ *                  Zuordnungsliste.
+ *                  Ohne Innenleben sind `inneres`, `versorgung`, `eingaenge`, `ausgaenge` und `adressen` null.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik();
@@ -267,6 +270,7 @@
       versorgung: null,
       eingaenge: null,
       ausgaenge: null,
+      adressen: null,
     };
     Object.assign(e, felder);
     EINTRAEGE[typ] = Object.freeze(e);
@@ -368,6 +372,18 @@
     return typeof key === 'string' && e.anschluesse.some((a) => a.key === key);
   }
 
+  function pruefeAdressen(e, wo) {
+    const a = e.adressen;
+    const passt = (liste, klemmen) => Array.isArray(liste) && liste.length === klemmen.length;
+    if (!istObjekt(a) || !passt(a.eingaenge, e.eingaenge) || !passt(a.ausgaenge, e.ausgaenge)) {
+      throw new Error(wo + 'adressen muss je Eingang und je Ausgang einen Namen nennen.');
+    }
+    const namen = a.eingaenge.concat(a.ausgaenge);
+    if (namen.some((n, i) => typeof n !== 'string' || n === '' || namen.indexOf(n) !== i)) {
+      throw new Error(wo + 'Jede Adresse muss ein eigener Name sein.');
+    }
+  }
+
   /** Prüft die Erklärung der Klemmen eines Bauteils mit Innenleben gegen seine Anschlüsse; wirft bei einem Fehler. */
   function pruefeInneres(e) {
     const wo = 'PlanBibliothek: ' + e.typ + ': ';
@@ -383,6 +399,7 @@
     if (!Array.isArray(e.ausgaenge) || e.ausgaenge.some(paarFehlt)) {
       throw new Error(wo + 'ausgaenge muss eine Liste von Paaren vorhandener Anschlüsse sein.');
     }
+    if (e.adressen !== null) pruefeAdressen(e, wo);
   }
 
   function ergaenze(typ, eintragFelder) {

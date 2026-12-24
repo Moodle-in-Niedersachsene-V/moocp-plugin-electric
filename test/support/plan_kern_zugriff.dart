@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/features/stromlaufplan/data/plan_quellen.dart';
+import 'package:path/path.dart' as p;
+
 import 'js_zugriff.dart';
 
 /// Roher Zugriff auf die Kerndateien des Stromlaufplans (`plan-bibliothek.js`,
@@ -9,16 +12,10 @@ import 'js_zugriff.dart';
 class PlanKernZugriff extends JsZugriff {
   PlanKernZugriff._(super.engine);
 
-  /// Die Kerndateien unter `web/` in Ladereihenfolge, die gemeinsamen zuerst.
-  static const _dateien = [
-    ['gemeinsam', 'kern', 'ausdruck.js'],
-    ['gemeinsam', 'kern', 'auswertung.js'],
-    ['gemeinsam', 'kern', 'erkundung.js'],
-    ['stromlaufplan', 'kern', 'plan-bibliothek.js'],
-    ['stromlaufplan', 'kern', 'plan-sim.js'],
-    ['logik', 'kern', 'logo-sim.js'],
-    ['stromlaufplan', 'kern', 'plan-logo.js'],
-    ['stromlaufplan', 'kern', 'plan-pruef.js'],
+  /// Die Kerndateien unter `web/`, dieselben und in derselben Reihenfolge wie im
+  /// Prüfkern des Plugins.
+  static final _dateien = [
+    for (final datei in PlanQuellen.dateien) p.split(datei),
   ];
 
   /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die

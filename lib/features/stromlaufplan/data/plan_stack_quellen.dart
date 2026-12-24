@@ -20,6 +20,10 @@ class PlanStackQuellen {
   /// braucht, auch im Lesemodus der Musterlösung.
   final String sim;
 
+  /// `logo-sim.js` und `plan-logo.js` ([planLogoKernDateien]), nach [sim]. Wie
+  /// [logoEditor] und [logoCss] nur für eine Aufgabe mit LOGO!.
+  final String logoKern;
+
   /// `plan-pruef.js`: die Bewertung, die der Editor in der Frage rechnet.
   final String pruef;
 
@@ -32,6 +36,12 @@ class PlanStackQuellen {
 
   /// Die gemeinsamen Stile und `plan.css` ([planEditorStile]).
   final String editorCss;
+
+  /// Der Editor der Logikaufgabe ([planLogoEditorDateien]), nach [editor].
+  final String logoEditor;
+
+  /// Die Stile des Editors der Logikaufgabe ([planLogoStile]).
+  final String logoCss;
 
   /// `logo-abnahme.mac` unverändert; [abnahmeMaxima] macht daraus den Text der
   /// Frage. Die Abnahme prüft nur die Prüfsumme der Auswertung und gilt für
@@ -46,7 +56,14 @@ class PlanStackQuellen {
     required this.editor,
     required this.editorCss,
     required this.abnahmeMac,
+    this.logoKern = '',
+    this.logoEditor = '',
+    this.logoCss = '',
   });
+
+  /// Die Stile der Seite; mit [mitLogo] auch die des Editors für das Programm.
+  String css({required bool mitLogo}) =>
+      mitLogo ? '$editorCss\n$logoCss' : editorCss;
 
   /// Liest die Quellen aus dem Ordner [webOrdner]; ohne Angabe wird der Ordner
   /// neben dem Programm gesucht ([findePlanWebOrdner]). Wirft
@@ -75,6 +92,9 @@ class PlanStackQuellen {
       editor: liesAlle(planEditorDateien.skip(1)),
       editorCss: liesAlle(planEditorStile),
       abnahmeMac: lies('logik/kern/logo-abnahme.mac'),
+      logoKern: liesAlle(planLogoKernDateien),
+      logoEditor: liesAlle(planLogoEditorDateien),
+      logoCss: liesAlle(planLogoStile),
     );
   }
 

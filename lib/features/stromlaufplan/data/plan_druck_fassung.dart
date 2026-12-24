@@ -96,10 +96,14 @@ class PlanDruckFassungErzeuger {
   }
 
   ({String bauteile, String? vorlage}) _zeichne(Stromlaufplanaufgabe aufgabe) {
+    // Die LOGO! steht erst in der Bibliothek, wenn ihr Kern geladen ist.
+    final kerne = aufgabe.enthaeltLogo
+        ? '${_quellen.kernGemeinsam}\n${_quellen.sim}\n${_quellen.logoKern}'
+        : _quellen.sim;
     final engine = JsEngine();
     try {
       final r = engine.auswerten(
-        '${_quellen.sim}\n${_quellen.editor}\n;'
+        '$kerne\n${_quellen.editor}\n;'
         'JSON.stringify({bauteile: PlanEditor.druckBauteile(), '
         'vorlage: PlanEditor.druckVorlage(${jsonEncode(_fuerZeichnung(aufgabe))})})',
       );

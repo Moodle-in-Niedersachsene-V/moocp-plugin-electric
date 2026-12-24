@@ -61,6 +61,7 @@
     if (e.rolle === 'spule') z.erregt = true;
     if (e.antrieb === 'leuchte') z.leuchtet = true;
     if (e.rolle === 'verbraucher' && e.antrieb !== 'leuchte') z.motor = { laeuft: true, richtung: 'links', schaltung: e.antrieb === 'motor6' ? 'stern' : null };
+    if (e.rolle === 'inneres') z.innenleben = { versorgt: true, ein: [1, 0, 1, 0, 0, 0, 0, 0], aus: [1, 0, 0, 0] };
     return z;
   }
 

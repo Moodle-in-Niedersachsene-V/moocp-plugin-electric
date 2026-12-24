@@ -65,6 +65,7 @@ const _formregeln = {
   'anschluesse',
   'strompfade',
   'zeitrelais',
+  'zuordnung',
 };
 
 const _zweiAnschluesse = {

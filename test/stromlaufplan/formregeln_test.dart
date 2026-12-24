@@ -1502,6 +1502,7 @@ void main() {
         'motorschutz',
         'zeitrelais',
         'geraeteart',
+        'zuordnung',
       ]) {
         final a = nurFormzeile(regel, 2);
         a['beschriftung'] = {

@@ -92,7 +92,8 @@ Map<String, Object?> planEditorAufgabe(Stromlaufplanaufgabe a) => {
 /// damit und schreibt Fingerabdruck, Plan und Auswertung in die Antwortfelder),
 /// Hilfe und Editor mit der Aufgabe von [planEditorAufgabe]. [kennung] und
 /// [schluessel] sind die Zahlen der Frage, mit denen der Editor die Auswertung
-/// kennzeichnet (siehe `logo-abnahme.mac`). Alles steckt in einer Funktion. Die
+/// kennzeichnet (siehe `logo-abnahme.mac`). Bei einer Aufgabe mit LOGO! kommen
+/// ihr Kern und der Editor für ihr Programm dazu. Alles steckt in einer Funktion. Die
 /// Texte der Aufgabe stehen mit [jsonFuerCode] im Code, damit kein Text der
 /// Lehrkraft die Prüfung des Codes auslöst.
 String planEditorCode(
@@ -101,15 +102,18 @@ String planEditorCode(
   required int kennung,
   required int schluessel,
 }) {
+  final logo = aufgabe.enthaeltLogo;
   final teile = [
     quellen.kernGemeinsam,
     quellen.sim,
+    if (logo) quellen.logoKern,
     quellen.pruef,
     quellen.hilfe,
     quellen.editor,
+    if (logo) quellen.logoEditor,
   ].map(ohneKommentare);
   final start = einsetzen(editorStart, {
-    'CSS': jsonEncode(quellen.editorCss),
+    'CSS': jsonEncode(quellen.css(mitLogo: logo)),
     'AUFGABE': jsonFuerCode(planEditorAufgabe(aufgabe)),
     'DIAGNOSE': 'false',
     'KENNUNG': '$kennung',
@@ -124,13 +128,22 @@ String planEditorCode(
 /// JavaScript für den zweiten Block im allgemeinen Feedback: nur Simulation und
 /// Editor, die Musterlösung als eigene Lösung im Lesemodus. Ohne Bewertung und
 /// Hilfe (nichts davon ist im Lesemodus erreichbar), ohne gebundene Eingaben.
+/// Bei einer Aufgabe mit LOGO! kommen ihr Kern (er braucht die gemeinsamen
+/// Kerne) und der Editor für ihr Programm dazu.
 /// Wirft [StackFrageFehler], wenn die Aufgabe keine Musterlösung hat.
 String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
   final muster = aufgabe.musterloesung;
   if (muster == null) {
     throw const StackFrageFehler('Die Aufgabe hat keine Musterlösung.');
   }
-  final teile = [quellen.sim, quellen.editor].map(ohneKommentare);
+  final logo = aufgabe.enthaeltLogo;
+  final teile = [
+    if (logo) quellen.kernGemeinsam,
+    quellen.sim,
+    if (logo) quellen.logoKern,
+    quellen.editor,
+    if (logo) quellen.logoEditor,
+  ].map(ohneKommentare);
   final klein = {
     'titel': ?aufgabe.titel,
     'betriebsmittel': [
@@ -140,7 +153,7 @@ String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
     'anzeige': {'feedback': false, 'musterloesung': false, 'export': false},
   };
   final start = einsetzen(musterStart, {
-    'CSS': jsonEncode(quellen.editorCss),
+    'CSS': jsonEncode(quellen.css(mitLogo: logo)),
     'AUFGABE': jsonFuerCode(klein),
     'MUSTER': jsonFuerCode(_plan(muster)),
     'STARTFEHLER': startFehler,

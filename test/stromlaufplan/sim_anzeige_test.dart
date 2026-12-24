@@ -204,4 +204,23 @@ void main() {
     expect((r as Map)['kurz'], contains('nicht durchrechnen kann'));
     expect(r['infos'], isEmpty);
   });
+
+  test('zustandFuer gibt der LOGO! den Stand ihrer Klemmen', () {
+    expect(
+      js.wert(
+        '(function () { '
+        'const a = {kontakte: {}, diagnosen: [], netze: [], betriebsmittel: [],'
+        ' innenleben: {B1: {versorgt: true, ein: [1, 0], aus: [0]}}};'
+        'return PlanSimAnzeige.zustandFuer({id: "B1"}, a, {bm: -1, netze: {}}, new Map())'
+        ' })()',
+      ),
+      {
+        'innenleben': {
+          'versorgt': true,
+          'ein': [1, 0],
+          'aus': [0],
+        },
+      },
+    );
+  });
 }

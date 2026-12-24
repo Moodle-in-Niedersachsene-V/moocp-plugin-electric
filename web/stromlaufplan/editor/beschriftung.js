@@ -27,7 +27,8 @@
  *   nummerFrei(bauteile, buchstabe)     die kleinste Zahl ab 1, die kein Kennzeichen mit diesem Buchstaben trägt (eine
  *                                       Anlagenziffer davor, „1Q1“, zählt nicht)
  *   gehoertZuKandidaten(bauteile)       [{ bmk, id, name }]: die Betriebsmittel, zu denen ein Kontakt gehören kann (je
- *                                       Kennzeichen das erste Hauptsymbol; Verbraucher haben keine Kontakte), in der
+ *                                       Kennzeichen das erste Hauptsymbol; Verbraucher und Bauteile mit
+ *                                       Innenleben haben keine Kontakte), in der
  *                                       Reihenfolge der Bauteile
  *   vorschlagGehoertZu(bauteile)        der letzte Kandidat oder null: Kontakte hängen meist an dem, was zuletzt gesetzt wurde
  *   kennzeichenImPlan(bauteile, ausser) die verschiedenen Kennzeichen des Plans ohne das Bauteil `ausser` (Kennung), in der
@@ -183,7 +184,7 @@
   }
 
   function gehoertZuKandidaten(bauteile) {
-    return hauptsymbolKandidaten(bauteile, (e) => e.rolle !== 'verbraucher');
+    return hauptsymbolKandidaten(bauteile, (e) => e.rolle !== 'verbraucher' && e.rolle !== 'inneres');
   }
 
   function vorschlagGehoertZu(bauteile) {

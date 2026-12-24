@@ -65,6 +65,8 @@
  * `sim`, `lesen` …), die Elemente der Oberfläche und die Dienste, die ein Teil vom anderen braucht (`zeichne`, `geaendert`,
  * `zeigeMeldung` …). Jeder Teil wird mit ihm gebaut und gibt sein eigenes Objekt zurück, das unter seinem Namen am Kontext
  * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
+ * Freiwillig: `k.oeffneProgramm(id)` öffnet das Programm eines Bauteils mit Innenleben; fehlt es, ist der Knopf in den
+ * Eigenschaften gesperrt.
  */
 (function (global) {
   'use strict';
@@ -447,7 +449,7 @@
     return k.auswahl.ids().some((id) => {
       const b = k.bauteilMitId(id);
       const e = b ? Bib.eintrag(b.typ) : null;
-      return !!e && e.rolle !== 'quelle' && e.anschluesse.length > 0;
+      return !!e && e.rolle !== 'quelle' && e.rolle !== 'inneres' && e.anschluesse.length > 0;
     });
   }
 

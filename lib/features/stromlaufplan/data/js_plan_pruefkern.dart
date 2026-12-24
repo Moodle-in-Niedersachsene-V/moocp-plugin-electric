@@ -12,7 +12,8 @@ import 'plan_klebstoff.dart';
 import 'plan_quellen.dart';
 
 /// Der Prüfkern des Stromlaufplans (`ausdruck.js`, `auswertung.js`,
-/// `erkundung.js`, `plan-bibliothek.js`, `plan-sim.js`, `plan-pruef.js`),
+/// `erkundung.js`, `plan-bibliothek.js`, `plan-sim.js`, `logo-sim.js`,
+/// `plan-logo.js`, `plan-pruef.js`),
 /// ausgeführt in einer eigenen [JsEngine].
 ///
 /// Eine Instanz besitzt ihre Engine; wer sie anlegt, ruft [freigeben]. Die
@@ -119,6 +120,7 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
             kennzeichen: j.text('kennzeichen'),
             art: j.text('art'),
             bauteile: j.texte('bauteile'),
+            ohneInneres: j.wahrheitswertOderNull('ohneInneres') ?? false,
             plan:
                 j.objektOderNull('schaltung', Stromlaufplan.ausJson) ??
                 (throw const FormatFehler('Die Teillösung hat keinen Plan.')),
@@ -282,6 +284,7 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
         anschluss: _netzNummern(j, 'anschluss'),
         leitung: _netzNummern(j, 'leitung'),
         schiene: _netzNummern(j, 'schiene'),
+        innenleben: _texteNachKennung(j, 'innenleben'),
         leiter: List.unmodifiable([
           for (final l in (antwort as Map)['leiter'] as List)
             List<String>.unmodifiable((l as List).cast<String>()),
@@ -337,6 +340,19 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
         e.key: e.value is int
             ? e.value as int
             : throw FormatFehler('$schluessel.${e.key} muss eine Zahl sein.'),
+    });
+  }
+
+  static Map<String, String> _texteNachKennung(
+    JsonObjekt j,
+    String schluessel,
+  ) {
+    final roh = j.objektOderNull(schluessel, (o) => o.ohne(const {}));
+    return Map.unmodifiable({
+      for (final e in (roh ?? const <String, Object?>{}).entries)
+        e.key: e.value is String
+            ? e.value as String
+            : throw FormatFehler('$schluessel.${e.key} muss ein Text sein.'),
     });
   }
 

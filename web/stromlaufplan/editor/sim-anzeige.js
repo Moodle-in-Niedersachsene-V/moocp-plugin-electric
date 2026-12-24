@@ -176,6 +176,7 @@
       z.ausgeloest = bm.ausgeloest;
       if (bm.motor) z.motor = bm.motor;
     }
+    if (a.innenleben && a.innenleben[b.id]) z.innenleben = a.innenleben[b.id];
     const stoerung = diagnoseZu(b.id, a);
     if (stoerung) z.stoerung = stoerung.gefahr ? 'gefahr' : 'steht';
     const knoten = Object.keys(eintrag.netze).map((k) => eintrag.netze[k]);

@@ -601,4 +601,40 @@ void main() {
       expect(linie.zahl('x2') - linie.zahl('x1'), 120);
     });
   });
+
+  group('LOGO!', () {
+    int zaehle(String text, String klasse) =>
+        RegExp('class="[^"]*$klasse[ "]').allMatches(text).length;
+    Map<String, Object?> stand(bool versorgt) => {
+      'innenleben': {
+        'versorgt': versorgt,
+        'ein': [1, 0, 1, 0, 0, 0, 0, 0],
+        'aus': [1, 0, 0, 0],
+      },
+    };
+
+    test('trägt Klemmenbezeichnungen und Namen', () {
+      final svg = z.zeichne(bauteil('logo'));
+      for (final t in ['L1', 'N', 'I1', 'I8', 'Q1', 'Q4', 'LOGO! 230RCE']) {
+        expect(svg, contains('>$t</text>'));
+      }
+    });
+
+    test('im Plan ohne Marken', () {
+      expect(zaehle(z.zeichne(bauteil('logo')), 'sp-logo-marke'), 0);
+    });
+
+    test('versorgt: eine Marke je Ein- und Ausgang, gefüllt bei 1', () {
+      final svg = z.zeichne(bauteil('logo'), stand(true));
+      expect(zaehle(svg, 'sp-logo-marke'), 12);
+      expect(zaehle(svg, 'sp-logo-ein'), 3);
+      expect(zaehle(svg, 'sp-logo-an'), 4);
+    });
+
+    test('ohne Versorgung dunkel und ohne Marken', () {
+      final svg = z.zeichne(bauteil('logo'), stand(false));
+      expect(zaehle(svg, 'sp-logo-marke'), 0);
+      expect(zaehle(svg, 'sp-logo-dunkel'), 4);
+    });
+  });
 }

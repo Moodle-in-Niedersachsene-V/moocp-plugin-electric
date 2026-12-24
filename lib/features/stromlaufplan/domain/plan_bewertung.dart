@@ -300,11 +300,52 @@ class PlanBewertung {
   /// Lehrkraft, keine Meldungen von [pruefeAufgabe].
   List<String> tatsachen(Stromlaufplanaufgabe aufgabe) => [
     ..._quellenTatsache(aufgabe),
+    ..._programmTatsachen(aufgabe),
     if (!aufgabe.anforderungen.any((a) => a.kategorie == 'sicherheit'))
       'Keine Anforderung der Kategorie „Sicherheit“: Die Aufgabe prüft nichts '
           'wie „Aus-Taster als Öffner“, „nicht beide Richtungen zugleich“ oder '
           '„Motor nur mit Schütz“. Die Lehrkraft fragen, ob das so gewollt ist.',
   ];
+
+  /// Je LOGO! der Musterlösung, die auch mit leerem Programm die volle
+  /// Punktzahl bekommt: Dann bewertet die Aufgabe das Programm nicht.
+  List<String> _programmTatsachen(Stromlaufplanaufgabe aufgabe) {
+    if (!aufgabe.enthaeltLogo) return const [];
+    return [
+      for (final (t, bericht) in _bewerteteTeilplaene(aufgabe))
+        if (t.ohneInneres &&
+            bericht.gueltig &&
+            bericht.hoechstpunkte > 0 &&
+            bericht.punkte == bericht.hoechstpunkte)
+          'Musterlösung mit leerem Programm'
+              '${t.kennzeichen.isEmpty ? '' : ' (${t.kennzeichen})'}: Sie '
+              'bekommt die volle Punktzahl, die Anforderungen bewerten also '
+              'nicht, was das Programm tut. Die Lehrkraft fragen, ob das so '
+              'gewollt ist.',
+    ];
+  }
+
+  /// Die Teilpläne des Kerns mit ihrem Bericht; leer ohne Anforderungen und
+  /// solange Aufgabe oder Musterlösung fehlerhaft sind. Ein Plan, dessen Suche
+  /// über [hoechstZustaendeDerPruefung] hinausgeht, fehlt.
+  List<(PlanOhneHauptsymbol, PlanBericht)> _bewerteteTeilplaene(
+    Stromlaufplanaufgabe aufgabe,
+  ) {
+    final muster = aufgabe.musterloesung;
+    if (muster == null || aufgabe.anforderungen.isEmpty) return const [];
+    if (_kern.aufgabeFehler(aufgabe).isNotEmpty ||
+        _kern.schaltungsfehler(aufgabe, muster).isNotEmpty) {
+      return const [];
+    }
+    final plaene = _kern.teilloesungsplaene(aufgabe);
+    final berichte = _bewerteBegrenzt(aufgabe, [
+      for (final t in plaene) t.plan,
+    ]);
+    return [
+      for (final (i, t) in plaene.indexed)
+        if (berichte[i] case final bericht?) (t, bericht),
+    ];
+  }
 
   /// Ab dieser Zahl belegter Quellen sagt [tatsachen] etwas zur Reserve.
   static const _quellenSchwelle = 8;
@@ -329,22 +370,13 @@ class PlanBewertung {
   /// die über [hoechstZustaendeDerPruefung] hinausgeht, fehlt in der Liste; die
   /// Musterlösung ist dann ohnehin zu groß, und das meldet [pruefeAufgabe].
   List<PlanTeilloesung> teilloesungen(Stromlaufplanaufgabe aufgabe) {
-    final muster = aufgabe.musterloesung;
-    if (muster == null || aufgabe.anforderungen.isEmpty) return const [];
-    if (_kern.aufgabeFehler(aufgabe).isNotEmpty ||
-        _kern.schaltungsfehler(aufgabe, muster).isNotEmpty) {
-      return const [];
-    }
-    final plaene = _kern.teilloesungsplaene(aufgabe);
-    final berichte = _bewerteBegrenzt(aufgabe, [
-      for (final t in plaene) t.plan,
-    ]);
     final texte = {
       for (final b in aufgabe.betriebsmittel) b.kennzeichen: b.text,
     };
     return [
-      for (final (i, t) in plaene.indexed)
-        if (berichte[i] case final bericht?)
+      for (final (t, bericht) in _bewerteteTeilplaene(aufgabe))
+        // Ein leeres Programm ist kein fehlendes Hauptsymbol ([tatsachen]).
+        if (!t.ohneInneres)
           PlanTeilloesung(
             kennzeichen: t.kennzeichen,
             beschreibung: _beschreibung(t.kennzeichen, texte[t.kennzeichen]),
