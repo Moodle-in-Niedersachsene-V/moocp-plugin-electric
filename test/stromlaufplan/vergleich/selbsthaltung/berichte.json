@@ -729,7 +729,7 @@
       "bauteile": [
        "B8"
       ],
-      "text": "M1, Drehstrommotor, drei Klemmen ist nicht abgesichert: Zwischen L1, L2 und L3 und M1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "M1, Drehstrommotor, drei Klemmen ist nicht abgesichert: Zwischen L1, L2 und L3 und M1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -827,13 +827,13 @@
       "bauteile": [
        "B14"
       ],
-      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      },
      {
       "bauteile": [
        "B16"
       ],
-      "text": "P1, Leuchte ist nicht abgesichert: Zwischen L1 und P1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "P1, Leuchte ist nicht abgesichert: Zwischen L1 und P1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -952,13 +952,13 @@
       "bauteile": [
        "B14"
       ],
-      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      },
      {
       "bauteile": [
        "B16"
       ],
-      "text": "P1, Leuchte ist nicht abgesichert: Zwischen L1 und P1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "P1, Leuchte ist nicht abgesichert: Zwischen L1 und P1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -1372,13 +1372,13 @@
       "bauteile": [
        "B14"
       ],
-      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      },
      {
       "bauteile": [
        "B16"
       ],
-      "text": "P1, Leuchte ist nicht abgesichert: Zwischen L1 und P1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "P1, Leuchte ist nicht abgesichert: Zwischen L1 und P1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -1481,7 +1481,8 @@
     "text": "Der Motor M1 kann laufen.",
     "punkte": 0,
     "erfuellt": false,
-    "erreicht": 0
+    "erreicht": 0,
+    "grund": "M1 bekommt in keinem Zustand Spannung."
    },
    "einschalten": {
     "text": "Mit S1 wird das Schütz Q1 eingeschaltet, wenn S0 nicht gedrückt und F2 nicht ausgelöst ist.",

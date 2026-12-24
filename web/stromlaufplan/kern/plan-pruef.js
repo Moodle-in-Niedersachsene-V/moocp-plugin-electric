@@ -133,6 +133,9 @@
  *                                                        // ('' ohne Kennzeichen); Tatsachen, keine Zuordnung, ohne Punkte
  *            ergebnisse: [{ id, text, punkte, art, kategorie?, regel?, erfuellt, erreicht,
  *              nicht_angerechnet, grund, grund_id,        // erfüllt, aber 0 Punkte
+ *                                                         // grund steht auch an einer Formzeile, die nichts beurteilt hat,
+ *                                                         // und an einer verletzten „erreichbar“-Zeile: warum ein Motor,
+ *                                                         // den sie verlangt, nie läuft
  *              erreicht_ohne_voraussetzung,               // nur bei nicht_angerechnet: was die Zeile ohne ihre
  *                                                         // Voraussetzung zählte (0, wenn der Plan schwingt oder die
  *                                                         // Bedingung der Zeile nie eintritt)
@@ -868,21 +871,53 @@
     return r.schwingen !== null || r.zuGross ? [null] : r.endstaende.map((x, i) => i);
   }
 
+  const istMotor = (bm) => bm.art === 'motor3' || bm.art === 'motor6';
+
   /**
-   * Hält fest, welche Verbraucher je irgendwo aktiv waren, und sammelt die Diagnosen der ersten Stellungen; beides
-   * für die Hinweise im Bericht.
+   * Was die Suche je Motor gesehen hat (Schlüssel: Platz in den Betriebsmitteln): ob er je lief, ob je ein Außenleiter an
+   * U1, V1 oder W1 lag, und die Störung der Stellung, die dem Lauf am nächsten kommt (die erste mit dem höchsten Rang).
+   */
+  function motorBeobachter(anlage) {
+    const motoren = new Map();
+    anlage.betriebsmittel.forEach((bm, index) => {
+      if (bm.abwesend || !istMotor(bm)) return;
+      const haupt = anlage.bauteile.find((b) => b.id === bm.haupt[0]);
+      const klemmen = ['u1', 'v1', 'w1'].map((k) => haupt.netze[k]).filter((n) => n !== undefined);
+      motoren.set(index, { klemmen: klemmen, lief: false, spannung: false, stoerung: null });
+    });
+    return {
+      beobachtet: (a) => motoren.forEach((m, index) => {
+        if (a.motor[index] !== null && a.motor[index].laeuft) m.lief = true;
+        if (m.klemmen.some((n) => a.potentiale[n].some((leiter) => PlanSim.PHASEN.indexOf(leiter) >= 0))) m.spannung = true;
+        const s = a.stoerung[index];
+        if (s !== null && (m.stoerung === null || s.rang > m.stoerung.rang)) m.stoerung = s;
+      }),
+      von: (index) => motoren.get(index) || null,
+      alle: () => Array.from(motoren.keys()),
+    };
+  }
+
+  /**
+   * Hält fest, welche Verbraucher je irgendwo aktiv waren, sammelt die Diagnosen der ersten Stellungen und beobachtet
+   * die Motoren; für die Hinweise im Bericht und die Gründe an den Zeilen.
    */
   function neuerBeobachter(daten, anlage) {
     const aktiv = daten.slots.map(() => 0);
     const gesehen = new Set();
     const diagnosen = [];
+    const motoren = motorBeobachter(anlage);
     return {
-      beobachtet: (vektor) => vektor.forEach((v, k) => { if (v === 1) aktiv[k] = 1; }),
+      motoren: motoren,
+      beobachtet: (vektor, a) => {
+        vektor.forEach((v, k) => { if (v === 1) aktiv[k] = 1; });
+        motoren.beobachtet(a);
+      },
       stellung: (schluessel, z) => {
         if (gesehen.size >= MAX_DIAGNOSESTELLUNGEN || gesehen.has(schluessel)) return;
         gesehen.add(schluessel);
         const d = ohneFehler(PlanSim.diagnosen(anlage, stellungVon(anlage, z)));
-        d.forEach((x) => diagnosen.push(x));
+        // Zu den Motoren sagt `motoren` mehr: Es sieht alle Stellungen.
+        d.filter((x) => x.bauteil === undefined).forEach((x) => diagnosen.push(x));
       },
       nieAktiv: (kennzeichen) => aktiv[daten.betriebsmittel.findIndex((b) => b.kennzeichen === kennzeichen)] === 0,
       diagnosen: () => diagnosen,
@@ -956,7 +991,7 @@
       beobachte: (z) => {
         const a = ohneFehler(PlanSim.auswerten(anlage, stellungVon(anlage, z)));
         const vektor = leser.map((l) => l(z, a));
-        beobachter.beobachtet(vektor);
+        beobachter.beobachtet(vektor, a);
         return vektor;
       },
     };
@@ -1677,6 +1712,12 @@
     return 'Zwischen ' + aufzaehlung(Array.from(leiter).sort()) + ' und ' + (b.bmk || symbolName(b));
   }
 
+  /** Die Arten der Schutzorgane, die einen Kurzschluss abschalten, für einen Satz. */
+  function artenMitKurzschlussschutz() {
+    const arten = PlanBibliothek.typen().filter((e) => e.kurzschlussschutz).map((e) => e.antrieb);
+    return PlanSim.oderListe(arten.filter((art, i) => arten.indexOf(art) === i).map(artOhneArtikel));
+  }
+
   function absicherungRegel(k) {
     const finde = verbundeneNetze(k.anlage, (e) => e.kurzschlussschutz);
     const phasen = phasenJeVerbund(k.anlage, finde);
@@ -1690,7 +1731,7 @@
         if (menge !== undefined) menge.forEach((p) => erreicht.add(p));
       });
       if (erreicht.size === 0) return;
-      const text = symbolName(b) + ' ist nicht abgesichert: ' + zwischen(erreicht, b) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
+      const text = symbolName(b) + ' ist nicht abgesichert: ' + zwischen(erreicht, b) + ' liegt kein Schutz gegen Kurzschluss (' + artenMitKurzschlussschutz() + ').';
       verstoesse.push(verstoss([b.id], text));
     });
     return ergebnisDerRegel(verstoesse, beurteilt);
@@ -1915,6 +1956,51 @@
     return zeile.text || zeile.id;
   }
 
+  /** Der Satz zur Störung des Motors mit dem Platz `index`. */
+  function motorSatz(anlage, index, stoerung) {
+    const bm = anlage.betriebsmittel[index];
+    return PlanSim.diagnoseSatz({ kennzeichen: bm.name, text: stoerung.text, bauteil: bm.haupt[0] });
+  }
+
+  /**
+   * Die Motoren (Plätze in den Betriebsmitteln), deren Lauf der Ausdruck verlangt: ohne die, die er nur verneint oder als
+   * Bedingung liest, und ohne `spannung`, das auch ein stehender Motor erfüllt.
+   */
+  function verlangteMotoren(baum, slots, anlage) {
+    const liste = [];
+    const lies = (b, verlangt) => {
+      if (b === undefined || b === null) return;
+      if (b.v !== undefined) {
+        const slot = slots[b.v.k];
+        if (!verlangt || slot.wie === 'spannung' || slot.wie === 'kurzschluss') return;
+        const index = bmIndexDerAufgabe(anlage, slot.kennzeichen);
+        if (istMotor(anlage.betriebsmittel[index]) && liste.indexOf(index) < 0) liste.push(index);
+        return;
+      }
+      lies(b.x, b.op === 'nicht' ? !verlangt : verlangt);
+      lies(b.l, b.op === '->' ? !verlangt : verlangt);
+      lies(b.r, verlangt);
+    };
+    lies(baum, true);
+    return liste;
+  }
+
+  /**
+   * Warum eine verletzte „erreichbar“-Anforderung an einem Motor scheitert, sonst null: Nur ein Motor, der in keiner
+   * Stellung läuft, erklärt sie. Läuft er irgendwo, liegt es an etwas anderem, und eine Störung aus einer anderen
+   * Stellung führte in die Irre.
+   */
+  function grundAmMotor(zeile, daten, anlage, m) {
+    const saetze = [];
+    verlangteMotoren(zeile.baum, daten.slots, anlage).forEach((index) => {
+      const lage = m.beobachter.motoren.von(index);
+      if (lage === null || lage.lief) return;
+      if (lage.stoerung !== null) saetze.push(motorSatz(anlage, index, lage.stoerung));
+      else if (!lage.spannung) saetze.push(anlage.betriebsmittel[index].name + ' bekommt in keinem Zustand Spannung.');
+    });
+    return saetze.length > 0 ? saetze.join(' ') : null;
+  }
+
   /** Die Zeile des Berichts ohne Urteil: was die Aufgabe über die Anforderung sagt. */
   function basisZeile(zeile) {
     const r = { id: zeile.id, text: zeile.text, punkte: zeile.punkte, art: zeile.art };
@@ -2024,6 +2110,10 @@
       r.fehlt = fehlt;
       r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
     }
+    if (zeile.art === 'erreichbar' && !r.erfuellt && fehlt.length === 0) {
+      const grund = grundAmMotor(zeile, daten, anlage, m);
+      if (grund !== null) r.grund = grund;
+    }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
       r.erreicht_ohne_voraussetzung = ohne;
@@ -2062,12 +2152,16 @@
     return { schwingt: schwingt, erfl: erfl };
   }
 
-  /** Die Hinweise: was der Abgleich mit der Aufgabe meldet, dazu Diagnosen von Verbrauchern, die nie aktiv werden. */
+  /** Die Hinweise: was der Abgleich mit der Aufgabe meldet, dazu Diagnosen von Verbrauchern und Motoren, die nie aktiv werden. */
   function hinweiseVon(anlage, m) {
     const texte = anlage.hinweise.slice();
     m.beobachter.diagnosen().forEach((d) => {
       const satz = d.kennzeichen + ': ' + d.text;
       if (m.beobachter.nieAktiv(d.kennzeichen) && texte.indexOf(satz) < 0) texte.push(satz);
+    });
+    m.beobachter.motoren.alle().forEach((index) => {
+      const lage = m.beobachter.motoren.von(index);
+      if (!anlage.betriebsmittel[index].fremd && !lage.lief && lage.stoerung !== null) texte.push(motorSatz(anlage, index, lage.stoerung));
     });
     return texte;
   }
@@ -2510,9 +2604,11 @@
     const unpruefbar = (r) => Array.isArray(r.fehlt) && r.fehlt.length > 0;
     const genannt = (liste) => liste.map((r) => '„' + ohnePunkt(r) + '“');
     const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !unpruefbar(r))[0];
+    const gruende = verletzt.filter((r) => r.art === 'erreichbar' && r.grund !== undefined).map((r) => r.grund);
     const saetze = [
       { anfang: 'Nicht prüfbar, weil dafür im Plan etwas fehlt: ', teile: genannt(verletzt.filter(unpruefbar)), trenner: ', ', ende: '.' },
       { anfang: 'Nicht erfüllt: ', teile: genannt(verletzt.filter((r) => !mitVerstoss(r) && !unpruefbar(r))), trenner: ', ', ende: '.' },
+      { anfang: '', teile: gruende.filter((g, i) => gruende.indexOf(g) === i), trenner: ' ', ende: '' },
     ].concat(eigene.map((regel) => (
       { anfang: REGELNAMEN[regel] + ': ', teile: verstoesseDer((r) => r === regel), trenner: ' ', ende: '' }
     ))).concat([

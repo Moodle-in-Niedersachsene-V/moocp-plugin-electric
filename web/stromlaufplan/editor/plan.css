@@ -10,7 +10,6 @@
   --sp-erregt: #FFD7D7;
   --sp-erregt-strich: var(--le-sig1, #E00000);
   --sp-leuchtet: #FFE066;
-  --sp-ausgeloest: var(--le-sig1, #E00000);
   --sp-kurzschluss: var(--le-markiert-stark, #E65100);
   --sp-betaetigt: var(--le-auswahl, #1976D2);
   --sp-ausgewaehlt: var(--le-auswahl, #1976D2);
@@ -61,11 +60,13 @@
 @keyframes sp-drehen { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sp-laeufer { display: none; } }
 
+/* Spannung am Motor, aber er läuft nicht: Warnrahmen wie beim Kurzschluss, damit die roten Leitungen nicht nach Lauf aussehen. Er pulsiert, wenn der Motor dabei heiß wird. */
+.sp-stoerung { fill: none; stroke: var(--sp-kurzschluss); stroke-width: 3; stroke-dasharray: 7 3; pointer-events: none; }
+.sp-stoerung-gefahr { animation: sp-pulsen 1.4s ease-in-out infinite; }
+@keyframes sp-pulsen { 50% { stroke-width: 6; stroke-opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sp-stoerung-gefahr { animation: none; stroke-width: 4.5; } }
+
 /* --- Zustand: ausgelöst, Kurzschluss, betätigt --- */
-.sp-ausgeloest .sp-sicherung,
-.sp-ausgeloest .sp-ausloeser { stroke: var(--sp-ausgeloest); }
-.sp-ausgeloest .sp-bimetall { stroke: var(--sp-ausgeloest); }
-.sp-ausgeloest .sp-spitze { fill: var(--sp-ausgeloest); }
 .sp-kurzschluss .sp-l,
 .sp-kurzschluss .sp-k { stroke: var(--sp-kurzschluss); }
 .sp-kurzschluss .sp-spitze { fill: var(--sp-kurzschluss); stroke: var(--sp-kurzschluss); }
@@ -231,6 +232,8 @@
 .sp-bedienbar { cursor: pointer; outline: none; }
 .sp-bedienbar:focus-visible .sp-l, .sp-bedienbar:focus-visible .sp-k, .sp-bedienbar:focus-visible .sp-wirk { stroke: var(--sp-betaetigt); }
 .sp-bedienhalo { fill: rgba(25, 118, 210, .12); stroke-dasharray: none; }
+/* Ausgelöst steht als Wort daneben, in der Warnfarbe: Rot heißt im Plan „führt einen Außenleiter“. */
+.sp-ausgeloestmarke { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: var(--sp-kurzschluss); paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
 .sp-countdown { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
 
 /* --- Rückmeldung (rechts, schmälert die Fläche) --- */

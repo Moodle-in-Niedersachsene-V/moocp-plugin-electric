@@ -31,7 +31,8 @@
  *   punkte                                  „2/3“ oder null ohne Punkte
  *   grund, grundK                           bei einer verletzten Zeile, die fehlende Betriebsmittel nennt, die Ursache („Nicht
  *                                           prüfbar …“); bei 'offen' der Satz des Kerns („Zählt erst, wenn …“) und der Index der Zeile, die er nennt
- *                                           (null, wenn es sie nicht gibt oder sie ausgeblendet ist); bei einer Formzeile, die
+ *                                           (null, wenn es sie nicht gibt oder sie ausgeblendet ist); bei einer verletzten Zeile,
+ *                                           deren Motor nie läuft, der Satz des Kerns, warum; bei einer Formzeile, die
  *                                           nichts beurteilt hat, der Satz des Kerns als grund; bei einer, deren Verstöße nur
  *                                           Kontakte fehlender Spulen betreffen, ein Satz, dass sie auf diese wartet
  *   schritte                                das Gegenbeispiel als Schritte „S1 betätigen → Q1 zieht an“ (leer ohne)
@@ -116,6 +117,8 @@
     } else if (art === 'offen') {
       z.grund = r.grund;
       if (r.grund_id && nachId.has(r.grund_id) && sichtbar(bericht.ergebnisse[nachId.get(r.grund_id)], nachId.get(r.grund_id))) z.grundK = nachId.get(r.grund_id);
+    } else if (art === 'falsch' && !z.form && r.grund) {
+      z.grund = r.grund;
     } else if (art === 'falsch' && z.form && z.verstoesse.length === 0) {
       // Entweder hat die Regel nichts beurteilt (Satz des Kerns), oder ihre Verstöße betreffen nur Kontakte, deren Spule noch fehlt.
       if (alle.length > 0) z.grund = WARTET_AUF_FEHLENDES;
@@ -136,10 +139,11 @@
     return bekannte.concat(namen.filter((n) => REIHENFOLGE.indexOf(n) < 0)).map((n) => ({ kategorie: n, titel: titelVon(n), zeilen: nach.get(n) }));
   }
 
-  /** Die Hinweise des Kerns ohne die, die der Satz `fehlt` und `fehltHinweise` schon sagen. */
+  /** Die Hinweise des Kerns ohne die, die `fehlt`, `fehltHinweise` oder der Grund einer verletzten Zeile schon sagen. */
   function hinweiseOhneWiederholung(bericht, befund) {
     const gesagt = new Set(befund.namen.map((name) => name + ' fehlt im Plan.').concat(befund.hinweise.map((h) => h.text)));
-    return bericht.hinweise.filter((satz) => !gesagt.has(satz));
+    const gruende = bericht.ergebnisse.filter((r) => !r.erfuellt && r.grund).map((r) => r.grund);
+    return bericht.hinweise.filter((satz) => !gesagt.has(satz) && !gruende.some((grund) => grund.indexOf(satz) >= 0));
   }
 
   function leere() {

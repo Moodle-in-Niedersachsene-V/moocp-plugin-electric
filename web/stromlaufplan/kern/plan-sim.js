@@ -1476,10 +1476,75 @@
     return aus;
   }
 
-  /** Trägt in `ergebnis.motor` die Lage der Motoren ein. */
+  /**
+   * Ob durch den Motor b Strom fließen kann, wenn oben zwei verschiedene Außenleiter liegen: Bei drei Klemmen ist der
+   * Sternpunkt im Motor verbunden; bei sechs braucht es den verbundenen Sternpunkt oder eine Wicklung, deren Enden auf
+   * verschiedenen Potentialen liegen.
+   */
+  function fuehrtStrom(b, knoten) {
+    if (b.typ !== 'motor6') return true;
+    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
+      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
+    return sternpunkt || ['u', 'v', 'w'].some((w) => {
+      const anfang = knoten.potentiale(b.netze[w + '1']);
+      const ende = knoten.potentiale(b.netze[w + '2']);
+      return anfang.length > 0 && ende.length > 0 && anfang.join() !== ende.join();
+    });
+  }
+
+  /** „An U1, V1 und W1 liegt “: der Satzanfang zu den Klemmen. */
+  function anKlemmen(namen) {
+    const liste = namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
+    return 'An ' + liste + ' liegt ';
+  }
+
+  /**
+   * Warum der Motor b nicht läuft, obwohl an U1, V1 oder W1 ein Außenleiter liegt: { text, gefahr, rang }, sonst null
+   * (er läuft, hat keine Spannung, oder eine der Klemmen ist im Kurzschluss, den die Anzeige selbst meldet). `gefahr`:
+   * Zwei Außenleiter treiben Strom durch den Motor, ohne ein Drehfeld zu erzeugen; er wird heiß. `rang` ordnet die
+   * Stellungen danach, wie nah sie am Lauf sind (größer ist näher, die gefährliche zuerst).
+   */
+  function motorStoerung(b, knoten) {
+    const klemmen = ['U1', 'V1', 'W1'];
+    const potentiale = klemmen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
+    if (potentiale.some(istKurzschluss)) return null;
+    const phasen = potentiale.map(einePhase);
+    const versorgt = phasen.filter((x) => x !== null);
+    if (versorgt.length === 0 || motorLage(b, knoten).laeuft) return null;
+    const verschiedene = eindeutigSortiert(versorgt);
+    const gefahr = verschiedene.length === 2 && fuehrtStrom(b, knoten);
+    const rang = (gefahr ? 100 : 0) + 10 * verschiedene.length + versorgt.length;
+    const antwort = (text) => ({ text: text, gefahr: gefahr, rang: rang });
+    if (alleVerschieden(phasen)) {
+      return antwort('Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden.');
+    }
+    const saetze = [];
+    const ohne = klemmen.filter((name, i) => phasen[i] === null);
+    if (ohne.length > 0) {
+      const dort = potentiale.filter((x, i) => phasen[i] === null).map((x) => x.join(' und '));
+      const gleich = dort.every((x) => x === dort[0]) && dort[0] !== '';
+      saetze.push(anKlemmen(ohne) + 'kein Außenleiter' + (gleich ? ', sondern ' + dort[0] : ''));
+    }
+    verschiedene.forEach((phase) => {
+      const gleiche = klemmen.filter((name, i) => phasen[i] === phase);
+      if (gleiche.length > 1) saetze.push(anKlemmen(gleiche) + 'derselbe Außenleiter (' + phase + ')');
+    });
+    const text = saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1))).join('; ');
+    if (verschiedene.length === 2) {
+      const welche = saetze.length === 1 && ohne.length > 0 ? ' (' + verschiedene.join(' und ') + ')' : '';
+      return antwort(text + '; mit nur zwei Außenleitern' + welche + ' entsteht kein Drehfeld' +
+        (gefahr ? ', der Motor brummt und wird heiß.' : '.'));
+    }
+    if (ohne.length === 0) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
+    return antwort(text + '.');
+  }
+
+  /** Trägt in `ergebnis.motor` die Lage der Motoren ein und in `ergebnis.stoerung`, warum einer trotz Spannung steht. */
   function bewerteMotoren(anlage, netz, ergebnis) {
     netz.motoren.forEach((b) => {
-      if (massgeblichesBetriebsmittel(anlage, b)) ergebnis.motor[b.bm] = motorLage(b, netz.knoten);
+      if (!massgeblichesBetriebsmittel(anlage, b)) return;
+      ergebnis.motor[b.bm] = motorLage(b, netz.knoten);
+      ergebnis.stoerung[b.bm] = motorStoerung(b, netz.knoten);
     });
   }
 
@@ -1494,6 +1559,7 @@
       erregt: anlage.an.map(() => 0),
       leuchtet: anlage.betriebsmittel.map(() => 0),
       motor: anlage.betriebsmittel.map(() => null),
+      stoerung: anlage.betriebsmittel.map(() => null),
       kurzschluss: kurzschluss,
       loestAus: loestAus,
       ungeschuetzt: kurzschluss && loestAus.length === 0,
@@ -1535,8 +1601,10 @@
 
   /**
    * Die Diagnosen der Stellung st: Jeder nicht erregte Verbraucher wird einzeln betrachtet, die anderen Verbraucher
-   * leiten dabei. [{ kennzeichen, text }], nach Kennzeichen und Text sortiert; bei einem Verbraucher ohne
-   * Kennzeichen steht dort der Name seines Betriebsmittels (`name` in der Anlage).
+   * leiten dabei; dazu jeder Motor mit Spannung, der nicht läuft (siehe motorStoerung). [{ kennzeichen, text }], nach
+   * Kennzeichen und Text sortiert; bei einem Verbraucher ohne Kennzeichen steht dort der Name seines Betriebsmittels
+   * (`name` in der Anlage). Die Diagnose eines Motors trägt außerdem `bauteil` (die Kennung des Symbols) und `gefahr`;
+   * den ganzen Satz bildet `diagnoseSatz`.
    */
   function diagnosenVon(anlage, st) {
     const netz = netzDerStellung(anlage, st);
@@ -1553,8 +1621,19 @@
       const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(anlage, c, verbraucher, netz.knoten));
       if (text !== null) diagnosen.push({ kennzeichen: verbraucherName(anlage, c), text: text });
     });
+    netz.motoren.forEach((m) => {
+      const stoerung = motorStoerung(m, netz.knoten);
+      if (stoerung !== null) {
+        diagnosen.push({ kennzeichen: verbraucherName(anlage, m), text: stoerung.text, bauteil: m.id, gefahr: stoerung.gefahr });
+      }
+    });
     diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
     return diagnosen;
+  }
+
+  /** Die Diagnose als ganzer Satz mit dem Namen davor. */
+  function diagnoseSatz(d) {
+    return d.kennzeichen + (d.bauteil === undefined ? ': ' : ' läuft nicht: ') + d.text;
   }
 
   /**
@@ -1669,6 +1748,8 @@
    *   motor         je Betriebsmittel der Anlage null oder { laeuft: true/false, richtung: 'rechts' | 'links' | null,
    *                 schaltung: 'stern' | 'dreieck' | null }; null bei allem, was kein Motor ist; schaltung nur beim
    *                 Motor mit sechs Klemmen, der läuft
+   *   stoerung      je Betriebsmittel der Anlage null oder { text, gefahr, rang }: warum ein Motor trotz Spannung nicht
+   *                 läuft (siehe motorStoerung)
    *   kurzschluss   true, wenn irgendwo zwei verschiedene Potentiale (außer N und PE) in einem Knoten liegen
    *   loestAus      Indizes in `ausg` der Schutzorgane mit Kurzschlussschutz, die auslösen, aufsteigend
    *   ungeschuetzt  true bei Kurzschluss, wenn kein Schutzorgan auslöst
@@ -2912,7 +2993,7 @@
 
   return {
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
+    lies, netze, zweige, artName, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };

@@ -18,6 +18,8 @@
  *                                      unten (die Reihenfolge von Tab und Pfeiltasten); `lageVon(id)` gibt { x, y }
  *   kurzNetze(a)                       Map Knoten → Leiter für alle Knoten, in denen ein Kurzschluss war
  *   zustandFuer(b, a, eintrag, kurzNetze)  der Zustand für das Symbol des Bauteils b (siehe symbole.js)
+ *   diagnoseZu(id, a)                  die Diagnose des Motors mit der Kennung `id`, sonst null
+ *   ausgeloestPlatz(dreh, kasten, kennzeichen)  { x, y, anker } für die Marke „✕ ausgelöst“ neben einem Schutzorgan
  *   bandInhalt(a, ctx)                 { frueher, kurz, infos, mehr }: der Text des Kurzschlussbandes und die Hinweise
  *   startFehler(fehler)                der Satz, wenn die Simulation nicht startet
  */
@@ -143,6 +145,23 @@
     return karte;
   }
 
+  /**
+   * Wo die Marke „✕ ausgelöst“ neben einem Schutzorgan steht: `dreh` ist seine Drehung, `kasten` seine Begrenzung,
+   * `kennzeichen` die Marke seines Kennzeichens (oder null). Stehend hängt sie unter dem Kennzeichen, links vom Symbol:
+   * Oben und unten laufen die Leitungen ab, rechts stehen die Anschlussbezeichnungen. Liegend laufen die Leitungen links
+   * und rechts ab, darunter ist Platz.
+   */
+  function ausgeloestPlatz(dreh, kasten, kennzeichen) {
+    if (dreh === 90 || dreh === 270) return { x: (kasten.x1 + kasten.x2) / 2, y: kasten.y2 + 13, anker: 'middle' };
+    if (kennzeichen) return { x: kennzeichen.x, y: kennzeichen.y + 15, anker: kennzeichen.anker };
+    return { x: kasten.x1 - 6, y: (kasten.y1 + kasten.y2) / 2 + 4, anker: 'end' };
+  }
+
+  /** Die Diagnose zum Symbol eines Motors, der trotz Spannung nicht läuft, sonst null. */
+  function diagnoseZu(id, a) {
+    return a.diagnosen.find((d) => d.bauteil === id) || null;
+  }
+
   /** Der Zustand für das Symbol des Bauteils b aus der Anzeige a (siehe symbole.js). */
   function zustandFuer(b, a, eintrag, kurz) {
     const z = {};
@@ -157,6 +176,8 @@
       z.ausgeloest = bm.ausgeloest;
       if (bm.motor) z.motor = bm.motor;
     }
+    const stoerung = diagnoseZu(b.id, a);
+    if (stoerung) z.stoerung = stoerung.gefahr ? 'gefahr' : 'steht';
     const knoten = Object.keys(eintrag.netze).map((k) => eintrag.netze[k]);
     if (knoten.some((n) => istKurzschlussKnoten(a.netze[n] || [])) || knoten.some((n) => kurz.has(n))) z.kurzschluss = true;
     return z;
@@ -191,7 +212,9 @@
     const wettlauf = steuerung.schwingt() || steuerung.zuGross() ? [] : steuerung.wettlauf();
     if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt eine der Möglichkeiten.');
     if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
-    a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
+    // Motoren zuerst, der gefährliche vorn: Was hinter MAX_HINWEISE fällt, zeigt das Band nicht.
+    const vorrang = (d) => (d.gefahr ? 2 : d.bauteil === undefined ? 0 : 1);
+    a.diagnosen.slice().sort((x, y) => vorrang(y) - vorrang(x)).forEach((d) => infos.push(PlanSim.diagnoseSatz(d)));
     a.ohneZeit.forEach((k) => {
       const ev = a.ereignisse.find((e) => e.k === k);
       if (ev) infos.push(ev.kennzeichen + ': Für dieses Zeitrelais ist keine Zeit eingetragen, die Simulation rechnet mit ' + global.SimSteuerung.STANDARD_ZEIT + ' Sekunden.');
@@ -209,6 +232,6 @@
 
   global.PlanSimAnzeige = {
     MAX_HINWEISE, namenListe, potentialArt, kurzschlussKnoten, kurzschlussText, restText, bedienText, bedienbar,
-    betaetigteSymbole, reihenfolge, kurzNetze, zustandFuer, bandInhalt, startFehler,
+    betaetigteSymbole, reihenfolge, kurzNetze, diagnoseZu, ausgeloestPlatz, zustandFuer, bandInhalt, startFehler,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -32,7 +32,7 @@
     },
     simulation: {
       titel: 'Simulation',
-      kurz: 'Mit „Simulation starten“ läuft der Plan der gezeigten Seite. Einen Taster hältst du mit gedrückter Maustaste, Schalter klickst du um, Schutzorgane löst du mit einem Klick aus oder setzt sie zurück. Leitungen mit Spannung sind gefärbt. Bearbeiten ist währenddessen gesperrt; „Simulation beenden“ bringt es zurück.',
+      kurz: 'Mit „Simulation starten“ läuft der Plan der gezeigten Seite. Einen Taster hältst du mit gedrückter Maustaste, Schalter klickst du um, Schutzorgane löst du mit einem Klick aus oder setzt sie zurück; neben einem ausgelösten steht „✕ ausgelöst“. Leitungen mit Spannung sind gefärbt. Hat ein Motor Spannung und läuft trotzdem nicht, ist er orange gestrichelt umrandet, und über der Fläche steht, warum; pulsiert der Rand, würde er dabei heiß. Bearbeiten ist währenddessen gesperrt; „Simulation beenden“ bringt es zurück.',
     },
     pruefen: {
       titel: 'Lösung prüfen',

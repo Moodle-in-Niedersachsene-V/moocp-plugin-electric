@@ -394,7 +394,7 @@ void main() {
       expect(
         t,
         contains(
-          'Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter.',
+          'Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter).',
         ),
       );
       expect(t, isNot(contains('Formfehler')));

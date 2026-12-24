@@ -668,7 +668,7 @@ void main() {
         kreis([spule], [('L1', 'Q.o'), ('Q.u', 'N')]),
       );
       expect(texte(r), [
-        'Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter.',
+        'Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter).',
       ]);
       expect(ids(r, 0), ['Q']);
     });
@@ -684,7 +684,7 @@ void main() {
           ),
         );
         expect(texte(r), [
-          'Spule ohne Kennzeichen ist nicht abgesichert: Zwischen L1 und Spule ohne Kennzeichen liegt keine Sicherung und kein Leitungsschutzschalter.',
+          'Spule ohne Kennzeichen ist nicht abgesichert: Zwischen L1 und Spule ohne Kennzeichen liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter).',
         ]);
       },
     );

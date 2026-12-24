@@ -114,6 +114,47 @@ void main() {
         ' null, $hinweise)';
   }
 
+  test('ausgeloestPlatz: stehend unter dem Kennzeichen, liegend darunter', () {
+    String platz(String dreh, String kennzeichen) =>
+        js.wert(
+              '(function () { '
+              'const p = PlanSimAnzeige.ausgeloestPlatz($dreh, '
+              '{x1: 0, x2: 40, y1: 0, y2: 20}, $kennzeichen);'
+              'return [p.x, p.y, p.anker].join()'
+              ' })()',
+            )!
+            as String;
+    const kennzeichen = '{x: -8, y: 14, anker: "end"}';
+    expect(platz('0', kennzeichen), '-8,29,end');
+    expect(platz('180', 'null'), '-6,14,end');
+    expect(platz('90', kennzeichen), '20,33,middle');
+    expect(platz('270', 'null'), '20,33,middle');
+  });
+
+  test('ein Motor mit Störung wird am Symbol gemeldet, der gefährliche zuerst', () {
+    const diagnosen =
+        '[{kennzeichen: "K1", text: "a"},'
+        ' {kennzeichen: "M1", text: "b", bauteil: "m1", gefahr: false},'
+        ' {kennzeichen: "M2", text: "c", bauteil: "m2", gefahr: true}]';
+    expect(
+      js.wert(
+        '["m1", "m2", "x"].map(function (id) { return PlanSimAnzeige.zustandFuer('
+        '{id: id}, {diagnosen: $diagnosen, kontakte: {}, netze: []},'
+        ' {bm: -1, netze: {}}, new Map()).stoerung || "-"; }).join()',
+      ),
+      'steht,gefahr,-',
+    );
+    expect(
+      js.wert(
+        '(function () { '
+        'const r = ${band({}).replaceFirst('diagnosen: []', 'diagnosen: $diagnosen')};'
+        'return r.infos.join("|")'
+        ' })()',
+      ),
+      'M2 läuft nicht: c|M1 läuft nicht: b|K1: a',
+    );
+  });
+
   test('bandInhalt kürzt die Hinweise und zählt den Rest', () {
     expect(
       js.wert(

@@ -172,7 +172,6 @@
   --sp-erregt: #FFD7D7;
   --sp-erregt-strich: var(--le-sig1, #E00000);
   --sp-leuchtet: #FFE066;
-  --sp-ausgeloest: var(--le-sig1, #E00000);
   --sp-kurzschluss: var(--le-markiert-stark, #E65100);
   --sp-betaetigt: var(--le-auswahl, #1976D2);
   --sp-ausgewaehlt: var(--le-auswahl, #1976D2);
@@ -223,11 +222,13 @@
 @keyframes sp-drehen { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sp-laeufer { display: none; } }
 
+/* Spannung am Motor, aber er läuft nicht: Warnrahmen wie beim Kurzschluss, damit die roten Leitungen nicht nach Lauf aussehen. Er pulsiert, wenn der Motor dabei heiß wird. */
+.sp-stoerung { fill: none; stroke: var(--sp-kurzschluss); stroke-width: 3; stroke-dasharray: 7 3; pointer-events: none; }
+.sp-stoerung-gefahr { animation: sp-pulsen 1.4s ease-in-out infinite; }
+@keyframes sp-pulsen { 50% { stroke-width: 6; stroke-opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sp-stoerung-gefahr { animation: none; stroke-width: 4.5; } }
+
 /* --- Zustand: ausgelöst, Kurzschluss, betätigt --- */
-.sp-ausgeloest .sp-sicherung,
-.sp-ausgeloest .sp-ausloeser { stroke: var(--sp-ausgeloest); }
-.sp-ausgeloest .sp-bimetall { stroke: var(--sp-ausgeloest); }
-.sp-ausgeloest .sp-spitze { fill: var(--sp-ausgeloest); }
 .sp-kurzschluss .sp-l,
 .sp-kurzschluss .sp-k { stroke: var(--sp-kurzschluss); }
 .sp-kurzschluss .sp-spitze { fill: var(--sp-kurzschluss); stroke: var(--sp-kurzschluss); }
@@ -393,6 +394,8 @@
 .sp-bedienbar { cursor: pointer; outline: none; }
 .sp-bedienbar:focus-visible .sp-l, .sp-bedienbar:focus-visible .sp-k, .sp-bedienbar:focus-visible .sp-wirk { stroke: var(--sp-betaetigt); }
 .sp-bedienhalo { fill: rgba(25, 118, 210, .12); stroke-dasharray: none; }
+/* Ausgelöst steht als Wort daneben, in der Warnfarbe: Rot heißt im Plan „führt einen Außenleiter“. */
+.sp-ausgeloestmarke { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: var(--sp-kurzschluss); paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
 .sp-countdown { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; user-select: none; }
 
 /* --- Rückmeldung (rechts, schmälert die Fläche) --- */
@@ -2259,9 +2262,59 @@ body { margin: 0; padding: .5rem; background: transparent; }
     aus.richtung = richtungVon(oben[0], oben[1], oben[2]);
     return aus;
   }
+  function fuehrtStrom(b, knoten) {
+    if (b.typ !== 'motor6') return true;
+    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
+      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
+    return sternpunkt || ['u', 'v', 'w'].some((w) => {
+      const anfang = knoten.potentiale(b.netze[w + '1']);
+      const ende = knoten.potentiale(b.netze[w + '2']);
+      return anfang.length > 0 && ende.length > 0 && anfang.join() !== ende.join();
+    });
+  }
+  function anKlemmen(namen) {
+    const liste = namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
+    return 'An ' + liste + ' liegt ';
+  }
+  function motorStoerung(b, knoten) {
+    const klemmen = ['U1', 'V1', 'W1'];
+    const potentiale = klemmen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
+    if (potentiale.some(istKurzschluss)) return null;
+    const phasen = potentiale.map(einePhase);
+    const versorgt = phasen.filter((x) => x !== null);
+    if (versorgt.length === 0 || motorLage(b, knoten).laeuft) return null;
+    const verschiedene = eindeutigSortiert(versorgt);
+    const gefahr = verschiedene.length === 2 && fuehrtStrom(b, knoten);
+    const rang = (gefahr ? 100 : 0) + 10 * verschiedene.length + versorgt.length;
+    const antwort = (text) => ({ text: text, gefahr: gefahr, rang: rang });
+    if (alleVerschieden(phasen)) {
+      return antwort('Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden.');
+    }
+    const saetze = [];
+    const ohne = klemmen.filter((name, i) => phasen[i] === null);
+    if (ohne.length > 0) {
+      const dort = potentiale.filter((x, i) => phasen[i] === null).map((x) => x.join(' und '));
+      const gleich = dort.every((x) => x === dort[0]) && dort[0] !== '';
+      saetze.push(anKlemmen(ohne) + 'kein Außenleiter' + (gleich ? ', sondern ' + dort[0] : ''));
+    }
+    verschiedene.forEach((phase) => {
+      const gleiche = klemmen.filter((name, i) => phasen[i] === phase);
+      if (gleiche.length > 1) saetze.push(anKlemmen(gleiche) + 'derselbe Außenleiter (' + phase + ')');
+    });
+    const text = saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1))).join('; ');
+    if (verschiedene.length === 2) {
+      const welche = saetze.length === 1 && ohne.length > 0 ? ' (' + verschiedene.join(' und ') + ')' : '';
+      return antwort(text + '; mit nur zwei Außenleitern' + welche + ' entsteht kein Drehfeld' +
+        (gefahr ? ', der Motor brummt und wird heiß.' : '.'));
+    }
+    if (ohne.length === 0) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
+    return antwort(text + '.');
+  }
   function bewerteMotoren(anlage, netz, ergebnis) {
     netz.motoren.forEach((b) => {
-      if (massgeblichesBetriebsmittel(anlage, b)) ergebnis.motor[b.bm] = motorLage(b, netz.knoten);
+      if (!massgeblichesBetriebsmittel(anlage, b)) return;
+      ergebnis.motor[b.bm] = motorLage(b, netz.knoten);
+      ergebnis.stoerung[b.bm] = motorStoerung(b, netz.knoten);
     });
   }
   function rechne(anlage, st) {
@@ -2274,6 +2327,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       erregt: anlage.an.map(() => 0),
       leuchtet: anlage.betriebsmittel.map(() => 0),
       motor: anlage.betriebsmittel.map(() => null),
+      stoerung: anlage.betriebsmittel.map(() => null),
       kurzschluss: kurzschluss,
       loestAus: loestAus,
       ungeschuetzt: kurzschluss && loestAus.length === 0,
@@ -2322,8 +2376,17 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const text = diagnoseText(PlanBibliothek.eintrag(c.typ).name, pa, pb, () => reihenPartner(anlage, c, verbraucher, netz.knoten));
       if (text !== null) diagnosen.push({ kennzeichen: verbraucherName(anlage, c), text: text });
     });
+    netz.motoren.forEach((m) => {
+      const stoerung = motorStoerung(m, netz.knoten);
+      if (stoerung !== null) {
+        diagnosen.push({ kennzeichen: verbraucherName(anlage, m), text: stoerung.text, bauteil: m.id, gefahr: stoerung.gefahr });
+      }
+    });
     diagnosen.sort((x, y) => vergleiche(x.kennzeichen, y.kennzeichen) || vergleiche(x.text, y.text));
     return diagnosen;
+  }
+  function diagnoseSatz(d) {
+    return d.kennzeichen + (d.bauteil === undefined ? ': ' : ' läuft nicht: ') + d.text;
   }
   const ZWISCHENSPEICHER = new WeakMap();
   function zwischenspeicher(anlage) {
@@ -3274,7 +3337,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   return {
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
-    lies, netze, zweige, artName, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
+    lies, netze, zweige, artName, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
     registriereInneres,
   };
@@ -3821,17 +3884,42 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function faelleVon(r) {
     return r.schwingen !== null || r.zuGross ? [null] : r.endstaende.map((x, i) => i);
   }
+  const istMotor = (bm) => bm.art === 'motor3' || bm.art === 'motor6';
+  function motorBeobachter(anlage) {
+    const motoren = new Map();
+    anlage.betriebsmittel.forEach((bm, index) => {
+      if (bm.abwesend || !istMotor(bm)) return;
+      const haupt = anlage.bauteile.find((b) => b.id === bm.haupt[0]);
+      const klemmen = ['u1', 'v1', 'w1'].map((k) => haupt.netze[k]).filter((n) => n !== undefined);
+      motoren.set(index, { klemmen: klemmen, lief: false, spannung: false, stoerung: null });
+    });
+    return {
+      beobachtet: (a) => motoren.forEach((m, index) => {
+        if (a.motor[index] !== null && a.motor[index].laeuft) m.lief = true;
+        if (m.klemmen.some((n) => a.potentiale[n].some((leiter) => PlanSim.PHASEN.indexOf(leiter) >= 0))) m.spannung = true;
+        const s = a.stoerung[index];
+        if (s !== null && (m.stoerung === null || s.rang > m.stoerung.rang)) m.stoerung = s;
+      }),
+      von: (index) => motoren.get(index) || null,
+      alle: () => Array.from(motoren.keys()),
+    };
+  }
   function neuerBeobachter(daten, anlage) {
     const aktiv = daten.slots.map(() => 0);
     const gesehen = new Set();
     const diagnosen = [];
+    const motoren = motorBeobachter(anlage);
     return {
-      beobachtet: (vektor) => vektor.forEach((v, k) => { if (v === 1) aktiv[k] = 1; }),
+      motoren: motoren,
+      beobachtet: (vektor, a) => {
+        vektor.forEach((v, k) => { if (v === 1) aktiv[k] = 1; });
+        motoren.beobachtet(a);
+      },
       stellung: (schluessel, z) => {
         if (gesehen.size >= MAX_DIAGNOSESTELLUNGEN || gesehen.has(schluessel)) return;
         gesehen.add(schluessel);
         const d = ohneFehler(PlanSim.diagnosen(anlage, stellungVon(anlage, z)));
-        d.forEach((x) => diagnosen.push(x));
+        d.filter((x) => x.bauteil === undefined).forEach((x) => diagnosen.push(x));
       },
       nieAktiv: (kennzeichen) => aktiv[daten.betriebsmittel.findIndex((b) => b.kennzeichen === kennzeichen)] === 0,
       diagnosen: () => diagnosen,
@@ -3892,7 +3980,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       beobachte: (z) => {
         const a = ohneFehler(PlanSim.auswerten(anlage, stellungVon(anlage, z)));
         const vektor = leser.map((l) => l(z, a));
-        beobachter.beobachtet(vektor);
+        beobachter.beobachtet(vektor, a);
         return vektor;
       },
     };
@@ -4460,6 +4548,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function zwischen(leiter, b) {
     return 'Zwischen ' + aufzaehlung(Array.from(leiter).sort()) + ' und ' + (b.bmk || symbolName(b));
   }
+  function artenMitKurzschlussschutz() {
+    const arten = PlanBibliothek.typen().filter((e) => e.kurzschlussschutz).map((e) => e.antrieb);
+    return PlanSim.oderListe(arten.filter((art, i) => arten.indexOf(art) === i).map(artOhneArtikel));
+  }
   function absicherungRegel(k) {
     const finde = verbundeneNetze(k.anlage, (e) => e.kurzschlussschutz);
     const phasen = phasenJeVerbund(k.anlage, finde);
@@ -4473,7 +4565,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         if (menge !== undefined) menge.forEach((p) => erreicht.add(p));
       });
       if (erreicht.size === 0) return;
-      const text = symbolName(b) + ' ist nicht abgesichert: ' + zwischen(erreicht, b) + ' liegt keine Sicherung und kein Leitungsschutzschalter.';
+      const text = symbolName(b) + ' ist nicht abgesichert: ' + zwischen(erreicht, b) + ' liegt kein Schutz gegen Kurzschluss (' + artenMitKurzschlussschutz() + ').';
       verstoesse.push(verstoss([b.id], text));
     });
     return ergebnisDerRegel(verstoesse, beurteilt);
@@ -4641,6 +4733,38 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function anfName(zeile) {
     return zeile.text || zeile.id;
   }
+  function motorSatz(anlage, index, stoerung) {
+    const bm = anlage.betriebsmittel[index];
+    return PlanSim.diagnoseSatz({ kennzeichen: bm.name, text: stoerung.text, bauteil: bm.haupt[0] });
+  }
+  function verlangteMotoren(baum, slots, anlage) {
+    const liste = [];
+    const lies = (b, verlangt) => {
+      if (b === undefined || b === null) return;
+      if (b.v !== undefined) {
+        const slot = slots[b.v.k];
+        if (!verlangt || slot.wie === 'spannung' || slot.wie === 'kurzschluss') return;
+        const index = bmIndexDerAufgabe(anlage, slot.kennzeichen);
+        if (istMotor(anlage.betriebsmittel[index]) && liste.indexOf(index) < 0) liste.push(index);
+        return;
+      }
+      lies(b.x, b.op === 'nicht' ? !verlangt : verlangt);
+      lies(b.l, b.op === '->' ? !verlangt : verlangt);
+      lies(b.r, verlangt);
+    };
+    lies(baum, true);
+    return liste;
+  }
+  function grundAmMotor(zeile, daten, anlage, m) {
+    const saetze = [];
+    verlangteMotoren(zeile.baum, daten.slots, anlage).forEach((index) => {
+      const lage = m.beobachter.motoren.von(index);
+      if (lage === null || lage.lief) return;
+      if (lage.stoerung !== null) saetze.push(motorSatz(anlage, index, lage.stoerung));
+      else if (!lage.spannung) saetze.push(anlage.betriebsmittel[index].name + ' bekommt in keinem Zustand Spannung.');
+    });
+    return saetze.length > 0 ? saetze.join(' ') : null;
+  }
   function basisZeile(zeile) {
     const r = { id: zeile.id, text: zeile.text, punkte: zeile.punkte, art: zeile.art };
     if (zeile.kategorie !== undefined) r.kategorie = zeile.kategorie;
@@ -4727,6 +4851,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       r.fehlt = fehlt;
       r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
     }
+    if (zeile.art === 'erreichbar' && !r.erfuellt && fehlt.length === 0) {
+      const grund = grundAmMotor(zeile, daten, anlage, m);
+      if (grund !== null) r.grund = grund;
+    }
     if (r.erfuellt && r.erreicht === 0 && r.punkte > 0) {
       r.nicht_angerechnet = true;
       r.erreicht_ohne_voraussetzung = ohne;
@@ -4762,6 +4890,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
     m.beobachter.diagnosen().forEach((d) => {
       const satz = d.kennzeichen + ': ' + d.text;
       if (m.beobachter.nieAktiv(d.kennzeichen) && texte.indexOf(satz) < 0) texte.push(satz);
+    });
+    m.beobachter.motoren.alle().forEach((index) => {
+      const lage = m.beobachter.motoren.von(index);
+      if (!anlage.betriebsmittel[index].fremd && !lage.lief && lage.stoerung !== null) texte.push(motorSatz(anlage, index, lage.stoerung));
     });
     return texte;
   }
@@ -5107,9 +5239,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const unpruefbar = (r) => Array.isArray(r.fehlt) && r.fehlt.length > 0;
     const genannt = (liste) => liste.map((r) => '„' + ohnePunkt(r) + '“');
     const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !unpruefbar(r))[0];
+    const gruende = verletzt.filter((r) => r.art === 'erreichbar' && r.grund !== undefined).map((r) => r.grund);
     const saetze = [
       { anfang: 'Nicht prüfbar, weil dafür im Plan etwas fehlt: ', teile: genannt(verletzt.filter(unpruefbar)), trenner: ', ', ende: '.' },
       { anfang: 'Nicht erfüllt: ', teile: genannt(verletzt.filter((r) => !mitVerstoss(r) && !unpruefbar(r))), trenner: ', ', ende: '.' },
+      { anfang: '', teile: gruende.filter((g, i) => gruende.indexOf(g) === i), trenner: ' ', ende: '' },
     ].concat(eigene.map((regel) => (
       { anfang: REGELNAMEN[regel] + ': ', teile: verstoesseDer((r) => r === regel), trenner: ' ', ende: '' }
     ))).concat([
@@ -7438,6 +7572,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
           const x = (i % 3) * Bib.POL_ABSTAND + 2;
           kinder.push(schrift(bauteil, x, i < 3 ? 8 : unten - 2, name, 8, 'start', 'sp-text sp-klein'));
         });
+        if (zustand.stoerung) {
+          kinder.push(kreis(mx, cy, radius + 1, 'sp-stoerung' + (zustand.stoerung === 'gefahr' ? ' sp-stoerung-gefahr' : '')));
+        }
         const m = zustand.motor;
         if (m && m.laeuft && m.richtung) {
           kinder.push(kreis(mx, cy, radius - 3, 'sp-laeufer sp-laeufer-' + m.richtung));
@@ -9267,6 +9404,14 @@ body { margin: 0; padding: .5rem; background: transparent; }
     });
     return karte;
   }
+  function ausgeloestPlatz(dreh, kasten, kennzeichen) {
+    if (dreh === 90 || dreh === 270) return { x: (kasten.x1 + kasten.x2) / 2, y: kasten.y2 + 13, anker: 'middle' };
+    if (kennzeichen) return { x: kennzeichen.x, y: kennzeichen.y + 15, anker: kennzeichen.anker };
+    return { x: kasten.x1 - 6, y: (kasten.y1 + kasten.y2) / 2 + 4, anker: 'end' };
+  }
+  function diagnoseZu(id, a) {
+    return a.diagnosen.find((d) => d.bauteil === id) || null;
+  }
   function zustandFuer(b, a, eintrag, kurz) {
     const z = {};
     if (!eintrag) return z;
@@ -9280,6 +9425,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       z.ausgeloest = bm.ausgeloest;
       if (bm.motor) z.motor = bm.motor;
     }
+    const stoerung = diagnoseZu(b.id, a);
+    if (stoerung) z.stoerung = stoerung.gefahr ? 'gefahr' : 'steht';
     const knoten = Object.keys(eintrag.netze).map((k) => eintrag.netze[k]);
     if (knoten.some((n) => istKurzschlussKnoten(a.netze[n] || [])) || knoten.some((n) => kurz.has(n))) z.kurzschluss = true;
     return z;
@@ -9306,7 +9453,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const wettlauf = steuerung.schwingt() || steuerung.zuGross() ? [] : steuerung.wettlauf();
     if (wettlauf.length) infos.push(namenListe(wettlauf) + ': Wer hier zuerst schaltet, steht nicht fest. Die Simulation zeigt eine der Möglichkeiten.');
     if (a.ausgeloest.length && kurz === '') infos.push('Ausgelöst: ' + namenListe(a.ausgeloest) + '. Anklicken setzt zurück.');
-    a.diagnosen.forEach((d) => infos.push(d.kennzeichen + ': ' + d.text));
+    const vorrang = (d) => (d.gefahr ? 2 : d.bauteil === undefined ? 0 : 1);
+    a.diagnosen.slice().sort((x, y) => vorrang(y) - vorrang(x)).forEach((d) => infos.push(PlanSim.diagnoseSatz(d)));
     a.ohneZeit.forEach((k) => {
       const ev = a.ereignisse.find((e) => e.k === k);
       if (ev) infos.push(ev.kennzeichen + ': Für dieses Zeitrelais ist keine Zeit eingetragen, die Simulation rechnet mit ' + global.SimSteuerung.STANDARD_ZEIT + ' Sekunden.');
@@ -9321,7 +9469,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   global.PlanSimAnzeige = {
     MAX_HINWEISE, namenListe, potentialArt, kurzschlussKnoten, kurzschlussText, restText, bedienText, bedienbar,
-    betaetigteSymbole, reihenfolge, kurzNetze, zustandFuer, bandInhalt, startFehler,
+    betaetigteSymbole, reihenfolge, kurzNetze, diagnoseZu, ausgeloestPlatz, zustandFuer, bandInhalt, startFehler,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -9390,6 +9538,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
     } else if (art === 'offen') {
       z.grund = r.grund;
       if (r.grund_id && nachId.has(r.grund_id) && sichtbar(bericht.ergebnisse[nachId.get(r.grund_id)], nachId.get(r.grund_id))) z.grundK = nachId.get(r.grund_id);
+    } else if (art === 'falsch' && !z.form && r.grund) {
+      z.grund = r.grund;
     } else if (art === 'falsch' && z.form && z.verstoesse.length === 0) {
       if (alle.length > 0) z.grund = WARTET_AUF_FEHLENDES;
       else if (r.grund) z.grund = r.grund;
@@ -9408,7 +9558,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   function hinweiseOhneWiederholung(bericht, befund) {
     const gesagt = new Set(befund.namen.map((name) => name + ' fehlt im Plan.').concat(befund.hinweise.map((h) => h.text)));
-    return bericht.hinweise.filter((satz) => !gesagt.has(satz));
+    const gruende = bericht.ergebnisse.filter((r) => !r.erfuellt && r.grund).map((r) => r.grund);
+    return bericht.hinweise.filter((satz) => !gesagt.has(satz) && !gruende.some((grund) => grund.indexOf(satz) >= 0));
   }
   function leere() {
     return { gueltig: true, fehlerKopf: '', fehler: [], summe: null, schwingt: null, gruppen: [], fehlt: null, fehltHinweise: [], sperre: null, hinweise: [] };
@@ -10646,6 +10797,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
+  const Bib = global.PlanBibliothek;
   const PlanSim = global.PlanSim;
   const Anzeige = global.PlanSimAnzeige;
   const Symbole = global.PlanSymbole;
@@ -10684,6 +10836,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
         const art = Anzeige.potentialArt(typeof b.leiter === 'string' ? [b.leiter] : []);
         if (art.klasse) g.classList.add(art.klasse);
       }
+      const stoerung = Anzeige.diagnoseZu(b.id, a);
+      if (stoerung) g.appendChild(s('title', { text: PlanSim.diagnoseSatz(stoerung) }));
       const info = k.sim.bedienbar.get(b.id);
       if (!info) return;
       g.classList.add('sp-bedienbar');
@@ -10710,6 +10864,17 @@ body { margin: 0; padding: .5rem; background: transparent; }
       });
       return knoten;
     }
+    function ausgeloestKnoten(a) {
+      const knoten = [];
+      k.sim.anlage.bauteile.forEach((eintrag) => {
+        if (eintrag.bm < 0 || !a.betriebsmittel[eintrag.bm].ausgeloest || Bib.eintrag(eintrag.typ).rolle !== 'schutz') return;
+        const b = k.bauteilMitId(eintrag.id);
+        const kennzeichen = k.markenListe.find((m) => m.id === eintrag.id && m.name === 'bmk') || null;
+        const platz = Anzeige.ausgeloestPlatz(b.dreh, Symbole.begrenzung(b), kennzeichen);
+        knoten.push(s('text', { class: 'sp-ausgeloestmarke', x: platz.x, y: platz.y, 'text-anchor': platz.anker, text: '✕ ausgelöst' }));
+      });
+      return knoten;
+    }
     function stelleFokusWieder() {
       if (k.sim.fokus === null) return;
       const n = k.bauteilEbene.querySelector('[data-id="' + k.sim.fokus + '"]');
@@ -10727,7 +10892,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         zustand: (b) => Anzeige.zustandFuer(b, a, sim.eintrag.get(b.id), sim.kurzNetze),
         markiere: (g, b) => markiere(g, b, a),
         betaetigt: (b) => betaetigt.has(b.id),
-        texte: () => countdownKnoten(a),
+        texte: () => countdownKnoten(a).concat(ausgeloestKnoten(a)),
         fokusWieder: stelleFokusWieder,
       };
     }

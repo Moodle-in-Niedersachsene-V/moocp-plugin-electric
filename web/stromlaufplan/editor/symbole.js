@@ -17,9 +17,12 @@
  *   betaetigt    die Hand- oder Sensorbetätigung ist betätigt
  *   erregt       die Spule ist erregt
  *   leuchtet     die Leuchte leuchtet
- *   ausgeloest   das Schutzorgan ist ausgelöst
+ *   ausgeloest   das Schutzorgan ist ausgelöst; die Schmelzsicherung zeigt eine Lücke, die Marke „✕ ausgelöst“ daneben
+ *                zeichnet die Simulation (sim-modus.js)
  *   motor        { laeuft, richtung ('rechts' | 'links' | null), schaltung ('stern' | 'dreieck' | null) }; ein laufender
  *                Motor bekommt einen Ring (sp-laeufer), den plan.css in der Richtung dreht, und einen Richtungspfeil
+ *   stoerung     'gefahr' | 'steht': Ein Motor hat Spannung und läuft nicht; er bekommt einen Warnrahmen (sp-stoerung),
+ *                bei 'gefahr' pulsierend
  *   kurzschluss  das Bauteil liegt im Kurzschluss
  *   palette      Symbol für die Leiste: nie mit Schrift (Schrift wird zu Strichen), nie mit Zustand
  * Die Klassen (sp-erregt, sp-leuchtet, sp-ausgeloest, sp-laeuft, sp-kurzschluss, sp-betaetigt, sp-geschlossen) setzt
@@ -468,6 +471,9 @@
           const x = (i % 3) * Bib.POL_ABSTAND + 2;
           kinder.push(schrift(bauteil, x, i < 3 ? 8 : unten - 2, name, 8, 'start', 'sp-text sp-klein'));
         });
+        if (zustand.stoerung) {
+          kinder.push(kreis(mx, cy, radius + 1, 'sp-stoerung' + (zustand.stoerung === 'gefahr' ? ' sp-stoerung-gefahr' : '')));
+        }
         const m = zustand.motor;
         if (m && m.laeuft && m.richtung) {
           kinder.push(kreis(mx, cy, radius - 3, 'sp-laeufer sp-laeufer-' + m.richtung));

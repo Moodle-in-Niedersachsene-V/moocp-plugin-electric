@@ -24,6 +24,7 @@
 (function (global) {
   'use strict';
 
+  const Bib = global.PlanBibliothek;
   const PlanSim = global.PlanSim;
   const Anzeige = global.PlanSimAnzeige;
   const Symbole = global.PlanSymbole;
@@ -69,6 +70,8 @@
         const art = Anzeige.potentialArt(typeof b.leiter === 'string' ? [b.leiter] : []);
         if (art.klasse) g.classList.add(art.klasse);
       }
+      const stoerung = Anzeige.diagnoseZu(b.id, a);
+      if (stoerung) g.appendChild(s('title', { text: PlanSim.diagnoseSatz(stoerung) }));
       const info = k.sim.bedienbar.get(b.id);
       if (!info) return;
       g.classList.add('sp-bedienbar');
@@ -98,6 +101,19 @@
       return knoten;
     }
 
+    /** „✕ ausgelöst“ neben jedem Symbol eines ausgelösten Schutzorgans; die Farbe des Symbols sagt nur, was Spannung führt. */
+    function ausgeloestKnoten(a) {
+      const knoten = [];
+      k.sim.anlage.bauteile.forEach((eintrag) => {
+        if (eintrag.bm < 0 || !a.betriebsmittel[eintrag.bm].ausgeloest || Bib.eintrag(eintrag.typ).rolle !== 'schutz') return;
+        const b = k.bauteilMitId(eintrag.id);
+        const kennzeichen = k.markenListe.find((m) => m.id === eintrag.id && m.name === 'bmk') || null;
+        const platz = Anzeige.ausgeloestPlatz(b.dreh, Symbole.begrenzung(b), kennzeichen);
+        knoten.push(s('text', { class: 'sp-ausgeloestmarke', x: platz.x, y: platz.y, 'text-anchor': platz.anker, text: '✕ ausgelöst' }));
+      });
+      return knoten;
+    }
+
     /** Nach dem Zeichnen: Der Fokus gehört wieder dem Bauteil, das ihn vor dem Zeichnen hatte (die Knoten sind neu). */
     function stelleFokusWieder() {
       if (k.sim.fokus === null) return;
@@ -117,7 +133,7 @@
         zustand: (b) => Anzeige.zustandFuer(b, a, sim.eintrag.get(b.id), sim.kurzNetze),
         markiere: (g, b) => markiere(g, b, a),
         betaetigt: (b) => betaetigt.has(b.id),
-        texte: () => countdownKnoten(a),
+        texte: () => countdownKnoten(a).concat(ausgeloestKnoten(a)),
         fokusWieder: stelleFokusWieder,
       };
     }

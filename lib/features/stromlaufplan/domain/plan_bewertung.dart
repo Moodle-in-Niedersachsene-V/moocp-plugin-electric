@@ -415,7 +415,11 @@ String berichtText(PlanBericht b) {
     if (k == 0 && r.erfuellt) continue;
     if (k > 0 && b.schwingt) break;
     final zeichen = !r.erfuellt ? '✗' : (r.nichtAngerechnet ? '○' : '✓');
-    final zusatz = r.nichtAngerechnet ? ' – nicht angerechnet: ${r.grund}' : '';
+    final zusatz = r.nichtAngerechnet
+        ? ' – nicht angerechnet: ${r.grund}'
+        : (!r.erfuellt && r.art == 'erreichbar' && r.grund != null)
+        ? ' – ${r.grund}'
+        : '';
     zeilen.add('  $zeichen ${r.name} (${r.erreicht}/${r.punkte})$zusatz');
     final schwingend = r.schwingend;
     if (schwingend != null && schwingend.isNotEmpty) {

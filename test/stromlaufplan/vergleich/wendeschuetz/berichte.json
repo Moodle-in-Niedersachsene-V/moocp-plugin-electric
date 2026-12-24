@@ -777,7 +777,7 @@
       "bauteile": [
        "B9"
       ],
-      "text": "M1, Drehstrommotor, drei Klemmen ist nicht abgesichert: Zwischen L1, L2 und L3 und M1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "M1, Drehstrommotor, drei Klemmen ist nicht abgesichert: Zwischen L1, L2 und L3 und M1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -943,13 +943,13 @@
       "bauteile": [
        "B17"
       ],
-      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      },
      {
       "bauteile": [
        "B22"
       ],
-      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -1197,13 +1197,13 @@
       "bauteile": [
        "B17"
       ],
-      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      },
      {
       "bauteile": [
        "B22"
       ],
-      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -1375,13 +1375,13 @@
       "bauteile": [
        "B17"
       ],
-      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      },
      {
       "bauteile": [
        "B22"
       ],
-      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
@@ -1754,13 +1754,13 @@
       "bauteile": [
        "B17"
       ],
-      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q1, Spule ist nicht abgesichert: Zwischen L1 und Q1 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      },
      {
       "bauteile": [
        "B22"
       ],
-      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt keine Sicherung und kein Leitungsschutzschalter."
+      "text": "Q2, Spule ist nicht abgesichert: Zwischen L1 und Q2 liegt kein Schutz gegen Kurzschluss (Sicherung, Leitungsschutzschalter oder Motorschutzschalter)."
      }
     ],
     "erfuellt": false,
