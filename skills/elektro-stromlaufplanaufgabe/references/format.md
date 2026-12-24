@@ -99,10 +99,10 @@ Eine vollständige Aufgabe (die Selbsthaltung mit Meldeleuchte; Leitungen mit `v
 - `betriebsmittel`: jedes Betriebsmittel, das eine Anforderung nennt, mit `kennzeichen`, `art` und optional `text` (kurze Bedeutung für Lernende, etwa „Aus“, „Rechtslauf“), `auch_zulaessig` (Liste weiterer Arten, die unter diesem Kennzeichen ebenso richtig sind, siehe unten), `zeit` (Sollzeit eines Zeitrelais in Sekunden) und `anlaufschutz` (nur `false`, siehe `anforderungen.md`). Die Liste legt fest, was die Bewertung betätigt und beobachtet; ein Plan wird nach ihr bewertet, nicht nach der Musterlösung. Jedes Kennzeichen kommt einmal vor und lässt sich in Ausdrücken schreiben (ein Buchstabe mit Ziffern, davor darf eine Anlagenziffer stehen: `Q1`, `1Q1`); `kurzschluss` ist reserviert. Der Editor legt keine Betriebsmittel an: Du trägst sie ein, die Lehrkraft ändert dort nur ihre Texte und kreuzt weitere zulässige Arten an.
 - `anforderungen`: siehe `anforderungen.md`. Je Zeile `id`, `art` (`immer`, `erreichbar` oder `form`), bei Verhalten `ausdruck`, bei Form `regel`, `punkte`, optional `kategorie` (`funktion` oder `sicherheit`, nur zur Gruppierung der Rückmeldung), `setzt_voraus` und `text`.
 - `beschriftung`: wie Lernende beschriften. `kennzeichen` `automatisch` (der Editor schlägt vor), `auswahlliste` (Buchstabe und Zahl zur Wahl, auch falsche Buchstaben) oder `freitext`; `anschluesse` `automatisch` oder `freitext`; `strompfade` `automatisch` (der Editor nummeriert, nichts wird gespeichert) oder `von_hand`. Ohne Angabe gilt `freitext`, `freitext`, `automatisch`; unbekannte Werte zählen wie die fehlende Angabe.
-- `vorgabe_gesperrt` (`true` oder `false`, ohne Angabe `false`): Lernende können Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften, aber neue Leitungen daran anschließen. Im Editor heißt das Häkchen „Vorgabe sperren“. Die Bewertung liest es nie.
+- `vorgabe_gesperrt` (`true` oder `false`, ohne Angabe `false`): Lernende können Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften, aber neue Leitungen daran anschließen. Bei einer LOGO! der Vorgabe bleibt das Programm änderbar; in ihrer Zuordnungsliste sind die ausgefüllten Felder fest, leere füllen Lernende, und sie dürfen Zeilen ergänzen. Im Editor heißt das Häkchen „Vorgabe sperren“. Die Bewertung liest es nie.
 - `anzeige`: `feedback` („Lösung prüfen“), `musterloesung`, `export` (Speichern und Öffnen als Datei), `zwischenablage`, jeder `true` oder `false`. Fehlt einer der ersten drei, meldet `elektro_stromlaufplan_pruefen` ihn; trag alle vier ein. Dazu der freiwillige Schalter `vollbild` (nur im Element wirksam; setz ihn nie von dir aus).
 - `ausgangsstellung`: die Vorgabe, mit der Lernende beginnen, meist nur die Schienen, auch leer (`{ "bauteile": [], "leitungen": [] }`) oder mit einem vorbereiteten Hauptstromkreis. Sie darf keine Punkte bringen.
-- `musterloesung`: ein richtiger Plan; er muss die volle Punktzahl erreichen und darf gegen keine Formregel verstoßen, auch gegen keine, die die Aufgabe nicht bewertet (`motorschutz` und `geraeteart` nur, wenn die Aufgabe sie bewertet). Bei mehreren zulässigen Arten zeigt sie die, die die Lehrkraft gewählt hat.
+- `musterloesung`: ein richtiger Plan; er muss die volle Punktzahl erreichen und darf gegen keine Formregel verstoßen, auch gegen keine, die die Aufgabe nicht bewertet (`motorschutz`, `geraeteart` und `zuordnung` nur, wenn die Aufgabe sie bewertet). Bei mehreren zulässigen Arten zeigt sie die, die die Lehrkraft gewählt hat.
 - `gegenproben`: je `name`, `schaltung` (ein Plan) und optional `punkte` (die Soll-Punkte der Lehrkraft); siehe `anforderungen.md`. Der Editor bearbeitet sie nicht.
 
 ### Arten der Betriebsmittel
@@ -124,6 +124,7 @@ Eine vollständige Aufgabe (die Selbsthaltung mit Meldeleuchte; Leitungen mit `v
 | `leuchte` | `leuchte` | P (Meldeleuchte), E (Beleuchtung) | leuchtet |
 | `motor3` | `motor3` | M | läuft |
 | `motor6` | `motor6` | M | läuft |
+| `logo` | `logo` | K oder A | nichts: Eine Anforderung kann sie nicht nennen. Nur nötig, wenn sie ein bestimmtes Kennzeichen tragen soll. |
 
 Ein Betriebsmittel der Aufgabe zählt im Plan nur, wenn dort ein Hauptsymbol mit seinem Kennzeichen steht, dessen Art `art` ist, in `auch_zulaessig` steht oder, bei Schutzorganen, eine Schutzfunktion mit `art` teilt; sonst fehlt es (es wirkt nie, und jede Anforderung, die es nennt, ist verletzt), und der Bericht sagt es („S1 ist in der Aufgabe ein Taster, im Plan ein Schalter“). Nennt eine Anforderung ein Schutzorgan, muss die Aufgabe sagen, was ein solches anderes Gerät wert ist: mit `auch_zulaessig` oder mit der Formregel `geraeteart` (`anforderungen.md`, „Schutzorgane in der Aufgabe“).
 
@@ -145,6 +146,7 @@ Ein Plan (`ausgangsstellung`, `musterloesung`, `gegenproben[].schaltung`) ist `{
 - `lage`: Versatz verschobener Beschriftungen (`{ "bmk": [-30, 0] }`); vom Editor, nicht von dir.
 - `zeit`: nur an `spule_anzug` und `spule_abfall`, Sekunden größer 0.
 - `leiter` (`L1`, `L2`, `L3`, `N`, `PE`) und `laenge`: nur an `schiene`. Eine Schiene liegt waagerecht von `x` bis `x + laenge` auf der Höhe `y`.
+- `inneres` und `zuordnung`: nur an `logo`, siehe „LOGO!“ unten.
 - `fest`: schreibt der Editor bei gesperrter Vorgabe in den Stand der Lernenden; nie von dir.
 
 | `typ` | Anschlüsse | Bezeichnung nach Norm |
@@ -160,10 +162,30 @@ Ein Plan (`ausgangsstellung`, `musterloesung`, `gegenproben[].schaltung`) ist `{
 | `motor3` | `u1`, `v1`, `w1` oben | fest am Symbol (U1 V1 W1) |
 | `motor6` | `u1`, `v1`, `w1` oben, `w2`, `u2`, `v2` 80 tiefer (Reihenfolge am Klemmbrett) | fest am Symbol |
 | `text` | keine | freier Hinweis („Rechtslauf“), wird nie bewertet |
+| `logo` | oben (`y` 0): `l1` (x 0), `n` (20), `i1` bis `i8` (60, 80 … 200); unten (`y` 140): `q11`, `q12` (0, 20), `q21`, `q22` (60, 80), `q31`, `q32` (120, 140), `q41`, `q42` (180, 200) | fest am Symbol (L1 N I1–I8, Q1–Q4 mit 1 und 2); kein `anschluesse`, kein `dreh` |
 
 Welcher Anschluss die kleinere Nummer trägt, prüft die Formregel nicht. Symbole mit `o`/`u` sind 40 Pixel hoch.
 
 **Motorschutzrelais und Motorschutzschalter** sind zwei verschiedene Bauteile. Das Motorschutzrelais (`motorschutzrelais`) liegt mit drei Strombahnen im Hauptstromkreis, die immer leiten; es wirkt nur über seine Hilfskontakte im Steuerstromkreis, die du als eigene Symbole `oeffner` (95-96, öffnet beim Auslösen) und `schliesser` (97-98, schließt beim Auslösen) mit seinem Kennzeichen zeichnest. Ohne den Öffner 95-96 im Steuerstromkreis bewirkt sein Auslösen nichts. Es löst bei einem Kurzschluss nicht aus und zählt für die Formregel Absicherung nicht als Schutzorgan. Der Motorschutzschalter (`motorschutzschalter`) trennt selbst im Hauptstromkreis, löst auch bei Kurzschluss aus und braucht keinen Kontakt im Steuerstromkreis; zeichnet jemand einen Hilfskontakt dazu, folgt er den Hauptkontakten (ein Schließer 13-14 ist zu, solange der Schalter eingeschaltet ist). Sicherung und Leitungsschutzschalter verhalten sich ebenso.
+
+### LOGO!
+
+```json
+{ "id": "B10", "typ": "logo", "x": 300, "y": 240, "bmk": "K1",
+  "inneres": { "bloecke": [
+    { "id": "B001", "typ": "OR",  "ein": ["I1", "Q1"] },
+    { "id": "B002", "typ": "AND", "ein": ["B001", "I2"] },
+    { "id": "Q1",   "typ": "Q",   "ein": ["B002"] } ] },
+  "zuordnung": [
+    { "adresse": "I1", "bmk": "S1", "verhalten": "schliesser", "kommentar": "Ein" },
+    { "adresse": "I2", "bmk": "S0", "verhalten": "oeffner", "kommentar": "Aus" },
+    { "adresse": "Q1", "bmk": "Q1", "kommentar": "Motorschütz" } ] }
+```
+
+- `inneres` ist das Programm, eine Schaltung im Format der Logikaufgabe (Skill `elektro-logikaufgabe`, `references/format.md`, „Schaltung“): Bausteine AND, NAND, OR, NOR, XOR, NOT, RS, M, Q und I; Quellen `I1`–`I8`, Bausteine, Ausgänge `Q1`–`Q4` und Merker; keine Zeitglieder. Fehlt es, ist das Programm leer und alle Ausgänge bleiben 0. `x` und `y` der Bausteine brauchst du nicht. Ein Eingang ist 1, wenn an seiner Klemme Spannung liegt, auch wenn dort ein Öffner angeschlossen ist (im Beispiel ist I2 bei nicht gedrücktem S0 also 1).
+- `zuordnung`: je Zeile `adresse` (`I1`–`I8`, `Q1`–`Q4`), `bmk` (Kennzeichen eines Betriebsmittels im Plan), bei Eingängen `verhalten` (`schliesser` oder `oeffner`) und `kommentar` (höchstens 500 Zeichen). Mehrere Geräte an einer Klemme sind mehrere Zeilen mit derselben Adresse; höchstens 64 Zeilen.
+- In Leitungen heißen die Klemmen wie in der Tabelle, etwa `"B10.i1"` oder `"B10.q11"`. Ein Ausgang ist ein potentialfreier Schließer zwischen seinen zwei Klemmen: Die eine legst du an den Außenleiter, von der anderen geht es zur Spule.
+- Das Symbol ist zwischen den äußeren Klemmen 200 Pixel breit: Lass ihm in der Spaltenkonvention die Spalten daneben frei.
 
 ### Lage: Spaltenkonvention
 
@@ -192,6 +214,7 @@ Das Modell bestimmt, was eine Anforderung aussagen kann.
 - Ein **Schritt** ist genau ein Ereignis: ein Taster wird gedrückt oder losgelassen, ein Schalter, Not-Halt oder Sensor umgeschaltet, ein Schutzorgan der Aufgabe ausgelöst oder zurückgesetzt, oder die Zeit eines Zeitrelais läuft ab. Danach schalten alle Spulen aus derselben Stellung gemeinsam, bis nichts mehr schaltet (Ausnahme: Wettlauf). Zieht dabei ein Schütz an, während ein anderes abfällt, prüft der Kern den Augenblick, in dem beide zu sind, auf Kurzschluss.
 - **Wettlauf**: Mehrere Geräte schalten im selben Schritt, und das Schalten des einen nimmt einem anderen den Grund. Dann verfolgt die Simulation jede Möglichkeit bis zu ihrem Endstand: Jedes schaltet einmal zuerst, und einmal schalten alle im selben Augenblick. Eine `immer`-Anforderung („immer“, „nie“) gilt nur, wenn sie bei jedem Endstand gilt; für `erreichbar` genügt einer. Von den Augenblicken dazwischen zählt nur ein Kurzschluss. Das Gegenbeispiel nennt, was zuerst schaltet („… → Q2 zieht zuerst an“). Schalten in einem Schritt so viele Geräte um die Wette, dass es mehr als 1000 mögliche Zustände gibt, ist der Plan zu groß zum Prüfen und bekommt keine Punkte.
 - **Einschalten**: Taster losgelassen, Schutzorgane eingeschaltet, Schalter, Not-Halt und Sensoren in jeder Stellung.
+- Die **LOGO!** arbeitet, wenn an L1 genau ein Außenleiter und an N genau N liegt; ein Eingang ist dann 1, wenn an ihm genau ein Außenleiter liegt. Ein Ausgang, der 1 ist, schließt seinen Kontakt im selben Augenblick, in dem die Spulen schalten, auch in der Überlappungsprobe. Ohne Versorgung sind alle Ausgänge 0, und das Programm vergisst seinen Zustand. Für die Formregeln ist ihre Versorgung ein Verbraucher (Absicherung); einen Strompfad bildet sie nicht.
 - **Zeit** ist ein Ereignis wie ein Tastendruck; Sekunden vergleicht die Bewertung nie. Zwei Zeitrelais, die zugleich laufen, laufen in beiden Reihenfolgen ab, auch wenn ihre Zeiten verschieden sind.
 - Die Erkundung durchläuft **jeden erreichbaren Zustand** und meldet je Verletzung einen kürzesten Ablauf. **Schwingt** ein Plan (Flatterschaltung; es genügt, dass er es in irgendeiner Schaltreihenfolge kann), endet sie dort: 0 Punkte, auch für die Formregeln.
 - **Quellen** der Suche sind Taster, Schalter, Not-Halt, Sensoren, Schutzorgane und Zeitrelais der Aufgabe, dazu Taster, Schalter, Sensoren und Zeitrelais im Plan, die die Aufgabe nicht nennt (fremde), wenn sie etwas schalten können. Fremde Schutzorgane löst die Bewertung nicht von Hand aus, nur ein Kurzschluss. Höchstens 10 Quellen: Eine Aufgabe mit mehr weist die Prüfung ab, ein Plan mit mehr bekommt 0 Punkte mit einem Satz, was zu entfernen ist. Jede Quelle und jeder Haltekreis vervielfacht die Zustände; braucht eine Suche der Aufgabenprüfung mehr als 1000, sagt `elektro_stromlaufplan_pruefen`, die Aufgabe sei zu groß.

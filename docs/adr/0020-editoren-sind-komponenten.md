@@ -15,15 +15,15 @@ In einem Test stehen oft mehrere Fragen auf einer Seite, und Logik- und Stromlau
 - Tastenkürzel hängen an der Wurzel; der Teil, der den Fokus hat, bekommt sie.
 - Ansicht (Zoom), Auswahl und Verlauf (Rückgängig) gehören je einer Instanz.
 
-**Bauteile mit Innenleben.** Ein Eintrag der Bauteilbibliothek kann ein Innenleben unter einem Namen erklären, und ein solches Bauteil trägt dessen Daten undurchsichtig im Plan. Der Kern kennt das Verhalten nur über vier Funktionen, die unter diesem Namen angemeldet werden: aus den Daten einen Anfangszustand erzeugen (mit Fehlern, die den Plan ungültig machen), einen Schritt rechnen (welche Eingänge erregt sind → neuer Zustand, Ausgänge, ob es stabil ist), einen Schlüssel für die Suche liefern und die ausstehenden Ereignisse nennen. Die Bibliothek erklärt die Klemmen: zwei für die Versorgung, die Eingänge und die Paare der Ausgangskontakte.
+**Bauteile mit Innenleben.** Ein Eintrag der Bauteilbibliothek kann ein Innenleben unter einem Namen erklären, und ein solches Bauteil trägt dessen Daten undurchsichtig im Plan. Der Kern kennt das Verhalten nur über Funktionen, die unter diesem Namen angemeldet werden. Vier sind nötig: aus den Daten einen Anfangszustand erzeugen (mit Fehlern, die den Plan ungültig machen), einen Schritt rechnen (welche Eingänge erregt sind → neuer Zustand, Ausgänge, ob es stabil ist), einen Schlüssel für die Suche liefern und die ausstehenden Ereignisse nennen. Freiwillig sagen weitere, was am Innenleben für die Bewertung zählt (Prüfform), wie die Klemmen darin heißen und welche benutzt sind, wie groß es ist und welche Signale gerade darin anliegen. Die Bibliothek erklärt die Klemmen: zwei für die Versorgung, die Eingänge, die Paare der Ausgangskontakte und ihre Namen für die Zuordnungsliste ([ADR 0025](0025-zuordnungsliste-erklaert-die-eigene-loesung.md)).
 
-Elektrisch gilt dieselbe Regel wie für jeden Verbraucher ([ADR 0015](0015-elektrische-simulation-ohne-stroeme.md)): Das Bauteil ist versorgt, wenn an der einen Versorgungsklemme genau ein Außenleiter und an der anderen genau N liegt; ein Eingang ist erregt, wenn das Bauteil versorgt ist und an ihm genau ein Außenleiter liegt; ein Ausgangskontakt leitet, solange sein Ausgang 1 ist. Der Kern ruft den Schritt im selben Durchlauf wie die Beurteilung der Spulen, und die Ausgänge schalten mit ihnen, auch in der Überlappungsprobe. Ohne Versorgung sind alle Ausgänge 0, und der Zustand ist wieder der erzeugte. Der innere Zustand gehört zum Zustand des Plans und kommt unverändert in der Anzeige heraus.
+Elektrisch gilt dieselbe Regel wie für jeden Verbraucher ([ADR 0015](0015-elektrische-simulation-ohne-stroeme.md)): Das Bauteil ist versorgt, wenn an der einen Versorgungsklemme genau ein Außenleiter und an der anderen genau N liegt; ein Eingang ist erregt, wenn das Bauteil versorgt ist und an ihm genau ein Außenleiter liegt; ein Ausgangskontakt leitet, solange sein Ausgang 1 ist. Der Kern ruft den Schritt im selben Durchlauf wie die Beurteilung der Spulen, und die Ausgänge schalten mit ihnen, auch in der Überlappungsprobe. Ohne Versorgung sind alle Ausgänge 0, und der Zustand ist wieder der erzeugte. Der innere Zustand gehört zum Zustand des Plans.
 
 **Eine Uhr.** Bauteile mit Innenleben haben keine Zeitgeber; ihre Zeitereignisse plant die Uhr der Simulation des Plans ein ([ADR 0016](0016-zeit-als-ereignis.md)).
 
 **Querverweise.** Der übersetzte Plan hält zu jedem Anschluss sein Netz und zu jedem Netz die Anschlüsse mit Kennzeichen und Text. „Was hängt an Eingang I3“ ist damit eine Abfrage auf diesen Tabellen.
 
-**Folgen.** Die Bibliothek enthält kein Bauteil mit Innenleben; die Schnittstelle ist mit einer Testattrappe bewiesen. Eine geteilte Ansicht von Plan und Programm gibt es nicht.
+**Folgen.** Das eine Bauteil mit Innenleben ist die LOGO! 230RCE; wie sie bearbeitet, angezeigt und bewertet wird, steht in [ADR 0024](0024-logo-als-bauteil-im-stromlaufplan.md). Die Schnittstelle selbst ist zusätzlich mit einer Testattrappe geprüft.
 
 ## Gründe
 
@@ -33,6 +33,6 @@ Elektrisch gilt dieselbe Regel wie für jeden Verbraucher ([ADR 0015](0015-elekt
 
 ## Verworfen
 
-- **Eine geteilte Ansicht von Plan und Programm bauen:** Keine Anforderung verlangt sie; gebaut, beruhte sie auf Annahmen über ein Bauteil, das es nicht gibt.
+- **Eine geteilte Ansicht von Plan und Programm** zum Bearbeiten: im Rahmen einer Testfrage zu eng für beide ([ADR 0024](0024-logo-als-bauteil-im-stromlaufplan.md)).
 - **Zeitgeber im Innenleben:** zwei Uhren für Plan und Programm laufen auseinander und lassen sich in Tests nicht von Hand stellen.
 - **Eine Editor-Instanz je Seite als globales Objekt:** schließt mehrere Fragen mit Editor auf einer Seite aus. Das globale Objekt der Seiten des Erstellmodus bleibt Bindeglied der Seite; der Editorcode selbst liest es nie.

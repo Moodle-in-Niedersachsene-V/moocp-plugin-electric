@@ -49,13 +49,21 @@ Eine Formzeile hat `"art": "form"` und `regel` statt `ausdruck`:
 | `anschluesse` | Anschlussbezeichnungen nach den Regeln in `format.md`, je Betriebsmittel jede Ordnungsziffer einmal. | Anschlüsse |
 | `strompfade` | Jeder Zweig hat genau eine Strompfadnummer, keine steht über keinem Zweig, die Nummern steigen von links nach rechts. Nur bei `strompfade: "von_hand"`. | Strompfade |
 | `zeitrelais` | Verzögerte Kontakte gehören zu einem Zeitrelais derselben Art (anzug/abfall), kein einfacher Kontakt an einem Zeitrelais; nennt die Aufgabe `zeit`, trägt die Spule diese Zeit. | bei Aufgaben mit Zeitrelais, siehe Skill |
+| `zuordnung` | Die Zuordnungsliste jeder LOGO! stimmt mit Verdrahtung und Programm desselben Plans überein und ist vollständig: je Eingang die direkt an der Klemme angeschlossenen Betriebsmittel mit Schließer oder Öffner (Geräte weiter vorn in einer Reihe dürfen dazu), je Ausgang, was er direkt schaltet; kein Eintrag für nicht Angeschlossenes; keine Klemme, die das Programm benutzt, ohne Verdrahtung. Der Kommentar wird nie gelesen, die Musterlösung nie verglichen. Ohne LOGO! oder ohne alles an ihren Klemmen beurteilt die Regel nichts und gibt keine Punkte. | Zuordnungsliste, bei Aufgaben mit LOGO! |
 | `geraeteart` | Die Schutzorgane der Aufgabe sind im Plan die geforderten Geräte (`art` oder `auch_zulaessig`); jedes andere Gerät ist ein Verstoß, auch eines, das als vorhanden gilt („Schutzorgane in der Aufgabe“ unten). Andere Betriebsmittel beurteilt die Regel nicht. | siehe Skill, „Schutz im Aufgabentext und in der Bewertung“ |
 
 - Punkte einer Formzeile: `punkte` minus ein Punkt je Verstoß, nicht unter 0. Mit `punkte: 1` ist es alles oder nichts.
 - Eine Formzeile zählt nur, wenn ihre Regel im Plan etwas beurteilt hat (ein leerer Plan bekommt keine Formpunkte) und ihre Voraussetzungen erfüllt sind. Gib jeder Formzeile `setzt_voraus` auf eine Funktionsanforderung, die nur ein arbeitender Plan erfüllt (im Beispiel in `format.md` „einschalten“), sonst bekommt die unveränderte Vorgabe oder die Musterlösung ohne Leitungen Formpunkte, und die Prüfung meldet es.
 - Eine Formzeile kann nicht Voraussetzung einer anderen Zeile sein.
 - Auf der Beschriftungsstufe `automatisch` erfüllt der Editor `kennzeichen`, `anschluesse` bzw. `strompfade` selbst; eine Formzeile mit Punkten dafür weist die Prüfung ab. Wählt die Lehrkraft eine dieser Kategorien, braucht die Gruppe `auswahlliste` oder `freitext` (Anschlüsse: `freitext`, Strompfade: `von_hand`).
-- Die Formregeln sind allgemein und vergleichen nie mit der Musterlösung. Die Musterlösung muss sie alle erfüllen, auch die, die die Aufgabe nicht bewertet; nur `motorschutz` und `geraeteart` gelten für sie erst, wenn die Aufgabe sie bewertet.
+- Die Formregeln sind allgemein und vergleichen nie mit der Musterlösung. Die Musterlösung muss sie alle erfüllen, auch die, die die Aufgabe nicht bewertet; nur `motorschutz`, `geraeteart` und `zuordnung` gelten für sie erst, wenn die Aufgabe sie bewertet. Eine Formzeile `zuordnung` braucht wie jede andere `setzt_voraus`; meldet die Prüfung, dass die Vorgabe die Regel schon erfüllt, bringt eine vorgegebene Liste allein die Punkte.
+
+## LOGO! im Plan
+
+- Anforderungen nennen Betriebsmittel, nie die LOGO! oder ihre Ein- und Ausgänge; ein solcher Name ist ein Fehler der Aufgabe. Unter `betriebsmittel` darf sie stehen (`art: "logo"`), wenn sie ein bestimmtes Kennzeichen tragen soll; eine LOGO! braucht keine Anlauf-Regel.
+- Ein Verhalten, das nur das Programm erzeugt (Speichern, Verknüpfen), beschreibst du wie jedes andere an den Betriebsmitteln.
+- Dürfen Schütze nie zugleich angezogen sein, schreib das als Sicherheitsanforderung; eine Verriegelung nur im Programm verletzt sie und, mit Hauptstromkreis, `nicht kurzschluss`. Die Musterlösung verriegelt auch in der Verdrahtung, und eine Gegenprobe ohne diese Verriegelung zeigt, dass die Zeile greift.
+- Gegenproben: die Musterlösung mit leerem Programm (sie darf kaum Punkte bekommen), die Musterlösung mit vertauschten Klemmen in Verdrahtung und Programm (ein anderer richtiger Plan mit voller Punktzahl; die Zuordnungsliste passt du mit an) und, wenn die Liste bewertet wird, eine mit falscher Zeile.
 
 ## Punkte
 
