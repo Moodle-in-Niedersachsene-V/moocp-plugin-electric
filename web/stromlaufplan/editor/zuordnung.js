@@ -33,6 +33,7 @@
   const MAX_ZEILEN = 64;
   const VERHALTEN = [ ['', '–'], ['schliesser', 'Schließer (betätigt = 1)'], ['oeffner', 'Öffner (betätigt = 0)'] ];
   const VORGEGEBEN = 'Von der Aufgabe vorgegeben';
+  const TEILS_VORGEGEBEN = 'Von der Aufgabe vorgegeben; die leeren Felder füllst du aus';
 
   /**
    * Die Liste, wie sie zur Verdrahtung passt. `adressen` sind die eines Bauteils aus PlanPruef.zuordnung, `zeilen` die
@@ -87,9 +88,6 @@
     return Array.from(nachName.keys()).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
       .map((name) => [name, name + ' (' + nachName.get(name).art + ')']);
   }
-
-  /** Die gleichen Zeilen der Vorgabe, als Text zum Vergleichen. */
-  const zeilenText = (z) => JSON.stringify([z.adresse, z.bmk || '', z.verhalten || '', z.kommentar || '']);
 
   function baue(k) {
     // Die offene Liste { id, inhalt, fuellen, zeilen, struktur } oder null.
@@ -191,11 +189,15 @@
       if (n) n.focus();
     }
 
-    /** Weiter zur nächsten Zeile, die sich ändern lässt. */
+    /** Das erste Feld in `zeilen`, das sich ändern lässt; undefined ohne. */
+    const erstesFreie = (zeilen) => zeilen
+      .flatMap((z) => [z.wahl, z.verhalten, z.kommentar])
+      .find((f) => f && !f.disabled && !f.readOnly);
+
+    /** Weiter zum ersten freien Feld der nächsten Zeilen. */
     function naechsteZeile(zeile) {
-      const rest = ansicht.zeilen.slice(ansicht.zeilen.indexOf(zeile) + 1);
-      const ziel = rest.find((z) => !z.wahl.disabled);
-      if (ziel) ziel.wahl.focus();
+      const ziel = erstesFreie(ansicht.zeilen.slice(ansicht.zeilen.indexOf(zeile) + 1));
+      if (ziel) ziel.focus();
     }
 
     const auswahl = (klasse, name, eintraege) => h('select', { class: 'le-feld ' + klasse, 'aria-label': name },
@@ -292,27 +294,28 @@
         baueFelder(adressen, je, eintraege, voll);
       }
       k.andockfeld.benenne('Zuordnungsliste ' + (schluessel(b.bmk) !== '' ? schluessel(b.bmk) : 'der ' + Bib.eintrag(b.typ).name));
-      const vorgabe = k.modell.festeZuordnung(b.id).map(zeilenText);
+      const festeFelder = k.modell.festeZeilenfelder(b.id);
       const aus = gesperrt();
       const nr = new Map();
       ansicht.zeilen.forEach((zeile) => {
         const i = nr.get(zeile.adresse) || 0;
         nr.set(zeile.adresse, i + 1);
         zeile.roh = je.get(zeile.adresse)[i];
-        const stelle = vorgabe.indexOf(zeilenText(zeile.roh));
-        const fest = stelle >= 0;
-        if (fest) vorgabe.splice(stelle, 1);
+        // Eine Adresse ohne Eintrag zeigt eine leere Zeile, die nicht in der Liste steht.
+        const vorgegeben = festeFelder[liste.indexOf(zeile.roh)] || [];
+        const fest = vorgegeben.length > 0;
         setzeWert(zeile.wahl, schluessel(zeile.roh.bmk));
         if (zeile.verhalten) setzeWert(zeile.verhalten, zeile.roh.verhalten || '');
         setzeWert(zeile.kommentar, zeile.roh.kommentar || '');
-        zeile.wahl.disabled = aus || fest;
-        if (zeile.verhalten) zeile.verhalten.disabled = aus || fest;
+        zeile.wahl.disabled = aus || vorgegeben.includes('bmk');
+        if (zeile.verhalten) zeile.verhalten.disabled = aus || vorgegeben.includes('verhalten');
         // Schreibgeschützt statt gesperrt: Ein langer Kommentar bleibt so lesbar.
-        zeile.kommentar.readOnly = aus || fest;
+        zeile.kommentar.readOnly = aus || vorgegeben.includes('kommentar');
         zeile.knopf.disabled = aus || zeile.voll || (fest && zeile.nummer > 0);
         zeile.knopf.style.visibility = k.lesen ? 'hidden' : '';
         zeile.element.classList.toggle('sp-zl-fest', fest);
-        zeile.element.title = fest ? VORGEGEBEN : '';
+        const frei = !aus && [zeile.wahl, zeile.verhalten, zeile.kommentar].some((f) => f && !f.disabled && !f.readOnly);
+        zeile.element.title = !fest ? '' : frei ? TEILS_VORGEGEBEN : VORGEGEBEN;
         const signal = signalVon(b.id, adressen, zeile);
         zeile.signal.textContent = signal === null || zeile.nummer > 0 ? '' : signal;
         zeile.signal.classList.toggle('sp-zl-eins', signal === '1');
@@ -366,17 +369,15 @@
           : null;
         if (fuellen) fuellen.addEventListener('click', fuelle);
         ansicht = { id: ziel, inhalt: inhalt, fuellen: fuellen, zeilen: [], struktur: '' };
-        k.andockfeld.zeige({ id: ID, titel: 'Zuordnungsliste', kopf: fuellen ? [fuellen] : [], inhalt: inhalt, schliessen: () => schliesse(true) });
+        k.andockfeld.zeige({ id: ID, titel: 'Zuordnungsliste', kopf: fuellen ? [fuellen] : [], inhalt: inhalt, taste: beiTaste, schliessen: () => schliesse(true) });
       }
       ansicht.id = ziel;
       // Die Fläche wird kleiner; der Plan wird neu gezeigt und dabei die Liste gefüllt.
       k.zeichne();
-      const erstes = ansicht.zeilen.find((z) => !z.wahl.disabled);
-      if (erstes) erstes.wahl.focus({ preventScroll: true });
+      const erstes = erstesFreie(ansicht.zeilen);
+      if (erstes) erstes.focus({ preventScroll: true });
       else k.andockfeld.element.querySelector('.sp-dock-zu').focus({ preventScroll: true });
     }
-
-    k.andockfeld.element.addEventListener('keydown', beiTaste);
 
     return { bauteile, hat, oeffne, schliesse, offen: () => (ansicht ? ansicht.id : null), zeige, uebernimm };
   }

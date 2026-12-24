@@ -4,6 +4,8 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Stromlaufplanaufgaben: In der Simulation des Plans zeigt die LOGO! ihr Programm mit den laufenden Signalen; die Bauteilleiste macht dabei Platz
+- Stromlaufplanaufgaben: In einer gesperrten Vorgabe sind leere Felder der Zuordnungsliste für Lernende frei
 - Stromlaufplanaufgaben: Zuordnungsliste der LOGO! im Plan-Editor, angedockt unter der Zeichenfläche, mit den Namen und Kommentaren an den Ein- und Ausgängen der Programmansicht
 - Neu: Stromlaufplanaufgaben: Lernende zeichnen, beschriften und simulieren den Stromlaufplan einer Schützsteuerung, auch mit einer LOGO! und ihrem Programm, und bekommen Punkte nach Verhalten und sieben Formregeln; mit Skill `elektro-stromlaufplanaufgabe`, Editor mit Vorgabe, Musterlösung und Ausprobieren, sperrbarer Vorgabe, STACK-Frage, Element und Papierfassung, dazu die Bibliothek `package:elektro/stromlaufplan.dart` zum Nachrechnen von Abgaben in anderen Dart-Programmen
 - Neu: Logikaufgaben können die Ausgangsstellung sperren („Ausgangsstellung sperren“ im Editor): Lernende können ihre Teile nicht verschieben, löschen oder umbeschriften, aber anschließen; die Punkte ändern sich nie

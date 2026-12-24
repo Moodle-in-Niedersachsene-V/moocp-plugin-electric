@@ -513,6 +513,14 @@
     return [rechteck(40, y, 120, LOGO_Y.anzeigeHoehe, 'sp-k sp-logo-anzeige' + zusatz), zeile(9, 80), zeile(17, 52), zeile(25, 66)];
   }
 
+  /** Der Platz im Symbol der LOGO! zwischen den Marken der Eingänge und der Ausgänge, vom Ursprung des Bauteils aus. */
+  function anzeigeFlaeche(bauteil) {
+    const xWerte = Bib.eintrag(bauteil.typ).anschluesse.map((a) => a.x);
+    const links = Math.min(...xWerte) - LOGO_RAND + 3;
+    const oben = LOGO_Y.markeEin + 8;
+    return { x: links, y: oben, breite: Math.max(...xWerte) + LOGO_RAND - 3 - links, hoehe: LOGO_Y.markeAus - 2 - oben };
+  }
+
   /** Das Zeichen der Leiste: klein gezeichnet, weil das große dort auf Haarlinien schrumpfte. */
   function logoPalette() {
     const kinder = [rechteck(0, 6, 44, 28, 'sp-k sp-logo')];
@@ -783,5 +791,5 @@
     '.sp-strompfad { font-size: 14px; }',
   ].join('\n');
 
-  global.PlanSymbole = { SYMBOLE, zeichne, palette, paletteMass, begrenzung, DRUCK_STIL };
+  global.PlanSymbole = { SYMBOLE, zeichne, palette, paletteMass, begrenzung, anzeigeFlaeche, DRUCK_STIL };
 })(typeof window !== 'undefined' ? window : globalThis);

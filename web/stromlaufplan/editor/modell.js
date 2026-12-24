@@ -70,9 +70,11 @@
  *   setzeZuordnung(id, zeilen, von)    ersetzt die Zuordnungsliste eines Bauteils, dessen Klemmen Adressen haben
  *                                      (`bauteil.zuordnung`, siehe PlanSim.lies), in einem Schritt. Zeilen ohne jeden Inhalt
  *                                      bleiben nur, wenn ihre Adresse mehrere Zeilen hat; ohne Zeilen fällt das Feld weg.
- *                                      Auch bei einem festen Bauteil, solange die Zeilen der Vorgabe unverändert bleiben;
- *                                      sonst `fehler`.
+ *                                      Auch bei einem festen Bauteil, solange jede Zeile der Vorgabe bleibt, mit dem, was die
+ *                                      Vorgabe darin ausgefüllt hat; sonst `fehler`. Ihre leeren Felder sind frei.
  *   festeZuordnung(id)                 die Zeilen der Liste, die die gesperrte Vorgabe an diesem Bauteil vorgibt; sonst []
+ *   festeZeilenfelder(id)              je Zeile der jetzigen Liste die Felder, die die Vorgabe darin ausgefüllt hat, etwa
+ *                                      ['bmk']; [] für eine Zeile, die sie nicht vorgibt
  *   verschiebeMarke(id, name, versatz, von)  setzt den Versatz [dx, dy] der Beschriftung `name` ('bmk', 'text' oder ein
  *                                      Anschlussschlüssel), absolut gegenüber dem Platz, den die Zeichnung vorsieht;
  *                                      [0, 0] oder null stellt diesen Platz wieder her.
@@ -270,20 +272,36 @@
     }).filter((o) => anzahl.get(o.adresse) > 1 || ZEILENFELDER.some((f) => hat(o, f)));
   }
 
-  /** Die Zeilen aus `soll`, die in `ist` nicht (oft genug) vorkommen. */
-  function fehlendeZeilen(soll, ist) {
-    const text = (z) => JSON.stringify([z.adresse].concat(ZEILENFELDER.map((f) => z[f] || '')));
-    const rest = (ist || []).map(text);
-    return soll.filter((z) => {
-      const stelle = rest.indexOf(text(z));
-      if (stelle >= 0) rest.splice(stelle, 1);
-      return stelle < 0;
+  /** Die Felder, die eine Zeile der Vorgabe ausfüllt. */
+  const ausgefuellt = (z) => ZEILENFELDER.filter((f) => z[f]);
+
+  /**
+   * Ordnet jeder Zeile aus `soll` eine eigene aus `ist` zu, die an derselben Adresse hat, was sie ausfüllt; ihre leeren Felder
+   * sind frei. Gibt je Zeile aus `ist` die Stelle in `soll` zurück, -1 ohne. Eine schon vergebene Zeile wird umgeordnet, wenn
+   * ihre bisherige eine andere findet: Sonst nähme eine Zeile mit wenig Angaben einer genaueren die einzige passende weg.
+   */
+  function ordneZeilen(soll, ist) {
+    const vergeben = ist.map(() => -1);
+    const passt = (s, z) => z.adresse === s.adresse && ausgefuellt(s).every((f) => z[f] === s[f]);
+    const finde = (i, besucht) => ist.some((z, j) => {
+      if (besucht.has(j) || !passt(soll[i], z)) return false;
+      besucht.add(j);
+      if (vergeben[j] >= 0 && !finde(vergeben[j], besucht)) return false;
+      vergeben[j] = i;
+      return true;
     });
+    soll.forEach((z, i) => finde(i, new Set()));
+    return vergeben;
+  }
+
+  /** Wie viele Zeilen aus `soll` in `ist` fehlen. */
+  function fehlendeZeilen(soll, ist) {
+    return soll.length - ordneZeilen(soll, ist || []).filter((i) => i >= 0).length;
   }
 
   /** Die Zeilen der Liste eines Bauteils der Vorgabe, die etwas vorgeben. */
   function vorgabeZeilen(b) {
-    return (b.zuordnung || []).filter((z) => ZEILENFELDER.some((f) => z[f]));
+    return (b.zuordnung || []).filter((z) => ausgefuellt(z).length > 0);
   }
 
   function istText(b) {
@@ -605,7 +623,7 @@
         if (!c) probleme.push('„' + bauteilTitel(b) + '“ fehlt');
         else {
           if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
-          if (hatInnenleben(b.typ) && fehlendeZeilen(vorgabeZeilen(b), c.zuordnung).length > 0) {
+          if (hatInnenleben(b.typ) && fehlendeZeilen(vorgabeZeilen(b), c.zuordnung) > 0) {
             probleme.push('die Zuordnungsliste von ' + (kennzeichenSchluessel(b.bmk) || 'der ' + PlanBibliothek.eintrag(b.typ).name) + ' ist anders');
           }
         }
@@ -915,6 +933,12 @@
       return b ? klon(vorgabeZeilen(b)) : [];
     }
 
+    festeZeilenfelder(id) {
+      const b = this._bauteil(id);
+      const vorgabe = this.festeZuordnung(id);
+      return ordneZeilen(vorgabe, (b && b.zuordnung) || []).map((i) => (i < 0 ? [] : ausgefuellt(vorgabe[i])));
+    }
+
     setzeZuordnung(id, zeilen, von) {
       if (this.nurLesen) return { ok: false };
       const b = this._bauteil(id);
@@ -928,9 +952,8 @@
       if (JSON.stringify(neu) === JSON.stringify(alt)) return { ok: false };
       // Ein Stand mit einer früheren Vorgabe hat manche Zeile nicht; verlangt wird nur, keine zu verlieren.
       const vorhanden = this.festeZuordnung(id);
-      const da = fehlendeZeilen(vorhanden, alt);
-      if (fehlendeZeilen(vorhanden, neu).length > da.length) {
-        return { ok: false, fehler: 'Diese Zeile ist von der Aufgabe vorgegeben und lässt sich nicht ändern oder löschen.' };
+      if (fehlendeZeilen(vorhanden, neu) > fehlendeZeilen(vorhanden, alt)) {
+        return { ok: false, fehler: 'Das ist von der Aufgabe vorgegeben und lässt sich nicht ändern oder löschen.' };
       }
       return this._bearbeite(von, () => {
         const ziel = this._bauteil(id);

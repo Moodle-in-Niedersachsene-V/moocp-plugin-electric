@@ -48,6 +48,7 @@ globalThis.T = {
   setze: function (id, zeilen) { return T.m.setzeZuordnung(id, zeilen); },
   liste: function (id) { return T.m.bauteile.find(function (b) { return b.id === id; }).zuordnung || null; },
   fest: function (id) { return T.m.festeZuordnung(id); },
+  felder: function (id) { return T.m.festeZeilenfelder(id); },
   pruefe: function (s) { return T.m.pruefeVorgabe(s).fehler || null; },
   zurueck: function () { return T.m.rueckgaengig(); },
   schluessel: function () { return T.m.strukturSchluessel(); },
@@ -137,6 +138,70 @@ globalThis.T = {
         ruf('pruefe', [mitListe(const [])]),
         contains('die Zuordnungsliste von K1 ist anders'),
       );
+    });
+
+    test('was die Vorgabe in einer Zeile leer lässt, ist frei', () {
+      final offen = mitListe([_z('I1', 'S1'), _z('I2', null, null, 'Aus')]);
+      ruf('gesperrt', [offen, offen]);
+      expect(ruf('felder', [id]), [
+        ['bmk'],
+        ['kommentar'],
+      ]);
+
+      final ausgefuellt = [
+        _z('I1', 'S1', 'schliesser', 'Ein'),
+        _z('I2', 'S0', 'oeffner', 'Aus'),
+      ];
+      expect((ruf('setze', [id, ausgefuellt]) as Map)['ok'], isTrue);
+      expect(ruf('felder', [id]), [
+        ['bmk'],
+        ['kommentar'],
+      ]);
+      expect(ruf('pruefe', [mitListe(ausgefuellt)]), isNull);
+
+      for (final falsch in [
+        [_z('I1', 'S0', 'schliesser', 'Ein'), ausgefuellt[1]],
+        [ausgefuellt[0], _z('I2', 'S0', 'oeffner', 'Halt')],
+        [ausgefuellt[0]],
+      ]) {
+        final r = ruf('setze', [id, falsch]) as Map;
+        expect(r['ok'], isFalse, reason: '$falsch');
+        expect(r['fehler'], contains('vorgegeben'));
+        expect(
+          ruf('pruefe', [mitListe(falsch)]),
+          contains('die Zuordnungsliste von K1 ist anders'),
+        );
+      }
+    });
+
+    test('jede Zeile der Vorgabe braucht eine eigene Zeile', () {
+      final beide = mitListe([_z('I1', 'S1'), _z('I1', 'S1', 'schliesser')]);
+      ruf('gesperrt', [beide, beide]);
+      // Die genaue Zeile steht vorn: Die ungenaue darf sie ihr nicht nehmen.
+      final gedreht = [_z('I1', 'S1', 'schliesser'), _z('I1', 'S1', 'oeffner')];
+      expect((ruf('setze', [id, gedreht]) as Map)['ok'], isTrue);
+      expect(ruf('felder', [id]), [
+        ['bmk', 'verhalten'],
+        ['bmk'],
+      ]);
+      expect(
+        (ruf('setze', [
+          id,
+          [gedreht[0]],
+        ]) as Map)['ok'],
+        isFalse,
+      );
+    });
+
+    test('eigene Zeilen haben keine festen Felder', () {
+      ruf('setze', [
+        id,
+        [_z('I1', 'S0'), ..._vorgegeben],
+      ]);
+      expect(ruf('felder', [id]), [
+        isEmpty,
+        ['bmk', 'verhalten', 'kommentar'],
+      ]);
     });
 
     test('ein Stand aus früherer Zeit bleibt bearbeitbar', () {

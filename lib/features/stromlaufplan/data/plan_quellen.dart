@@ -26,10 +26,16 @@ const planLogoKernDateien = <String>[
   'stromlaufplan/kern/plan-logo.js',
 ];
 
-/// Der Editor der Logikaufgabe, in dem das Programm der LOGO! erscheint, samt
-/// Hilfetexten; er braucht [planLogoKernDateien] und die gemeinsamen
-/// Editor-Dateien. Frage und Element tragen ihn nur bei einer Aufgabe mit LOGO!.
+/// Was der Plan-Editor nur für die LOGO! braucht, nach [planEditorDateien]: das
+/// Feld mit der Zuordnungsliste, das Programm und seine Anzeige in der
+/// Simulation, dazu der Editor der Logikaufgabe samt Hilfetexten, in dem das
+/// Programm erscheint. `editor.js` kommt ohne sie aus. Sie brauchen
+/// [planLogoKernDateien] und die gemeinsamen Editor-Dateien. Frage und Element tragen ihn nur bei einer Aufgabe mit LOGO!.
 const planLogoEditorDateien = <String>[
+  'stromlaufplan/editor/andockfeld.js',
+  'stromlaufplan/editor/zuordnung.js',
+  'stromlaufplan/editor/programm.js',
+  'stromlaufplan/editor/programm-anzeige.js',
   'logik/editor/hilfe.js',
   'logik/editor/editor.js',
 ];
@@ -133,9 +139,6 @@ const planEditorDateien = <String>[
   'stromlaufplan/editor/zeiger.js',
   'stromlaufplan/editor/palette.js',
   'stromlaufplan/editor/eigenschaften.js',
-  'stromlaufplan/editor/andockfeld.js',
-  'stromlaufplan/editor/zuordnung.js',
-  'stromlaufplan/editor/programm.js',
   'stromlaufplan/editor/strompfade.js',
   'stromlaufplan/editor/sim-modus.js',
   'stromlaufplan/editor/rueckmeldung-ansicht.js',

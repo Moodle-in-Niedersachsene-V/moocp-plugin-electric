@@ -12,14 +12,15 @@
   class Ansicht {
     /**
      * `zeichne()` zeichnet nach einer Änderung von `zoom` neu; `inhalt()` liefert die Ausdehnung { x, y } der Zeichnung
-     * in Modellpixeln; `rand` ist der Abstand, den Einpassen rundherum lässt.
+     * in Modellpixeln; `rand` ist der Abstand, den Einpassen rundherum lässt; `zoomMin` (freiwillig) ersetzt ZOOM_MIN.
      */
-    constructor(flaeche, svg, { zeichne, inhalt, rand }) {
+    constructor(flaeche, svg, { zeichne, inhalt, rand, zoomMin }) {
       this.flaeche = flaeche;
       this.svg = svg;
       this.zeichne = zeichne;
       this.inhalt = inhalt;
       this.rand = rand;
+      this.zoomMin = zoomMin || Ansicht.ZOOM_MIN;
       this.zoom = 1;
     }
 
@@ -32,7 +33,7 @@
     /** Setzt den Zoom so, dass der Modellpunkt unter dem Anker (Bildschirmposition) stehen bleibt. */
     setzeZoom(neu, ankerX, ankerY) {
       const flaeche = this.flaeche;
-      neu = klemme(neu, Ansicht.ZOOM_MIN, Ansicht.ZOOM_MAX);
+      neu = klemme(neu, this.zoomMin, Ansicht.ZOOM_MAX);
       if (Math.abs(neu - this.zoom) < 1e-6) return;
       const r = flaeche.getBoundingClientRect();
       const ox = ankerX === undefined ? flaeche.clientWidth / 2 : ankerX - r.left;
@@ -49,7 +50,8 @@
      * die Breite und es wird höchstens verkleinert (beim Laden: kein waagerechtes Scrollen).
      */
     einpassen(nurBreite) {
-      const { ZOOM_MIN, ZOOM_MAX, ZOOM_EINPASSEN_MAX } = Ansicht;
+      const { ZOOM_MAX, ZOOM_EINPASSEN_MAX } = Ansicht;
+      const { zoomMin } = this;
       const flaeche = this.flaeche;
       if (!flaeche.clientWidth || !flaeche.clientHeight) return;     // Editor ist nicht sichtbar
       const inhalt = this.inhalt();
@@ -57,13 +59,13 @@
       const rechne = () => {
         let z = flaeche.clientWidth / breite;
         if (!nurBreite) z = Math.min(z, flaeche.clientHeight / hoehe);
-        return klemme(Math.min(z, nurBreite ? 1 : ZOOM_EINPASSEN_MAX), ZOOM_MIN, ZOOM_MAX);
+        return klemme(Math.min(z, nurBreite ? 1 : ZOOM_EINPASSEN_MAX), zoomMin, ZOOM_MAX);
       };
       this.zoom = rechne();
       this.zeichne();
       // Erscheint durch das Verkleinern eine senkrechte Bildlaufleiste, ist die Fläche schmaler geworden.
-      for (let i = 0; i < 2 && flaeche.scrollWidth > flaeche.clientWidth + 1 && this.zoom > ZOOM_MIN; i++) {
-        this.zoom = klemme(Math.min(this.zoom, rechne()) * 0.97, ZOOM_MIN, ZOOM_MAX);
+      for (let i = 0; i < 2 && flaeche.scrollWidth > flaeche.clientWidth + 1 && this.zoom > zoomMin; i++) {
+        this.zoom = klemme(Math.min(this.zoom, rechne()) * 0.97, zoomMin, ZOOM_MAX);
         this.zeichne();
       }
       flaeche.scrollLeft = 0; flaeche.scrollTop = 0;

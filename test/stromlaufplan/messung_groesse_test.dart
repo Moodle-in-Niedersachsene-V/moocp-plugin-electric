@@ -94,6 +94,16 @@ void main() {
     }
     print('  Summe je Block: $summe, in beiden Blöcken: ${2 * summe}');
 
+    final logikeditor = [
+      for (final d in planLogoEditorDateien)
+        if (d.startsWith('logik/')) _bytes(fuerStack(ohneKommentare(_lies(d)))),
+      for (final d in planLogoStile) _bytes(jsonEncode(_lies(d))) - 2,
+    ].reduce((a, b) => a + b);
+    print(
+      '  Editor der Logikaufgabe mit Hilfe und CSS: $logikeditor; so viel '
+      'sparte der Block der Musterlösung ohne ihn',
+    );
+
     // ans2 ist JSON.stringify(editor.schaltung()), also der Plan der Lösung.
     print('\nAntwort ans2 (Plan als JSON-Text) in Zeichen / Byte');
     void antwort(String name, Stromlaufplan plan) {

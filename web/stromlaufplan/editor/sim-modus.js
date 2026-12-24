@@ -19,7 +19,7 @@
  *     taste(e)                   Leertaste und Enter bedienen das fokussierte Betriebsmittel, die Pfeiltasten wechseln es
  *
  * Die laufende Simulation steht in `k.sim`: { steuerung, anlage, eintrag, bedienbar, reihenfolge, halten, zaehler, fokus, hover,
- * ueber, hinweis, letzte, countdown, kurzschlussFrueher, kurzNetze } oder null im Bearbeitungsmodus.
+ * ueber, scroll (Ausschnitt beim Beginn), hinweis, letzte, countdown, kurzschlussFrueher, kurzNetze } oder null im Bearbeitungsmodus.
  */
 (function (global) {
   'use strict';
@@ -200,10 +200,9 @@
       k.sim = {
         steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar,
         reihenfolge: Anzeige.reihenfolge(bedienbar, (id) => k.bauteilMitId(id) || { x: 0, y: 0 }),
+        scroll: { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop },
         halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
       };
-      // Die gesperrte Leiste ist auch mit Tab nicht erreichbar.
-      k.palette.rahmen.inert = true;
       k.zeichne();
       return true;
     }
@@ -214,16 +213,19 @@
       k.sim = null;
       alt.steuerung.stoppe();
       alt.halten.clear();
-      k.palette.rahmen.inert = false;
       svg.style.cursor = '';
       if (k.wurzel.contains(document.activeElement) && document.activeElement !== k.wurzel) k.wurzel.focus({ preventScroll: true });
     }
 
     function beende() {
       if (!k.sim) return;
+      const { scroll } = k.sim;
       stoppe();
       k.status.meldung = '';
       k.zeichne();
+      // Ohne die Leiste war die Fläche breiter; die Bildlaufleiste kann dabei auf 0 gerutscht sein.
+      k.flaeche.scrollLeft = scroll.x;
+      k.flaeche.scrollTop = scroll.y;
     }
 
     return { starte, stoppe, beende };

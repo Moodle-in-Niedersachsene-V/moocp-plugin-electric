@@ -196,6 +196,14 @@
     };
   }
 
+  /** Die Signale je Eingang (I1 …) und je Baustein (seine Kennung). `w` hält sie in der Reihenfolge des übersetzten Programms. */
+  function werte(daten, z, ein) {
+    const aus = {};
+    ADRESSEN.eingaenge.forEach((name, i) => { aus[name] = ein[i]; });
+    LogoSim.uebersetze(aufgabe(), programmAus(daten), false).plan.forEach((b, i) => { aus[b.id] = z.w[i]; });
+    return aus;
+  }
+
   PlanSim.registriereInneres(TYP, {
     erzeuge: erzeuge,
     schritt: schritt,
@@ -205,6 +213,7 @@
     pruefform: pruefform,
     klemmen: klemmen,
     umfang: umfang,
+    werte: werte,
   });
 
   return { TYP, EDITOR, aufgabe, leer, ausgelassen };

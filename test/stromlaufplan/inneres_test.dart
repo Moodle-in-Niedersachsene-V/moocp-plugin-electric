@@ -126,6 +126,15 @@ void main() {
 
   Lauf lauf(PlanSkizze s) => kern.einschalten(kern.uebersetze(null, s.plan));
 
+  test('ohne Funktion für die Signale gibt es keine', () {
+    final plan = stromstossplan().plan;
+    final l = kern.einschalten(kern.uebersetze(null, plan));
+    final k = (plan['bauteile'] as List).cast<Map>().firstWhere(
+      (b) => b['id'] == 'K',
+    );
+    expect(kern.rufe('PlanSim.werteInneres', [k, l.anzeige]), isNull);
+  });
+
   group('Durchlauf', () {
     test('ohne Versorgung wirkt kein Eingang', () {
       final l = lauf(stromstossplan(neutralSchalter: true));

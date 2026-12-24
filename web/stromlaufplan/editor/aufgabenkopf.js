@@ -40,7 +40,7 @@
     + 'Ohne Häkchen fehlt es; nur ein Schutzorgan, das vor demselben schützt wie das genannte, gilt trotzdem als vorhanden und kostet einen Punkt (Formregel „Geforderte Geräte“). Lernende erfahren es nur, wenn es im Aufgabentext steht.';
 
   const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
-    + 'Zeilen der Zuordnungsliste, die in der Vorgabe stehen, können sie nicht ändern oder löschen, nur eigene dazuschreiben. '
+    + 'Zeilen der Zuordnungsliste, die in der Vorgabe stehen, können sie nicht löschen und nur dort ausfüllen, wo du ein Feld leer gelassen hast; eigene Zeilen können sie dazuschreiben. '
     + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
 
   /** Die Gruppen der Beschriftung mit den Namen, die Lernende kennen, und den Wörtern der Stufen. */

@@ -90,6 +90,32 @@ void main() {
       expect(l.angezogen('Q1'), isTrue);
     });
 
+    test('nennt die Signale im Programm für eine Anzeige', () {
+      final plan = selbsthaltungMitLogo();
+      Object? werte(Lauf l) =>
+          kern.rufe('PlanSim.werteInneres', [_logo(plan), l.anzeige]);
+      Map<String, int> signale(int i1, int i2, int b1, int q1) => {
+        for (var i = 1; i <= 8; i++) 'I$i': 0,
+        for (var i = 2; i <= 4; i++) 'Q$i': 0,
+        'I1': i1,
+        'I2': i2,
+        'B1': b1,
+        'B2': q1,
+        'Q1': q1,
+      };
+
+      final l = lauf(plan);
+      expect(werte(l), signale(0, 1, 0, 0));
+      l.kippe('S1');
+      expect(werte(l), signale(1, 1, 1, 1));
+      l.kippe('S1');
+      expect(werte(l), signale(0, 1, 1, 1), reason: 'Q1 hält sich selbst');
+      l.kippe('S0');
+      expect(werte(l), signale(0, 0, 0, 0));
+      l.kippe('F1', schutz: true);
+      expect(werte(l), isNull, reason: 'ohne Versorgung läuft nichts');
+    });
+
     test('eine Rückführung ohne Merker ist ein Fehler des Plans', () {
       final fehler = kern.uebersetze(
         null,

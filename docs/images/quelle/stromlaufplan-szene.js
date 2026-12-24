@@ -9,7 +9,9 @@
 // LOGO!: &logo=1 nimmt statt einer Lösung eine verdrahtete Steuerung mit LOGO! (test/support/logo_plan_editor.json: S1 an I1,
 // S0 an I2, Q1 am Ausgang Q1) und nennt K1 unter den Betriebsmitteln; im Lösungsmodus ist es
 // die Lösung oder mit &vorgabe=muster&sperren=1 die gesperrte Vorgabe, deren Zeilen der Zuordnungsliste dann fest sind
-// (&liste=1 gibt ihr zwei Zeilen), im Erstellmodus die Vorgabe.
+// (&liste=1 gibt ihr drei Zeilen, die für I2 ohne Schaltverhalten und Kommentar), im Erstellmodus die Vorgabe.
+// &programm=klein|gross gibt der LOGO! ein Programm (sonst ist sie leer), &live=feld|symbol wählt, wo die Simulation es zeigt
+// (Option programmAnzeige; ohne Angabe wie bei Lernenden im Feld unter der Fläche).
 // Die Seite muss von einem Server am Wurzelordner des Projekts kommen (etwa python -m http.server 8123).
 (function () {
   'use strict';
@@ -115,6 +117,19 @@
     l.append(z1, z2, z3, z4);
   }
 
+  /** Die Selbsthaltung S1/S0 für die LOGO!; `gross` hängt dahinter 18 weitere Bausteine, damit das Programm nicht lesbar in die Anzeige passt. */
+  function programm(gross) {
+    const bloecke = [{ id: 'B1', typ: 'OR', ein: ['I1', 'Q1'] }, { id: 'B2', typ: 'AND', ein: ['B1', 'I2'] }, { id: 'Q1', typ: 'Q', ein: ['B2'] }];
+    for (let n = 2; gross && n <= 4; n++) {
+      for (let i = 0; i < 5; i++) {
+        const vorher = i === 0 ? 'B1' : 'B' + (10 * n + i - 1);
+        bloecke.push({ id: 'B' + (10 * n + i), typ: i % 2 ? 'AND' : 'OR', ein: [vorher, 'I' + (i % 2 ? 2 : n + i)] });
+      }
+      bloecke.push({ id: 'Q' + n, typ: 'Q', ein: ['B' + (10 * n + 4)] });
+    }
+    return { bloecke: bloecke };
+  }
+
   /**
    * Der Aufgabentext über dem Editor, wie ihn Lernende in Moodle lesen. Die Absatzregel entspricht aufgabentextAlsHtml
    * (lib/core/moodle/aufgabentext.dart), die es nur in Dart gibt: Eine Leerzeile beginnt einen Absatz, ein einzelner Umbruch
@@ -142,9 +157,11 @@
     const aufgabe = teile[0];
     const logo = teile[3];
     if (logo) {
+      if (q.get('programm')) logo.bauteile.find((b) => b.typ === 'logo').inneres = programm(q.get('programm') === 'gross');
       if (q.get('liste') === '1') {
         logo.bauteile.find((b) => b.typ === 'logo').zuordnung = [
           { adresse: 'I1', bmk: 'S1', verhalten: 'schliesser', kommentar: 'Ein' },
+          { adresse: 'I2', bmk: 'S0' },
           { adresse: 'Q1', bmk: 'Q1', kommentar: 'Motorschütz' },
         ];
       }
@@ -158,6 +175,7 @@
     if (Object.keys(stufeWahl).length) aufgabe.beschriftung = Object.assign({}, aufgabe.beschriftung, stufeWahl);
     leiste(window.PlanBeschriftung.stufen(aufgabe.beschriftung, false));
     const optionen = { fuellen: true, vollbild: true, modus: modus };
+    if (q.get('live')) optionen.programmAnzeige = q.get('live');
     if (modus === 'loesen') {
       zeigeAufgabentext(aufgabe.aufgabentext);
       if (!aufgabe.anzeige) aufgabe.anzeige = {};

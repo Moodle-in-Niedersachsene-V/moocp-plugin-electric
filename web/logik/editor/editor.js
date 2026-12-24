@@ -44,6 +44,11 @@
  *                       der Ansicht, Zoom und Simulation bleiben. Mit anzeige.feedback öffnet sich die Rückmeldung sofort.
  *   lesenHinweis        Text des Bandes oben im Lesemodus (Vorgabe: „Abgegeben – nur Ansicht und Simulation“)
  *   stand               Schaltung, mit der die eigene Lösung beginnt (statt der Ausgangsstellung)
+ *   fremdeWerte         true: reine Anzeige für eine Hostseite, die das Programm selbst rechnet. Der Editor steht im Lesemodus und
+ *                       besteht nur aus der Fläche (keine Leisten, Bänder und Tasten, keine eigene Simulation); Schieben, Zoom und
+ *                       einpassen() bleiben, der Zoom reicht weiter hinunter. Nur dann gibt es
+ *                       editor.setzeWerte(werte): zeichnet die Signale { 'I1': 1, 'B1': 0, 'Q1': 1, … }, je Nummer eines Eingangs
+ *                       und je Id eines anderen Bausteins 0 oder 1; was fehlt, bleibt ohne Signal, null zeigt gar keine
  *   fuellen             true: der Editor füllt die Höhe seines Behälters (sonst 62 % der Fensterhöhe)
  *   dateiErzeugen       Funktion (stand) → { name, text, mime } für „Speichern“ im Menü „Datei“ (nur mit anzeige.export); fehlt
  *                       sie, speichert der Editor den Stand als JSON; null: Speichern geht hier nicht, der Menüpunkt fehlt.
@@ -113,6 +118,7 @@
   const PIN_TREFFER = 12;   // Trefferradius um einen Pin in Bildschirmpixeln (in jeder Zoomstufe)
   const { ZOOM_MIN, ZOOM_MAX } = Ansicht;     // die Grenzen des Zooms stehen in gemeinsam/editor/ansicht.js
   const DOPPELKLICK_MS = 500;       // Zeit für den zweiten Klick der Pin-Negation
+  const FREMD_ZOOM_MIN = 0.1;       // so klein wird die reine Anzeige (Option fremdeWerte), damit auch ein großes Programm hineinpasst
   const SCHNELL_AB_MS = 40;         // dauert die Wegfindung länger, wird sie beim Verschieben vereinfacht
 
   // x, y = linke obere Ecke des Kastens. `ein` und `aus` sind die Höhen der Pins
@@ -2205,7 +2211,9 @@
     // Ohne allowfullscreen am Rahmen (etwa in der STACK-Frage) ist fullscreenEnabled falsch: Dann fehlt der Knopf, statt
     // eine Anfrage zu stellen, die der Browser ablehnt.
     const mitVollbild = !erstellen && optionen.vollbild === true && typeof document !== 'undefined' && document.fullscreenEnabled === true;
-    let lesen = !erstellen && optionen.nurLesen === true;   // Lesemodus; editor.sperre() schaltet später dorthin um
+    const fremd = !erstellen && optionen.fremdeWerte === true;
+    let fremdeWerte = null;      // was setzeWerte zuletzt bekam: Map(Eingangsnummer oder Baustein-Id → 0 | 1) oder null
+    let lesen = !erstellen && (fremd || optionen.nurLesen === true);   // Lesemodus; editor.sperre() schaltet später dorthin um
     if (!erstellen && mitFeedback && !(global.LogoPruef && global.LogoPruef.bericht)) {
       throw new Error('LogoEditor: Für anzeige.feedback muss LogoPruef (kern/logo-pruef.js) vorher geladen sein.');
     }
@@ -2415,7 +2423,7 @@
       s('rect', { class: 'le-hintergrund', width: '100%', height: '100%', fill: `url(#${rasterId})` }),
       welt);
     const flaeche = h('div', { class: 'le-flaeche' }, svg);
-    const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => modell.inhalt(), rand: RAND });
+    const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => modell.inhalt(), rand: RAND, zoomMin: fremd ? FREMD_ZOOM_MIN : undefined });
     const punkt = (e) => ansicht.punkt(e);
     const setzeZoom = (neu, ankerX, ankerY) => ansicht.setzeZoom(neu, ankerX, ankerY);
     const einpassen = (nurBreite) => ansicht.einpassen(nurBreite);
@@ -2433,8 +2441,8 @@
     const statusZeile = h('div', { class: 'le-status', tabindex: erstellen ? null : '0' });
     const status = new Statuszeile(statusZeile, () => aktualisiereAnzeige());
     const zeigeMeldung = (text, fehler) => status.zeige(text, fehler);
-    const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : ''), tabindex: '0' },
-      lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, statusleiste(statusZeile, debugKnopf), erstellen ? ek.datei : null, dateiWahl);
+    const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : '') + (fremd ? ' le-fremd' : ''), tabindex: '0' },
+      ...(fremd ? [haupt] : [lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, statusleiste(statusZeile, debugKnopf), erstellen ? ek.datei : null, dateiWahl]));
     container.textContent = '';
     container.appendChild(wurzel);
 
@@ -2487,8 +2495,12 @@
       let sigI = null;
       if (sim) sigI = signaleDerEingaenge();
       const signal = (id) => {
-        if (!sim) return null;
         const b = nachId.get(id);
+        if (fremdeWerte) {
+          const wert = fremdeWerte.get(b && b.typ === 'I' ? b.eingang : id);
+          return wert === undefined ? null : wert;
+        }
+        if (!sim) return null;
         if (b && b.typ === 'I') return eIndex.has(b.eingang) ? sigI[eIndex.get(b.eingang)] : 0;
         const j = sim.planIndex.get(id);
         return j === undefined ? null : sim.zustand.werte[j];
@@ -2533,10 +2545,11 @@
         const gewaehlt = auswahlIstKnoten(b.id);
         if (b.typ === 'I') {
           const i = sim && eIndex.has(b.eingang) ? eIndex.get(b.eingang) : null;
+          const art = i !== null ? sim.netz.eingaenge[i].art : modell.einstellung(b.eingang).art;
           knoten.push(eingangFigur(b, {
             nummer: b.eingang, kopf: modell.beschriftung(b.id), titel: modell.beschriftungVoll(b.id),
-            art: i !== null ? sim.netz.eingaenge[i].art : modell.einstellung(b.eingang).art,
-            index: i, an: i !== null ? ((sim.zustand.maske >> i) & 1) === 1 : false,
+            // Fremde Werte nennen das Signal, nicht die Betätigung: Ein Öffner ist betätigt, wenn es 0 ist.
+            art, index: i, an: i !== null ? ((sim.zustand.maske >> i) & 1) === 1 : sig !== null && sig === (art === 'taster_oeffner' ? 0 : 1),
             aus: sigKlasse(sig), rot: sig === 1, gewaehlt, markiert: markierte.has(b.id),
           }));
         } else if (b.typ === 'Q') {
@@ -3879,6 +3892,7 @@
 
     // ---------------- Tastatur ----------------
     wurzel.addEventListener('keydown', (e) => {
+      if (fremd) return;
       if (e.key === 'Escape' && (menues.offen || dialoge.offen)) {          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
         e.preventDefault();
         if (menues.offen) { const hatAnker = !!menues.offen.anker; schliesseMenue(true); if (!hatAnker) wurzel.focus({ preventScroll: true }); } else { schliesseDialog(); }
@@ -3982,6 +3996,7 @@
 
     function setzeModus(neu, replay) {
       if (neu !== 'bearbeiten' && neu !== 'simulation') throw new Error(`Unbekannter Modus „${neu}“ (bearbeiten, simulation).`);
+      if (fremd && neu === 'simulation') throw new Error('LogoEditor: Mit fremdeWerte rechnet die Hostseite, der Editor simuliert nicht.');
       if (neu === modusName && !replay) return;
       schliesseMenue();
       if (neu === 'simulation') {
@@ -4174,6 +4189,12 @@
       /** Baut den Editor ab (entfernt die Warnung beim Verlassen der Seite). */
       beende,
     };
+    if (fremd) {
+      editor.setzeWerte = (werte) => {
+        fremdeWerte = werte ? new Map(Object.entries(werte)) : null;
+        zeichne();
+      };
+    }
 
     zeichne();
     einpassen(true);              // eine breite Ausgangsstellung soll nicht waagerecht scrollen lassen

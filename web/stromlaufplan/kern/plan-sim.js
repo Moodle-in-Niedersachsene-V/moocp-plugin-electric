@@ -92,7 +92,11 @@
  *   umfangInneres(bauteil) → { lesbar, text }
  *       Wie groß das Innenleben des Bauteils ist, als Text für den Editor („leer“, „3 Bausteine“), und ob es sich lesen lässt;
  *       null, wenn das Verhalten seinen Umfang nicht nennt.
- *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse, pruefform?, klemmen?, umfang? })
+ *   werteInneres(bauteil, anzeige) → { name: 0 | 1 } oder null
+ *       Die Signale im Innenleben eines Bauteils für eine Anzeige seines Programms: je Name eines Eingangs und je Baustein der
+ *       Wert. `anzeige` ist die der laufenden Simulation (siehe `anzeige`), `bauteil` das des simulierten Plans. null, wenn das
+ *       Bauteil nicht versorgt ist (dann läuft kein Programm) oder sein Verhalten keine Werte nennt.
+ *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse, pruefform?, klemmen?, umfang?, werte? })
  *       Meldet das Verhalten eines Bauteils mit Innenleben an (docs/adr/0020-editoren-sind-komponenten.md); die
  *       Verträge stehen an der Funktion. Die Bibliothek erklärt zu einem Typ mit `inneres: '<name>'` die Klemmen
  *       (siehe plan-bibliothek.js).
@@ -814,9 +818,11 @@
    *                          Ausgang. Nur damit nennen Hinweise und Gegenbeispiele die Klemmen; am Verhalten ändert es nichts.
    *   umfang(daten)          (darf fehlen) daten wie bei `erzeuge` → { lesbar, text }: ein Text für den Editor, wie groß das
    *                          Innenleben ist, und ob `erzeuge` es überhaupt lesen kann; sie wirft nie.
+   *   werte(daten, zustand, ein)  (darf fehlen) daten wie bei `erzeuge`, zustand ein Zustand dieses Innenlebens, ein die
+   *                          Eingänge dazu → { name: 0 oder 1 }: die Signale darin, benannt wie im Programm, für eine Anzeige.
    *
-   * Ein Name ohne Text, ein bereits angemeldeter Name, eine fehlende Pflichtfunktion, ein Feld `pruefform`, `klemmen` oder
-   * `umfang`, das keine Funktion ist, und eine Beschreibung mit einer falschen Zahl von Klemmen sind Programmierfehler.
+   * Ein Name ohne Text, ein bereits angemeldeter Name, eine fehlende Pflichtfunktion, ein Feld `pruefform`, `klemmen`,
+   * `umfang` oder `werte`, das keine Funktion ist, und eine Beschreibung mit einer falschen Zahl von Klemmen sind Programmierfehler.
    */
   function registriereInneres(name, verhalten) {
     if (typeof name !== 'string' || name === '') throw new Error('PlanSim: Der Name eines Innenlebens muss ein Text sein.');
@@ -825,7 +831,7 @@
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
-    ['pruefform', 'klemmen', 'umfang'].forEach((f) => {
+    ['pruefform', 'klemmen', 'umfang', 'werte'].forEach((f) => {
       if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
         throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
       }
@@ -839,6 +845,7 @@
       pruefform: verhalten.pruefform,
       klemmen: verhalten.klemmen,
       umfang: verhalten.umfang,
+      werte: verhalten.werte,
     });
   }
 
@@ -851,6 +858,13 @@
   function umfangInneres(bauteil) {
     const v = angemeldetesVerhalten(bauteil);
     return v === undefined || v.umfang === undefined ? null : v.umfang(kopiereJson(bauteil.inneres));
+  }
+
+  function werteInneres(bauteil, anzeige) {
+    const v = angemeldetesVerhalten(bauteil);
+    const innen = anzeige.innenleben[bauteil.id];
+    if (v === undefined || v.werte === undefined || innen === undefined || !innen.versorgt) return null;
+    return v.werte(kopiereJson(bauteil.inneres), kopiereJson(anzeige.inneres[bauteil.id].zustand), innen.ein.slice());
   }
 
   function pruefformInneres(bauteil) {
@@ -3180,6 +3194,6 @@
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres, pruefformInneres, umfangInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
+    registriereInneres, pruefformInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
   };
 });

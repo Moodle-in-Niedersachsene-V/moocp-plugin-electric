@@ -52,7 +52,7 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 39. Feld bleibt sichtbar (Punkt 15). Wie Schritt 38, bei kleinem Fenster. Erwartet: das Feld wächst nicht aus dem Editor, „Übernehmen“ und „Schließen“ bleiben sichtbar; der Knopf „Übernehmen“ hat den Hinweis „Übernehmen und schließen (Enter)“.
 40. Simulation: Band und Restzeit (Punkte 9, 17, 20). `stern-dreieck` mit `muster`, Simulation starten, S1 drücken. Erwartet: das Band ändert seine Höhe nie (die Fläche springt nicht, wenn eine zweite Zeile erscheint); „noch x,x s“ steht unter der Spule des Zeitrelais, nie „NaN“, und deckt weder A1/A2 noch die Nachbarspule; erst Stern, nach fünf Sekunden Dreieck. Läuft der Motor (auch im `wendeschuetz` nach S1 bzw. S2), dreht sich in seinem Symbol ein Ring in der berechneten Drehrichtung neben dem Richtungspfeil; bei verringerter Bewegung im System steht nur der Pfeil.
 41. Simulation: Kurzschluss (Punkte 10, 20). Zwei Sicherungszweige, einer mit Taster über die Sicherung F1 zwischen L1 und N. Taster drücken. Erwartet: Band „Kurzschluss zwischen L1 und N: F1 hat ausgelöst.“; der Weg bleibt in der Farbe des Kurzschlusses und die Legende „Kurzschluss“ ist zu sehen, solange das Band die Ursache nennt; löst man F2 von Hand aus, nennt das Band weiter nur F1.
-42. Simulation: Leiste gesperrt (Punkt 18). Erwartet: die Leiste ist grau und mit Tab nicht erreichbar; außerhalb der Simulation sind die Namen der Bauteile ganz lesbar (kein „Schmelzsicherun g“).
+42. Simulation: Leiste ausgeblendet (Punkt 18). Erwartet: die Leiste ist weg und kommt mit „Simulation beenden“ wieder, der Ausschnitt des Plans ist dann wie vorher; außerhalb der Simulation sind die Namen der Bauteile ganz lesbar (kein „Schmelzsicherun g“).
 43. Vorgabe in Musterlösung übernehmen (Punkt 19). Im Erstellmodus den Knopf bei nicht leerer Musterlösung drücken. Erwartet: keine Rückfrage, die Statuszeile sagt, dass Strg+Z es zurücknimmt; Strg+Z stellt die alte Musterlösung wieder her.
 44. Seitenknopf. Den gewählten Knopf „Vorgabe“ mit dem Zeiger berühren. Erwartet: weiße Schrift bleibt lesbar (Farbe der Seite bleibt).
 45. Anschlüsse im Erstellmodus (Punkt 11). Eine Spule und einen Schließer setzen. Erwartet: Kennzeichen und Anschlüsse stehen schon auf dem Vorschlag; wählt man im Feld das Kennzeichen einer Spule für den Schließer, springen die unberührten Anschlussfelder auf die nächsten freien Paare.
@@ -91,7 +91,7 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 77. LOGO!, „Abbrechen“ ohne Änderung (keine Frage) und mit Änderung (Frage; „Weiter bearbeiten“ und Esc bleiben im Programm, „Verwerfen“ stellt das vorige her, kein Rückgängig-Schritt).
 78. LOGO!, nur Tastatur. Tab bis „Programm“, Enter, Umschalt+Tab ins Band, Esc. Erwartet: zurück im Plan, LOGO! gewählt, Enter öffnet ihre Eigenschaften.
 79. LOGO!, „Aus Datei laden …“ mit einer Datei aus einer Logikaufgabe, einem Stromlaufplan und einer fremden Datei. Erwartet: die erste wird geladen (Strg+Z holt das vorige), die anderen je mit einem Satz im Band abgelehnt.
-80. LOGO!, Simulation, Lesemodus, unlesbares Programm (`inneres: { bloecke: 'kaputt' }` über `editor.lade`). Erwartet: in der Simulation Knopf mit Begründung gesperrt; nach `editor.sperre()` nur Ansicht mit „Zurück zum Plan“; unlesbar mit Frage „Leer beginnen“, „Abbrechen“ holt es zurück.
+80. LOGO!, Simulation, Lesemodus, unlesbares Programm (`inneres: { bloecke: 'kaputt' }` über `editor.lade`). Erwartet: ein unlesbares Programm lässt die Simulation nicht starten; nach `editor.sperre()` nur Ansicht mit „Zurück zum Plan“; unlesbar mit Frage „Leer beginnen“, „Abbrechen“ holt es zurück.
 81. LOGO!, Erstellmodus (`modus=erstellen`), Vorgabe und Musterlösung. Erwartet: Das Band nennt die Seite, das Programm steht im Entwurf.
 82. LOGO!, Vollbild im Plan, dann Programm öffnen und schließen. Erwartet: Vollbild bleibt.
 83. LOGO!, Eigenschaftenfeld bei 800 px Breite. Erwartet: Es verdeckt weder Symbol noch Kennzeichen, wenn daneben, darunter oder darüber Platz ist.
@@ -99,10 +99,14 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 85. Zuordnungsliste, Ausfüllen (`?logo=1`, 800 × 760). Knopf „Zuordnungsliste“, mit Tab, Pfeiltasten und Enter eine Zeile nach der anderen füllen; im Kommentar Strg+A, Entf; Esc. Erwartet: ganze Liste ohne Blättern (8 Eingänge links, 4 Ausgänge rechts), Entf ändert nur den Kommentar, der Plan bleibt, Esc schließt und gibt den Fokus an die Fläche.
 86. Zuordnungsliste, „Lösung prüfen“ mit S0 (Öffner) als Schließer in der Liste. Erwartet: in der Rückmeldung unter „Zuordnungsliste“ der Satz „I2: S0 ist als Öffner angeschlossen, die Liste sagt Schließer.“
 87. Zuordnungsliste, Simulation. Erwartet: je Zeile 0/1, mit gedrücktem S1 wird I1 zu 1; Auswahlfelder und Kommentare nicht änderbar.
-88. Zuordnungsliste, gesperrte Vorgabe (`?logo=1&vorgabe=muster&sperren=1&liste=1`). Erwartet: Zeilen I1 und Q1 mit Schloss und grau, „+“ legt eine eigene Zeile darunter an, „×“ nimmt sie zurück.
+88. Zuordnungsliste, gesperrte Vorgabe (`?logo=1&vorgabe=muster&sperren=1&liste=1`). Erwartet: Zeilen I1, I2 und Q1 mit Schloss und grau; in I2 sind Schaltverhalten und Kommentar frei (Tooltip „… die leeren Felder füllst du aus“), „+“ legt eine eigene Zeile darunter an, „×“ nimmt sie zurück.
 89. Zuordnungsliste, Erstellmodus (`?modus=erstellen&logo=1`), „Aus der Verdrahtung füllen“. Erwartet: I1, I2 (Öffner), Q1 mit Kommentar aus den Betriebsmitteln, Meldung in der Statuszeile, Strg+Z nimmt alles zurück.
 90. Zuordnungsliste, Programmansicht (`?logo=1&liste=1`, Doppelklick auf die LOGO!, Eingänge und Ausgang setzen). Erwartet: Über I1 steht „S1 Ein“, über Q1 „Q1 Motorschütz“, über I2 ohne Zeile nichts.
 91. Zuordnungsliste, Oberkante des Feldes ziehen, Pfeiltasten, Doppelklick. Erwartet: Höhe folgt, mindestens 110 px, die Fläche behält mindestens 150 px.
+92. Programm in der Simulation (`?logo=1&programm=klein&liste=1`, 800 und 1200 × 760). Simulation starten, Doppelklick auf die LOGO!, S1 drücken und loslassen, S0 drücken, F1 auslösen. Erwartet: Das Programm steht ganz im Feld unter dem Plan; S1 macht alle Leitungen rot, nach dem Loslassen bleibt nur I1 blau, S0 setzt alles auf blau; ohne Versorgung blass mit „Keine Versorgung: Das Programm läuft nicht.“
+93. Programm in der Simulation, größer als das Feld (`&programm=gross`). Strg+Mausrad, Mausrad, Ziehen, Pfeiltasten, +, −, 0, Esc. Erwartet: Nur das Programm bewegt sich, die zuletzt angeklickte Fläche trägt den blauen Rahmen, 0 passt wieder ein, Esc schließt und gibt den Fokus an den Plan.
+94. Programm und Zuordnungsliste im Wechsel, Simulation beenden und wieder starten. Erwartet: immer nur eines im Feld; das Programm kommt mit der nächsten Simulation wieder.
+95. Programm im Symbol (`&live=symbol`). Erwartet: dasselbe Verhalten im Kasten der LOGO!, es folgt Zoom und Ausschnitt des Plans.
 
 ## Lauf
 
@@ -195,3 +199,7 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 | 89 | gesehen, ok; bei 760 px Höhe zeigt das Feld nur zwei Zeilen |
 | 90 | gesehen, ok |
 | 91 | Ziehen gesehen, ok; Pfeiltasten und Doppelklick nicht gespielt |
+| 92 | gesehen, ok (echte Maus- und Tasteneingaben in Edge ohne Fenster, ebenso 93 bis 95) |
+| 93 | gesehen, ok |
+| 94 | gesehen, ok |
+| 95 | gesehen, ok; bei 62 % Zoom des Plans ist der Kasten 131 × 35 Pixel groß und das Programm nicht lesbar |

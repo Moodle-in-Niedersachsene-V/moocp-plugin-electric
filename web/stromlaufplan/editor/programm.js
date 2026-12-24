@@ -12,6 +12,9 @@
  *     offen()                 die Kennung des Bauteils, dessen Programm offen ist, sonst null
  *     schliesse(uebernehmen)  zeigt den Plan wieder; mit `uebernehmen` bleibt das Programm, sonst kommt das von vorher zurück
  *   PlanProgramm.Sitzung      was dabei mit dem Plan geschieht (ohne DOM, siehe unten)
+ *   PlanProgramm.starteProgrammeditor(k, behaelter, bauteil, programm, zusatz)   der Editor der Logikaufgabe im Behälter;
+ *                           `zusatz` sind seine weiteren Optionen (auch für programm-anzeige.js)
+ *   PlanProgramm.titelFuer(bauteil)         „Programm von K1“
  *   PlanProgramm.aufgabeMitNamen(bauteil)   die Klemmen, benannt nach der Zuordnungsliste (ohne DOM, siehe unten)
  *
  * Jede Änderung steht sofort im Plan (und damit in Stand, Antwort und Entwurf), damit nichts verloren geht, wenn die Seite
@@ -115,11 +118,8 @@
   }
 
   /** Startet den Editor der Logikaufgabe im Behälter; nur hier entsteht er. Er passt den Zoom an, der Behälter muss sichtbar sein. */
-  function starteProgrammeditor(k, behaelter, b, programm, beiAenderung) {
-    return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(b), {
-      fuellen: true, stand: programm, nurLesen: k.lesen, version: k.optionen.version,
-      lesenHinweis: 'Nur Ansicht: Das Programm lässt sich nicht ändern, aber ausprobieren.', beiAenderung: beiAenderung,
-    });
+  function starteProgrammeditor(k, behaelter, b, programm, zusatz) {
+    return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(b), Object.assign({ fuellen: true, stand: programm, version: k.optionen.version }, zusatz));
   }
 
   /** Das Band über dem Programmeditor: { element, melde(text, fehler), laden, fertig, abbrechen }; Knöpfe, die es nicht gibt, sind null. */
@@ -241,10 +241,13 @@
       const halter = h('div', { class: 'sp-programm-halter' });
       const element = h('div', { class: 'le-wurzel sp-programm' + (k.optionen.fuellen ? ' sp-fuellen' : ''), tabindex: '-1' }, band.element, halter);
       const scroll = zeigeStattPlan(element);
-      const logik = starteProgrammeditor(k, halter, b, programm || undefined, (editor) => {
-        band.melde('', false);
-        sitzung.schreibe(editor.schaltung());
-        k.geaendert();
+      const logik = starteProgrammeditor(k, halter, b, programm || undefined, {
+        nurLesen: k.lesen, lesenHinweis: 'Nur Ansicht: Das Programm lässt sich nicht ändern, aber ausprobieren.',
+        beiAenderung: (editor) => {
+          band.melde('', false);
+          sitzung.schreibe(editor.schaltung());
+          k.geaendert();
+        },
       });
       sitzung.beginne(logik.schaltung());
       ansicht = { id, titel, sitzung, logik, element, scroll, dialoge: new EditorTeile.Dialog(element) };
@@ -280,5 +283,5 @@
     return { bauteile, hat, hindernis, oeffne, offen: () => (ansicht ? ansicht.id : null), schliesse };
   }
 
-  global.PlanProgramm = { baue, Sitzung, aufgabeMitNamen };
+  global.PlanProgramm = { baue, Sitzung, aufgabeMitNamen, titelFuer, starteProgrammeditor };
 })(typeof window !== 'undefined' ? window : globalThis);

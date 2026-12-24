@@ -1,12 +1,14 @@
 /*
  * Das Andockfeld des Stromlaufplan-Editors (global PlanAndockfeld): ein Streifen unter der Zeichenfläche, der immer höchstens
- * einen Inhalt zeigt (die Zuordnungsliste). Seine Oberkante lässt sich ziehen, mit den Pfeiltasten verschieben oder durch
+ * einen Inhalt zeigt (die Zuordnungsliste oder in der Simulation das Programm der LOGO!). Seine Oberkante lässt sich ziehen, mit den Pfeiltasten verschieben oder durch
  * Doppelklick zwischen normaler und großer Höhe umschalten; die Höhe bleibt, solange der Editor lebt. Wird von
  * editor/editor.js geladen und mit dem Kontext des Editors gebaut (siehe dort); läuft nur im Browser.
  *
  *   PlanAndockfeld.baue(k)   gibt zurück:
  *     element                  der Streifen; er steht in der Wurzel zwischen Fläche und Statuszeile
- *     zeige(feld)              zeigt { id, titel, kopf: [Element], inhalt: Element, schliessen() } und ersetzt, was zu sehen war
+ *     zeige(feld)              zeigt { id, titel, kopf: [Element], inhalt: Element, taste(e), schliessen() } und ersetzt, was zu sehen war;
+ *                              dessen `schliessen` ruft es vorher auf, ebenso wie der Knopf „×“; `taste` bekommt jede
+ *                              Taste, die im Feld gedrückt wird
  *     benenne(titel)           ändert die Überschrift
  *     schliesse()              blendet den Streifen aus (ruft `schliessen` nicht auf)
  *     offen()                  die `id` dessen, was zu sehen ist, sonst null
@@ -69,7 +71,10 @@
     });
     zu.addEventListener('click', () => { if (feld) feld.schliessen(); });
 
+    element.addEventListener('keydown', (e) => { if (feld) feld.taste(e); });
+
     function zeige(neu) {
+      if (feld) feld.schliessen();
       feld = neu;
       titel.textContent = neu.titel;
       element.setAttribute('aria-label', neu.titel);

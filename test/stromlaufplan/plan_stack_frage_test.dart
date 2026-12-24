@@ -289,6 +289,10 @@ void main() {
         'LogoEditor',
         'LogoPruef',
         '.bloecke',
+        'global.PlanAndockfeld = ',
+        'global.PlanZuordnung = ',
+        'global.PlanProgramm = ',
+        'global.PlanProgrammAnzeige = ',
       ]) {
         expect(t.contains(nicht), isFalse, reason: nicht);
       }

@@ -313,6 +313,9 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-lesen .le-bausteine, .le-lesen .le-nur-bearbeiten, .le-lesen .le-knopf-pruefen { display: none; }
 .le-lesen .le-flaeche .le-svg { cursor: grab; }
 .le-lesen.le-simulation .le-flaeche .le-svg { cursor: default; }
+/* Reine Anzeige fremder Werte (Option fremdeWerte): Verkleinert müssen die Farben der Leitungen noch zu sehen sein. */
+.le-fremd .le-stub, .le-fremd .le-leitung { stroke-width: 2.4; }
+.le-fremd .le-flaeche { overscroll-behavior: contain; }
 
 /* --- Schmaler Rahmen: Der Titel der Seitenwahl entfällt (die Symbolknöpfe stehen in gemeinsam/editor/teile.css). --- */
 @container le-editor (max-width: 1150px) {

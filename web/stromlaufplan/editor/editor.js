@@ -7,8 +7,8 @@
  * kern/plan-sim.js, kern/plan-pruef.js (nur für die Rückmeldung nötig), gemeinsam/editor/*.js, editor/leitungen.js,
  * editor/beschriftung.js, editor/symbole.js, editor/modell.js, editor/einrasten.js, editor/entwurf.js, editor/sim-steuerung.js,
  * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, editor/debug-abschnitte.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
- * eigenschaften.js, andockfeld.js, zuordnung.js, programm.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js)
- * und zuletzt diese Datei. Stile:
+ * eigenschaften.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Für eine Aufgabe
+ * mit LOGO! dahinter andockfeld.js, zuordnung.js, programm.js, programm-anzeige.js und der Editor der Logikaufgabe. Stile:
  * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
  *
  * Schnittstelle:
@@ -58,6 +58,8 @@
  *   hilfe                 Erstellmodus: die Hilfethemen { name: { titel, kurz, schritte? } } für den Knopf „Hilfe“ (editor/hilfe.js: PLAN_HILFE)
  *   warnungBeimVerlassen  Erstellmodus: true lässt den Browser vor dem Verlassen mit Ungespeichertem warnen
  *   version               Text, den die Debug-Informationen nennen
+ *   programmAnzeige       Wo die Simulation das Programm der LOGO! zeigt: 'feld' (Vorgabe) unter der Fläche oder 'symbol' im
+ *                         Symbol (nur die Entwicklerseite, zum Vergleich)
  *
  * Knopf „Debug-Informationen kopieren“ (rechts in der Statuszeile): im Erstellmodus sichtbar, auf Seiten für Lernende erst
  * nach fünfmaligem Betätigen der Statuszeile (gemeinsam/editor/debug.js); den Inhalt bestimmt editor/debug-abschnitte.js.
@@ -65,7 +67,8 @@
  * Der Kontext `k` verbindet die Teile: Er hält den Zustand, den mehrere Teile lesen und ändern (`modell`, `seite`, `aktion`,
  * `sim`, `lesen` …), die Elemente der Oberfläche und die Dienste, die ein Teil vom anderen braucht (`zeichne`, `geaendert`,
  * `zeigeMeldung` …). Jeder Teil wird mit ihm gebaut und gibt sein eigenes Objekt zurück, das unter seinem Namen am Kontext
- * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.andockfeld`, `k.zuordnung`, `k.programm`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
+ * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.andockfeld`, `k.zuordnung`, `k.programm`,
+ * `k.programmAnzeige`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
  * `k.huelle` umschließt die Wurzel des Plans und die Programmansicht (programm.js), die ihren Platz einnimmt; sie ist das
  * Element des Vollbilds. `k.oeffneProgramm(id)` öffnet das Programm eines Bauteils mit Innenleben.
  */
@@ -82,8 +85,7 @@
   const NOETIG = {
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
-    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften, PlanProgramm: global.PlanProgramm,
-    PlanAndockfeld: global.PlanAndockfeld, PlanZuordnung: global.PlanZuordnung,
+    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
     PlanDebug: global.PlanDebug,
@@ -122,6 +124,16 @@
 
   const SEITENNAME = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
   const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
+
+  /**
+   * Was die Teile der LOGO! dem Editor sagen, wenn sie nicht geladen sind: Eine Frage ohne LOGO! trägt sie nicht, und ohne
+   * plan-logo.js gibt es auch das Bauteil nicht (siehe planLogoEditorDateien in plan_quellen.dart).
+   */
+  const OHNE_LOGO = {
+    element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
+    schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {},
+  };
+  const teilDerLogo = (name, k) => (global[name] ? global[name].baue(k) : OHNE_LOGO);
 
   // ==================================================================
   // Oberfläche aufbauen
@@ -230,7 +242,7 @@
     k.status = new Statuszeile(k.statusZeile, () => k.aktualisiereAnzeige());
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
-    k.andockfeld = global.PlanAndockfeld.baue(k);
+    k.andockfeld = teilDerLogo('PlanAndockfeld', k);
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
       k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
     k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
@@ -348,6 +360,7 @@
     zeichneVorschau(k);
     k.aktualisiereAnzeige();
     k.zuordnung.zeige();
+    k.programmAnzeige.zeige();
   }
 
   const haloUm = (b, klasse) => {
@@ -463,8 +476,22 @@
     return gewaehlt.length === 1 ? gewaehlt[0] : ids.length === 1 ? ids[0] : null;
   }
 
+  /** Das Bauteil, dessen Programm der Knopf in der Simulation zeigt: das gezeigte, sonst das des Bearbeitens, sonst das erste. */
+  const anzeigeBauteil = (k) => k.programmAnzeige.offen() || programmBauteil(k) || k.programm.bauteile()[0];
+
+  /** Beim Bearbeiten öffnet der Knopf das Programm; in der Simulation schaltet er seine Anzeige ein und aus. */
   function aktualisiereProgrammknopf(k) {
     const knopf = k.knoepfe.programm;
+    const an = k.programmAnzeige.offen() !== null;
+    knopf.classList.toggle('sp-aktiv', an);
+    if (k.sim) {
+      knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
+      knopf.hidden = k.programm.bauteile().length === 0;
+      knopf.disabled = false;
+      knopf.title = an ? 'Das Programm der LOGO! ausblenden' : 'Das Programm der LOGO! mit den Signalen der Simulation zeigen (Doppelklick auf die LOGO!)';
+      return;
+    }
+    knopf.removeAttribute('aria-pressed');
     const grund = k.programm.hindernis() || (programmBauteil(k) === null ? 'Wähle zuerst das Bauteil, dessen Programm du öffnen willst.' : '');
     knopf.hidden = k.programm.bauteile().length === 0;
     knopf.disabled = grund !== '';
@@ -902,6 +929,7 @@
       else k.zuordnung.oeffne();
     });
     knoepfe.programm.addEventListener('click', () => {
+      if (k.sim) { k.programmAnzeige.schalte(anzeigeBauteil(k)); return; }
       const id = programmBauteil(k);
       if (id !== null) k.oeffneProgramm(id);
     });
@@ -1144,8 +1172,9 @@
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
-    k.zuordnung = global.PlanZuordnung.baue(k);
-    k.programm = global.PlanProgramm.baue(k);
+    k.zuordnung = teilDerLogo('PlanZuordnung', k);
+    k.programm = teilDerLogo('PlanProgramm', k);
+    k.programmAnzeige = teilDerLogo('PlanProgrammAnzeige', k);
     k.oeffneProgramm = k.programm.oeffne;
     k.strompfade = global.PlanStrompfade.baue(k);
     k.simModus = global.PlanSimModus.baue(k, k.simBand);

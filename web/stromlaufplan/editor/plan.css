@@ -110,7 +110,7 @@
 .sp-dock-titel { white-space: nowrap; }
 .sp-dock-kopfteile { display: flex; flex: 1; gap: 6px; }
 .sp-dock-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.sp-knopf-zuordnung.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
+.sp-knopf-zuordnung.sp-aktiv, .sp-knopf-programm.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
 /* Nebeneinander auch im 800 px breiten Rahmen der Frage, darunter die Ausgänge unter den Eingängen. So steht die ganze Liste ohne
    Blättern da, solange keine Adresse eine zweite Zeile hat. */
 .sp-zl { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding: 3px 8px 6px; }
@@ -133,7 +133,22 @@
 .sp-zl-knopf { height: 21px; padding: 0; font-size: 13px; line-height: 1; }
 .sp-zl-fest { background: #EEF0F2; }
 .sp-zl-fest .sp-zl-schloss { display: inline; }
-.sp-zl-fest .sp-zl-kommentar { background: #EEF0F2; }
+.sp-zl-fest .sp-zl-kommentar[readonly] { background: #EEF0F2; }
+
+/* --- Das Programm der LOGO! in der Simulation: im Andockfeld oder im Symbol (programm-anzeige.js) --- */
+.sp-pa { position: relative; height: 100%; min-height: 0; overflow: hidden; background: #fff; }
+.sp-pa-programm { height: 100%; }
+.sp-pa-programm > .le-wurzel { border: 0; }
+.sp-pa-aus .sp-pa-programm { opacity: .5; }
+.sp-pa-hinweis { flex: 1; align-self: center; min-width: 0; font-size: 12px; color: #444; }
+.sp-pa-wichtig { font-weight: 700; color: #B00020; }
+.sp-pa-symbol { position: absolute; z-index: 4; box-sizing: border-box; border: 1px solid #6E6E6E; background: #fff; }
+.sp-pa-ueber { position: absolute; inset: auto 0 0; padding: 0 3px; font-size: 11px; font-weight: 700; color: #B00020; background: rgba(255, 255, 255, .85); pointer-events: none; }
+.sp-pa-ueber:empty { display: none; }
+/* Rad und Ziehen gelten der Fläche unter dem Zeiger, die Tasten der zuletzt angeklickten: Die trägt den Rahmen. */
+.sp-pa:focus-within::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--le-auswahl); pointer-events: none; }
+.sp-mit-anzeige:focus .sp-flaeche, .sp-mit-anzeige .sp-flaeche:focus-within:not(:has(.sp-pa:focus-within)) { outline: 2px solid var(--le-auswahl); outline-offset: -2px; }
+.sp-mit-anzeige .sp-svg:focus { outline: none; }
 
 /* --- Editor: Aufbau (die gemeinsamen Teile stehen in gemeinsam/editor/teile.css) --- */
 .sp-wurzel { --sp-muster: var(--le-muster, #2E7D32); --sp-e-vorgabe: #283593; --sp-e-muster: #7B1FA2; --sp-e-probe: #00695C; }
@@ -272,9 +287,9 @@
 .sp-knopf-sim.sp-knopf-sim-an { background: #C62828; border-color: #8E0000; }
 .sp-knopf-sim.sp-knopf-sim-an:hover:not(:disabled) { background: #D32F2F; border-color: #8E0000; }
 
-/* In der Simulation weichen die Knöpfe des Bearbeitens (wie im Editor der Logikaufgabe), die Leiste ist gesperrt. */
+/* In der Simulation weichen die Knöpfe des Bearbeitens (wie im Editor der Logikaufgabe), und die Leiste macht dem Plan Platz. */
 .sp-simulation .le-nur-bearbeiten, .sp-simulation .sp-seitenwahl-titel { display: none; }
-.sp-simulation .sp-bausteine { opacity: .45; pointer-events: none; }
+.sp-simulation .sp-bausteine { display: none; }
 .sp-simulation .sp-leitung, .sp-simulation .sp-l.sp-schiene { stroke-width: 2.2; }
 .sp-leitung.sp-pot-phase { stroke: var(--sp-phase); }
 .sp-leitung.sp-pot-n { stroke: var(--sp-neutral); }

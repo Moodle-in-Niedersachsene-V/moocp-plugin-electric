@@ -274,7 +274,7 @@
 .sp-dock-titel { white-space: nowrap; }
 .sp-dock-kopfteile { display: flex; flex: 1; gap: 6px; }
 .sp-dock-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.sp-knopf-zuordnung.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
+.sp-knopf-zuordnung.sp-aktiv, .sp-knopf-programm.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
 /* Nebeneinander auch im 800 px breiten Rahmen der Frage, darunter die Ausgänge unter den Eingängen. So steht die ganze Liste ohne
    Blättern da, solange keine Adresse eine zweite Zeile hat. */
 .sp-zl { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding: 3px 8px 6px; }
@@ -297,7 +297,22 @@
 .sp-zl-knopf { height: 21px; padding: 0; font-size: 13px; line-height: 1; }
 .sp-zl-fest { background: #EEF0F2; }
 .sp-zl-fest .sp-zl-schloss { display: inline; }
-.sp-zl-fest .sp-zl-kommentar { background: #EEF0F2; }
+.sp-zl-fest .sp-zl-kommentar[readonly] { background: #EEF0F2; }
+
+/* --- Das Programm der LOGO! in der Simulation: im Andockfeld oder im Symbol (programm-anzeige.js) --- */
+.sp-pa { position: relative; height: 100%; min-height: 0; overflow: hidden; background: #fff; }
+.sp-pa-programm { height: 100%; }
+.sp-pa-programm > .le-wurzel { border: 0; }
+.sp-pa-aus .sp-pa-programm { opacity: .5; }
+.sp-pa-hinweis { flex: 1; align-self: center; min-width: 0; font-size: 12px; color: #444; }
+.sp-pa-wichtig { font-weight: 700; color: #B00020; }
+.sp-pa-symbol { position: absolute; z-index: 4; box-sizing: border-box; border: 1px solid #6E6E6E; background: #fff; }
+.sp-pa-ueber { position: absolute; inset: auto 0 0; padding: 0 3px; font-size: 11px; font-weight: 700; color: #B00020; background: rgba(255, 255, 255, .85); pointer-events: none; }
+.sp-pa-ueber:empty { display: none; }
+/* Rad und Ziehen gelten der Fläche unter dem Zeiger, die Tasten der zuletzt angeklickten: Die trägt den Rahmen. */
+.sp-pa:focus-within::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--le-auswahl); pointer-events: none; }
+.sp-mit-anzeige:focus .sp-flaeche, .sp-mit-anzeige .sp-flaeche:focus-within:not(:has(.sp-pa:focus-within)) { outline: 2px solid var(--le-auswahl); outline-offset: -2px; }
+.sp-mit-anzeige .sp-svg:focus { outline: none; }
 
 /* --- Editor: Aufbau (die gemeinsamen Teile stehen in gemeinsam/editor/teile.css) --- */
 .sp-wurzel { --sp-muster: var(--le-muster, #2E7D32); --sp-e-vorgabe: #283593; --sp-e-muster: #7B1FA2; --sp-e-probe: #00695C; }
@@ -436,9 +451,9 @@
 .sp-knopf-sim.sp-knopf-sim-an { background: #C62828; border-color: #8E0000; }
 .sp-knopf-sim.sp-knopf-sim-an:hover:not(:disabled) { background: #D32F2F; border-color: #8E0000; }
 
-/* In der Simulation weichen die Knöpfe des Bearbeitens (wie im Editor der Logikaufgabe), die Leiste ist gesperrt. */
+/* In der Simulation weichen die Knöpfe des Bearbeitens (wie im Editor der Logikaufgabe), und die Leiste macht dem Plan Platz. */
 .sp-simulation .le-nur-bearbeiten, .sp-simulation .sp-seitenwahl-titel { display: none; }
-.sp-simulation .sp-bausteine { opacity: .45; pointer-events: none; }
+.sp-simulation .sp-bausteine { display: none; }
 .sp-simulation .sp-leitung, .sp-simulation .sp-l.sp-schiene { stroke-width: 2.2; }
 .sp-leitung.sp-pot-phase { stroke: var(--sp-phase); }
 .sp-leitung.sp-pot-n { stroke: var(--sp-neutral); }
@@ -1831,7 +1846,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
-    ['pruefform', 'klemmen', 'umfang'].forEach((f) => {
+    ['pruefform', 'klemmen', 'umfang', 'werte'].forEach((f) => {
       if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
         throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
       }
@@ -1845,6 +1860,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       pruefform: verhalten.pruefform,
       klemmen: verhalten.klemmen,
       umfang: verhalten.umfang,
+      werte: verhalten.werte,
     });
   }
   function angemeldetesVerhalten(bauteil) {
@@ -1854,6 +1870,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function umfangInneres(bauteil) {
     const v = angemeldetesVerhalten(bauteil);
     return v === undefined || v.umfang === undefined ? null : v.umfang(kopiereJson(bauteil.inneres));
+  }
+  function werteInneres(bauteil, anzeige) {
+    const v = angemeldetesVerhalten(bauteil);
+    const innen = anzeige.innenleben[bauteil.id];
+    if (v === undefined || v.werte === undefined || innen === undefined || !innen.versorgt) return null;
+    return v.werte(kopiereJson(bauteil.inneres), kopiereJson(anzeige.inneres[bauteil.id].zustand), innen.ein.slice());
   }
   function pruefformInneres(bauteil) {
     const v = angemeldetesVerhalten(bauteil);
@@ -3526,7 +3548,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres, pruefformInneres, umfangInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
+    registriereInneres, pruefformInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
   };
 });
 ;
@@ -6835,12 +6857,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
   const { klemme } = EditorTeile;
   class Ansicht {
-    constructor(flaeche, svg, { zeichne, inhalt, rand }) {
+    constructor(flaeche, svg, { zeichne, inhalt, rand, zoomMin }) {
       this.flaeche = flaeche;
       this.svg = svg;
       this.zeichne = zeichne;
       this.inhalt = inhalt;
       this.rand = rand;
+      this.zoomMin = zoomMin || Ansicht.ZOOM_MIN;
       this.zoom = 1;
     }
     punkt(e) {
@@ -6849,7 +6872,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     setzeZoom(neu, ankerX, ankerY) {
       const flaeche = this.flaeche;
-      neu = klemme(neu, Ansicht.ZOOM_MIN, Ansicht.ZOOM_MAX);
+      neu = klemme(neu, this.zoomMin, Ansicht.ZOOM_MAX);
       if (Math.abs(neu - this.zoom) < 1e-6) return;
       const r = flaeche.getBoundingClientRect();
       const ox = ankerX === undefined ? flaeche.clientWidth / 2 : ankerX - r.left;
@@ -6861,7 +6884,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       flaeche.scrollTop = my * this.zoom - oy;
     }
     einpassen(nurBreite) {
-      const { ZOOM_MIN, ZOOM_MAX, ZOOM_EINPASSEN_MAX } = Ansicht;
+      const { ZOOM_MAX, ZOOM_EINPASSEN_MAX } = Ansicht;
+      const { zoomMin } = this;
       const flaeche = this.flaeche;
       if (!flaeche.clientWidth || !flaeche.clientHeight) return;     // Editor ist nicht sichtbar
       const inhalt = this.inhalt();
@@ -6869,12 +6893,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const rechne = () => {
         let z = flaeche.clientWidth / breite;
         if (!nurBreite) z = Math.min(z, flaeche.clientHeight / hoehe);
-        return klemme(Math.min(z, nurBreite ? 1 : ZOOM_EINPASSEN_MAX), ZOOM_MIN, ZOOM_MAX);
+        return klemme(Math.min(z, nurBreite ? 1 : ZOOM_EINPASSEN_MAX), zoomMin, ZOOM_MAX);
       };
       this.zoom = rechne();
       this.zeichne();
-      for (let i = 0; i < 2 && flaeche.scrollWidth > flaeche.clientWidth + 1 && this.zoom > ZOOM_MIN; i++) {
-        this.zoom = klemme(Math.min(this.zoom, rechne()) * 0.97, ZOOM_MIN, ZOOM_MAX);
+      for (let i = 0; i < 2 && flaeche.scrollWidth > flaeche.clientWidth + 1 && this.zoom > zoomMin; i++) {
+        this.zoom = klemme(Math.min(this.zoom, rechne()) * 0.97, zoomMin, ZOOM_MAX);
         this.zeichne();
       }
       flaeche.scrollLeft = 0; flaeche.scrollTop = 0;
@@ -8301,6 +8325,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const zeile = (dy, breite) => linie(60, y + dy, 60 + breite, y + dy, 'sp-l sp-logo-bild' + zusatz);
     return [rechteck(40, y, 120, LOGO_Y.anzeigeHoehe, 'sp-k sp-logo-anzeige' + zusatz), zeile(9, 80), zeile(17, 52), zeile(25, 66)];
   }
+  function anzeigeFlaeche(bauteil) {
+    const xWerte = Bib.eintrag(bauteil.typ).anschluesse.map((a) => a.x);
+    const links = Math.min(...xWerte) - LOGO_RAND + 3;
+    const oben = LOGO_Y.markeEin + 8;
+    return { x: links, y: oben, breite: Math.max(...xWerte) + LOGO_RAND - 3 - links, hoehe: LOGO_Y.markeAus - 2 - oben };
+  }
   function logoPalette() {
     const kinder = [rechteck(0, 6, 44, 28, 'sp-k sp-logo')];
     for (let x = 6; x <= 38; x += 8) kinder.push(linie(x, 0, x, 6), linie(x, 34, x, 40));
@@ -8525,7 +8555,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     '.sp-anschlusstext, .sp-freitext { font-size: 10px; }',
     '.sp-strompfad { font-size: 14px; }',
   ].join('\n');
-  global.PlanSymbole = { SYMBOLE, zeichne, palette, paletteMass, begrenzung, DRUCK_STIL };
+  global.PlanSymbole = { SYMBOLE, zeichne, palette, paletteMass, begrenzung, anzeigeFlaeche, DRUCK_STIL };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -8612,17 +8642,25 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return o;
     }).filter((o) => anzahl.get(o.adresse) > 1 || ZEILENFELDER.some((f) => hat(o, f)));
   }
-  function fehlendeZeilen(soll, ist) {
-    const text = (z) => JSON.stringify([z.adresse].concat(ZEILENFELDER.map((f) => z[f] || '')));
-    const rest = (ist || []).map(text);
-    return soll.filter((z) => {
-      const stelle = rest.indexOf(text(z));
-      if (stelle >= 0) rest.splice(stelle, 1);
-      return stelle < 0;
+  const ausgefuellt = (z) => ZEILENFELDER.filter((f) => z[f]);
+  function ordneZeilen(soll, ist) {
+    const vergeben = ist.map(() => -1);
+    const passt = (s, z) => z.adresse === s.adresse && ausgefuellt(s).every((f) => z[f] === s[f]);
+    const finde = (i, besucht) => ist.some((z, j) => {
+      if (besucht.has(j) || !passt(soll[i], z)) return false;
+      besucht.add(j);
+      if (vergeben[j] >= 0 && !finde(vergeben[j], besucht)) return false;
+      vergeben[j] = i;
+      return true;
     });
+    soll.forEach((z, i) => finde(i, new Set()));
+    return vergeben;
+  }
+  function fehlendeZeilen(soll, ist) {
+    return soll.length - ordneZeilen(soll, ist || []).filter((i) => i >= 0).length;
   }
   function vorgabeZeilen(b) {
-    return (b.zuordnung || []).filter((z) => ZEILENFELDER.some((f) => z[f]));
+    return (b.zuordnung || []).filter((z) => ausgefuellt(z).length > 0);
   }
   function istText(b) {
     const e = PlanBibliothek.eintrag(b.typ);
@@ -8879,7 +8917,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
         if (!c) probleme.push('„' + bauteilTitel(b) + '“ fehlt');
         else {
           if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
-          if (hatInnenleben(b.typ) && fehlendeZeilen(vorgabeZeilen(b), c.zuordnung).length > 0) {
+          if (hatInnenleben(b.typ) && fehlendeZeilen(vorgabeZeilen(b), c.zuordnung) > 0) {
             probleme.push('die Zuordnungsliste von ' + (kennzeichenSchluessel(b.bmk) || 'der ' + PlanBibliothek.eintrag(b.typ).name) + ' ist anders');
           }
         }
@@ -9166,6 +9204,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const b = soll && soll.bauteile.find((x) => x.id === id);
       return b ? klon(vorgabeZeilen(b)) : [];
     }
+    festeZeilenfelder(id) {
+      const b = this._bauteil(id);
+      const vorgabe = this.festeZuordnung(id);
+      return ordneZeilen(vorgabe, (b && b.zuordnung) || []).map((i) => (i < 0 ? [] : ausgefuellt(vorgabe[i])));
+    }
     setzeZuordnung(id, zeilen, von) {
       if (this.nurLesen) return { ok: false };
       const b = this._bauteil(id);
@@ -9178,9 +9221,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const alt = b.zuordnung || [];
       if (JSON.stringify(neu) === JSON.stringify(alt)) return { ok: false };
       const vorhanden = this.festeZuordnung(id);
-      const da = fehlendeZeilen(vorhanden, alt);
-      if (fehlendeZeilen(vorhanden, neu).length > da.length) {
-        return { ok: false, fehler: 'Diese Zeile ist von der Aufgabe vorgegeben und lässt sich nicht ändern oder löschen.' };
+      if (fehlendeZeilen(vorhanden, neu) > fehlendeZeilen(vorhanden, alt)) {
+        return { ok: false, fehler: 'Das ist von der Aufgabe vorgegeben und lässt sich nicht ändern oder löschen.' };
       }
       return this._bearbeite(von, () => {
         const ziel = this._bauteil(id);
@@ -10992,7 +11034,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
     function beiRunter(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       k.wurzel.focus({ preventScroll: true });
-      if (k.sim) { k.simModus.zeigerRunter(e); return; }
+      if (k.sim) {
+        const id = istDoppelklick(e) ? bauteilVonTreffer(trefferBei(k.punkt(e))) : null;
+        if (id && k.programm.hat(id)) k.programmAnzeige.schalte(id);
+        else k.simModus.zeigerRunter(e);
+        return;
+      }
       if (k.lesen) {
         if (istDoppelklick(e)) {
           e.preventDefault();
@@ -11580,599 +11627,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
-  const EditorTeile = global.EditorTeile;
-  if (!EditorTeile || !EditorTeile.dom) throw new Error('PlanAndockfeld: die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
-  const { h, fange } = EditorTeile.dom;
-  const NORMAL = 268;
-  const MINDEST = 110;
-  const FLAECHE_MINDEST = 150;
-  const SCHRITT = 24;
-  function baue(k) {
-    let hoehe = NORMAL;
-    let feld = null;
-    let zug = null;
-    const titel = h('strong', { class: 'sp-dock-titel' });
-    const kopfMitte = h('span', { class: 'sp-dock-kopfteile' });
-    const zu = h('button', { type: 'button', class: 'le-dialog-zu sp-dock-zu', 'aria-label': 'Schließen', title: 'Schließen (Esc)', text: '×' });
-    const griff = h('div', {
-      class: 'sp-dock-griff', role: 'separator', 'aria-orientation': 'horizontal', tabindex: '0', 'aria-label': 'Höhe des Feldes',
-      title: 'Höhe ändern: ziehen, Pfeiltasten oder Doppelklick',
-    });
-    const inhalt = h('div', { class: 'sp-dock-inhalt' });
-    const element = h('div', { class: 'sp-dock', hidden: true, role: 'group' }, griff, h('div', { class: 'sp-dock-kopf' }, titel, kopfMitte, zu), inhalt);
-    function hoechstens() {
-      const platz = k.haupt.offsetHeight + element.offsetHeight - FLAECHE_MINDEST;
-      return Math.max(MINDEST, k.optionen.fuellen && platz > 0 ? platz : 560);
-    }
-    function setzeHoehe(neu) {
-      hoehe = Math.min(Math.max(Math.round(neu), MINDEST), hoechstens());
-      element.style.height = hoehe + 'px';
-      griff.setAttribute('aria-valuenow', String(hoehe));
-    }
-    griff.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      griff.focus({ preventScroll: true });
-      fange(griff, e);
-      zug = { y: e.clientY, hoehe: element.offsetHeight };
-    });
-    griff.addEventListener('pointermove', (e) => { if (zug) setzeHoehe(zug.hoehe + zug.y - e.clientY); });
-    const lass = () => { zug = null; };
-    griff.addEventListener('pointerup', lass);
-    griff.addEventListener('pointercancel', lass);
-    griff.addEventListener('dblclick', () => setzeHoehe(hoehe === NORMAL ? hoechstens() : NORMAL));
-    griff.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-      e.preventDefault();
-      setzeHoehe(element.offsetHeight + (e.key === 'ArrowUp' ? SCHRITT : -SCHRITT));
-    });
-    zu.addEventListener('click', () => { if (feld) feld.schliessen(); });
-    function zeige(neu) {
-      feld = neu;
-      titel.textContent = neu.titel;
-      element.setAttribute('aria-label', neu.titel);
-      kopfMitte.replaceChildren(...(neu.kopf || []));
-      inhalt.replaceChildren(neu.inhalt);
-      element.hidden = false;
-      setzeHoehe(hoehe);
-    }
-    function benenne(text) {
-      if (titel.textContent === text) return;
-      titel.textContent = text;
-      element.setAttribute('aria-label', text);
-    }
-    function schliesse() {
-      feld = null;
-      zug = null;
-      element.hidden = true;
-      inhalt.replaceChildren();
-    }
-    return { element, zeige, benenne, schliesse, offen: () => (feld ? feld.id : null) };
-  }
-  global.PlanAndockfeld = { baue };
-})(typeof window !== 'undefined' ? window : globalThis);
-(function (global) {
-  'use strict';
-  const Bib = global.PlanBibliothek;
-  const PlanSim = global.PlanSim;
-  const EditorTeile = global.EditorTeile;
-  if (!Bib || !PlanSim || !EditorTeile || !EditorTeile.dom) {
-    throw new Error('PlanZuordnung: PlanBibliothek, PlanSim und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
-  }
-  const { h } = EditorTeile.dom;
-  const schluessel = Bib.kennzeichenSchluessel;
-  const ID = 'zuordnung';
-  const MAX_ZEILEN = 64;
-  const VERHALTEN = [ ['', '–'], ['schliesser', 'Schließer (betätigt = 1)'], ['oeffner', 'Öffner (betätigt = 0)'] ];
-  const VORGEGEBEN = 'Von der Aufgabe vorgegeben';
-  function ausVerdrahtung(adressen, zeilen, textFuer) {
-    const neu = [];
-    const offen = [];
-    adressen.forEach((a) => {
-      const bisher = zeilen.filter((z) => z.adresse === a.adresse);
-      const zeileMit = (name) => bisher.find((z) => schluessel(z.bmk) === name);
-      const mit = (z, g) => {
-        const aus = Object.assign({}, z);
-        if (a.eingang && g.verhalten !== null) aus.verhalten = g.verhalten;
-        return aus;
-      };
-      a.unmittelbar.forEach((g) => {
-        const zeile = mit(Object.assign({ adresse: a.adresse, bmk: g.kennzeichen }, zeileMit(g.kennzeichen)), g);
-        const text = zeile.kommentar || textFuer(g.kennzeichen);
-        if (text) zeile.kommentar = text;
-        neu.push(zeile);
-      });
-      let weiter = 0;
-      a.mittelbar.forEach((g) => {
-        const z = zeileMit(g.kennzeichen);
-        if (!z) return;
-        neu.push(mit(z, g));
-        weiter += 1;
-      });
-      bisher.filter((z) => schluessel(z.bmk) === '' && (z.kommentar || z.verhalten)).forEach((z) => neu.push(Object.assign({}, z)));
-      if (a.unmittelbar.length === 0 && weiter === 0 && a.mittelbar.length > 0) offen.push(a.adresse);
-    });
-    return { zeilen: neu, offen: offen };
-  }
-  function betriebsmittelDesPlans(bauteile, ausser) {
-    const nachName = new Map();
-    bauteile.forEach((b) => {
-      const name = schluessel(b.bmk);
-      const e = Bib.eintrag(b.typ);
-      if (name === '' || !e || b.id === ausser || e.rolle === 'text' || e.rolle === 'quelle') return;
-      const haupt = e.antrieb !== null;
-      if (!nachName.has(name) || (haupt && !nachName.get(name).haupt)) {
-        nachName.set(name, { haupt: haupt, art: haupt ? PlanSim.artName(e.antrieb).replace(/^eine? /, '') : e.name });
-      }
-    });
-    return Array.from(nachName.keys()).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
-      .map((name) => [name, name + ' (' + nachName.get(name).art + ')']);
-  }
-  const zeilenText = (z) => JSON.stringify([z.adresse, z.bmk || '', z.verhalten || '', z.kommentar || '']);
-  function baue(k) {
-    let ansicht = null;
-    let eingabe = null;
-    const hat = (id) => {
-      const b = k.bauteilMitId(id);
-      const e = b ? Bib.eintrag(b.typ) : null;
-      return !!e && e.adressen !== null && e.adressen !== undefined;
-    };
-    const bauteile = () => k.modell.bauteile.map((b) => b.id).filter(hat);
-    const gesperrt = () => k.lesen || !!k.sim;
-    function uebernimm() {
-      if (!eingabe) return;
-      const e = eingabe;
-      eingabe = null;
-      if (e.modell.verbuche(e.vorher)) k.aktualisiereAnzeige();
-    }
-    function liesZeile(z) {
-      const aus = Object.assign({}, z.roh, { adresse: z.adresse });
-      if (z.wahl.value !== schluessel(z.roh.bmk)) aus.bmk = z.wahl.value;
-      if (z.verhalten) aus.verhalten = z.verhalten.value;
-      aus.kommentar = z.kommentar.value;
-      return aus;
-    }
-    const liesAlle = () => ansicht.zeilen.map(liesZeile);
-    function setze(zeilen) {
-      uebernimm();
-      const r = k.modell.setzeZuordnung(ansicht.id, zeilen);
-      if (r.fehler) k.zeigeMeldung(r.fehler, true);
-      if (r.ok) k.geaendert();
-      else zeige();
-      return r.ok;
-    }
-    function tippe() {
-      if (eingabe && (eingabe.modell !== k.modell || k.modell.merke() !== eingabe.letzter)) uebernimm();
-      const vorher = eingabe ? eingabe.vorher : k.modell.merke();
-      const r = k.modell.setzeZuordnung(ansicht.id, liesAlle(), vorher);
-      if (r.fehler) k.zeigeMeldung(r.fehler, true);
-      if (!r.ok) return;
-      eingabe = { modell: k.modell, vorher: vorher, letzter: k.modell.merke() };
-      k.geaendert();
-    }
-    function ergaenzeZeile(adresse) {
-      const zeilen = liesAlle();
-      let stelle = zeilen.length;
-      zeilen.forEach((z, i) => { if (z.adresse === adresse) stelle = i + 1; });
-      const nummer = zeilen.filter((z) => z.adresse === adresse).length;
-      zeilen.splice(stelle, 0, { adresse: adresse });
-      if (setze(zeilen)) fokussiere(adresse + '|' + nummer + '|wahl');
-    }
-    function entferneZeile(zeile) {
-      const zeilen = liesAlle();
-      zeilen.splice(ansicht.zeilen.indexOf(zeile), 1);
-      if (setze(zeilen)) fokussiere(zeile.adresse + '|0|wahl');
-    }
-    function fuelle() {
-      if (gesperrt()) return;
-      uebernimm();
-      const r = global.PlanPruef.zuordnung(k.modell.schaltung());
-      if (!r.gueltig) { k.zeigeMeldung('Die Liste lässt sich nicht füllen: ' + r.fehler.join(' '), true); return; }
-      const bezug = r.bauteile.find((x) => x.kennung === ansicht.id);
-      if (!bezug) return;
-      const texte = k.entwurf ? k.entwurf.betriebsmittel : k.aufgabe.betriebsmittel || [];
-      const textFuer = (name) => {
-        const bm = texte.find((x) => schluessel(x.kennzeichen) === name);
-        return bm && typeof bm.text === 'string' ? bm.text : '';
-      };
-      const b = k.bauteilMitId(ansicht.id);
-      const neu = ausVerdrahtung(bezug.adressen, b.zuordnung || [], textFuer);
-      const geaendert = setze(neu.zeilen);
-      const offen = neu.offen.length ? ' Bei ' + neu.offen.join(', ') + ' steht nichts unmittelbar an: Trag das Betriebsmittel selbst ein.' : '';
-      k.zeigeMeldung((geaendert ? 'Aus der Verdrahtung gefüllt. Strg+Z nimmt es zurück.' : 'Die Liste passt schon zur Verdrahtung.') + offen, false);
-    }
-    const feldSchluessel = () => {
-      const a = document.activeElement;
-      return a && ansicht && ansicht.inhalt.contains(a) ? a.getAttribute('data-feld') : null;
-    };
-    function fokussiere(name) {
-      const n = ansicht && ansicht.inhalt.querySelector('[data-feld="' + name + '"]');
-      if (n) n.focus();
-    }
-    function naechsteZeile(zeile) {
-      const rest = ansicht.zeilen.slice(ansicht.zeilen.indexOf(zeile) + 1);
-      const ziel = rest.find((z) => !z.wahl.disabled);
-      if (ziel) ziel.wahl.focus();
-    }
-    const auswahl = (klasse, name, eintraege) => h('select', { class: 'le-feld ' + klasse, 'aria-label': name },
-      ...eintraege.map((e) => h('option', { value: e[0], text: e[1] })));
-    function baueZeile(adresse, eingang, nummer, eintraege, voll) {
-      const zusatz = nummer > 0 ? ', ' + (nummer + 1) + '. Zeile' : '';
-      const wahl = auswahl('sp-zl-wahl', adresse + ' Betriebsmittel' + zusatz, eintraege);
-      const verhalten = eingang ? auswahl('sp-zl-verhalten', adresse + ' Schaltverhalten' + zusatz, VERHALTEN) : null;
-      const kommentar = h('input', { type: 'text', class: 'le-feld sp-zl-kommentar', maxlength: Bib.TEXT_ZEICHEN, autocomplete: 'off', 'aria-label': adresse + ' Kommentar' + zusatz });
-      const signal = h('span', { class: 'sp-zl-signal' });
-      const knopf = nummer === 0
-        ? h('button', { type: 'button', class: 'le-knopf sp-zl-knopf', text: '+', title: 'Noch ein Betriebsmittel an ' + adresse + ' eintragen', 'aria-label': 'Zeile für ' + adresse + ' ergänzen' })
-        : h('button', { type: 'button', class: 'le-knopf sp-zl-knopf', text: '×', title: 'Diese Zeile entfernen', 'aria-label': adresse + ', ' + (nummer + 1) + '. Zeile entfernen' });
-      const schloss = h('span', { class: 'sp-zl-schloss', 'aria-hidden': 'true', text: '🔒' });
-      const element = h('div', { class: 'sp-zl-zeile' },
-        h('span', { class: 'sp-zl-adresse', text: nummer === 0 ? adresse : '' }, schloss), signal, wahl,
-        verhalten || h('span', { class: 'sp-zl-ohne', text: '–', title: 'Ein Ausgang schaltet immer wie ein Schließer; hier ist nichts anzugeben.' }),
-        kommentar, knopf);
-      const zeile = { adresse, eingang, nummer, element, wahl, verhalten, kommentar, signal, knopf, roh: {}, voll: voll && nummer === 0 };
-      [ [wahl, 'wahl'], [verhalten, 'verhalten'], [kommentar, 'kommentar'], [knopf, 'knopf'] ].forEach((f) => {
-        if (f[0]) f[0].setAttribute('data-feld', adresse + '|' + nummer + '|' + f[1]);
-      });
-      wahl.addEventListener('change', () => setze(liesAlle()));
-      if (verhalten) verhalten.addEventListener('change', () => setze(liesAlle()));
-      kommentar.addEventListener('input', tippe);
-      kommentar.addEventListener('change', uebernimm);
-      kommentar.addEventListener('blur', uebernimm);
-      kommentar.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        uebernimm();
-        naechsteZeile(zeile);
-      });
-      knopf.addEventListener('click', () => (nummer === 0 ? ergaenzeZeile(adresse) : entferneZeile(zeile)));
-      return zeile;
-    }
-    const spaltenKopf = (eingang) => h('div', { class: 'sp-zl-zeile sp-zl-spaltenkopf', 'aria-hidden': 'true' },
-      ...['', '', 'Betriebsmittel', eingang ? 'Schaltverhalten' : '', 'Kommentar', ''].map((t) => h('span', { text: t })));
-    function baueFelder(adressen, je, eintraege, voll) {
-      const fokus = feldSchluessel();
-      ansicht.zeilen = [];
-      const spalte = (name, liste, eingang) => h('div', { class: 'sp-zl-spalte' + (eingang ? '' : ' sp-zl-ausgaenge'), role: 'group', 'aria-label': name },
-        h('div', { class: 'sp-zl-gruppe', text: name }), spaltenKopf(eingang),
-        ...liste.map((adresse) => {
-          const anzahl = je.get(adresse).length;
-          const zeilen = [];
-          for (let i = 0; i < anzahl; i++) zeilen.push(baueZeile(adresse, eingang, i, eintraege, voll));
-          ansicht.zeilen.push(...zeilen);
-          return h('div', { class: 'sp-zl-adressblock' }, ...zeilen.map((z) => z.element));
-        }));
-      ansicht.inhalt.replaceChildren(spalte('Eingänge', adressen.eingaenge, true), spalte('Ausgänge', adressen.ausgaenge, false));
-      if (fokus) fokussiere(fokus);
-    }
-    function setzeWert(feld, wert) {
-      if (feld.value !== wert) feld.value = wert;
-    }
-    function signalVon(id, adressen, zeile) {
-      if (!k.sim || !k.sim.letzte || !k.sim.letzte.innenleben) return null;
-      const innen = k.sim.letzte.innenleben[id];
-      if (!innen || !innen.versorgt) return '–';
-      const liste = zeile.eingang ? adressen.eingaenge : adressen.ausgaenge;
-      return String((zeile.eingang ? innen.ein : innen.aus)[liste.indexOf(zeile.adresse)]);
-    }
-    function zeige() {
-      if (!ansicht) return;
-      if (!hat(ansicht.id)) {
-        const andere = bauteile();
-        if (andere.length === 0) { schliesse(false); return; }
-        ansicht.id = andere[0];
-      }
-      const b = k.bauteilMitId(ansicht.id);
-      const adressen = Bib.eintrag(b.typ).adressen;
-      const liste = b.zuordnung || [];
-      const je = new Map(adressen.eingaenge.concat(adressen.ausgaenge).map((a) => [a, liste.filter((z) => z.adresse === a)]));
-      je.forEach((zeilen, a) => { if (zeilen.length === 0) je.set(a, [{ adresse: a }]); });
-      const eintraege = [ ['', '– keines –'] ].concat(betriebsmittelDesPlans(k.modell.bauteile, b.id));
-      liste.forEach((z) => {
-        const name = schluessel(z.bmk);
-        if (name !== '' && !eintraege.some((e) => e[0] === name)) eintraege.push([name, name + ' (nicht im Plan)']);
-      });
-      const voll = liste.length >= MAX_ZEILEN;
-      const struktur = JSON.stringify([ansicht.id, Array.from(je.values()).map((z) => z.length), eintraege, voll]);
-      if (struktur !== ansicht.struktur) {
-        ansicht.struktur = struktur;
-        baueFelder(adressen, je, eintraege, voll);
-      }
-      k.andockfeld.benenne('Zuordnungsliste ' + (schluessel(b.bmk) !== '' ? schluessel(b.bmk) : 'der ' + Bib.eintrag(b.typ).name));
-      const vorgabe = k.modell.festeZuordnung(b.id).map(zeilenText);
-      const aus = gesperrt();
-      const nr = new Map();
-      ansicht.zeilen.forEach((zeile) => {
-        const i = nr.get(zeile.adresse) || 0;
-        nr.set(zeile.adresse, i + 1);
-        zeile.roh = je.get(zeile.adresse)[i];
-        const stelle = vorgabe.indexOf(zeilenText(zeile.roh));
-        const fest = stelle >= 0;
-        if (fest) vorgabe.splice(stelle, 1);
-        setzeWert(zeile.wahl, schluessel(zeile.roh.bmk));
-        if (zeile.verhalten) setzeWert(zeile.verhalten, zeile.roh.verhalten || '');
-        setzeWert(zeile.kommentar, zeile.roh.kommentar || '');
-        zeile.wahl.disabled = aus || fest;
-        if (zeile.verhalten) zeile.verhalten.disabled = aus || fest;
-        zeile.kommentar.readOnly = aus || fest;
-        zeile.knopf.disabled = aus || zeile.voll || (fest && zeile.nummer > 0);
-        zeile.knopf.style.visibility = k.lesen ? 'hidden' : '';
-        zeile.element.classList.toggle('sp-zl-fest', fest);
-        zeile.element.title = fest ? VORGEGEBEN : '';
-        const signal = signalVon(b.id, adressen, zeile);
-        zeile.signal.textContent = signal === null || zeile.nummer > 0 ? '' : signal;
-        zeile.signal.classList.toggle('sp-zl-eins', signal === '1');
-        zeile.signal.title = signal === null ? '' : signal === '–' ? 'Die LOGO! hat keine Versorgung.' : 'Signal an ' + zeile.adresse + ': ' + signal;
-      });
-      ansicht.inhalt.classList.toggle('sp-zl-sim', !!k.sim);
-      if (ansicht.fuellen) ansicht.fuellen.disabled = aus;
-    }
-    function schliesse(fokus) {
-      if (!ansicht) return;
-      uebernimm();
-      ansicht = null;
-      k.andockfeld.schliesse();
-      k.aktualisiereAnzeige();
-      if (fokus) k.wurzel.focus({ preventScroll: true });
-    }
-    function beiTaste(e) {
-      if (k.dialoge.offen || k.menues.offen) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        schliesse(true);
-        return;
-      }
-      const taste = e.key.toLowerCase();
-      const strg = e.ctrlKey || e.metaKey;
-      if (strg && (taste === 's' || taste === 'o')) return;
-      e.stopPropagation();
-      if (!strg || (taste !== 'z' && taste !== 'y') || e.target.tagName === 'INPUT') return;
-      e.preventDefault();
-      if (taste === 'y' || e.shiftKey) k.wieder();
-      else k.zurueck();
-    }
-    function oeffne(id) {
-      const ziel = id !== undefined && hat(id) ? id : bauteile()[0];
-      if (ziel === undefined) return;
-      k.eigenschaften.schliesse(true);
-      k.strompfade.schliesse(true);
-      k.schliesseMenue();
-      if (!ansicht) {
-        const inhalt = h('div', { class: 'sp-zl' });
-        const fuellen = k.erstellen && global.PlanPruef
-          ? h('button', { type: 'button', class: 'le-knopf', text: 'Aus der Verdrahtung füllen', title: 'Die Betriebsmittel so eintragen, wie sie im Plan angeschlossen sind' })
-          : null;
-        if (fuellen) fuellen.addEventListener('click', fuelle);
-        ansicht = { id: ziel, inhalt: inhalt, fuellen: fuellen, zeilen: [], struktur: '' };
-        k.andockfeld.zeige({ id: ID, titel: 'Zuordnungsliste', kopf: fuellen ? [fuellen] : [], inhalt: inhalt, schliessen: () => schliesse(true) });
-      }
-      ansicht.id = ziel;
-      k.zeichne();
-      const erstes = ansicht.zeilen.find((z) => !z.wahl.disabled);
-      if (erstes) erstes.wahl.focus({ preventScroll: true });
-      else k.andockfeld.element.querySelector('.sp-dock-zu').focus({ preventScroll: true });
-    }
-    k.andockfeld.element.addEventListener('keydown', beiTaste);
-    return { bauteile, hat, oeffne, schliesse, offen: () => (ansicht ? ansicht.id : null), zeige, uebernimm };
-  }
-  global.PlanZuordnung = { baue, ausVerdrahtung };
-})(typeof window !== 'undefined' ? window : globalThis);
-(function (global) {
-  'use strict';
-  const Bib = global.PlanBibliothek;
-  const PlanSim = global.PlanSim;
-  const Entwurf = global.PlanEntwurf;
-  const EditorTeile = global.EditorTeile;
-  if (!Bib || !PlanSim || !Entwurf || !EditorTeile || !EditorTeile.dom) {
-    throw new Error('PlanProgramm: PlanBibliothek, PlanSim, PlanEntwurf und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
-  }
-  const { h } = EditorTeile.dom;
-  class Sitzung {
-    constructor(modell, id) {
-      this.modell = modell;
-      this.id = id;
-      this.vorher = modell.merke();
-      this.leer = false;
-      this.anfang = '';
-      this.text = '';
-    }
-    beginneLeer() {
-      this.leer = true;
-      this._stelleAnfangHer();
-    }
-    beginne(programm) {
-      this.anfang = JSON.stringify(programm);
-      this.text = this.anfang;
-    }
-    schreibe(programm) {
-      this.text = JSON.stringify(programm);
-      if (this.text === this.anfang) this._stelleAnfangHer();
-      else this.modell.setzeInneres(this.id, programm, this.vorher);
-    }
-    _stelleAnfangHer() {
-      if (this.leer) this.modell.setzeInneres(this.id, null, this.vorher);
-      else this.modell.stelleWieder(this.vorher);
-    }
-    veraendert() {
-      return this.text !== this.anfang;
-    }
-    uebernimm() {
-      return this.modell.verbuche(this.vorher);
-    }
-    verwirf() {
-      if (this.modell.merke() === this.vorher) return false;
-      this.modell.stelleWieder(this.vorher);
-      return true;
-    }
-  }
-  const SEITE = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
-  const titelFuer = (b) => 'Programm ' + (typeof b.bmk === 'string' && b.bmk !== '' ? 'von ' + b.bmk : 'der ' + Bib.eintrag(b.typ).name);
-  function aufgabeMitNamen(b) {
-    const aufgabe = global.PlanLogo.aufgabe();
-    const zeilen = Array.isArray(b.zuordnung) ? b.zuordnung : [];
-    const benenne = (eingang) => (klemme) => {
-      const hier = zeilen.filter((z) => z && z.adresse === klemme.id);
-      const mit = hier.filter((z) => Bib.kennzeichenSchluessel(z.bmk) !== '');
-      const namen = Array.from(new Set(mit.map((z) => Bib.kennzeichenSchluessel(z.bmk))));
-      if (namen.length) klemme.name = namen.join('/');
-      const kommentar = hier.find((z) => typeof z.kommentar === 'string' && z.kommentar.trim() !== '');
-      if (kommentar) klemme.text = kommentar.kommentar.trim();
-      if (eingang && mit.length === 1) klemme.art = mit[0].verhalten === 'oeffner' ? 'taster_oeffner' : 'taster_schliesser';
-    };
-    aufgabe.eingaenge.forEach(benenne(true));
-    aufgabe.ausgaenge.forEach(benenne(false));
-    return aufgabe;
-  }
-  function aufgabeFuer(b) {
-    return Object.assign(aufgabeMitNamen(b), { titel: titelFuer(b), anzeige: {} });
-  }
-  function starteProgrammeditor(k, behaelter, b, programm, beiAenderung) {
-    return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(b), {
-      fuellen: true, stand: programm, nurLesen: k.lesen, version: k.optionen.version,
-      lesenHinweis: 'Nur Ansicht: Das Programm lässt sich nicht ändern, aber ausprobieren.', beiAenderung: beiAenderung,
-    });
-  }
-  function baueBand(k, titel) {
-    const knopf = (klasse, name, tipp) => h('button', { type: 'button', class: ('le-knopf ' + klasse).trim(), title: tipp, text: name });
-    const mitDatei = !k.lesen && (k.erstellen || k.mitExport);
-    const laden = mitDatei ? knopf('', 'Aus Datei laden …', 'Ein gespeichertes Programm aus einer Logikaufgabe laden (.json oder .html)') : null;
-    const fertig = k.lesen ? knopf('le-knopf-ok', 'Zurück zum Plan', 'Die Programmansicht schließen (Esc)') : knopf('le-knopf-ok', 'Fertig', 'Das Programm in die LOGO! übernehmen und zurück zum Plan');
-    const abbrechen = k.lesen ? null : knopf('', 'Abbrechen', 'Zurück zum Plan; die LOGO! behält das Programm von vorher (Esc)');
-    const meldung = h('span', { class: 'sp-programm-meldung', role: 'status' });
-    const element = h('div', { class: 'sp-programm-band', role: 'group', 'aria-label': titel }, h('strong', { text: titel }), meldung, laden, fertig, abbrechen);
-    const melde = (text, fehler) => {
-      meldung.textContent = text;
-      meldung.classList.toggle('sp-fehler', !!fehler);
-    };
-    return { element, melde, laden, fertig, abbrechen };
-  }
-  function baue(k) {
-    let ansicht = null;
-    const hat = (id) => {
-      const b = k.bauteilMitId(id);
-      const e = b ? Bib.eintrag(b.typ) : null;
-      return !!e && !!global.PlanLogo && e.inneres === global.PlanLogo.TYP;
-    };
-    const bauteile = () => k.modell.bauteile.map((b) => b.id).filter(hat);
-    function hindernis() {
-      if (k.sim) return 'Beende zuerst die Simulation, dann lässt sich das Programm öffnen.';
-      return global.PlanLogo && global[global.PlanLogo.EDITOR] ? '' : 'Die Programmansicht ist auf dieser Seite nicht geladen.';
-    }
-    function zeigeStattPlan(element) {
-      if (!k.optionen.fuellen) element.style.height = k.wurzel.offsetHeight + 'px';
-      const scroll = { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop };
-      k.wurzel.hidden = true;
-      k.huelle.append(element);
-      return scroll;
-    }
-    function zeigePlan(a) {
-      a.logik.beende();
-      a.element.remove();
-      k.wurzel.hidden = false;
-      k.waehle([a.id]);
-      k.zeichne();
-      k.flaeche.scrollLeft = a.scroll.x;
-      k.flaeche.scrollTop = a.scroll.y;
-      k.wurzel.focus({ preventScroll: true });
-    }
-    function schliesse(uebernehmen) {
-      if (!ansicht) return;
-      const a = ansicht;
-      ansicht = null;
-      const zurueckgesetzt = !k.lesen && !uebernehmen && a.sitzung.verwirf();
-      const gebucht = !k.lesen && uebernehmen && a.sitzung.uebernimm();
-      zeigePlan(a);
-      if (zurueckgesetzt) k.geaendert();
-      if (gebucht) k.zeigeMeldung('Das ' + a.titel + ' ist übernommen. Strg+Z nimmt es zurück.', false);
-    }
-    function brichAb() {
-      const a = ansicht;
-      if (k.lesen || !a.sitzung.veraendert()) { schliesse(false); return; }
-      a.dialoge.frage('Änderungen verwerfen?', 'Das ' + a.titel + ' ist dann wieder so, wie es beim Öffnen war.', 'Verwerfen', () => schliesse(false), null, 'Weiter bearbeiten');
-    }
-    function ladeText(text, name, melde) {
-      const wer = '„' + name + '“';
-      if (Entwurf.standLesen(text).schaltung) {
-        melde(wer + ' enthält einen Stromlaufplan, kein Programm. Gebraucht wird eine Datei, die in einer Logikaufgabe gespeichert wurde.', true);
-        return;
-      }
-      const r = global[global.PlanLogo.EDITOR].standLesen(text, global.PlanLogo.aufgabe(), { andereAufgabe: true });
-      if (r.fehler) { melde(wer + ' wurde nicht geladen: ' + r.fehler, true); return; }
-      if (!PlanSim.umfangInneres({ typ: global.PlanLogo.TYP, inneres: r.schaltung }).lesbar) {
-        melde(wer + ' wurde nicht geladen: Das Programm darin ist nicht lesbar.', true);
-        return;
-      }
-      if (!ansicht.logik.lade(r.schaltung)) { melde(wer + ' wurde nicht geladen; der Grund steht unten in der Statuszeile.', true); return; }
-      const fehlt = global.PlanLogo.ausgelassen(r.schaltung, ansicht.logik.schaltung());
-      melde(wer + ' ist geladen. ' + (fehlt.length ? 'Unbekannt und ausgelassen: ' + fehlt.join(', ') + '. ' : '') + 'Strg+Z holt das vorige Programm zurück.', fehlt.length > 0);
-    }
-    function verdrahteBand(band, element) {
-      band.fertig.addEventListener('click', () => schliesse(true));
-      if (band.abbrechen) band.abbrechen.addEventListener('click', brichAb);
-      if (!band.laden) return;
-      const wahl = h('input', { type: 'file', accept: '.json,.html,.htm,application/json,text/html', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
-      element.append(wahl);
-      band.laden.addEventListener('click', () => k.ablageUi.waehleDatei(wahl, () => band.melde('Die Dateiauswahl lässt sich hier nicht öffnen.', true)));
-      wahl.addEventListener('change', () => {
-        const datei = wahl.files && wahl.files[0];
-        wahl.value = '';
-        if (datei) k.datei.leseDatei(datei, (text) => { if (ansicht) ladeText(text, datei.name, band.melde); }, band.melde);
-      });
-    }
-    function beiTaste(e, band) {
-      if (e.key !== 'Escape') return;
-      if (ansicht.dialoge.offen) { e.preventDefault(); ansicht.dialoge.schliesse(); }
-      else if (band.element.contains(e.target)) { e.preventDefault(); brichAb(); }
-    }
-    function zeige(b, unlesbar) {
-      const id = b.id;
-      const sitzung = new Sitzung(k.modell, id);
-      if (unlesbar) sitzung.beginneLeer();
-      const programm = unlesbar ? null : b.inneres;
-      const titel = titelFuer(b);
-      const band = baueBand(k, titel + (k.erstellen || k.seite.id === 'muster' ? ' (' + SEITE[k.seite.id] + ')' : ''));
-      const halter = h('div', { class: 'sp-programm-halter' });
-      const element = h('div', { class: 'le-wurzel sp-programm' + (k.optionen.fuellen ? ' sp-fuellen' : ''), tabindex: '-1' }, band.element, halter);
-      const scroll = zeigeStattPlan(element);
-      const logik = starteProgrammeditor(k, halter, b, programm || undefined, (editor) => {
-        band.melde('', false);
-        sitzung.schreibe(editor.schaltung());
-        k.geaendert();
-      });
-      sitzung.beginne(logik.schaltung());
-      ansicht = { id, titel, sitzung, logik, element, scroll, dialoge: new EditorTeile.Dialog(element) };
-      verdrahteBand(band, element);
-      element.addEventListener('keydown', (e) => beiTaste(e, band));
-      const fokussiere = () => halter.firstElementChild.focus({ preventScroll: true });
-      element.addEventListener('focus', fokussiere);
-      fokussiere();
-      if (unlesbar) k.geaendert();
-      const fehlt = global.PlanLogo.ausgelassen(programm, logik.schaltung());
-      if (fehlt.length) band.melde('Unbekannt und hier ausgelassen: ' + fehlt.join(', ') + '. In der LOGO! bleiben sie, bis du etwas änderst.', true);
-    }
-    function oeffne(id) {
-      if (ansicht || !hat(id)) return;
-      const grund = hindernis();
-      if (grund) { k.zeigeMeldung(grund, true); return; }
-      k.eigenschaften.schliesse(true);
-      k.zuordnung.uebernimm();
-      k.strompfade.schliesse(true);
-      k.schliesseMenue();
-      k.dialoge.schliesse();
-      k.platzEintrag = null;
-      const b = k.bauteilMitId(id);
-      if (PlanSim.umfangInneres(b).lesbar) { zeige(b, false); return; }
-      const satz = 'Das ' + titelFuer(b) + ' lässt sich nicht lesen.';
-      if (k.lesen) { k.zeigeMeldung(satz, true); return; }
-      k.dialoge.frage('Programm nicht lesbar', satz + ' Du kannst mit einem leeren Programm neu beginnen. Das bisherige holst du danach mit „Abbrechen“ oder im Plan mit Strg+Z zurück.',
-        'Leer beginnen', () => zeige(b, true), null, 'Zurück zum Plan');
-    }
-    return { bauteile, hat, hindernis, oeffne, offen: () => (ansicht ? ansicht.id : null), schliesse };
-  }
-  global.PlanProgramm = { baue, Sitzung, aufgabeMitNamen };
-})(typeof window !== 'undefined' ? window : globalThis);
-(function (global) {
-  'use strict';
   const PlanSim = global.PlanSim;
   const Beschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
@@ -12447,9 +11901,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.sim = {
         steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar,
         reihenfolge: Anzeige.reihenfolge(bedienbar, (id) => k.bauteilMitId(id) || { x: 0, y: 0 }),
+        scroll: { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop },
         halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
       };
-      k.palette.rahmen.inert = true;
       k.zeichne();
       return true;
     }
@@ -12459,15 +11913,17 @@ body { margin: 0; padding: .5rem; background: transparent; }
       k.sim = null;
       alt.steuerung.stoppe();
       alt.halten.clear();
-      k.palette.rahmen.inert = false;
       svg.style.cursor = '';
       if (k.wurzel.contains(document.activeElement) && document.activeElement !== k.wurzel) k.wurzel.focus({ preventScroll: true });
     }
     function beende() {
       if (!k.sim) return;
+      const { scroll } = k.sim;
       stoppe();
       k.status.meldung = '';
       k.zeichne();
+      k.flaeche.scrollLeft = scroll.x;
+      k.flaeche.scrollTop = scroll.y;
     }
     return { starte, stoppe, beende };
   }
@@ -12960,7 +12416,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const ARTEN_ERKLAERUNG = 'Zeichnen Lernende unter diesem Kennzeichen eines der angekreuzten Geräte, gilt es als ebenso richtig und gibt volle Punkte. '
     + 'Ohne Häkchen fehlt es; nur ein Schutzorgan, das vor demselben schützt wie das genannte, gilt trotzdem als vorhanden und kostet einen Punkt (Formregel „Geforderte Geräte“). Lernende erfahren es nur, wenn es im Aufgabentext steht.';
   const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
-    + 'Zeilen der Zuordnungsliste, die in der Vorgabe stehen, können sie nicht ändern oder löschen, nur eigene dazuschreiben. '
+    + 'Zeilen der Zuordnungsliste, die in der Vorgabe stehen, können sie nicht löschen und nur dort ausfüllen, wo du ein Feld leer gelassen hast; eigene Zeilen können sie dazuschreiben. '
     + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
   const GRUPPEN = [
     ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
@@ -13320,8 +12776,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const NOETIG = {
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
-    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften, PlanProgramm: global.PlanProgramm,
-    PlanAndockfeld: global.PlanAndockfeld, PlanZuordnung: global.PlanZuordnung,
+    PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
     PlanDebug: global.PlanDebug,
@@ -13349,6 +12804,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
   };
   const SEITENNAME = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
   const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
+  const OHNE_LOGO = {
+    element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
+    schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {},
+  };
+  const teilDerLogo = (name, k) => (global[name] ? global[name].baue(k) : OHNE_LOGO);
   const textKnopf = (klasse, titel, text, mehr) => h('button', Object.assign({ type: 'button', class: ('le-knopf ' + klasse).trim(), title: titel, text: text }, mehr));
   function baueKnoepfe(k) {
     const { erstellen, mitMuster, anKi, optionen } = k;
@@ -13441,7 +12901,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.status = new Statuszeile(k.statusZeile, () => k.aktualisiereAnzeige());
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
-    k.andockfeld = global.PlanAndockfeld.baue(k);
+    k.andockfeld = teilDerLogo('PlanAndockfeld', k);
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
       k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
     k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
@@ -13538,6 +12998,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     zeichneVorschau(k);
     k.aktualisiereAnzeige();
     k.zuordnung.zeige();
+    k.programmAnzeige.zeige();
   }
   const haloUm = (b, klasse) => {
     const kb = Symbole.begrenzung(b);
@@ -13628,8 +13089,19 @@ body { margin: 0; padding: .5rem; background: transparent; }
     const gewaehlt = ids.filter((id) => k.auswahl.enthaelt(id));
     return gewaehlt.length === 1 ? gewaehlt[0] : ids.length === 1 ? ids[0] : null;
   }
+  const anzeigeBauteil = (k) => k.programmAnzeige.offen() || programmBauteil(k) || k.programm.bauteile()[0];
   function aktualisiereProgrammknopf(k) {
     const knopf = k.knoepfe.programm;
+    const an = k.programmAnzeige.offen() !== null;
+    knopf.classList.toggle('sp-aktiv', an);
+    if (k.sim) {
+      knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
+      knopf.hidden = k.programm.bauteile().length === 0;
+      knopf.disabled = false;
+      knopf.title = an ? 'Das Programm der LOGO! ausblenden' : 'Das Programm der LOGO! mit den Signalen der Simulation zeigen (Doppelklick auf die LOGO!)';
+      return;
+    }
+    knopf.removeAttribute('aria-pressed');
     const grund = k.programm.hindernis() || (programmBauteil(k) === null ? 'Wähle zuerst das Bauteil, dessen Programm du öffnen willst.' : '');
     knopf.hidden = k.programm.bauteile().length === 0;
     knopf.disabled = grund !== '';
@@ -14001,6 +13473,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       else k.zuordnung.oeffne();
     });
     knoepfe.programm.addEventListener('click', () => {
+      if (k.sim) { k.programmAnzeige.schalte(anzeigeBauteil(k)); return; }
       const id = programmBauteil(k);
       if (id !== null) k.oeffneProgramm(id);
     });
@@ -14207,8 +13680,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
-    k.zuordnung = global.PlanZuordnung.baue(k);
-    k.programm = global.PlanProgramm.baue(k);
+    k.zuordnung = teilDerLogo('PlanZuordnung', k);
+    k.programm = teilDerLogo('PlanProgramm', k);
+    k.programmAnzeige = teilDerLogo('PlanProgrammAnzeige', k);
     k.oeffneProgramm = k.programm.oeffne;
     k.strompfade = global.PlanStrompfade.baue(k);
     k.simModus = global.PlanSimModus.baue(k, k.simBand);

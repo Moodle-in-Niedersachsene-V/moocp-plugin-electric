@@ -464,7 +464,12 @@
     function beiRunter(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       k.wurzel.focus({ preventScroll: true });
-      if (k.sim) { k.simModus.zeigerRunter(e); return; }
+      if (k.sim) {
+        const id = istDoppelklick(e) ? bauteilVonTreffer(trefferBei(k.punkt(e))) : null;
+        if (id && k.programm.hat(id)) k.programmAnzeige.schalte(id);
+        else k.simModus.zeigerRunter(e);
+        return;
+      }
       if (k.lesen) {
         if (istDoppelklick(e)) {
           e.preventDefault();
