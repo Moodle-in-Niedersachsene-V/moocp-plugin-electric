@@ -62,36 +62,63 @@ void main() {
       ]);
     });
 
+    const heiss =
+        '; es fließt Strom, ohne dass der Motor läuft: Er brummt und wird heiß.';
+
     test('zwei Außenleiter und eine offene Klemme: er wird heiß', () {
       expect(diagnosen('motor3', [('u1', 'L1'), ('v1', 'L2')]), [
         (
-          'M1 läuft nicht: An W1 liegt kein Außenleiter; mit nur zwei '
-              'Außenleitern (L1 und L2) entsteht kein Drehfeld, der Motor '
-              'brummt und wird heiß.',
+          'M1 läuft nicht: An U1 liegt L1; an V1 liegt L2; an W1 liegt kein '
+              'Leiter$heiss',
           true,
         ),
       ]);
     });
 
-    test('N statt eines Außenleiters wird genannt', () {
+    test('mit N oder PE fließt Strom, und der Satz nennt die Leiter', () {
       expect(drei('L1', 'L1', 'N'), [
         (
-          'M1 läuft nicht: An W1 liegt kein Außenleiter, sondern N; an U1 und '
-              'V1 liegt derselbe Außenleiter (L1).',
+          'M1 läuft nicht: An U1 und V1 liegt derselbe Außenleiter (L1); an W1 '
+              'liegt N$heiss',
+          true,
+        ),
+      ]);
+      expect(drei('L1', 'L2', 'N'), [
+        (
+          'M1 läuft nicht: An U1 liegt L1; an V1 liegt L2; an W1 liegt N$heiss',
+          true,
+        ),
+      ]);
+      expect(drei('L1', 'L1', 'PE').single.$2, isTrue);
+      expect(diagnosen('motor3', [('u1', 'L1'), ('v1', 'N')]), [
+        (
+          'M1 läuft nicht: An U1 liegt L1; an V1 liegt N; an W1 liegt kein '
+              'Leiter$heiss',
+          true,
+        ),
+      ]);
+    });
+
+    test('ohne Strom steht er nur', () {
+      expect(diagnosen('motor3', [('u1', 'L1')]), [
+        (
+          'M1 läuft nicht: An U1 liegt L1; an V1 und W1 liegt kein Leiter.',
+          false,
+        ),
+      ]);
+      expect(diagnosen('motor3', [('u1', 'L1'), ('v1', 'L1')]), [
+        (
+          'M1 läuft nicht: An U1 und V1 liegt derselbe Außenleiter (L1); an W1 '
+              'liegt kein Leiter.',
           false,
         ),
       ]);
     });
 
-    test('ein einziger Außenleiter an einer Klemme', () {
-      expect(diagnosen('motor3', [('u1', 'L1')]), [
-        ('M1 läuft nicht: An V1 und W1 liegt kein Außenleiter.', false),
-      ]);
-    });
-
-    test('ohne Außenleiter, mit drei verschiedenen oder im Kurzschluss gibt '
-        'es keine', () {
+    test('ohne Außenleiter und Strom, mit drei verschiedenen oder im '
+        'Kurzschluss gibt es keine', () {
       expect(diagnosen('motor3', []), isEmpty);
+      expect(drei('N', 'N', 'N'), isEmpty);
       expect(drei('N', 'N', 'PE'), isEmpty);
       expect(drei('L1', 'L2', 'L3'), isEmpty);
       expect(
@@ -107,18 +134,60 @@ void main() {
 
     group('sechs Klemmen', () {
       const stern = [('u2', 'M.v2'), ('v2', 'M.w2')];
+      const drehstrom = [('u1', 'L1'), ('v1', 'L2'), ('w1', 'L3')];
 
-      test('Wicklungsenden offen', () {
+      test('richtig versorgt, alle Wicklungen offen: kein Strom', () {
+        expect(diagnosen('motor6', drehstrom), [
+          (
+            'M1 läuft nicht: Die Wicklungsenden U2, V2 und W2 sind weder zum '
+                'Stern noch zum Dreieck verbunden.',
+            false,
+          ),
+        ]);
+        // Jede Wicklung mit beiden Enden an demselben Leiter.
         expect(
-          diagnosen('motor6', [('u1', 'L1'), ('v1', 'L2'), ('w1', 'L3')]),
-          [
-            (
-              'M1 läuft nicht: Die Wicklungsenden U2, V2 und W2 sind weder zum '
-                  'Stern noch zum Dreieck verbunden.',
-              false,
-            ),
-          ],
+          diagnosen('motor6', [
+            ...drehstrom,
+            ('u2', 'L1'),
+            ('v2', 'L2'),
+            ('w2', 'L3'),
+          ]).single.$2,
+          isFalse,
         );
+      });
+
+      test('richtig versorgt, Wicklungsenden falsch: heiß, sobald Strom '
+          'fließt', () {
+        const satz =
+            'M1 läuft nicht: Die Wicklungsenden U2, V2 und W2 sind weder zum '
+            'Stern noch zum Dreieck verbunden$heiss';
+        // Eine Wicklung zwischen zwei Außenleitern.
+        expect(diagnosen('motor6', [...drehstrom, ('u2', 'L2')]), [
+          (satz, true),
+        ]);
+        // Zwei Wicklungen hintereinander: U1 nach U2, U2 an V2, V2 nach V1.
+        expect(diagnosen('motor6', [...drehstrom, ('u2', 'M.v2')]), [
+          (satz, true),
+        ]);
+      });
+
+      test('der Sternpunkt an einem Außenleiter wird genannt', () {
+        expect(diagnosen('motor6', [...drehstrom, ...stern, ('w2', 'L1')]), [
+          (
+            'M1 läuft nicht: Der Sternpunkt (U2, V2 und W2) liegt an L1$heiss',
+            true,
+          ),
+        ]);
+      });
+
+      test('Strom nur über die Wicklungsenden', () {
+        expect(diagnosen('motor6', [('u1', 'N'), ('u2', 'L1')]), [
+          (
+            'M1 läuft nicht: An U1 liegt N; an V1, W1, V2 und W2 liegt kein '
+                'Leiter; an U2 liegt L1$heiss',
+            true,
+          ),
+        ]);
       });
 
       test('zwei Außenleiter: heiß nur, wenn Strom fließen kann', () {

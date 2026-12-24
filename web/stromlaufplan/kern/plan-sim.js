@@ -1477,19 +1477,29 @@
   }
 
   /**
-   * Ob durch den Motor b Strom fließen kann, wenn oben zwei verschiedene Außenleiter liegen: Bei drei Klemmen ist der
-   * Sternpunkt im Motor verbunden; bei sechs braucht es den verbundenen Sternpunkt oder eine Wicklung, deren Enden auf
-   * verschiedenen Potentialen liegen.
+   * Ob Strom durch den Motor b fließen kann: ob Wicklungen, einzeln oder hintereinander, zwei Knoten verbinden, zwischen
+   * denen er fließen kann (`treibtKurzschluss`: verschiedene Leiter außer N und PE). Bei drei Klemmen liegen die anderen
+   * Enden am Sternpunkt im Motor; eine Wicklung mit einem freien Ende führt nichts.
    */
   function fuehrtStrom(b, knoten) {
-    if (b.typ !== 'motor6') return true;
-    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
-      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
-    return sternpunkt || ['u', 'v', 'w'].some((w) => {
-      const anfang = knoten.potentiale(b.netze[w + '1']);
-      const ende = knoten.potentiale(b.netze[w + '2']);
-      return anfang.length > 0 && ende.length > 0 && anfang.join() !== ende.join();
+    const sternImMotor = -1;
+    const uf = neuerUnionFind();
+    const potentiale = new Map();
+    const ende = (klemme) => {
+      if (b.netze[klemme] === undefined) return null;
+      const wurzel = knoten.wurzel(b.netze[klemme]);
+      uf.fuegeHinzu(wurzel);
+      potentiale.set(wurzel, knoten.potentiale(b.netze[klemme]));
+      return wurzel;
+    };
+    uf.fuegeHinzu(sternImMotor);
+    ['u', 'v', 'w'].forEach((wicklung) => {
+      const anfang = ende(wicklung + '1');
+      const schluss = b.typ === 'motor6' ? ende(wicklung + '2') : sternImMotor;
+      if (anfang !== null && schluss !== null) uf.vereine(anfang, schluss);
     });
+    const enden = Array.from(potentiale.keys());
+    return enden.some((x) => enden.some((y) => uf.finde(x) === uf.finde(y) && treibtKurzschluss(potentiale.get(x), potentiale.get(y))));
   }
 
   /** „An U1, V1 und W1 liegt “: der Satzanfang zu den Klemmen. */
@@ -1499,47 +1509,68 @@
   }
 
   /**
-   * Warum der Motor b nicht läuft, obwohl an U1, V1 oder W1 ein Außenleiter liegt: { text, gefahr, rang }, sonst null
-   * (er läuft, hat keine Spannung, oder eine der Klemmen ist im Kurzschluss, den die Anzeige selbst meldet). `gefahr`:
-   * Zwei Außenleiter treiben Strom durch den Motor, ohne ein Drehfeld zu erzeugen; er wird heiß. `rang` ordnet die
-   * Stellungen danach, wie nah sie am Lauf sind (größer ist näher, die gefährliche zuerst).
+   * Je verschiedener Belegung der Klemmen ein Satzteil („An U1 und V1 liegt derselbe Außenleiter (L1)“, „an W1 liegt N“),
+   * in der Reihenfolge der Klemmen. `mehrfache`: nur die Außenleiter an mehreren Klemmen.
    */
-  function motorStoerung(b, knoten) {
-    const klemmen = ['U1', 'V1', 'W1'];
-    const potentiale = klemmen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
-    if (potentiale.some(istKurzschluss)) return null;
-    const phasen = potentiale.map(einePhase);
-    const versorgt = phasen.filter((x) => x !== null);
-    if (versorgt.length === 0 || motorLage(b, knoten).laeuft) return null;
-    const verschiedene = eindeutigSortiert(versorgt);
-    const gefahr = verschiedene.length === 2 && fuehrtStrom(b, knoten);
-    const rang = (gefahr ? 100 : 0) + 10 * verschiedene.length + versorgt.length;
-    const antwort = (text) => ({ text: text, gefahr: gefahr, rang: rang });
-    if (alleVerschieden(phasen)) {
-      return antwort('Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden.');
-    }
-    const saetze = [];
-    const ohne = klemmen.filter((name, i) => phasen[i] === null);
-    if (ohne.length > 0) {
-      const dort = potentiale.filter((x, i) => phasen[i] === null).map((x) => x.join(' und '));
-      const gleich = dort.every((x) => x === dort[0]) && dort[0] !== '';
-      saetze.push(anKlemmen(ohne) + 'kein Außenleiter' + (gleich ? ', sondern ' + dort[0] : ''));
-    }
-    verschiedene.forEach((phase) => {
-      const gleiche = klemmen.filter((name, i) => phasen[i] === phase);
-      if (gleiche.length > 1) saetze.push(anKlemmen(gleiche) + 'derselbe Außenleiter (' + phase + ')');
+  function klemmenSaetze(klemmen, potentiale, mehrfache) {
+    const nachBelegung = new Map();
+    klemmen.forEach((name, i) => {
+      const belegung = potentiale[i].join(' und ');
+      if (!nachBelegung.has(belegung)) nachBelegung.set(belegung, { phase: einePhase(potentiale[i]), namen: [] });
+      nachBelegung.get(belegung).namen.push(name);
     });
-    const text = saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1))).join('; ');
-    if (verschiedene.length === 2) {
-      const welche = saetze.length === 1 && ohne.length > 0 ? ' (' + verschiedene.join(' und ') + ')' : '';
-      return antwort(text + '; mit nur zwei Außenleitern' + welche + ' entsteht kein Drehfeld' +
-        (gefahr ? ', der Motor brummt und wird heiß.' : '.'));
-    }
-    if (ohne.length === 0) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
-    return antwort(text + '.');
+    const saetze = [];
+    nachBelegung.forEach((gruppe, belegung) => {
+      if (mehrfache && gruppe.namen.length < 2) return;
+      let was = belegung === '' ? 'kein Leiter' : belegung;
+      if (gruppe.phase !== null && gruppe.namen.length > 1) was = 'derselbe Außenleiter (' + gruppe.phase + ')';
+      saetze.push(anKlemmen(gruppe.namen) + was);
+    });
+    return saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1)));
   }
 
-  /** Trägt in `ergebnis.motor` die Lage der Motoren ein und in `ergebnis.stoerung`, warum einer trotz Spannung steht. */
+  /** Was an den Wicklungsenden falsch ist, wenn an U1, V1 und W1 drei verschiedene Außenleiter liegen. */
+  function wicklungsFehler(b, knoten) {
+    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
+      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
+    if (sternpunkt) return 'Der Sternpunkt (U2, V2 und W2) liegt an ' + knoten.potentiale(b.netze.u2).join(' und ');
+    return 'Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden';
+  }
+
+  /**
+   * Warum der Motor b nicht läuft, obwohl an U1, V1 oder W1 ein Außenleiter liegt oder Strom durch ihn fließt:
+   * { text, gefahr, rang }, sonst null (er läuft, hat nichts davon, oder eine Klemme ist im Kurzschluss, den die Anzeige
+   * selbst meldet). `gefahr`: Strom fließt durch den stehenden Motor, er wird heiß. `rang` ordnet die Stellungen danach,
+   * wie nah sie am Lauf sind (größer ist näher, die gefährliche zuerst).
+   */
+  function motorStoerung(b, knoten) {
+    const oben = ['U1', 'V1', 'W1'];
+    const alle = b.typ === 'motor6' ? oben.concat(['U2', 'V2', 'W2']) : oben;
+    const belegung = (namen) => namen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
+    if (belegung(alle).some(istKurzschluss) || motorLage(b, knoten).laeuft) return null;
+    const phasen = belegung(oben).map(einePhase);
+    const versorgt = phasen.filter((x) => x !== null);
+    const gefahr = fuehrtStrom(b, knoten);
+    if (versorgt.length === 0 && !gefahr) return null;
+    const verschiedene = eindeutigSortiert(versorgt);
+    const rang = (gefahr ? 100 : 0) + 10 * verschiedene.length + versorgt.length;
+    const antwort = (text) => ({ text: text, gefahr: gefahr, rang: rang });
+    const heiss = gefahr ? '; es fließt Strom, ohne dass der Motor läuft: Er brummt und wird heiß.' : '.';
+    if (alleVerschieden(phasen)) return antwort(wicklungsFehler(b, knoten) + heiss);
+    // Ohne Außenleiter an U1, V1 und W1 kommt der Strom über die Wicklungsenden; dann gehören auch sie in den Satz.
+    const klemmen = versorgt.length === 0 ? alle : oben;
+    const potentiale = belegung(klemmen);
+    const nurAussenleiter = potentiale.every((x) => einePhase(x) !== null);
+    const text = klemmenSaetze(klemmen, potentiale, nurAussenleiter).join('; ');
+    if (nurAussenleiter && verschiedene.length === 2) {
+      return antwort(text + '; mit nur zwei Außenleitern entsteht kein Drehfeld' +
+        (gefahr ? ', der Motor brummt und wird heiß.' : '.'));
+    }
+    if (nurAussenleiter) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
+    return antwort(text + heiss);
+  }
+
+  /** Trägt in `ergebnis.motor` die Lage der Motoren ein und in `ergebnis.stoerung`, warum einer trotz Spannung oder Strom steht. */
   function bewerteMotoren(anlage, netz, ergebnis) {
     netz.motoren.forEach((b) => {
       if (!massgeblichesBetriebsmittel(anlage, b)) return;
@@ -1601,7 +1632,7 @@
 
   /**
    * Die Diagnosen der Stellung st: Jeder nicht erregte Verbraucher wird einzeln betrachtet, die anderen Verbraucher
-   * leiten dabei; dazu jeder Motor mit Spannung, der nicht läuft (siehe motorStoerung). [{ kennzeichen, text }], nach
+   * leiten dabei; dazu jeder Motor mit Spannung oder Strom, der nicht läuft (siehe motorStoerung). [{ kennzeichen, text }], nach
    * Kennzeichen und Text sortiert; bei einem Verbraucher ohne Kennzeichen steht dort der Name seines Betriebsmittels
    * (`name` in der Anlage). Die Diagnose eines Motors trägt außerdem `bauteil` (die Kennung des Symbols) und `gefahr`;
    * den ganzen Satz bildet `diagnoseSatz`.
@@ -1748,8 +1779,8 @@
    *   motor         je Betriebsmittel der Anlage null oder { laeuft: true/false, richtung: 'rechts' | 'links' | null,
    *                 schaltung: 'stern' | 'dreieck' | null }; null bei allem, was kein Motor ist; schaltung nur beim
    *                 Motor mit sechs Klemmen, der läuft
-   *   stoerung      je Betriebsmittel der Anlage null oder { text, gefahr, rang }: warum ein Motor trotz Spannung nicht
-   *                 läuft (siehe motorStoerung)
+   *   stoerung      je Betriebsmittel der Anlage null oder { text, gefahr, rang }: warum ein Motor trotz Spannung oder
+   *                 Strom nicht läuft (siehe motorStoerung)
    *   kurzschluss   true, wenn irgendwo zwei verschiedene Potentiale (außer N und PE) in einem Knoten liegen
    *   loestAus      Indizes in `ausg` der Schutzorgane mit Kurzschlussschutz, die auslösen, aufsteigend
    *   ungeschuetzt  true bei Kurzschluss, wenn kein Schutzorgan auslöst

@@ -1787,52 +1787,75 @@
     return aus;
   }
   function fuehrtStrom(b, knoten) {
-    if (b.typ !== 'motor6') return true;
-    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
-      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
-    return sternpunkt || ['u', 'v', 'w'].some((w) => {
-      const anfang = knoten.potentiale(b.netze[w + '1']);
-      const ende = knoten.potentiale(b.netze[w + '2']);
-      return anfang.length > 0 && ende.length > 0 && anfang.join() !== ende.join();
+    const sternImMotor = -1;
+    const uf = neuerUnionFind();
+    const potentiale = new Map();
+    const ende = (klemme) => {
+      if (b.netze[klemme] === undefined) return null;
+      const wurzel = knoten.wurzel(b.netze[klemme]);
+      uf.fuegeHinzu(wurzel);
+      potentiale.set(wurzel, knoten.potentiale(b.netze[klemme]));
+      return wurzel;
+    };
+    uf.fuegeHinzu(sternImMotor);
+    ['u', 'v', 'w'].forEach((wicklung) => {
+      const anfang = ende(wicklung + '1');
+      const schluss = b.typ === 'motor6' ? ende(wicklung + '2') : sternImMotor;
+      if (anfang !== null && schluss !== null) uf.vereine(anfang, schluss);
     });
+    const enden = Array.from(potentiale.keys());
+    return enden.some((x) => enden.some((y) => uf.finde(x) === uf.finde(y) && treibtKurzschluss(potentiale.get(x), potentiale.get(y))));
   }
   function anKlemmen(namen) {
     const liste = namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
     return 'An ' + liste + ' liegt ';
   }
+  function klemmenSaetze(klemmen, potentiale, mehrfache) {
+    const nachBelegung = new Map();
+    klemmen.forEach((name, i) => {
+      const belegung = potentiale[i].join(' und ');
+      if (!nachBelegung.has(belegung)) nachBelegung.set(belegung, { phase: einePhase(potentiale[i]), namen: [] });
+      nachBelegung.get(belegung).namen.push(name);
+    });
+    const saetze = [];
+    nachBelegung.forEach((gruppe, belegung) => {
+      if (mehrfache && gruppe.namen.length < 2) return;
+      let was = belegung === '' ? 'kein Leiter' : belegung;
+      if (gruppe.phase !== null && gruppe.namen.length > 1) was = 'derselbe Außenleiter (' + gruppe.phase + ')';
+      saetze.push(anKlemmen(gruppe.namen) + was);
+    });
+    return saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1)));
+  }
+  function wicklungsFehler(b, knoten) {
+    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
+      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
+    if (sternpunkt) return 'Der Sternpunkt (U2, V2 und W2) liegt an ' + knoten.potentiale(b.netze.u2).join(' und ');
+    return 'Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden';
+  }
   function motorStoerung(b, knoten) {
-    const klemmen = ['U1', 'V1', 'W1'];
-    const potentiale = klemmen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
-    if (potentiale.some(istKurzschluss)) return null;
-    const phasen = potentiale.map(einePhase);
+    const oben = ['U1', 'V1', 'W1'];
+    const alle = b.typ === 'motor6' ? oben.concat(['U2', 'V2', 'W2']) : oben;
+    const belegung = (namen) => namen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
+    if (belegung(alle).some(istKurzschluss) || motorLage(b, knoten).laeuft) return null;
+    const phasen = belegung(oben).map(einePhase);
     const versorgt = phasen.filter((x) => x !== null);
-    if (versorgt.length === 0 || motorLage(b, knoten).laeuft) return null;
+    const gefahr = fuehrtStrom(b, knoten);
+    if (versorgt.length === 0 && !gefahr) return null;
     const verschiedene = eindeutigSortiert(versorgt);
-    const gefahr = verschiedene.length === 2 && fuehrtStrom(b, knoten);
     const rang = (gefahr ? 100 : 0) + 10 * verschiedene.length + versorgt.length;
     const antwort = (text) => ({ text: text, gefahr: gefahr, rang: rang });
-    if (alleVerschieden(phasen)) {
-      return antwort('Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden.');
-    }
-    const saetze = [];
-    const ohne = klemmen.filter((name, i) => phasen[i] === null);
-    if (ohne.length > 0) {
-      const dort = potentiale.filter((x, i) => phasen[i] === null).map((x) => x.join(' und '));
-      const gleich = dort.every((x) => x === dort[0]) && dort[0] !== '';
-      saetze.push(anKlemmen(ohne) + 'kein Außenleiter' + (gleich ? ', sondern ' + dort[0] : ''));
-    }
-    verschiedene.forEach((phase) => {
-      const gleiche = klemmen.filter((name, i) => phasen[i] === phase);
-      if (gleiche.length > 1) saetze.push(anKlemmen(gleiche) + 'derselbe Außenleiter (' + phase + ')');
-    });
-    const text = saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1))).join('; ');
-    if (verschiedene.length === 2) {
-      const welche = saetze.length === 1 && ohne.length > 0 ? ' (' + verschiedene.join(' und ') + ')' : '';
-      return antwort(text + '; mit nur zwei Außenleitern' + welche + ' entsteht kein Drehfeld' +
+    const heiss = gefahr ? '; es fließt Strom, ohne dass der Motor läuft: Er brummt und wird heiß.' : '.';
+    if (alleVerschieden(phasen)) return antwort(wicklungsFehler(b, knoten) + heiss);
+    const klemmen = versorgt.length === 0 ? alle : oben;
+    const potentiale = belegung(klemmen);
+    const nurAussenleiter = potentiale.every((x) => einePhase(x) !== null);
+    const text = klemmenSaetze(klemmen, potentiale, nurAussenleiter).join('; ');
+    if (nurAussenleiter && verschiedene.length === 2) {
+      return antwort(text + '; mit nur zwei Außenleitern entsteht kein Drehfeld' +
         (gefahr ? ', der Motor brummt und wird heiß.' : '.'));
     }
-    if (ohne.length === 0) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
-    return antwort(text + '.');
+    if (nurAussenleiter) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
+    return antwort(text + heiss);
   }
   function bewerteMotoren(anlage, netz, ergebnis) {
     netz.motoren.forEach((b) => {
@@ -5064,7 +5087,7 @@
     },
     simulation: {
       titel: 'Simulation',
-      kurz: 'Mit „Simulation starten“ läuft der Plan der gezeigten Seite. Einen Taster hältst du mit gedrückter Maustaste, Schalter klickst du um, Schutzorgane löst du mit einem Klick aus oder setzt sie zurück; neben einem ausgelösten steht „✕ ausgelöst“. Leitungen mit Spannung sind gefärbt. Hat ein Motor Spannung und läuft trotzdem nicht, ist er orange gestrichelt umrandet, und über der Fläche steht, warum; pulsiert der Rand, würde er dabei heiß. Bearbeiten ist währenddessen gesperrt; „Simulation beenden“ bringt es zurück.',
+      kurz: 'Mit „Simulation starten“ läuft der Plan der gezeigten Seite. Einen Taster hältst du mit gedrückter Maustaste, Schalter klickst du um, Schutzorgane löst du mit einem Klick aus oder setzt sie zurück; neben einem ausgelösten steht „✕ ausgelöst“. Leitungen mit Spannung sind gefärbt. Hat ein Motor Spannung und läuft trotzdem nicht, ist er orange gestrichelt umrandet, und über der Fläche steht, warum; pulsiert der Rand, fließt dabei Strom durch ihn und er würde heiß. Bearbeiten ist währenddessen gesperrt; „Simulation beenden“ bringt es zurück.',
     },
     pruefen: {
       titel: 'Lösung prüfen',
@@ -13817,52 +13840,75 @@
     return aus;
   }
   function fuehrtStrom(b, knoten) {
-    if (b.typ !== 'motor6') return true;
-    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
-      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
-    return sternpunkt || ['u', 'v', 'w'].some((w) => {
-      const anfang = knoten.potentiale(b.netze[w + '1']);
-      const ende = knoten.potentiale(b.netze[w + '2']);
-      return anfang.length > 0 && ende.length > 0 && anfang.join() !== ende.join();
+    const sternImMotor = -1;
+    const uf = neuerUnionFind();
+    const potentiale = new Map();
+    const ende = (klemme) => {
+      if (b.netze[klemme] === undefined) return null;
+      const wurzel = knoten.wurzel(b.netze[klemme]);
+      uf.fuegeHinzu(wurzel);
+      potentiale.set(wurzel, knoten.potentiale(b.netze[klemme]));
+      return wurzel;
+    };
+    uf.fuegeHinzu(sternImMotor);
+    ['u', 'v', 'w'].forEach((wicklung) => {
+      const anfang = ende(wicklung + '1');
+      const schluss = b.typ === 'motor6' ? ende(wicklung + '2') : sternImMotor;
+      if (anfang !== null && schluss !== null) uf.vereine(anfang, schluss);
     });
+    const enden = Array.from(potentiale.keys());
+    return enden.some((x) => enden.some((y) => uf.finde(x) === uf.finde(y) && treibtKurzschluss(potentiale.get(x), potentiale.get(y))));
   }
   function anKlemmen(namen) {
     const liste = namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
     return 'An ' + liste + ' liegt ';
   }
+  function klemmenSaetze(klemmen, potentiale, mehrfache) {
+    const nachBelegung = new Map();
+    klemmen.forEach((name, i) => {
+      const belegung = potentiale[i].join(' und ');
+      if (!nachBelegung.has(belegung)) nachBelegung.set(belegung, { phase: einePhase(potentiale[i]), namen: [] });
+      nachBelegung.get(belegung).namen.push(name);
+    });
+    const saetze = [];
+    nachBelegung.forEach((gruppe, belegung) => {
+      if (mehrfache && gruppe.namen.length < 2) return;
+      let was = belegung === '' ? 'kein Leiter' : belegung;
+      if (gruppe.phase !== null && gruppe.namen.length > 1) was = 'derselbe Außenleiter (' + gruppe.phase + ')';
+      saetze.push(anKlemmen(gruppe.namen) + was);
+    });
+    return saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1)));
+  }
+  function wicklungsFehler(b, knoten) {
+    const sternpunkt = b.netze.u2 !== undefined && knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.v2) &&
+      knoten.wurzel(b.netze.u2) === knoten.wurzel(b.netze.w2);
+    if (sternpunkt) return 'Der Sternpunkt (U2, V2 und W2) liegt an ' + knoten.potentiale(b.netze.u2).join(' und ');
+    return 'Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden';
+  }
   function motorStoerung(b, knoten) {
-    const klemmen = ['U1', 'V1', 'W1'];
-    const potentiale = klemmen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
-    if (potentiale.some(istKurzschluss)) return null;
-    const phasen = potentiale.map(einePhase);
+    const oben = ['U1', 'V1', 'W1'];
+    const alle = b.typ === 'motor6' ? oben.concat(['U2', 'V2', 'W2']) : oben;
+    const belegung = (namen) => namen.map((name) => knoten.potentiale(b.netze[name.toLowerCase()]));
+    if (belegung(alle).some(istKurzschluss) || motorLage(b, knoten).laeuft) return null;
+    const phasen = belegung(oben).map(einePhase);
     const versorgt = phasen.filter((x) => x !== null);
-    if (versorgt.length === 0 || motorLage(b, knoten).laeuft) return null;
+    const gefahr = fuehrtStrom(b, knoten);
+    if (versorgt.length === 0 && !gefahr) return null;
     const verschiedene = eindeutigSortiert(versorgt);
-    const gefahr = verschiedene.length === 2 && fuehrtStrom(b, knoten);
     const rang = (gefahr ? 100 : 0) + 10 * verschiedene.length + versorgt.length;
     const antwort = (text) => ({ text: text, gefahr: gefahr, rang: rang });
-    if (alleVerschieden(phasen)) {
-      return antwort('Die Wicklungsenden U2, V2 und W2 sind weder zum Stern noch zum Dreieck verbunden.');
-    }
-    const saetze = [];
-    const ohne = klemmen.filter((name, i) => phasen[i] === null);
-    if (ohne.length > 0) {
-      const dort = potentiale.filter((x, i) => phasen[i] === null).map((x) => x.join(' und '));
-      const gleich = dort.every((x) => x === dort[0]) && dort[0] !== '';
-      saetze.push(anKlemmen(ohne) + 'kein Außenleiter' + (gleich ? ', sondern ' + dort[0] : ''));
-    }
-    verschiedene.forEach((phase) => {
-      const gleiche = klemmen.filter((name, i) => phasen[i] === phase);
-      if (gleiche.length > 1) saetze.push(anKlemmen(gleiche) + 'derselbe Außenleiter (' + phase + ')');
-    });
-    const text = saetze.map((x, i) => (i === 0 ? x : 'a' + x.slice(1))).join('; ');
-    if (verschiedene.length === 2) {
-      const welche = saetze.length === 1 && ohne.length > 0 ? ' (' + verschiedene.join(' und ') + ')' : '';
-      return antwort(text + '; mit nur zwei Außenleitern' + welche + ' entsteht kein Drehfeld' +
+    const heiss = gefahr ? '; es fließt Strom, ohne dass der Motor läuft: Er brummt und wird heiß.' : '.';
+    if (alleVerschieden(phasen)) return antwort(wicklungsFehler(b, knoten) + heiss);
+    const klemmen = versorgt.length === 0 ? alle : oben;
+    const potentiale = belegung(klemmen);
+    const nurAussenleiter = potentiale.every((x) => einePhase(x) !== null);
+    const text = klemmenSaetze(klemmen, potentiale, nurAussenleiter).join('; ');
+    if (nurAussenleiter && verschiedene.length === 2) {
+      return antwort(text + '; mit nur zwei Außenleitern entsteht kein Drehfeld' +
         (gefahr ? ', der Motor brummt und wird heiß.' : '.'));
     }
-    if (ohne.length === 0) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
-    return antwort(text + '.');
+    if (nurAussenleiter) return antwort(text + '; ohne Spannung zwischen den Klemmen entsteht kein Drehfeld, der Motor steht.');
+    return antwort(text + heiss);
   }
   function bewerteMotoren(anlage, netz, ergebnis) {
     netz.motoren.forEach((b) => {
