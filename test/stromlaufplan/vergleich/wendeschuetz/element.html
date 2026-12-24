@@ -5711,6 +5711,21 @@ body { margin: 0; padding: .5rem; background: transparent; }
       + skriptAuf + standAlsSkript(stand, form) + skriptZu + '\n'
       + skriptAuf + '\n' + skript + '\n' + skriptZu + '\n</body>\n</html>\n';
   }
+  function dateiEintraegeZwischenablage(o) {
+    const eintraege = [{
+      text: 'In Zwischenablage kopieren',
+      titel: o.angezeigteSeite ? 'Kopiert die angezeigte Seite als Text in die Zwischenablage' : 'Kopiert deine Lösung als Text in die Zwischenablage',
+      tu: o.kopieren,
+    }];
+    if (!o.lesen) {
+      eintraege.push({
+        text: 'Aus Zwischenablage laden',
+        titel: o.angezeigteSeite ? 'Ersetzt die angezeigte Seite durch den kopierten Stand aus der Zwischenablage' : 'Lädt eine kopierte Lösung aus der Zwischenablage in deine Lösung',
+        aus: !!o.sim, grund: 'Während der Simulation lässt sich nichts laden.', tu: o.laden,
+      });
+    }
+    return eintraege;
+  }
   function dateiEintraegeLoesung(o) {
     const eintraege = [];
     if (o.mitExport) {
@@ -5729,13 +5744,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     if (o.mitZwischenablage) {
       if (eintraege.length) eintraege.push({ trenner: true });
-      eintraege.push({ text: 'In Zwischenablage kopieren', titel: 'Kopiert deine Lösung als Text in die Zwischenablage', tu: o.kopieren });
-      if (!o.lesen) {
-        eintraege.push({
-          text: 'Aus Zwischenablage laden', titel: 'Lädt eine kopierte Lösung aus der Zwischenablage in deine Lösung',
-          aus: !!o.sim, grund: 'Während der Simulation lässt sich nichts laden.', tu: o.laden,
-        });
-      }
+      eintraege.push(...dateiEintraegeZwischenablage({ lesen: o.lesen, sim: o.sim, kopieren: o.kopieren, laden: o.laden }));
     }
     return eintraege;
   }
@@ -5820,7 +5829,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       try { versprechen = ablage.writeText(text); } catch (fehler) { ohneSchnittstelle(); return; }
       Promise.resolve(versprechen).then(fertig, ohneSchnittstelle);
     }
-    oeffneEinfuegeDialog(lade) {
+    oeffneEinfuegeDialog(lade, angezeigteSeite) {
       const dialoge = this.dialoge;
       const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', spellcheck: 'false', 'aria-label': 'Stand zum Einfügen', placeholder: 'Hier mit Strg+V einfügen' });
       const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
@@ -5834,12 +5843,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
       zu.addEventListener('click', () => dialoge.schliesse());
       dialoge.oeffne('Aus Zwischenablage laden', h('div', { class: 'le-dialog-inhalt' },
-        h('p', { class: 'le-frage-text', text: 'Drücke Strg+V. Deine kopierte Lösung wird dann geladen.' }),
+        h('p', { class: 'le-frage-text', text: 'Drücke Strg+V. ' + (angezeigteSeite ? 'Der kopierte Stand ersetzt dann die angezeigte Seite.' : 'Deine kopierte Lösung wird dann geladen.') }),
         feld, meldungZeile, h('div', { class: 'le-form-knoepfe' }, ok, zu)), true);
       feld.focus({ preventScroll: true });
     }
   }
-  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml, dateiEintraegeLoesung };
+  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml, dateiEintraegeLoesung, dateiEintraegeZwischenablage };
   EditorTeile.AblageOberflaeche = AblageOberflaeche;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -8778,6 +8787,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
   PlanModell.mitFestenTeilen = (schaltung) => markiereFest(schaltung, null, null);
+  PlanModell.ohneFesteTeile = (schaltung) => markiereFest(schaltung, [], []);
   global.PlanModell = PlanModell;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -11429,10 +11439,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
 (function (global) {
   'use strict';
   const Entwurf = global.PlanEntwurf;
+  const PlanModell = global.PlanModell;
   const Bib = global.PlanBibliothek;
   const EditorTeile = global.EditorTeile;
-  if (!Entwurf || !Bib || !EditorTeile || !EditorTeile.ablage) {
-    throw new Error('PlanDatei: PlanEntwurf, PlanBibliothek und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!Entwurf || !PlanModell || !Bib || !EditorTeile || !EditorTeile.ablage) {
+    throw new Error('PlanDatei: PlanEntwurf, PlanModell, PlanBibliothek und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { dateiname, formatiereJson, ablage } = EditorTeile;
   const fehlerText = (f) => (f && f.message ? f.message : f);
@@ -11468,7 +11479,6 @@ body { margin: 0; padding: .5rem; background: transparent; }
       return ergebnis;
     }
     function ladeStand(text, name, herkunft) {
-      if (erstellen) return { ok: false, meldung: 'Im Erstellmodus öffnet „Datei – Öffnen“ einen Entwurf.' };
       if (k.lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
       if (k.sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
       const r = Entwurf.standLesen(text);
@@ -11480,13 +11490,13 @@ body { margin: 0; padding: .5rem; background: transparent; }
         k.zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      const vorgabe = k.eigen.modell.pruefeVorgabe(r.schaltung);
+      const vorgabe = erstellen ? { schaltung: PlanModell.ohneFesteTeile(r.schaltung) } : k.eigen.modell.pruefeVorgabe(r.schaltung);
       if (vorgabe.fehler) {
         const f = wer + ' wurde nicht geladen: ' + vorgabe.fehler;
         k.zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      k.editor.lade(vorgabe.schaltung);
+      k.editor.lade(vorgabe.schaltung, erstellen ? k.seite.id : undefined);
       const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
       k.zeigeMeldung(m, false);
       return { ok: true, meldung: m };
@@ -11504,11 +11514,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
       });
     }
     function kopiereStand() {
-      ablageUi.kopiereText(JSON.stringify(stand()), 'In Zwischenablage kopieren', () => k.zeigeMeldung('In die Zwischenablage kopiert.', false));
+      const kopie = erstellen ? Entwurf.standErzeugen(aufgabe, k.modell.schaltung()) : stand();
+      ablageUi.kopiereText(JSON.stringify(kopie), 'In Zwischenablage kopieren', () => k.zeigeMeldung('In die Zwischenablage kopiert.', false));
     }
     function ladeAusZwischenablage() {
       if (k.lesen || k.sim) return;
-      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'));
+      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'), erstellen);
     }
     function uebernimmEntwurf(quelle) {
       if (!erstellen) throw new Error('Nur im Erstellmodus.');
@@ -11573,6 +11584,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
           k.anKi
             ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }
             : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter', tu: schreibeEntwurf },
+          { trenner: true },
+          ...ablage.dateiEintraegeZwischenablage({ angezeigteSeite: true, sim: k.sim !== null, kopieren: kopiereStand, laden: ladeAusZwischenablage }),
         ];
       }
       return ablage.dateiEintraegeLoesung({

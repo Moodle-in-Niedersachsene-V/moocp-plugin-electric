@@ -15,7 +15,8 @@
  *   editor.schaltung(id)   die Schaltung der eigenen Lösung (mit `id` einer anderen Seite deren Schaltung), Format wie
  *                          PlanModell.schaltung
  *   editor.stand()         der Stand der eigenen Lösung zum Speichern { plan_stand, titel, schaltung };
- *                          editor.ladeStand(text, name) liest ihn (oder eine bloße Schaltung als JSON) und lädt ihn
+ *                          editor.ladeStand(text, name) liest ihn (oder eine bloße Schaltung als JSON) und lädt ihn (im
+ *                          Erstellmodus auf die gezeigte Seite, auf der auch „In Zwischenablage kopieren“ arbeitet)
  *   editor.lade(s, id)     Schaltung in die eigene Lösung (oder die Seite `id`) laden und zeigen; false mit Meldung, wenn
  *                          PlanSim.lies sie ablehnt
  *   editor.seite(id)       'eigen' | 'muster' (im Erstellmodus 'eigen' = Vorgabe, 'muster' = Musterlösung, dazu 'probe' =

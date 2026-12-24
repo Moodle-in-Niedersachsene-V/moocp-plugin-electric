@@ -144,6 +144,7 @@
  *   pruefeVorgabe(schaltung)           { fehler } oder { schaltung }: die Schaltung mit `fest` genau an den Teilen der Vorgabe
  *                                      (für Datei und Zwischenablage; ein Stand, der die Vorgabe verändert, wird abgelehnt)
  *   PlanModell.mitFestenTeilen(s)      Kopie der Schaltung, in der jedes Bauteil und jede Leitung `fest: true` trägt
+ *   PlanModell.ohneFesteTeile(s)       Kopie der Schaltung ohne `fest` (für den Entwurf der Lehrkraft)
  *
  * Kennungen: Bauteile B1, B2 …, Leitungen V1, V2 …; ein Zähler je Art über den vorhandenen Kennungen, der im Rückgängig-
  * Verlauf mitläuft. Keine Uhr, kein Zufall, kein DOM.
@@ -1456,5 +1457,6 @@
 
   PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
   PlanModell.mitFestenTeilen = (schaltung) => markiereFest(schaltung, null, null);
+  PlanModell.ohneFesteTeile = (schaltung) => markiereFest(schaltung, [], []);
   global.PlanModell = PlanModell;
 })(typeof window !== 'undefined' ? window : globalThis);

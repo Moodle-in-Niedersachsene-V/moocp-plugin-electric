@@ -94,6 +94,51 @@ void main() {
     });
   });
 
+  group('Erstellmodus', () {
+    test('ein Stand mit anderem Titel und anderen Ein- und Ausgängen wird '
+        'gelesen, der fremde Titel genannt', () {
+      final r = js('richtig_selbsthaltung', '''(function(){
+        var stand = E.standErzeugen(aufgabe, schaltung);
+        stand.titel = 'Andere Aufgabe';
+        stand.eingaenge = ['I1'];
+        var gelesen = E.standLesen(E.standAlsText(stand), aufgabe, { andereAufgabe: true });
+        return JSON.stringify([gelesen.fehler || null, gelesen.fremderTitel,
+          JSON.stringify(gelesen.schaltung) === JSON.stringify(schaltung)]);
+      })()''');
+      expect(jsonDecode(r), [null, 'Andere Aufgabe', true]);
+    });
+
+    test('Beliebiger Text und unbekannte Nummern bleiben abgewiesen', () {
+      final r = js('leer', '''(function(){
+        var o = { andereAufgabe: true };
+        return [E.standLesen('Hallo Welt', aufgabe, o).fehler,
+          E.standLesen('{"bloecke":[{"id":"E1","typ":"I","eingang":"I9"}]}', aufgabe, o).fehler].join('|');
+      })()''');
+      expect(r, contains('keine gespeicherte Lösung'));
+      expect(r, contains('I9'));
+    });
+
+    test('die Einträge der Zwischenablage nennen die angezeigte Seite, in der '
+        'Simulation ist Laden gesperrt', () {
+      final r = js('leer', '''JSON.stringify(EditorTeile.ablage
+        .dateiEintraegeZwischenablage({ angezeigteSeite: true, sim: true })
+        .map(function (e) { return [e.text, e.titel, !!e.aus]; }))''');
+      expect(jsonDecode(r), [
+        [
+          'In Zwischenablage kopieren',
+          'Kopiert die angezeigte Seite als Text in die Zwischenablage',
+          false,
+        ],
+        [
+          'Aus Zwischenablage laden',
+          'Ersetzt die angezeigte Seite durch den kopierten Stand aus der '
+              'Zwischenablage',
+          true,
+        ],
+      ]);
+    });
+  });
+
   group('Entwurf', () {
     test('der Schalter zwischenablage geht durch, Vorgabe ist aus', () {
       final r = js('leer', '''(function(){

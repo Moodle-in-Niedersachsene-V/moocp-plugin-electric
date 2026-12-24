@@ -34,7 +34,8 @@
  *   beiAenderung        wird nach jeder Änderung einer Seite aufgerufen (Argument 2: ihre Id; nicht im
  *                       Simulationsmodus, nicht beim Start, beim Verschieben erst nach dem Loslassen)
  *   editor.stand()      der Stand der eigenen Lösung zum Speichern (standErzeugen); editor.ladeStand(text, name) liest
- *                       einen gespeicherten Stand (HTML-Seite oder JSON) und lädt ihn, wenn er zur Aufgabe gehört
+ *                       einen gespeicherten Stand (HTML-Seite oder JSON) und lädt ihn, wenn er zur Aufgabe gehört (im
+ *                       Erstellmodus auf die gezeigte Seite, auch aus einer anderen Aufgabe)
  *   editor.sperre()     schaltet in den Lesemodus (siehe nurLesen); nicht umkehrbar
  *
  * Weitere Optionen von starte (alle freiwillig):
@@ -65,7 +66,8 @@
  * Werkzeugleiste: links das Menü „Datei“, dann feste Gruppen (Bearbeiten, Ansicht, im Erstellmodus Seitenwahl,
  * Prüfen), rechts die Simulation. Das Menü hat im Lösungsmodus „Öffnen …“ und „Speichern“ (anzeige.export), „In
  * Zwischenablage kopieren“ und „Aus Zwischenablage laden“ (anzeige.zwischenablage); im Erstellmodus Neu, Öffnen …,
- * Beispiel öffnen und Speichern. Ohne Einträge gibt es kein Menü.
+ * Beispiel öffnen, Speichern und immer die beiden Einträge der Zwischenablage, dort für die gezeigte Seite. Ohne Einträge
+ * gibt es kein Menü.
  *
  * Bedienung (Bearbeitungsmodus): Bausteine, Eingänge und Ausgänge aus der Leiste ziehen; Leitung vom Ausgang
  * zum Eingang ziehen (oder umgekehrt); ein Leitungsende an einem belegten Eingang aufnehmen und umhängen oder
@@ -1775,9 +1777,13 @@
   /**
    * Liest einen Stand aus Text: eine heruntergeladene HTML-Seite (Stand zwischen den Markierungen), den Stand als
    * JSON oder eine bloße Schaltungs-JSON. Prüft, dass er zur Aufgabe gehört: gleicher Titel und gleiche Ein- und Ausgänge
-   * (beim Stand), bzw. nur Nummern, die der Editor kennt (bei der bloßen Schaltung). Ergebnis { schaltung } oder { fehler }.
+   * (beim Stand), bzw. nur Nummern, die der Editor kennt (bei der bloßen Schaltung). Mit `optionen.andereAufgabe`
+   * (Erstellmodus) gilt auch bei einem Stand nur die zweite Regel: Titel und Ein- und Ausgänge eines Entwurfs ändern sich
+   * beim Bauen. Ergebnis { schaltung } oder { fehler }; bei abweichendem Titel dazu `fremderTitel`.
    */
-  function standLesen(text, aufgabe) {
+  function standLesen(text, aufgabe, optionen) {
+    const andereAufgabe = !!(optionen && optionen.andereAufgabe);
+    let fremderTitel = '';
     text = String(text === undefined || text === null ? '' : text).replace(/^\uFEFF/, '');
     const von = text.indexOf(STAND_ANFANG);
     let json = text;
@@ -1798,9 +1804,10 @@
       if (daten.logo_stand !== 1) return { fehler: 'Der gespeicherte Stand hat eine unbekannte Version.' };
       schaltung = daten.schaltung;
       if (String(daten.titel || '') !== String(aufgabe.titel || '')) {
-        return { fehler: 'Dieser Stand gehört zur Aufgabe „' + daten.titel + '“, nicht zu „' + (aufgabe.titel || '') + '“. Er wurde nicht geladen.' };
+        if (andereAufgabe) fremderTitel = String(daten.titel || '');
+        else return { fehler: 'Dieser Stand gehört zur Aufgabe „' + daten.titel + '“, nicht zu „' + (aufgabe.titel || '') + '“. Er wurde nicht geladen.' };
       }
-      if (!gleich(daten.eingaenge, eIds) || !gleich(daten.ausgaenge, aIds)) {
+      if (!andereAufgabe && (!gleich(daten.eingaenge, eIds) || !gleich(daten.ausgaenge, aIds))) {
         return { fehler: 'Die Ein- und Ausgänge dieses Stands passen nicht zu dieser Aufgabe (anderer Titel gleicher Aufgabe geändert?). Er wurde nicht geladen.' };
       }
     } else if (Array.isArray(daten.bloecke)) {
@@ -1819,7 +1826,7 @@
       for (const n of namen) if (typeof n === 'string' && /^[IQM]\d+$/.test(n) && !bekannt.has(n)) fremd.add(n);
     }
     if (fremd.size) return { fehler: 'Die Schaltung nennt ' + [...fremd].join(', ') + ', das der Editor nicht kennt (Eingänge I1–I8, Ausgänge Q1–Q4, Merker M1–M7). Sie gehört zu einer anderen Aufgabe und wurde nicht geladen.' };
-    return { schaltung };
+    return fremderTitel ? { schaltung, fremderTitel } : { schaltung };
   }
 
   function kastenEinzelfehler(korrektur) {
@@ -3336,24 +3343,37 @@
       return ergebnis;
     }
 
+    /** Die Nummern der Ein- und Ausgänge der Aufgabe (im Erstellmodus folgen sie dem, was auf den Seiten liegt). */
+    const aufgabenNummern = () => (aufgabe.eingaenge || []).concat(aufgabe.ausgaenge || []).map((d) => d.id);
+
     /**
-     * Lädt einen gespeicherten Stand (Text einer HTML-Seite oder JSON) in die eigene Lösung. Gibt { ok, meldung } zurück.
+     * Lädt einen gespeicherten Stand (Text einer HTML-Seite oder JSON) in die eigene Lösung, im Erstellmodus auf die
+     * gezeigte Seite. Gibt { ok, meldung } zurück.
      * `name` ist der Dateiname, `herkunft` sonst ein Satzteil wie „aus der Zwischenablage“.
      */
     function ladeStand(text, name, herkunft) {
       if (lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
       if (sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
-      const r = standLesen(text, aufgabe);
+      const r = standLesen(text, aufgabe, { andereAufgabe: erstellen });
       if (r.fehler) { zeigeMeldung(r.fehler, true); return { ok: false, meldung: r.fehler }; }
       const wer = name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '');
-      const abgelehnt = eigen.modell.vorgabeAbweichung(r.schaltung) || eigen.modell.ladeFehler(r.schaltung);
+      const ziel = erstellen ? seite : eigen;
+      const abgelehnt = ziel.modell.vorgabeAbweichung(r.schaltung) || ziel.modell.ladeFehler(r.schaltung);
       if (abgelehnt) {
         const f = wer + ' wurde nicht geladen: ' + abgelehnt;
         zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      editor.lade(r.schaltung);
-      const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
+      const vorher = aufgabenNummern();
+      editor.lade(r.schaltung, ziel.id);
+      // Die Ein- und Ausgänge eines Entwurfs sind die auf seinen Seiten: Ändert das Laden sie, soll es niemand übersehen.
+      const jetzt = aufgabenNummern();
+      const dazu = jetzt.filter((n) => !vorher.includes(n)), weg = vorher.filter((n) => !jetzt.includes(n));
+      const m = wer + ' ist geladen.'
+        + (r.fremderTitel ? ' Er stammt aus der Aufgabe „' + r.fremderTitel + '“.' : '')
+        + (erstellen && dazu.length ? ' Die Aufgabe hat jetzt auch ' + dazu.join(', ') + '.' : '')
+        + (erstellen && weg.length ? ' Die Aufgabe hat ' + weg.join(', ') + ' nicht mehr.' : '')
+        + ' Strg+Z macht es rückgängig.';
       zeigeMeldung(m, false);
       return { ok: true, meldung: m };
     }
@@ -3368,7 +3388,8 @@
 
     /** „In Zwischenablage kopieren“ im Menü „Datei“. */
     function kopiereStand() {
-      ablageUi.kopiereText(standAlsText(standObjekt()), 'In Zwischenablage kopieren', () => zeigeMeldung('In die Zwischenablage kopiert.', false));
+      const kopie = erstellen ? standErzeugen(aufgabe, seite.modell.schaltung()) : standObjekt();
+      ablageUi.kopiereText(standAlsText(kopie), 'In Zwischenablage kopieren', () => zeigeMeldung('In die Zwischenablage kopiert.', false));
     }
 
     /**
@@ -3377,7 +3398,7 @@
      */
     function ladeAusZwischenablage() {
       if (lesen || sim) return;
-      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'));
+      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'), erstellen);
     }
 
     /** Die Einträge des Menüs „Datei“ im aktuellen Zustand (siehe baueMenue); leer: es gibt kein Menü. */
@@ -3398,6 +3419,7 @@
         eintraege.push({ trenner: true }, anKi
           ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI und beendet den Editor', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: speichern }
           : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter, die die KI liest', tu: speichern });
+        eintraege.push({ trenner: true }, ...ablage.dateiEintraegeZwischenablage({ angezeigteSeite: true, sim, kopieren: kopiereStand, laden: ladeAusZwischenablage }));
         return eintraege;
       }
       return ablage.dateiEintraegeLoesung({

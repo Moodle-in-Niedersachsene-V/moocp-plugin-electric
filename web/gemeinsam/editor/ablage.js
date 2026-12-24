@@ -6,7 +6,8 @@
  *
  * Dazu der Oberflächenteil (global EditorTeile.AblageOberflaeche): Herunterladen, Dateiauswahl, Kopieren in die
  * Zwischenablage mit seinen Rückwegen, das Fenster zum Einfügen und der Hinweis bei gesperrtem Herunterladen, außerdem
- * die Einträge des Menüs „Datei“ für Lösungen (`ablage.dateiEintraegeLoesung`). Wird nach dom.js geladen
+ * die Einträge des Menüs „Datei“ für Lösungen (`ablage.dateiEintraegeLoesung`) und für die Zwischenablage allein, wie sie
+ * der Erstellmodus braucht (`ablage.dateiEintraegeZwischenablage`). Wird nach dom.js geladen
  * (Reihenfolge: lib/core/web/gemeinsame_quellen.dart).
  */
 (function (global) {
@@ -48,6 +49,27 @@
   }
 
   /**
+   * Die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. `lesen` und `sim` sperren das Laden.
+   * `angezeigteSeite`: Im Erstellmodus gelten die Einträge der gezeigten Seite, sonst der eigenen Lösung; danach richten
+   * sich die Tooltips. `kopieren` und `laden` sind die Aktionen.
+   */
+  function dateiEintraegeZwischenablage(o) {
+    const eintraege = [{
+      text: 'In Zwischenablage kopieren',
+      titel: o.angezeigteSeite ? 'Kopiert die angezeigte Seite als Text in die Zwischenablage' : 'Kopiert deine Lösung als Text in die Zwischenablage',
+      tu: o.kopieren,
+    }];
+    if (!o.lesen) {
+      eintraege.push({
+        text: 'Aus Zwischenablage laden',
+        titel: o.angezeigteSeite ? 'Ersetzt die angezeigte Seite durch den kopierten Stand aus der Zwischenablage' : 'Lädt eine kopierte Lösung aus der Zwischenablage in deine Lösung',
+        aus: !!o.sim, grund: 'Während der Simulation lässt sich nichts laden.', tu: o.laden,
+      });
+    }
+    return eintraege;
+  }
+
+  /**
    * Die Einträge des Menüs „Datei“ für eine Lösung (siehe Menue.baue): Öffnen und Speichern (`mitExport`), Kopieren in und
    * Laden aus der Zwischenablage (`mitZwischenablage`). `lesen` und `sim` sperren, was die Lösung ändert; Wo Speichern nie
    * gehen kann, ist `speichernMoeglich` falsch. `oeffnen`, `speichern`, `kopieren` und `laden` sind die Aktionen,
@@ -74,13 +96,7 @@
     }
     if (o.mitZwischenablage) {
       if (eintraege.length) eintraege.push({ trenner: true });
-      eintraege.push({ text: 'In Zwischenablage kopieren', titel: 'Kopiert deine Lösung als Text in die Zwischenablage', tu: o.kopieren });
-      if (!o.lesen) {
-        eintraege.push({
-          text: 'Aus Zwischenablage laden', titel: 'Lädt eine kopierte Lösung aus der Zwischenablage in deine Lösung',
-          aus: !!o.sim, grund: 'Während der Simulation lässt sich nichts laden.', tu: o.laden,
-        });
-      }
+      eintraege.push(...dateiEintraegeZwischenablage({ lesen: o.lesen, sim: o.sim, kopieren: o.kopieren, laden: o.laden }));
     }
     return eintraege;
   }
@@ -199,9 +215,10 @@
 
     /**
      * Rückweg beim Laden: ein Fenster mit einem Feld, in das Strg+V den Stand einfügt. `lade(text)` lädt ihn und gibt
-     * { ok, meldung } zurück; bei einem Misserfolg steht die Meldung im Fenster.
+     * { ok, meldung } zurück; bei einem Misserfolg steht die Meldung im Fenster. `angezeigteSeite` wie bei
+     * `ablage.dateiEintraegeZwischenablage`.
      */
-    oeffneEinfuegeDialog(lade) {
+    oeffneEinfuegeDialog(lade, angezeigteSeite) {
       const dialoge = this.dialoge;
       const feld = h('textarea', { class: 'le-feld le-stand-text', rows: '5', spellcheck: 'false', 'aria-label': 'Stand zum Einfügen', placeholder: 'Hier mit Strg+V einfügen' });
       const meldungZeile = h('p', { class: 'le-form-hinweis', role: 'status' });
@@ -216,12 +233,12 @@
       const zu = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
       zu.addEventListener('click', () => dialoge.schliesse());
       dialoge.oeffne('Aus Zwischenablage laden', h('div', { class: 'le-dialog-inhalt' },
-        h('p', { class: 'le-frage-text', text: 'Drücke Strg+V. Deine kopierte Lösung wird dann geladen.' }),
+        h('p', { class: 'le-frage-text', text: 'Drücke Strg+V. ' + (angezeigteSeite ? 'Der kopierte Stand ersetzt dann die angezeigte Seite.' : 'Deine kopierte Lösung wird dann geladen.') }),
         feld, meldungZeile, h('div', { class: 'le-form-knoepfe' }, ok, zu)), true);
       feld.focus({ preventScroll: true });
     }
   }
 
-  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml, dateiEintraegeLoesung };
+  EditorTeile.ablage = { standAlsText, standAlsSkript, seiteAlsHtml, dateiEintraegeLoesung, dateiEintraegeZwischenablage };
   EditorTeile.AblageOberflaeche = AblageOberflaeche;
 })(typeof window !== 'undefined' ? window : globalThis);

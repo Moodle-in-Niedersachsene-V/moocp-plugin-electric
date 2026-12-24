@@ -46,6 +46,10 @@
       titel: 'Titel, Aufgabentext und Freigaben',
       kurz: 'Über der Werkzeugleiste trägst du Titel und Aufgabentext ein, die Texte der Betriebsmittel und bei Schutzorganen, welche anderen ebenso richtig sind, welche Knöpfe Lernende bekommen (Lösung prüfen, Musterlösung, Speichern und Öffnen, Zwischenablage) und wie sie beschriften: Kennzeichen automatisch, aus einer Auswahlliste oder als Freitext, Anschlüsse automatisch oder als Freitext, Strompfadnummern automatisch oder von Hand. Die Betriebsmittel selbst legt die KI mit dir fest.',
     },
+    zwischenablage: {
+      titel: 'Kopieren und Einfügen',
+      kurz: 'Im Menü „Datei“ kopiert „In Zwischenablage kopieren“ den Plan der gezeigten Seite als Text, „Aus Zwischenablage laden“ ersetzt die gezeigte Seite durch einen kopierten Plan, auch durch den, den Lernende kopiert haben. Titel, Texte, Betriebsmittel und Anforderungen der Aufgabe bleiben, Strg+Z nimmt das Laden zurück.',
+    },
     fertig: {
       titel: 'Fertig – an die KI geben',
       kurz: 'Das legt Vorgabe und Musterlösung für die KI bereit. Sie holt sie erst ab, wenn du ihr im Chat schreibst, dass du fertig bist; danach kannst du dieses Fenster schließen. „Abbrechen“ beendet den Editor, ohne dass die KI etwas bekommt. Die Anforderungen für die Bewertung schreibt die KI mit dir, nicht du allein.',

@@ -7,7 +7,8 @@
  *   PlanDatei.baue(k)   hängt die Hörer an und gibt zurück:
  *     eintraege()           die Einträge des Menüs „Datei“ im aktuellen Zustand (leer: es gibt kein Menü)
  *     stand()               der Stand der eigenen Lösung { plan_stand, titel, schaltung }
- *     ladeStand(text, name, herkunft)   lädt einen Stand in die eigene Lösung; gibt { ok, meldung } zurück
+ *     ladeStand(text, name, herkunft)   lädt einen Stand in die eigene Lösung, im Erstellmodus auf die gezeigte Seite;
+ *                           gibt { ok, meldung } zurück
  *     uebernimmEntwurf(quelle)          Erstellmodus: ersetzt Felder und Pläne, als Rückgängig-Schritt je Seite
  *     veraendert()          Erstellmodus: Gibt es Ungespeichertes?
  */
@@ -15,10 +16,11 @@
   'use strict';
 
   const Entwurf = global.PlanEntwurf;
+  const PlanModell = global.PlanModell;
   const Bib = global.PlanBibliothek;
   const EditorTeile = global.EditorTeile;
-  if (!Entwurf || !Bib || !EditorTeile || !EditorTeile.ablage) {
-    throw new Error('PlanDatei: PlanEntwurf, PlanBibliothek und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!Entwurf || !PlanModell || !Bib || !EditorTeile || !EditorTeile.ablage) {
+    throw new Error('PlanDatei: PlanEntwurf, PlanModell, PlanBibliothek und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { dateiname, formatiereJson, ablage } = EditorTeile;
   const fehlerText = (f) => (f && f.message ? f.message : f);
@@ -64,9 +66,12 @@
       return ergebnis;
     }
 
-    /** Lädt einen gespeicherten Stand in die eigene Lösung. Gibt { ok, meldung } zurück. */
+    /**
+     * Lädt einen gespeicherten Stand in die eigene Lösung, im Erstellmodus auf die gezeigte Seite. Dort ist nichts gesperrt:
+     * Eine Vorgabe wird nicht verglichen, und die Sperrzeichen eines Stands aus der Aufgabe kommen nicht in den Entwurf.
+     * Gibt { ok, meldung } zurück.
+     */
     function ladeStand(text, name, herkunft) {
-      if (erstellen) return { ok: false, meldung: 'Im Erstellmodus öffnet „Datei – Öffnen“ einen Entwurf.' };
       if (k.lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
       if (k.sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
       const r = Entwurf.standLesen(text);
@@ -78,13 +83,13 @@
         k.zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      const vorgabe = k.eigen.modell.pruefeVorgabe(r.schaltung);
+      const vorgabe = erstellen ? { schaltung: PlanModell.ohneFesteTeile(r.schaltung) } : k.eigen.modell.pruefeVorgabe(r.schaltung);
       if (vorgabe.fehler) {
         const f = wer + ' wurde nicht geladen: ' + vorgabe.fehler;
         k.zeigeMeldung(f, true);
         return { ok: false, meldung: f };
       }
-      k.editor.lade(vorgabe.schaltung);
+      k.editor.lade(vorgabe.schaltung, erstellen ? k.seite.id : undefined);
       const m = wer + ' ist geladen. Strg+Z macht es rückgängig.';
       k.zeigeMeldung(m, false);
       return { ok: true, meldung: m };
@@ -106,12 +111,13 @@
     }
 
     function kopiereStand() {
-      ablageUi.kopiereText(JSON.stringify(stand()), 'In Zwischenablage kopieren', () => k.zeigeMeldung('In die Zwischenablage kopiert.', false));
+      const kopie = erstellen ? Entwurf.standErzeugen(aufgabe, k.modell.schaltung()) : stand();
+      ablageUi.kopiereText(JSON.stringify(kopie), 'In Zwischenablage kopieren', () => k.zeigeMeldung('In die Zwischenablage kopiert.', false));
     }
 
     function ladeAusZwischenablage() {
       if (k.lesen || k.sim) return;
-      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'));
+      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'), erstellen);
     }
 
     // ---------------- Entwurf (Erstellmodus) ----------------
@@ -191,6 +197,8 @@
           k.anKi
             ? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }
             : { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Lädt die Datei <Titel>.entwurf.json herunter', tu: schreibeEntwurf },
+          { trenner: true },
+          ...ablage.dateiEintraegeZwischenablage({ angezeigteSeite: true, sim: k.sim !== null, kopieren: kopiereStand, laden: ladeAusZwischenablage }),
         ];
       }
       return ablage.dateiEintraegeLoesung({
