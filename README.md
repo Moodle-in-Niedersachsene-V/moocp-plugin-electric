@@ -42,14 +42,14 @@ Im Erstellmodus legt die Lehrkraft im Kopf Titel, Aufgabentext, Freigaben und di
 
 ## Quickstart
 
-Für Lehrkräfte, die moocp schon benutzen (Windows, moocp ab Version 0.15):
+Für Lehrkräfte, die moocp schon benutzen (Windows x64, moocp ab Version 0.16):
 
-1. moocp beenden.
-2. `elektro_setup_<Version>.exe` ausführen. Der Installer braucht keine Administratorrechte und legt das Plugin in den Einstellungsordner von moocp (`%APPDATA%\moocp\plugins\elektro`). Ist moocp nie gestartet worden, bricht er ab; dann moocp einmal starten und beenden. Statt des Installers geht auch „Plugin aus Datei installieren“ in moocp mit dem Archiv `elektro_windows_x64_<Version>.zip` aus demselben Release.
-3. moocp starten. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seine Skills „elektro-logikaufgabe“ und „elektro-stromlaufplanaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
+1. `elektro_windows_x64_<Version>.moocp` und `elektro_windows_x64_<Version>.moocp.sha256` aus dem Release in denselben Ordner herunterladen. Es gibt das Paket nur für Windows x64.
+2. In moocp in den Einstellungen unter „Plugins“ „Plugin aus Datei installieren“ wählen und die `.moocp`-Datei angeben.
+3. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seine Skills „elektro-logikaufgabe“ und „elektro-stromlaufplanaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
 4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ oder „Meine Klasse soll den Stromlaufplan einer Wendeschützschaltung zeichnen.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser und bleibt mit dir im Gespräch, während du baust; sobald du dort „Fertig – an die KI geben“ gedrückt und ihr im Chat Bescheid gegeben hast, legt sie die Aufgabe in Moodle an.
 
-Deinstalliert wird unter „Installierte Apps“ („moocp-Plugin Elektro“).
+Deinstalliert wird in moocp in den Einstellungen unter „Plugins“.
 
 # Benutzerhandbuch
 
@@ -268,38 +268,38 @@ build/cli/<Plattform>/bundle/bin/elektro
 
 ## Als Plugin bauen und mit moocp entwickeln
 
-moocp startet das Plugin als eigenes Programm und spricht es über MCP an, nach der Plugin-Schnittstelle 2 ([Beschreibung im Repository von moocp](https://github.com/Moodle-in-Niedersachsene-V/moocp/blob/main/docs/plugins/schnittstelle-v2.md); was das Plugin davon nutzt: [docs/design.md](docs/design.md#schnittstelle-zu-moocp)). Den fertigen Plugin-Ordner (`bin/`, `lib/`, `web/`, `plugin.json`, `skills/`, `LICENSE.md`, `LIZENZEN.txt`) baut unter Windows
+moocp startet das Plugin als eigenes Programm und spricht es über MCP an, nach der Plugin-Schnittstelle 3, also mit moocp ab Version 0.16 ([Beschreibung im Repository von moocp](https://github.com/Moodle-in-Niedersachsene-V/moocp/blob/main/docs/plugins/schnittstelle-v2.md); was das Plugin davon nutzt: [docs/design.md](docs/design.md#schnittstelle-zu-moocp)). Den fertigen Plugin-Ordner (`bin/`, `lib/`, `web/`, `plugin.json`, `skills/`, `LICENSE.md`, `LIZENZEN.txt`) baut unter Windows
 
 ```
 powershell -ExecutionPolicy Bypass -File bauen.ps1 [-Ziel <Ordner>]
 ```
 
-nach `build/elektro` (auf dem Mac und unter Linux `bash bauen.sh`; `plugin.json` nennt bisher nur das Programm für Windows, `bin/elektro.exe`). Installiert ist das Plugin, wenn der Ordner als `plugins/elektro` im Einstellungsordner von moocp liegt (Windows: `%APPDATA%\moocp\plugins\elektro`).
+nach `build/elektro` (auf dem Mac und unter Linux `bash bauen.sh`; `plugin.json` nennt bisher nur das Programm für Windows, `bin/elektro.exe`). Installiert wird nicht der Ordner, sondern das daraus gepackte [Paket](#paket-und-release).
 
-Zum Entwickeln hängt sich die installierte moocp an das laufende Plugin an, ohne dass es installiert sein muss:
+Zum Entwickeln hängt sich die installierte moocp (ab 0.16; ohne `-Moocp` die unter `%LOCALAPPDATA%\Programs\moocp\moocp.exe`) an das laufende Plugin an, ohne dass es installiert sein muss:
 
 ```
 powershell -ExecutionPolicy Bypass -File starte_debug_plugin.ps1 [-Moocp <Pfad zur moocp.exe>]
 bash starte_debug_plugin.sh [<Pfad zum Programm von moocp>]
 ```
 
-Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `entwicklungsPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach stehen `elektro_info` und die Werkzeuge der Logikaufgaben (`elektro_logik_…`) und der Stromlaufplanaufgaben (`elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)) zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
+Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `developmentPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach stehen `elektro_info` und die Werkzeuge der Logikaufgaben (`elektro_logik_…`) und der Stromlaufplanaufgaben (`elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)) zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
 
 Die Version steht in `pubspec.yaml`, `plugin.json` und `lib/elektro.dart`; `test/plugin_json_test.dart` hält sie zusammen.
 
 QuickJS aktualisiert man von Hand mit `./update_quickjs.sh` (lädt den neuesten Stand von quickjs-ng, ersetzt `third_party/quickjs/` und trägt die Version in `hook/build.dart` ein), danach `dart test`.
 
-## Installer
+## Paket und Release
 
 ```
-create_installer.bat
+powershell -ExecutionPolicy Bypass -File erstelle_archiv.ps1
 ```
 
-baut das Plugin mit `bauen.ps1` neu nach `build\elektro`, liest Kurzname, Version und Programm aus `plugin.json` und legt `installer\elektro_setup_<Version>.exe` an (Windows mit Dart und NSIS 3; `makensis` im Suchpfad oder unter `%ProgramFiles(x86)%\NSIS`). Der Installer folgt dem Beispiel-Plugin von moocp (`installer/plugin.nsi` nennt in den Kommentaren, welche Regel von moocp jeder Abschnitt erfüllt): Er läuft ohne Administratorrechte für den angemeldeten Benutzer, bricht ab, wenn moocp fehlt, ersetzt `%APPDATA%\moocp\plugins\elektro` ganz und schreibt sonst nichts im Einstellungsordner von moocp. Danach packt `erstelle_archiv.ps1` den Plugin-Ordner zu `installer\elektro_windows_<x64|arm64>_<Version>.zip` mit `plugin.json` an der Wurzel und legt die Prüfsumme `….zip.sha256` daneben; aus diesem Archiv installiert moocp mit „Plugin aus Datei installieren“, und nur solche Archive findet seine Update-Suche in den Releases der Update-Quelle. In jedes Release gehören `elektro_setup_<Version>.exe`, das Archiv und seine `.sha256`; die Version steht nur in `plugin.json`, das Release trägt sie als Tag.
+baut das Plugin mit `bauen.ps1` neu nach `build\elektro` und legt in `release\` die drei Dateien eines Releases an: `elektro_windows_x64_<Version>.moocp` (ein Zip mit `plugin.json` an der Wurzel), die Prüfsumme `elektro_windows_x64_<Version>.moocp.sha256` und `plugin.json` einzeln. Alle drei gehören in das Release; die Version steht in `plugin.json`, das Release trägt sie als Tag `v<Version>`. Ein Paket gibt es nur für Windows x64. Ein eigener Installer wird nicht gebaut ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md)).
 
 ## Fremder Code
 
-QuickJS-ng ist als Quelltext unter `third_party/quickjs/` eingebettet und steht unter der MIT-Lizenz ([third_party/quickjs/LICENSE](third_party/quickjs/LICENSE)). Die Dart-Abhängigkeiten stehen unter BSD-3-Clause bzw. MIT (siehe Kommentar in `pubspec.yaml`). [LIZENZEN.txt](LIZENZEN.txt) nennt beides für Anwender und wird mit `LICENSE.md` in den Plugin-Ordner und den Installer kopiert; wer eine Abhängigkeit oder QuickJS ändert, pflegt sie dort mit.
+QuickJS-ng ist als Quelltext unter `third_party/quickjs/` eingebettet und steht unter der MIT-Lizenz ([third_party/quickjs/LICENSE](third_party/quickjs/LICENSE)). Die Dart-Abhängigkeiten stehen unter BSD-3-Clause bzw. MIT (siehe Kommentar in `pubspec.yaml`). [LIZENZEN.txt](LIZENZEN.txt) nennt beides für Anwender und wird mit `LICENSE.md` in den Plugin-Ordner und damit in das Paket kopiert; wer eine Abhängigkeit oder QuickJS ändert, pflegt sie dort mit.
 
 ## Tests
 

@@ -1,19 +1,28 @@
-﻿# Packt einen fertigen Plugin-Ordner (bauen.ps1 baut ihn nach build\elektro) zum
-# Archiv, aus dem moocp (Plugin-Schnittstelle 2) mit „Plugin aus Datei
-# installieren“ installiert und das seine Update-Suche in den Releases findet:
-# <kurzname>_windows_<arch>_<version>.zip mit dem INHALT des
-# Plugin-Ordners an der Wurzel (plugin.json liegt also direkt in der Wurzel),
-# dazu <...>.zip.sha256 mit einer Zeile "<64 Hexziffern klein>  <Dateiname>"
-# (zwei Leerzeichen, Dateiname ohne Pfad, Zeilenende LF, UTF-8 ohne BOM).
+﻿# Baut die Dateien für ein Release des Plugins (Plugin-Schnittstelle 3 von
+# moocp) nach release\:
+#
+# - <shortName>_windows_<arch>_<version>.moocp, ein Zip mit dem INHALT des
+#   Plugin-Ordners an der Wurzel (plugin.json liegt also direkt in der Wurzel).
+#   Aus ihm installiert moocp mit „Plugin aus Datei installieren“, und seine
+#   Update-Suche findet es in den Releases.
+# - <...>.moocp.sha256 mit einer Zeile "<64 Hexziffern klein>  <Dateiname>"
+#   (zwei Leerzeichen, Dateiname ohne Pfad, Zeilenende LF, UTF-8 ohne BOM).
+# - plugin.json einzeln: moocp liest sie im Release, ohne das Paket zu laden.
+#
 # Nur Windows; das Plugin läuft dort als bin/elektro.exe.
 #
 #   powershell -ExecutionPolicy Bypass -File erstelle_archiv.ps1 [-Plugin <Plugin-Ordner>] [-Ausgabe <Ausgabeordner>]
 #
-# Kurzname und Version stehen in der plugin.json IM Plugin-Ordner, nicht im
-# Projekt; das Skript bricht ab, wenn sie fehlt oder die Datei, die `programm`
-# nennt, nicht im Ordner liegt. Die Architektur kommt aus dem Rechner, auf dem
-# gebaut wurde: AMD64 ergibt x64, ARM64 ergibt arm64, alles andere bricht ab.
-# Ein vorhandenes Archiv gleichen Namens wird ersetzt.
+# Ohne -Plugin baut das Skript den Plugin-Ordner mit bauen.ps1 neu nach
+# build\elektro und leert ihn davor: bauen.ps1 lässt in einem bestehenden
+# Ordner stehen, was es nicht selbst hinlegt, und das Paket nimmt alles mit,
+# was darin liegt. Mit -Plugin packt es den genannten Ordner, wie er ist.
+#
+# Kurzname und Version stehen in der plugin.json IM Plugin-Ordner; das Skript
+# bricht ab, wenn sie fehlt oder die Datei, die `program` nennt, nicht im
+# Ordner liegt. Die Architektur kommt aus dem Rechner, auf dem gebaut wurde:
+# AMD64 ergibt x64, ARM64 ergibt arm64, alles andere bricht ab. Vorhandene
+# Dateien gleichen Namens werden ersetzt.
 #
 # Warum nicht Compress-Archive: Windows PowerShell 5.1 schreibt damit
 # Backslashes als Pfadtrenner in das Archiv, und andere Entpacker (auch moocp
@@ -26,13 +35,21 @@
 # ohne BOM in der Codepage des Systems und zeigte die Umlaute falsch an.
 
 param(
-    # Der fertige Plugin-Ordner.
-    [string]$Plugin = (Join-Path $PSScriptRoot 'build\elektro'),
-    # Der Ordner, in den Archiv und Prüfsumme kommen.
-    [string]$Ausgabe = (Join-Path $PSScriptRoot 'installer')
+    # Ein fertiger Plugin-Ordner; ohne Angabe baut das Skript ihn selbst.
+    [string]$Plugin,
+    # Der Ordner für Paket, Prüfsumme und plugin.json.
+    [string]$Ausgabe = (Join-Path $PSScriptRoot 'release')
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $Plugin) {
+    $Plugin = Join-Path $PSScriptRoot 'build\elektro'
+    if (Test-Path -LiteralPath $Plugin) {
+        Remove-Item -LiteralPath $Plugin -Recurse -Force
+    }
+    & (Join-Path $PSScriptRoot 'bauen.ps1') -Ziel $Plugin
+}
 
 # Relative Pfade gelten zum Ort der Sitzung, nicht zum Arbeitsordner des Prozesses.
 $Plugin = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Plugin).TrimEnd('\')
@@ -43,17 +60,17 @@ if (-not (Test-Path -LiteralPath $jsonPfad -PathType Leaf)) {
     Write-Error "Im Plugin-Ordner fehlt plugin.json (erst bauen.ps1 ausführen?): $Plugin"
 }
 $beschreibung = Get-Content -LiteralPath $jsonPfad -Raw -Encoding UTF8 | ConvertFrom-Json
-$kurzname = [string]$beschreibung.kurzname
+$kurzname = [string]$beschreibung.shortName
 $version = [string]$beschreibung.version
-$programm = [string]$beschreibung.programm
+$programm = [string]$beschreibung.program
 if ($kurzname -cnotmatch '\A[a-z][a-z0-9]{0,11}\z') {
-    Write-Error 'plugin.json: kurzname fehlt oder passt nicht.'
+    Write-Error 'plugin.json: shortName fehlt oder passt nicht.'
 }
 if ($version -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') {
     Write-Error 'plugin.json: version fehlt oder passt nicht.'
 }
 if (-not $programm -or $programm -match '\.\.' -or [IO.Path]::IsPathRooted($programm)) {
-    Write-Error 'plugin.json: programm fehlt oder passt nicht.'
+    Write-Error 'plugin.json: program fehlt oder passt nicht.'
 }
 if (-not (Test-Path -LiteralPath (Join-Path $Plugin ($programm -replace '/', '\')) -PathType Leaf)) {
     Write-Error "Im Plugin-Ordner fehlt das Programm $programm (erst bauen.ps1 ausführen?): $Plugin"
@@ -66,15 +83,16 @@ switch ($env:PROCESSOR_ARCHITECTURE) {
 }
 
 New-Item -ItemType Directory -Force -Path $Ausgabe | Out-Null
-$name = "${kurzname}_windows_${arch}_${version}.zip"
+$name = "${kurzname}_windows_${arch}_${version}.moocp"
 $zipPfad = Join-Path $Ausgabe $name
 $shaPfad = "$zipPfad.sha256"
+$jsonKopie = Join-Path $Ausgabe 'plugin.json'
 
 # Das Archiv darf nicht im Plugin-Ordner landen, sonst packte es sich selbst ein.
 if ($zipPfad.StartsWith($Plugin + '\', [StringComparison]::OrdinalIgnoreCase)) {
     Write-Error "Der Ausgabeordner liegt im Plugin-Ordner: $Ausgabe"
 }
-foreach ($pfad in $zipPfad, $shaPfad) {
+foreach ($pfad in $zipPfad, $shaPfad, $jsonKopie) {
     if (Test-Path -LiteralPath $pfad) {
         Remove-Item -LiteralPath $pfad -Force
     }
@@ -125,5 +143,8 @@ if ($fehler) {
 $hash = (Get-FileHash -LiteralPath $zipPfad -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText($shaPfad, "$hash  $name`n", (New-Object System.Text.UTF8Encoding($false)))
 
-Write-Host "Archiv: $zipPfad"
+Copy-Item -LiteralPath $jsonPfad -Destination $jsonKopie
+
+Write-Host "Paket: $zipPfad"
 Write-Host "Prüfsumme: $shaPfad"
+Write-Host "Beschreibungsdatei: $jsonKopie"

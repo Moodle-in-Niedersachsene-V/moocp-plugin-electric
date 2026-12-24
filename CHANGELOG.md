@@ -18,8 +18,8 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 - Ein nicht angeschlossener Eingang wirkt nicht mit, auch wenn er negiert ist (wie bei LOGO!): Die Negation an einem freien Pin zählt erst, wenn der Pin angeschlossen wird; ein fremder Eingang steht im Antwortformat jetzt als Quelle -(n+1)
 - Editor: Knopf „Debug-Informationen kopieren“ legt den ganzen Stand des Werkzeugs als Text in die Zwischenablage; im Erstellmodus sichtbar, wo Schüler den Editor sehen erst nach fünfmal Statuszeile, dort ohne Musterlösung und Gegenproben
-- Plugin-Schnittstelle 2 (moocp ab 0.15): Das Plugin endet mit moocp, und ein offener Editor endet, wenn sein Instanzprofil abgemeldet oder das Plugin dort ausgeschaltet wird
-- Archiv `elektro_windows_x64_<Version>.zip` mit Prüfsumme für „Plugin aus Datei installieren“ und die Update-Suche von moocp
+- Plugin-Schnittstelle 3 (moocp ab 0.16): Das Plugin endet mit moocp, und ein offener Editor endet, wenn sein Instanzprofil abgemeldet oder das Plugin dort ausgeschaltet wird
+- Auslieferung als Paket `elektro_windows_x64_<Version>.moocp` mit Prüfsumme für „Plugin aus Datei installieren“ und die Update-Suche von moocp, ohne eigenen Installer ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md))
 - Bewertung nur nach Verhalten: Hat eine Lösung genau einen Fehler, nennt die Rückmeldung ihn unter „Nur ein Fehler“, ohne die Punkte zu ändern; `betrifft` entfällt ([ADR 0009](docs/adr/0009-punkte-nur-nach-verhalten.md))
 - `elektro_logik_bewerten` bewertet mit `abgabe` auch Schaltungen von Lernenden
 - Editor: „Lösung prüfen“ zeigt die Punkte sofort und bleibt bei großen Aufgaben bedienbar; der Kasten „Nur ein Fehler“ kommt nach
@@ -55,7 +55,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Editor bleibt offen, die KI liest und ändert ihn mit (`elektro_logik_editor_lesen`, `elektro_logik_editor_aendern`): Änderung als ein Rückgängig-Schritt je Seite, kurz hervorgehoben, auf veraltetem Stand abgewiesen
 - Skill `elektro-logikaufgabe`: Beratung zu Einsatzort und Schaltern, Entscheidungen der Lehrkraft, Ablauf zum Anlegen, Ändern und Bewerten
 - Editor: Ein- und Ausgänge zeigen die Nummer im Kästchen und Name mit Bedeutung darüber (Schaltverhalten nur noch im Symbol); der Skill gibt Ein- und Ausgängen ein kurzes `text` und hält den Aufgabentext kurz
-- Installer, README mit Benutzer- und Entwicklerhandbuch und Bildschirmfotos des Editors, Lizenzhinweise im Plugin; Reste des alten Baukastens entfernt
+- README mit Benutzer- und Entwicklerhandbuch und Bildschirmfotos des Editors, Lizenzhinweise im Plugin; Reste des alten Baukastens entfernt
 - Skill: Kennzeichnung nach EN IEC 81346-2:2019, Motorschutzrelais als Schalter, Beratung zur Stelle in Moodle in Moodle-Sprache
 - Werkzeuge nennen Dateien relativ zum Arbeitsordner von moocp, ohne den Benutzerordner von Windows
 - STACK-Frage: Der Editor bewertet im Browser und schreibt die Auswertung ins Antwortfeld, Maxima prüft nur den Hash; Nachbewerten durch die Lehrkraft in der Versuchsansicht (ADR 0008)

@@ -15,7 +15,7 @@ import 'package:elektro/werkzeuge.dart';
 import 'package:test/test.dart';
 
 /// Die Versionen der Plugin-Schnittstelle, die moocp bietet.
-const _angeboteneSchnittstellen = {2};
+const _angeboteneSchnittstellen = {3};
 
 /// Die Skills von moocp; ein Skill eines Plugins darf nicht so heißen.
 const _skillsVonMoocp = {'lernsituation', 'moodle', 'moodle-fragen'};
@@ -36,7 +36,7 @@ void main() {
 
   test('Name, Kurzname und Version stimmen mit dem Code überein', () {
     expect(json['name'], pluginName);
-    expect(json['kurzname'], pluginKurzname);
+    expect(json['shortName'], pluginKurzname);
     expect(json['version'], pluginVersion);
   });
 
@@ -52,16 +52,17 @@ void main() {
   test('die Felder haben die Längen und Formen, die moocp verlangt', () {
     expect((json['name'] as String).length, lessThanOrEqualTo(60));
     expect((json['version'] as String).length, lessThanOrEqualTo(30));
-    expect((json['herkunft'] as String).length, lessThanOrEqualTo(100));
-    final kurzname = json['kurzname'] as String;
+    expect((json['publisher'] as String).length, lessThanOrEqualTo(100));
+    expect((json['description'] as String).length, lessThanOrEqualTo(300));
+    final kurzname = json['shortName'] as String;
     expect(kurzname, matches(_kurzname));
     expect(kurzname.length, lessThanOrEqualTo(12));
-    expect(_angeboteneSchnittstellen, contains(json['schnittstelle']));
-    expect(json['updateQuellen'], isA<List<Object?>>());
+    expect(_angeboteneSchnittstellen, contains(json['apiVersion']));
+    expect(json['updateSources'], isA<List<Object?>>());
   });
 
   test('das Programm liegt relativ im Plugin-Ordner', () {
-    final programm = json['programm'] as String;
+    final programm = json['program'] as String;
     expect(programm, isNotEmpty);
     expect(programm, isNot(contains(':')));
     expect(programm, isNot(startsWith('/')));
@@ -77,7 +78,7 @@ void main() {
     expect(skills, contains('elektro-logikaufgabe'));
     // moocp installiert nur Skills, die so heißen wie der Kurzname oder mit
     // „<kurzname>-“ beginnen.
-    final kurzname = json['kurzname'] as String;
+    final kurzname = json['shortName'] as String;
     for (final skill in skills) {
       expect(skill, matches(_skillName));
       expect(skill, isNot(isIn(_skillsVonMoocp)));
@@ -90,27 +91,27 @@ void main() {
   });
 
   test('der Entwicklungsport ist frei und gehört keinem anderen Plugin', () {
-    final port = json['entwicklungsPort'] as int;
+    final port = json['developmentPort'] as int;
     expect(port, inInclusiveRange(1, 65535));
     expect(port, isNot(_portDesBeispiels));
   });
 
   test('plugin.json enthält keine Zusatzadressen (ADR 0006)', () {
-    expect(json.containsKey('zusatzadressen'), isFalse);
+    expect(json.containsKey('additionalAddresses'), isFalse);
   });
 
-  test('„werkzeuge“ sagt, dass das Plugin Werkzeuge meldet', () {
+  test('„tools“ sagt, dass das Plugin Werkzeuge meldet', () {
     // Meldet ein Plugin ohne die Angabe Werkzeuge, lädt moocp es nicht.
     expect(ausgelieferteWerkzeuge(), isNotEmpty);
-    expect(json['werkzeuge'], isTrue);
+    expect(json['tools'], isTrue);
   });
 
   test('plugin.json meldet keine Aktionen (docs/design.md)', () {
-    expect(json.containsKey('aktionen'), isFalse);
+    expect(json.containsKey('actions'), isFalse);
   });
 
   test('die Update-Quelle ist das eigene Repository', () {
-    expect(json['updateQuellen'], [
+    expect(json['updateSources'], [
       'Moodle-in-Niedersachsene-V/moocp-plugin-electric',
     ]);
   });
