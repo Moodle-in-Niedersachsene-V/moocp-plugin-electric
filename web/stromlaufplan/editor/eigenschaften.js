@@ -1,7 +1,7 @@
 /*
  * Das Feld „Eigenschaften“ des Stromlaufplan-Editors (global PlanEigenschaften): Kennzeichen, freier Text,
  * Anschlussbezeichnungen und die Zeit verzögerter Spulen eines Bauteils, je nach den Stufen der Beschriftung; bei einem
- * Bauteil mit Programm dazu dessen Umfang und „Programm bearbeiten …“ (ruft `k.oeffneProgramm(id)`), auch wenn das
+ * Bauteil mit Programm dazu dessen Umfang, „Programm bearbeiten …“ (ruft `k.oeffneProgramm(id)`) und „Zuordnungsliste …“, auch wenn das
  * Bauteil zur gesperrten Vorgabe gehört. Bei Freitext
  * steht für die Anschlüsse ein Bild des Symbols mit einem Feld je Anschluss da, das Kennzeichen schlägt die im Plan
  * vorhandenen vor. Kein Fenster,
@@ -207,17 +207,24 @@
     return { element: element, knopf: knopf };
   }
 
+  /** Zeile mit dem Knopf, der die Zuordnungsliste öffnet. */
+  function listenZeile(oeffnen) {
+    const knopf = h('button', { type: 'button', class: 'le-knopf', text: 'Zuordnungsliste …', title: 'Was an welchem Ein- und Ausgang angeschlossen ist' });
+    knopf.addEventListener('click', oeffnen);
+    return h('div', { class: 'sp-feld' }, h('span', { class: 'sp-feld-name', text: 'Anschlüsse' }), h('span', { class: 'sp-feld-eingabe' }, knopf));
+  }
+
   /** Das Feld eines festen Bauteils mit Programm: Kennzeichen und Lage stehen fest, nur das Programm lässt sich öffnen. */
-  function baueFestInhalt(k, b, oeffnen) {
+  function baueFestInhalt(k, b, oeffnen, oeffneListe) {
     const programm = programmZeile(k, b, oeffnen);
     const element = h('div', { class: 'sp-panel-inhalt' },
       h('div', { class: 'sp-feld-hinweis', text: 'Gehört zur gesperrten Vorgabe: Beschriftung und Lage sind fest, das Programm nicht.' }),
-      programm.element);
+      programm.element, listenZeile(oeffneListe));
     return { element: element, fehlerText: () => '', fokus: () => programm.knopf.focus({ preventScroll: true }), anwenden: () => ({ ok: false, fehler: '' }) };
   }
 
   /** Der Inhalt des Feldes „Eigenschaften“ für das Bauteil `b`: { element, anwenden(), fehlerText(), fokus() }. */
-  function baueInhalt(k, b, uebernehmenKnopf, oeffneProgramm) {
+  function baueInhalt(k, b, uebernehmenKnopf, oeffneProgramm, oeffneListe) {
     const e = Bib.eintrag(b.typ);
     const nurText = e.rolle === 'text';
     const kennzeichen = nurText ? null : kennzeichenFelder(k, b, e);
@@ -245,7 +252,7 @@
     zeilen.push(feld(nurText ? 'Text' : 'Freier Text', textFeld));
     if (anschluesse) zeilen.push(...anschluesse.zeilen);
     if (zeitFeld) zeilen.push(feld('Zeit (Sekunden)', zeitFeld), zeitFehlerZeile);
-    if (e.rolle === 'inneres') zeilen.push(programmZeile(k, b, oeffneProgramm).element);
+    if (e.rolle === 'inneres') zeilen.push(programmZeile(k, b, oeffneProgramm).element, listenZeile(oeffneListe));
     const element = h('div', { class: 'sp-panel-inhalt' }, ...zeilen);
     element.addEventListener('input', aktualisiere);
     element.addEventListener('change', aktualisiere);
@@ -379,7 +386,12 @@
         schliesse(true);
         k.oeffneProgramm(id);
       };
-      const inhalt = fest ? baueFestInhalt(k, b, programm) : baueInhalt(k, b, uebernehmen, programm);
+      const liste = () => {
+        if (inhalt.fehlerText()) return;
+        schliesse(true);
+        k.zuordnung.oeffne(id);
+      };
+      const inhalt = fest ? baueFestInhalt(k, b, programm, liste) : baueInhalt(k, b, uebernehmen, programm, liste);
       const element = baueFeld(b, inhalt, uebernehmen);
       k.haupt.append(element);
       positioniereNeben(k, element, b);

@@ -96,6 +96,13 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 82. LOGO!, Vollbild im Plan, dann Programm öffnen und schließen. Erwartet: Vollbild bleibt.
 83. LOGO!, Eigenschaftenfeld bei 800 px Breite. Erwartet: Es verdeckt weder Symbol noch Kennzeichen, wenn daneben, darunter oder darüber Platz ist.
 84. Beschriftungen mit und ohne `logik/editor/editor.css` (Stylesheet in der Seite abschalten). Erwartet: gleiche Schrift und Farbe, auch Strompfadnummern und „✕ ausgelöst“.
+85. Zuordnungsliste, Ausfüllen (`?logo=1`, 800 × 760). Knopf „Zuordnungsliste“, mit Tab, Pfeiltasten und Enter eine Zeile nach der anderen füllen; im Kommentar Strg+A, Entf; Esc. Erwartet: ganze Liste ohne Blättern (8 Eingänge links, 4 Ausgänge rechts), Entf ändert nur den Kommentar, der Plan bleibt, Esc schließt und gibt den Fokus an die Fläche.
+86. Zuordnungsliste, „Lösung prüfen“ mit S0 (Öffner) als Schließer in der Liste. Erwartet: in der Rückmeldung unter „Zuordnungsliste“ der Satz „I2: S0 ist als Öffner angeschlossen, die Liste sagt Schließer.“
+87. Zuordnungsliste, Simulation. Erwartet: je Zeile 0/1, mit gedrücktem S1 wird I1 zu 1; Auswahlfelder und Kommentare nicht änderbar.
+88. Zuordnungsliste, gesperrte Vorgabe (`?logo=1&vorgabe=muster&sperren=1&liste=1`). Erwartet: Zeilen I1 und Q1 mit Schloss und grau, „+“ legt eine eigene Zeile darunter an, „×“ nimmt sie zurück.
+89. Zuordnungsliste, Erstellmodus (`?modus=erstellen&logo=1`), „Aus der Verdrahtung füllen“. Erwartet: I1, I2 (Öffner), Q1 mit Kommentar aus den Betriebsmitteln, Meldung in der Statuszeile, Strg+Z nimmt alles zurück.
+90. Zuordnungsliste, Programmansicht (`?logo=1&liste=1`, Doppelklick auf die LOGO!, Eingänge und Ausgang setzen). Erwartet: Über I1 steht „S1 Ein“, über Q1 „Q1 Motorschütz“, über I2 ohne Zeile nichts.
+91. Zuordnungsliste, Oberkante des Feldes ziehen, Pfeiltasten, Doppelklick. Erwartet: Höhe folgt, mindestens 110 px, die Fläche behält mindestens 150 px.
 
 ## Lauf
 
@@ -181,3 +188,10 @@ Statischen Server am Wurzelordner des Projekts starten (Port 8123), dann:
 | 82 | gesehen, ok (Berechtigung für Vollbild über die Entwicklerwerkzeuge gesetzt) |
 | 83 | gesehen, ok an drei Stellen des Plans; Platz nur darunter oder darüber nicht gespielt |
 | 84 | gesehen, ok (berechnete Stile aller Texte verglichen, Plan und Simulation mit ausgelöstem Schutzorgan: kein Unterschied) |
+| 85 | gesehen, ok (Eingaben über Tasten; die Auswahl per Pfeiltaste, Buchstabensuche im Auswahlfeld nicht gespielt) |
+| 86 | gesehen, ok (Werte per Skript gesetzt, Prüfen per Klick) |
+| 87 | gesehen, ok (S1 über ein ausgelöstes `pointerdown`) |
+| 88 | gesehen, ok |
+| 89 | gesehen, ok; bei 760 px Höhe zeigt das Feld nur zwei Zeilen |
+| 90 | gesehen, ok |
+| 91 | Ziehen gesehen, ok; Pfeiltasten und Doppelklick nicht gespielt |

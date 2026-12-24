@@ -6,6 +6,10 @@
 // Aufgabe (die Beispiele haben eine Vorgabe ohne Leitungen), &loesung=… bleibt der gespeicherte Stand, mit dem der Editor beginnt.
 // Die Stufen der Beschriftung (die Beispielaufgaben tragen teils eigene): &kennzeichen=automatisch|auswahlliste|freitext,
 // &anschluesse=automatisch|freitext, &strompfade=automatisch|von_hand; sie ersetzen aufgabe.beschriftung.
+// LOGO!: &logo=1 nimmt statt einer Lösung eine verdrahtete Steuerung mit LOGO! (test/support/logo_plan_editor.json: S1 an I1,
+// S0 an I2, Q1 am Ausgang Q1) und nennt K1 unter den Betriebsmitteln; im Lösungsmodus ist es
+// die Lösung oder mit &vorgabe=muster&sperren=1 die gesperrte Vorgabe, deren Zeilen der Zuordnungsliste dann fest sind
+// (&liste=1 gibt ihr zwei Zeilen), im Erstellmodus die Vorgabe.
 // Die Seite muss von einem Server am Wurzelordner des Projekts kommen (etwa python -m http.server 8123).
 (function () {
   'use strict';
@@ -133,8 +137,23 @@
     laden(BASIS + aufgabeName + '/aufgabe.json'),
     loesungName ? laden(BASIS + aufgabeName + '/loesungen/' + loesungName + '.json') : Promise.resolve(null),
     q.get('vorgabe') ? laden(BASIS + aufgabeName + '/loesungen/' + q.get('vorgabe') + '.json') : Promise.resolve(null),
+    q.get('logo') === '1' ? laden('../../../test/support/logo_plan_editor.json') : Promise.resolve(null),
   ]).then((teile) => {
     const aufgabe = teile[0];
+    const logo = teile[3];
+    if (logo) {
+      if (q.get('liste') === '1') {
+        logo.bauteile.find((b) => b.typ === 'logo').zuordnung = [
+          { adresse: 'I1', bmk: 'S1', verhalten: 'schliesser', kommentar: 'Ein' },
+          { adresse: 'Q1', bmk: 'Q1', kommentar: 'Motorschütz' },
+        ];
+      }
+      aufgabe.betriebsmittel = aufgabe.betriebsmittel.concat({ kennzeichen: 'K1', art: 'logo', text: 'Kleinsteuerung' });
+      // Die Liste bewertet nur eine Aufgabe, die es verlangt.
+      aufgabe.anforderungen = aufgabe.anforderungen.concat({ id: 'form_zuordnung', art: 'form', regel: 'zuordnung', punkte: 2, text: 'Die Zuordnungsliste ist vollständig und passt zur Verdrahtung.' });
+      if (modus === 'loesen' && q.get('vorgabe')) teile[2] = logo;
+      else teile[1] = logo;
+    }
     // Die Entwicklerseite setzt die Stufen, die in der Adresse gewählt sind, und nur diese; die übrigen bleiben, wie die Aufgabe sie hat.
     if (Object.keys(stufeWahl).length) aufgabe.beschriftung = Object.assign({}, aufgabe.beschriftung, stufeWahl);
     leiste(window.PlanBeschriftung.stufen(aufgabe.beschriftung, false));

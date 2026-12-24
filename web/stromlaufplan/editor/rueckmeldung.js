@@ -57,6 +57,7 @@
     anschluesse: 'Anschlüsse',
     strompfade: 'Strompfade',
     zeitrelais: 'Zeitrelais',
+    zuordnung: 'Zuordnungsliste',
   };
   const REIHENFOLGE = Object.keys(KATEGORIEN);
   const UNGUELTIG_TEXT = 'Die Lösung kann nicht geprüft werden:';
@@ -71,6 +72,7 @@
     anschluesse: 'Anschlussbezeichnungen',
     strompfade: 'Strompfadnummern',
     zeitrelais: 'Zeitrelais und ihre Kontakte',
+    zuordnung: 'Zuordnungsliste',
   };
 
   const sichtbar = (r, k) => !(k === 0 && r.erfuellt) && !(k > 0 && r.erfuellt && r.punkte === 0);

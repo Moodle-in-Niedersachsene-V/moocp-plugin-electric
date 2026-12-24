@@ -265,6 +265,40 @@
 /* --- Leiste --- */
 .sp-palette .sp-text { fill: var(--sp-strich); }
 
+/* --- Andockfeld unter der Fläche und die Zuordnungsliste darin --- */
+.sp-dock { position: relative; display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; border-top: 1px solid #6E6E6E; background: #fff; }
+.sp-dock[hidden] { display: none; }
+.sp-dock-griff { flex: 0 0 7px; background: #E3E3E3; border-bottom: 1px solid #B5B5B5; cursor: ns-resize; touch-action: none; }
+.sp-dock-griff:hover, .sp-dock-griff:focus-visible { background: #B7D3F0; }
+.sp-dock-kopf { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 3px 10px; background: #F1F1F1; border-bottom: 1px solid #D0D0D0; }
+.sp-dock-titel { white-space: nowrap; }
+.sp-dock-kopfteile { display: flex; flex: 1; gap: 6px; }
+.sp-dock-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.sp-knopf-zuordnung.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
+/* Nebeneinander auch im 800 px breiten Rahmen der Frage, darunter die Ausgänge unter den Eingängen. So steht die ganze Liste ohne
+   Blättern da, solange keine Adresse eine zweite Zeile hat. */
+.sp-zl { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding: 3px 8px 6px; }
+.sp-zl-spalte { flex: 3 1 420px; min-width: 0; }
+.sp-zl-ausgaenge { flex: 2 1 290px; }
+.sp-zl-gruppe { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.sp-zl-zeile { --sp-zl-signal: 0px; display: grid; grid-template-columns: 30px var(--sp-zl-signal) minmax(84px, 108px) 154px minmax(72px, 1fr) 22px; align-items: center; gap: 2px 4px; height: 23px; }
+.sp-zl-ausgaenge .sp-zl-zeile { grid-template-columns: 30px var(--sp-zl-signal) minmax(84px, 112px) 12px minmax(80px, 1fr) 22px; }
+.sp-zl-zeile.sp-zl-spaltenkopf { height: 14px; }
+.sp-zl-sim .sp-zl-zeile { --sp-zl-signal: 16px; }
+.sp-zl-zeile > * { min-width: 0; }
+.sp-zl-zeile > .le-feld { width: 100%; box-sizing: border-box; height: 22px; padding: 0 2px; font-size: 12px; }
+.sp-zl-spaltenkopf { font-size: 11px; color: #666; }
+.sp-zl-adresse { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.sp-zl-schloss { display: none; margin-left: 2px; font-size: 10px; }
+.sp-zl-signal { overflow: hidden; font-weight: 700; font-size: 12px; text-align: center; border-radius: 3px; }
+.sp-zl-signal.sp-zl-eins { background: var(--le-sig1, #E00000); color: #fff; }
+.sp-zl-ohne { color: #777; font-size: 13px; text-align: center; }
+.sp-zl input[readonly] { color: #666; background: #f2f2f2; }
+.sp-zl-knopf { height: 21px; padding: 0; font-size: 13px; line-height: 1; }
+.sp-zl-fest { background: #EEF0F2; }
+.sp-zl-fest .sp-zl-schloss { display: inline; }
+.sp-zl-fest .sp-zl-kommentar { background: #EEF0F2; }
+
 /* --- Editor: Aufbau (die gemeinsamen Teile stehen in gemeinsam/editor/teile.css) --- */
 .sp-wurzel { --sp-muster: var(--le-muster, #2E7D32); --sp-e-vorgabe: #283593; --sp-e-muster: #7B1FA2; --sp-e-probe: #00695C; }
 .sp-fuellen { height: 100%; min-height: 0; }
@@ -8562,8 +8596,33 @@ body { margin: 0; padding: .5rem; background: transparent; }
     delete o.lage;
     delete o.text;
     delete o.fest;
-    if (hatInnenleben(o.typ)) delete o.inneres;
+    if (hatInnenleben(o.typ)) {
+      delete o.inneres;
+      delete o.zuordnung;
+    }
     return JSON.stringify(o);
+  }
+  const ZEILENFELDER = ['bmk', 'verhalten', 'kommentar'];
+  function saubereZuordnung(zeilen) {
+    const anzahl = new Map();
+    zeilen.forEach((z) => anzahl.set(z.adresse, (anzahl.get(z.adresse) || 0) + 1));
+    return zeilen.map((z) => {
+      const o = klon(z);
+      ZEILENFELDER.forEach((f) => { if (o[f] === '' || o[f] === undefined) delete o[f]; });
+      return o;
+    }).filter((o) => anzahl.get(o.adresse) > 1 || ZEILENFELDER.some((f) => hat(o, f)));
+  }
+  function fehlendeZeilen(soll, ist) {
+    const text = (z) => JSON.stringify([z.adresse].concat(ZEILENFELDER.map((f) => z[f] || '')));
+    const rest = (ist || []).map(text);
+    return soll.filter((z) => {
+      const stelle = rest.indexOf(text(z));
+      if (stelle >= 0) rest.splice(stelle, 1);
+      return stelle < 0;
+    });
+  }
+  function vorgabeZeilen(b) {
+    return (b.zuordnung || []).filter((z) => ZEILENFELDER.some((f) => z[f]));
   }
   function istText(b) {
     const e = PlanBibliothek.eintrag(b.typ);
@@ -8818,7 +8877,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
       soll.bauteile.forEach((b) => {
         const c = ist.bauteile.find((x) => x.id === b.id);
         if (!c) probleme.push('„' + bauteilTitel(b) + '“ fehlt');
-        else if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
+        else {
+          if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
+          if (hatInnenleben(b.typ) && fehlendeZeilen(vorgabeZeilen(b), c.zuordnung).length > 0) {
+            probleme.push('die Zuordnungsliste von ' + (kennzeichenSchluessel(b.bmk) || 'der ' + PlanBibliothek.eintrag(b.typ).name) + ' ist anders');
+          }
+        }
       });
       soll.leitungen.forEach((l) => {
         const c = ist.leitungen.find((x) => x.id === l.id);
@@ -9093,6 +9157,35 @@ body { margin: 0; padding: .5rem; background: transparent; }
         const ziel = this._bauteil(id);
         if (neu === undefined) delete ziel.inneres;
         else ziel.inneres = neu;
+        return { ok: true };
+      });
+    }
+    festeZuordnung(id) {
+      if (!this.istFest(id)) return [];
+      const soll = this._vorgabe();
+      const b = soll && soll.bauteile.find((x) => x.id === id);
+      return b ? klon(vorgabeZeilen(b)) : [];
+    }
+    setzeZuordnung(id, zeilen, von) {
+      if (this.nurLesen) return { ok: false };
+      const b = this._bauteil(id);
+      const e = b ? PlanBibliothek.eintrag(b.typ) : null;
+      if (!e || !e.adressen || !Array.isArray(zeilen)) return { ok: false };
+      const neu = saubereZuordnung(zeilen);
+      if (global.PlanSim.pruefformZuordnung({ typ: b.typ, zuordnung: neu })[0] === 'ungueltig') {
+        return { ok: false, fehler: 'So lässt sich die Zuordnungsliste nicht speichern: Sie hat höchstens 64 Zeilen, ein Kommentar höchstens ' + PlanBibliothek.TEXT_ZEICHEN + ' Zeichen.' };
+      }
+      const alt = b.zuordnung || [];
+      if (JSON.stringify(neu) === JSON.stringify(alt)) return { ok: false };
+      const vorhanden = this.festeZuordnung(id);
+      const da = fehlendeZeilen(vorhanden, alt);
+      if (fehlendeZeilen(vorhanden, neu).length > da.length) {
+        return { ok: false, fehler: 'Diese Zeile ist von der Aufgabe vorgegeben und lässt sich nicht ändern oder löschen.' };
+      }
+      return this._bearbeite(von, () => {
+        const ziel = this._bauteil(id);
+        if (neu.length === 0) delete ziel.zuordnung;
+        else ziel.zuordnung = neu;
         return { ok: true };
       });
     }
@@ -9641,6 +9734,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
             b.zeit === undefined ? null : b.zeit,
             b.leiter === undefined ? null : b.leiter,
             inneres === undefined ? null : inneres,
+            global.PlanSim.pruefformZuordnung(b),
           ];
         });
       const strompfade = this.strompfade
@@ -10230,6 +10324,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     anschluesse: 'Anschlüsse',
     strompfade: 'Strompfade',
     zeitrelais: 'Zeitrelais',
+    zuordnung: 'Zuordnungsliste',
   };
   const REIHENFOLGE = Object.keys(KATEGORIEN);
   const UNGUELTIG_TEXT = 'Die Lösung kann nicht geprüft werden:';
@@ -10243,6 +10338,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     anschluesse: 'Anschlussbezeichnungen',
     strompfade: 'Strompfadnummern',
     zeitrelais: 'Zeitrelais und ihre Kontakte',
+    zuordnung: 'Zuordnungsliste',
   };
   const sichtbar = (r, k) => !(k === 0 && r.erfuellt) && !(k > 0 && r.erfuellt && r.punkte === 0);
   function titelVon(kategorie) {
@@ -10964,6 +11060,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const eintraege = [];
       const eigenschaftenId = k.auswahlEigenschaften();
       if (eigenschaftenId !== null && k.programm.hat(eigenschaftenId)) eintraege.push({ text: 'Programm bearbeiten …', kuerzel: 'Doppelklick', titel: 'Das Programm der LOGO! ansehen und ändern', tu: () => k.oeffneProgramm(eigenschaftenId) });
+      if (eigenschaftenId !== null && k.zuordnung.hat(eigenschaftenId)) eintraege.push({ text: 'Zuordnungsliste …', titel: 'Was an welchem Ein- und Ausgang angeschlossen ist', tu: () => k.zuordnung.oeffne(eigenschaftenId) });
       if (eigenschaftenId !== null) eintraege.push({ text: 'Eigenschaften …', kuerzel: 'Enter', titel: 'Kennzeichen, Text und Anschlüsse eintragen', tu: () => k.eigenschaften.oeffne(eigenschaftenId) });
       if (k.auswahlDrehbar()) eintraege.push({ text: 'Drehen', kuerzel: 'R', tu: k.dreheAuswahl });
       eintraege.push({ text: 'Löschen', kuerzel: 'Entf', tu: k.loescheAuswahl });
@@ -11303,14 +11400,19 @@ body { margin: 0; padding: .5rem; background: transparent; }
       h('span', { class: 'sp-feld-eingabe' }, h('span', { class: 'sp-festtext', text: umfang ? umfang.text : '–' }), knopf));
     return { element: element, knopf: knopf };
   }
-  function baueFestInhalt(k, b, oeffnen) {
+  function listenZeile(oeffnen) {
+    const knopf = h('button', { type: 'button', class: 'le-knopf', text: 'Zuordnungsliste …', title: 'Was an welchem Ein- und Ausgang angeschlossen ist' });
+    knopf.addEventListener('click', oeffnen);
+    return h('div', { class: 'sp-feld' }, h('span', { class: 'sp-feld-name', text: 'Anschlüsse' }), h('span', { class: 'sp-feld-eingabe' }, knopf));
+  }
+  function baueFestInhalt(k, b, oeffnen, oeffneListe) {
     const programm = programmZeile(k, b, oeffnen);
     const element = h('div', { class: 'sp-panel-inhalt' },
       h('div', { class: 'sp-feld-hinweis', text: 'Gehört zur gesperrten Vorgabe: Beschriftung und Lage sind fest, das Programm nicht.' }),
-      programm.element);
+      programm.element, listenZeile(oeffneListe));
     return { element: element, fehlerText: () => '', fokus: () => programm.knopf.focus({ preventScroll: true }), anwenden: () => ({ ok: false, fehler: '' }) };
   }
-  function baueInhalt(k, b, uebernehmenKnopf, oeffneProgramm) {
+  function baueInhalt(k, b, uebernehmenKnopf, oeffneProgramm, oeffneListe) {
     const e = Bib.eintrag(b.typ);
     const nurText = e.rolle === 'text';
     const kennzeichen = nurText ? null : kennzeichenFelder(k, b, e);
@@ -11336,7 +11438,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     zeilen.push(feld(nurText ? 'Text' : 'Freier Text', textFeld));
     if (anschluesse) zeilen.push(...anschluesse.zeilen);
     if (zeitFeld) zeilen.push(feld('Zeit (Sekunden)', zeitFeld), zeitFehlerZeile);
-    if (e.rolle === 'inneres') zeilen.push(programmZeile(k, b, oeffneProgramm).element);
+    if (e.rolle === 'inneres') zeilen.push(programmZeile(k, b, oeffneProgramm).element, listenZeile(oeffneListe));
     const element = h('div', { class: 'sp-panel-inhalt' }, ...zeilen);
     element.addEventListener('input', aktualisiere);
     element.addEventListener('change', aktualisiere);
@@ -11453,7 +11555,12 @@ body { margin: 0; padding: .5rem; background: transparent; }
         schliesse(true);
         k.oeffneProgramm(id);
       };
-      const inhalt = fest ? baueFestInhalt(k, b, programm) : baueInhalt(k, b, uebernehmen, programm);
+      const liste = () => {
+        if (inhalt.fehlerText()) return;
+        schliesse(true);
+        k.zuordnung.oeffne(id);
+      };
+      const inhalt = fest ? baueFestInhalt(k, b, programm, liste) : baueInhalt(k, b, uebernehmen, programm, liste);
       const element = baueFeld(b, inhalt, uebernehmen);
       k.haupt.append(element);
       positioniereNeben(k, element, b);
@@ -11470,6 +11577,385 @@ body { margin: 0; padding: .5rem; background: transparent; }
     return { oeffne, schliesse, offen: () => (panel ? panel.id : null) };
   }
   global.PlanEigenschaften = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+  'use strict';
+  const EditorTeile = global.EditorTeile;
+  if (!EditorTeile || !EditorTeile.dom) throw new Error('PlanAndockfeld: die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  const { h, fange } = EditorTeile.dom;
+  const NORMAL = 268;
+  const MINDEST = 110;
+  const FLAECHE_MINDEST = 150;
+  const SCHRITT = 24;
+  function baue(k) {
+    let hoehe = NORMAL;
+    let feld = null;
+    let zug = null;
+    const titel = h('strong', { class: 'sp-dock-titel' });
+    const kopfMitte = h('span', { class: 'sp-dock-kopfteile' });
+    const zu = h('button', { type: 'button', class: 'le-dialog-zu sp-dock-zu', 'aria-label': 'Schließen', title: 'Schließen (Esc)', text: '×' });
+    const griff = h('div', {
+      class: 'sp-dock-griff', role: 'separator', 'aria-orientation': 'horizontal', tabindex: '0', 'aria-label': 'Höhe des Feldes',
+      title: 'Höhe ändern: ziehen, Pfeiltasten oder Doppelklick',
+    });
+    const inhalt = h('div', { class: 'sp-dock-inhalt' });
+    const element = h('div', { class: 'sp-dock', hidden: true, role: 'group' }, griff, h('div', { class: 'sp-dock-kopf' }, titel, kopfMitte, zu), inhalt);
+    function hoechstens() {
+      const platz = k.haupt.offsetHeight + element.offsetHeight - FLAECHE_MINDEST;
+      return Math.max(MINDEST, k.optionen.fuellen && platz > 0 ? platz : 560);
+    }
+    function setzeHoehe(neu) {
+      hoehe = Math.min(Math.max(Math.round(neu), MINDEST), hoechstens());
+      element.style.height = hoehe + 'px';
+      griff.setAttribute('aria-valuenow', String(hoehe));
+    }
+    griff.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      griff.focus({ preventScroll: true });
+      fange(griff, e);
+      zug = { y: e.clientY, hoehe: element.offsetHeight };
+    });
+    griff.addEventListener('pointermove', (e) => { if (zug) setzeHoehe(zug.hoehe + zug.y - e.clientY); });
+    const lass = () => { zug = null; };
+    griff.addEventListener('pointerup', lass);
+    griff.addEventListener('pointercancel', lass);
+    griff.addEventListener('dblclick', () => setzeHoehe(hoehe === NORMAL ? hoechstens() : NORMAL));
+    griff.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      setzeHoehe(element.offsetHeight + (e.key === 'ArrowUp' ? SCHRITT : -SCHRITT));
+    });
+    zu.addEventListener('click', () => { if (feld) feld.schliessen(); });
+    function zeige(neu) {
+      feld = neu;
+      titel.textContent = neu.titel;
+      element.setAttribute('aria-label', neu.titel);
+      kopfMitte.replaceChildren(...(neu.kopf || []));
+      inhalt.replaceChildren(neu.inhalt);
+      element.hidden = false;
+      setzeHoehe(hoehe);
+    }
+    function benenne(text) {
+      if (titel.textContent === text) return;
+      titel.textContent = text;
+      element.setAttribute('aria-label', text);
+    }
+    function schliesse() {
+      feld = null;
+      zug = null;
+      element.hidden = true;
+      inhalt.replaceChildren();
+    }
+    return { element, zeige, benenne, schliesse, offen: () => (feld ? feld.id : null) };
+  }
+  global.PlanAndockfeld = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+  'use strict';
+  const Bib = global.PlanBibliothek;
+  const PlanSim = global.PlanSim;
+  const EditorTeile = global.EditorTeile;
+  if (!Bib || !PlanSim || !EditorTeile || !EditorTeile.dom) {
+    throw new Error('PlanZuordnung: PlanBibliothek, PlanSim und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  }
+  const { h } = EditorTeile.dom;
+  const schluessel = Bib.kennzeichenSchluessel;
+  const ID = 'zuordnung';
+  const MAX_ZEILEN = 64;
+  const VERHALTEN = [ ['', '–'], ['schliesser', 'Schließer (betätigt = 1)'], ['oeffner', 'Öffner (betätigt = 0)'] ];
+  const VORGEGEBEN = 'Von der Aufgabe vorgegeben';
+  function ausVerdrahtung(adressen, zeilen, textFuer) {
+    const neu = [];
+    const offen = [];
+    adressen.forEach((a) => {
+      const bisher = zeilen.filter((z) => z.adresse === a.adresse);
+      const zeileMit = (name) => bisher.find((z) => schluessel(z.bmk) === name);
+      const mit = (z, g) => {
+        const aus = Object.assign({}, z);
+        if (a.eingang && g.verhalten !== null) aus.verhalten = g.verhalten;
+        return aus;
+      };
+      a.unmittelbar.forEach((g) => {
+        const zeile = mit(Object.assign({ adresse: a.adresse, bmk: g.kennzeichen }, zeileMit(g.kennzeichen)), g);
+        const text = zeile.kommentar || textFuer(g.kennzeichen);
+        if (text) zeile.kommentar = text;
+        neu.push(zeile);
+      });
+      let weiter = 0;
+      a.mittelbar.forEach((g) => {
+        const z = zeileMit(g.kennzeichen);
+        if (!z) return;
+        neu.push(mit(z, g));
+        weiter += 1;
+      });
+      bisher.filter((z) => schluessel(z.bmk) === '' && (z.kommentar || z.verhalten)).forEach((z) => neu.push(Object.assign({}, z)));
+      if (a.unmittelbar.length === 0 && weiter === 0 && a.mittelbar.length > 0) offen.push(a.adresse);
+    });
+    return { zeilen: neu, offen: offen };
+  }
+  function betriebsmittelDesPlans(bauteile, ausser) {
+    const nachName = new Map();
+    bauteile.forEach((b) => {
+      const name = schluessel(b.bmk);
+      const e = Bib.eintrag(b.typ);
+      if (name === '' || !e || b.id === ausser || e.rolle === 'text' || e.rolle === 'quelle') return;
+      const haupt = e.antrieb !== null;
+      if (!nachName.has(name) || (haupt && !nachName.get(name).haupt)) {
+        nachName.set(name, { haupt: haupt, art: haupt ? PlanSim.artName(e.antrieb).replace(/^eine? /, '') : e.name });
+      }
+    });
+    return Array.from(nachName.keys()).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
+      .map((name) => [name, name + ' (' + nachName.get(name).art + ')']);
+  }
+  const zeilenText = (z) => JSON.stringify([z.adresse, z.bmk || '', z.verhalten || '', z.kommentar || '']);
+  function baue(k) {
+    let ansicht = null;
+    let eingabe = null;
+    const hat = (id) => {
+      const b = k.bauteilMitId(id);
+      const e = b ? Bib.eintrag(b.typ) : null;
+      return !!e && e.adressen !== null && e.adressen !== undefined;
+    };
+    const bauteile = () => k.modell.bauteile.map((b) => b.id).filter(hat);
+    const gesperrt = () => k.lesen || !!k.sim;
+    function uebernimm() {
+      if (!eingabe) return;
+      const e = eingabe;
+      eingabe = null;
+      if (e.modell.verbuche(e.vorher)) k.aktualisiereAnzeige();
+    }
+    function liesZeile(z) {
+      const aus = Object.assign({}, z.roh, { adresse: z.adresse });
+      if (z.wahl.value !== schluessel(z.roh.bmk)) aus.bmk = z.wahl.value;
+      if (z.verhalten) aus.verhalten = z.verhalten.value;
+      aus.kommentar = z.kommentar.value;
+      return aus;
+    }
+    const liesAlle = () => ansicht.zeilen.map(liesZeile);
+    function setze(zeilen) {
+      uebernimm();
+      const r = k.modell.setzeZuordnung(ansicht.id, zeilen);
+      if (r.fehler) k.zeigeMeldung(r.fehler, true);
+      if (r.ok) k.geaendert();
+      else zeige();
+      return r.ok;
+    }
+    function tippe() {
+      if (eingabe && (eingabe.modell !== k.modell || k.modell.merke() !== eingabe.letzter)) uebernimm();
+      const vorher = eingabe ? eingabe.vorher : k.modell.merke();
+      const r = k.modell.setzeZuordnung(ansicht.id, liesAlle(), vorher);
+      if (r.fehler) k.zeigeMeldung(r.fehler, true);
+      if (!r.ok) return;
+      eingabe = { modell: k.modell, vorher: vorher, letzter: k.modell.merke() };
+      k.geaendert();
+    }
+    function ergaenzeZeile(adresse) {
+      const zeilen = liesAlle();
+      let stelle = zeilen.length;
+      zeilen.forEach((z, i) => { if (z.adresse === adresse) stelle = i + 1; });
+      const nummer = zeilen.filter((z) => z.adresse === adresse).length;
+      zeilen.splice(stelle, 0, { adresse: adresse });
+      if (setze(zeilen)) fokussiere(adresse + '|' + nummer + '|wahl');
+    }
+    function entferneZeile(zeile) {
+      const zeilen = liesAlle();
+      zeilen.splice(ansicht.zeilen.indexOf(zeile), 1);
+      if (setze(zeilen)) fokussiere(zeile.adresse + '|0|wahl');
+    }
+    function fuelle() {
+      if (gesperrt()) return;
+      uebernimm();
+      const r = global.PlanPruef.zuordnung(k.modell.schaltung());
+      if (!r.gueltig) { k.zeigeMeldung('Die Liste lässt sich nicht füllen: ' + r.fehler.join(' '), true); return; }
+      const bezug = r.bauteile.find((x) => x.kennung === ansicht.id);
+      if (!bezug) return;
+      const texte = k.entwurf ? k.entwurf.betriebsmittel : k.aufgabe.betriebsmittel || [];
+      const textFuer = (name) => {
+        const bm = texte.find((x) => schluessel(x.kennzeichen) === name);
+        return bm && typeof bm.text === 'string' ? bm.text : '';
+      };
+      const b = k.bauteilMitId(ansicht.id);
+      const neu = ausVerdrahtung(bezug.adressen, b.zuordnung || [], textFuer);
+      const geaendert = setze(neu.zeilen);
+      const offen = neu.offen.length ? ' Bei ' + neu.offen.join(', ') + ' steht nichts unmittelbar an: Trag das Betriebsmittel selbst ein.' : '';
+      k.zeigeMeldung((geaendert ? 'Aus der Verdrahtung gefüllt. Strg+Z nimmt es zurück.' : 'Die Liste passt schon zur Verdrahtung.') + offen, false);
+    }
+    const feldSchluessel = () => {
+      const a = document.activeElement;
+      return a && ansicht && ansicht.inhalt.contains(a) ? a.getAttribute('data-feld') : null;
+    };
+    function fokussiere(name) {
+      const n = ansicht && ansicht.inhalt.querySelector('[data-feld="' + name + '"]');
+      if (n) n.focus();
+    }
+    function naechsteZeile(zeile) {
+      const rest = ansicht.zeilen.slice(ansicht.zeilen.indexOf(zeile) + 1);
+      const ziel = rest.find((z) => !z.wahl.disabled);
+      if (ziel) ziel.wahl.focus();
+    }
+    const auswahl = (klasse, name, eintraege) => h('select', { class: 'le-feld ' + klasse, 'aria-label': name },
+      ...eintraege.map((e) => h('option', { value: e[0], text: e[1] })));
+    function baueZeile(adresse, eingang, nummer, eintraege, voll) {
+      const zusatz = nummer > 0 ? ', ' + (nummer + 1) + '. Zeile' : '';
+      const wahl = auswahl('sp-zl-wahl', adresse + ' Betriebsmittel' + zusatz, eintraege);
+      const verhalten = eingang ? auswahl('sp-zl-verhalten', adresse + ' Schaltverhalten' + zusatz, VERHALTEN) : null;
+      const kommentar = h('input', { type: 'text', class: 'le-feld sp-zl-kommentar', maxlength: Bib.TEXT_ZEICHEN, autocomplete: 'off', 'aria-label': adresse + ' Kommentar' + zusatz });
+      const signal = h('span', { class: 'sp-zl-signal' });
+      const knopf = nummer === 0
+        ? h('button', { type: 'button', class: 'le-knopf sp-zl-knopf', text: '+', title: 'Noch ein Betriebsmittel an ' + adresse + ' eintragen', 'aria-label': 'Zeile für ' + adresse + ' ergänzen' })
+        : h('button', { type: 'button', class: 'le-knopf sp-zl-knopf', text: '×', title: 'Diese Zeile entfernen', 'aria-label': adresse + ', ' + (nummer + 1) + '. Zeile entfernen' });
+      const schloss = h('span', { class: 'sp-zl-schloss', 'aria-hidden': 'true', text: '🔒' });
+      const element = h('div', { class: 'sp-zl-zeile' },
+        h('span', { class: 'sp-zl-adresse', text: nummer === 0 ? adresse : '' }, schloss), signal, wahl,
+        verhalten || h('span', { class: 'sp-zl-ohne', text: '–', title: 'Ein Ausgang schaltet immer wie ein Schließer; hier ist nichts anzugeben.' }),
+        kommentar, knopf);
+      const zeile = { adresse, eingang, nummer, element, wahl, verhalten, kommentar, signal, knopf, roh: {}, voll: voll && nummer === 0 };
+      [ [wahl, 'wahl'], [verhalten, 'verhalten'], [kommentar, 'kommentar'], [knopf, 'knopf'] ].forEach((f) => {
+        if (f[0]) f[0].setAttribute('data-feld', adresse + '|' + nummer + '|' + f[1]);
+      });
+      wahl.addEventListener('change', () => setze(liesAlle()));
+      if (verhalten) verhalten.addEventListener('change', () => setze(liesAlle()));
+      kommentar.addEventListener('input', tippe);
+      kommentar.addEventListener('change', uebernimm);
+      kommentar.addEventListener('blur', uebernimm);
+      kommentar.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        uebernimm();
+        naechsteZeile(zeile);
+      });
+      knopf.addEventListener('click', () => (nummer === 0 ? ergaenzeZeile(adresse) : entferneZeile(zeile)));
+      return zeile;
+    }
+    const spaltenKopf = (eingang) => h('div', { class: 'sp-zl-zeile sp-zl-spaltenkopf', 'aria-hidden': 'true' },
+      ...['', '', 'Betriebsmittel', eingang ? 'Schaltverhalten' : '', 'Kommentar', ''].map((t) => h('span', { text: t })));
+    function baueFelder(adressen, je, eintraege, voll) {
+      const fokus = feldSchluessel();
+      ansicht.zeilen = [];
+      const spalte = (name, liste, eingang) => h('div', { class: 'sp-zl-spalte' + (eingang ? '' : ' sp-zl-ausgaenge'), role: 'group', 'aria-label': name },
+        h('div', { class: 'sp-zl-gruppe', text: name }), spaltenKopf(eingang),
+        ...liste.map((adresse) => {
+          const anzahl = je.get(adresse).length;
+          const zeilen = [];
+          for (let i = 0; i < anzahl; i++) zeilen.push(baueZeile(adresse, eingang, i, eintraege, voll));
+          ansicht.zeilen.push(...zeilen);
+          return h('div', { class: 'sp-zl-adressblock' }, ...zeilen.map((z) => z.element));
+        }));
+      ansicht.inhalt.replaceChildren(spalte('Eingänge', adressen.eingaenge, true), spalte('Ausgänge', adressen.ausgaenge, false));
+      if (fokus) fokussiere(fokus);
+    }
+    function setzeWert(feld, wert) {
+      if (feld.value !== wert) feld.value = wert;
+    }
+    function signalVon(id, adressen, zeile) {
+      if (!k.sim || !k.sim.letzte || !k.sim.letzte.innenleben) return null;
+      const innen = k.sim.letzte.innenleben[id];
+      if (!innen || !innen.versorgt) return '–';
+      const liste = zeile.eingang ? adressen.eingaenge : adressen.ausgaenge;
+      return String((zeile.eingang ? innen.ein : innen.aus)[liste.indexOf(zeile.adresse)]);
+    }
+    function zeige() {
+      if (!ansicht) return;
+      if (!hat(ansicht.id)) {
+        const andere = bauteile();
+        if (andere.length === 0) { schliesse(false); return; }
+        ansicht.id = andere[0];
+      }
+      const b = k.bauteilMitId(ansicht.id);
+      const adressen = Bib.eintrag(b.typ).adressen;
+      const liste = b.zuordnung || [];
+      const je = new Map(adressen.eingaenge.concat(adressen.ausgaenge).map((a) => [a, liste.filter((z) => z.adresse === a)]));
+      je.forEach((zeilen, a) => { if (zeilen.length === 0) je.set(a, [{ adresse: a }]); });
+      const eintraege = [ ['', '– keines –'] ].concat(betriebsmittelDesPlans(k.modell.bauteile, b.id));
+      liste.forEach((z) => {
+        const name = schluessel(z.bmk);
+        if (name !== '' && !eintraege.some((e) => e[0] === name)) eintraege.push([name, name + ' (nicht im Plan)']);
+      });
+      const voll = liste.length >= MAX_ZEILEN;
+      const struktur = JSON.stringify([ansicht.id, Array.from(je.values()).map((z) => z.length), eintraege, voll]);
+      if (struktur !== ansicht.struktur) {
+        ansicht.struktur = struktur;
+        baueFelder(adressen, je, eintraege, voll);
+      }
+      k.andockfeld.benenne('Zuordnungsliste ' + (schluessel(b.bmk) !== '' ? schluessel(b.bmk) : 'der ' + Bib.eintrag(b.typ).name));
+      const vorgabe = k.modell.festeZuordnung(b.id).map(zeilenText);
+      const aus = gesperrt();
+      const nr = new Map();
+      ansicht.zeilen.forEach((zeile) => {
+        const i = nr.get(zeile.adresse) || 0;
+        nr.set(zeile.adresse, i + 1);
+        zeile.roh = je.get(zeile.adresse)[i];
+        const stelle = vorgabe.indexOf(zeilenText(zeile.roh));
+        const fest = stelle >= 0;
+        if (fest) vorgabe.splice(stelle, 1);
+        setzeWert(zeile.wahl, schluessel(zeile.roh.bmk));
+        if (zeile.verhalten) setzeWert(zeile.verhalten, zeile.roh.verhalten || '');
+        setzeWert(zeile.kommentar, zeile.roh.kommentar || '');
+        zeile.wahl.disabled = aus || fest;
+        if (zeile.verhalten) zeile.verhalten.disabled = aus || fest;
+        zeile.kommentar.readOnly = aus || fest;
+        zeile.knopf.disabled = aus || zeile.voll || (fest && zeile.nummer > 0);
+        zeile.knopf.style.visibility = k.lesen ? 'hidden' : '';
+        zeile.element.classList.toggle('sp-zl-fest', fest);
+        zeile.element.title = fest ? VORGEGEBEN : '';
+        const signal = signalVon(b.id, adressen, zeile);
+        zeile.signal.textContent = signal === null || zeile.nummer > 0 ? '' : signal;
+        zeile.signal.classList.toggle('sp-zl-eins', signal === '1');
+        zeile.signal.title = signal === null ? '' : signal === '–' ? 'Die LOGO! hat keine Versorgung.' : 'Signal an ' + zeile.adresse + ': ' + signal;
+      });
+      ansicht.inhalt.classList.toggle('sp-zl-sim', !!k.sim);
+      if (ansicht.fuellen) ansicht.fuellen.disabled = aus;
+    }
+    function schliesse(fokus) {
+      if (!ansicht) return;
+      uebernimm();
+      ansicht = null;
+      k.andockfeld.schliesse();
+      k.aktualisiereAnzeige();
+      if (fokus) k.wurzel.focus({ preventScroll: true });
+    }
+    function beiTaste(e) {
+      if (k.dialoge.offen || k.menues.offen) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        schliesse(true);
+        return;
+      }
+      const taste = e.key.toLowerCase();
+      const strg = e.ctrlKey || e.metaKey;
+      if (strg && (taste === 's' || taste === 'o')) return;
+      e.stopPropagation();
+      if (!strg || (taste !== 'z' && taste !== 'y') || e.target.tagName === 'INPUT') return;
+      e.preventDefault();
+      if (taste === 'y' || e.shiftKey) k.wieder();
+      else k.zurueck();
+    }
+    function oeffne(id) {
+      const ziel = id !== undefined && hat(id) ? id : bauteile()[0];
+      if (ziel === undefined) return;
+      k.eigenschaften.schliesse(true);
+      k.strompfade.schliesse(true);
+      k.schliesseMenue();
+      if (!ansicht) {
+        const inhalt = h('div', { class: 'sp-zl' });
+        const fuellen = k.erstellen && global.PlanPruef
+          ? h('button', { type: 'button', class: 'le-knopf', text: 'Aus der Verdrahtung füllen', title: 'Die Betriebsmittel so eintragen, wie sie im Plan angeschlossen sind' })
+          : null;
+        if (fuellen) fuellen.addEventListener('click', fuelle);
+        ansicht = { id: ziel, inhalt: inhalt, fuellen: fuellen, zeilen: [], struktur: '' };
+        k.andockfeld.zeige({ id: ID, titel: 'Zuordnungsliste', kopf: fuellen ? [fuellen] : [], inhalt: inhalt, schliessen: () => schliesse(true) });
+      }
+      ansicht.id = ziel;
+      k.zeichne();
+      const erstes = ansicht.zeilen.find((z) => !z.wahl.disabled);
+      if (erstes) erstes.wahl.focus({ preventScroll: true });
+      else k.andockfeld.element.querySelector('.sp-dock-zu').focus({ preventScroll: true });
+    }
+    k.andockfeld.element.addEventListener('keydown', beiTaste);
+    return { bauteile, hat, oeffne, schliesse, offen: () => (ansicht ? ansicht.id : null), zeige, uebernimm };
+  }
+  global.PlanZuordnung = { baue, ausVerdrahtung };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -11521,8 +12007,24 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   const SEITE = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
   const titelFuer = (b) => 'Programm ' + (typeof b.bmk === 'string' && b.bmk !== '' ? 'von ' + b.bmk : 'der ' + Bib.eintrag(b.typ).name);
+  function aufgabeMitNamen(b) {
+    const aufgabe = global.PlanLogo.aufgabe();
+    const zeilen = Array.isArray(b.zuordnung) ? b.zuordnung : [];
+    const benenne = (eingang) => (klemme) => {
+      const hier = zeilen.filter((z) => z && z.adresse === klemme.id);
+      const mit = hier.filter((z) => Bib.kennzeichenSchluessel(z.bmk) !== '');
+      const namen = Array.from(new Set(mit.map((z) => Bib.kennzeichenSchluessel(z.bmk))));
+      if (namen.length) klemme.name = namen.join('/');
+      const kommentar = hier.find((z) => typeof z.kommentar === 'string' && z.kommentar.trim() !== '');
+      if (kommentar) klemme.text = kommentar.kommentar.trim();
+      if (eingang && mit.length === 1) klemme.art = mit[0].verhalten === 'oeffner' ? 'taster_oeffner' : 'taster_schliesser';
+    };
+    aufgabe.eingaenge.forEach(benenne(true));
+    aufgabe.ausgaenge.forEach(benenne(false));
+    return aufgabe;
+  }
   function aufgabeFuer(b) {
-    return Object.assign(global.PlanLogo.aufgabe(), { titel: titelFuer(b), anzeige: {} });
+    return Object.assign(aufgabeMitNamen(b), { titel: titelFuer(b), anzeige: {} });
   }
   function starteProgrammeditor(k, behaelter, b, programm, beiAenderung) {
     return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(b), {
@@ -11653,6 +12155,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const grund = hindernis();
       if (grund) { k.zeigeMeldung(grund, true); return; }
       k.eigenschaften.schliesse(true);
+      k.zuordnung.uebernimm();
       k.strompfade.schliesse(true);
       k.schliesseMenue();
       k.dialoge.schliesse();
@@ -11666,7 +12169,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     }
     return { bauteile, hat, hindernis, oeffne, offen: () => (ansicht ? ansicht.id : null), schliesse };
   }
-  global.PlanProgramm = { baue, Sitzung };
+  global.PlanProgramm = { baue, Sitzung, aufgabeMitNamen };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
   'use strict';
@@ -12457,6 +12960,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   const ARTEN_ERKLAERUNG = 'Zeichnen Lernende unter diesem Kennzeichen eines der angekreuzten Geräte, gilt es als ebenso richtig und gibt volle Punkte. '
     + 'Ohne Häkchen fehlt es; nur ein Schutzorgan, das vor demselben schützt wie das genannte, gilt trotzdem als vorhanden und kostet einen Punkt (Formregel „Geforderte Geräte“). Lernende erfahren es nur, wenn es im Aufgabentext steht.';
   const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
+    + 'Zeilen der Zuordnungsliste, die in der Vorgabe stehen, können sie nicht ändern oder löschen, nur eigene dazuschreiben. '
     + 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
   const GRUPPEN = [
     ['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
@@ -12817,6 +13321,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
     PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften, PlanProgramm: global.PlanProgramm,
+    PlanAndockfeld: global.PlanAndockfeld, PlanZuordnung: global.PlanZuordnung,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
     PlanDebug: global.PlanDebug,
@@ -12855,6 +13360,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       drehen: symbolKnopf('le-nur-bearbeiten', 'Auswahl um 90° drehen (R)', 'Drehen', '⟳'),
       eigenschaften: symbolKnopf('le-nur-bearbeiten', 'Eigenschaften des gewählten Bauteils: Kennzeichen, Text, Anschlüsse (Enter oder Doppelklick)', 'Eigenschaften', '✎'),
       programm: symbolKnopf('sp-knopf-programm', '', 'Programm', '▤'),
+      zuordnung: textKnopf('sp-knopf-zuordnung', 'Was an welchem Ein- und Ausgang der LOGO! angeschlossen ist', 'Zuordnungsliste', { 'aria-pressed': 'false' }),
       muster: nur(mitMuster, () => textKnopf('sp-knopf-muster', 'Zwischen deiner Lösung und der Musterlösung umschalten', 'Musterlösung', { 'aria-pressed': 'false' })),
       musterZurueck: nur(mitMuster, () => textKnopf('', 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', 'Musterlösung zurücksetzen', { hidden: true })),
       seiteVorgabe: nur(erstellen, () => seiteKnopf('vorgabe', 'Vorgabe bearbeiten: damit beginnen die Lernenden', 'Vorgabe', true)),
@@ -12879,7 +13385,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
       : null;
     return baueWerkzeugleiste(
       k.dateiKnopf,
-      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm),
+      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm, knoepfe.zuordnung),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       seitenwahl,
       knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
@@ -12935,8 +13441,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.status = new Statuszeile(k.statusZeile, () => k.aktualisiereAnzeige());
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
+    k.andockfeld = global.PlanAndockfeld.baue(k);
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
-      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
+      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
     k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
     container.textContent = '';
     container.appendChild(k.huelle);
@@ -13030,6 +13537,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     passeGroesseAn(k, inhalt);
     zeichneVorschau(k);
     k.aktualisiereAnzeige();
+    k.zuordnung.zeige();
   }
   const haloUm = (b, klasse) => {
     const kb = Symbole.begrenzung(b);
@@ -13143,6 +13651,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     knoepfe.drehen.disabled = !auswahlDrehbar(k) || gesperrt;
     knoepfe.eigenschaften.disabled = auswahlEigenschaften(k) === null || gesperrt;
     aktualisiereProgrammknopf(k);
+    knoepfe.zuordnung.hidden = k.zuordnung.bauteile().length === 0;
+    knoepfe.zuordnung.setAttribute('aria-pressed', k.zuordnung.offen() !== null ? 'true' : 'false');
+    knoepfe.zuordnung.classList.toggle('sp-aktiv', k.zuordnung.offen() !== null);
     if (knoepfe.pruefen) aktualisierePruefen(k, simuliert);
     knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
     knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
@@ -13267,9 +13778,11 @@ body { margin: 0; padding: .5rem; background: transparent; }
     k.geaendert();
   }
   function zurueck(k) {
+    k.zuordnung.uebernimm();
     if (!k.lesen) nachSchritt(k, k.modell.rueckgaengig());
   }
   function wieder(k) {
+    k.zuordnung.uebernimm();
     if (!k.lesen) nachSchritt(k, k.modell.wiederholen());
   }
   function untereGrenze(k, ids) {
@@ -13379,6 +13892,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     if (!neu) throw new Error('Unbekannte Seite „' + id + '“ (' + k.satz.liste.map((x) => x.id).join(', ') + ').');
     if (neu === k.seite) return;
     k.programm.schliesse(true);
+    k.zuordnung.uebernimm();
     const warSim = k.sim !== null;
     if (warSim) k.simModus.stoppe();
     k.schliesseMenue();
@@ -13482,6 +13996,10 @@ body { margin: 0; padding: .5rem; background: transparent; }
       const id = auswahlEigenschaften(k);
       if (id !== null) k.eigenschaften.oeffne(id);
     });
+    knoepfe.zuordnung.addEventListener('click', () => {
+      if (k.zuordnung.offen() !== null) k.zuordnung.schliesse(false);
+      else k.zuordnung.oeffne();
+    });
     knoepfe.programm.addEventListener('click', () => {
       const id = programmBauteil(k);
       if (id !== null) k.oeffneProgramm(id);
@@ -13494,6 +14012,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   function sperreEditor(k) {
     if (k.lesen || k.erstellen) return;
     k.programm.schliesse(true);
+    k.zuordnung.uebernimm();
     k.lesen = true;
     k.satz.sperre();
     k.aktion = null;
@@ -13510,6 +14029,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   }
   function beende(k) {
     k.programm.schliesse(true);
+    k.zuordnung.uebernimm();
     k.simModus.stoppe();
     k.eigenschaften.schliesse(false);
     k.strompfade.schliesse(false);
@@ -13660,6 +14180,8 @@ body { margin: 0; padding: .5rem; background: transparent; }
       auswahlDrehbar: () => auswahlDrehbar(k),
       dreheAuswahl: () => dreheAuswahl(k),
       loescheAuswahl: () => loescheAuswahl(k),
+      zurueck: () => zurueck(k),
+      wieder: () => wieder(k),
     });
   }
   function meldeAbweichung(k) {
@@ -13685,6 +14207,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
+    k.zuordnung = global.PlanZuordnung.baue(k);
     k.programm = global.PlanProgramm.baue(k);
     k.oeffneProgramm = k.programm.oeffne;
     k.strompfade = global.PlanStrompfade.baue(k);

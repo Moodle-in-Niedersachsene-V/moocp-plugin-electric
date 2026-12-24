@@ -67,6 +67,12 @@
  *                                      einem festen Bauteil: Fest sind Lage und Beschriftung, nicht das Programm.
  *                                      Ein solches Bauteil dreht sich nicht, und legeAn lehnt ein zweites desselben Typs ab.
  *                                      Beim Laden fällt eine Drehung weg; zwei in einem geladenen Plan bleiben stehen.
+ *   setzeZuordnung(id, zeilen, von)    ersetzt die Zuordnungsliste eines Bauteils, dessen Klemmen Adressen haben
+ *                                      (`bauteil.zuordnung`, siehe PlanSim.lies), in einem Schritt. Zeilen ohne jeden Inhalt
+ *                                      bleiben nur, wenn ihre Adresse mehrere Zeilen hat; ohne Zeilen fällt das Feld weg.
+ *                                      Auch bei einem festen Bauteil, solange die Zeilen der Vorgabe unverändert bleiben;
+ *                                      sonst `fehler`.
+ *   festeZuordnung(id)                 die Zeilen der Liste, die die gesperrte Vorgabe an diesem Bauteil vorgibt; sonst []
  *   verschiebeMarke(id, name, versatz, von)  setzt den Versatz [dx, dy] der Beschriftung `name` ('bmk', 'text' oder ein
  *                                      Anschlussschlüssel), absolut gegenüber dem Platz, den die Zeichnung vorsieht;
  *                                      [0, 0] oder null stellt diesen Platz wieder her.
@@ -129,7 +135,8 @@
  *   strukturSchluessel() Text, der sich genau ändert, wenn sich der Aufbau ändert, der Bewertung oder Anzeige betrifft:
  *                        die Netzliste (welche Anschlüsse und Schienen verbunden sind), je Bauteil Kennung, Typ,
  *                        Kennzeichen (ohne Leerraum und führendes „-“), Anschlussbezeichnungen, Zeit, Leiter einer
- *                        Schiene und das Innenleben, und die Reihenfolge der Strompfadnummern von links nach rechts.
+ *                        Schiene, das Innenleben und was an der Zuordnungsliste zählt (PlanSim.pruefformZuordnung, also
+ *                        ohne Kommentare), und die Reihenfolge der Strompfadnummern von links nach rechts.
  *                        Nicht darin: Lage, Drehung, Verlauf und Länge von Leitungen und Schienen (soweit die Netze
  *                        gleich bleiben), freie Texte und Textbauteile, Versatz der Beschriftungen.
  *
@@ -241,9 +248,42 @@
     delete o.lage;
     delete o.text;
     delete o.fest;
-    // Das Programm ist die Lösung der Lernenden, auch in einer LOGO! der Vorgabe: Fest sind nur Lage und Beschriftung.
-    if (hatInnenleben(o.typ)) delete o.inneres;
+    // Programm und Zuordnungsliste sind die Lösung der Lernenden, auch in einer LOGO! der Vorgabe: Fest sind nur Lage und
+    // Beschriftung, und von der Liste die Zeilen der Vorgabe (vorgabeUnterschiede).
+    if (hatInnenleben(o.typ)) {
+      delete o.inneres;
+      delete o.zuordnung;
+    }
     return JSON.stringify(o);
+  }
+
+  const ZEILENFELDER = ['bmk', 'verhalten', 'kommentar'];
+
+  /** Die Zeilen einer Zuordnungsliste, wie sie gespeichert werden (siehe setzeZuordnung). */
+  function saubereZuordnung(zeilen) {
+    const anzahl = new Map();
+    zeilen.forEach((z) => anzahl.set(z.adresse, (anzahl.get(z.adresse) || 0) + 1));
+    return zeilen.map((z) => {
+      const o = klon(z);
+      ZEILENFELDER.forEach((f) => { if (o[f] === '' || o[f] === undefined) delete o[f]; });
+      return o;
+    }).filter((o) => anzahl.get(o.adresse) > 1 || ZEILENFELDER.some((f) => hat(o, f)));
+  }
+
+  /** Die Zeilen aus `soll`, die in `ist` nicht (oft genug) vorkommen. */
+  function fehlendeZeilen(soll, ist) {
+    const text = (z) => JSON.stringify([z.adresse].concat(ZEILENFELDER.map((f) => z[f] || '')));
+    const rest = (ist || []).map(text);
+    return soll.filter((z) => {
+      const stelle = rest.indexOf(text(z));
+      if (stelle >= 0) rest.splice(stelle, 1);
+      return stelle < 0;
+    });
+  }
+
+  /** Die Zeilen der Liste eines Bauteils der Vorgabe, die etwas vorgeben. */
+  function vorgabeZeilen(b) {
+    return (b.zuordnung || []).filter((z) => ZEILENFELDER.some((f) => z[f]));
   }
 
   function istText(b) {
@@ -563,7 +603,12 @@
       soll.bauteile.forEach((b) => {
         const c = ist.bauteile.find((x) => x.id === b.id);
         if (!c) probleme.push('„' + bauteilTitel(b) + '“ fehlt');
-        else if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
+        else {
+          if (festeGestalt(c) !== festeGestalt(b)) probleme.push('„' + bauteilTitel(b) + '“ ist anders');
+          if (hatInnenleben(b.typ) && fehlendeZeilen(vorgabeZeilen(b), c.zuordnung).length > 0) {
+            probleme.push('die Zuordnungsliste von ' + (kennzeichenSchluessel(b.bmk) || 'der ' + PlanBibliothek.eintrag(b.typ).name) + ' ist anders');
+          }
+        }
       });
       soll.leitungen.forEach((l) => {
         const c = ist.leitungen.find((x) => x.id === l.id);
@@ -859,6 +904,38 @@
         const ziel = this._bauteil(id);
         if (neu === undefined) delete ziel.inneres;
         else ziel.inneres = neu;
+        return { ok: true };
+      });
+    }
+
+    festeZuordnung(id) {
+      if (!this.istFest(id)) return [];
+      const soll = this._vorgabe();
+      const b = soll && soll.bauteile.find((x) => x.id === id);
+      return b ? klon(vorgabeZeilen(b)) : [];
+    }
+
+    setzeZuordnung(id, zeilen, von) {
+      if (this.nurLesen) return { ok: false };
+      const b = this._bauteil(id);
+      const e = b ? PlanBibliothek.eintrag(b.typ) : null;
+      if (!e || !e.adressen || !Array.isArray(zeilen)) return { ok: false };
+      const neu = saubereZuordnung(zeilen);
+      if (global.PlanSim.pruefformZuordnung({ typ: b.typ, zuordnung: neu })[0] === 'ungueltig') {
+        return { ok: false, fehler: 'So lässt sich die Zuordnungsliste nicht speichern: Sie hat höchstens 64 Zeilen, ein Kommentar höchstens ' + PlanBibliothek.TEXT_ZEICHEN + ' Zeichen.' };
+      }
+      const alt = b.zuordnung || [];
+      if (JSON.stringify(neu) === JSON.stringify(alt)) return { ok: false };
+      // Ein Stand mit einer früheren Vorgabe hat manche Zeile nicht; verlangt wird nur, keine zu verlieren.
+      const vorhanden = this.festeZuordnung(id);
+      const da = fehlendeZeilen(vorhanden, alt);
+      if (fehlendeZeilen(vorhanden, neu).length > da.length) {
+        return { ok: false, fehler: 'Diese Zeile ist von der Aufgabe vorgegeben und lässt sich nicht ändern oder löschen.' };
+      }
+      return this._bearbeite(von, () => {
+        const ziel = this._bauteil(id);
+        if (neu.length === 0) delete ziel.zuordnung;
+        else ziel.zuordnung = neu;
         return { ok: true };
       });
     }
@@ -1470,6 +1547,7 @@
             b.zeit === undefined ? null : b.zeit,
             b.leiter === undefined ? null : b.leiter,
             inneres === undefined ? null : inneres,
+            global.PlanSim.pruefformZuordnung(b),
           ];
         });
       const strompfade = this.strompfade

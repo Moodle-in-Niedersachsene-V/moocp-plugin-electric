@@ -539,6 +539,7 @@
       const eintraege = [];
       const eigenschaftenId = k.auswahlEigenschaften();
       if (eigenschaftenId !== null && k.programm.hat(eigenschaftenId)) eintraege.push({ text: 'Programm bearbeiten …', kuerzel: 'Doppelklick', titel: 'Das Programm der LOGO! ansehen und ändern', tu: () => k.oeffneProgramm(eigenschaftenId) });
+      if (eigenschaftenId !== null && k.zuordnung.hat(eigenschaftenId)) eintraege.push({ text: 'Zuordnungsliste …', titel: 'Was an welchem Ein- und Ausgang angeschlossen ist', tu: () => k.zuordnung.oeffne(eigenschaftenId) });
       if (eigenschaftenId !== null) eintraege.push({ text: 'Eigenschaften …', kuerzel: 'Enter', titel: 'Kennzeichen, Text und Anschlüsse eintragen', tu: () => k.eigenschaften.oeffne(eigenschaftenId) });
       if (k.auswahlDrehbar()) eintraege.push({ text: 'Drehen', kuerzel: 'R', tu: k.dreheAuswahl });
       eintraege.push({ text: 'Löschen', kuerzel: 'Entf', tu: k.loescheAuswahl });

@@ -101,6 +101,40 @@
 /* --- Leiste --- */
 .sp-palette .sp-text { fill: var(--sp-strich); }
 
+/* --- Andockfeld unter der Fläche und die Zuordnungsliste darin --- */
+.sp-dock { position: relative; display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; border-top: 1px solid #6E6E6E; background: #fff; }
+.sp-dock[hidden] { display: none; }
+.sp-dock-griff { flex: 0 0 7px; background: #E3E3E3; border-bottom: 1px solid #B5B5B5; cursor: ns-resize; touch-action: none; }
+.sp-dock-griff:hover, .sp-dock-griff:focus-visible { background: #B7D3F0; }
+.sp-dock-kopf { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 3px 10px; background: #F1F1F1; border-bottom: 1px solid #D0D0D0; }
+.sp-dock-titel { white-space: nowrap; }
+.sp-dock-kopfteile { display: flex; flex: 1; gap: 6px; }
+.sp-dock-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.sp-knopf-zuordnung.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
+/* Nebeneinander auch im 800 px breiten Rahmen der Frage, darunter die Ausgänge unter den Eingängen. So steht die ganze Liste ohne
+   Blättern da, solange keine Adresse eine zweite Zeile hat. */
+.sp-zl { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding: 3px 8px 6px; }
+.sp-zl-spalte { flex: 3 1 420px; min-width: 0; }
+.sp-zl-ausgaenge { flex: 2 1 290px; }
+.sp-zl-gruppe { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.sp-zl-zeile { --sp-zl-signal: 0px; display: grid; grid-template-columns: 30px var(--sp-zl-signal) minmax(84px, 108px) 154px minmax(72px, 1fr) 22px; align-items: center; gap: 2px 4px; height: 23px; }
+.sp-zl-ausgaenge .sp-zl-zeile { grid-template-columns: 30px var(--sp-zl-signal) minmax(84px, 112px) 12px minmax(80px, 1fr) 22px; }
+.sp-zl-zeile.sp-zl-spaltenkopf { height: 14px; }
+.sp-zl-sim .sp-zl-zeile { --sp-zl-signal: 16px; }
+.sp-zl-zeile > * { min-width: 0; }
+.sp-zl-zeile > .le-feld { width: 100%; box-sizing: border-box; height: 22px; padding: 0 2px; font-size: 12px; }
+.sp-zl-spaltenkopf { font-size: 11px; color: #666; }
+.sp-zl-adresse { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.sp-zl-schloss { display: none; margin-left: 2px; font-size: 10px; }
+.sp-zl-signal { overflow: hidden; font-weight: 700; font-size: 12px; text-align: center; border-radius: 3px; }
+.sp-zl-signal.sp-zl-eins { background: var(--le-sig1, #E00000); color: #fff; }
+.sp-zl-ohne { color: #777; font-size: 13px; text-align: center; }
+.sp-zl input[readonly] { color: #666; background: #f2f2f2; }
+.sp-zl-knopf { height: 21px; padding: 0; font-size: 13px; line-height: 1; }
+.sp-zl-fest { background: #EEF0F2; }
+.sp-zl-fest .sp-zl-schloss { display: inline; }
+.sp-zl-fest .sp-zl-kommentar { background: #EEF0F2; }
+
 /* --- Editor: Aufbau (die gemeinsamen Teile stehen in gemeinsam/editor/teile.css) --- */
 .sp-wurzel { --sp-muster: var(--le-muster, #2E7D32); --sp-e-vorgabe: #283593; --sp-e-muster: #7B1FA2; --sp-e-probe: #00695C; }
 .sp-fuellen { height: 100%; min-height: 0; }

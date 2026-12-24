@@ -7,7 +7,8 @@
  * kern/plan-sim.js, kern/plan-pruef.js (nur für die Rückmeldung nötig), gemeinsam/editor/*.js, editor/leitungen.js,
  * editor/beschriftung.js, editor/symbole.js, editor/modell.js, editor/einrasten.js, editor/entwurf.js, editor/sim-steuerung.js,
  * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, editor/debug-abschnitte.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
- * eigenschaften.js, programm.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Stile:
+ * eigenschaften.js, andockfeld.js, zuordnung.js, programm.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js)
+ * und zuletzt diese Datei. Stile:
  * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
  *
  * Schnittstelle:
@@ -64,7 +65,7 @@
  * Der Kontext `k` verbindet die Teile: Er hält den Zustand, den mehrere Teile lesen und ändern (`modell`, `seite`, `aktion`,
  * `sim`, `lesen` …), die Elemente der Oberfläche und die Dienste, die ein Teil vom anderen braucht (`zeichne`, `geaendert`,
  * `zeigeMeldung` …). Jeder Teil wird mit ihm gebaut und gibt sein eigenes Objekt zurück, das unter seinem Namen am Kontext
- * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.programm`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
+ * hängt (`k.zeiger`, `k.palette`, `k.eigenschaften`, `k.andockfeld`, `k.zuordnung`, `k.programm`, `k.strompfade`, `k.simModus`, `k.rueckmeldung`, `k.datei`).
  * `k.huelle` umschließt die Wurzel des Plans und die Programmansicht (programm.js), die ihren Platz einnimmt; sie ist das
  * Element des Vollbilds. `k.oeffneProgramm(id)` öffnet das Programm eines Bauteils mit Innenleben.
  */
@@ -82,6 +83,7 @@
     EditorTeile, PlanBibliothek: Bib, PlanLeitungen: Leitungen, PlanSymbole: Symbole, PlanBeschriftung: Beschriftung, PlanEntwurf: Entwurf,
     PlanEinrasten: Einrasten, PlanSim: global.PlanSim, SimSteuerung: global.SimSteuerung, PlanSimAnzeige: global.PlanSimAnzeige,
     PlanZeiger: global.PlanZeiger, PlanPalette: global.PlanPalette, PlanEigenschaften: global.PlanEigenschaften, PlanProgramm: global.PlanProgramm,
+    PlanAndockfeld: global.PlanAndockfeld, PlanZuordnung: global.PlanZuordnung,
     PlanStrompfade: global.PlanStrompfade, PlanSimModus: global.PlanSimModus, PlanDatei: global.PlanDatei,
     PlanRueckmeldung: global.PlanRueckmeldung, PlanPruefung: global.PlanPruefung, PlanRueckmeldungAnsicht: global.PlanRueckmeldungAnsicht,
     PlanDebug: global.PlanDebug,
@@ -137,6 +139,7 @@
       drehen: symbolKnopf('le-nur-bearbeiten', 'Auswahl um 90° drehen (R)', 'Drehen', '⟳'),
       eigenschaften: symbolKnopf('le-nur-bearbeiten', 'Eigenschaften des gewählten Bauteils: Kennzeichen, Text, Anschlüsse (Enter oder Doppelklick)', 'Eigenschaften', '✎'),
       programm: symbolKnopf('sp-knopf-programm', '', 'Programm', '▤'),
+      zuordnung: textKnopf('sp-knopf-zuordnung', 'Was an welchem Ein- und Ausgang der LOGO! angeschlossen ist', 'Zuordnungsliste', { 'aria-pressed': 'false' }),
       muster: nur(mitMuster, () => textKnopf('sp-knopf-muster', 'Zwischen deiner Lösung und der Musterlösung umschalten', 'Musterlösung', { 'aria-pressed': 'false' })),
       musterZurueck: nur(mitMuster, () => textKnopf('', 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', 'Musterlösung zurücksetzen', { hidden: true })),
       seiteVorgabe: nur(erstellen, () => seiteKnopf('vorgabe', 'Vorgabe bearbeiten: damit beginnen die Lernenden', 'Vorgabe', true)),
@@ -162,7 +165,7 @@
       : null;
     return baueWerkzeugleiste(
       k.dateiKnopf,
-      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm),
+      gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm, knoepfe.zuordnung),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
       seitenwahl,
       knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
@@ -227,8 +230,9 @@
     k.status = new Statuszeile(k.statusZeile, () => k.aktualisiereAnzeige());
     k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
+    k.andockfeld = global.PlanAndockfeld.baue(k);
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
-      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
+      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
     k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
     container.textContent = '';
     container.appendChild(k.huelle);
@@ -343,6 +347,7 @@
     passeGroesseAn(k, inhalt);
     zeichneVorschau(k);
     k.aktualisiereAnzeige();
+    k.zuordnung.zeige();
   }
 
   const haloUm = (b, klasse) => {
@@ -484,6 +489,9 @@
     knoepfe.drehen.disabled = !auswahlDrehbar(k) || gesperrt;
     knoepfe.eigenschaften.disabled = auswahlEigenschaften(k) === null || gesperrt;
     aktualisiereProgrammknopf(k);
+    knoepfe.zuordnung.hidden = k.zuordnung.bauteile().length === 0;
+    knoepfe.zuordnung.setAttribute('aria-pressed', k.zuordnung.offen() !== null ? 'true' : 'false');
+    knoepfe.zuordnung.classList.toggle('sp-aktiv', k.zuordnung.offen() !== null);
     if (knoepfe.pruefen) aktualisierePruefen(k, simuliert);
     knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
     knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
@@ -635,10 +643,12 @@
   }
 
   function zurueck(k) {
+    k.zuordnung.uebernimm();
     if (!k.lesen) nachSchritt(k, k.modell.rueckgaengig());
   }
 
   function wieder(k) {
+    k.zuordnung.uebernimm();
     if (!k.lesen) nachSchritt(k, k.modell.wiederholen());
   }
 
@@ -772,6 +782,7 @@
     if (!neu) throw new Error('Unbekannte Seite „' + id + '“ (' + k.satz.liste.map((x) => x.id).join(', ') + ').');
     if (neu === k.seite) return;
     k.programm.schliesse(true);
+    k.zuordnung.uebernimm();
     // Eine laufende Simulation beginnt auf der neuen Seite von vorn.
     const warSim = k.sim !== null;
     if (warSim) k.simModus.stoppe();
@@ -886,6 +897,10 @@
       const id = auswahlEigenschaften(k);
       if (id !== null) k.eigenschaften.oeffne(id);
     });
+    knoepfe.zuordnung.addEventListener('click', () => {
+      if (k.zuordnung.offen() !== null) k.zuordnung.schliesse(false);
+      else k.zuordnung.oeffne();
+    });
     knoepfe.programm.addEventListener('click', () => {
       const id = programmBauteil(k);
       if (id !== null) k.oeffneProgramm(id);
@@ -903,6 +918,7 @@
   function sperreEditor(k) {
     if (k.lesen || k.erstellen) return;
     k.programm.schliesse(true);
+    k.zuordnung.uebernimm();
     k.lesen = true;
     k.satz.sperre();
     k.aktion = null;
@@ -921,6 +937,7 @@
   /** Baut den Editor ab: alle Hörer an Dokument und Fenster, offenes Menü und Fenster. */
   function beende(k) {
     k.programm.schliesse(true);
+    k.zuordnung.uebernimm();
     k.simModus.stoppe();
     k.eigenschaften.schliesse(false);
     k.strompfade.schliesse(false);
@@ -1094,6 +1111,8 @@
       auswahlDrehbar: () => auswahlDrehbar(k),
       dreheAuswahl: () => dreheAuswahl(k),
       loescheAuswahl: () => loescheAuswahl(k),
+      zurueck: () => zurueck(k),
+      wieder: () => wieder(k),
     });
   }
 
@@ -1125,6 +1144,7 @@
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
+    k.zuordnung = global.PlanZuordnung.baue(k);
     k.programm = global.PlanProgramm.baue(k);
     k.oeffneProgramm = k.programm.oeffne;
     k.strompfade = global.PlanStrompfade.baue(k);

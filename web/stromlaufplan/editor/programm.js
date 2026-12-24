@@ -12,6 +12,7 @@
  *     offen()                 die Kennung des Bauteils, dessen Programm offen ist, sonst null
  *     schliesse(uebernehmen)  zeigt den Plan wieder; mit `uebernehmen` bleibt das Programm, sonst kommt das von vorher zurück
  *   PlanProgramm.Sitzung      was dabei mit dem Plan geschieht (ohne DOM, siehe unten)
+ *   PlanProgramm.aufgabeMitNamen(bauteil)   die Klemmen, benannt nach der Zuordnungsliste (ohne DOM, siehe unten)
  *
  * Jede Änderung steht sofort im Plan (und damit in Stand, Antwort und Entwurf), damit nichts verloren geht, wenn die Seite
  * bei offenem Programm verlassen oder abgegeben wird. Zusammen sind sie ein Rückgängig-Schritt des Plans.
@@ -86,9 +87,31 @@
 
   const titelFuer = (b) => 'Programm ' + (typeof b.bmk === 'string' && b.bmk !== '' ? 'von ' + b.bmk : 'der ' + Bib.eintrag(b.typ).name);
 
-  /** Die Aufgabe, mit der der Programmeditor startet: die Klemmen der LOGO!, ohne Datei-Menü, Prüfung und Musterlösung. */
+  /**
+   * Die Klemmen der LOGO! mit den Namen aus ihrer Zuordnungsliste: `name` sind die Kennzeichen der Zeilen einer Adresse, mit
+   * „/“ verbunden, `text` der erste Kommentar. Ein Eingang mit genau einem Betriebsmittel bekommt dessen Schaltverhalten,
+   * das der Programmeditor in seiner eigenen Simulation nachbildet; die Simulation des Plans liest es nicht.
+   */
+  function aufgabeMitNamen(b) {
+    const aufgabe = global.PlanLogo.aufgabe();
+    const zeilen = Array.isArray(b.zuordnung) ? b.zuordnung : [];
+    const benenne = (eingang) => (klemme) => {
+      const hier = zeilen.filter((z) => z && z.adresse === klemme.id);
+      const mit = hier.filter((z) => Bib.kennzeichenSchluessel(z.bmk) !== '');
+      const namen = Array.from(new Set(mit.map((z) => Bib.kennzeichenSchluessel(z.bmk))));
+      if (namen.length) klemme.name = namen.join('/');
+      const kommentar = hier.find((z) => typeof z.kommentar === 'string' && z.kommentar.trim() !== '');
+      if (kommentar) klemme.text = kommentar.kommentar.trim();
+      if (eingang && mit.length === 1) klemme.art = mit[0].verhalten === 'oeffner' ? 'taster_oeffner' : 'taster_schliesser';
+    };
+    aufgabe.eingaenge.forEach(benenne(true));
+    aufgabe.ausgaenge.forEach(benenne(false));
+    return aufgabe;
+  }
+
+  /** Die Aufgabe, mit der der Programmeditor startet: die benannten Klemmen, ohne Datei-Menü, Prüfung und Musterlösung. */
   function aufgabeFuer(b) {
-    return Object.assign(global.PlanLogo.aufgabe(), { titel: titelFuer(b), anzeige: {} });
+    return Object.assign(aufgabeMitNamen(b), { titel: titelFuer(b), anzeige: {} });
   }
 
   /** Startet den Editor der Logikaufgabe im Behälter; nur hier entsteht er. Er passt den Zoom an, der Behälter muss sichtbar sein. */
@@ -241,6 +264,7 @@
       const grund = hindernis();
       if (grund) { k.zeigeMeldung(grund, true); return; }
       k.eigenschaften.schliesse(true);
+      k.zuordnung.uebernimm();
       k.strompfade.schliesse(true);
       k.schliesseMenue();
       k.dialoge.schliesse();
@@ -256,5 +280,5 @@
     return { bauteile, hat, hindernis, oeffne, offen: () => (ansicht ? ansicht.id : null), schliesse };
   }
 
-  global.PlanProgramm = { baue, Sitzung };
+  global.PlanProgramm = { baue, Sitzung, aufgabeMitNamen };
 })(typeof window !== 'undefined' ? window : globalThis);

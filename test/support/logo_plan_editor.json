@@ -1,0 +1,28 @@
+{
+  "bauteile": [
+    {"id": "B1", "typ": "schiene", "x": 40, "y": 40, "leiter": "L1", "laenge": 520},
+    {"id": "B2", "typ": "schiene", "x": 40, "y": 520, "leiter": "N", "laenge": 520},
+    {"id": "B3", "typ": "ls1", "x": 80, "y": 100, "bmk": "F1", "anschluesse": {"o1": "1", "u1": "2"}},
+    {"id": "B4", "typ": "taster_oe", "x": 380, "y": 140, "bmk": "S0", "anschluesse": {"o": "11", "u": "12"}},
+    {"id": "B5", "typ": "taster_s", "x": 300, "y": 140, "bmk": "S1", "anschluesse": {"o": "13", "u": "14"}},
+    {"id": "B6", "typ": "spule", "x": 160, "y": 440, "bmk": "Q1", "anschluesse": {"o": "A1", "u": "A2"}},
+    {"id": "B7", "typ": "schliesser", "x": 480, "y": 180, "bmk": "Q1", "anschluesse": {"o": "13", "u": "14"}},
+    {"id": "B8", "typ": "leuchte", "x": 480, "y": 340, "bmk": "P1"},
+    {"id": "B9", "typ": "logo", "x": 160, "y": 240, "bmk": "K1"}
+  ],
+  "leitungen": [
+    {"id": "V1", "von": "B1", "nach": "B3.o1"},
+    {"id": "V2", "von": "B3.u1", "nach": "B9.l1"},
+    {"id": "V3", "von": "B3.u1", "nach": "B5.o"},
+    {"id": "V4", "von": "B3.u1", "nach": "B4.o"},
+    {"id": "V5", "von": "B5.u", "nach": "B9.i1"},
+    {"id": "V6", "von": "B4.u", "nach": "B9.i2"},
+    {"id": "V7", "von": "B9.n", "nach": "B2"},
+    {"id": "V8", "von": "B3.u1", "nach": "B9.q11"},
+    {"id": "V9", "von": "B9.q12", "nach": "B6.o"},
+    {"id": "V10", "von": "B6.u", "nach": "B2"},
+    {"id": "V11", "von": "B3.u1", "nach": "B7.o"},
+    {"id": "V12", "von": "B7.u", "nach": "B8.o"},
+    {"id": "V13", "von": "B8.u", "nach": "B2"}
+  ]
+}

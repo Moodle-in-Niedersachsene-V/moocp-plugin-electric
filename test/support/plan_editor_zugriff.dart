@@ -32,6 +32,7 @@ class PlanEditorZugriff extends JsZugriff {
     ['stromlaufplan', 'editor', 'sim-anzeige.js'],
     ['stromlaufplan', 'editor', 'rueckmeldung.js'],
     ['stromlaufplan', 'editor', 'pruefung.js'],
+    ['stromlaufplan', 'editor', 'zuordnung.js'],
     ['stromlaufplan', 'editor', 'programm.js'],
     ['stromlaufplan', 'editor', 'datei.js'],
   ];
