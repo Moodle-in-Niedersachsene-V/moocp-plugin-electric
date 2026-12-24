@@ -1,0 +1,159 @@
+/*
+ * Die Kleinsteuerung LOGO! 230RCE im Stromlaufplan: ihre Zeile in der Bauteilbibliothek und ihr Verhalten für die Naht
+ * zu Bauteilen mit Innenleben (PlanSim.registriereInneres, docs/adr/0020-editoren-sind-komponenten.md). Gerechnet wird
+ * mit der Simulation der Logikaufgabe (LogoSim); hier steht nur die Übersetzung zwischen beiden.
+ *
+ * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanLogo; dort müssen
+ * kern/plan-bibliothek.js, kern/plan-sim.js und logik/kern/logo-sim.js vorher geladen sein). Rein und deterministisch.
+ * Das Laden der Datei trägt das Bauteil ein; ein zweites Mal in derselben Umgebung ist ein Programmierfehler.
+ *
+ *   TYP          der Bauteiltyp und der Name des Verhaltens
+ *   aufgabe()    { eingaenge: I1 bis I8, ausgaenge: Q1 bis Q4 }: die Klemmen, wie LogoSim und der Logikeditor sie lesen
+ *   leer()       das leere Programm; alle Ausgänge bleiben 0
+ *
+ * Das Programm steht in `bauteil.inneres` als Schaltung der Logikaufgabe: { bloecke, einstellungen? }. Fehlt es oder ist es
+ * null, gilt das leere. `einstellungen` liest hier niemand: Die Schalterstellungen kommen aus dem Plan.
+ */
+(function (wurzel, fabrik) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = fabrik(require('./plan-bibliothek.js'), require('./plan-sim.js'), require('../../logik/kern/logo-sim.js'));
+  } else wurzel.PlanLogo = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.LogoSim);
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, LogoSim) {
+  'use strict';
+
+  if (!PlanBibliothek) throw new Error('PlanLogo: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
+  if (!PlanSim) throw new Error('PlanLogo: PlanSim (kern/plan-sim.js) muss vorher geladen sein.');
+  if (!LogoSim) throw new Error('PlanLogo: LogoSim (logik/kern/logo-sim.js) muss vorher geladen sein.');
+
+  const TYP = 'logo';
+  const EINGAENGE = [1, 2, 3, 4, 5, 6, 7, 8];
+  const AUSGAENGE = [1, 2, 3, 4];
+  const { hat, istObjekt } = PlanBibliothek;
+
+  /**
+   * Jeder Eingang ist ein Schließer, gleich was außen angeschlossen ist: So ist das Signal im Programm 1, wenn an der
+   * Klemme Spannung liegt. Ein Öffner im Plan kehrt es schon durch seine Verdrahtung um.
+   */
+  function aufgabe() {
+    return {
+      eingaenge: EINGAENGE.map((n) => ({ id: 'I' + n, art: 'taster_schliesser' })),
+      ausgaenge: AUSGAENGE.map((n) => ({ id: 'Q' + n })),
+    };
+  }
+
+  function leer() {
+    return { bloecke: [] };
+  }
+
+  // ------------------------------------------------------------------
+  // Bibliothek
+  // ------------------------------------------------------------------
+  function klemme(key, x, y) {
+    return { key: key, x: x, y: y };
+  }
+
+  PlanBibliothek.ergaenze(TYP, {
+    gruppe: 'Sonstiges',
+    name: 'LOGO! 230RCE',
+    symbol: 'logo',
+    rolle: 'inneres',
+    antrieb: 'logo',
+    buchstaben: ['K', 'A'],
+    anschlussregel: 'fest',
+    anschluesse: [klemme('l1', 0, 0), klemme('n', 20, 0)]
+      .concat(EINGAENGE.map((n) => klemme('i' + n, 40 + 20 * n, 0)))
+      .concat(AUSGAENGE.reduce((liste, n) => (
+        liste.concat([klemme('q' + n + '1', 60 * (n - 1), 140), klemme('q' + n + '2', 60 * (n - 1) + 20, 140)])
+      ), [])),
+    inneres: TYP,
+    versorgung: { leiter: 'l1', neutral: 'n' },
+    eingaenge: EINGAENGE.map((n) => 'i' + n),
+    ausgaenge: AUSGAENGE.map((n) => ['q' + n + '1', 'q' + n + '2']),
+  });
+
+  // ------------------------------------------------------------------
+  // Verhalten
+  // ------------------------------------------------------------------
+  // Der Zustand ist { k, w }: das Programm als Text seiner Zahlenliste (LogoSim.antwortAusNetz) und die Werte seiner
+  // Bausteine. Der Kern kopiert Zustände in jedem Durchlauf mehrfach; den Auswerteplan mitzukopieren kostete mehr als die
+  // Rechnung selbst. Er steht deshalb in einer Merktabelle. Sie ist nur ein Zwischenspeicher: Was fehlt, entsteht aus k
+  // neu, und `schritt` hängt weiter allein von seinen Argumenten ab.
+  const NETZE = new Map();
+  /** So viele Programme behält die Tabelle; beim Bearbeiten entsteht mit jeder Änderung ein neues. */
+  const MAX_NETZE = 50;
+
+  const TYP_ZU_CODE = new Map(Object.keys(LogoSim.TYPEN).map((typ) => [LogoSim.TYPEN[typ].code, typ]));
+
+  /** Eine Quelle der Zahlenliste: 0 unbeschaltet, -i Eingang i, j Baustein j (beide ab 1). */
+  function quelle(q) {
+    if (q === 0) return null;
+    return q < 0 ? { art: 'e', i: -q - 1 } : { art: 'b', i: q - 1 };
+  }
+
+  /** Eine Zeile [Typcode, Quellen, Negationen] der Zahlenliste als Baustein für LogoSim.einschwingen. */
+  function bausteinAus(zeile) {
+    const quellen = zeile.slice(1, -1).map(quelle);
+    const neg = zeile[zeile.length - 1];
+    return {
+      typ: TYP_ZU_CODE.get(zeile[0]),
+      quellen: quellen,
+      negEin: quellen.map((q, i) => (neg >> i) & 1),
+      negAus: (neg >> quellen.length) & 1,
+    };
+  }
+
+  /** Das Programm k als { plan, ausgaenge: Platz jedes Ausgangs im Plan }. */
+  function netzZu(k) {
+    let netz = NETZE.get(k);
+    if (netz === undefined) {
+      const liste = JSON.parse(k);
+      netz = { plan: liste[0].map(bausteinAus), ausgaenge: liste[1].map((j) => j - 1) };
+      if (NETZE.size >= MAX_NETZE) NETZE.clear();
+      NETZE.set(k, netz);
+    }
+    return netz;
+  }
+
+  function istListeOderFehlt(v) {
+    return v === undefined || v === null || Array.isArray(v);
+  }
+
+  /**
+   * Ob LogoSim den Baustein lesen kann, ohne eine Ausnahme zu werfen. Das Programm kommt mit der Abgabe von Lernenden; was
+   * darin inhaltlich falsch ist, meldet LogoSim als Satz.
+   */
+  function istBaustein(b) {
+    return istObjekt(b) && typeof b.id === 'string' && typeof b.typ === 'string' &&
+      (hat(LogoSim.TYPEN, b.typ) || !(b.typ in LogoSim.TYPEN)) && istListeOderFehlt(b.ein) && istListeOderFehlt(b.neg_ein);
+  }
+
+  function erzeuge(daten) {
+    const programm = daten === undefined || daten === null ? leer() : daten;
+    if (!istObjekt(programm) || !Array.isArray(programm.bloecke) || !programm.bloecke.every(istBaustein)) {
+      return { fehler: ['Das Programm ist nicht lesbar.'] };
+    }
+    const netz = LogoSim.uebersetze(aufgabe(), programm, false);
+    if (netz.fehler.length > 0) return { fehler: netz.fehler };
+    // Beim Einschalten sind alle Bausteine im Zustand 0; ein negierter Ausgang zeigt dann 1.
+    return {
+      fehler: [],
+      zustand: { k: JSON.stringify(LogoSim.antwortAusNetz(netz)), w: netz.plan.map((b) => b.negAus) },
+    };
+  }
+
+  function schritt(z, ein) {
+    const netz = netzZu(z.k);
+    const r = LogoSim.einschwingen(netz.plan, ein, z.w);
+    return { zustand: { k: z.k, w: r.werte }, aus: netz.ausgaenge.map((i) => r.werte[i]), stabil: r.stabil };
+  }
+
+  PlanSim.registriereInneres(TYP, {
+    erzeuge: erzeuge,
+    schritt: schritt,
+    // Das Programm ändert sich in einem Lauf nie; verschieden sind nur die Werte.
+    schluessel: (z) => z.w.join(''),
+    ereignisse: () => [],
+  });
+
+  return { TYP, aufgabe, leer };
+});
