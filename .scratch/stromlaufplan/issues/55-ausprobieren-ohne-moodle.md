@@ -16,3 +16,7 @@ Für die Entwicklung gibt es Seiten, die genau das tun (`docs/images/quelle/stro
 ## Zu klären
 - Abgrenzung zu [ADR 0011](../../../docs/adr/0011-bewertung-ausprobieren-statt-beurteilen.md): Dort ist eine Vorschau der Schüleransicht vor dem Einspielen abgelehnt, weil sie nicht zeigt, was Moodle zeigt (STACK, Rahmen, Fragenverhalten, Abgabe). Das Ausprobieren hier wäre ausdrücklich kein Ersatz für die Vorschau in Moodle; die Seite muss das sagen. Die Entscheidung gehört als ADR festgehalten.
 - Ob die Entwicklerseiten dafür umziehen (nach `web/`) oder eine eigene Seite entsteht, die dieselben Bausteine lädt.
+
+## Weitere Anwendungsfälle (vom Entwickler)
+- Kennenlernen mit den Beispielaufgaben samt ihrer Bewertung: Ein Kollege löst, simuliert, lässt prüfen und sieht Punkte und Rückmeldung. Eine leere Seite ohne bewertete Beispiele ist dafür nicht gemeint.
+- Einen Stand von irgendwoher öffnen und gemeinsam ansehen: Eine Lehrkraft hat eine JSON-Datei (aus Moodle exportiert, von Lernenden, aus der Zwischenablage) und will sie im Editor sehen, weiterbearbeiten oder mit der KI besprechen. Zu prüfen ist, was davon schon geht (Laden fremder Stände im Erstellmodus, Bewerten beliebiger Schaltungen über die Werkzeuge) und was fehlt: Öffnen ohne vorher gewählte Aufgabe, und dass die KI den geöffneten Stand zu sehen bekommt.
