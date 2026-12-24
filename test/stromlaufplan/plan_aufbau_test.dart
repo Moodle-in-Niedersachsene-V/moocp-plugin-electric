@@ -400,6 +400,116 @@ void main() {
       expect(v.unterschiede.first, startsWith('Nicht vergleichbar'));
     });
 
+    test('nicht vergleichbar: nennt keine gleichen Symbole', () {
+      final plan = mit((b) => b.add({'id': 5}));
+      final v = verschieden(plan, muster);
+      expect(
+        (v.verbindungen as PlanVerbindungenNichtVerglichen).ununterscheidbar,
+        isEmpty,
+      );
+    });
+
+    List<PlanGleicheSymbole> gleiche(PlanAufbauVerschieden v) =>
+        (v.verbindungen as PlanVerbindungenNichtVerglichen).ununterscheidbar;
+
+    /// Das Muster mit dem Bauteil [id] in [mal] weiteren gleichen Stücken.
+    Stromlaufplan vervielfacht(String id, {int mal = 1}) => mit((b) {
+      for (var i = 0; i < mal; i++) {
+        b.add({...bauteil(b, id), 'id': 'B${90 + i}'});
+      }
+    });
+
+    test('zwei Lampen ohne Kennzeichen gegen eine mit: nach Anzahl', () {
+      final plan = mit((b) {
+        bauteil(b, 'B16').remove('bmk');
+        b.add({...bauteil(b, 'B16'), 'id': 'B99'});
+      });
+      final v = verschieden(plan, muster);
+      expect(v.nichtVergleichbar, isEmpty);
+      expect(v.nurImPlan.map((s) => s.kennung), ['B16', 'B99']);
+      expect(v.nurImBezug.single.kennzeichen, 'P1');
+      expect(v.anderesKennzeichen, isEmpty);
+      expect(v.andereBezeichnungen, isEmpty);
+      final gruppe = gleiche(v).single;
+      expect(gruppe.seite, PlanSeite.plan);
+      expect(gruppe.symbole.map((s) => s.kennung), ['B16', 'B99']);
+      expect(v.unterschiede, [
+        'Symbol nur im Plan: B16 (leuchte)',
+        'Symbol nur im Plan: B99 (leuchte)',
+        'Symbol nur im Bezug: P1 (leuchte)',
+        'Die Verbindungen wurden nicht verglichen, weil sich Symbole nicht '
+            'unterscheiden lassen.',
+        'Im Plan nicht zu unterscheiden: B16 (leuchte), B99 (leuchte) '
+            '(gleicher Typ, gleiches Kennzeichen, gleiche Bezeichnungen).',
+      ]);
+    });
+
+    test('zwei Kontakte ohne Bezeichnungen: andere Bezeichnungen', () {
+      final plan = mit((b) {
+        bauteil(b, 'B13')['anschluesse'] = {};
+        bauteil(b, 'B15')['anschluesse'] = {};
+      });
+      final v = verschieden(plan, muster);
+      expect(v.nurImPlan, isEmpty);
+      expect(v.nurImBezug, isEmpty);
+      final gruppe = v.andereBezeichnungen.single;
+      expect(gruppe.plan, hasLength(2));
+      expect(gruppe.bezug, hasLength(2));
+      expect(gleiche(v).single.symbole, hasLength(2));
+    });
+
+    test(
+      'gleiche Symbole auf beiden Seiten: nie gleich, keine Unterschiede',
+      () {
+        final doppelt = vervielfacht('B16');
+        final v = verschieden(doppelt, doppelt);
+        expect(v.nurImPlan, isEmpty);
+        expect(v.nurImBezug, isEmpty);
+        expect(v.anderesKennzeichen, isEmpty);
+        expect(v.andereBezeichnungen, isEmpty);
+        expect(gleiche(v).map((g) => g.seite), [
+          PlanSeite.plan,
+          PlanSeite.bezug,
+        ]);
+      },
+    );
+
+    test('von gleichen Symbolen zählt, was eine Seite mehr hat', () {
+      final drei = vervielfacht('B16', mal: 2);
+      final zwei = vervielfacht('B16');
+      final v = verschieden(drei, zwei);
+      expect(v.nurImPlan.single.kennzeichen, 'P1');
+      expect(v.nurImBezug, isEmpty);
+      final umgekehrt = verschieden(zwei, drei);
+      expect(umgekehrt.nurImPlan, isEmpty);
+      expect(umgekehrt.nurImBezug.single.kennzeichen, 'P1');
+      expect(gleiche(v).map((g) => g.symbole.length), [3, 2]);
+    });
+
+    test('übrig auf jeder Seite genau eines: auch nach Anzahl gepaart', () {
+      final plan = mit((b) {
+        bauteil(b, 'B16').remove('bmk');
+        b.add({...bauteil(b, 'B16'), 'id': 'B99'});
+      });
+      final bezug = mit((b) {
+        b.add({...bauteil(b, 'B16'), 'id': 'B99'});
+        bauteil(b, 'B16').remove('bmk');
+      });
+      final v = verschieden(plan, bezug);
+      expect(v.anderesKennzeichen.single.plan.kennzeichen, '');
+      expect(v.anderesKennzeichen.single.bezug.kennzeichen, 'P1');
+      expect(v.nurImPlan, isEmpty);
+      expect(v.nurImBezug, isEmpty);
+    });
+
+    test('zwei Schienen desselben Leiters', () {
+      final v = verschieden(vervielfacht('B4'), muster);
+      expect(v.nurImPlan.single.leiter, 'N');
+      expect(v.nurImBezug, isEmpty);
+      expect(gleiche(v).single.seite, PlanSeite.plan);
+      expect(v.unterschiede.last, endsWith('(gleicher Typ, gleicher Leiter).'));
+    });
+
     test('ein freier Anschlussschlüssel erscheint nicht in den Texten', () {
       final plan = mit(
         (b) =>

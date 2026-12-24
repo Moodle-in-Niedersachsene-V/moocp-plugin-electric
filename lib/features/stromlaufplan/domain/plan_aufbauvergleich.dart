@@ -20,8 +20,10 @@ final class PlanAufbauGleich extends PlanAufbauvergleich {
 ///
 /// „Plan“ ist der verglichene Plan, „Bezug“ der, mit dem er verglichen wird.
 /// Symbole, die auf beiden Seiten mit Typ, Kennzeichen, Leiter und
-/// Anschlussbezeichnungen vorkommen, erscheinen nicht. Die übrigen verteilen
-/// sich so:
+/// Anschlussbezeichnungen vorkommen, erscheinen nicht. Gezählt wird dabei:
+/// Symbole, die darin übereinstimmen, sind austauschbar, und was eine Seite
+/// davon mehr hat, bleibt übrig (welches der gleichen Stücke genannt wird, hat
+/// keine Bedeutung). Die übrigen verteilen sich so:
 ///
 /// 1. [andereBezeichnungen]: Typ, Kennzeichen und Leiter bleiben auf beiden
 ///    Seiten übrig. Bei mehreren (etwa zwei Schließern von Q1) wird nicht
@@ -30,6 +32,14 @@ final class PlanAufbauGleich extends PlanAufbauvergleich {
 ///    (bei einer Schiene auch eines Leiters), und beide Pläne haben davon
 ///    gleich viele. Nur dann werden die zwei gepaart.
 /// 3. [nurImPlan] und [nurImBezug]: alles andere.
+///
+/// Diese Listen gelten auch, wenn sich Symbole nicht unterscheiden lassen, denn
+/// sie zählen nur. Die Verbindungen lassen sich dann nicht vergleichen
+/// ([PlanVerbindungenNichtVerglichen.ununterscheidbar]); sind alle Listen leer,
+/// ist nur das der Grund für „verschieden“.
+///
+/// Gar nichts verglichen ist nur, wenn ein Plan nicht vollständig zu lesen ist
+/// ([nichtVergleichbar]).
 final class PlanAufbauVerschieden extends PlanAufbauvergleich {
   const PlanAufbauVerschieden({
     this.nichtVergleichbar = const [],
@@ -40,8 +50,9 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
     this.verbindungen = const PlanVerbindungenNichtVerglichen(),
   });
 
-  /// Warum sich der Aufbau nicht eindeutig lesen lässt, ein Satz je Grund. Gibt
-  /// es einen, ist nichts verglichen: Alle anderen Listen sind leer.
+  /// Warum sich ein Plan nicht vollständig lesen lässt (der Kern kann ihn nicht
+  /// lesen oder lässt Teile fallen), ein Satz je Plan. Gibt es einen, ist nichts
+  /// verglichen: Alle anderen Listen sind leer.
   final List<String> nichtVergleichbar;
   final List<PlanSymbol> nurImPlan;
   final List<PlanSymbol> nurImBezug;
@@ -53,7 +64,7 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
   List<String> get unterschiede {
     if (nichtVergleichbar.isNotEmpty) {
       return [
-        'Nicht vergleichbar, weil sich der Aufbau nicht eindeutig lesen lässt.',
+        'Nicht vergleichbar, weil sich der Aufbau nicht vollständig lesen lässt.',
         ...nichtVergleichbar,
       ];
     }
@@ -68,9 +79,16 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
             'im Plan ${_bezeichnungen(g.plan)}, '
             'im Bezug ${_bezeichnungen(g.bezug)}.',
       ...switch (verbindungen) {
-        PlanVerbindungenNichtVerglichen() => const [
-          'Die Verbindungen wurden nicht verglichen, weil die Symbole nicht '
-              'zueinander passen.',
+        PlanVerbindungenNichtVerglichen(:final ununterscheidbar)
+            when ununterscheidbar.isEmpty =>
+          const [
+            'Die Verbindungen wurden nicht verglichen, weil die Symbole nicht '
+                'zueinander passen.',
+          ],
+        PlanVerbindungenNichtVerglichen(:final ununterscheidbar) => [
+          'Die Verbindungen wurden nicht verglichen, weil sich Symbole nicht '
+              'unterscheiden lassen.',
+          for (final g in ununterscheidbar) _gleiche(g),
         ],
         PlanVerbindungenVerglichen(:final nurImPlan, :final nurImBezug) => [
           for (final n in nurImPlan) 'Verbindung nur im Plan: ${n.zeile}',
@@ -79,6 +97,18 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
       },
     ];
     return saetze.isEmpty ? const ['Der Aufbau unterscheidet sich.'] : saetze;
+  }
+
+  static String _gleiche(PlanGleicheSymbole g) {
+    final wo = switch (g.seite) {
+      PlanSeite.plan => 'Im Plan',
+      PlanSeite.bezug => 'Im Bezug',
+    };
+    final worin = g.symbole.first.leiter.isEmpty
+        ? 'gleicher Typ, gleiches Kennzeichen, gleiche Bezeichnungen'
+        : 'gleicher Typ, gleicher Leiter';
+    return '$wo nicht zu unterscheiden: '
+        '${g.symbole.map((s) => s.name).join(', ')} ($worin).';
   }
 
   static String _nenne(PlanSymbol s) =>
@@ -127,10 +157,27 @@ sealed class PlanVerbindungsvergleich {
 }
 
 /// Die Symbole lassen sich nicht eins zu eins zuordnen (eines nur auf einer
-/// Seite, ein anderes Kennzeichen, mehrere gleiche mit anderen Bezeichnungen),
-/// oder der Aufbau ist nicht lesbar: Über die Verbindungen ist nichts gesagt.
+/// Seite, ein anderes Kennzeichen, mehrere mit anderen Bezeichnungen, mehrere
+/// nicht zu unterscheidende), oder ein Plan ist nicht lesbar: Über die
+/// Verbindungen ist nichts gesagt.
 final class PlanVerbindungenNichtVerglichen extends PlanVerbindungsvergleich {
-  const PlanVerbindungenNichtVerglichen();
+  const PlanVerbindungenNichtVerglichen({this.ununterscheidbar = const []});
+
+  /// Die Symbole, die sich innerhalb eines Plans nicht unterscheiden lassen,
+  /// erst die des Plans, dann die des Bezugs. Leer, wenn es daran nicht liegt.
+  final List<PlanGleicheSymbole> ununterscheidbar;
+}
+
+/// Einer der beiden verglichenen Pläne (siehe [PlanAufbauVerschieden]).
+enum PlanSeite { plan, bezug }
+
+/// Mindestens zwei Symbole eines Plans mit gleichem Typ, Kennzeichen, Leiter
+/// und gleichen Anschlussbezeichnungen (bei Schienen: desselben Leiters).
+final class PlanGleicheSymbole {
+  const PlanGleicheSymbole({required this.seite, required this.symbole});
+
+  final PlanSeite seite;
+  final List<PlanSymbol> symbole;
 }
 
 /// Jedem Symbol entspricht eines der anderen Seite (höchstens mit anderen
@@ -177,8 +224,9 @@ final class PlanNetzAnschluss {
 ///
 /// Im Zweifel ist das Ergebnis „verschieden“, nie fälschlich „gleich“: Zwei
 /// Symbole mit gleichem Typ, Kennzeichen und gleichen Bezeichnungen (oder zwei
-/// Schienen desselben Leiters) lassen sich nicht auseinanderhalten und machen
-/// den Vergleich unmöglich; ein Plan, den der Kern nicht lesen kann, ebenso.
+/// Schienen desselben Leiters) lassen sich nicht auseinanderhalten, die
+/// Verbindungen lassen sich dann nicht vergleichen; ein Plan, den der Kern nicht
+/// vollständig lesen kann, ist mit gar nichts zu vergleichen.
 /// Es gibt keine Umformungen: Ob zwei verschieden gebaute Pläne gleichwertig
 /// sind, sagen das Verhalten und das Ermessen der Lehrkraft, nicht der Aufbau.
 /// Was verschieden ist, steht nach Art getrennt in [PlanAufbauVerschieden].
@@ -195,14 +243,25 @@ PlanAufbauvergleich vergleichePlanAufbau(
   if (probleme.isNotEmpty) {
     return PlanAufbauVerschieden(nichtVergleichbar: probleme);
   }
-  if (a.text() == b.text()) return const PlanAufbauGleich();
-  return _unterschiede(a, b);
+  final ununterscheidbar = [
+    ...a.ununterscheidbar(PlanSeite.plan),
+    ...b.ununterscheidbar(PlanSeite.bezug),
+  ];
+  // Mit gleichen Symbolen fallen Netze im Text zusammen; er sagt dann nichts.
+  if (ununterscheidbar.isEmpty && a.text() == b.text()) {
+    return const PlanAufbauGleich();
+  }
+  return _unterschiede(a, b, ununterscheidbar);
 }
 
 /// Ordnet die Symbole, die nicht auf beiden Seiten gleich sind, nach den Regeln
 /// von [PlanAufbauVerschieden] ein und vergleicht die Netze, wenn sich jedes
 /// Symbol zuordnen lässt.
-PlanAufbauVerschieden _unterschiede(_Aufbau a, _Aufbau b) {
+PlanAufbauVerschieden _unterschiede(
+  _Aufbau a,
+  _Aufbau b,
+  List<PlanGleicheSymbole> ununterscheidbar,
+) {
   var restA = a.ohne(b);
   var restB = b.ohne(a);
 
@@ -268,6 +327,7 @@ PlanAufbauVerschieden _unterschiede(_Aufbau a, _Aufbau b) {
   ];
 
   final zuordenbar =
+      ununterscheidbar.isEmpty &&
       !mehrdeutig &&
       anderesKennzeichen.isEmpty &&
       nurImPlan.isEmpty &&
@@ -279,7 +339,7 @@ PlanAufbauVerschieden _unterschiede(_Aufbau a, _Aufbau b) {
     andereBezeichnungen: andereBezeichnungen,
     verbindungen: zuordenbar
         ? _vergleicheNetze(a.netze(), b.netze(entspricht))
-        : const PlanVerbindungenNichtVerglichen(),
+        : PlanVerbindungenNichtVerglichen(ununterscheidbar: ununterscheidbar),
   );
 }
 
@@ -363,12 +423,35 @@ class _Aufbau {
       '${([for (final t in teile.values) t.schluessel]..sort()).join('\n')}\n'
       '--\n${(netze().keys.toList()..sort()).join('\n')}';
 
-  /// Die Symbole, die [anderer] nicht genau so hat.
+  /// Die Symbole, die [anderer] nicht genau so hat, nach Anzahl: Von gleichen
+  /// bleiben so viele übrig, wie es hier mehr sind.
   List<_Teil> ohne(_Aufbau anderer) {
-    final dort = {for (final t in anderer.teile.values) t.schluessel};
+    final dort = <String, int>{};
+    for (final t in anderer.teile.values) {
+      dort.update(t.schluessel, (n) => n + 1, ifAbsent: () => 1);
+    }
+    final rest = <_Teil>[];
+    for (final t in teile.values) {
+      final n = dort[t.schluessel] ?? 0;
+      if (n == 0) {
+        rest.add(t);
+      } else {
+        dort[t.schluessel] = n - 1;
+      }
+    }
+    return rest;
+  }
+
+  /// Die Symbole, die sich nicht unterscheiden lassen, je Gruppe.
+  List<PlanGleicheSymbole> ununterscheidbar(PlanSeite seite) {
+    final je = <String, List<PlanSymbol>>{};
+    for (final t in teile.values) {
+      (je[t.schluessel] ??= []).add(t.symbol);
+    }
     return [
-      for (final t in teile.values)
-        if (!dort.contains(t.schluessel)) t,
+      for (final symbole in je.values)
+        if (symbole.length > 1)
+          PlanGleicheSymbole(seite: seite, symbole: symbole),
     ];
   }
 
@@ -429,19 +512,6 @@ class _Aufbau {
       for (final id in bauteile.keys)
         if (verbunden.contains(id)) id: teil(id),
     };
-    final probleme = <String>[];
-    final gesehen = <String, _Teil>{};
-    for (final t in teile.values) {
-      final frueher = gesehen[t.schluessel];
-      if (frueher != null) {
-        probleme.add(
-          '$wer: ${t.symbol.name} und ${frueher.symbol.name} sind nicht '
-          'zu unterscheiden (gleicher Typ, gleiches Kennzeichen, gleiche '
-          'Bezeichnungen).',
-        );
-      }
-      gesehen[t.schluessel] = t;
-    }
     final gruppen = <int, List<(String, String)>>{};
     void nimm(int netz, String id, String anschluss) {
       if (teile.containsKey(id)) (gruppen[netz] ??= []).add((id, anschluss));
@@ -458,6 +528,6 @@ class _Aufbau {
     return _Aufbau._(teile, [
       for (final n in gruppen.keys.toList()..sort())
         (gruppen[n]!, zeilen[n] ?? ''),
-    ], probleme);
+    ], const []);
   }
 }
