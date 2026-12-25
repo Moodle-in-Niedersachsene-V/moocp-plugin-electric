@@ -6741,6 +6741,17 @@ svg.style.cursor = 'grabbing';
 function beginneRahmen(e, p) {
 beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: o.rahmen.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
 }
+function beginneZiehen(e, felder) {
+beginne(e, felder.beweglich ? 'ziehen' : 'gesperrt', felder);
+}
+function zieht(a, weit) {
+if (!a.bewegt && !weit) return false;
+a.bewegt = true;
+return true;
+}
+function verenge(a) {
+if (a.klickAuf && o.rahmen.auswahl.ids().length > 1) o.ziehen.waehle([a.klickAuf]);
+}
 const arten = Object.assign({
 schieben: {
 bewege(a, e) {
@@ -6750,8 +6761,35 @@ flaeche.scrollTop = a.st - (e.clientY - a.cy);
 beende() { svg.style.cursor = ''; },
 brichAb() { svg.style.cursor = ''; o.zeichne(); },
 },
+ziehen: {
+bewege(a, e, p, weit) {
+if (!zieht(a, weit)) return;
+if (a.festSatz && !a.gemeldet) { a.gemeldet = true; o.ziehen.melde(o.ziehen.bleibtText(a)); }
+a.ungueltig = o.ziehen.verschiebe(a, e, p) || '';
+},
+beende(a, abbruch) {
+if (a.ungueltig && !abbruch) {
+o.ziehen.stelleWieder(a);
+o.ziehen.melde(a.ungueltig);
+} else if (a.bewegt && !abbruch) o.ziehen.verbuche(a);
+else if (a.bewegt) o.ziehen.stelleWieder(a);
+else {
+if (!abbruch) verenge(a);
+o.zeichne();
+}
+},
+brichAb(a) { if (a.bewegt) o.ziehen.stelleWieder(a); else o.zeichne(); },
+},
+gesperrt: {
+bewege(a, e, p, weit) {
+if (!zieht(a, weit) || a.gemeldet) return;
+a.gemeldet = true;
+svg.style.cursor = 'not-allowed';
+o.ziehen.melde(o.ziehen.gesperrtText(a));
+},
+beende() { svg.style.cursor = ''; o.zeichne(); },
+},
 rahmen: {
-schwelle: o.rahmen.schwelle,
 bewege(a, e, p, weit) {
 a.x1 = p.x;
 a.y1 = p.y;
@@ -6773,7 +6811,7 @@ if (!a) { o.ohneAktion(e); return; }
 if (a.zeiger !== e.pointerId) return;
 const art = arten[a.art];
 if (a.art === 'schieben') { art.bewege(a, e); return; }
-const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > (art.schwelle === undefined ? o.schwelle : art.schwelle);
+const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > o.schwelle;
 art.bewege(a, e, o.punkt(e), weit);
 }
 function nimm() {
@@ -6805,6 +6843,7 @@ set aktion(a) { aktion = a; },
 beginne,
 beginneSchieben,
 beginneRahmen,
+beginneZiehen,
 brichAb,
 };
 }
@@ -10692,50 +10731,6 @@ flaeche.classList.toggle('sp-ungueltig', grund !== '');
 k.statusZeile.textContent = grund !== '' ? grund : k.statusText();
 }
 const ARTEN = {
-ziehen: {
-brichAb: stelleVorherWieder,
-bewege(a, e, p, weit) {
-if (!startet(a, weit)) return;
-if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
-let dx = Math.max(p.x - a.px, -a.grenze.x);
-const dy = Math.max(p.y - a.py, -a.grenze.y);
-k.fuehrung = null;
-if (a.start && !e.altKey) {
-const f = a.start.typ === 'schiene'
-? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
-: Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
-dx = Math.max(f.x - a.start.x, -a.grenze.x);
-k.fuehrung = f.fuehrung;
-}
-const r = modell().verschiebe(a.ids, dx, dy, a.vorher);
-k.zeichne();
-meldeUngueltig(a, r.ungueltig || '');
-},
-beende(a, abbruch) {
-if (abgewiesen(a, abbruch)) return;
-if (a.bewegt && !abbruch) {
-modell().legeAb(a.ids);
-modell().verbuche(a.vorher);
-k.geaendert();
-if (a.festSatz) k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true);
-} else if (a.bewegt) {
-modell().stelleWieder(a.vorher);
-k.geaendert();
-} else {
-if (a.klickAuf && !abbruch && k.auswahl.ids().length > 1) k.waehle([a.klickAuf]);
-k.zeichne();
-}
-},
-},
-gesperrt: {
-bewege(a, e, p, weit) {
-if (!startet(a, weit) || a.gemeldet) return;
-a.gemeldet = true;
-k.svg.style.cursor = 'not-allowed';
-k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
-},
-beende() { k.svg.style.cursor = ''; k.zeichne(); },
-},
 marke: {
 brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
@@ -10848,7 +10843,36 @@ k.zeigeMeldung(r.fehler || 'Zwischen diesen beiden Punkten gibt es nichts zu ver
 k.zeichne();
 }
 }
-return { ARTEN };
+const ZIEHEN = {
+verschiebe(a, e, p) {
+let dx = Math.max(p.x - a.px, -a.grenze.x);
+const dy = Math.max(p.y - a.py, -a.grenze.y);
+k.fuehrung = null;
+if (a.start && !e.altKey) {
+const f = a.start.typ === 'schiene'
+? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
+: Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
+dx = Math.max(f.x - a.start.x, -a.grenze.x);
+k.fuehrung = f.fuehrung;
+}
+const r = modell().verschiebe(a.ids, dx, dy, a.vorher);
+k.zeichne();
+meldeUngueltig(a, r.ungueltig || '');
+return r.ungueltig;
+},
+verbuche(a) {
+modell().legeAb(a.ids);
+modell().verbuche(a.vorher);
+k.geaendert();
+if (a.festSatz) k.zeigeMeldung(ZIEHEN.bleibtText(a), true);
+},
+stelleWieder(a) { modell().stelleWieder(a.vorher); k.geaendert(); },
+waehle: (ids) => k.waehle(ids),
+gesperrtText: (a) => modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.',
+bleibtText: (a) => a.festSatz + ' Es bleibt stehen.',
+melde: (text) => k.zeigeMeldung(text, true),
+};
+return { ARTEN, ZIEHEN };
 }
 function beginnenFuer(k, treffer) {
 const { svg, flaeche, masse } = k;
@@ -10861,13 +10885,13 @@ if (neu.includes(id)) {
 const alle = neu.filter((x) => k.bauteilMitId(x));
 const ids = alle.filter((x) => !modell().istFest(x));
 if (ids.length === 0) {
-beginne(e, 'gesperrt', { ids: alle });
+k.zug.beginneZiehen(e, { beweglich: false, ids: alle });
 k.zeichne();
 return;
 }
 const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
-beginne(e, 'ziehen', {
-festSatz: modell().festSatz(alle, 'verschieben'),
+k.zug.beginneZiehen(e, {
+beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'),
 ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
 start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
 });
@@ -10920,7 +10944,7 @@ let letzterDruck = { zeit: -1e9, x: 0, y: 0 };
 const treffer = trefferFuer(k);
 const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
 const { hinweis, setzeHover } = hoverFuer(k, treffer);
-const { ARTEN } = artenFuer(k, treffer);
+const { ARTEN, ZIEHEN } = artenFuer(k, treffer);
 const { beginneAnTreffer } = beginnenFuer(k, treffer);
 k.zug = EditorTeile.zeigerzug.baue({
 svg, flaeche,
@@ -10928,6 +10952,7 @@ punkt: (e) => k.punkt(e),
 zeichne: () => k.zeichne(),
 schwelle: masse.ZIEH_PX,
 arten: ARTEN,
+ziehen: ZIEHEN,
 rahmen: {
 auswahl: k.auswahl,
 treffer: (x0, y0, x1, y1) => { const r = modell().imRahmen(x0, y0, x1, y1); return r.bauteile.concat(r.leitungen); },
@@ -17034,6 +17059,17 @@ svg.style.cursor = 'grabbing';
 function beginneRahmen(e, p) {
 beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: o.rahmen.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
 }
+function beginneZiehen(e, felder) {
+beginne(e, felder.beweglich ? 'ziehen' : 'gesperrt', felder);
+}
+function zieht(a, weit) {
+if (!a.bewegt && !weit) return false;
+a.bewegt = true;
+return true;
+}
+function verenge(a) {
+if (a.klickAuf && o.rahmen.auswahl.ids().length > 1) o.ziehen.waehle([a.klickAuf]);
+}
 const arten = Object.assign({
 schieben: {
 bewege(a, e) {
@@ -17043,8 +17079,35 @@ flaeche.scrollTop = a.st - (e.clientY - a.cy);
 beende() { svg.style.cursor = ''; },
 brichAb() { svg.style.cursor = ''; o.zeichne(); },
 },
+ziehen: {
+bewege(a, e, p, weit) {
+if (!zieht(a, weit)) return;
+if (a.festSatz && !a.gemeldet) { a.gemeldet = true; o.ziehen.melde(o.ziehen.bleibtText(a)); }
+a.ungueltig = o.ziehen.verschiebe(a, e, p) || '';
+},
+beende(a, abbruch) {
+if (a.ungueltig && !abbruch) {
+o.ziehen.stelleWieder(a);
+o.ziehen.melde(a.ungueltig);
+} else if (a.bewegt && !abbruch) o.ziehen.verbuche(a);
+else if (a.bewegt) o.ziehen.stelleWieder(a);
+else {
+if (!abbruch) verenge(a);
+o.zeichne();
+}
+},
+brichAb(a) { if (a.bewegt) o.ziehen.stelleWieder(a); else o.zeichne(); },
+},
+gesperrt: {
+bewege(a, e, p, weit) {
+if (!zieht(a, weit) || a.gemeldet) return;
+a.gemeldet = true;
+svg.style.cursor = 'not-allowed';
+o.ziehen.melde(o.ziehen.gesperrtText(a));
+},
+beende() { svg.style.cursor = ''; o.zeichne(); },
+},
 rahmen: {
-schwelle: o.rahmen.schwelle,
 bewege(a, e, p, weit) {
 a.x1 = p.x;
 a.y1 = p.y;
@@ -17066,7 +17129,7 @@ if (!a) { o.ohneAktion(e); return; }
 if (a.zeiger !== e.pointerId) return;
 const art = arten[a.art];
 if (a.art === 'schieben') { art.bewege(a, e); return; }
-const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > (art.schwelle === undefined ? o.schwelle : art.schwelle);
+const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > o.schwelle;
 art.bewege(a, e, o.punkt(e), weit);
 }
 function nimm() {
@@ -17098,6 +17161,7 @@ set aktion(a) { aktion = a; },
 beginne,
 beginneSchieben,
 beginneRahmen,
+beginneZiehen,
 brichAb,
 };
 }
@@ -20985,50 +21049,6 @@ flaeche.classList.toggle('sp-ungueltig', grund !== '');
 k.statusZeile.textContent = grund !== '' ? grund : k.statusText();
 }
 const ARTEN = {
-ziehen: {
-brichAb: stelleVorherWieder,
-bewege(a, e, p, weit) {
-if (!startet(a, weit)) return;
-if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
-let dx = Math.max(p.x - a.px, -a.grenze.x);
-const dy = Math.max(p.y - a.py, -a.grenze.y);
-k.fuehrung = null;
-if (a.start && !e.altKey) {
-const f = a.start.typ === 'schiene'
-? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
-: Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
-dx = Math.max(f.x - a.start.x, -a.grenze.x);
-k.fuehrung = f.fuehrung;
-}
-const r = modell().verschiebe(a.ids, dx, dy, a.vorher);
-k.zeichne();
-meldeUngueltig(a, r.ungueltig || '');
-},
-beende(a, abbruch) {
-if (abgewiesen(a, abbruch)) return;
-if (a.bewegt && !abbruch) {
-modell().legeAb(a.ids);
-modell().verbuche(a.vorher);
-k.geaendert();
-if (a.festSatz) k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true);
-} else if (a.bewegt) {
-modell().stelleWieder(a.vorher);
-k.geaendert();
-} else {
-if (a.klickAuf && !abbruch && k.auswahl.ids().length > 1) k.waehle([a.klickAuf]);
-k.zeichne();
-}
-},
-},
-gesperrt: {
-bewege(a, e, p, weit) {
-if (!startet(a, weit) || a.gemeldet) return;
-a.gemeldet = true;
-k.svg.style.cursor = 'not-allowed';
-k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
-},
-beende() { k.svg.style.cursor = ''; k.zeichne(); },
-},
 marke: {
 brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
@@ -21141,7 +21161,36 @@ k.zeigeMeldung(r.fehler || 'Zwischen diesen beiden Punkten gibt es nichts zu ver
 k.zeichne();
 }
 }
-return { ARTEN };
+const ZIEHEN = {
+verschiebe(a, e, p) {
+let dx = Math.max(p.x - a.px, -a.grenze.x);
+const dy = Math.max(p.y - a.py, -a.grenze.y);
+k.fuehrung = null;
+if (a.start && !e.altKey) {
+const f = a.start.typ === 'schiene'
+? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
+: Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
+dx = Math.max(f.x - a.start.x, -a.grenze.x);
+k.fuehrung = f.fuehrung;
+}
+const r = modell().verschiebe(a.ids, dx, dy, a.vorher);
+k.zeichne();
+meldeUngueltig(a, r.ungueltig || '');
+return r.ungueltig;
+},
+verbuche(a) {
+modell().legeAb(a.ids);
+modell().verbuche(a.vorher);
+k.geaendert();
+if (a.festSatz) k.zeigeMeldung(ZIEHEN.bleibtText(a), true);
+},
+stelleWieder(a) { modell().stelleWieder(a.vorher); k.geaendert(); },
+waehle: (ids) => k.waehle(ids),
+gesperrtText: (a) => modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.',
+bleibtText: (a) => a.festSatz + ' Es bleibt stehen.',
+melde: (text) => k.zeigeMeldung(text, true),
+};
+return { ARTEN, ZIEHEN };
 }
 function beginnenFuer(k, treffer) {
 const { svg, flaeche, masse } = k;
@@ -21154,13 +21203,13 @@ if (neu.includes(id)) {
 const alle = neu.filter((x) => k.bauteilMitId(x));
 const ids = alle.filter((x) => !modell().istFest(x));
 if (ids.length === 0) {
-beginne(e, 'gesperrt', { ids: alle });
+k.zug.beginneZiehen(e, { beweglich: false, ids: alle });
 k.zeichne();
 return;
 }
 const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
-beginne(e, 'ziehen', {
-festSatz: modell().festSatz(alle, 'verschieben'),
+k.zug.beginneZiehen(e, {
+beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'),
 ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
 start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
 });
@@ -21213,7 +21262,7 @@ let letzterDruck = { zeit: -1e9, x: 0, y: 0 };
 const treffer = trefferFuer(k);
 const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
 const { hinweis, setzeHover } = hoverFuer(k, treffer);
-const { ARTEN } = artenFuer(k, treffer);
+const { ARTEN, ZIEHEN } = artenFuer(k, treffer);
 const { beginneAnTreffer } = beginnenFuer(k, treffer);
 k.zug = EditorTeile.zeigerzug.baue({
 svg, flaeche,
@@ -21221,6 +21270,7 @@ punkt: (e) => k.punkt(e),
 zeichne: () => k.zeichne(),
 schwelle: masse.ZIEH_PX,
 arten: ARTEN,
+ziehen: ZIEHEN,
 rahmen: {
 auswahl: k.auswahl,
 treffer: (x0, y0, x1, y1) => { const r = modell().imRahmen(x0, y0, x1, y1); return r.bauteile.concat(r.leitungen); },

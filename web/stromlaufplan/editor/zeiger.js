@@ -14,7 +14,8 @@
  *                        es wird in `k.stueck` über seine Enden gemerkt und gilt nicht mehr, wenn es sie nicht mehr gibt
  *     schienenGriffe()   die Griffe an der gewählten Schiene
  *
- * Das Gerüst, das Schieben und der Auswahlrahmen stehen in gemeinsam/editor/zeigerzug.js (`k.zug`). Jede weitere Art zu
+ * Das Gerüst, das Schieben, der Auswahlrahmen und das Verschieben gewählter Teile stehen in gemeinsam/editor/zeigerzug.js
+ * (`k.zug`; was beim Verschieben nur der Plan weiß, steht in ZIEHEN). Jede weitere Art zu
  * ziehen ist ein Eintrag in ARTEN mit `bewege(a, e, p, weit)` und `beende(a, abbruch)`; `beginne…` legt die
  * Aktion an (`k.aktion`). Eine Aktion hat `art`, `zeiger` (Kennung des Zeigers), `cx`/`cy` (Bildschirmstelle des Drückens),
  * `bewegt` und meist `vorher` (Stand des Modells zum Zurückstellen).
@@ -205,53 +206,6 @@
     }
 
     const ARTEN = {
-      ziehen: {
-        brichAb: stelleVorherWieder,
-        bewege(a, e, p, weit) {
-          if (!startet(a, weit)) return;
-          if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
-          let dx = Math.max(p.x - a.px, -a.grenze.x);
-          const dy = Math.max(p.y - a.py, -a.grenze.y);
-          k.fuehrung = null;
-          if (a.start && !e.altKey) {
-            const f = a.start.typ === 'schiene'
-              ? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
-              : Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
-            dx = Math.max(f.x - a.start.x, -a.grenze.x);
-            k.fuehrung = f.fuehrung;
-          }
-          const r = modell().verschiebe(a.ids, dx, dy, a.vorher);
-          k.zeichne();
-          meldeUngueltig(a, r.ungueltig || '');
-        },
-        beende(a, abbruch) {
-          if (abgewiesen(a, abbruch)) return;
-          if (a.bewegt && !abbruch) {
-            modell().legeAb(a.ids);
-            modell().verbuche(a.vorher);
-            k.geaendert();
-            if (a.festSatz) k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true);
-          } else if (a.bewegt) {
-            modell().stelleWieder(a.vorher);
-            k.geaendert();
-          } else {
-            if (a.klickAuf && !abbruch && k.auswahl.ids().length > 1) k.waehle([a.klickAuf]);
-            k.zeichne();
-          }
-        },
-      },
-
-      // Ein Druck auf Teile der gesperrten Vorgabe: Zieht der Zeiger, sagt die Statuszeile, warum nichts geschieht.
-      gesperrt: {
-        bewege(a, e, p, weit) {
-          if (!startet(a, weit) || a.gemeldet) return;
-          a.gemeldet = true;
-          k.svg.style.cursor = 'not-allowed';
-          k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
-        },
-        beende() { k.svg.style.cursor = ''; k.zeichne(); },
-      },
-
       marke: {
         brichAb: stelleVorherWieder,
         bewege(a, e, p, weit) {
@@ -386,7 +340,38 @@
       }
     }
 
-    return { ARTEN };
+    /** Verschieben der gewählten Bauteile, für das Gerüst (zeigerzug.js). */
+    const ZIEHEN = {
+      verschiebe(a, e, p) {
+        let dx = Math.max(p.x - a.px, -a.grenze.x);
+        const dy = Math.max(p.y - a.py, -a.grenze.y);
+        k.fuehrung = null;
+        if (a.start && !e.altKey) {
+          const f = a.start.typ === 'schiene'
+            ? Einrasten.anfangFangen(modell().bauteile, a.start.x + dx, a.start.y + dy, a.ids)
+            : Einrasten.achseFangen(modell().bauteile, a.start.typ, a.start.dreh, a.start.x + dx, a.start.y + dy, a.ids);
+          dx = Math.max(f.x - a.start.x, -a.grenze.x);
+          k.fuehrung = f.fuehrung;
+        }
+        const r = modell().verschiebe(a.ids, dx, dy, a.vorher);
+        k.zeichne();
+        meldeUngueltig(a, r.ungueltig || '');
+        return r.ungueltig;
+      },
+      verbuche(a) {
+        modell().legeAb(a.ids);
+        modell().verbuche(a.vorher);
+        k.geaendert();
+        if (a.festSatz) k.zeigeMeldung(ZIEHEN.bleibtText(a), true);
+      },
+      stelleWieder(a) { modell().stelleWieder(a.vorher); k.geaendert(); },
+      waehle: (ids) => k.waehle(ids),
+      gesperrtText: (a) => modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.',
+      bleibtText: (a) => a.festSatz + ' Es bleibt stehen.',
+      melde: (text) => k.zeigeMeldung(text, true),
+    };
+
+    return { ARTEN, ZIEHEN };
   }
 
   /** Was ein Druck auf die Fläche beginnt: eine Aktion in `k.aktion`, je nach Treffer. */
@@ -403,13 +388,13 @@
         const alle = neu.filter((x) => k.bauteilMitId(x));
         const ids = alle.filter((x) => !modell().istFest(x));
         if (ids.length === 0) {
-          beginne(e, 'gesperrt', { ids: alle });
+          k.zug.beginneZiehen(e, { beweglich: false, ids: alle });
           k.zeichne();
           return;
         }
         const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
-        beginne(e, 'ziehen', {
-          festSatz: modell().festSatz(alle, 'verschieben'),
+        k.zug.beginneZiehen(e, {
+          beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'),
           ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
           start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
         });
@@ -477,7 +462,7 @@
     const treffer = trefferFuer(k);
     const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
     const { hinweis, setzeHover } = hoverFuer(k, treffer);
-    const { ARTEN } = artenFuer(k, treffer);
+    const { ARTEN, ZIEHEN } = artenFuer(k, treffer);
     const { beginneAnTreffer } = beginnenFuer(k, treffer);
     // Gerüst, Schieben und Auswahlrahmen: gemeinsam/editor/zeigerzug.js.
     k.zug = EditorTeile.zeigerzug.baue({
@@ -486,6 +471,7 @@
       zeichne: () => k.zeichne(),
       schwelle: masse.ZIEH_PX,
       arten: ARTEN,
+      ziehen: ZIEHEN,
       rahmen: {
         auswahl: k.auswahl,
         treffer: (x0, y0, x1, y1) => { const r = modell().imRahmen(x0, y0, x1, y1); return r.bauteile.concat(r.leitungen); },

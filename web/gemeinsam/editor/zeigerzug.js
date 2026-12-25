@@ -1,8 +1,12 @@
 /*
  * Das Gerüst der Zeigeraktionen einer Zeichenfläche (global EditorTeile.zeigerzug): ein Zeiger zur Zeit, Fangen des
- * Zeigers, die laufende Aktion samt Ende, Abbruch und verlorenem Zeiger, und die Arten „schieben“ (Ansicht) und
- * „rahmen“ (Auswahlrahmen). Was unter dem Zeiger liegt, was ein Druck beginnt und jede weitere Art (verbinden,
- * Leitungsstücke, Marken) bleibt beim Editor. Läuft nur im Browser; wird nach dom.js geladen
+ * Zeigers, die laufende Aktion samt Ende, Abbruch und verlorenem Zeiger, und die Arten „schieben“ (Ansicht),
+ * „rahmen“ (Auswahlrahmen), „ziehen“ (die gewählten Teile verschieben) und „gesperrt“ (ein Druck auf lauter gesperrte
+ * Teile). Was unter dem Zeiger liegt, was ein Druck beginnt und jede weitere Art (verbinden, Leitungsstücke, Marken)
+ * bleibt beim Editor.
+ *
+ * Ein Druck wird erst ab der Schwelle zum Ziehen; Esc und ein verlorener Zeiger stellen die alte Lage wieder her, und
+ * gesperrte Teile zeigen den Zeiger „nicht erlaubt“ erst, wenn jemand sie zu ziehen versucht. Läuft nur im Browser; wird nach dom.js geladen
  * (Reihenfolge: lib/core/web/gemeinsame_quellen.dart).
  *
  *   EditorTeile.zeigerzug.baue(o)   hängt die Hörer für Bewegen, Loslassen, Abbruch und verlorenen Zeiger an `o.svg`;
@@ -14,8 +18,16 @@
  *     arten               die Arten des Editors: je `bewege(a, e, p, weit)`, `beende(a, abbruch)` und wahlweise
  *                         `brichAb(a)` (ohne: `beende(a, true)`); `p` ist der Punkt, `weit` sagt, ob die Schwelle
  *                         überschritten ist (die Art setzt dann `a.bewegt`)
- *     rahmen              { auswahl, treffer(x0, y0, x1, y1), schwelle? }: die Auswahl, die ein Rahmen ändert, und die
- *                         Kennungen darin; `schwelle` ersetzt die allgemeine
+ *     rahmen              { auswahl, treffer(x0, y0, x1, y1) }: die Auswahl, die ein Rahmen ändert, und die Kennungen darin
+ *     ziehen              was nur der Editor beim Verschieben weiß:
+ *                           verschiebe(a, e, p)  verschiebt gegenüber dem Beginn und zeichnet; gibt den Satz zurück, wenn
+ *                                                die Lage nicht gelten darf (beim Loslassen kommt dann die alte zurück)
+ *                           verbuche(a)          Loslassen an der neuen Stelle: Rückgängig-Schritt und Meldungen
+ *                           stelleWieder(a)      zurück zur Lage vor dem Ziehen
+ *                           waehle(ids)          wählt nur diese (Klick ohne Ziehen in eine Mehrfachauswahl)
+ *                           gesperrtText(a)      warum die Teile stehen bleiben
+ *                           bleibtText(a)        der Satz, wenn neben beweglichen auch gesperrte gewählt sind (`a.festSatz`)
+ *                           melde(text)          zeigt ihn als Fehler
  *     raeume(a)           läuft vor `beende` und `brichAb` jeder Aktion (freiwillig)
  *     vorBewegung(e)      läuft bei jeder Bewegung zuerst (freiwillig)
  *     ohneAktion(e)       Bewegung ohne Aktion (Markierung unter dem Zeiger)
@@ -27,6 +39,9 @@
  *     beginne(e, art, felder)   fängt den Zeiger und legt die Aktion an
  *     beginneSchieben(e)        „schieben“, wenn keine Aktion läuft
  *     beginneRahmen(e, p)       „rahmen“; mit Umschalt bleibt die bisherige Auswahl
+ *     beginneZiehen(e, felder)  „ziehen“, oder „gesperrt“, wenn `felder.beweglich` falsch ist. felder: `ids` (alle
+ *                               gewählten), `klickAuf` (Kennung, auf die ein Klick ohne Ziehen die Auswahl verengt, sonst
+ *                               null), `festSatz` (leer, wenn nichts Gewähltes gesperrt ist) und was der Editor braucht
  *     brichAb()                 bricht die laufende Aktion ab (Esc); gibt zurück, ob es eine gab
  */
 (function (global) {
@@ -54,6 +69,21 @@
       beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: o.rahmen.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
     }
 
+    function beginneZiehen(e, felder) {
+      beginne(e, felder.beweglich ? 'ziehen' : 'gesperrt', felder);
+    }
+
+    /** Ob die Aktion weit genug gezogen ist oder war. */
+    function zieht(a, weit) {
+      if (!a.bewegt && !weit) return false;
+      a.bewegt = true;
+      return true;
+    }
+
+    function verenge(a) {
+      if (a.klickAuf && o.rahmen.auswahl.ids().length > 1) o.ziehen.waehle([a.klickAuf]);
+    }
+
     const arten = Object.assign({
       schieben: {
         bewege(a, e) {
@@ -63,8 +93,35 @@
         beende() { svg.style.cursor = ''; },
         brichAb() { svg.style.cursor = ''; o.zeichne(); },
       },
+      ziehen: {
+        bewege(a, e, p, weit) {
+          if (!zieht(a, weit)) return;
+          if (a.festSatz && !a.gemeldet) { a.gemeldet = true; o.ziehen.melde(o.ziehen.bleibtText(a)); }
+          a.ungueltig = o.ziehen.verschiebe(a, e, p) || '';
+        },
+        beende(a, abbruch) {
+          if (a.ungueltig && !abbruch) {
+            o.ziehen.stelleWieder(a);
+            o.ziehen.melde(a.ungueltig);
+          } else if (a.bewegt && !abbruch) o.ziehen.verbuche(a);
+          else if (a.bewegt) o.ziehen.stelleWieder(a);
+          else {
+            if (!abbruch) verenge(a);
+            o.zeichne();
+          }
+        },
+        brichAb(a) { if (a.bewegt) o.ziehen.stelleWieder(a); else o.zeichne(); },
+      },
+      gesperrt: {
+        bewege(a, e, p, weit) {
+          if (!zieht(a, weit) || a.gemeldet) return;
+          a.gemeldet = true;
+          svg.style.cursor = 'not-allowed';
+          o.ziehen.melde(o.ziehen.gesperrtText(a));
+        },
+        beende() { svg.style.cursor = ''; o.zeichne(); },
+      },
       rahmen: {
-        schwelle: o.rahmen.schwelle,
         bewege(a, e, p, weit) {
           a.x1 = p.x;
           a.y1 = p.y;
@@ -88,7 +145,7 @@
       if (a.zeiger !== e.pointerId) return;
       const art = arten[a.art];
       if (a.art === 'schieben') { art.bewege(a, e); return; }
-      const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > (art.schwelle === undefined ? o.schwelle : art.schwelle);
+      const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > o.schwelle;
       art.bewege(a, e, o.punkt(e), weit);
     }
 
@@ -126,6 +183,7 @@
       beginne,
       beginneSchieben,
       beginneRahmen,
+      beginneZiehen,
       brichAb,
     };
   }

@@ -2821,7 +2821,8 @@
       if (e && !sim && !platzTyp && !lesen && e.pointerType !== 'touch') {
         const p = punkt(e);
         const unter = modell.knotenBei(p.x, p.y);
-        if (unter) art = modell.istFest(unter) ? 'not-allowed' : 'move';
+        // Über einem gesperrten Teil bleibt der gewöhnliche Zeiger; „verboten“ zeigt er erst beim Ziehen (zeigerzug.js).
+        if (unter) art = modell.istFest(unter) ? '' : 'move';
         else if ((pin = modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom))) art = 'crosshair';
       }
       svg.style.cursor = art;
@@ -2905,34 +2906,30 @@
       if (neu.includes(id)) {
         const ursprung = {};
         for (const k of neu) { const o = modell.positionsObjekt(k); ursprung[k] = { x: o.x, y: o.y }; }
-        zug.beginne(e, 'ziehen', {
-          ursprung, px: p.x, py: p.y, vorher: modell.merke(), klickAuf: e.shiftKey ? null : id,
-          festSatz: modell.festSatz(neu, 'verschieben'), festGemeldet: false,
+        zug.beginneZiehen(e, {
+          beweglich: neu.some((x) => !modell.istFest(x)), ids: neu, ursprung, px: p.x, py: p.y, vorher: modell.merke(),
+          klickAuf: e.shiftKey ? null : id, festSatz: modell.festSatz(neu, 'verschieben'),
         });
       }
       zeichne();
     }
 
     // ---------------- Zeigeraktionen: Gerüst, Schieben und Auswahlrahmen in gemeinsam/editor/zeigerzug.js ----------------
-    /** Zieht die gewählten Bausteine mit dem Zeiger. */
-    const artZiehen = {
-      bewege(a, e, p) {
-        if (modell.verschiebeGruppe(a.ursprung, p.x - a.px, p.y - a.py)) { a.bewegt = true; zeichne(); }
-        if (a.festSatz && !a.festGemeldet && Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > 4) {
-          a.festGemeldet = true;
-          meldeFest(a.festSatz);
-        }
+    /** Verschieben der gewählten Bausteine, für das Gerüst (zeigerzug.js). Gesperrte bleiben dabei stehen. */
+    const ziehen = {
+      verschiebe(a, e, p) {
+        if (modell.verschiebeGruppe(a.ursprung, p.x - a.px, p.y - a.py)) zeichne();
       },
-      beende(a, abbruch) {
-        if (modell.verbuche(a.vorher)) {
-          geaendert();
-          if (a.festGemeldet) meldeFest(a.festSatz + ' Der gesperrte Teil bleibt stehen.');
-        } else {
-          // Klick ohne Bewegung auf einen Teil einer Mehrfachauswahl wählt nur diesen.
-          if (a.klickAuf && !abbruch && auswahlIds().length > 1) waehleKnoten([a.klickAuf]);
-          zeichne();
-        }
+      verbuche(a) {
+        if (!modell.verbuche(a.vorher)) { zeichne(); return; }
+        geaendert();
+        if (a.festSatz) meldeFest(a.festSatz + ' Der gesperrte Teil bleibt stehen.');
       },
+      stelleWieder(a) { modell.stelleWieder(a.vorher); zeichne(); },
+      waehle: (ids) => waehleKnoten(ids),
+      gesperrtText: (a) => a.festSatz,
+      bleibtText: (a) => a.festSatz,
+      melde: (text) => meldeFest(text),
     };
 
     /** Zieht eine neue Leitung oder ein aufgenommenes Leitungsende. */
@@ -2982,8 +2979,9 @@
 
     const zug = EditorTeile.zeigerzug.baue({
       svg, flaeche, punkt, zeichne, schwelle: 4,
-      arten: { ziehen: artZiehen, verbinden: artVerbinden },
-      rahmen: { auswahl, treffer: (x0, y0, x1, y1) => modell.knotenImRahmen(x0, y0, x1, y1), schwelle: 3 },
+      arten: { verbinden: artVerbinden },
+      rahmen: { auswahl, treffer: (x0, y0, x1, y1) => modell.knotenImRahmen(x0, y0, x1, y1) },
+      ziehen,
       losgelassen: simZeigerLos,
       ohneAktion: (e) => {
         zeigeHover(e);
@@ -3078,10 +3076,9 @@
       else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(); }
       else if (taste === 'escape') {
         if (leistenZug.zieht()) { leistenZug.brichAb(); return; }
-        const a = zug.aktion;
-        if (platzTyp || a) {
+        if (platzTyp || zug.aktion) {
           platzTyp = null;
-          if (a && (a.art === 'verbinden' || a.art === 'rahmen')) zug.brichAb();
+          zug.brichAb();
         } else {
           auswahl.leere();
         }

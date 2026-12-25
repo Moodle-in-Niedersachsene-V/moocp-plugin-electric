@@ -25,6 +25,15 @@ var zug = EditorTeile.zeigerzug.baue({
     },
   },
   rahmen: { auswahl: auswahl, treffer: function (x0, y0, x1, y1) { spur.push(['treffer', x0, y0, x1, y1]); return ['B']; } },
+  ziehen: {
+    verschiebe: function (a, e) { spur.push(['verschiebe', e.clientX]); return e.clientX > 100 ? 'Dort nicht.' : ''; },
+    verbuche: function () { spur.push('verbuche'); },
+    stelleWieder: function () { spur.push('zurueck'); },
+    waehle: function (ids) { spur.push(['waehle', ids]); },
+    gesperrtText: function () { return 'Gesperrt.'; },
+    bleibtText: function (a) { return a.festSatz + ' Bleibt.'; },
+    melde: function (text) { spur.push(['melde', text]); },
+  },
   raeume: function (a) { spur.push(['raeume', a.art]); },
   ohneAktion: function () { spur.push('frei'); },
   losgelassen: function () { spur.push('los'); },
@@ -137,4 +146,74 @@ var druck = function (id, x, y, felder) { return Object.assign({ pointerId: id, 
       expect(js.wert('auswahl.ids()'), isEmpty);
     },
   );
+
+  group('Verschieben', () {
+    void druecke([String felder = '']) => js.ausfuehren(
+      "auswahl.waehleKnoten(['A', 'B']); zug.beginneZiehen(druck(1, 10, 10), "
+      "Object.assign({ beweglich: true, ids: ['A', 'B'], klickAuf: 'A', festSatz: '' }, {$felder})); spur = [];",
+    );
+    Object? spur(String tun) => nach('spur = []; $tun', 'spur');
+
+    test('erst über der Schwelle, sonst wählt der Klick nur den Teil', () {
+      druecke();
+      expect(spur("zeiger('pointermove', 1, 13, 10);"), isEmpty);
+      expect(spur("zeiger('pointerup', 1, 13, 10);"), [
+        'los',
+        ['raeume', 'ziehen'],
+        [
+          'waehle',
+          ['A'],
+        ],
+        'zeichne',
+      ]);
+    });
+
+    test('Loslassen verbucht, ein einziges Mal mit Hinweis auf Gesperrtes', () {
+      druecke("festSatz: 'C ist fest.'");
+      expect(
+        spur(
+          "zeiger('pointermove', 1, 30, 10); zeiger('pointermove', 1, 40, 10);",
+        ),
+        [
+          ['melde', 'C ist fest. Bleibt.'],
+          ['verschiebe', 30],
+          ['verschiebe', 40],
+        ],
+      );
+      expect(
+        (spur("zeiger('pointerup', 1, 40, 10);") as List).last,
+        'verbuche',
+      );
+    });
+
+    test('Esc und verlorener Zeiger stellen die alte Lage wieder her', () {
+      for (final tun in [
+        'zug.brichAb();',
+        "zeiger('lostpointercapture', 1, 40, 10);",
+      ]) {
+        druecke();
+        js.ausfuehren("zeiger('pointermove', 1, 40, 10);");
+        expect((spur(tun) as List).last, 'zurueck');
+      }
+    });
+
+    test('an einer Stelle, die nicht gilt, kommt alles zurück', () {
+      druecke();
+      js.ausfuehren("zeiger('pointermove', 1, 140, 10);");
+      expect((spur("zeiger('pointerup', 1, 140, 10);") as List).sublist(2), [
+        'zurueck',
+        ['melde', 'Dort nicht.'],
+      ]);
+    });
+
+    test('Gesperrtes zeigt „nicht erlaubt“ erst beim Ziehen', () {
+      druecke('beweglich: false');
+      expect(js.wert('svg.style.cursor'), isNull);
+      expect(spur("zeiger('pointermove', 1, 40, 10);"), [
+        ['melde', 'Gesperrt.'],
+      ]);
+      expect(js.wert('svg.style.cursor'), 'not-allowed');
+      expect(nach("zeiger('pointerup', 1, 40, 10);", 'svg.style.cursor'), '');
+    });
+  });
 }
