@@ -249,7 +249,8 @@
       const ueber = e && e.pointerType !== 'touch' ? bauteilBei(e) : null;
       const info = ueber ? sim.bedienbar.get(ueber) || null : null;
       svg.style.cursor = info ? 'pointer' : '';
-      const hinweis = info ? Anzeige.bedienText(info, sim.letzte) : '';
+      const zeigtProgramm = !info && !!ueber && k.programm.hat(ueber);
+      const hinweis = info ? Anzeige.bedienText(info, sim.letzte) : zeigtProgramm ? k.bauteilName(k.bauteilMitId(ueber)) + ': Doppelklick zeigt oder schließt das Programm.' : '';
       if (hinweis === sim.hinweis && info === sim.hover && ueber === sim.ueber) return;
       sim.hover = info;
       sim.ueber = ueber;

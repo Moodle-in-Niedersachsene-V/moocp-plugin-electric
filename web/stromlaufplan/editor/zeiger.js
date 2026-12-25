@@ -135,16 +135,15 @@
         const bez = b && b.anschluesse ? b.anschluesse[t.anschluss.key] : '';
         return k.bauteilName(b) + ', Anschluss ' + (bez ? bez : t.anschluss.key) + ': Ziehen zeichnet eine Leitung von hier.';
       }
-      const fest = (t.art === 'bauteil' || t.art === 'schiene' || t.art === 'leitung' || t.art === 'marke') && k.modell.istFest(t.id);
-      if (fest && t.art !== 'marke') {
-        const wer = t.art === 'leitung' ? 'Leitung' : k.bauteilName(k.bauteilMitId(t.id));
-        return wer + ' gehört zur gesperrten Vorgabe und lässt sich nicht ändern. Leitungen lassen sich daran anschließen: von hier oder zu hier ziehen.';
-      }
+      // Was fest ist, wird hier nicht angekündigt: Erst wer es ziehen will, liest, warum es stehen bleibt.
+      const fest = (t.art === 'bauteil' || t.art === 'schiene' || t.art === 'leitung') && k.modell.istFest(t.id);
       if (t.art === 'bauteil') {
         const name = k.bauteilName(k.bauteilMitId(t.id));
-        if (k.programm.hat(t.id)) return name + ': Doppelklick öffnet das Programm, Enter die Eigenschaften. Ziehen verschiebt, Entf löscht.';
+        if (k.programm.hat(t.id)) return name + ': Doppelklick öffnet das Programm, Enter die Eigenschaften.' + (fest ? '' : ' Ziehen verschiebt, Entf löscht.');
+        if (fest) return name + ': Doppelklick öffnet die Eigenschaften. Leitungen ziehst du von den Anschlüssen.';
         return name + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
       }
+      if (fest) return t.art === 'leitung' ? 'Leitung: Ziehen zeichnet eine Abzweigung.' : 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': Ziehen zeichnet eine Leitung von der Schiene.';
       if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
       if (t.art === 'schiene') {
         return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
@@ -159,12 +158,13 @@
       const frei = e && !k.lesen && !k.platzEintrag;
       const mitGriff = frei && griffBei(k.punkt(e));
       const neu = frei && !mitGriff && e.pointerType !== 'touch' ? trefferBei(k.punkt(e)) : null;
-      const fest = neu && (neu.art === 'bauteil' || neu.art === 'schiene') && k.modell.istFest(neu.id);
-      let cursor = neu ? CURSOR[neu.art] || 'crosshair' : '';
+      // Über einem festen Bauteil bleibt der gewöhnliche Zeiger; „verboten“ zeigt er erst beim Ziehen (ARTEN.gesperrt).
+      const festesBauteil = neu && neu.art === 'bauteil' && k.modell.istFest(neu.id);
+      let cursor = neu && !festesBauteil ? CURSOR[neu.art] || 'crosshair' : '';
       if (neu && neu.art === 'leitung' && !k.modell.istFest(neu.id) && !zweigt(e)) {
         cursor = waagerecht(k.leitungMitId(neu.id).punkte, neu.treffer.abschnitt) ? 'ns-resize' : 'ew-resize';
       }
-      svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : cursor;
+      svg.style.cursor = mitGriff ? 'ew-resize' : cursor;
       const aenderung = JSON.stringify(neu) !== JSON.stringify(k.hover);
       k.hover = neu;
       if (neu && neu.art === 'anschluss') {
@@ -252,9 +252,10 @@
         bewege(a, e, p, weit) {
           if (!startet(a, weit) || a.gemeldet) return;
           a.gemeldet = true;
+          k.svg.style.cursor = 'not-allowed';
           k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
         },
-        beende() { k.zeichne(); },
+        beende() { k.svg.style.cursor = ''; k.zeichne(); },
       },
 
       marke: {
