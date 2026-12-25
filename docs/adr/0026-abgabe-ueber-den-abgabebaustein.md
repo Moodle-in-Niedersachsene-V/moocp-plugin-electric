@@ -16,6 +16,8 @@ In einer Aktivität Aufgabe sollen Lernende den Stand des Editors direkt abgeben
 
 **Der gespeicherte Stand kommt nur in einen unberührten Editor.** Berührt ist er nach jeder Änderung, Eingabe oder begonnenen Bewegung, auch wenn sie zurückgenommen ist; Ansehen, Zoomen und Simulieren zählen nicht. Kommt der Stand zu spät, sagt der Editor es und lässt die Arbeit stehen. Geladen wird mit derselben Prüfung wie bei einer Datei: Das Abgabefeld können Lernende ändern.
 
+**Offene Änderungen meldet der Editor dem Baustein** (`changes`, dritte Nachricht, der Kanal bleibt Version 1), damit der Browser vor dem Verlassen der Seite nachfragt. Selbst kann das Element das nicht: Ein Rahmen mit nur `sandbox="allow-scripts"` löst die Rückfrage des Browsers nicht aus, das kann nur die Seite, also der Baustein. Gemeldet wird nur beim Wechsel und nur, solange die Person abgeben kann: `open: true`, sobald der Stand vom zuletzt geladenen oder abgegebenen abweicht (ohne einen solchen vom Anfangsstand), `open: false`, sobald er ihm wieder gleicht. Nach „Abgeben“ sendet der Editor kein `open: false`: Der Baustein nimmt die Rückfrage selbst zurück, wenn er den Stand annimmt, und behält sie, wenn er ihn abweist.
+
 **Der Stand ist das Format, das der Editor auch in Datei und Zwischenablage schreibt.** Deshalb liest „Aus Zwischenablage laden“ im Element für die Aufgabe und im Erstellmodus auch den Text einer Abgabe (`MOOCP-STAND:1:…`); so öffnet die Lehrkraft einen abgegebenen Stand.
 
 **Was eine Aufgabe erreichen soll, klärt der Skill pädagogisch** (üben oder bewerten) und leitet die Einstellungen daraus ab. Verbindlich gemacht wird eine Abgabe von Moodle („Aufgabe abgeben“), nie vom Editor.

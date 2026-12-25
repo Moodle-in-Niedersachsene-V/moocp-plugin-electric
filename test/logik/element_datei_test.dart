@@ -384,16 +384,21 @@ void main() {
       fehler('<meta http-equiv="refresh" content="0">', 'http-equiv');
     });
 
-    test('lassen genau die beiden Nachrichten an den Abgabebaustein zu', () {
+    test('lassen genau die drei Nachrichten an den Abgabebaustein zu', () {
       List<String> im(String code) => elementFehler('<script>$code</script>');
       const anmelden =
           "parent.postMessage({ moocpSubmission: 1, type: 'register' }, '*');";
       const abgeben =
           "parent.postMessage({ moocpSubmission: 1, type: 'submit', state: stand }, '*');";
+      const aenderungen =
+          "parent.postMessage({ moocpSubmission: 1, type: 'changes', open: offen }, '*');";
       for (final gut in [
         anmelden,
         abgeben,
-        '$anmelden\n$abgeben',
+        aenderungen,
+        '$anmelden\n$abgeben\n$aenderungen',
+        aenderungen.replaceFirst('offen', 'true'),
+        'parent.postMessage({moocpSubmission:1,type:"changes",open},"*")',
         'window.parent.postMessage({moocpSubmission:1,type:"register"},"*")',
         'parent.postMessage({moocpSubmission:1,type:"submit",state},"*")',
       ]) {
@@ -406,6 +411,8 @@ void main() {
         anmelden.replaceFirst("'register'", "'register', mehr: 1"),
         abgeben.replaceFirst('stand', 'JSON.stringify(stand)'),
         abgeben.replaceFirst('stand', 'a.b'),
+        aenderungen.replaceFirst('offen', '!offen'),
+        aenderungen.replaceFirst('open', 'state'),
         '$anmelden parent.postMessage(1, "*");',
         '$abgeben top.location = 1;',
         'a.$anmelden parent.document;',

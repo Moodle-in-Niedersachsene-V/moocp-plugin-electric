@@ -27,6 +27,7 @@ const _attrappen = r'''
     abgabe = new A.Abgabe({
       melde: function () { log.push('melde'); },
       sende: function (text) { log.push(['sende', text]); },
+      meldeOffen: function (offen) { log.push(['offen', offen]); },
       warte: function (tu, ms) { fristen.push([tu, ms]); },
       stand: function () { return plan; },
       lade: function (text) {
@@ -161,7 +162,10 @@ void main() {
       test('nicht $was; das Band sagt es', () {
         final r =
             nach('$tu antwort(\'{"n":5}\', true);', '[log, bild]') as List;
-        expect(r.first, isEmpty);
+        expect(
+          (r.first as List).where((x) => (x as List).first == 'lade'),
+          isEmpty,
+        );
         expect(r.last, containsPair('art', 'fehler'));
         expect(
           (r.last as Map)['text'],
@@ -189,6 +193,7 @@ void main() {
   group('Abgeben', () {
     test('schickt den Stand sofort, so wie die Datei ihn schreibt', () {
       expect(nach('antwort(null, true); aendere(3); abgabe.gibAb();', 'log'), [
+        ['offen', true],
         ['sende', '{"n":3}'],
       ]);
       expect(js.wert('bild.art'), 'uebergeben');
@@ -217,8 +222,11 @@ void main() {
       // {"t":"…"} sind 8 Zeichen um den Text, „ä“ sind zwei Bytes.
       const gross = 'plan = {t: new Array(32765).join("ä")};';
       expect(
-        nach('$gross antwort(null, true); abgabe.gibAb();', 'log.length'),
-        1,
+        nach(
+          '$gross antwort(null, true); abgabe.gibAb();',
+          'log.map(function (x) { return x[0]; })',
+        ),
+        ['offen', 'sende'],
       );
       expect(js.wert('A.bytes(JSON.stringify(plan))'), 65536);
       final r = nach(
@@ -226,11 +234,73 @@ void main() {
         '[log, bild]',
         aufheben: ' Aufheben: Zwischenablage.',
       ) as List;
-      expect(r.first, isEmpty);
+      expect((r.first as List).map((x) => (x as List).first), ['offen']);
       final bild = r.last as Map;
       expect(bild['art'], 'fehler');
       expect(bild['text'], contains('zu groß'));
       expect(bild['text'], endsWith('Aufheben: Zwischenablage.'));
+    });
+  });
+
+  group('Offene Änderungen', () {
+    /// Nur die Meldungen an die Seite über offene Änderungen.
+    const offen =
+        'log.filter(function (x) { return x[0] === "offen"; })'
+        '.map(function (x) { return x[1]; })';
+
+    test('nie ohne Antwort der Seite oder ohne Abgabemöglichkeit', () {
+      expect(nach('abgabe.melde(); aendere(1);', offen), isEmpty);
+      expect(
+        nach('antwort(null, false); aendere(1); aendere(2);', offen),
+        isEmpty,
+      );
+      expect(nach('antwort(\'{"n":5}\', false); aendere(6);', offen), isEmpty);
+    });
+
+    test('einmal bei der ersten Änderung, einmal bei der Rückkehr', () {
+      expect(nach('antwort(null, true);', offen), isEmpty);
+      expect(nach('antwort(null, true); aendere(1); aendere(2);', offen), [
+        true,
+      ]);
+      js.ausfuehren('aendere(0); abgabe.geaendert(); aendere(3);');
+      expect(js.wert(offen), [true, false, true]);
+    });
+
+    test('gegenüber dem geladenen Stand, ohne Meldung durch das Laden', () {
+      expect(nach('antwort(\'{"n":5}\', true);', offen), isEmpty);
+      js.ausfuehren('aendere(6); aendere(7); aendere(5);');
+      expect(js.wert(offen), [true, false]);
+    });
+
+    test('was vor der Antwort geändert wurde, meldet die Antwort', () {
+      expect(nach('aendere(1); antwort(null, true);', offen), [true]);
+      expect(nach('aendere(1); antwort(\'{"n":5}\', true);', offen), [true]);
+    });
+
+    test('nach dem Abgeben nimmt der Baustein sie selbst zurück; danach '
+        'zählt jede Änderung wieder', () {
+      expect(
+        nach(
+          'antwort(null, true); aendere(1); abgabe.gibAb();',
+          'log.map(function (x) { return x[0]; })',
+        ),
+        ['offen', 'sende'],
+      );
+      js.ausfuehren('aendere(2); aendere(3);');
+      expect(js.wert(offen), [true, true]);
+      js.ausfuehren('aendere(1);');
+      expect(js.wert(offen), [true, true, false]);
+    });
+
+    test('ein zu großer Stand bleibt offen', () {
+      expect(
+        nach(
+          'antwort(null, true); plan = {t: new Array(70000).join("x")}; '
+          'abgabe.geaendert(); abgabe.gibAb(); aendere(1);',
+          offen,
+        ),
+        [true],
+      );
     });
   });
 

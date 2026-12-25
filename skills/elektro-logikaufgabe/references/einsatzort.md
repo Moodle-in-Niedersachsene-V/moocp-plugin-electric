@@ -65,7 +65,7 @@ Klär mit der Lehrkraft, **was sie mit der Aufgabe erreichen will**, nicht, wie 
 
 #### Einstellungen
 
-Die Schlüssel stehen im Skill `moodle` („Aufgabe (`assign`)“). `abgabebaustein_setzen` stellt selbst ein oder verlangt: Abgabetaste muss gedrückt werden (`submissiondrafts`) **ja**, Texteingabe online **ja** ohne Wortbegrenzung, Beschreibung immer anzeigen, keine Gruppenabgabe, keine Zeitbegrenzung. Mit der Abgabetaste ist jedes Speichern zuerst ein Entwurf, den Lernende weiter bearbeiten; verbindlich wird er erst mit „Aufgabe abgeben“. Daraus folgt für die beiden Zwecke:
+Die Schlüssel stehen im Skill `moodle` („Aufgabe (`assign`)“). `abgabebaustein_setzen` stellt selbst ein oder verlangt: Abgabetaste muss gedrückt werden (`submissiondrafts`) **ja**, Texteingabe online **ja** ohne Wortbegrenzung, Beschreibung immer anzeigen, keine Zeitbegrenzung. Eine Gruppenabgabe ist erlaubt und bleibt, wie die Lehrkraft sie will: Die Gruppe hat eine gemeinsame Abgabe und bekommt ihren Stand zurück; arbeiten mehrere gleichzeitig, gilt der zuletzt gespeicherte, sag ihr das. Mit der Abgabetaste ist jedes Speichern zuerst ein Entwurf, den Lernende weiter bearbeiten; verbindlich wird er erst mit „Aufgabe abgeben“. Auf der Seite „Abgabe bearbeiten“ rollt der Baustein nach „Abgeben“ zu Moodles Speichern-Knopf und zeigt dort seinen Hinweis; wer die Seite mit Änderungen verlässt, die nicht abgegeben sind, wird vom Browser gefragt. Daraus folgt für die beiden Zwecke:
 
 | | Üben | Bewerten |
 |---|---|---|
@@ -88,7 +88,7 @@ In den Arbeitsauftrag schreibst du den Weg in zwei Sätzen, passend zum Zweck. B
 3. Den Baustein schreibst und änderst du nie selbst und lässt ihn bei jeder späteren Änderung der Beschreibung stehen. Geht das Abgeben nicht mehr, rufst du `abgabebaustein_setzen` mit aktion `tauschen` auf.
 4. **Probe:** Bitte die Lehrkraft, vor dem Einsatz alles einmal mit einem Testlernenden durchzuspielen: abgeben, speichern, die Aufgabe neu öffnen (steht der Stand da?), weiterarbeiten und neu abgeben. Beim Üben: ob sie die gespeicherte Fassung sieht, obwohl Moodle sie als Entwurf führt. Beim Bewerten: „Aufgabe abgeben“, ob danach nichts mehr änderbar ist, und wie sie die Abgabe wieder öffnet (Zurücksetzen in den Entwurf behält den Stand; bei einem neuen Versuch prüft sie, ob er leer beginnt). Als Lehrkraft sieht sie im Editor keinen Knopf „Abgeben“; das ist kein Fehler.
 
-Rechne damit, dass Abgabetaste und Gruppenabgabe feststehen, sobald es Abgaben gibt: Wird aus einer vorhandenen Aufgabe mit Abgaben eine mit Abgabebaustein und passen sie nicht, lehnt moocp ab; dann legst du eine neue Aufgabe an.
+Rechne damit, dass die Abgabetaste feststeht, sobald es Abgaben gibt: Wird aus einer vorhandenen Aufgabe mit Abgaben eine mit Abgabebaustein und passt sie nicht, lehnt moocp ab; dann legst du eine neue Aufgabe an.
 
 #### Was die Lehrkraft sieht
 

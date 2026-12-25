@@ -1,8 +1,9 @@
 /*
  * Abgeben aus dem Editor in der Moodle-Aktivität Aufgabe (global EditorTeile.abgabe). Die einzige Stelle, die mit der
  * Moodle-Seite spricht, und nur über die Nachrichten des Abgabebausteins von moocp (dort docs/plugins/abgabe-aus-elementen.md):
- * anmelden, Stand senden, Stand empfangen. moocp und lib/core/moodle/element_regeln.dart erkennen die beiden gesendeten
- * Nachrichten am Wortlaut; wer ihn ändert, ändert ihn dort mit. Entscheidung: docs/adr/0026-abgabe-ueber-den-abgabebaustein.md.
+ * anmelden, Stand senden, Änderungen melden, Stand empfangen. moocp und lib/core/moodle/element_regeln.dart erkennen die
+ * drei gesendeten Nachrichten am Wortlaut; wer ihn ändert, ändert ihn dort mit.
+ * Entscheidung: docs/adr/0026-abgabe-ueber-den-abgabebaustein.md.
  *
  * Die Datei steht nur im Element für eine Aufgabe (nach den gemeinsamen Editor-Dateien, vor dem Editor) und in den
  * Erstellseiten, die einen abgegebenen Stand aus der Zwischenablage lesen. STACK-Fragen und andere Elemente tragen sie
@@ -105,9 +106,10 @@
   const ERSETZT = ' „Abgeben“ ersetzt sie durch deine jetzige.';
 
   /**
-   * Was wann geschieht, ohne Oberfläche. `anschluss` ist die Verbindung nach außen: melde() und sende(text) schicken die beiden
-   * Nachrichten, warte(tu, ms) ist eine Frist, stand() der Stand als Objekt, lade(text) lädt einen Stand ({ ok, meldung }),
-   * beschaeftigt() sagt, ob gerade etwas gezogen wird, zeige(knopf, art, text) zeichnet Knopf und Band ('' heißt kein Band),
+   * Was wann geschieht, ohne Oberfläche. `anschluss` ist die Verbindung nach außen: melde(), sende(text) und
+   * meldeOffen(offen) schicken die drei Nachrichten, warte(tu, ms) ist eine Frist, stand() der Stand als Objekt, lade(text) lädt
+   * einen Stand ({ ok, meldung }), beschaeftigt() sagt, ob gerade etwas gezogen wird, zeige(knopf, art, text) zeichnet Knopf und
+   * Band ('' heißt kein Band),
    * aufheben ist der Satz, wie sich eine Lösung ohne Abgabe aufheben lässt.
    *
    * Unberührt ist der Editor, bis die Person den Plan ändert, etwas eintippt oder gerade zieht. Ansehen, Zoom und
@@ -124,6 +126,10 @@
       // Der Stand als Text, der zuletzt aus der Abgabe kam oder an sie ging; null: keiner.
       this.abgegeben = null;
       this.ebenUebergeben = false;
+      // Ohne Stand aus oder an die Abgabe ist beim Verlassen nur verloren, was vom Anfang abweicht.
+      this.anfang = this.standText();
+      // Ob die Seite zuletzt offene Änderungen kennt.
+      this.offen = false;
     }
 
     /** Meldet das Element an, bis die Seite antwortet: Ihr Skript kann später fertig sein als der Rahmen. */
@@ -182,11 +188,27 @@
         this.abgegeben = stand;
         this.problem = '';
         this.ebenUebergeben = true;
+        // Die Rückfrage nimmt der Baustein selbst zurück, und nur, wenn er den Stand annimmt; ein `open: false` von hier
+        // nähme sie auch dann, wenn er ihn abweist. Danach wird jede Änderung wieder gemeldet.
+        this.offen = false;
       }
       this.zeige();
     }
 
+    /**
+     * Sagt der Seite, ob Änderungen noch nicht abgegeben sind, damit der Browser vor dem Verlassen nachfragt: nur beim Wechsel
+     * und nur, solange sich abgeben lässt. Der abgeschottete Rahmen kann selbst nicht nachfragen.
+     */
+    meldeAenderungen() {
+      if (!this.abgebbar) return;
+      const offen = this.standText() !== (this.abgegeben === null ? this.anfang : this.abgegeben);
+      if (offen === this.offen) return;
+      this.offen = offen;
+      this.anschluss.meldeOffen(offen);
+    }
+
     zeige() {
+      this.meldeAenderungen();
       const zeige = (art, text) => this.anschluss.zeige(this.abgebbar, art, text);
       if (this.problem) zeige('fehler', this.problem);
       else if (!this.abgebbar || this.abgegeben === null) zeige('', '');
@@ -221,6 +243,7 @@
     abgabe = new Abgabe({
       melde: () => { parent.postMessage({ moocpSubmission: 1, type: 'register' }, '*'); },
       sende: (stand) => { parent.postMessage({ moocpSubmission: 1, type: 'submit', state: stand }, '*'); },
+      meldeOffen: (offen) => { parent.postMessage({ moocpSubmission: 1, type: 'changes', open: offen }, '*'); },
       warte: (tu, ms) => global.setTimeout(tu, ms),
       stand: () => editor.stand(),
       lade: (text) => {

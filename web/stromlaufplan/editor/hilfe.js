@@ -60,7 +60,7 @@
     },
     abgeben: {
       titel: 'Abgeben in einer Aktivität Aufgabe',
-      kurz: 'Steht die Aufgabe in Moodle in der Beschreibung einer Aktivität Aufgabe, haben Lernende rechts oben den Knopf „Abgeben“; hier siehst du ihn nicht. Er übergibt ihre Lösung an Moodle, und sie speichern sie dort mit dem Knopf von Moodle. Öffnen sie die Aufgabe wieder, ist der gespeicherte Stand da. Ob sie mehrmals abgeben dürfen, richtet die KI danach ein, wozu die Aufgabe dient.',
+      kurz: 'Steht die Aufgabe in Moodle in der Beschreibung einer Aktivität Aufgabe, haben Lernende rechts oben den Knopf „Abgeben“; hier siehst du ihn nicht. Er übergibt ihre Lösung an Moodle, und die Seite rollt zum Speichern-Knopf von Moodle, den sie dann drücken. Öffnen sie die Aufgabe wieder, ist der gespeicherte Stand da. Verlassen sie die Seite mit Änderungen, die nicht abgegeben sind, fragt der Browser vorher nach. Bei einer Gruppenabgabe gilt der zuletzt gespeicherte Stand. Ob sie mehrmals abgeben dürfen, richtet die KI danach ein, wozu die Aufgabe dient.',
     },
     zwischenablage: {
       titel: 'Kopieren und Einfügen',

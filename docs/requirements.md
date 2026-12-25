@@ -71,7 +71,7 @@ Gilt für Logikaufgabe und Stromlaufplanaufgabe in der Beschreibung einer Aktivi
 
 - „Abgeben“ übergibt den Stand an die Abgabe in Moodle; gespeichert und endgültig abgegeben wird mit den Knöpfen von Moodle. Der Knopf erscheint nur, wenn die Person gerade abgeben kann.
 - Beim nächsten Öffnen steht der gespeicherte Stand im Editor. Er ersetzt nie eine Arbeit, die schon begonnen ist.
-- Unterscheidet sich der Stand vom zuletzt übergebenen, sagt der Editor, dass „Abgeben“ noch einmal zu drücken ist. Ist ein Stand zu groß (über 64 KiB) oder lässt er sich nicht laden, sagt der Editor es in der Sprache der Lernenden.
+- Unterscheidet sich der Stand vom zuletzt übergebenen, sagt der Editor, dass „Abgeben“ noch einmal zu drücken ist. Beim Verlassen der Seite mit Änderungen, die nicht abgegeben sind, fragt der Browser nach. Ist ein Stand zu groß (über 64 KiB) oder lässt er sich nicht laden, sagt der Editor es in der Sprache der Lernenden.
 - Lehrkräfte können den Text einer Abgabe im Editor öffnen; ein beschädigter wird nicht geladen.
 - Der Weg von Hand über die Zwischenablage bleibt möglich. An allen anderen Einsatzorten ändert sich nichts.
 

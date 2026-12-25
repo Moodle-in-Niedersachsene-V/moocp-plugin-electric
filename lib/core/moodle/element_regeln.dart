@@ -42,9 +42,9 @@ final _netz = [
   (RegExp(r'\bimportScripts\b'), 'importScripts'),
 ];
 
-// Die beiden Nachrichten an den Abgabebaustein im Wortlaut, wie moocp sie
+// Die drei Nachrichten an den Abgabebaustein im Wortlaut, wie moocp sie
 // zulässt (`lib/moodle/submission_block.dart` dort): nur diese Felder in dieser
-// Reihenfolge, als `state` nur der Name einer Variablen.
+// Reihenfolge, als `state` und `open` nur der Name einer Variablen.
 const _nachricht =
     r'(?<![\w$.])(?:window\s*\.\s*)?parent\s*\.\s*postMessage\s*\(\s*\{\s*'
     r'moocpSubmission\s*:\s*1\s*,\s*type\s*:\s*';
@@ -53,6 +53,11 @@ final _anmelden = RegExp('$_nachricht(?:\'register\'|"register")$_ziel');
 final _abgeben = RegExp(
   '$_nachricht(?:\'submit\'|"submit")'
   r'\s*,\s*state(?:\s*:\s*[A-Za-z_$][\w$]*)?'
+  '$_ziel',
+);
+final _aenderungen = RegExp(
+  '$_nachricht(?:\'changes\'|"changes")'
+  r'\s*,\s*open(?:\s*:\s*[A-Za-z_$][\w$]*)?'
   '$_ziel',
 );
 
@@ -65,7 +70,8 @@ List<String> elementFehler(String text) {
   final t = ohneMoocpKopf(text);
   final code = _code(t)
       .replaceAll(_anmelden, 'void 0')
-      .replaceAll(_abgeben, 'void 0');
+      .replaceAll(_abgeben, 'void 0')
+      .replaceAll(_aenderungen, 'void 0');
   final aus = <String>[];
   void wenn(
     String muster,

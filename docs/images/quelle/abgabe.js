@@ -118,8 +118,10 @@
   function bearbeitungsseite(e, kasten) {
     const feld = el('textarea', { name: 'onlinetext_editor[text]', id: 'id_onlinetext_editor' });
     feld.defaultValue = e.gespeichert;
+    // Zum Speichern-Knopf rollt der Baustein; er findet ihn am Namen und seine Zeile an der Klasse.
     const f = el('form', { method: 'post', class: 'mform' }, versteckt('id', CMID), versteckt('userid', '7'), versteckt('action', 'savesubmission'),
-      el('label', { for: 'id_onlinetext_editor' }, 'Texteingabe online'), feld, el('button', { type: 'submit' }, 'Änderungen speichern'));
+      el('label', { for: 'id_onlinetext_editor' }, 'Texteingabe online'), feld,
+      el('div', { class: 'fitem' }, el('input', { type: 'submit', name: 'submitbutton', value: 'Änderungen speichern' })));
     f.addEventListener('submit', (ev) => {
       ev.preventDefault();
       merke(Object.assign(e, { gespeichert: feld.value, stand: feld.value ? 'gespeichert' : 'leer', feld: '' }));
