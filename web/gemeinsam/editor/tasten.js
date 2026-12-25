@@ -8,6 +8,7 @@
  *     zieht              ob gerade mit dem Zeiger gezogen wird; dann wirkt nur Esc
  *     brichAb()          Esc während des Ziehens
  *     zurueck(), wieder(), waehleAlles(), loesche()
+ *     gewaehlt()         ob etwas gewählt ist; sonst gehören die Pfeiltasten dem Browser (er rollt die Seite)
  *     flaechen           die Elemente, auf denen der Fokus liegen muss, damit Pfeiltasten und Enter wirken (nicht auf
  *                        einem Knopf, der sie selbst braucht)
  *     schritt            eine Rasterweite
@@ -15,6 +16,9 @@
  *     eigenschaften()    was Enter öffnet: eine Funktion, oder null, wenn nicht genau ein Teil mit Eigenschaften gewählt ist
  *     esc()              Esc ohne Ziehen
  *     weitere            { Buchstabe: Funktion }: eigene Tasten des Editors ohne Strg und Alt (freiwillig)
+ *
+ *   EditorTeile.tasten.markiereNichts(e)   für Lesemodus und Simulation: Strg+A markiert nicht die ganze Seite (sonst
+ *                      zöge das nächste Schieben die Markierung), außer in einem Eingabefeld.
  */
 (function (global) {
   'use strict';
@@ -41,12 +45,17 @@
     else if (strg && taste === 'a') { nimm(); o.waehleAlles(); }
     else if (taste === 'delete' || taste === 'backspace') { nimm(); o.loesche(); }
     else if (taste === 'escape') o.esc();
-    else if (aufFlaeche && !strg && PFEILE[e.key]) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
+    else if (aufFlaeche && !strg && !e.altKey && PFEILE[e.key] && o.gewaehlt()) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
     else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
       const oeffne = o.eigenschaften();
       if (oeffne) { nimm(); oeffne(); }
     } else if (!strg && !e.altKey && Object.prototype.hasOwnProperty.call(weitere, taste)) { nimm(); weitere[taste](); }
   }
 
-  EditorTeile.tasten = { bearbeite };
+  function markiereNichts(e) {
+    const feld = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && !feld) e.preventDefault();
+  }
+
+  EditorTeile.tasten = { bearbeite, markiereNichts };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1175,6 +1175,46 @@ void main() {
     });
   });
 
+  group('Budget des Umwegs', () {
+    /// Ein Plan der Größe [breite] mal [hoehe] voller Bauteile, das Ziel
+    /// rundum von Anschlüssen versperrt oder, mit [offen], frei.
+    Map<String, Object?> suche(int breite, int hoehe, {bool offen = false}) {
+      js.ausfuehren('''
+globalThis.miss = function (breite, hoehe, offen) {
+  const koerper = [], anschluesse = [];
+  for (let x = 100; x < breite; x += 120) for (let y = 100; y < hoehe; y += 120) {
+    koerper.push({ x1: x, y1: y, x2: x + 40, y2: y + 40 });
+    anschluesse.push([x + 20, y - 10], [x + 20, y + 50]);
+  }
+  const z = [breite + 50, hoehe + 50];
+  if (!offen) anschluesse.push([z[0] - 10, z[1]], [z[0] + 10, z[1]], [z[0], z[1] - 10], [z[0], z[1] + 10]);
+  const messung = {};
+  const weg = PlanLeitungen.verlegeMitUmweg([10, 10], offen ? [130, 160] : z, { koerper, anschluesse }, messung);
+  return { weg: weg, besucht: messung.besucht === undefined ? null : messung.besucht };
+};
+''');
+      return (js.rufe('miss', [breite, hoehe, offen]) as Map).cast();
+    }
+
+    test('ein Plan von 2000 mal 1200 wird ganz durchsucht', () {
+      final r = suche(2000, 1200);
+      expect(r['weg'], isNull);
+      expect(r['besucht'], inExclusiveRange(90000, 110000));
+    });
+
+    test('auf größeren Plänen endet die Suche beim Budget', () {
+      final r = suche(3000, 2000);
+      expect(r['weg'], isNull);
+      expect(r['besucht'], 110000);
+    });
+
+    test('wo eine feste Form passt, wird nicht gesucht', () {
+      final r = suche(1000, 800, offen: true);
+      expect(r['weg'], isNotNull);
+      expect(r['besucht'], isNull);
+    });
+  });
+
   group('Anschlüsse als Hindernis', () {
     Object? verlegeMit(
       List<int> von,

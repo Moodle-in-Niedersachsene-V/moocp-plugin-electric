@@ -367,7 +367,7 @@
       stelleWieder(a) { modell().stelleWieder(a.vorher); k.geaendert(); },
       waehle: (ids) => k.waehle(ids),
       gesperrtText: (a) => modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.',
-      bleibtText: (a) => a.festSatz + ' Es bleibt stehen.',
+      bleibtText: (a) => a.bleibtSatz,
       melde: (text) => k.zeigeMeldung(text, true),
     };
 
@@ -394,7 +394,7 @@
         }
         const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
         k.zug.beginneZiehen(e, {
-          beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'),
+          beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'), bleibtSatz: modell().festBleibtSatz(alle, 'verschieben'),
           ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
           start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
         });
@@ -563,7 +563,7 @@
       if (k.aktion) return;
       setzeHover(null);
       // Ein Ziehen aus der Leiste führt die Leiste selbst: Sie hält den Zeiger.
-      if (!k.leistenZug) k.palette.entferneVorschau();
+      if (!k.palette.zieht()) k.palette.entferneVorschau();
     });
     svg.addEventListener('contextmenu', kontextmenue);
     k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });

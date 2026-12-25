@@ -14,6 +14,7 @@
  *     beginneZeichnen()          null im Bearbeitungsmodus; sonst die Hilfen für ein Zeichnen des Anlagenzustands
  *                                { leitung(id), zustand(b), markiere(g, b), betaetigt(b), texte(), fokusWieder() }
  *     hervorgehoben()            die Symbole der Betriebsmittel unter dem Zeiger und mit dem Tastaturfokus
+ *     warnung()                  was die Statuszeile ohne Meldung über den Stand der Anlage sagt (fehlende Versorgung), sonst ''
  *     aktualisiereBand()         Kurzschluss, Wettlauf, Auslösungen, Diagnosen und Hinweise der Anlage im Band
  *     hover(e), zeigerRunter(e), lasse(schluessel), pruefeHalten(e)   Zeigereingaben (siehe zeiger.js)
  *     taste(e)                   Leertaste und Enter bedienen das fokussierte Betriebsmittel, die Pfeiltasten wechseln es
@@ -205,8 +206,6 @@
       };
       k.programmAnzeige.beginne();
       k.zeichne();
-      // Ohne Versorgung läuft nichts, und am Gerät ist das bei kleinem Zoom kaum zu lesen.
-      if (Object.values(k.sim.letzte.innenleben || {}).some((i) => !i.versorgt)) k.zeigeMeldung(Anzeige.OHNE_VERSORGUNG, true);
       return true;
     }
 
@@ -234,6 +233,17 @@
     return { starte, stoppe, beende };
   }
 
+  /**
+   * Die Warnung für die Statuszeile zum Stand der laufenden Anlage, sonst ''; eine Meldung und der Hinweis unter dem Zeiger
+   * gehen vor. Sie folgt jedem Zeichnen und verschwindet so mit ihrem Grund, wie auch immer er wegfällt. Ohne Versorgung
+   * läuft nichts, und am Gerät ist das bei kleinem Zoom kaum zu lesen.
+   */
+  function warnungFuer(k) {
+    if (!k.sim || k.status.meldung || k.sim.hinweis) return '';
+    const innen = Object.values((k.sim.letzte && k.sim.letzte.innenleben) || {});
+    return innen.some((i) => !i.versorgt) ? Anzeige.OHNE_VERSORGUNG : '';
+  }
+
   /** Die Bedienung der laufenden Simulation mit Zeiger und Tastatur. */
   function bedienungFuer(k) {
     const { svg } = k;
@@ -259,7 +269,7 @@
       sim.ueber = ueber;
       sim.hinweis = hinweis;
       k.zeichneVorschau();
-      k.statusZeile.textContent = k.statusText();
+      k.aktualisiereAnzeige();
     }
 
     /**
@@ -390,7 +400,8 @@
     });
 
     k.aufraeumer.push(stoppe);
-    return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
+    const warnung = () => warnungFuer(k);
+    return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, warnung, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
   }
 
   global.PlanSimModus = { band, baue };

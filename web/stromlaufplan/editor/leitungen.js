@@ -32,11 +32,14 @@
  *                  Leitung ein Stück gemeinsam hat (Kreuzen ist erlaubt), gewinnt. Gibt es keinen, gilt der erste, der
  *                  keinen Anschluss berührt (der L senkrecht zuerst, wenn er das tut). Null bei gleichen Enden (es gibt
  *                  nichts zu verlegen) und wenn jeder Kandidat einen Anschluss berührt (es gibt keinen Weg).
- *   verlegeMitUmweg(von, nach, hindernisse)   wie verlege; findet es keinen Weg, sucht es einen auf dem Raster mit mehr
+ *   verlegeMitUmweg(von, nach, hindernisse, messung)   wie verlege; findet es keinen Weg, sucht es einen auf dem Raster mit mehr
  *                  Knicken: möglichst nicht auf dem Umriss eines Körpers (dort sähe man die Leitung nicht), dann mit den
  *                  wenigsten Knicken, dann der kürzeste; er berührt keine Anschlüsse und Leitungsenden, läuft nicht längs
  *                  einer fremden Linie und nicht über den linken oder oberen Rand des Plans. Null, wenn es auch so keinen
- *                  Weg gibt. Wo verlege einen Weg findet, ist es genau dieser.
+ *                  Weg gibt. Wo verlege einen Weg findet, ist es genau dieser. Die Suche auf dem Raster untersucht
+ *                  höchstens eine feste Zahl von Zuständen (Rasterpunkt und Richtung), damit die Vorschau beim Ziehen
+ *                  flüssig bleibt; reicht das nicht, gilt ebenfalls: kein Weg. `messung.besucht` (freiwillig) nennt danach
+ *                  die Zahl der untersuchten Zustände, wenn gesucht wurde.
  *   suche(von, ziel, hindernisse)   Linienzug von `von` zu `ziel` ({ punkt } oder { linie }), gesucht auf dem Raster als
  *                  kürzester Weg mit wenigen Knicken. Hindernisse wie bei verlege; zusätzlich berührt der Weg keine Enden
  *                  fremder Leitungen und läuft nicht längs einer fremden Linie. Ist das Ziel eine Linie (Leitung oder
@@ -275,23 +278,15 @@
   const SUCHE_RAND = 5;
   const KNICK_KOSTEN = 3;
   const SUCHE_MAX_KNOTEN = 250000;
+  // Reicht für das ganze Feld eines Plans von 2000 mal 1200 (rund 110000 Zustände).
+  const UMWEG_BUDGET = 110000;
   // Beim Laden zählen Länge und Knicke zusammen: ein Knick so viel wie drei Stufen.
   const GEMISCHT = { knick: KNICK_KOSTEN * RASTER, umriss: 0, abNull: false };
   // Beim Umweg zählt ein Knick mehr als jede Länge, die im Suchfeld möglich ist, und eine Stufe auf dem Umriss eines
   // Körpers mehr als jede Zahl von Knicken: So gilt die Rangfolge Umriss, Knicke, Länge mit einer einzigen Zahl.
-  const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true };
-
-  /** Ob die Stufe von a nach b auf dem Umriss eines Körpers liegt. */
-  function aufUmriss(ax, ay, bx, by, koerper) {
-    return koerper.some((k) => {
-      const x1 = Math.min(k.x1, k.x2);
-      const x2 = Math.max(k.x1, k.x2);
-      const y1 = Math.min(k.y1, k.y2);
-      const y2 = Math.max(k.y1, k.y2);
-      if (ay === by) return (ay === y1 || ay === y2) && Math.min(ax, bx) >= x1 && Math.max(ax, bx) <= x2;
-      return (ax === x1 || ax === x2) && Math.min(ay, by) >= y1 && Math.max(ay, by) <= y2;
-    });
-  }
+  // Der Umweg wird beim Ziehen einer Leitung bei jedem Rasterschritt gesucht und am schwersten ist, keinen zu finden:
+  // Dann wäre das ganze Feld zu untersuchen. Das Budget begrenzt das; ist es erschöpft, gibt es keinen Weg.
+  const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true, budget: UMWEG_BUDGET };
 
   function schluesselVon(x, y) {
     return x + ',' + y;
@@ -311,60 +306,77 @@
     }
   }
 
-  function sucheDirekt(von, ziel, hindernisse, wertung) {
+  // Bits einer Stufe im Suchfeld.
+  const STUFE_GESPERRT = 1;
+  const STUFE_UMRISS = 2;
+
+  /**
+   * Das Suchfeld von (x1, y1) mit `spalten` mal `zeilen` Rasterpunkten, in das alle Hindernisse einmal eingetragen
+   * werden, damit ein Schritt der Suche nur nachsieht und nicht jedes Mal jeden Körper prüft. `punkte` und
+   * `koerperInneres` zählen je Rasterpunkt, `rechts` und `runter` je Stufe von dem Punkt aus nach rechts oder unten.
+   */
+  function suchfeld(x1, y1, spalten, zeilen) {
+    const anzahl = spalten * zeilen;
+    const punkte = new Uint8Array(anzahl);
+    const koerperInneres = new Uint8Array(anzahl);
+    const rechts = new Uint8Array(anzahl);
+    const runter = new Uint8Array(anzahl);
+
+    /** Die Nummer des Rasterpunkts (x, y); -1, wenn er nicht im Feld liegt. */
+    function nummer(x, y) {
+      const s = (x - x1) / RASTER;
+      const z = (y - y1) / RASTER;
+      return Number.isInteger(s) && Number.isInteger(z) && s >= 0 && s < spalten && z >= 0 && z < zeilen ? z * spalten + s : -1;
+    }
+
+    function sperreStufe(ax, ay, bx, by) {
+      const i = nummer(Math.min(ax, bx), Math.min(ay, by));
+      if (i >= 0) (ay === by ? rechts : runter)[i] |= STUFE_GESPERRT;
+    }
+
+    /** Setzt `bit` in `ziel` an allen Stellen der Spalten s1 bis s2 und der Zeilen z1 bis z2, soweit sie im Feld liegen. */
+    function fuelle(ziel, s1, s2, z1, z2, bit) {
+      for (let z = Math.max(z1, 0); z <= Math.min(z2, zeilen - 1); z++) {
+        for (let s = Math.max(s1, 0); s <= Math.min(s2, spalten - 1); s++) ziel[z * spalten + s] |= bit;
+      }
+    }
+
+    /** Ein Körper: Inneres (Punkte und Stufen, die es durchqueren) und Umriss. */
+    function trageKoerper(k) {
+      const kx1 = Math.min(k.x1, k.x2);
+      const kx2 = Math.max(k.x1, k.x2);
+      const ky1 = Math.min(k.y1, k.y2);
+      const ky2 = Math.max(k.y1, k.y2);
+      const sp = (x) => (x - x1) / RASTER;
+      const ze = (y) => (y - y1) / RASTER;
+      // Die Rasterpunkte echt zwischen den Rändern und die Stufen, die ein Stück dazwischen haben.
+      const innenS = [Math.floor(sp(kx1)) + 1, Math.ceil(sp(kx2)) - 1];
+      const innenZ = [Math.floor(ze(ky1)) + 1, Math.ceil(ze(ky2)) - 1];
+      fuelle(koerperInneres, innenS[0], innenS[1], innenZ[0], innenZ[1], 1);
+      if (kx1 < kx2) fuelle(rechts, Math.floor(sp(kx1)), innenS[1], innenZ[0], innenZ[1], STUFE_GESPERRT);
+      if (ky1 < ky2) fuelle(runter, innenS[0], innenS[1], Math.floor(ze(ky1)), innenZ[1], STUFE_GESPERRT);
+      [ky1, ky2].forEach((y) => {
+        if (Number.isInteger(ze(y))) fuelle(rechts, Math.ceil(sp(kx1)), Math.floor(sp(kx2)) - 1, ze(y), ze(y), STUFE_UMRISS);
+      });
+      [kx1, kx2].forEach((x) => {
+        if (Number.isInteger(sp(x))) fuelle(runter, sp(x), sp(x), Math.ceil(ze(ky1)), Math.floor(ze(ky2)) - 1, STUFE_UMRISS);
+      });
+    }
+
+    return { nummer, punkte, koerperInneres, rechts, runter, sperreStufe, trageKoerper };
+  }
+
+  /**
+   * Die Suche auf dem Raster; null ohne Weg. Mit `wertung.budget` auch dann null, wenn sie so viele Zustände untersucht
+   * hat; `messung.besucht` zählt die untersuchten (freiwillig).
+   */
+  function sucheDirekt(von, ziel, hindernisse, wertung, messung) {
     const h = hindernisse || {};
     const start = rasterPunkt(von);
     const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
     const zielStrecken = zielPunkt ? [] : strecken(punkteOderLinie(ziel.linie));
     const koerper = h.koerper || [];
-    const fremde = (h.leitungen || []).map((l) => strecken(punkteVon(l)));
     const anschluesse = (h.anschluesse || []).map(rasterPunkt);
-
-    // Was ein Weg nicht berühren darf: Anschlüsse und Enden fremder Leitungen (ausgenommen Start und Ziel), das Innere von Körpern.
-    const gesperrt = {};
-    const aufFremdem = {};
-    const gesperrteStufen = {};
-    anschluesse.forEach((p) => {
-      gesperrt[schluesselVon(p[0], p[1])] = true;
-    });
-    (h.leitungen || []).forEach((l) => {
-      const zug = punkteVon(l);
-      if (!Array.isArray(zug) || zug.length < 2) return;
-      const letzter = zug[zug.length - 1];
-      gesperrt[schluesselVon(zug[0][0], zug[0][1])] = true;
-      gesperrt[schluesselVon(letzter[0], letzter[1])] = true;
-    });
-    fremde.forEach((liste) => {
-      liste.forEach((st) => {
-        rasterpunkteAn(st, (x, y) => {
-          aufFremdem[schluesselVon(x, y)] = true;
-        });
-        // Längs einer fremden Leitung zu laufen verbindet; die Stufen darauf sind gesperrt.
-        const mal = laenge(st) / RASTER;
-        const dx = Math.sign(st.b[0] - st.a[0]) * RASTER;
-        const dy = Math.sign(st.b[1] - st.a[1]) * RASTER;
-        for (let i = 0; i < mal; i++) {
-          const x = st.a[0] + dx * i;
-          const y = st.a[1] + dy * i;
-          gesperrteStufen[schluesselVon(x, y) + '>' + schluesselVon(x + dx, y + dy)] = true;
-          gesperrteStufen[schluesselVon(x + dx, y + dy) + '>' + schluesselVon(x, y)] = true;
-        }
-      });
-    });
-    delete gesperrt[schluesselVon(start[0], start[1])];
-    if (zielPunkt) delete gesperrt[schluesselVon(zielPunkt[0], zielPunkt[1])];
-
-    // Die Ziele: der Punkt oder alle Rasterpunkte der Linie, die nichts anderes berühren.
-    const ziele = {};
-    if (zielPunkt) ziele[schluesselVon(zielPunkt[0], zielPunkt[1])] = true;
-    else {
-      zielStrecken.forEach((st) => {
-        rasterpunkteAn(st, (x, y) => {
-          const k = schluesselVon(x, y);
-          if (!gesperrt[k] && !aufFremdem[k]) ziele[k] = true;
-        });
-      });
-    }
 
     // Suchfeld: alles, was zählt, mit Rand.
     let x1 = start[0];
@@ -398,19 +410,51 @@
     const links = wertung.abNull ? Math.min(Math.max(x1, 0), start[0], zielPunkt ? zielPunkt[0] : 0) : x1;
     const oben = wertung.abNull ? Math.min(Math.max(y1, 0), start[1], zielPunkt ? zielPunkt[1] : 0) : y1;
 
-    const imKoerper = (x, y) =>
-      koerper.some((k) => {
-        const kx1 = Math.min(k.x1, k.x2);
-        const kx2 = Math.max(k.x1, k.x2);
-        const ky1 = Math.min(k.y1, k.y2);
-        const ky2 = Math.max(k.y1, k.y2);
-        return x > kx1 && x < kx2 && y > ky1 && y < ky2;
-      });
-    const stufeFrei = (ax, ay, bx, by) => {
-      if (gesperrteStufen[schluesselVon(ax, ay) + '>' + schluesselVon(bx, by)]) return false;
-      const st = { a: [ax, ay], b: [bx, by] };
-      return !koerper.some((k) => durchquert(st, k));
+    // Was ein Weg nicht berühren darf: Anschlüsse und Enden fremder Leitungen (ausgenommen Start und Ziel), das Innere von Körpern.
+    const feld = suchfeld(x1, y1, spalten, zeilen);
+    const sperre = (p) => {
+      const i = feld.nummer(p[0], p[1]);
+      if (i >= 0) feld.punkte[i] = 1;
     };
+    const aufFremdem = new Uint8Array(spalten * zeilen);
+    anschluesse.forEach(sperre);
+    (h.leitungen || []).forEach((l) => {
+      const zug = punkteVon(l);
+      if (Array.isArray(zug) && zug.length >= 2) {
+        sperre(zug[0]);
+        sperre(zug[zug.length - 1]);
+      }
+      strecken(zug).forEach((st) => {
+        rasterpunkteAn(st, (x, y) => {
+          const i = feld.nummer(x, y);
+          if (i >= 0) aufFremdem[i] = 1;
+        });
+        // Längs einer fremden Leitung zu laufen verbindet; die Stufen darauf sind gesperrt.
+        const mal = laenge(st) / RASTER;
+        const dx = Math.sign(st.b[0] - st.a[0]) * RASTER;
+        const dy = Math.sign(st.b[1] - st.a[1]) * RASTER;
+        for (let i = 0; i < mal; i++) {
+          const x = st.a[0] + dx * i;
+          const y = st.a[1] + dy * i;
+          feld.sperreStufe(x, y, x + dx, y + dy);
+        }
+      });
+    });
+    koerper.forEach(feld.trageKoerper);
+    feld.punkte[feld.nummer(start[0], start[1])] = 0;
+    if (zielPunkt) feld.punkte[feld.nummer(zielPunkt[0], zielPunkt[1])] = 0;
+
+    // Die Ziele: der Punkt oder alle Rasterpunkte der Linie, die nichts anderes berühren.
+    const ziele = new Uint8Array(spalten * zeilen);
+    if (zielPunkt) ziele[feld.nummer(zielPunkt[0], zielPunkt[1])] = 1;
+    else {
+      zielStrecken.forEach((st) => {
+        rasterpunkteAn(st, (x, y) => {
+          const i = feld.nummer(x, y);
+          if (i >= 0 && !feld.punkte[i] && !aufFremdem[i]) ziele[i] = 1;
+        });
+      });
+    }
 
     // Dijkstra mit Knickstrafe; Zustand: Rasterpunkt und Richtung der letzten Stufe (4: Start).
     const RICHTUNGEN = [
@@ -419,9 +463,8 @@
       { x: -1, y: 0 },
       { x: 1, y: 0 },
     ];
-    const index = (x, y) => ((y - y1) / RASTER) * spalten + (x - x1) / RASTER;
-    const kosten = new Map();
-    const davor = new Map();
+    const kosten = new Float64Array(spalten * zeilen * 5).fill(Infinity);
+    const davor = new Int32Array(spalten * zeilen * 5).fill(-1);
     const halde = [];
     let zaehler = 0;
     const lege = (eintrag) => {
@@ -457,44 +500,46 @@
       }
       return oben;
     };
-    const zustand = (x, y, d) => index(x, y) * 5 + d;
-    kosten.set(zustand(start[0], start[1], 4), 0);
-    lege({ k: 0, n: zaehler++, x: start[0], y: start[1], d: 4 });
-    let fertig = null;
-    while (halde.length > 0 && fertig === null) {
+    const anfang = feld.nummer(start[0], start[1]) * 5 + 4;
+    kosten[anfang] = 0;
+    lege({ k: 0, n: zaehler++, z: anfang });
+    let besucht = 0;
+    let fertig = -1;
+    while (halde.length > 0) {
       const e = nimmKleinsten();
-      const z = zustand(e.x, e.y, e.d);
-      if (e.k > kosten.get(z)) continue;
-      if (ziele[schluesselVon(e.x, e.y)]) {
-        fertig = e;
+      if (e.k > kosten[e.z]) continue;
+      if (besucht === wertung.budget) break;
+      besucht++;
+      const d = e.z % 5;
+      const hier = (e.z - d) / 5;
+      if (ziele[hier]) {
+        fertig = e.z;
         break;
       }
+      const spalte = hier % spalten;
+      const x = x1 + spalte * RASTER;
+      const y = y1 + ((hier - spalte) / spalten) * RASTER;
       for (let r = 0; r < 4; r++) {
-        const nx = e.x + RICHTUNGEN[r].x * RASTER;
-        const ny = e.y + RICHTUNGEN[r].y * RASTER;
+        const nx = x + RICHTUNGEN[r].x * RASTER;
+        const ny = y + RICHTUNGEN[r].y * RASTER;
         if (nx < links || nx > x2 || ny < oben || ny > y2) continue;
-        const k = schluesselVon(nx, ny);
-        if ((gesperrt[k] && !ziele[k]) || imKoerper(nx, ny) || !stufeFrei(e.x, e.y, nx, ny)) continue;
-        const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? wertung.knick : 0) +
-          (wertung.umriss && aufUmriss(e.x, e.y, nx, ny, koerper) ? wertung.umriss : 0);
-        const nz = zustand(nx, ny, r);
-        if (kosten.has(nz) && kosten.get(nz) <= neu) continue;
-        kosten.set(nz, neu);
-        davor.set(nz, z);
-        lege({ k: neu, n: zaehler++, x: nx, y: ny, d: r });
+        const dort = hier + RICHTUNGEN[r].y * spalten + RICHTUNGEN[r].x;
+        const stufe = r < 2 ? feld.runter[r === 0 ? dort : hier] : feld.rechts[r === 2 ? dort : hier];
+        if ((feld.punkte[dort] && !ziele[dort]) || feld.koerperInneres[dort] || stufe & STUFE_GESPERRT) continue;
+        const neu = e.k + RASTER + (d !== 4 && d !== r ? wertung.knick : 0) + (stufe & STUFE_UMRISS ? wertung.umriss : 0);
+        const nz = dort * 5 + r;
+        if (kosten[nz] <= neu) continue;
+        kosten[nz] = neu;
+        davor[nz] = e.z;
+        lege({ k: neu, n: zaehler++, z: nz });
       }
     }
-    if (fertig === null) return null;
+    if (messung) messung.besucht = besucht;
+    if (fertig < 0) return null;
     const rueckwaerts = [];
-    let z = zustand(fertig.x, fertig.y, fertig.d);
-    let ort = [fertig.x, fertig.y];
-    for (;;) {
-      rueckwaerts.push(ort);
-      if (!davor.has(z)) break;
-      z = davor.get(z);
-      const d = z % 5;
-      const i = (z - d) / 5;
-      ort = [x1 + (i % spalten) * RASTER, y1 + Math.floor(i / spalten) * RASTER];
+    for (let z = fertig; z >= 0; z = davor[z]) {
+      const i = Math.floor(z / 5);
+      rueckwaerts.push([x1 + (i % spalten) * RASTER, y1 + Math.floor(i / spalten) * RASTER]);
     }
     return normalisiere(rueckwaerts.reverse());
   }
@@ -506,10 +551,10 @@
   // Mehr Anfänge als diese probiert die Suche nicht: Gibt es von den nächsten keinen Weg, gibt es meist keinen.
   const SUCHE_ANFAENGE = 12;
 
-  function verlegeMitUmweg(von, nach, hindernisse) {
+  function verlegeMitUmweg(von, nach, hindernisse, messung) {
     const einfach = verlege(von, nach, hindernisse);
     if (einfach !== null || gleich(rasterPunkt(von), rasterPunkt(nach))) return einfach;
-    return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG);
+    return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG, messung);
   }
 
   function suche(von, ziel, hindernisse) {

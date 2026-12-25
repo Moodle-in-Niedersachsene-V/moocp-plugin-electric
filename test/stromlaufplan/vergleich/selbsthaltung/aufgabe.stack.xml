@@ -6869,13 +6869,17 @@ else if (strg && taste === 'y') { nimm(); o.wieder(); }
 else if (strg && taste === 'a') { nimm(); o.waehleAlles(); }
 else if (taste === 'delete' || taste === 'backspace') { nimm(); o.loesche(); }
 else if (taste === 'escape') o.esc();
-else if (aufFlaeche && !strg && PFEILE[e.key]) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
+else if (aufFlaeche && !strg && !e.altKey && PFEILE[e.key] && o.gewaehlt()) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
 else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
 const oeffne = o.eigenschaften();
 if (oeffne) { nimm(); oeffne(); }
 } else if (!strg && !e.altKey && Object.prototype.hasOwnProperty.call(weitere, taste)) { nimm(); weitere[taste](); }
 }
-EditorTeile.tasten = { bearbeite };
+function markiereNichts(e) {
+const feld = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && !feld) e.preventDefault();
+}
+EditorTeile.tasten = { bearbeite, markiereNichts };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
@@ -7089,18 +7093,9 @@ return wege.length > 0 ? wege[0] : null;
 const SUCHE_RAND = 5;
 const KNICK_KOSTEN = 3;
 const SUCHE_MAX_KNOTEN = 250000;
+const UMWEG_BUDGET = 110000;
 const GEMISCHT = { knick: KNICK_KOSTEN * RASTER, umriss: 0, abNull: false };
-const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true };
-function aufUmriss(ax, ay, bx, by, koerper) {
-return koerper.some((k) => {
-const x1 = Math.min(k.x1, k.x2);
-const x2 = Math.max(k.x1, k.x2);
-const y1 = Math.min(k.y1, k.y2);
-const y2 = Math.max(k.y1, k.y2);
-if (ay === by) return (ay === y1 || ay === y2) && Math.min(ax, bx) >= x1 && Math.max(ax, bx) <= x2;
-return (ax === x1 || ax === x2) && Math.min(ay, by) >= y1 && Math.max(ay, by) <= y2;
-});
-}
+const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true, budget: UMWEG_BUDGET };
 function schluesselVon(x, y) {
 return x + ',' + y;
 }
@@ -7116,55 +7111,56 @@ x += dx * RASTER;
 y += dy * RASTER;
 }
 }
-function sucheDirekt(von, ziel, hindernisse, wertung) {
+const STUFE_GESPERRT = 1;
+const STUFE_UMRISS = 2;
+function suchfeld(x1, y1, spalten, zeilen) {
+const anzahl = spalten * zeilen;
+const punkte = new Uint8Array(anzahl);
+const koerperInneres = new Uint8Array(anzahl);
+const rechts = new Uint8Array(anzahl);
+const runter = new Uint8Array(anzahl);
+function nummer(x, y) {
+const s = (x - x1) / RASTER;
+const z = (y - y1) / RASTER;
+return Number.isInteger(s) && Number.isInteger(z) && s >= 0 && s < spalten && z >= 0 && z < zeilen ? z * spalten + s : -1;
+}
+function sperreStufe(ax, ay, bx, by) {
+const i = nummer(Math.min(ax, bx), Math.min(ay, by));
+if (i >= 0) (ay === by ? rechts : runter)[i] |= STUFE_GESPERRT;
+}
+function fuelle(ziel, s1, s2, z1, z2, bit) {
+for (let z = Math.max(z1, 0); z <= Math.min(z2, zeilen - 1); z++) {
+for (let s = Math.max(s1, 0); s <= Math.min(s2, spalten - 1); s++) ziel[z * spalten + s] |= bit;
+}
+}
+function trageKoerper(k) {
+const kx1 = Math.min(k.x1, k.x2);
+const kx2 = Math.max(k.x1, k.x2);
+const ky1 = Math.min(k.y1, k.y2);
+const ky2 = Math.max(k.y1, k.y2);
+const sp = (x) => (x - x1) / RASTER;
+const ze = (y) => (y - y1) / RASTER;
+const innenS = [Math.floor(sp(kx1)) + 1, Math.ceil(sp(kx2)) - 1];
+const innenZ = [Math.floor(ze(ky1)) + 1, Math.ceil(ze(ky2)) - 1];
+fuelle(koerperInneres, innenS[0], innenS[1], innenZ[0], innenZ[1], 1);
+if (kx1 < kx2) fuelle(rechts, Math.floor(sp(kx1)), innenS[1], innenZ[0], innenZ[1], STUFE_GESPERRT);
+if (ky1 < ky2) fuelle(runter, innenS[0], innenS[1], Math.floor(ze(ky1)), innenZ[1], STUFE_GESPERRT);
+[ky1, ky2].forEach((y) => {
+if (Number.isInteger(ze(y))) fuelle(rechts, Math.ceil(sp(kx1)), Math.floor(sp(kx2)) - 1, ze(y), ze(y), STUFE_UMRISS);
+});
+[kx1, kx2].forEach((x) => {
+if (Number.isInteger(sp(x))) fuelle(runter, sp(x), sp(x), Math.ceil(ze(ky1)), Math.floor(ze(ky2)) - 1, STUFE_UMRISS);
+});
+}
+return { nummer, punkte, koerperInneres, rechts, runter, sperreStufe, trageKoerper };
+}
+function sucheDirekt(von, ziel, hindernisse, wertung, messung) {
 const h = hindernisse || {};
 const start = rasterPunkt(von);
 const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
 const zielStrecken = zielPunkt ? [] : strecken(punkteOderLinie(ziel.linie));
 const koerper = h.koerper || [];
-const fremde = (h.leitungen || []).map((l) => strecken(punkteVon(l)));
 const anschluesse = (h.anschluesse || []).map(rasterPunkt);
-const gesperrt = {};
-const aufFremdem = {};
-const gesperrteStufen = {};
-anschluesse.forEach((p) => {
-gesperrt[schluesselVon(p[0], p[1])] = true;
-});
-(h.leitungen || []).forEach((l) => {
-const zug = punkteVon(l);
-if (!Array.isArray(zug) || zug.length < 2) return;
-const letzter = zug[zug.length - 1];
-gesperrt[schluesselVon(zug[0][0], zug[0][1])] = true;
-gesperrt[schluesselVon(letzter[0], letzter[1])] = true;
-});
-fremde.forEach((liste) => {
-liste.forEach((st) => {
-rasterpunkteAn(st, (x, y) => {
-aufFremdem[schluesselVon(x, y)] = true;
-});
-const mal = laenge(st) / RASTER;
-const dx = Math.sign(st.b[0] - st.a[0]) * RASTER;
-const dy = Math.sign(st.b[1] - st.a[1]) * RASTER;
-for (let i = 0; i < mal; i++) {
-const x = st.a[0] + dx * i;
-const y = st.a[1] + dy * i;
-gesperrteStufen[schluesselVon(x, y) + '>' + schluesselVon(x + dx, y + dy)] = true;
-gesperrteStufen[schluesselVon(x + dx, y + dy) + '>' + schluesselVon(x, y)] = true;
-}
-});
-});
-delete gesperrt[schluesselVon(start[0], start[1])];
-if (zielPunkt) delete gesperrt[schluesselVon(zielPunkt[0], zielPunkt[1])];
-const ziele = {};
-if (zielPunkt) ziele[schluesselVon(zielPunkt[0], zielPunkt[1])] = true;
-else {
-zielStrecken.forEach((st) => {
-rasterpunkteAn(st, (x, y) => {
-const k = schluesselVon(x, y);
-if (!gesperrt[k] && !aufFremdem[k]) ziele[k] = true;
-});
-});
-}
 let x1 = start[0];
 let y1 = start[1];
 let x2 = start[0];
@@ -7194,28 +7190,55 @@ const zeilen = (y2 - y1) / RASTER + 1;
 if (spalten * zeilen > SUCHE_MAX_KNOTEN) return null;
 const links = wertung.abNull ? Math.min(Math.max(x1, 0), start[0], zielPunkt ? zielPunkt[0] : 0) : x1;
 const oben = wertung.abNull ? Math.min(Math.max(y1, 0), start[1], zielPunkt ? zielPunkt[1] : 0) : y1;
-const imKoerper = (x, y) =>
-koerper.some((k) => {
-const kx1 = Math.min(k.x1, k.x2);
-const kx2 = Math.max(k.x1, k.x2);
-const ky1 = Math.min(k.y1, k.y2);
-const ky2 = Math.max(k.y1, k.y2);
-return x > kx1 && x < kx2 && y > ky1 && y < ky2;
-});
-const stufeFrei = (ax, ay, bx, by) => {
-if (gesperrteStufen[schluesselVon(ax, ay) + '>' + schluesselVon(bx, by)]) return false;
-const st = { a: [ax, ay], b: [bx, by] };
-return !koerper.some((k) => durchquert(st, k));
+const feld = suchfeld(x1, y1, spalten, zeilen);
+const sperre = (p) => {
+const i = feld.nummer(p[0], p[1]);
+if (i >= 0) feld.punkte[i] = 1;
 };
+const aufFremdem = new Uint8Array(spalten * zeilen);
+anschluesse.forEach(sperre);
+(h.leitungen || []).forEach((l) => {
+const zug = punkteVon(l);
+if (Array.isArray(zug) && zug.length >= 2) {
+sperre(zug[0]);
+sperre(zug[zug.length - 1]);
+}
+strecken(zug).forEach((st) => {
+rasterpunkteAn(st, (x, y) => {
+const i = feld.nummer(x, y);
+if (i >= 0) aufFremdem[i] = 1;
+});
+const mal = laenge(st) / RASTER;
+const dx = Math.sign(st.b[0] - st.a[0]) * RASTER;
+const dy = Math.sign(st.b[1] - st.a[1]) * RASTER;
+for (let i = 0; i < mal; i++) {
+const x = st.a[0] + dx * i;
+const y = st.a[1] + dy * i;
+feld.sperreStufe(x, y, x + dx, y + dy);
+}
+});
+});
+koerper.forEach(feld.trageKoerper);
+feld.punkte[feld.nummer(start[0], start[1])] = 0;
+if (zielPunkt) feld.punkte[feld.nummer(zielPunkt[0], zielPunkt[1])] = 0;
+const ziele = new Uint8Array(spalten * zeilen);
+if (zielPunkt) ziele[feld.nummer(zielPunkt[0], zielPunkt[1])] = 1;
+else {
+zielStrecken.forEach((st) => {
+rasterpunkteAn(st, (x, y) => {
+const i = feld.nummer(x, y);
+if (i >= 0 && !feld.punkte[i] && !aufFremdem[i]) ziele[i] = 1;
+});
+});
+}
 const RICHTUNGEN = [
 { x: 0, y: -1 },
 { x: 0, y: 1 },
 { x: -1, y: 0 },
 { x: 1, y: 0 },
 ];
-const index = (x, y) => ((y - y1) / RASTER) * spalten + (x - x1) / RASTER;
-const kosten = new Map();
-const davor = new Map();
+const kosten = new Float64Array(spalten * zeilen * 5).fill(Infinity);
+const davor = new Int32Array(spalten * zeilen * 5).fill(-1);
 const halde = [];
 let zaehler = 0;
 const lege = (eintrag) => {
@@ -7251,44 +7274,46 @@ i = m;
 }
 return oben;
 };
-const zustand = (x, y, d) => index(x, y) * 5 + d;
-kosten.set(zustand(start[0], start[1], 4), 0);
-lege({ k: 0, n: zaehler++, x: start[0], y: start[1], d: 4 });
-let fertig = null;
-while (halde.length > 0 && fertig === null) {
+const anfang = feld.nummer(start[0], start[1]) * 5 + 4;
+kosten[anfang] = 0;
+lege({ k: 0, n: zaehler++, z: anfang });
+let besucht = 0;
+let fertig = -1;
+while (halde.length > 0) {
 const e = nimmKleinsten();
-const z = zustand(e.x, e.y, e.d);
-if (e.k > kosten.get(z)) continue;
-if (ziele[schluesselVon(e.x, e.y)]) {
-fertig = e;
+if (e.k > kosten[e.z]) continue;
+if (besucht === wertung.budget) break;
+besucht++;
+const d = e.z % 5;
+const hier = (e.z - d) / 5;
+if (ziele[hier]) {
+fertig = e.z;
 break;
 }
+const spalte = hier % spalten;
+const x = x1 + spalte * RASTER;
+const y = y1 + ((hier - spalte) / spalten) * RASTER;
 for (let r = 0; r < 4; r++) {
-const nx = e.x + RICHTUNGEN[r].x * RASTER;
-const ny = e.y + RICHTUNGEN[r].y * RASTER;
+const nx = x + RICHTUNGEN[r].x * RASTER;
+const ny = y + RICHTUNGEN[r].y * RASTER;
 if (nx < links || nx > x2 || ny < oben || ny > y2) continue;
-const k = schluesselVon(nx, ny);
-if ((gesperrt[k] && !ziele[k]) || imKoerper(nx, ny) || !stufeFrei(e.x, e.y, nx, ny)) continue;
-const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? wertung.knick : 0) +
-(wertung.umriss && aufUmriss(e.x, e.y, nx, ny, koerper) ? wertung.umriss : 0);
-const nz = zustand(nx, ny, r);
-if (kosten.has(nz) && kosten.get(nz) <= neu) continue;
-kosten.set(nz, neu);
-davor.set(nz, z);
-lege({ k: neu, n: zaehler++, x: nx, y: ny, d: r });
+const dort = hier + RICHTUNGEN[r].y * spalten + RICHTUNGEN[r].x;
+const stufe = r < 2 ? feld.runter[r === 0 ? dort : hier] : feld.rechts[r === 2 ? dort : hier];
+if ((feld.punkte[dort] && !ziele[dort]) || feld.koerperInneres[dort] || stufe & STUFE_GESPERRT) continue;
+const neu = e.k + RASTER + (d !== 4 && d !== r ? wertung.knick : 0) + (stufe & STUFE_UMRISS ? wertung.umriss : 0);
+const nz = dort * 5 + r;
+if (kosten[nz] <= neu) continue;
+kosten[nz] = neu;
+davor[nz] = e.z;
+lege({ k: neu, n: zaehler++, z: nz });
 }
 }
-if (fertig === null) return null;
+if (messung) messung.besucht = besucht;
+if (fertig < 0) return null;
 const rueckwaerts = [];
-let z = zustand(fertig.x, fertig.y, fertig.d);
-let ort = [fertig.x, fertig.y];
-for (;;) {
-rueckwaerts.push(ort);
-if (!davor.has(z)) break;
-z = davor.get(z);
-const d = z % 5;
-const i = (z - d) / 5;
-ort = [x1 + (i % spalten) * RASTER, y1 + Math.floor(i / spalten) * RASTER];
+for (let z = fertig; z >= 0; z = davor[z]) {
+const i = Math.floor(z / 5);
+rueckwaerts.push([x1 + (i % spalten) * RASTER, y1 + Math.floor(i / spalten) * RASTER]);
 }
 return normalisiere(rueckwaerts.reverse());
 }
@@ -7296,10 +7321,10 @@ function vergleicheEintrag(a, b) {
 return a.k - b.k || a.n - b.n;
 }
 const SUCHE_ANFAENGE = 12;
-function verlegeMitUmweg(von, nach, hindernisse) {
+function verlegeMitUmweg(von, nach, hindernisse, messung) {
 const einfach = verlege(von, nach, hindernisse);
 if (einfach !== null || gleich(rasterPunkt(von), rasterPunkt(nach))) return einfach;
-return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG);
+return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG, messung);
 }
 function suche(von, ziel, hindernisse) {
 const direkt = sucheDirekt(von, ziel, hindernisse, GEMISCHT);
@@ -8966,6 +8991,12 @@ const erster = b ? '„' + bauteilTitel(b) + '“' : 'Die Leitung';
 const rest = fest.length - 1;
 if (rest === 0) return erster + ' gehört zur gesperrten Vorgabe und lässt sich nicht ' + tat + '.';
 return (b ? erster : 'Eine Leitung') + ' und ' + rest + ' weitere Teile gehören zur gesperrten Vorgabe und lassen sich nicht ' + tat + '.';
+}
+festBleibtSatz(ids, tat) {
+const satz = this.festSatz(ids, tat);
+if (satz === '') return '';
+const mehrere = (typeof ids === 'string' ? [ids] : ids).filter((id) => this.istFest(id)).length > 1;
+return satz + (mehrere ? ' Sie bleiben stehen.' : ' Es bleibt stehen.');
 }
 _vorgabe() {
 const v = this.aufgabe.ausgangsstellung;
@@ -10970,7 +11001,7 @@ if (a.festSatz) k.zeigeMeldung(ZIEHEN.bleibtText(a), true);
 stelleWieder(a) { modell().stelleWieder(a.vorher); k.geaendert(); },
 waehle: (ids) => k.waehle(ids),
 gesperrtText: (a) => modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.',
-bleibtText: (a) => a.festSatz + ' Es bleibt stehen.',
+bleibtText: (a) => a.bleibtSatz,
 melde: (text) => k.zeigeMeldung(text, true),
 };
 return { ARTEN, ZIEHEN };
@@ -10992,7 +11023,7 @@ return;
 }
 const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
 k.zug.beginneZiehen(e, {
-beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'),
+beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'), bleibtSatz: modell().festBleibtSatz(alle, 'verschieben'),
 ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
 start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
 });
@@ -11132,7 +11163,7 @@ svg.addEventListener('pointerdown', beiRunter);
 svg.addEventListener('pointerleave', () => {
 if (k.aktion) return;
 setzeHover(null);
-if (!k.leistenZug) k.palette.entferneVorschau();
+if (!k.palette.zieht()) k.palette.entferneVorschau();
 });
 svg.addEventListener('contextmenu', kontextmenue);
 k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });
@@ -11869,7 +11900,6 @@ halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: 
 };
 k.programmAnzeige.beginne();
 k.zeichne();
-if (Object.values(k.sim.letzte.innenleben || {}).some((i) => !i.versorgt)) k.zeigeMeldung(Anzeige.OHNE_VERSORGUNG, true);
 return true;
 }
 function stoppe() {
@@ -11892,6 +11922,11 @@ k.flaeche.scrollTop = scroll.y;
 }
 return { starte, stoppe, beende };
 }
+function warnungFuer(k) {
+if (!k.sim || k.status.meldung || k.sim.hinweis) return '';
+const innen = Object.values((k.sim.letzte && k.sim.letzte.innenleben) || {});
+return innen.some((i) => !i.versorgt) ? Anzeige.OHNE_VERSORGUNG : '';
+}
 function bedienungFuer(k) {
 const { svg } = k;
 const meldeFehler = meldeFehlerFuer(k);
@@ -11912,7 +11947,7 @@ sim.hover = info;
 sim.ueber = ueber;
 sim.hinweis = hinweis;
 k.zeichneVorschau();
-k.statusZeile.textContent = k.statusText();
+k.aktualisiereAnzeige();
 }
 function hervorgehoben() {
 const n = document.activeElement;
@@ -12018,7 +12053,8 @@ k.sim.zaehler = {};
 meldeFehler(k.sim.steuerung.zuruecksetze());
 });
 k.aufraeumer.push(stoppe);
-return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
+const warnung = () => warnungFuer(k);
+return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, warnung, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
 }
 global.PlanSimModus = { band, baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -12649,7 +12685,7 @@ k.vorschauEbene.replaceChildren(...zugehoerige.concat(teile, vorschauGriffe(k)))
 function statusText(k) {
 if (k.status.meldung) return k.status.meldung;
 if (k.sim) {
-return k.sim.hinweis || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
+return k.sim.hinweis || k.simModus.warnung() || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
 + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
 }
 if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. ' + (k.programm.bauteile().length ? 'Ein Doppelklick auf die LOGO! zeigt ihr Programm. ' : '') + 'Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
@@ -12749,7 +12785,7 @@ knoepfe.musterZurueck.hidden = !verandert || k.lesen || simuliert;
 function aktualisiereAnzeige(k) {
 const simuliert = k.sim !== null;
 aktualisiereKnoepfe(k, simuliert);
-k.status.klassen(false);
+k.status.klassen(simuliert && k.simModus.warnung() !== '');
 if (k.knoepfe.muster) aktualisiereMusterband(k, simuliert);
 if (k.erstell) k.erstell.aktualisiere(simuliert);
 k.statusZeile.textContent = statusText(k);
@@ -12775,7 +12811,7 @@ return !!r.ok;
 }
 function ohneFeste(k, ids, tat) {
 const fest = ids.filter((id) => k.modell.istFest(id));
-return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat) };
+return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat), bleibt: k.modell.festBleibtSatz(fest, tat) };
 }
 function loescheAuswahl(k) {
 if (k.lesen || !k.auswahl.ids().length) return;
@@ -12784,7 +12820,7 @@ if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return
 if (!ergebnisAnzeigen(k, k.modell.loesche(t.frei))) return;
 k.auswahl.leere();
 k.geaendert();
-if (t.satz !== '') k.zeigeMeldung(t.satz + ' Sie bleiben stehen.', true);
+if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
 }
 function dreheAuswahl(k) {
 if (k.lesen) return;
@@ -12792,7 +12828,7 @@ const t = ohneFeste(k, k.auswahl.ids().filter(k.bauteilMitId), 'drehen');
 if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
 if (!ergebnisAnzeigen(k, k.modell.drehe(t.frei, 90))) return;
 k.geaendert();
-if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
 }
 function nachSchritt(k, gelungen) {
 if (!gelungen) return;
@@ -12835,7 +12871,7 @@ return ergebnis;
 });
 if (ergebnisAnzeigen(k, r)) {
 k.geaendert();
-if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
 }
 }
 function schiebeStueck(k, dx, dy) {
@@ -12861,6 +12897,7 @@ zieht: !!k.aktion,
 brichAb: () => k.zeiger.brichAb(),
 zurueck: () => zurueck(k),
 wieder: () => wieder(k),
+gewaehlt: () => k.auswahl.ids().length > 0,
 waehleAlles: () => { k.waehle(k.alleIds()); k.zeichne(); },
 loesche: () => loescheAuswahl(k),
 flaechen: [k.wurzel, k.flaeche, k.svg],
@@ -12882,6 +12919,7 @@ function beiTaste(k, e) {
 if (k.dateiMenue.schliesseOffenes(e)) return;
 if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
 if (k.dateiMenue.taste(e)) return;
+if (k.sim || k.lesen) EditorTeile.tasten.markiereNichts(e);
 if (k.sim) {
 if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
 return;
@@ -17243,13 +17281,17 @@ else if (strg && taste === 'y') { nimm(); o.wieder(); }
 else if (strg && taste === 'a') { nimm(); o.waehleAlles(); }
 else if (taste === 'delete' || taste === 'backspace') { nimm(); o.loesche(); }
 else if (taste === 'escape') o.esc();
-else if (aufFlaeche && !strg && PFEILE[e.key]) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
+else if (aufFlaeche && !strg && !e.altKey && PFEILE[e.key] && o.gewaehlt()) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
 else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
 const oeffne = o.eigenschaften();
 if (oeffne) { nimm(); oeffne(); }
 } else if (!strg && !e.altKey && Object.prototype.hasOwnProperty.call(weitere, taste)) { nimm(); weitere[taste](); }
 }
-EditorTeile.tasten = { bearbeite };
+function markiereNichts(e) {
+const feld = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && !feld) e.preventDefault();
+}
+EditorTeile.tasten = { bearbeite, markiereNichts };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
@@ -17463,18 +17505,9 @@ return wege.length > 0 ? wege[0] : null;
 const SUCHE_RAND = 5;
 const KNICK_KOSTEN = 3;
 const SUCHE_MAX_KNOTEN = 250000;
+const UMWEG_BUDGET = 110000;
 const GEMISCHT = { knick: KNICK_KOSTEN * RASTER, umriss: 0, abNull: false };
-const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true };
-function aufUmriss(ax, ay, bx, by, koerper) {
-return koerper.some((k) => {
-const x1 = Math.min(k.x1, k.x2);
-const x2 = Math.max(k.x1, k.x2);
-const y1 = Math.min(k.y1, k.y2);
-const y2 = Math.max(k.y1, k.y2);
-if (ay === by) return (ay === y1 || ay === y2) && Math.min(ax, bx) >= x1 && Math.max(ax, bx) <= x2;
-return (ax === x1 || ax === x2) && Math.min(ay, by) >= y1 && Math.max(ay, by) <= y2;
-});
-}
+const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true, budget: UMWEG_BUDGET };
 function schluesselVon(x, y) {
 return x + ',' + y;
 }
@@ -17490,55 +17523,56 @@ x += dx * RASTER;
 y += dy * RASTER;
 }
 }
-function sucheDirekt(von, ziel, hindernisse, wertung) {
+const STUFE_GESPERRT = 1;
+const STUFE_UMRISS = 2;
+function suchfeld(x1, y1, spalten, zeilen) {
+const anzahl = spalten * zeilen;
+const punkte = new Uint8Array(anzahl);
+const koerperInneres = new Uint8Array(anzahl);
+const rechts = new Uint8Array(anzahl);
+const runter = new Uint8Array(anzahl);
+function nummer(x, y) {
+const s = (x - x1) / RASTER;
+const z = (y - y1) / RASTER;
+return Number.isInteger(s) && Number.isInteger(z) && s >= 0 && s < spalten && z >= 0 && z < zeilen ? z * spalten + s : -1;
+}
+function sperreStufe(ax, ay, bx, by) {
+const i = nummer(Math.min(ax, bx), Math.min(ay, by));
+if (i >= 0) (ay === by ? rechts : runter)[i] |= STUFE_GESPERRT;
+}
+function fuelle(ziel, s1, s2, z1, z2, bit) {
+for (let z = Math.max(z1, 0); z <= Math.min(z2, zeilen - 1); z++) {
+for (let s = Math.max(s1, 0); s <= Math.min(s2, spalten - 1); s++) ziel[z * spalten + s] |= bit;
+}
+}
+function trageKoerper(k) {
+const kx1 = Math.min(k.x1, k.x2);
+const kx2 = Math.max(k.x1, k.x2);
+const ky1 = Math.min(k.y1, k.y2);
+const ky2 = Math.max(k.y1, k.y2);
+const sp = (x) => (x - x1) / RASTER;
+const ze = (y) => (y - y1) / RASTER;
+const innenS = [Math.floor(sp(kx1)) + 1, Math.ceil(sp(kx2)) - 1];
+const innenZ = [Math.floor(ze(ky1)) + 1, Math.ceil(ze(ky2)) - 1];
+fuelle(koerperInneres, innenS[0], innenS[1], innenZ[0], innenZ[1], 1);
+if (kx1 < kx2) fuelle(rechts, Math.floor(sp(kx1)), innenS[1], innenZ[0], innenZ[1], STUFE_GESPERRT);
+if (ky1 < ky2) fuelle(runter, innenS[0], innenS[1], Math.floor(ze(ky1)), innenZ[1], STUFE_GESPERRT);
+[ky1, ky2].forEach((y) => {
+if (Number.isInteger(ze(y))) fuelle(rechts, Math.ceil(sp(kx1)), Math.floor(sp(kx2)) - 1, ze(y), ze(y), STUFE_UMRISS);
+});
+[kx1, kx2].forEach((x) => {
+if (Number.isInteger(sp(x))) fuelle(runter, sp(x), sp(x), Math.ceil(ze(ky1)), Math.floor(ze(ky2)) - 1, STUFE_UMRISS);
+});
+}
+return { nummer, punkte, koerperInneres, rechts, runter, sperreStufe, trageKoerper };
+}
+function sucheDirekt(von, ziel, hindernisse, wertung, messung) {
 const h = hindernisse || {};
 const start = rasterPunkt(von);
 const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
 const zielStrecken = zielPunkt ? [] : strecken(punkteOderLinie(ziel.linie));
 const koerper = h.koerper || [];
-const fremde = (h.leitungen || []).map((l) => strecken(punkteVon(l)));
 const anschluesse = (h.anschluesse || []).map(rasterPunkt);
-const gesperrt = {};
-const aufFremdem = {};
-const gesperrteStufen = {};
-anschluesse.forEach((p) => {
-gesperrt[schluesselVon(p[0], p[1])] = true;
-});
-(h.leitungen || []).forEach((l) => {
-const zug = punkteVon(l);
-if (!Array.isArray(zug) || zug.length < 2) return;
-const letzter = zug[zug.length - 1];
-gesperrt[schluesselVon(zug[0][0], zug[0][1])] = true;
-gesperrt[schluesselVon(letzter[0], letzter[1])] = true;
-});
-fremde.forEach((liste) => {
-liste.forEach((st) => {
-rasterpunkteAn(st, (x, y) => {
-aufFremdem[schluesselVon(x, y)] = true;
-});
-const mal = laenge(st) / RASTER;
-const dx = Math.sign(st.b[0] - st.a[0]) * RASTER;
-const dy = Math.sign(st.b[1] - st.a[1]) * RASTER;
-for (let i = 0; i < mal; i++) {
-const x = st.a[0] + dx * i;
-const y = st.a[1] + dy * i;
-gesperrteStufen[schluesselVon(x, y) + '>' + schluesselVon(x + dx, y + dy)] = true;
-gesperrteStufen[schluesselVon(x + dx, y + dy) + '>' + schluesselVon(x, y)] = true;
-}
-});
-});
-delete gesperrt[schluesselVon(start[0], start[1])];
-if (zielPunkt) delete gesperrt[schluesselVon(zielPunkt[0], zielPunkt[1])];
-const ziele = {};
-if (zielPunkt) ziele[schluesselVon(zielPunkt[0], zielPunkt[1])] = true;
-else {
-zielStrecken.forEach((st) => {
-rasterpunkteAn(st, (x, y) => {
-const k = schluesselVon(x, y);
-if (!gesperrt[k] && !aufFremdem[k]) ziele[k] = true;
-});
-});
-}
 let x1 = start[0];
 let y1 = start[1];
 let x2 = start[0];
@@ -17568,28 +17602,55 @@ const zeilen = (y2 - y1) / RASTER + 1;
 if (spalten * zeilen > SUCHE_MAX_KNOTEN) return null;
 const links = wertung.abNull ? Math.min(Math.max(x1, 0), start[0], zielPunkt ? zielPunkt[0] : 0) : x1;
 const oben = wertung.abNull ? Math.min(Math.max(y1, 0), start[1], zielPunkt ? zielPunkt[1] : 0) : y1;
-const imKoerper = (x, y) =>
-koerper.some((k) => {
-const kx1 = Math.min(k.x1, k.x2);
-const kx2 = Math.max(k.x1, k.x2);
-const ky1 = Math.min(k.y1, k.y2);
-const ky2 = Math.max(k.y1, k.y2);
-return x > kx1 && x < kx2 && y > ky1 && y < ky2;
-});
-const stufeFrei = (ax, ay, bx, by) => {
-if (gesperrteStufen[schluesselVon(ax, ay) + '>' + schluesselVon(bx, by)]) return false;
-const st = { a: [ax, ay], b: [bx, by] };
-return !koerper.some((k) => durchquert(st, k));
+const feld = suchfeld(x1, y1, spalten, zeilen);
+const sperre = (p) => {
+const i = feld.nummer(p[0], p[1]);
+if (i >= 0) feld.punkte[i] = 1;
 };
+const aufFremdem = new Uint8Array(spalten * zeilen);
+anschluesse.forEach(sperre);
+(h.leitungen || []).forEach((l) => {
+const zug = punkteVon(l);
+if (Array.isArray(zug) && zug.length >= 2) {
+sperre(zug[0]);
+sperre(zug[zug.length - 1]);
+}
+strecken(zug).forEach((st) => {
+rasterpunkteAn(st, (x, y) => {
+const i = feld.nummer(x, y);
+if (i >= 0) aufFremdem[i] = 1;
+});
+const mal = laenge(st) / RASTER;
+const dx = Math.sign(st.b[0] - st.a[0]) * RASTER;
+const dy = Math.sign(st.b[1] - st.a[1]) * RASTER;
+for (let i = 0; i < mal; i++) {
+const x = st.a[0] + dx * i;
+const y = st.a[1] + dy * i;
+feld.sperreStufe(x, y, x + dx, y + dy);
+}
+});
+});
+koerper.forEach(feld.trageKoerper);
+feld.punkte[feld.nummer(start[0], start[1])] = 0;
+if (zielPunkt) feld.punkte[feld.nummer(zielPunkt[0], zielPunkt[1])] = 0;
+const ziele = new Uint8Array(spalten * zeilen);
+if (zielPunkt) ziele[feld.nummer(zielPunkt[0], zielPunkt[1])] = 1;
+else {
+zielStrecken.forEach((st) => {
+rasterpunkteAn(st, (x, y) => {
+const i = feld.nummer(x, y);
+if (i >= 0 && !feld.punkte[i] && !aufFremdem[i]) ziele[i] = 1;
+});
+});
+}
 const RICHTUNGEN = [
 { x: 0, y: -1 },
 { x: 0, y: 1 },
 { x: -1, y: 0 },
 { x: 1, y: 0 },
 ];
-const index = (x, y) => ((y - y1) / RASTER) * spalten + (x - x1) / RASTER;
-const kosten = new Map();
-const davor = new Map();
+const kosten = new Float64Array(spalten * zeilen * 5).fill(Infinity);
+const davor = new Int32Array(spalten * zeilen * 5).fill(-1);
 const halde = [];
 let zaehler = 0;
 const lege = (eintrag) => {
@@ -17625,44 +17686,46 @@ i = m;
 }
 return oben;
 };
-const zustand = (x, y, d) => index(x, y) * 5 + d;
-kosten.set(zustand(start[0], start[1], 4), 0);
-lege({ k: 0, n: zaehler++, x: start[0], y: start[1], d: 4 });
-let fertig = null;
-while (halde.length > 0 && fertig === null) {
+const anfang = feld.nummer(start[0], start[1]) * 5 + 4;
+kosten[anfang] = 0;
+lege({ k: 0, n: zaehler++, z: anfang });
+let besucht = 0;
+let fertig = -1;
+while (halde.length > 0) {
 const e = nimmKleinsten();
-const z = zustand(e.x, e.y, e.d);
-if (e.k > kosten.get(z)) continue;
-if (ziele[schluesselVon(e.x, e.y)]) {
-fertig = e;
+if (e.k > kosten[e.z]) continue;
+if (besucht === wertung.budget) break;
+besucht++;
+const d = e.z % 5;
+const hier = (e.z - d) / 5;
+if (ziele[hier]) {
+fertig = e.z;
 break;
 }
+const spalte = hier % spalten;
+const x = x1 + spalte * RASTER;
+const y = y1 + ((hier - spalte) / spalten) * RASTER;
 for (let r = 0; r < 4; r++) {
-const nx = e.x + RICHTUNGEN[r].x * RASTER;
-const ny = e.y + RICHTUNGEN[r].y * RASTER;
+const nx = x + RICHTUNGEN[r].x * RASTER;
+const ny = y + RICHTUNGEN[r].y * RASTER;
 if (nx < links || nx > x2 || ny < oben || ny > y2) continue;
-const k = schluesselVon(nx, ny);
-if ((gesperrt[k] && !ziele[k]) || imKoerper(nx, ny) || !stufeFrei(e.x, e.y, nx, ny)) continue;
-const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? wertung.knick : 0) +
-(wertung.umriss && aufUmriss(e.x, e.y, nx, ny, koerper) ? wertung.umriss : 0);
-const nz = zustand(nx, ny, r);
-if (kosten.has(nz) && kosten.get(nz) <= neu) continue;
-kosten.set(nz, neu);
-davor.set(nz, z);
-lege({ k: neu, n: zaehler++, x: nx, y: ny, d: r });
+const dort = hier + RICHTUNGEN[r].y * spalten + RICHTUNGEN[r].x;
+const stufe = r < 2 ? feld.runter[r === 0 ? dort : hier] : feld.rechts[r === 2 ? dort : hier];
+if ((feld.punkte[dort] && !ziele[dort]) || feld.koerperInneres[dort] || stufe & STUFE_GESPERRT) continue;
+const neu = e.k + RASTER + (d !== 4 && d !== r ? wertung.knick : 0) + (stufe & STUFE_UMRISS ? wertung.umriss : 0);
+const nz = dort * 5 + r;
+if (kosten[nz] <= neu) continue;
+kosten[nz] = neu;
+davor[nz] = e.z;
+lege({ k: neu, n: zaehler++, z: nz });
 }
 }
-if (fertig === null) return null;
+if (messung) messung.besucht = besucht;
+if (fertig < 0) return null;
 const rueckwaerts = [];
-let z = zustand(fertig.x, fertig.y, fertig.d);
-let ort = [fertig.x, fertig.y];
-for (;;) {
-rueckwaerts.push(ort);
-if (!davor.has(z)) break;
-z = davor.get(z);
-const d = z % 5;
-const i = (z - d) / 5;
-ort = [x1 + (i % spalten) * RASTER, y1 + Math.floor(i / spalten) * RASTER];
+for (let z = fertig; z >= 0; z = davor[z]) {
+const i = Math.floor(z / 5);
+rueckwaerts.push([x1 + (i % spalten) * RASTER, y1 + Math.floor(i / spalten) * RASTER]);
 }
 return normalisiere(rueckwaerts.reverse());
 }
@@ -17670,10 +17733,10 @@ function vergleicheEintrag(a, b) {
 return a.k - b.k || a.n - b.n;
 }
 const SUCHE_ANFAENGE = 12;
-function verlegeMitUmweg(von, nach, hindernisse) {
+function verlegeMitUmweg(von, nach, hindernisse, messung) {
 const einfach = verlege(von, nach, hindernisse);
 if (einfach !== null || gleich(rasterPunkt(von), rasterPunkt(nach))) return einfach;
-return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG);
+return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG, messung);
 }
 function suche(von, ziel, hindernisse) {
 const direkt = sucheDirekt(von, ziel, hindernisse, GEMISCHT);
@@ -19340,6 +19403,12 @@ const erster = b ? '„' + bauteilTitel(b) + '“' : 'Die Leitung';
 const rest = fest.length - 1;
 if (rest === 0) return erster + ' gehört zur gesperrten Vorgabe und lässt sich nicht ' + tat + '.';
 return (b ? erster : 'Eine Leitung') + ' und ' + rest + ' weitere Teile gehören zur gesperrten Vorgabe und lassen sich nicht ' + tat + '.';
+}
+festBleibtSatz(ids, tat) {
+const satz = this.festSatz(ids, tat);
+if (satz === '') return '';
+const mehrere = (typeof ids === 'string' ? [ids] : ids).filter((id) => this.istFest(id)).length > 1;
+return satz + (mehrere ? ' Sie bleiben stehen.' : ' Es bleibt stehen.');
 }
 _vorgabe() {
 const v = this.aufgabe.ausgangsstellung;
@@ -21344,7 +21413,7 @@ if (a.festSatz) k.zeigeMeldung(ZIEHEN.bleibtText(a), true);
 stelleWieder(a) { modell().stelleWieder(a.vorher); k.geaendert(); },
 waehle: (ids) => k.waehle(ids),
 gesperrtText: (a) => modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.',
-bleibtText: (a) => a.festSatz + ' Es bleibt stehen.',
+bleibtText: (a) => a.bleibtSatz,
 melde: (text) => k.zeigeMeldung(text, true),
 };
 return { ARTEN, ZIEHEN };
@@ -21366,7 +21435,7 @@ return;
 }
 const einzeln = ids.length === 1 ? k.bauteilMitId(ids[0]) : null;
 k.zug.beginneZiehen(e, {
-beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'),
+beweglich: true, festSatz: modell().festSatz(alle, 'verschieben'), bleibtSatz: modell().festBleibtSatz(alle, 'verschieben'),
 ids: ids, px: p.x, py: p.y, vorher: modell().merke(), grenze: k.untereGrenze(ids), klickAuf: e.shiftKey ? null : id,
 start: einzeln ? { typ: einzeln.typ, dreh: einzeln.dreh || 0, x: einzeln.x, y: einzeln.y } : null,
 });
@@ -21506,7 +21575,7 @@ svg.addEventListener('pointerdown', beiRunter);
 svg.addEventListener('pointerleave', () => {
 if (k.aktion) return;
 setzeHover(null);
-if (!k.leistenZug) k.palette.entferneVorschau();
+if (!k.palette.zieht()) k.palette.entferneVorschau();
 });
 svg.addEventListener('contextmenu', kontextmenue);
 k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });
@@ -22243,7 +22312,6 @@ halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: 
 };
 k.programmAnzeige.beginne();
 k.zeichne();
-if (Object.values(k.sim.letzte.innenleben || {}).some((i) => !i.versorgt)) k.zeigeMeldung(Anzeige.OHNE_VERSORGUNG, true);
 return true;
 }
 function stoppe() {
@@ -22266,6 +22334,11 @@ k.flaeche.scrollTop = scroll.y;
 }
 return { starte, stoppe, beende };
 }
+function warnungFuer(k) {
+if (!k.sim || k.status.meldung || k.sim.hinweis) return '';
+const innen = Object.values((k.sim.letzte && k.sim.letzte.innenleben) || {});
+return innen.some((i) => !i.versorgt) ? Anzeige.OHNE_VERSORGUNG : '';
+}
 function bedienungFuer(k) {
 const { svg } = k;
 const meldeFehler = meldeFehlerFuer(k);
@@ -22286,7 +22359,7 @@ sim.hover = info;
 sim.ueber = ueber;
 sim.hinweis = hinweis;
 k.zeichneVorschau();
-k.statusZeile.textContent = k.statusText();
+k.aktualisiereAnzeige();
 }
 function hervorgehoben() {
 const n = document.activeElement;
@@ -22392,7 +22465,8 @@ k.sim.zaehler = {};
 meldeFehler(k.sim.steuerung.zuruecksetze());
 });
 k.aufraeumer.push(stoppe);
-return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
+const warnung = () => warnungFuer(k);
+return { starte, stoppe, beende, beginneZeichnen, aktualisiereBand, warnung, hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste };
 }
 global.PlanSimModus = { band, baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -23023,7 +23097,7 @@ k.vorschauEbene.replaceChildren(...zugehoerige.concat(teile, vorschauGriffe(k)))
 function statusText(k) {
 if (k.status.meldung) return k.status.meldung;
 if (k.sim) {
-return k.sim.hinweis || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
+return k.sim.hinweis || k.simModus.warnung() || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
 + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
 }
 if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. ' + (k.programm.bauteile().length ? 'Ein Doppelklick auf die LOGO! zeigt ihr Programm. ' : '') + 'Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
@@ -23123,7 +23197,7 @@ knoepfe.musterZurueck.hidden = !verandert || k.lesen || simuliert;
 function aktualisiereAnzeige(k) {
 const simuliert = k.sim !== null;
 aktualisiereKnoepfe(k, simuliert);
-k.status.klassen(false);
+k.status.klassen(simuliert && k.simModus.warnung() !== '');
 if (k.knoepfe.muster) aktualisiereMusterband(k, simuliert);
 if (k.erstell) k.erstell.aktualisiere(simuliert);
 k.statusZeile.textContent = statusText(k);
@@ -23149,7 +23223,7 @@ return !!r.ok;
 }
 function ohneFeste(k, ids, tat) {
 const fest = ids.filter((id) => k.modell.istFest(id));
-return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat) };
+return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat), bleibt: k.modell.festBleibtSatz(fest, tat) };
 }
 function loescheAuswahl(k) {
 if (k.lesen || !k.auswahl.ids().length) return;
@@ -23158,7 +23232,7 @@ if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return
 if (!ergebnisAnzeigen(k, k.modell.loesche(t.frei))) return;
 k.auswahl.leere();
 k.geaendert();
-if (t.satz !== '') k.zeigeMeldung(t.satz + ' Sie bleiben stehen.', true);
+if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
 }
 function dreheAuswahl(k) {
 if (k.lesen) return;
@@ -23166,7 +23240,7 @@ const t = ohneFeste(k, k.auswahl.ids().filter(k.bauteilMitId), 'drehen');
 if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
 if (!ergebnisAnzeigen(k, k.modell.drehe(t.frei, 90))) return;
 k.geaendert();
-if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
 }
 function nachSchritt(k, gelungen) {
 if (!gelungen) return;
@@ -23209,7 +23283,7 @@ return ergebnis;
 });
 if (ergebnisAnzeigen(k, r)) {
 k.geaendert();
-if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
 }
 }
 function schiebeStueck(k, dx, dy) {
@@ -23235,6 +23309,7 @@ zieht: !!k.aktion,
 brichAb: () => k.zeiger.brichAb(),
 zurueck: () => zurueck(k),
 wieder: () => wieder(k),
+gewaehlt: () => k.auswahl.ids().length > 0,
 waehleAlles: () => { k.waehle(k.alleIds()); k.zeichne(); },
 loesche: () => loescheAuswahl(k),
 flaechen: [k.wurzel, k.flaeche, k.svg],
@@ -23256,6 +23331,7 @@ function beiTaste(k, e) {
 if (k.dateiMenue.schliesseOffenes(e)) return;
 if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
 if (k.dateiMenue.taste(e)) return;
+if (k.sim || k.lesen) EditorTeile.tasten.markiereNichts(e);
 if (k.sim) {
 if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
 return;

@@ -155,6 +155,7 @@
  *   istFest(id)                        Ist das Bauteil oder die Leitung fest?
  *   festSatz(ids, tat)                 der Satz für Lernende, warum die festen unter `ids` nicht gehen (`tat`: 'verschieben',
  *                                      'drehen', 'löschen', 'verlängern' oder 'umbeschriften'); '' ohne feste Teile
+ *   festBleibtSatz(ids, tat)           wie festSatz, dazu, dass die festen stehen bleiben (wenn die Handlung die übrigen trifft)
  *   vorgabeUnterschiede(schaltung)     Aufzählung dessen, was an den festen Teilen einer Schaltung fehlt oder anders ist (null: nichts);
  *                                      die Aufgabenprüfung fragt damit, ob die Musterlösung die Vorgabe enthält.
  *   vorgabeAbweichung(schaltung)       Satz, was an den festen Teilen einer Schaltung fehlt oder anders ist (Lage der
@@ -607,6 +608,13 @@
       const rest = fest.length - 1;
       if (rest === 0) return erster + ' gehört zur gesperrten Vorgabe und lässt sich nicht ' + tat + '.';
       return (b ? erster : 'Eine Leitung') + ' und ' + rest + ' weitere Teile gehören zur gesperrten Vorgabe und lassen sich nicht ' + tat + '.';
+    }
+
+    festBleibtSatz(ids, tat) {
+      const satz = this.festSatz(ids, tat);
+      if (satz === '') return '';
+      const mehrere = (typeof ids === 'string' ? [ids] : ids).filter((id) => this.istFest(id)).length > 1;
+      return satz + (mehrere ? ' Sie bleiben stehen.' : ' Es bleibt stehen.');
     }
 
     /** Die Bauteile und Leitungen der Vorgabe so, wie das Modell sie hält (Leitungen verlegt); null ohne Option oder Vorgabe. */

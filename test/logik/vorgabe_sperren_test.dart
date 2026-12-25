@@ -301,6 +301,15 @@ void main() {
         '„Eingang I1“ und 2 weitere Teile gehören zur gesperrten Ausgangsstellung und lassen sich nicht verschieben.',
       );
       expect(js('m.festSatz(["gibtesnicht"], "löschen")'), '');
+      expect(
+        js('m.festBleibtSatz(["E1", "B001"], "löschen")'),
+        endsWith('Die gesperrten Teile bleiben stehen.'),
+      );
+      expect(
+        js('m.festBleibtSatz(["E1", "gibtesnicht"], "löschen")'),
+        endsWith('Der gesperrte Teil bleibt stehen.'),
+      );
+      expect(js('m.festBleibtSatz(["gibtesnicht"], "löschen")'), '');
     });
   });
 

@@ -423,7 +423,7 @@
   function statusText(k) {
     if (k.status.meldung) return k.status.meldung;
     if (k.sim) {
-      return k.sim.hinweis || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
+      return k.sim.hinweis || k.simModus.warnung() || 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter und Schutzorgane anklicken. '
         + 'Mit Tab und den Pfeiltasten ein Bauteil wählen, Leertaste oder Enter betätigt es.';
     }
     if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. ' + (k.programm.bauteile().length ? 'Ein Doppelklick auf die LOGO! zeigt ihr Programm. ' : '') + 'Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert den Plan aus.';
@@ -537,7 +537,7 @@
   function aktualisiereAnzeige(k) {
     const simuliert = k.sim !== null;
     aktualisiereKnoepfe(k, simuliert);
-    k.status.klassen(false);
+    k.status.klassen(simuliert && k.simModus.warnung() !== '');
     if (k.knoepfe.muster) aktualisiereMusterband(k, simuliert);
     if (k.erstell) k.erstell.aktualisiere(simuliert);
     k.statusZeile.textContent = statusText(k);
@@ -572,11 +572,11 @@
 
   /**
    * Teilt `ids` in die Teile, die sich ändern lassen, und die der gesperrten Vorgabe. Sind nur feste gewählt, sagt der Satz
-   * dem Modell nach, warum nichts geschieht; sind beide gewählt, bleiben die festen unberührt und der Satz folgt der Änderung.
+   * dem Modell nach, warum nichts geschieht; sind beide gewählt, bleiben die festen unberührt, und `bleibt` folgt der Änderung.
    */
   function ohneFeste(k, ids, tat) {
     const fest = ids.filter((id) => k.modell.istFest(id));
-    return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat) };
+    return { frei: ids.filter((id) => fest.indexOf(id) < 0), satz: k.modell.festSatz(fest, tat), bleibt: k.modell.festBleibtSatz(fest, tat) };
   }
 
   function loescheAuswahl(k) {
@@ -586,7 +586,7 @@
     if (!ergebnisAnzeigen(k, k.modell.loesche(t.frei))) return;
     k.auswahl.leere();
     k.geaendert();
-    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Sie bleiben stehen.', true);
+    if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
   }
 
   function dreheAuswahl(k) {
@@ -595,7 +595,7 @@
     if (t.satz !== '' && t.frei.length === 0) { k.zeigeMeldung(t.satz, true); return; }
     if (!ergebnisAnzeigen(k, k.modell.drehe(t.frei, 90))) return;
     k.geaendert();
-    if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+    if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
   }
 
   /** Nach einem Schritt im Verlauf: Eine laufende Aktion und eine offene Eingabe einer Strompfadnummer enden, der Plan wird neu gezeigt. */
@@ -646,7 +646,7 @@
     });
     if (ergebnisAnzeigen(k, r)) {
       k.geaendert();
-      if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
+      if (t.bleibt !== '') k.zeigeMeldung(t.bleibt, true);
     }
   }
 
@@ -679,6 +679,7 @@
       brichAb: () => k.zeiger.brichAb(),
       zurueck: () => zurueck(k),
       wieder: () => wieder(k),
+      gewaehlt: () => k.auswahl.ids().length > 0,
       waehleAlles: () => { k.waehle(k.alleIds()); k.zeichne(); },
       loesche: () => loescheAuswahl(k),
       flaechen: [k.wurzel, k.flaeche, k.svg],
@@ -702,6 +703,8 @@
     if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
     // Strg+O und Strg+S stehen im Menü „Datei“; sie gelten, solange der Fokus im Editor ist.
     if (k.dateiMenue.taste(e)) return;
+    // Ohne Bearbeitung wählt Strg+A nichts; auch der Browser soll nicht die Seite markieren.
+    if (k.sim || k.lesen) EditorTeile.tasten.markiereNichts(e);
     if (k.sim) {
       if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
       return;

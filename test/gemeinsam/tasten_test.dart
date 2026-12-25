@@ -11,7 +11,7 @@ void main() {
     js = await GemeinsamZugriff.laden();
     js.ausfuehren(r'''
 var flaeche = {}, knopf = {};
-var spur = [], zieht = false, mitEigenschaften = true;
+var spur = [], zieht = false, mitEigenschaften = true, mitAuswahl = true;
 var merke = function (name) { return function (a, b) { spur.push(a === undefined ? name : [name, a, b]); }; };
 var druecke = function (key, felder) {
   spur = [];
@@ -19,6 +19,7 @@ var druecke = function (key, felder) {
   var e = Object.assign({ key: key, target: flaeche, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false,
     preventDefault: function () { genommen = true; } }, felder);
   EditorTeile.tasten.bearbeite(e, {
+    gewaehlt: function () { return mitAuswahl; },
     zieht: zieht, brichAb: merke('brichAb'), zurueck: merke('zurueck'), wieder: merke('wieder'),
     waehleAlles: merke('alles'), loesche: merke('loesche'), flaechen: [flaeche], schritt: 10, verschiebe: merke('schiebe'),
     eigenschaften: function () { return mitEigenschaften ? merke('oeffne') : null; }, esc: merke('esc'),
@@ -93,6 +94,28 @@ var druecke = function (key, felder) {
     expect(druecke('Enter', '{ target: knopf }'), [isEmpty, false]);
     js.ausfuehren('mitEigenschaften = false;');
     expect(druecke('Enter'), [isEmpty, false]);
+  });
+
+  test('Alt+Pfeil gehört dem Browser, ohne Auswahl rollt der Pfeil', () {
+    expect(druecke('ArrowLeft', '{ altKey: true }'), [isEmpty, false]);
+    js.ausfuehren('mitAuswahl = false;');
+    expect(druecke('ArrowDown'), [isEmpty, false]);
+  });
+
+  test('ohne Bearbeitung markiert Strg+A nichts, außer im Eingabefeld', () {
+    Object? genommen(String felder) => js.wert(
+      '(function () { var n = false; EditorTeile.tasten.markiereNichts('
+      'Object.assign({ key: "a", target: flaeche, preventDefault: '
+      'function () { n = true; } }, $felder)); return n; })()',
+    );
+    expect(genommen('{ ctrlKey: true }'), isTrue);
+    expect(genommen('{ metaKey: true, key: "A" }'), isTrue);
+    expect(genommen('{}'), isFalse);
+    expect(genommen('{ ctrlKey: true, altKey: true }'), isFalse);
+    expect(
+      genommen('{ ctrlKey: true, target: { tagName: "INPUT" } }'),
+      isFalse,
+    );
   });
 
   test('während des Ziehens wirkt nur Esc', () {

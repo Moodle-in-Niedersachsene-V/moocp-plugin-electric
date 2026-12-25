@@ -529,7 +529,8 @@
 
     /** Die Statuszeile ohne Meldung, solange eine Seite der Aufgabe gezeigt wird. */
     const statusText = () => 'Bausteine, Ein- und Ausgänge aus der Leiste auf die Fläche ziehen. Ein- und Ausgänge festlegen: Doppelklick (oder Rechtsklick → Eigenschaften) für Nummer, Name, Beschreibung und Schaltverhalten. '
-      + 'Verbinden: vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt. Doppelklick auf einen Pin negiert ihn. Entf löscht die Auswahl, Strg+Z macht rückgängig.';
+      + 'Verbinden: vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt. Doppelklick auf einen Pin negiert ihn. '
+      + 'Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Enter öffnet die Eigenschaften, Entf löscht die Auswahl, Strg+Z macht rückgängig.';
 
     /** Von der KI neu gelegt oder verändert: blauer Rahmen, ein paar Sekunden lang. `knoten` in der Reihenfolge der Bausteine. */
     function zeichneKiMarken(knoten) {

@@ -505,6 +505,13 @@
         : `„${wer}“ und ${fest.length - 1} weitere Teile gehören zur gesperrten Ausgangsstellung und lassen sich nicht ${tat}.`;
     }
 
+    /** Wie festSatz, dazu, dass die gesperrten stehen bleiben (wenn die Handlung die übrigen trifft). */
+    festBleibtSatz(ids, tat) {
+      const satz = this.festSatz(ids, tat);
+      if (!satz) return '';
+      return satz + (ids.filter((id) => this.istFest(id)).length > 1 ? ' Die gesperrten Teile bleiben stehen.' : ' Der gesperrte Teil bleibt stehen.');
+    }
+
     /** Satz für einen gesperrten Pin: Leitung oder Negation an einem Baustein der Vorgabe. */
     festPinSatz(id, tat) {
       const b = this.knoten(id);
@@ -2775,11 +2782,12 @@
       const w = auswahl.wert;
       if (w.art === 'leitung' && modell.istFestPin(w.ziel, w.pin)) { meldeFest(modell.festPinSatz(w.ziel, 'löschen')); return; }
       const satz = w.art === 'leitung' ? '' : modell.festSatz(w.ids, 'löschen');
+      const bleibt = w.art === 'leitung' ? '' : modell.festBleibtSatz(w.ids, 'löschen');
       const ok = w.art === 'leitung' ? modell.trenne(w.ziel, w.pin) : modell.loescheMehrere(w.ids) > 0;
       if (!ok) { if (satz) meldeFest(satz); return; }
       auswahl.leere();
       geaendert();
-      if (satz) meldeFest(satz + ' Der gesperrte Teil bleibt stehen.');
+      if (bleibt) meldeFest(bleibt);
     }
 
     /** Die Pfeiltasten: die gewählten Bausteine um einen Rasterschritt, ein Rückgängig-Schritt je Tastendruck. */
@@ -2788,13 +2796,14 @@
       if (!ids.length) return;
       const satz = modell.festSatz(ids, 'verschieben');
       if (ids.every((id) => modell.istFest(id))) { meldeFest(satz); return; }
+      const bleibt = modell.festBleibtSatz(ids, 'verschieben');
       const vorher = modell.merke();
       const ursprung = {};
       for (const id of ids) { const o = modell.positionsObjekt(id); ursprung[id] = { x: o.x, y: o.y }; }
       modell.verschiebeGruppe(ursprung, dx, dy);
       if (!modell.verbuche(vorher)) return;
       geaendert();
-      if (satz) meldeFest(satz + ' Der gesperrte Teil bleibt stehen.');
+      if (bleibt) meldeFest(bleibt);
     }
 
     function zurueck() { if (!sim && modell.rueckgaengig()) { zug.aktion = null; geaendert(); } }
@@ -2899,7 +2908,7 @@
         for (const k of neu) { const o = modell.positionsObjekt(k); ursprung[k] = { x: o.x, y: o.y }; }
         zug.beginneZiehen(e, {
           beweglich: neu.some((x) => !modell.istFest(x)), ids: neu, ursprung, px: p.x, py: p.y, vorher: modell.merke(),
-          klickAuf: e.shiftKey ? null : id, festSatz: modell.festSatz(neu, 'verschieben'),
+          klickAuf: e.shiftKey ? null : id, festSatz: modell.festSatz(neu, 'verschieben'), bleibtSatz: modell.festBleibtSatz(neu, 'verschieben'),
         });
       }
       zeichne();
@@ -2914,7 +2923,7 @@
       verbuche(a) {
         if (!modell.verbuche(a.vorher)) { zeichne(); return; }
         geaendert();
-        if (a.festSatz) meldeFest(a.festSatz + ' Der gesperrte Teil bleibt stehen.');
+        if (a.festSatz) meldeFest(a.bleibtSatz);
       },
       stelleWieder(a) { modell.stelleWieder(a.vorher); zeichne(); },
       waehle: (ids) => waehleKnoten(ids),
@@ -3058,6 +3067,8 @@
       if (dateiMenue.schliesseOffenes(e)) return;          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
       // Strg+O und Strg+S stehen im Menü „Datei“; sie gelten nur, solange der Fokus im Editor ist (auch in dessen Eingabefeldern).
       if (dateiMenue.taste(e)) return;
+      // Ohne Bearbeitung wählt Strg+A nichts; auch der Browser soll nicht die Seite markieren.
+      if (sim || lesen) EditorTeile.tasten.markiereNichts(e);
       if (dialoge.offen || menues.offen || sim || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
       if (e.key === 'Escape' && leistenZug.zieht()) { leistenZug.brichAb(); return; }
@@ -3066,6 +3077,7 @@
         brichAb: () => { zug.brichAb(); status.meldung = ''; zeichne(); },
         zurueck,
         wieder,
+        gewaehlt: () => auswahl.ids().length > 0,
         waehleAlles: () => { waehleKnoten(modell.bloecke.map((b) => b.id)); zeichne(); },
         loesche: loescheAuswahl,
         flaechen: [wurzel, flaeche, svg],

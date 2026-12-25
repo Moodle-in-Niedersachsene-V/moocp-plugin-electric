@@ -25,7 +25,7 @@ Ein einzelner Fehler kann mehrere Anforderungen kippen. Beispiel: Am R-Eingang d
 
 ## Messung (2026-12-12)
 
-Prototypen in `C:\Users\steinmann\AppData\Local\Temp\claude\s\785488811357\scratchpad\t19\` (`korr.js` Kandidaten aller drei Arten, `lib.js` Kegel und Spur, `suche2.mac`, `vorfilter.js`). Kandidatenpunkte in Maxima und JS bitgleich.
+Prototypen in `<Scratchpad der Sitzung>/t19/` (`korr.js` Kandidaten aller drei Arten, `lib.js` Kegel und Spur, `suche2.mac`, `vorfilter.js`). Kandidatenpunkte in Maxima und JS bitgleich.
 
 | Aufgabe | Bewertung heute JS / Maxima | Suche (a) JS / Maxima | (b) JS / Maxima | (c) JS / Maxima |
 |---|---|---|---|---|

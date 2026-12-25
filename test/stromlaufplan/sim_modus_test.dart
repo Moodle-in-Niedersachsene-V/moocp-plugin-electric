@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 import '../support/plan_editor_zugriff.dart';
+import '../support/plan_kern_zugriff.dart';
 import 'schaltungen.dart';
 
 void main() {
@@ -36,7 +37,7 @@ globalThis.k = null;
 globalThis.modus = null;
 globalThis.starteModus = function (plan) {
   const felder = {
-    svg: egal, aufraeumer: [], sim: null, aufgabe: null, modell: { schaltung: function () { return plan; } },
+    svg: egal, aufraeumer: [], sim: null, status: { meldung: '' }, zeigeMeldung: function (text) { felder.status.meldung = text; }, aufgabe: null, modell: { schaltung: function () { return plan; } },
     bauteilMitId: function () { return null; },
     zeichne: function () { felder.sim.letzte = felder.sim.steuerung.anzeige(); modus.aktualisiereBand(); },
   };
@@ -44,6 +45,8 @@ globalThis.starteModus = function (plan) {
   modus = PlanSimModus.baue(k, band);
   return modus.starte();
 };
+// Was die Statuszeile über den Stand sagt: eine stehende Meldung, sonst die Warnung.
+globalThis.zeile = function () { return k.status.meldung || modus.warnung(); };
 globalThis.schalte = function (ein) {
   k.sim.steuerung.setze('bet', 0, ein);
   return { kurz: band.kurz.textContent, info: band.info.zeilen.map(function (z) { return z.textContent; }) };
@@ -60,6 +63,27 @@ globalThis.schalte = function (ein) {
     final r = js.rufe('schalte', [1]) as Map;
     return (kurz: r['kurz'] as String, info: r['info'] as List);
   }
+
+  test(
+    'die fehlende Versorgung steht da, bis die LOGO! versorgt ist, auch ohne '
+    'Klick',
+    () {
+      // Die LOGO! hängt mit L1 hinter dem Schalter S9.
+      final s = PlanSkizze()
+        ..alleSchienen()
+        ..bauteil('S9', 'schalter_s', 'S9')
+        ..bauteil('A1', 'logo', 'A1')
+        ..kette(['L1', 'S9.o'])
+        ..kette(['S9.u', 'A1.l1'])
+        ..kette(['A1.n', 'N']);
+      expect(js.rufe('starteModus', [s.plan]), isTrue);
+      expect(js.wert('zeile()'), 'Keine Versorgung: L1 und N anschließen.');
+      js.ausfuehren("k.sim.steuerung.setze('bet', 0, 1);");
+      expect(js.wert('zeile()'), '');
+      js.ausfuehren("k.sim.steuerung.setze('bet', 0, 0);");
+      expect(js.wert('zeile()'), 'Keine Versorgung: L1 und N anschließen.');
+    },
+  );
 
   test('ein Wettlauf steht bei den Hinweisen', () {
     final r = schalte(['K1 = S1 & !K2', 'K2 = S1 & !K1']);

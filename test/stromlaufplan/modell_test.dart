@@ -356,6 +356,18 @@ globalThis.T = {
       expect(text(plan()), vorher);
     });
 
+    test('dass die festen stehen bleiben, steht in Einzahl oder Mehrzahl', () {
+      gesperrt();
+      String satz(List<String> ids) =>
+          ruf('festBleibtSatz', [ids, 'löschen']) as String;
+      expect(satz(['B1']), endsWith('nicht löschen. Es bleibt stehen.'));
+      expect(
+        satz(['B1', 'B4']),
+        endsWith('nicht löschen. Sie bleiben stehen.'),
+      );
+      expect(satz([]), '');
+    });
+
     test('die Lage einer Beschriftung bleibt frei', () {
       gesperrt();
       final r = erg('verschiebeMarke', [

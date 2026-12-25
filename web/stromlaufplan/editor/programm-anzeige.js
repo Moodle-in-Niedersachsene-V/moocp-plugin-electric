@@ -214,7 +214,8 @@
     }
 
     function beginne() {
-      if (!zugemacht && gewuenscht === null) gewuenscht = k.programm.bauteile()[0] || null;
+      // Die gemerkte Kennung kann von einer anderen Seite stammen.
+      if (!zugemacht && (gewuenscht === null || !k.programm.hat(gewuenscht))) gewuenscht = k.programm.bauteile()[0] || null;
     }
 
     k.aufraeumer.push(baueAb);
