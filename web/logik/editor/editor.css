@@ -115,6 +115,9 @@
 .le-schwingt .le-flaeche { box-shadow: inset 0 0 0 3px #C62828; }
 
 .le-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
+.le-setzvorschau { opacity: .5; pointer-events: none; }
+.le-setzvorschau.le-ungueltig { opacity: 1; }
+.le-setzhalo { fill: none; stroke: #C62828; stroke-width: 2; }
 
 /* --- Zeichnung --- */
 .le-wurzel svg text { font-family: inherit; fill: #111; pointer-events: none; user-select: none; }

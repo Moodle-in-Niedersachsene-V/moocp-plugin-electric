@@ -805,7 +805,7 @@
 
   function beiTaste(k, e) {
     if (e.key === 'Escape' && (k.menues.offen || k.dialoge.offen)) { schliesseOffenes(k, e); return; }
-    if (e.key === 'Escape' && k.leistenZug) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
+    if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
     if (dateiTaste(k, e)) return;
     if (k.sim) {
       if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
@@ -986,7 +986,7 @@
     k.satz.sperre();
     k.aktion = null;
     k.platzEintrag = null;
-    k.leistenZug = null;
+    k.palette.verwirfZug();
     k.auswahl.leere();
     k.status.meldung = '';
     k.schliesseMenue();
@@ -1071,7 +1071,7 @@
       einpassen: () => k.ansicht.einpassen(false),
       entwurf: () => (k.erstellen ? k.entwurf.exportiere() : null),
       veraendert: k.datei.veraendert,
-      zieht: () => !!k.aktion || !!k.leistenZug || k.programm.offen() !== null,
+      zieht: () => !!k.aktion || k.palette.zieht() || k.programm.offen() !== null,
       uebernimmEntwurf: k.datei.uebernimmEntwurf,
       meldung: (text, fehler) => k.zeigeMeldung(text, fehler),
       beende: () => beende(k),
@@ -1124,7 +1124,6 @@
       // Der Zustand der Oberfläche:
       aktion: null,          // laufende Mausaktion (siehe zeiger.js)
       platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
-      leistenZug: null,      // laufendes Ziehen aus der Leiste
       fuehrung: null,        // Hilfslinie beim Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
       hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
       markenListe: [],       // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }

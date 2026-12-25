@@ -2254,7 +2254,6 @@
     const auswahl = new Auswahl();      // wert: {art:'knoten', ids:[…]} | {art:'leitung', ziel, pin} | null
     let platzTyp = null;     // in der Leiste angeklickter Typ, wartet auf Klick in die Fläche
     let aktion = null;       // laufende Mausaktion: {art:'ziehen'|'verbinden'|'rahmen', zeiger, …}
-    let leistenZug = null;   // laufendes Ziehen aus der Bausteinleiste
     let sim = null;          // Simulation: {netz, planIndex, zustand, gehalten: Map(Zeiger → Eingang), halteZahl[], replay}
     let letzterPinKlick = null;   // für den Doppelklick auf einen Pin: {art, id, pin, zeit, cx, cy}
     let letzterKnotenKlick = null;   // Erstellmodus, Doppelklick auf einen Ein- oder Ausgang: {id, zeit, cx, cy}
@@ -2627,6 +2626,8 @@
           width: Math.abs(aktion.x1 - aktion.x0), height: Math.abs(aktion.y1 - aktion.y0),
         }));
       }
+      const setzen = sim ? null : leistenZug.vorschau();
+      if (setzen) teile.push(setzen.knoten);
       vorschauEbene.replaceChildren(...teile);
     }
 
@@ -2728,8 +2729,11 @@
       }
 
       let text;
+      const setzen = laeuft ? null : leistenZug.vorschau();
       if (status.meldung) {
         text = status.meldung;
+      } else if (setzen && setzen.grund) {
+        text = setzen.grund;
       } else if (schwingt) {
         text = wd
           ? 'Die Schaltung schwingt: Hier endet der Ablauf.'
@@ -3559,21 +3563,33 @@
     // ---------------- Bearbeiten ----------------
     const waehleKnoten = (ids) => auswahl.waehleKnoten(ids);
 
+    /** Warum es vom Typ nichts mehr zu legen gibt, sonst ''. */
+    function platzGrund(typ) {
+      if (typ === 'I' && !modell.freierEingang()) return 'Alle Eingänge I1–I8 liegen schon auf der Fläche.';
+      if (typ === 'Q' && !modell.freierAusgang()) return 'Alle Ausgänge Q1–Q4 liegen schon auf der Fläche.';
+      if (typ === 'M' && !modell.freierMerker()) return 'Alle Merker M1–M7 liegen schon auf der Fläche.';
+      return '';
+    }
+
+    /** Die Ecke, an der ein bei `p` abgelegter Baustein sitzt: mittig unter dem Zeiger, auf dem Raster. */
+    function platzLage(typ, p) {
+      const f = kastenVon(typ);
+      return { x: begrenze(p.x - f.w / 2), y: begrenze(p.y - f.h / 2) };
+    }
+
     /** Gibt es zum Typ noch etwas zu legen? Sonst erscheint eine Meldung in der Statuszeile. */
     function platzierbar(typ) {
-      let grund = '';
-      if (typ === 'I' && !modell.freierEingang()) grund = 'Alle Eingänge I1–I8 liegen schon auf der Fläche.';
-      if (typ === 'Q' && !modell.freierAusgang()) grund = 'Alle Ausgänge Q1–Q4 liegen schon auf der Fläche.';
-      if (typ === 'M' && !modell.freierMerker()) grund = 'Alle Merker M1–M7 liegen schon auf der Fläche.';
+      const grund = platzGrund(typ);
       if (grund) { status.meldung = grund; status.fehler = false; platzTyp = null; aktualisiereAnzeige(); }
       return !grund;
     }
 
     function platziere(typ, p) {
       platzTyp = null;
-      if (!platzierbar(typ)) return;
-      const f = kastenVon(typ);
-      const id = modell.legeAn(typ, p.x - f.w / 2, p.y - f.h / 2);
+      leistenZug.vergiss();
+      if (!platzierbar(typ)) { zeichneVorschau(); return; }
+      const lage = platzLage(typ, p);
+      const id = modell.legeAn(typ, lage.x, lage.y);
       waehleKnoten(id ? [id] : []);
       geaendert();
     }
@@ -3721,7 +3737,11 @@
     }
 
     function beiZeigerBewegt(e) {
-      if (!aktion) { zeigeHover(e); return; }
+      if (!aktion) {
+        zeigeHover(e);
+        if (platzTyp && !sim && e.pointerType !== 'touch') leistenZug.zeigeVorschau(platzTyp, punkt(e));
+        return;
+      }
       if (aktion.zeiger !== e.pointerId) return;
       if (aktion.art === 'schieben') {
         flaeche.scrollLeft = aktion.sl - (e.clientX - aktion.cx);
@@ -3828,66 +3848,50 @@
     // ---------------- Bausteinleiste (Ziehen oder Klick) ----------------
     function geistFuer(typ) {
       const v = vorlage(typ);
-      const geist = h('div', { class: 'le-geist' },
+      const element = h('div', { class: 'le-geist' },
         s('svg', { viewBox: v.box.join(' '), width: v.box[2], height: v.box[3] }, v.figur));
-      wurzel.appendChild(geist);
-      return geist;
-    }
-
-    function imFlaechenbereich(e) {
-      const r = flaeche.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX < r.left + flaeche.clientWidth
-        && e.clientY >= r.top && e.clientY < r.top + flaeche.clientHeight;
+      return { element, breite: v.box[2], hoehe: v.box[3] };
     }
 
     /** Klick oder Enter auf einen Leisteneintrag: Typ „in die Hand nehmen“ (oder wieder weglegen). */
     function waehlePlatzTyp(typ) {
       if (platzTyp === typ) platzTyp = null;
       else if (platzierbar(typ)) platzTyp = typ;
+      zeichneVorschau();
       aktualisiereAnzeige();
     }
 
-    leiste.addEventListener('pointerdown', (e) => {
-      const eintrag = e.target.closest('.le-eintrag');
-      if (!eintrag || sim || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      e.preventDefault();                       // kein Textmarkieren, kein Bildziehen
-      wurzel.focus({ preventScroll: true });
-      schliesseMenue();
-      status.meldung = '';
-      fange(eintrag, e);
-      leistenZug = { typ: eintrag.getAttribute('data-typ'), zeiger: e.pointerId, x0: e.clientX, y0: e.clientY, geist: null };
-    });
-    leiste.addEventListener('pointermove', (e) => {
-      if (!leistenZug || leistenZug.zeiger !== e.pointerId) return;
-      const z = leistenZug;
-      if (!z.geist && Math.hypot(e.clientX - z.x0, e.clientY - z.y0) > 5) z.geist = geistFuer(z.typ);
-      if (z.geist) {
-        const v = vorlage(z.typ);
-        z.geist.style.left = (e.clientX - v.box[2] / 2) + 'px';
-        z.geist.style.top = (e.clientY - v.box[3] / 2) + 'px';
+    /** Die blasse Figur dort, wo `platziere` sie auf dem Raster ablegt; rot, wenn es von der Art keinen mehr gibt. */
+    function vorschauBei(typ, p) {
+      const lage = platzLage(typ, p);
+      const grund = platzGrund(typ);
+      const g = s('g', { class: 'le-setzvorschau', transform: `translate(${lage.x} ${lage.y})` }, vorlage(typ).figur);
+      if (grund) {
+        const f = kastenVon(typ);
+        g.classList.add('le-ungueltig');
+        g.prepend(s('rect', { class: 'le-setzhalo', x: -7, y: -7, width: f.w + 14, height: f.h + 14, rx: 5 }));
       }
-    });
-    const leistenEnde = (e, abbruch) => {
-      if (!leistenZug || leistenZug.zeiger !== e.pointerId) return;
-      const z = leistenZug;
-      leistenZug = null;
-      if (z.geist) {
-        z.geist.remove();
-        if (!abbruch && imFlaechenbereich(e)) { platziere(z.typ, punkt(e)); return; }
-        aktualisiereAnzeige();
-      } else if (!abbruch) {
-        waehlePlatzTyp(z.typ);
-      }
-    };
-    leiste.addEventListener('pointerup', (e) => leistenEnde(e, false));
-    leiste.addEventListener('pointercancel', (e) => leistenEnde(e, true));
-    leiste.addEventListener('keydown', (e) => {
-      const eintrag = e.target.closest('.le-eintrag');
-      if (eintrag && !sim && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault();
-        status.meldung = '';
-        waehlePlatzTyp(eintrag.getAttribute('data-typ'));
-      }
+      return { knoten: g, grund };
+    }
+
+    const leistenZug = EditorTeile.leistenzug.baue({
+      leiste, flaeche, wurzel,
+      eintragVon: (ziel) => {
+        const knopf = ziel.closest('.le-eintrag');
+        return knopf ? { eintrag: knopf.getAttribute('data-typ'), knopf } : null;
+      },
+      gewaehlt: () => platzTyp,
+      klick: waehlePlatzTyp,
+      setze: platziere,
+      gesperrt: () => !!sim,
+      menueZu: () => schliesseMenue(),
+      meldungWeg: () => { status.meldung = ''; },
+      punkt,
+      geist: geistFuer,
+      vorschau: vorschauBei,
+      zeichneVorschau,
+      status: aktualisiereAnzeige,
+      aktualisiere: aktualisiereAnzeige,
     });
 
     // ---------------- Tastatur ----------------
@@ -3918,6 +3922,7 @@
       else if (strg && taste === 'y') { e.preventDefault(); wieder(); }
       else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(); }
       else if (taste === 'escape') {
+        if (leistenZug.zieht()) { leistenZug.brichAb(); return; }
         if (platzTyp || aktion) {
           platzTyp = null;
           if (aktion && (aktion.art === 'verbinden' || aktion.art === 'rahmen')) aktion = null;
@@ -4043,7 +4048,7 @@
     // ---------------- Zeigerereignisse der Fläche ----------------
     svg.addEventListener('pointerdown', beiZeigerRunter);
     svg.addEventListener('pointermove', beiZeigerBewegt);
-    svg.addEventListener('pointerleave', () => { if (!aktion) zeigeHover(null); });
+    svg.addEventListener('pointerleave', () => { if (!aktion) { zeigeHover(null); if (!leistenZug.zieht()) leistenZug.entferneVorschau(); } });
     svg.addEventListener('pointerup', (e) => { simZeigerLos(e); beendeAktion(e, false); });
     svg.addEventListener('pointercancel', (e) => { simZeigerLos(e); beendeAktion(e, true); });
     svg.addEventListener('lostpointercapture', (e) => { simZeigerLos(e); beendeAktion(e, true); });
@@ -4054,7 +4059,7 @@
       if (lesen || erstellen) return;
       lesen = true;
       satz.sperre();
-      aktion = null; platzTyp = null; auswahl.leere(); leistenZug = null; status.meldung = '';
+      aktion = null; platzTyp = null; auswahl.leere(); leistenZug.verwirf(); status.meldung = '';
       schliesseMenue();
       schliesseDialog();
       if (sim) setzeModus('bearbeiten');
@@ -4181,7 +4186,7 @@
       /** Gibt es Änderungen, die noch nicht für die KI gespeichert sind? */
       veraendert,
       /** Läuft gerade ein Ziehen (Baustein, Leitung, Rahmen, aus der Leiste)? Dann wartet eine Änderung der KI. */
-      zieht: () => !!aktion || !!leistenZug,
+      zieht: () => !!aktion || leistenZug.zieht(),
       /** Übernimmt einen vollständigen Entwurf der KI (siehe uebernimmKiEntwurf). */
       uebernimmEntwurf: uebernimmKiEntwurf,
       /** Zeigt eine Meldung im Kopfbereich (Erstellmodus). */

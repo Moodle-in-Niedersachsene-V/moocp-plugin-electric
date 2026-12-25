@@ -1,6 +1,6 @@
 /*
- * Die Leiste mit den Bauteilen der Bibliothek im Stromlaufplan-Editor (global PlanPalette): Aufbau, Ziehen aus der Leiste auf
- * die Fläche, Anklicken und Setzen. Wird von editor/editor.js geladen und mit dem Kontext des Editors gebaut (siehe dort);
+ * Die Leiste mit den Bauteilen der Bibliothek im Stromlaufplan-Editor (global PlanPalette): Aufbau, was beim Ziehen und
+ * Anklicken (gemeinsam/editor/leistenzug.js) wo und wie erscheint, und Setzen. Wird von editor/editor.js geladen und mit dem Kontext des Editors gebaut (siehe dort);
  * läuft nur im Browser.
  *
  *   PlanPalette.baue(k)   baut die Leiste und hängt die Hörer an; gibt zurück:
@@ -13,7 +13,9 @@
  *                         setzen würde, die Hilfslinie dazu und, wenn die Stelle abgelehnt würde, der Satz dazu (sonst null;
  *                         das Symbol ist dann rot wie ein verschobenes Bauteil); nur solange der Eintrag gezogen oder
  *                         angeklickt ist
+ *     zieht()             läuft ein Zug aus der Leiste?
  *     brichZiehenAb()     bricht ein Ziehen aus der Leiste ab, ohne etwas zu setzen (Esc)
+ *     verwirfZug()        vergisst den Zug ohne jede Folge (der Editor baut sich um)
  */
 (function (global) {
   'use strict';
@@ -23,13 +25,10 @@
   const Einrasten = global.PlanEinrasten;
   const Beschriftung = global.PlanBeschriftung;
   const EditorTeile = global.EditorTeile;
-  if (!Bib || !Symbole || !Einrasten || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
+  if (!Bib || !Symbole || !Einrasten || !Beschriftung || !EditorTeile || !EditorTeile.dom || !EditorTeile.leistenzug) {
     throw new Error('PlanPalette: PlanBibliothek, PlanSymbole, PlanEinrasten, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
-  const { h, s, fange } = EditorTeile.dom;
-  /** So weit muss der Zeiger in der Leiste gezogen sein, bevor aus einem Druck ein Ziehen wird (Bildschirmpixel). */
-  const LEISTE_ZIEH_PX = 5;
-
+  const { h, s } = EditorTeile.dom;
   /** Die Einträge der Leiste: je Typ der Bibliothek einer, bei Schienen je Leiter einer (sie unterscheiden sich nur im Feld `leiter`). */
   function eintraegeDerGruppe(typen) {
     const liste = [];
@@ -50,8 +49,6 @@
   }
 
   function baue(k) {
-    /** Wo der Zeiger mit welchem Eintrag über der Fläche steht: { eintrag, punkt }, sonst null. */
-    let setzen = null;
     const leiste = h('div', { class: 'sp-bausteine-innen' });
     const eintraege = [];
     Bib.gruppen().forEach((name) => {
@@ -92,25 +89,12 @@
     function platziere(eintrag, p) {
       const { lage, felder } = entwurf(eintrag, p);
       k.platzEintrag = null;
-      setzen = null;
+      zug.vergiss();
       const r = k.modell.legeAn(eintrag.typ, lage.x, lage.y, felder);
       if (!k.ergebnisAnzeigen(r)) { k.zeichneVorschau(); k.aktualisiereAnzeige(); return; }
       k.waehle([r.id]);
       k.geaendert();
       fragePassendes(r.id);
-    }
-
-    function zeigeVorschau(eintrag, p) {
-      setzen = { eintrag: eintrag, punkt: p };
-      k.zeichneVorschau();
-      k.statusZeile.textContent = k.statusText();
-    }
-
-    function entferneVorschau() {
-      if (!setzen) return;
-      setzen = null;
-      k.zeichneVorschau();
-      k.statusZeile.textContent = k.statusText();
     }
 
     /** Das blasse Symbol; an einer abgelehnten Stelle mit denselben Klassen wie ein Bauteil, das beim Verschieben rot wird. */
@@ -123,12 +107,10 @@
       return s('g', { class: 'sp-setzvorschau sp-ungueltig' }, halo, symbol);
     }
 
-    // Die Lage wird erst beim Zeichnen bestimmt: Sie folgt so auch einem Plan, der sich unter dem ruhenden Zeiger ändert.
-    function vorschau() {
-      const aktiv = k.leistenZug ? k.leistenZug.eintrag : k.platzEintrag;
-      if (!setzen || setzen.eintrag !== aktiv) return null;
-      const { lage, felder } = entwurf(setzen.eintrag, setzen.punkt);
-      const neu = k.modell.neuesBauteil(setzen.eintrag.typ, lage.x, lage.y, felder);
+    /** Die blasse Vorschau an der Stelle, an die `platziere` das Bauteil setzen würde. */
+    function vorschauBei(eintrag, p) {
+      const { lage, felder } = entwurf(eintrag, p);
+      const neu = k.modell.neuesBauteil(eintrag.typ, lage.x, lage.y, felder);
       if (!neu.ok) return null;
       const grund = k.modell.platzFehler(neu.bauteil);
       return { knoten: vorschauKnoten(neu.bauteil, grund), fuehrung: lage.fuehrung, grund: grund };
@@ -137,84 +119,45 @@
     // ---------------- Ziehen und Anklicken ----------------
     function geistFuer(eintrag) {
       const mass = Symbole.paletteMass(eintrag.typ);
-      const geist = h('div', { class: 'sp-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
-      k.wurzel.appendChild(geist);
-      return geist;
-    }
-
-    function imFlaechenbereich(e) {
-      const r = k.flaeche.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX < r.left + k.flaeche.clientWidth && e.clientY >= r.top && e.clientY < r.top + k.flaeche.clientHeight;
+      const element = h('div', { class: 'sp-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
+      return { element: element, breite: mass.breite, hoehe: mass.hoehe };
     }
 
     function waehlePlatzEintrag(eintrag) {
       k.platzEintrag = k.platzEintrag === eintrag ? null : eintrag;
-      setzen = null;
       k.zeichneVorschau();
       k.aktualisiereAnzeige();
     }
 
-    const eintragVon = (ziel) => {
-      const knopf = ziel.closest ? ziel.closest('.sp-eintrag') : null;
-      return knopf ? eintraege.find((x) => x.knopf === knopf) || null : null;
+    const zug = EditorTeile.leistenzug.baue({
+      leiste: leiste,
+      // Fläche und Wurzel entstehen erst nach der Leiste.
+      get flaeche() { return k.flaeche; },
+      get wurzel() { return k.wurzel; },
+      eintragVon: (ziel) => {
+        const knopf = ziel.closest ? ziel.closest('.sp-eintrag') : null;
+        const eintrag = knopf ? eintraege.find((x) => x.knopf === knopf) : null;
+        return eintrag ? { eintrag: eintrag, knopf: knopf } : null;
+      },
+      gewaehlt: () => k.platzEintrag,
+      klick: waehlePlatzEintrag,
+      setze: platziere,
+      gesperrt: () => k.lesen || !!k.sim,
+      menueZu: () => k.schliesseMenue(),
+      meldungWeg: () => { k.status.meldung = ''; },
+      punkt: (e) => k.punkt(e),
+      geist: geistFuer,
+      vorschau: vorschauBei,
+      zeichneVorschau: () => k.zeichneVorschau(),
+      status: () => { k.statusZeile.textContent = k.statusText(); },
+      aktualisiere: () => k.aktualisiereAnzeige(),
+    });
+
+    return {
+      rahmen, eintraege, platziere,
+      zeigeVorschau: zug.zeigeVorschau, entferneVorschau: zug.entferneVorschau, vorschau: zug.vorschau,
+      zieht: zug.zieht, brichZiehenAb: zug.brichAb, verwirfZug: zug.verwirf,
     };
-
-    leiste.addEventListener('pointerdown', (e) => {
-      const eintrag = eintragVon(e.target);
-      if (!eintrag || k.lesen || k.sim || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      e.preventDefault();
-      k.wurzel.focus({ preventScroll: true });
-      k.schliesseMenue();
-      k.status.meldung = '';
-      fange(eintrag.knopf, e);
-      setzen = null;
-      k.leistenZug = { eintrag: eintrag, zeiger: e.pointerId, x0: e.clientX, y0: e.clientY, geist: null };
-    });
-
-    leiste.addEventListener('pointermove', (e) => {
-      const z = k.leistenZug;
-      if (!z || z.zeiger !== e.pointerId) return;
-      if (!z.geist && Math.hypot(e.clientX - z.x0, e.clientY - z.y0) > LEISTE_ZIEH_PX) z.geist = geistFuer(z.eintrag);
-      if (!z.geist) return;
-      const mass = Symbole.paletteMass(z.eintrag.typ);
-      z.geist.style.left = (e.clientX - mass.breite / 2) + 'px';
-      z.geist.style.top = (e.clientY - mass.hoehe / 2) + 'px';
-      // Über der Fläche steht statt des Geists das Symbol selbst an der Stelle, an der es landet.
-      const ueberFlaeche = imFlaechenbereich(e);
-      z.geist.hidden = ueberFlaeche;
-      if (ueberFlaeche) zeigeVorschau(z.eintrag, k.punkt(e));
-      else entferneVorschau();
-    });
-
-    const leistenEnde = (e, abbruch) => {
-      const z = k.leistenZug;
-      if (!z || z.zeiger !== e.pointerId) return;
-      k.leistenZug = null;
-      if (z.geist) {
-        z.geist.remove();
-        if (!abbruch && imFlaechenbereich(e)) { platziere(z.eintrag, k.punkt(e)); return; }
-        setzen = null;
-        k.zeichneVorschau();
-        k.aktualisiereAnzeige();
-      } else if (!abbruch) {
-        waehlePlatzEintrag(z.eintrag);
-      }
-    };
-    function brichZiehenAb() {
-      if (k.leistenZug) leistenEnde({ pointerId: k.leistenZug.zeiger }, true);
-    }
-    leiste.addEventListener('pointerup', (e) => leistenEnde(e, false));
-    leiste.addEventListener('pointercancel', (e) => leistenEnde(e, true));
-    leiste.addEventListener('keydown', (e) => {
-      const eintrag = eintragVon(e.target);
-      if (eintrag && !k.lesen && !k.sim && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault();
-        k.status.meldung = '';
-        waehlePlatzEintrag(eintrag);
-      }
-    });
-
-    return { rahmen, eintraege, platziere, zeigeVorschau, entferneVorschau, vorschau, brichZiehenAb };
   }
 
   global.PlanPalette = { baue };

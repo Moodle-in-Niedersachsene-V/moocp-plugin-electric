@@ -186,7 +186,7 @@
       const steuerung = new global.SimSteuerung(anlage, { beiAenderung: beiAenderung });
       k.aktion = null;
       k.platzEintrag = null;
-      k.leistenZug = null;
+      k.palette.verwirfZug();
       k.hover = null;
       k.schliesseMenue();
       k.dialoge.schliesse();
