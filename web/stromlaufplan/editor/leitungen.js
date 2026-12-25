@@ -39,10 +39,17 @@
  *                  nichts anderes berührt. Nur zum Verlegen beim Laden, wo die festen Kandidaten von `verlege` in dichten
  *                  Plänen keinen Weg finden; null, wenn es keinen gibt. Ist `von` von Leitungen umstellt, die dort enden,
  *                  beginnt der Weg auf einer von ihnen (nahe am Ziel): Ein Ende auf ihrer Linie ist mit ihr verbunden.
- *   verschiebeAbschnitt(linienzug, index, ziel)   Der innere Abschnitt `index` (zwischen Punkt index und index + 1,
- *                  1 <= index <= Punktzahl - 3) rückt quer zu sich auf die Koordinate von `ziel`; nur die zwei
- *                  Nachbarabschnitte werden länger oder kürzer, die Enden bleiben. Bei einem Endabschnitt null.
- *                  `index` zählt im übergebenen Linienzug, der nicht vorher bereinigt wird.
+ *   verschiebeAbschnitt(linienzug, index, ziel, enden)   Der Abschnitt `index` (zwischen Punkt index und index + 1) rückt
+ *                  quer zu sich auf die Koordinate von `ziel`; die Nachbarabschnitte werden länger oder kürzer. Ein
+ *                  Endabschnitt nur mit `enden` ({ anschluesse: [Punkt], traeger: [Linie] }, `traeger` die übrigen
+ *                  Leitungen und die Schienen), sonst null. Ein Ende an einem Anschluss bleibt dort: Die Leitung verlässt ihn ein
+ *                  Raster weit in der alten Richtung und knickt dann ab (ist der Abschnitt dafür zu kurz, sofort). Ebenso
+ *                  ein Ende auf einem Träger, der nicht bis zur neuen Lage reicht. Reicht er bis dorthin, gleitet das
+ *                  Ende auf ihm mit; ein freies Ende wandert mit, ebenso eines, an dem nur eine Leitung endet, die quer zum
+ *                  Abschnitt wegführt (die beiden sind eine Ecke). `index` zählt im übergebenen Linienzug, der nicht
+ *                  vorher bereinigt wird.
+ *   ueberlappung(a, b)   die Länge in Pixeln, auf der die zwei Linien übereinanderliegen (0 beim Kreuzen oder Berühren)
+ *   durchquertKoerper(linienzug, koerper)   ob ein Abschnitt das Innere des Körpers durchquert
  *   projiziere(punkt, linie)   der Punkt der Linie, der dem Rasterpunkt unter dem Zeiger am nächsten liegt (bei
  *                  Gleichstand der erste Abschnitt); damit endet eine Leitung auf einer Leitung oder Schiene.
  *   schneideLeitung(linienzug, anschluesse)   Ein Bauteil fällt auf eine Leitung. `anschluesse` sind die Lagen aller
@@ -54,8 +61,8 @@
  *                  vergibt das Modell.
  *   legeNeu(leitungen, bewegung, koerper, anschluesse)   Eine Bewegung der Anlage, Ergebnis: alle Leitungen in der Reihenfolge der
  *                  Eingabe (flache Kopien mit neuem `punkte`). `bewegung`: { anschluesse: [{ alt, neu }],
- *                  schienen: [{ alt, neu }] } mit den Punkten der Anschlüsse eines bewegten Bauteils und den Linien
- *                  einer bewegten Schiene, jeweils vorher und nachher. Eine Leitung, die an einem bewegten Anschluss
+ *                  schienen: [{ alt, neu, halt }] } mit den Punkten der Anschlüsse eines bewegten Bauteils und den Linien
+ *                  einer bewegten Schiene, jeweils vorher und nachher (`halt`, freiwillig: Punkte, an denen ein Ende nicht mitgeht). Eine Leitung, die an einem bewegten Anschluss
  *                  endet, wird vom neuen Anschluss zu ihrem anderen Ende neu verlegt (mit `koerper` und `anschluesse`
  *                  nach der Bewegung; fremd sind die nicht angeschlossenen Leitungen und die in diesem Zug schon neu
  *                  gelegten, damit sie nicht übereinander zu liegen kommen). Findet verlege keinen Weg, der keinen
@@ -512,15 +519,60 @@
     return null;
   }
 
-  function verschiebeAbschnitt(linienzug, index, ziel) {
+  function verschiebeAbschnitt(linienzug, index, ziel, enden) {
     const p = punkteVon(linienzug);
-    if (!(index >= 1 && index <= p.length - 3)) return null;
+    const letzter = p.length - 2;
+    if (!(index >= 0 && index <= letzter)) return null;
+    if (!enden && (index === 0 || index === letzter)) return null;
     const z = rasterPunkt(ziel);
-    const neu = p.map(kopie);
-    const achse = p[index][0] === p[index + 1][0] ? 0 : 1;
-    neu[index][achse] = z[achse];
-    neu[index + 1][achse] = z[achse];
-    return normalisiere(neu);
+    const a = p[index];
+    const b = p[index + 1];
+    const achse = a[0] === b[0] ? 0 : 1;
+    const ruecke = (q) => {
+      const r = kopie(q);
+      r[achse] = z[achse];
+      return r;
+    };
+    // Ein Ende, das nicht mitkann, weil es an etwas hängt, das stehen bleibt.
+    const haengt = (e) => {
+      if ((enden.anschluesse || []).some((q) => gleich(rasterPunkt(q), e))) return true;
+      // Eine Leitung, die hier endet und quer zum Stück wegführt, ist mit ihm eine Ecke: Ihr Ende geht mit.
+      const fuehrtQuerWeg = (t) => {
+        if (!Array.isArray(t) || t.length < 2) return false;
+        const nachbar = gleich(t[0], e) ? t[1] : gleich(t[t.length - 1], e) ? t[t.length - 2] : null;
+        return nachbar !== null && nachbar[1 - achse] === e[1 - achse];
+      };
+      const unter = (enden.traeger || []).filter((t) => liegtAuf(e, t) && !fuehrtQuerWeg(t));
+      return unter.length > 0 && !unter.some((t) => liegtAuf(ruecke(e), t));
+    };
+    const stubA = index === 0 && haengt(a);
+    const stubB = index === letzter && haengt(b);
+    // Passen die Stummel nicht mehr neben ein Stück von mindestens einem Raster, knickt die Leitung gleich am Ende ab.
+    const stummel = laenge({ a: a, b: b }) >= (1 + stubA + stubB) * RASTER ? RASTER : 0;
+    const richtung = [Math.sign(b[0] - a[0]) * stummel, Math.sign(b[1] - a[1]) * stummel];
+    const sA = [a[0] + richtung[0], a[1] + richtung[1] ];
+    const sB = [b[0] - richtung[0], b[1] - richtung[1] ];
+    const kopf = index > 0 ? p.slice(0, index).concat([ruecke(a)]) : stubA ? [a, sA, ruecke(sA)] : [ruecke(a)];
+    const fuss = index < letzter ? [ruecke(b)].concat(p.slice(index + 2)) : stubB ? [ruecke(sB), sB, b] : [ruecke(b)];
+    return normalisiere(kopf.concat(fuss));
+  }
+
+  function ueberlappung(a, b) {
+    let summe = 0;
+    strecken(punkteOderLinie(a)).forEach((s) => {
+      strecken(punkteOderLinie(b)).forEach((t) => {
+        if (!ueberlappen(s, t)) return;
+        const achse = s.a[0] === s.b[0] ? 1 : 0;
+        const von = Math.max(Math.min(s.a[achse], s.b[achse]), Math.min(t.a[achse], t.b[achse]));
+        const bis = Math.min(Math.max(s.a[achse], s.b[achse]), Math.max(t.a[achse], t.b[achse]));
+        summe += bis - von;
+      });
+    });
+    return summe;
+  }
+
+  function durchquertKoerper(linienzug, koerper) {
+    return strecken(punkteVon(linienzug)).some((s) => durchquert(s, koerper));
   }
 
   // ------------------------------------------------------------------
@@ -690,8 +742,8 @@
       if (!geaendert) break;
     }
 
-    let bewegt = schienen.map((s) => ({ alt: s.alt, neu: s.neu }));
-    erste.forEach((e) => bewegt.push({ alt: e.alt, neu: e.neu }));
+    let bewegt = schienen.map((s) => ({ alt: s.alt, neu: s.neu, halt: s.halt || [] }));
+    erste.forEach((e) => bewegt.push({ alt: e.alt, neu: e.neu, halt: [] }));
     // Jede Runde zieht die Leitungen nach, deren Ende auf etwas lag, das in der vorigen Runde bewegt wurde.
     while (bewegt.length > 0) {
       const naechste = [];
@@ -701,7 +753,7 @@
         let geaendert = false;
         [true, false].forEach((amAnfang) => {
           const ende = amAnfang ? zug[0] : zug[zug.length - 1];
-          const ziel = bewegt.find((o) => liegtAuf(ende, o.alt) && !liegtAuf(ende, o.neu));
+          const ziel = bewegt.find((o) => !o.halt.some((q) => gleich(q, ende)) && liegtAuf(ende, o.alt) && !liegtAuf(ende, o.neu));
           if (!ziel) return;
           const q = projiziere(ende, ziel.neu);
           if (q === null) return;
@@ -710,7 +762,7 @@
         });
         if (geaendert) {
           e.neu = zug;
-          naechste.push({ alt: e.alt, neu: zug });
+          naechste.push({ alt: e.alt, neu: zug, halt: [] });
         }
       });
       bewegt = naechste;
@@ -796,6 +848,6 @@
 
   return {
     verlege, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
-    liegtAuf, aufRaster, kopie, gleich,
+    liegtAuf, aufRaster, kopie, gleich, ueberlappung, durchquertKoerper,
   };
 });

@@ -359,6 +359,40 @@ void main() {
       [60, 100],
     ];
 
+    test('ein Endabschnitt verlässt einen Anschluss mit einem Stummel', () {
+      final enden = {
+        'anschluesse': [
+          [60, 100],
+        ],
+        'traeger': <Object>[],
+      };
+      expect(
+        js.rufe('PlanLeitungen.verschiebeAbschnitt', [
+          z,
+          2,
+          [90, 0],
+          enden,
+        ]),
+        [
+          [0, 0],
+          [0, 40],
+          [90, 40],
+          [90, 90],
+          [60, 90],
+          [60, 100],
+        ],
+      );
+      expect(
+        js.rufe('PlanLeitungen.verschiebeAbschnitt', [
+          z,
+          2,
+          [60, 0],
+          enden,
+        ]),
+        z,
+      );
+    });
+
     test('nur die Nachbarn strecken sich, auf dem Raster', () {
       expect(verschiebe(z, 1, [30, 73]), [
         [0, 0],

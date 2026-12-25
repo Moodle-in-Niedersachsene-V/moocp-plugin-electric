@@ -327,6 +327,20 @@ globalThis.T = {
       expect(text(plan()), vorher);
     });
 
+    test('auch ein Endabschnitt einer festen Leitung bleibt stehen', () {
+      gesperrt();
+      final vorher = text(plan());
+      abgelehnt(
+        erg('verschiebeAbschnitt', [
+          'V1',
+          0,
+          [140, 170],
+        ]),
+        'Die Leitung',
+      );
+      expect(text(plan()), vorher);
+    });
+
     test('eine feste Schiene lässt sich nicht verlängern, eine feste Leitung nicht im Abschnitt verschieben', () {
       gesperrt();
       final vorher = text(plan());
@@ -1871,12 +1885,32 @@ globalThis.T = {
       ]);
     });
 
-    test('Endabschnitte, falsche Kennung oder gleiche Lage ändern nichts', () {
+    test('ein Endabschnitt mit freiem Ende wandert ganz mit', () {
+      lade(zWeg());
+      gebuchtUndUmkehrbar(
+        () => expect(
+          erg('verschiebeAbschnitt', [
+            'V1',
+            0,
+            [30, 20],
+          ])['ok'],
+          isTrue,
+        ),
+      );
+      expect(punkte('V1'), [
+        [30, 0],
+        [30, 40],
+        [100, 40],
+        [100, 80],
+      ]);
+    });
+
+    test('falsche Kennung, falsche Nummer oder gleiche Lage ändern nichts', () {
       lade(zWeg());
       expect(
         erg('verschiebeAbschnitt', [
           'V1',
-          0,
+          3,
           [30, 60],
         ]),
         {'ok': false},
@@ -1898,6 +1932,201 @@ globalThis.T = {
         {'ok': false},
       );
       expect(ruf('kannRueckgaengig'), isFalse);
+    });
+  });
+
+  group('Leitungsstück an Anschlüssen und Schienen', () {
+    // Zum Zweig: die Schiene L1 über dem Schließer und eine Leitung von ihr.
+    Map<String, Object?> anSchiene() => schaltung(
+      [
+        b('B1', 'schliesser', 100, 100, {'bmk': 'K1'}),
+        b('B3', 'schiene', 40, 40, {'leiter': 'L1', 'laenge': 200}),
+      ],
+      [
+        v('V1', [
+          [100, 40],
+          [100, 100],
+        ]),
+      ],
+    );
+
+    /// Der Zweig mit einer Leuchte daneben und weiteren Leitungen.
+    Map<String, Object?> mitLeuchte(
+      int x,
+      int y, [
+      List<Map<String, Object?>> mehr = const [],
+    ]) {
+      final s = zweig();
+      (s['bauteile'] as List).add(b('B3', 'leuchte', x, y, {'bmk': 'P1'}));
+      (s['leitungen'] as List).addAll(mehr);
+      return s;
+    }
+
+    Map<String, Object?> schiebe(String id, int index, List<int> ziel) =>
+        erg('verschiebeAbschnitt', [id, index, ziel]);
+
+    /// Abgelehnt mit einem Satz, der `teil` nennt; nichts ändert sich.
+    void abgelehnt(Map<String, Object?> s, List<int> ziel, String teil) {
+      lade(s);
+      final vorher = text(plan());
+      final r = schiebe('V1', 0, ziel);
+      expect(r['ok'], isFalse);
+      expect(r['fehler'], startsWith('Dorthin lässt sich'));
+      expect(r['fehler'], contains(teil));
+      expect(text(plan()), vorher);
+      expect(ruf('kannRueckgaengig'), isFalse);
+    }
+
+    test('zwischen zwei Anschlüssen entstehen zwei kurze Stummel', () {
+      lade(zweig());
+      final vorher = netze(plan());
+      late Map<String, Object?> r;
+      gebuchtUndUmkehrbar(() => r = schiebe('V1', 0, [143, 170]));
+      expect(punkte('V1'), [
+        [100, 140],
+        [100, 150],
+        [140, 150],
+        [140, 190],
+        [100, 190],
+        [100, 200],
+      ]);
+      expect(r['stueck'], [
+        [140, 150],
+        [140, 190],
+      ]);
+      expect(netze(plan()), vorher);
+      // Zurück auf die alte Stelle wird es wieder die gerade Leitung.
+      expect(schiebe('V1', 2, [100, 170])['ok'], isTrue);
+      expect(punkte('V1'), [
+        [100, 140],
+        [100, 200],
+      ]);
+    });
+
+    test('ein Ende auf einer Schiene gleitet auf ihr mit', () {
+      lade(anSchiene());
+      final vorher = netze(plan());
+      expect(schiebe('V1', 0, [130, 70])['ok'], isTrue);
+      expect(punkte('V1'), [
+        [130, 40],
+        [130, 90],
+        [100, 90],
+        [100, 100],
+      ]);
+      expect(netze(plan()), vorher);
+    });
+
+    test('reicht die Schiene nicht so weit, bleibt das Ende stehen', () {
+      lade(anSchiene());
+      final vorher = netze(plan());
+      expect(schiebe('V1', 0, [300, 70])['ok'], isTrue);
+      expect(punkte('V1'), [
+        [100, 40],
+        [100, 50],
+        [300, 50],
+        [300, 90],
+        [100, 90],
+        [100, 100],
+      ]);
+      expect(netze(plan()), vorher);
+    });
+
+    test('eine Abzweigung auf dem Stück geht mit und bleibt verbunden', () {
+      lade(
+        mitLeuchte(200, 170, [
+          v('V2', [
+            [100, 170],
+            [200, 170],
+          ]),
+        ]),
+      );
+      final vorher = netze(plan());
+      expect(schiebe('V1', 0, [60, 170])['ok'], isTrue);
+      expect(punkte('V2'), [
+        [60, 170],
+        [200, 170],
+      ]);
+      expect(netze(plan()), vorher);
+    });
+
+    test(
+      'zwei Leitungen, die sich an einer Ecke treffen, bleiben eine Ecke',
+      () {
+        lade(
+          mitLeuchte(200, 190, [
+            v('V2', [
+              [160, 170],
+              [160, 190],
+              [200, 190],
+            ]),
+            v('V3', [
+              [100, 170],
+              [160, 170],
+            ]),
+          ]),
+        );
+        final vorher = netze(plan());
+        expect(schiebe('V3', 0, [130, 160])['ok'], isTrue);
+        expect(punkte('V3'), [
+          [100, 160],
+          [160, 160],
+        ]);
+        expect(punkte('V2'), [
+          [160, 160],
+          [160, 190],
+          [200, 190],
+        ]);
+        expect(netze(plan()), vorher);
+      },
+    );
+
+    test('nicht über einen fremden Anschluss', () {
+      abgelehnt(mitLeuchte(160, 140), [160, 170], 'Anschluss von „Leuchte P1“');
+    });
+
+    test('nicht auf eine andere Leitung', () {
+      abgelehnt(
+        mitLeuchte(300, 300, [
+          v('V2', [
+            [140, 100],
+            [140, 300],
+          ]),
+        ]),
+        [140, 170],
+        'auf einer anderen Leitung',
+      );
+    });
+
+    test('nicht so, dass etwas anderes verbunden wäre', () {
+      // V2 hängt an der Leuchte und endet frei bei (140, 170).
+      abgelehnt(
+        mitLeuchte(200, 170, [
+          v('V2', [
+            [200, 170],
+            [140, 170],
+          ]),
+        ]),
+        [140, 170],
+        'anderes verbunden',
+      );
+    });
+
+    test('beim Ziehen zeigt sich die abgelehnte Lage ohne Eintrag', () {
+      lade(mitLeuchte(160, 140));
+      final von = ruf('merke');
+      final r = erg('verschiebeAbschnitt', [
+        'V1',
+        0,
+        [160, 170],
+        von,
+      ]);
+      expect(r['ungueltig'], contains('Anschluss'));
+      expect(ruf('kannRueckgaengig'), isFalse);
+      ruf('stelleWieder', [von]);
+      expect(punkte('V1'), [
+        [100, 140],
+        [100, 200],
+      ]);
     });
   });
 

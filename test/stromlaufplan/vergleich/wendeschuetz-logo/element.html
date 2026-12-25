@@ -287,6 +287,7 @@ font: inherit; text-align: left; color: inherit; cursor: grab; touch-action: non
 .sp-setzvorschau.sp-ungueltig { opacity: 1; }
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .sp-leitung.sp-gewaehlt { stroke: var(--sp-ausgewaehlt); stroke-width: 2.5; }
+.sp-stueck { stroke: var(--sp-ausgewaehlt); stroke-width: 7; stroke-linecap: round; opacity: .3; pointer-events: none; }
 .sp-punkt { fill: var(--sp-strich); }
 .sp-halo { fill: rgba(25, 118, 210, .08); stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 3 2; pointer-events: none; }
 .sp-wurzel .sp-bmk, .sp-wurzel .sp-anschlusstext, .sp-wurzel .sp-freitext { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); pointer-events: none; user-select: none; }
@@ -7930,15 +7931,55 @@ if (weg !== null) return weg;
 }
 return null;
 }
-function verschiebeAbschnitt(linienzug, index, ziel) {
+function verschiebeAbschnitt(linienzug, index, ziel, enden) {
 const p = punkteVon(linienzug);
-if (!(index >= 1 && index <= p.length - 3)) return null;
+const letzter = p.length - 2;
+if (!(index >= 0 && index <= letzter)) return null;
+if (!enden && (index === 0 || index === letzter)) return null;
 const z = rasterPunkt(ziel);
-const neu = p.map(kopie);
-const achse = p[index][0] === p[index + 1][0] ? 0 : 1;
-neu[index][achse] = z[achse];
-neu[index + 1][achse] = z[achse];
-return normalisiere(neu);
+const a = p[index];
+const b = p[index + 1];
+const achse = a[0] === b[0] ? 0 : 1;
+const ruecke = (q) => {
+const r = kopie(q);
+r[achse] = z[achse];
+return r;
+};
+const haengt = (e) => {
+if ((enden.anschluesse || []).some((q) => gleich(rasterPunkt(q), e))) return true;
+const fuehrtQuerWeg = (t) => {
+if (!Array.isArray(t) || t.length < 2) return false;
+const nachbar = gleich(t[0], e) ? t[1] : gleich(t[t.length - 1], e) ? t[t.length - 2] : null;
+return nachbar !== null && nachbar[1 - achse] === e[1 - achse];
+};
+const unter = (enden.traeger || []).filter((t) => liegtAuf(e, t) && !fuehrtQuerWeg(t));
+return unter.length > 0 && !unter.some((t) => liegtAuf(ruecke(e), t));
+};
+const stubA = index === 0 && haengt(a);
+const stubB = index === letzter && haengt(b);
+const stummel = laenge({ a: a, b: b }) >= (1 + stubA + stubB) * RASTER ? RASTER : 0;
+const richtung = [Math.sign(b[0] - a[0]) * stummel, Math.sign(b[1] - a[1]) * stummel];
+const sA = [a[0] + richtung[0], a[1] + richtung[1] ];
+const sB = [b[0] - richtung[0], b[1] - richtung[1] ];
+const kopf = index > 0 ? p.slice(0, index).concat([ruecke(a)]) : stubA ? [a, sA, ruecke(sA)] : [ruecke(a)];
+const fuss = index < letzter ? [ruecke(b)].concat(p.slice(index + 2)) : stubB ? [ruecke(sB), sB, b] : [ruecke(b)];
+return normalisiere(kopf.concat(fuss));
+}
+function ueberlappung(a, b) {
+let summe = 0;
+strecken(punkteOderLinie(a)).forEach((s) => {
+strecken(punkteOderLinie(b)).forEach((t) => {
+if (!ueberlappen(s, t)) return;
+const achse = s.a[0] === s.b[0] ? 1 : 0;
+const von = Math.max(Math.min(s.a[achse], s.b[achse]), Math.min(t.a[achse], t.b[achse]));
+const bis = Math.min(Math.max(s.a[achse], s.b[achse]), Math.max(t.a[achse], t.b[achse]));
+summe += bis - von;
+});
+});
+return summe;
+}
+function durchquertKoerper(linienzug, koerper) {
+return strecken(punkteVon(linienzug)).some((s) => durchquert(s, koerper));
 }
 function projiziere(punkt, linie) {
 const p = rasterPunkt(punkt);
@@ -8084,8 +8125,8 @@ gelegt.push(weg);
 });
 if (!geaendert) break;
 }
-let bewegt = schienen.map((s) => ({ alt: s.alt, neu: s.neu }));
-erste.forEach((e) => bewegt.push({ alt: e.alt, neu: e.neu }));
+let bewegt = schienen.map((s) => ({ alt: s.alt, neu: s.neu, halt: s.halt || [] }));
+erste.forEach((e) => bewegt.push({ alt: e.alt, neu: e.neu, halt: [] }));
 while (bewegt.length > 0) {
 const naechste = [];
 geordnet.forEach((e) => {
@@ -8094,7 +8135,7 @@ let zug = e.alt;
 let geaendert = false;
 [true, false].forEach((amAnfang) => {
 const ende = amAnfang ? zug[0] : zug[zug.length - 1];
-const ziel = bewegt.find((o) => liegtAuf(ende, o.alt) && !liegtAuf(ende, o.neu));
+const ziel = bewegt.find((o) => !o.halt.some((q) => gleich(q, ende)) && liegtAuf(ende, o.alt) && !liegtAuf(ende, o.neu));
 if (!ziel) return;
 const q = projiziere(ende, ziel.neu);
 if (q === null) return;
@@ -8103,7 +8144,7 @@ geaendert = true;
 });
 if (geaendert) {
 e.neu = zug;
-naechste.push({ alt: e.alt, neu: zug });
+naechste.push({ alt: e.alt, neu: zug, halt: [] });
 }
 });
 bewegt = naechste;
@@ -8174,7 +8215,7 @@ return treffer.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
 }
 return {
 verlege, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
-liegtAuf, aufRaster, kopie, gleich,
+liegtAuf, aufRaster, kopie, gleich, ueberlappung, durchquertKoerper,
 };
 });
 (function (global) {
@@ -9867,20 +9908,77 @@ if (gesperrt !== '') return { ok: false, fehler: gesperrt };
 return this._bearbeite(von, () => {
 const l = this._leitung(id);
 if (!l || !hatLinienzug(l)) return { ok: false };
-const neu = PlanLeitungen.verschiebeAbschnitt(l.punkte, index, [begrenze(ziel[0]), begrenze(ziel[1])]);
-if (neu === null || JSON.stringify(neu) === JSON.stringify(l.punkte)) return { ok: false };
+const alt = l.punkte.map(kopie);
+const nach = [begrenze(ziel[0]), begrenze(ziel[1])];
+const lagen = this._anschlussPunkte(this.bauteile).map((a) => a.punkt);
+const traeger = this._fremdeLinien(this.bauteile, this.leitungen.filter((o) => o !== l));
+const neu = PlanLeitungen.verschiebeAbschnitt(alt, index, nach, { anschluesse: lagen, traeger: traeger });
+if (neu === null || JSON.stringify(neu) === JSON.stringify(alt)) return { ok: false };
+const stueck = [alt[index], alt[index + 1] ];
+const achse = stueck[0][0] === stueck[1][0] ? 0 : 1;
+const verschoben = stueck.map((q) => {
+const r = kopie(q);
+r[achse] = aufRaster(nach[achse]);
+return r;
+});
+const linie = (paar) => ({ x1: paar[0][0], y1: paar[0][1], x2: paar[1][0], y2: paar[1][1] });
 const ausgang = this.momentaufnahme();
+const zuvor = { leitungen: this.leitungen.slice(), netze: JSON.stringify(this._verbindungen()) };
 const fest = new Map();
 fest.set(this.leitungen.indexOf(l), Object.assign({}, l, { punkte: neu }));
-const beruehrt = this._legeNeu({ anschluesse: [], schienen: [{ alt: l.punkte, neu: neu }] }, fest);
-const problem = this._lageProblem([], beruehrt);
+const bleiben = [ [alt[0], neu[0] ], [alt[alt.length - 1], neu[neu.length - 1] ] ].filter((e) => gleichePunkte(e[0], e[1])).map((e) => e[0]);
+const schienen = [
+{ alt: linie(stueck), neu: linie(verschoben), halt: lagen.concat(bleiben) },
+{ alt: alt, neu: neu, halt: lagen },
+];
+const beruehrt = this._legeNeu({ anschluesse: [], schienen: schienen }, fest);
+const problem = this._schubProblem(zuvor, beruehrt);
 if (problem && ziehen) return { ok: true, ungueltig: problem };
 if (problem) {
 this.stelleWieder(ausgang);
 return { ok: false, fehler: problem };
 }
-return { ok: true };
+return { ok: true, stueck: this._stueckBei(id, verschoben, achse) };
 });
+}
+_schubProblem(zuvor, beruehrt) {
+const satz = (grund) => 'Dorthin lässt sich das Leitungsstück nicht schieben: ' + grund;
+if (this.leitungen.length !== zuvor.leitungen.length) return satz('Eine Leitung fiele auf einen Punkt zusammen.');
+if (beruehrt.length > 0) {
+return satz('Die Leitung liefe über einen Anschluss von „' + bauteilTitel(beruehrt[0].bauteil) + '“ und würde ihn verbinden.');
+}
+const alte = new Map(zuvor.leitungen.map((l) => [l.id, l]));
+const geaendert = this.leitungen.filter((l) => hatLinienzug(l) && JSON.stringify(l.punkte) !== JSON.stringify(alte.get(l.id).punkte));
+const schienen = this._fremdeLinien(this.bauteile, []);
+const laengsMehr = geaendert.some((l) => {
+const vorher = alte.get(l.id).punkte;
+return (
+this.leitungen.some((o) => o !== l && hatLinienzug(o) && PlanLeitungen.ueberlappung(l.punkte, o.punkte) > PlanLeitungen.ueberlappung(vorher, alte.get(o.id).punkte)) ||
+schienen.some((s) => PlanLeitungen.ueberlappung(l.punkte, s) > PlanLeitungen.ueberlappung(vorher, s))
+);
+});
+if (laengsMehr) return satz('Die Leitung läge auf einer anderen Leitung oder Schiene.');
+const durch = this.bauteile.find((b) => {
+const k = this._hindernis(b);
+return k !== null && geaendert.some((l) => PlanLeitungen.durchquertKoerper(l.punkte, k) && !PlanLeitungen.durchquertKoerper(alte.get(l.id).punkte, k));
+});
+if (durch) return satz('Die Leitung liefe durch „' + bauteilTitel(durch) + '“.');
+if (JSON.stringify(this._verbindungen()) !== zuvor.netze) return satz('Danach wäre anderes verbunden als vorher.');
+return null;
+}
+_stueckBei(id, verschoben, achse) {
+const p = this._leitung(id).punkte;
+let bestes = null;
+let laengste = 0;
+for (let i = 1; i < p.length; i++) {
+if (p[i - 1][achse] !== verschoben[0][achse] || p[i][achse] !== verschoben[0][achse]) continue;
+const deckung = PlanLeitungen.ueberlappung([p[i - 1], p[i] ], verschoben);
+if (deckung > laengste) {
+laengste = deckung;
+bestes = [kopie(p[i - 1]), kopie(p[i])];
+}
+}
+return bestes;
 }
 verlaengereSchiene(id, ende, x, von) {
 if (this.nurLesen) return { ok: false };
@@ -11257,6 +11355,8 @@ return { art: t.art, ende: { schiene: t.id, punkt: [p.x, p.y] }, punkt: aufSchie
 if (t.art === 'leitung') return { art: t.art, ende: { leitung: t.id, punkt: [p.x, p.y] }, punkt: t.treffer.punkt, id: t.id };
 return null;
 }
+const zweigt = (e) => e.ctrlKey || e.metaKey || e.shiftKey;
+const waagerecht = (punkte, index) => punkte[index][1] === punkte[index + 1][1];
 const bauteilVonTreffer = (t) => {
 if (!t) return null;
 if (t.art === 'anschluss') return t.anschluss.bauteil;
@@ -11299,7 +11399,16 @@ function griffBei(p) {
 const nah = (masse.GRIFF + 3) / k.ansicht.zoom;
 return schienenGriffe().find((g) => Math.abs(p.x - g.x) <= nah && Math.abs(p.y - g.y) <= nah) || null;
 }
-return { trefferBei, griffBei, schienenGriffe };
+function gewaehltesStueck() {
+const s = k.stueck;
+const ids = k.auswahl.ids();
+if (!s || ids.length !== 1 || ids[0] !== s.id) return null;
+const l = k.leitungMitId(s.id);
+if (!l) return null;
+const index = l.punkte.findIndex((q, i) => i + 1 < l.punkte.length && Leitungen.gleich(q, s.a) && Leitungen.gleich(l.punkte[i + 1], s.b));
+return index < 0 ? null : { id: s.id, index: index, waagerecht: waagerecht(l.punkte, index), a: s.a, b: s.b };
+}
+return { trefferBei, griffBei, schienenGriffe, gewaehltesStueck };
 }
 function hoverFuer(k, treffer) {
 const { svg } = k;
@@ -11326,7 +11435,7 @@ if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick 
 if (t.art === 'schiene') {
 return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
 }
-return 'Leitung: anklicken wählt sie; Ziehen zeichnet eine Abzweigung, an einer gewählten Leitung verschiebt es den Abschnitt seitwärts.';
+return 'Leitung: Ziehen verschiebt dieses Stück, Strg+Ziehen zeichnet eine Abzweigung; nach dem Anklicken verschieben es auch die Pfeiltasten.';
 }
 const CURSOR = { bauteil: 'move', marke: 'move' };
 function setzeHover(e) {
@@ -11335,7 +11444,11 @@ const frei = e && !k.lesen && !k.platzEintrag;
 const mitGriff = frei && griffBei(k.punkt(e));
 const neu = frei && !mitGriff && e.pointerType !== 'touch' ? trefferBei(k.punkt(e)) : null;
 const fest = neu && (neu.art === 'bauteil' || neu.art === 'schiene') && k.modell.istFest(neu.id);
-svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : neu ? CURSOR[neu.art] || 'crosshair' : '';
+let cursor = neu ? CURSOR[neu.art] || 'crosshair' : '';
+if (neu && neu.art === 'leitung' && !k.modell.istFest(neu.id) && !zweigt(e)) {
+cursor = waagerecht(k.leitungMitId(neu.id).punkte, neu.treffer.abschnitt) ? 'ns-resize' : 'ew-resize';
+}
+svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : cursor;
 const aenderung = JSON.stringify(neu) !== JSON.stringify(k.hover);
 k.hover = neu;
 if (neu && neu.art === 'anschluss') {
@@ -11429,11 +11542,21 @@ beende: beendeVerbuchend,
 abschnitt: {
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
+if (!k.auswahl.enthaelt(a.id)) k.waehle([a.id]);
 const r = modell().verschiebeAbschnitt(a.id, a.index, [Math.max(p.x, 0), Math.max(p.y, 0)], a.vorher);
+a.stueck = r.stueck || null;
 k.zeichne();
 meldeUngueltig(a, r.ungueltig || '');
 },
-beende: beendeMitSchritt,
+beende(a, abbruch) {
+if (!a.bewegt && !abbruch) {
+k.auswahl.klick(a.id, false);
+k.stueck = a.gedrueckt;
+} else if (a.stueck && !abbruch) {
+k.stueck = { id: a.id, a: a.stueck[0], b: a.stueck[1] };
+}
+beendeMitSchritt(a, abbruch);
+},
 },
 schienenende: {
 bewege(a, e, p, weit) {
@@ -11560,12 +11683,13 @@ if (k.auswahl.enthaelt(id) && !e.shiftKey) { beginneZiehen(e, p, id); return; }
 beginneLeitung(e, p, { schiene: id, punkt: [p.x, p.y] }, Leitungen.projiziere([p.x, p.y], Bib.schienenLinie(k.bauteilMitId(id))), id);
 }
 function beginneAnLeitung(e, p, t) {
-const l = k.leitungMitId(t.id);
+const punkte = k.leitungMitId(t.id).punkte;
 const index = t.treffer.abschnitt;
-const innen = index >= 1 && index <= l.punkte.length - 3;
-if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey && modell().istFest(t.id)) beginne(e, 'gesperrt', { ids: [t.id] });
-else if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
-else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
+const fest = modell().istFest(t.id);
+if (fest && k.auswahl.enthaelt(t.id) && !zweigt(e)) beginne(e, 'gesperrt', { ids: [t.id] });
+else if (!fest && !zweigt(e)) {
+beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke(), gedrueckt: { id: t.id, a: punkte[index], b: punkte[index + 1] } });
+} else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
 }
 function beginneRahmen(e, p) {
 beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: k.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
@@ -11588,7 +11712,7 @@ const { svg, flaeche, masse } = k;
 const modell = () => k.modell;
 let letzterDruck = { zeit: -1e9, x: 0, y: 0 };
 const treffer = trefferFuer(k);
-const { trefferBei, schienenGriffe } = treffer;
+const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
 const { hinweis, setzeHover } = hoverFuer(k, treffer);
 const { ARTEN } = artenFuer(k, treffer);
 const { beginneSchieben, beginneAnTreffer } = beginnenFuer(k, treffer);
@@ -11698,7 +11822,7 @@ svg.addEventListener('pointercancel', (e) => { k.simModus.lasse('z' + e.pointerI
 svg.addEventListener('lostpointercapture', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
 svg.addEventListener('contextmenu', kontextmenue);
 k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });
-return { trefferBei, setzeHover, hinweis, brichAb, beginneSchieben, schienenGriffe, bauteilVonTreffer };
+return { trefferBei, setzeHover, hinweis, brichAb, beginneSchieben, schienenGriffe, gewaehltesStueck, bauteilVonTreffer };
 }
 global.PlanZeiger = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -13612,7 +13736,12 @@ function vorschauGriffe(k) {
 const halbe = k.masse.GRIFF / k.ansicht.zoom;
 const griff = (x, y, klasse) => s('rect', { class: klasse, x: x - halbe, y: y - halbe, width: 2 * halbe, height: 2 * halbe });
 const a = k.aktion;
-if (!k.sim && !k.lesen && !a) return k.zeiger.schienenGriffe().map((g) => griff(g.x, g.y, 'sp-griff'));
+if (!k.sim && !k.lesen && !a) {
+const teile = k.zeiger.schienenGriffe().map((g) => griff(g.x, g.y, 'sp-griff'));
+const st = k.zeiger.gewaehltesStueck();
+if (st && !k.modell.istFest(st.id)) teile.push(s('line', { class: 'sp-stueck', x1: st.a[0], y1: st.a[1], x2: st.b[0], y2: st.b[1] }));
+return teile;
+}
 const b = a && a.art === 'schienenende' ? k.bauteilMitId(a.id) : null;
 if (!b) return [];
 const li = Bib.schienenLinie(b);
@@ -13644,6 +13773,10 @@ const setzen = k.palette.vorschau();
 if (setzen && setzen.grund) return setzen.grund;
 if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
 if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
+const stueck = k.zeiger.hinweis() ? null : k.zeiger.gewaehltesStueck();
+if (stueck && !k.modell.istFest(stueck.id)) {
+return 'Leitung gewählt: ' + (stueck.waagerecht ? '↑ und ↓' : '← und →') + ' verschieben das markierte Stück, Entf löscht die Leitung.';
+}
 const gewaehlt = k.auswahl.ids();
 const drehen = !gewaehlt.length || auswahlDrehbar(k) ? 'R dreht, ' : '';
 const doppelklick = gewaehlt.length === 1 && k.programm.hat(gewaehlt[0]) ? 'Doppelklick öffnet das Programm, Enter die Eigenschaften, ' : 'Doppelklick auf ein Bauteil beschriftet es, ';
@@ -13860,6 +13993,23 @@ k.geaendert();
 if (t.satz !== '') k.zeigeMeldung(t.satz + ' Es bleibt stehen.', true);
 }
 }
+function schiebeStueck(k, dx, dy) {
+const stueck = k.zeiger.gewaehltesStueck();
+if (k.lesen || !stueck) return false;
+if (k.modell.istFest(stueck.id)) {
+k.zeigeMeldung(k.modell.festSatz([stueck.id], 'verschieben'), true);
+} else if (stueck.waagerecht ? dy === 0 : dx === 0) {
+k.zeigeMeldung('Das markierte Stück ist ' + (stueck.waagerecht ? 'waagerecht: Es lässt sich mit ↑ und ↓' : 'senkrecht: Es lässt sich mit ← und →') + ' verschieben.', false);
+} else {
+const ziel = [Math.max(stueck.a[0] + dx, 0), Math.max(stueck.a[1] + dy, 0)];
+const r = k.modell.verschiebeAbschnitt(stueck.id, stueck.index, ziel);
+if (ergebnisAnzeigen(k, r)) {
+if (r.stueck) k.stueck = { id: stueck.id, a: r.stueck[0], b: r.stueck[1] };
+k.geaendert();
+}
+}
+return true;
+}
 function dateiTaste(k, e) {
 if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || k.dialoge.offen || k.menues.offen || e.defaultPrevented) return false;
 const kuerzel = 'Strg+' + e.key.toUpperCase();
@@ -13896,7 +14046,10 @@ else if (strg && taste === 'y') { e.preventDefault(); wieder(k); }
 else if (strg && taste === 'a') { e.preventDefault(); k.waehle(k.alleIds()); k.zeichne(); }
 else if (!strg && !e.altKey && taste === 'r') { e.preventDefault(); dreheAuswahl(k); }
 else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(k); }
-else if (aufFlaeche && !strg && PFEILE[e.key]) { e.preventDefault(); schiebeAuswahl(k, PFEILE[e.key][0], PFEILE[e.key][1]); }
+else if (aufFlaeche && !strg && PFEILE[e.key]) {
+e.preventDefault();
+if (!schiebeStueck(k, PFEILE[e.key][0], PFEILE[e.key][1])) schiebeAuswahl(k, PFEILE[e.key][0], PFEILE[e.key][1]);
+}
 else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
 const id = auswahlEigenschaften(k);
 if (id !== null) { e.preventDefault(); k.eigenschaften.oeffne(id); }
@@ -14186,6 +14339,7 @@ groesse: { x: 0, y: 0 },
 debugFrei: false,      // Seiten für Lernende: Der Debug-Knopf ist freigeschaltet
 sim: null,             // die laufende Simulation (siehe sim-modus.js) oder null im Bearbeitungsmodus
 auswahl: new Auswahl(), // Kennungen: Bauteile (B…) und Leitungen (V…) gemischt
+stueck: null,          // zuletzt angeklicktes Leitungsstück { id, a, b } (siehe zeiger.js, gewaehltesStueck)
 };
 if (k.mitMuster && !k.aufgabe.musterloesung) throw new Error('PlanEditor: anzeige.musterloesung ist true, aber die Aufgabe hat keine musterloesung.');
 if (k.mitFeedback && !global.PlanPruef) throw new Error('PlanEditor: Für anzeige.feedback muss PlanPruef (kern/plan-pruef.js) vorher geladen sein.');

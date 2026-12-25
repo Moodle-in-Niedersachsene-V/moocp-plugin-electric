@@ -411,7 +411,12 @@
     const halbe = k.masse.GRIFF / k.ansicht.zoom;
     const griff = (x, y, klasse) => s('rect', { class: klasse, x: x - halbe, y: y - halbe, width: 2 * halbe, height: 2 * halbe });
     const a = k.aktion;
-    if (!k.sim && !k.lesen && !a) return k.zeiger.schienenGriffe().map((g) => griff(g.x, g.y, 'sp-griff'));
+    if (!k.sim && !k.lesen && !a) {
+      const teile = k.zeiger.schienenGriffe().map((g) => griff(g.x, g.y, 'sp-griff'));
+      const st = k.zeiger.gewaehltesStueck();
+      if (st && !k.modell.istFest(st.id)) teile.push(s('line', { class: 'sp-stueck', x1: st.a[0], y1: st.a[1], x2: st.b[0], y2: st.b[1] }));
+      return teile;
+    }
     const b = a && a.art === 'schienenende' ? k.bauteilMitId(a.id) : null;
     if (!b) return [];
     const li = Bib.schienenLinie(b);
@@ -452,6 +457,10 @@
     if (setzen && setzen.grund) return setzen.grund;
     if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
     if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
+    const stueck = k.zeiger.hinweis() ? null : k.zeiger.gewaehltesStueck();
+    if (stueck && !k.modell.istFest(stueck.id)) {
+      return 'Leitung gewählt: ' + (stueck.waagerecht ? '↑ und ↓' : '← und →') + ' verschieben das markierte Stück, Entf löscht die Leitung.';
+    }
     // Die LOGO! dreht sich nicht, und ein Doppelklick öffnet ihr Programm statt der Eigenschaften.
     const gewaehlt = k.auswahl.ids();
     const drehen = !gewaehlt.length || auswahlDrehbar(k) ? 'R dreht, ' : '';
@@ -713,6 +722,25 @@
     }
   }
 
+  /** Verschiebt das angeklickte Stück der allein gewählten Leitung um ein Raster; gibt zurück, ob eines gewählt ist. */
+  function schiebeStueck(k, dx, dy) {
+    const stueck = k.zeiger.gewaehltesStueck();
+    if (k.lesen || !stueck) return false;
+    if (k.modell.istFest(stueck.id)) {
+      k.zeigeMeldung(k.modell.festSatz([stueck.id], 'verschieben'), true);
+    } else if (stueck.waagerecht ? dy === 0 : dx === 0) {
+      k.zeigeMeldung('Das markierte Stück ist ' + (stueck.waagerecht ? 'waagerecht: Es lässt sich mit ↑ und ↓' : 'senkrecht: Es lässt sich mit ← und →') + ' verschieben.', false);
+    } else {
+      const ziel = [Math.max(stueck.a[0] + dx, 0), Math.max(stueck.a[1] + dy, 0)];
+      const r = k.modell.verschiebeAbschnitt(stueck.id, stueck.index, ziel);
+      if (ergebnisAnzeigen(k, r)) {
+        if (r.stueck) k.stueck = { id: stueck.id, a: r.stueck[0], b: r.stueck[1] };
+        k.geaendert();
+      }
+    }
+    return true;
+  }
+
   // ==================================================================
   // Tastatur
   // ==================================================================
@@ -759,7 +787,10 @@
     else if (strg && taste === 'a') { e.preventDefault(); k.waehle(k.alleIds()); k.zeichne(); }
     else if (!strg && !e.altKey && taste === 'r') { e.preventDefault(); dreheAuswahl(k); }
     else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(k); }
-    else if (aufFlaeche && !strg && PFEILE[e.key]) { e.preventDefault(); schiebeAuswahl(k, PFEILE[e.key][0], PFEILE[e.key][1]); }
+    else if (aufFlaeche && !strg && PFEILE[e.key]) {
+      e.preventDefault();
+      if (!schiebeStueck(k, PFEILE[e.key][0], PFEILE[e.key][1])) schiebeAuswahl(k, PFEILE[e.key][0], PFEILE[e.key][1]);
+    }
     else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
       const id = auswahlEigenschaften(k);
       if (id !== null) { e.preventDefault(); k.eigenschaften.oeffne(id); }
@@ -1099,6 +1130,7 @@
       debugFrei: false,      // Seiten für Lernende: Der Debug-Knopf ist freigeschaltet
       sim: null,             // die laufende Simulation (siehe sim-modus.js) oder null im Bearbeitungsmodus
       auswahl: new Auswahl(), // Kennungen: Bauteile (B…) und Leitungen (V…) gemischt
+      stueck: null,          // zuletzt angeklicktes Leitungsstück { id, a, b } (siehe zeiger.js, gewaehltesStueck)
     };
     if (k.mitMuster && !k.aufgabe.musterloesung) throw new Error('PlanEditor: anzeige.musterloesung ist true, aber die Aufgabe hat keine musterloesung.');
     if (k.mitFeedback && !global.PlanPruef) throw new Error('PlanEditor: Für anzeige.feedback muss PlanPruef (kern/plan-pruef.js) vorher geladen sein.');

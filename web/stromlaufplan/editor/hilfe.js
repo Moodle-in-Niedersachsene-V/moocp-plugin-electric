@@ -25,7 +25,7 @@
     },
     leitungen: {
       titel: 'Leitungen ziehen',
-      kurz: 'Zieh von einem Anschluss eines Bauteils oder von einer Schiene zum nächsten Anschluss. Die Leitung nimmt den Weg selbst. Eine Leitung kannst du auch an einer anderen Leitung enden lassen, dann entsteht ein Verbindungspunkt. Eine gewählte Leitung lässt sich an ihren inneren Abschnitten seitwärts ziehen.',
+      kurz: 'Zieh von einem Anschluss eines Bauteils oder von einer Schiene zum nächsten Anschluss. Die Leitung nimmt den Weg selbst. Eine Leitung kannst du auch an einer anderen Leitung enden lassen, dann entsteht ein Verbindungspunkt. Ein gerades Stück einer Leitung ziehst du seitwärts an eine bessere Stelle, oder du klickst es an und nimmst die Pfeiltasten; die Verbindungen bleiben dabei, wie sie sind. Verschiebst du danach ein Bauteil, werden die Leitungen an seinen Anschlüssen neu verlegt. Eine Abzweigung beginnst du an einer Leitung mit gedrückter Strg-Taste.',
     },
     beschriften: {
       titel: 'Beschriften',

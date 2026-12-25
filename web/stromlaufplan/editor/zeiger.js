@@ -10,6 +10,8 @@
  *     hinweis()          der Satz zum Teil unter dem Zeiger
  *     brichAb()          bricht ein laufendes Ziehen ab und stellt den Plan von vorher wieder her (Esc)
  *     beginneSchieben(e) schiebt die Ansicht (im Lesemodus und in der Simulation auf freier Fläche)
+ *     gewaehltesStueck() das angeklickte Stück der allein gewählten Leitung { id, index, waagerecht, a, b } oder null;
+ *                        es wird in `k.stueck` über seine Enden gemerkt und gilt nicht mehr, wenn es sie nicht mehr gibt
  *     schienenGriffe()   die Griffe an der gewählten Schiene
  *
  * Jede Art zu ziehen ist ein Eintrag in ARTEN mit `bewege(a, e, p, weit)` und `beende(a, abbruch)`; `beginne…` legt die
@@ -42,6 +44,12 @@
     if (t.art === 'leitung') return { art: t.art, ende: { leitung: t.id, punkt: [p.x, p.y] }, punkt: t.treffer.punkt, id: t.id };
     return null;
   }
+
+  /** Ob der Druck eine Abzweigung zeichnen soll, statt das Leitungsstück zu verschieben. */
+  const zweigt = (e) => e.ctrlKey || e.metaKey || e.shiftKey;
+
+  /** Ob der Abschnitt der Leitung waagerecht läuft. */
+  const waagerecht = (punkte, index) => punkte[index][1] === punkte[index + 1][1];
 
   /** Die Kennung des Bauteils, das ein Treffer meint (ein Anschluss und eine Beschriftung gehören zu ihrem Bauteil), sonst null. */
   const bauteilVonTreffer = (t) => {
@@ -101,7 +109,17 @@
       return schienenGriffe().find((g) => Math.abs(p.x - g.x) <= nah && Math.abs(p.y - g.y) <= nah) || null;
     }
 
-    return { trefferBei, griffBei, schienenGriffe };
+    function gewaehltesStueck() {
+      const s = k.stueck;
+      const ids = k.auswahl.ids();
+      if (!s || ids.length !== 1 || ids[0] !== s.id) return null;
+      const l = k.leitungMitId(s.id);
+      if (!l) return null;
+      const index = l.punkte.findIndex((q, i) => i + 1 < l.punkte.length && Leitungen.gleich(q, s.a) && Leitungen.gleich(l.punkte[i + 1], s.b));
+      return index < 0 ? null : { id: s.id, index: index, waagerecht: waagerecht(l.punkte, index), a: s.a, b: s.b };
+    }
+
+    return { trefferBei, griffBei, schienenGriffe, gewaehltesStueck };
   }
 
   /** Der Satz zum Teil unter dem Zeiger und das Merken des Treffers (Cursor, Markierung des Anschlusses, Statuszeile). */
@@ -131,7 +149,7 @@
       if (t.art === 'schiene') {
         return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
       }
-      return 'Leitung: anklicken wählt sie; Ziehen zeichnet eine Abzweigung, an einer gewählten Leitung verschiebt es den Abschnitt seitwärts.';
+      return 'Leitung: Ziehen verschiebt dieses Stück, Strg+Ziehen zeichnet eine Abzweigung; nach dem Anklicken verschieben es auch die Pfeiltasten.';
     }
 
     const CURSOR = { bauteil: 'move', marke: 'move' };
@@ -142,7 +160,11 @@
       const mitGriff = frei && griffBei(k.punkt(e));
       const neu = frei && !mitGriff && e.pointerType !== 'touch' ? trefferBei(k.punkt(e)) : null;
       const fest = neu && (neu.art === 'bauteil' || neu.art === 'schiene') && k.modell.istFest(neu.id);
-      svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : neu ? CURSOR[neu.art] || 'crosshair' : '';
+      let cursor = neu ? CURSOR[neu.art] || 'crosshair' : '';
+      if (neu && neu.art === 'leitung' && !k.modell.istFest(neu.id) && !zweigt(e)) {
+        cursor = waagerecht(k.leitungMitId(neu.id).punkte, neu.treffer.abschnitt) ? 'ns-resize' : 'ew-resize';
+      }
+      svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : cursor;
       const aenderung = JSON.stringify(neu) !== JSON.stringify(k.hover);
       k.hover = neu;
       if (neu && neu.art === 'anschluss') {
@@ -250,11 +272,22 @@
       abschnitt: {
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
+          // Die gezogene Leitung ist gewählt, damit sie sich bei einer abgelehnten Lage rot zeigt.
+          if (!k.auswahl.enthaelt(a.id)) k.waehle([a.id]);
           const r = modell().verschiebeAbschnitt(a.id, a.index, [Math.max(p.x, 0), Math.max(p.y, 0)], a.vorher);
+          a.stueck = r.stueck || null;
           k.zeichne();
           meldeUngueltig(a, r.ungueltig || '');
         },
-        beende: beendeMitSchritt,
+        beende(a, abbruch) {
+          if (!a.bewegt && !abbruch) {
+            k.auswahl.klick(a.id, false);
+            k.stueck = a.gedrueckt;
+          } else if (a.stueck && !abbruch) {
+            k.stueck = { id: a.id, a: a.stueck[0], b: a.stueck[1] };
+          }
+          beendeMitSchritt(a, abbruch);
+        },
       },
 
       schienenende: {
@@ -402,14 +435,19 @@
       beginneLeitung(e, p, { schiene: id, punkt: [p.x, p.y] }, Leitungen.projiziere([p.x, p.y], Bib.schienenLinie(k.bauteilMitId(id))), id);
     }
 
-    /** Ein Druck auf eine Leitung: Ein innerer Abschnitt einer gewählten Leitung verschiebt sich seitwärts; sonst beginnt hier eine Abzweigung. */
+    /**
+     * Ein Druck auf eine Leitung: Ziehen verschiebt das Stück seitwärts, mit Strg (oder Umschalt) zeichnet es eine
+     * Abzweigung. Eine Leitung der gesperrten Vorgabe verschiebt sich nicht: An ihr beginnt das Ziehen die Abzweigung,
+     * gewählt sagt es, warum nichts geschieht.
+     */
     function beginneAnLeitung(e, p, t) {
-      const l = k.leitungMitId(t.id);
+      const punkte = k.leitungMitId(t.id).punkte;
       const index = t.treffer.abschnitt;
-      const innen = index >= 1 && index <= l.punkte.length - 3;
-      if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey && modell().istFest(t.id)) beginne(e, 'gesperrt', { ids: [t.id] });
-      else if (k.auswahl.enthaelt(t.id) && innen && !e.shiftKey) beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke() });
-      else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
+      const fest = modell().istFest(t.id);
+      if (fest && k.auswahl.enthaelt(t.id) && !zweigt(e)) beginne(e, 'gesperrt', { ids: [t.id] });
+      else if (!fest && !zweigt(e)) {
+        beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke(), gedrueckt: { id: t.id, a: punkte[index], b: punkte[index + 1] } });
+      } else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
     }
 
     /** Ein Druck auf freie Fläche beginnt einen Auswahlrahmen. */
@@ -438,7 +476,7 @@
     const modell = () => k.modell;
     let letzterDruck = { zeit: -1e9, x: 0, y: 0 };
     const treffer = trefferFuer(k);
-    const { trefferBei, schienenGriffe } = treffer;
+    const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
     const { hinweis, setzeHover } = hoverFuer(k, treffer);
     const { ARTEN } = artenFuer(k, treffer);
     const { beginneSchieben, beginneAnTreffer } = beginnenFuer(k, treffer);
@@ -565,7 +603,7 @@
     svg.addEventListener('contextmenu', kontextmenue);
     k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });
 
-    return { trefferBei, setzeHover, hinweis, brichAb, beginneSchieben, schienenGriffe, bauteilVonTreffer };
+    return { trefferBei, setzeHover, hinweis, brichAb, beginneSchieben, schienenGriffe, gewaehltesStueck, bauteilVonTreffer };
   }
 
   global.PlanZeiger = { baue };

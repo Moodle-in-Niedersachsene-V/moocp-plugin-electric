@@ -97,8 +97,12 @@
  *                                      leitungBei sind ohne Umbau solche Enden.
  *   vorschauLeitung(von, nach)         der Linienzug, den zieheLeitung mit denselben Enden legen würde, oder null; ändert
  *                                      nichts (auch im Lesemodus; für die Vorschau beim Ziehen einer Leitung)
- *   verschiebeAbschnitt(id, index, ziel, von)  verschiebt den inneren Abschnitt `index` einer Leitung quer auf die
- *                                      Koordinate von `ziel` ([x, y]); Enden anderer Leitungen auf ihm folgen (legeNeu).
+ *   verschiebeAbschnitt(id, index, ziel, von)  verschiebt den Abschnitt `index` einer Leitung quer auf die Koordinate von
+ *                                      `ziel` ([x, y]), auch einen Endabschnitt (siehe PlanLeitungen.verschiebeAbschnitt);
+ *                                      Enden anderer Leitungen auf ihm gehen mit. Abgelehnt wird, was etwas anderes verbände
+ *                                      oder trennte (die Netze bleiben immer dieselben), eine Leitung neu auf eine andere oder
+ *                                      eine Schiene legte oder durch ein Bauteil führte. `stueck` ([Punkt, Punkt]) ist der
+ *                                      Abschnitt der neuen Leitung, der an der Stelle des verschobenen liegt.
  *   kennzeichenFehler(bmk, typ, ausser)  Satz in der Sprache der Lernenden, warum das Kennzeichen unter dem Typ nicht geht
  *                                      (schon ein anderes Hauptsymbol), sonst null; `ausser` ist die Kennung des Bauteils, das es bekommen
  *                                      soll. Ändert nichts, auch im Lesemodus; der Editor prüft damit schon beim Tippen.
@@ -1032,20 +1036,84 @@
       return this._bearbeite(von, () => {
         const l = this._leitung(id);
         if (!l || !hatLinienzug(l)) return { ok: false };
-        const neu = PlanLeitungen.verschiebeAbschnitt(l.punkte, index, [begrenze(ziel[0]), begrenze(ziel[1])]);
-        if (neu === null || JSON.stringify(neu) === JSON.stringify(l.punkte)) return { ok: false };
+        const alt = l.punkte.map(kopie);
+        const nach = [begrenze(ziel[0]), begrenze(ziel[1])];
+        const lagen = this._anschlussPunkte(this.bauteile).map((a) => a.punkt);
+        const traeger = this._fremdeLinien(this.bauteile, this.leitungen.filter((o) => o !== l));
+        const neu = PlanLeitungen.verschiebeAbschnitt(alt, index, nach, { anschluesse: lagen, traeger: traeger });
+        if (neu === null || JSON.stringify(neu) === JSON.stringify(alt)) return { ok: false };
+        const stueck = [alt[index], alt[index + 1] ];
+        const achse = stueck[0][0] === stueck[1][0] ? 0 : 1;
+        const verschoben = stueck.map((q) => {
+          const r = kopie(q);
+          r[achse] = aufRaster(nach[achse]);
+          return r;
+        });
+        const linie = (paar) => ({ x1: paar[0][0], y1: paar[0][1], x2: paar[1][0], y2: paar[1][1] });
         const ausgang = this.momentaufnahme();
+        const zuvor = { leitungen: this.leitungen.slice(), netze: JSON.stringify(this._verbindungen()) };
         const fest = new Map();
         fest.set(this.leitungen.indexOf(l), Object.assign({}, l, { punkte: neu }));
-        const beruehrt = this._legeNeu({ anschluesse: [], schienen: [{ alt: l.punkte, neu: neu }] }, fest);
-        const problem = this._lageProblem([], beruehrt);
+        // Zuerst das Stück selbst, damit ein Ende darauf senkrecht mitgeht und nicht zum nächstgelegenen Teil des neuen
+        // Verlaufs; ein Ende an einem Anschluss bleibt an ihm.
+        // Bleibt ein Ende der Leitung stehen, bleiben auch die Enden anderer Leitungen dort: Sie hängen weiter daran.
+        const bleiben = [ [alt[0], neu[0] ], [alt[alt.length - 1], neu[neu.length - 1] ] ].filter((e) => gleichePunkte(e[0], e[1])).map((e) => e[0]);
+        const schienen = [
+          { alt: linie(stueck), neu: linie(verschoben), halt: lagen.concat(bleiben) },
+          { alt: alt, neu: neu, halt: lagen },
+        ];
+        const beruehrt = this._legeNeu({ anschluesse: [], schienen: schienen }, fest);
+        const problem = this._schubProblem(zuvor, beruehrt);
         if (problem && ziehen) return { ok: true, ungueltig: problem };
         if (problem) {
           this.stelleWieder(ausgang);
           return { ok: false, fehler: problem };
         }
-        return { ok: true };
+        return { ok: true, stueck: this._stueckBei(id, verschoben, achse) };
       });
+    }
+
+    /** Der Satz, warum das Verschieben eines Leitungsstücks nicht gelten darf, sonst null; `zuvor` ist der Stand davor. */
+    _schubProblem(zuvor, beruehrt) {
+      const satz = (grund) => 'Dorthin lässt sich das Leitungsstück nicht schieben: ' + grund;
+      if (this.leitungen.length !== zuvor.leitungen.length) return satz('Eine Leitung fiele auf einen Punkt zusammen.');
+      if (beruehrt.length > 0) {
+        return satz('Die Leitung liefe über einen Anschluss von „' + bauteilTitel(beruehrt[0].bauteil) + '“ und würde ihn verbinden.');
+      }
+      const alte = new Map(zuvor.leitungen.map((l) => [l.id, l]));
+      const geaendert = this.leitungen.filter((l) => hatLinienzug(l) && JSON.stringify(l.punkte) !== JSON.stringify(alte.get(l.id).punkte));
+      const schienen = this._fremdeLinien(this.bauteile, []);
+      const laengsMehr = geaendert.some((l) => {
+        const vorher = alte.get(l.id).punkte;
+        return (
+          this.leitungen.some((o) => o !== l && hatLinienzug(o) && PlanLeitungen.ueberlappung(l.punkte, o.punkte) > PlanLeitungen.ueberlappung(vorher, alte.get(o.id).punkte)) ||
+          schienen.some((s) => PlanLeitungen.ueberlappung(l.punkte, s) > PlanLeitungen.ueberlappung(vorher, s))
+        );
+      });
+      if (laengsMehr) return satz('Die Leitung läge auf einer anderen Leitung oder Schiene.');
+      const durch = this.bauteile.find((b) => {
+        const k = this._hindernis(b);
+        return k !== null && geaendert.some((l) => PlanLeitungen.durchquertKoerper(l.punkte, k) && !PlanLeitungen.durchquertKoerper(alte.get(l.id).punkte, k));
+      });
+      if (durch) return satz('Die Leitung liefe durch „' + bauteilTitel(durch) + '“.');
+      if (JSON.stringify(this._verbindungen()) !== zuvor.netze) return satz('Danach wäre anderes verbunden als vorher.');
+      return null;
+    }
+
+    /** Der Abschnitt der Leitung auf der Linie von `verschoben`, der sich am weitesten mit diesem deckt. */
+    _stueckBei(id, verschoben, achse) {
+      const p = this._leitung(id).punkte;
+      let bestes = null;
+      let laengste = 0;
+      for (let i = 1; i < p.length; i++) {
+        if (p[i - 1][achse] !== verschoben[0][achse] || p[i][achse] !== verschoben[0][achse]) continue;
+        const deckung = PlanLeitungen.ueberlappung([p[i - 1], p[i] ], verschoben);
+        if (deckung > laengste) {
+          laengste = deckung;
+          bestes = [kopie(p[i - 1]), kopie(p[i])];
+        }
+      }
+      return bestes;
     }
 
     verlaengereSchiene(id, ende, x, von) {

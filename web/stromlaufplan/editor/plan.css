@@ -192,6 +192,7 @@
 /* --- Editor: Plan --- */
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .sp-leitung.sp-gewaehlt { stroke: var(--sp-ausgewaehlt); stroke-width: 2.5; }
+.sp-stueck { stroke: var(--sp-ausgewaehlt); stroke-width: 7; stroke-linecap: round; opacity: .3; pointer-events: none; }
 .sp-punkt { fill: var(--sp-strich); }
 .sp-halo { fill: rgba(25, 118, 210, .08); stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 3 2; pointer-events: none; }
 .sp-wurzel .sp-bmk, .sp-wurzel .sp-anschlusstext, .sp-wurzel .sp-freitext { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); pointer-events: none; user-select: none; }
