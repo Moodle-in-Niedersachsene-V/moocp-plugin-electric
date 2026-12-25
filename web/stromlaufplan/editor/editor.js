@@ -400,8 +400,10 @@
       }
       teile.push(s('circle', { class: 'sp-ziel', cx: ziel.punkt[0], cy: ziel.punkt[1], r: 8 }));
     }
-    const weg = k.modell.vorschauLeitung(a.von, ziel ? ziel.ende : { punkt: [a.ende.x, a.ende.y] });
-    if (weg) teile.push(s('path', { class: 'sp-vorschau' + (ziel ? '' : ' sp-vorschau-frei'), d: leitungsPfad(weg) }));
+    if (a.weg) {
+      const art = a.grund ? ' sp-vorschau-verboten' : ziel ? '' : ' sp-vorschau-frei';
+      teile.push(s('path', { class: 'sp-vorschau' + art, d: leitungsPfad(a.weg) }));
+    }
     teile.push(s('circle', { class: 'sp-start', cx: a.vonPunkt[0], cy: a.vonPunkt[1], r: 5 }));
     return teile;
   }
@@ -456,7 +458,7 @@
     const setzen = k.palette.vorschau();
     if (setzen && setzen.grund) return setzen.grund;
     if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
-    if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
+    if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return k.aktion.grund || 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
     const stueck = k.zeiger.hinweis() ? null : k.zeiger.gewaehltesStueck();
     if (stueck && !k.modell.istFest(stueck.id)) {
       return 'Leitung gewählt: ' + (stueck.waagerecht ? '↑ und ↓' : '← und →') + ' verschieben das markierte Stück, Entf löscht die Leitung.';

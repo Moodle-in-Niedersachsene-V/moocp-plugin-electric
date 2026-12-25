@@ -88,9 +88,9 @@
  *                                      sonst neu berührte (ein Leitungsende, ein Anschluss, eine Leitung oder Schiene
  *                                      längs ihrer Linie). `ok` ist true, wenn sich die Länge geändert hat; x darüber
  *                                      hinaus wird auf diese Grenze gesetzt.
- *   zieheLeitung(von, nach)            neue Leitung zwischen zwei Enden, verlegt mit PlanLeitungen.verlege; { ok, id }.
- *                                      Hat der Weg keinen Anschluss eines anderen Bauteils zu berühren, gibt es keine Leitung
- *                                      und `fehler` nennt den Grund.
+ *   zieheLeitung(von, nach)            neue Leitung zwischen zwei Enden, verlegt mit PlanLeitungen.verlegeMitUmweg;
+ *                                      { ok, id }. Gibt es keinen Weg, der alle anderen Anschlüsse frei lässt, gibt es keine
+ *                                      Leitung und `fehler` nennt den Grund (PlanModell.KEIN_WEG).
  *                                      Ein Ende ist { bauteil, key } (Anschluss), { schiene, punkt } (auf der Schiene,
  *                                      `punkt` wird auf sie projiziert), { leitung, punkt } (auf einer Leitung) oder
  *                                      { punkt } (freies Ende auf dem Raster). Die Ergebnisse von anschlussBei und
@@ -161,6 +161,7 @@
  *                                      Beschriftungen und freier Text zählen nicht), null wenn alles stimmt oder die Option fehlt
  *   pruefeVorgabe(schaltung)           { fehler } oder { schaltung }: die Schaltung mit `fest` genau an den Teilen der Vorgabe
  *                                      (für Datei und Zwischenablage; ein Stand, der die Vorgabe verändert, wird abgelehnt)
+ *   PlanModell.KEIN_WEG                der Satz, wenn zwischen zwei Enden keine Leitung zu legen ist
  *   PlanModell.mitFestenTeilen(s)      Kopie der Schaltung, in der jedes Bauteil und jede Leitung `fest: true` trägt
  *   PlanModell.ohneFesteTeile(s)       Kopie der Schaltung ohne `fest` (für den Entwurf der Lehrkraft)
  *
@@ -186,7 +187,7 @@
   const GRENZE = 100000;
   const STANDARD_LAENGE = 200;
   const STROMPFAD_ZEICHEN = 10;
-  const KEIN_WEG = 'Zwischen diesen beiden Punkten gibt es keinen Weg, der nicht über einen Anschluss eines anderen Bauteils läuft. Zeichne die Leitung in zwei Teilen.';
+  const KEIN_WEG = 'Zwischen diesen beiden Punkten ist kein Weg frei, der keinen Anschluss eines anderen Bauteils berührt und auf keiner fremden Leitung liegt. Zeichne die Leitung in zwei Teilen.';
   const BEKANNT_BAUTEIL = ['id', 'typ', 'x', 'y', 'dreh', 'leiter', 'laenge', 'bmk', 'text', 'zeit', 'anschluesse', 'lage'];
   const BEKANNT_LEITUNG = ['id', 'punkte', 'von', 'nach'];
   const BEKANNT_STROMPFAD = ['x', 'nr'];
@@ -1020,7 +1021,7 @@
     }
 
     _wegVon(von, nach, bauteile, leitungen) {
-      return PlanLeitungen.verlege(von, nach, {
+      return PlanLeitungen.verlegeMitUmweg(von, nach, {
         koerper: this._hindernisseVon(bauteile),
         leitungen: this._fremdeLinien(bauteile, leitungen),
         anschluesse: this._anschlussPunkte(bauteile).map((a) => a.punkt),
@@ -1666,6 +1667,7 @@
   }
 
   PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
+  PlanModell.KEIN_WEG = KEIN_WEG;
   PlanModell.mitFestenTeilen = (schaltung) => markiereFest(schaltung, null, null);
   PlanModell.ohneFesteTeile = (schaltung) => markiereFest(schaltung, [], []);
   global.PlanModell = PlanModell;

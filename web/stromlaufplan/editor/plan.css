@@ -239,6 +239,7 @@
 .sp-zielleitung { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 3; opacity: .45; pointer-events: none; }
 .sp-vorschau { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
 .sp-vorschau-frei { stroke: #8A8A8A; }
+.sp-vorschau-verboten { stroke: #C62828; stroke-width: 2.5; }
 .sp-start { fill: var(--sp-ausgewaehlt); pointer-events: none; }
 .sp-rahmen { fill: rgba(25, 118, 210, .08); stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 

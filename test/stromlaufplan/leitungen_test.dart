@@ -1057,6 +1057,124 @@ void main() {
       expect(punkte([waagerecht.reversed.toList(), t1, t2]), vor);
     });
   });
+  group('verlegeMitUmweg', () {
+    Object? mitUmweg(
+      List<int> von,
+      List<int> nach, {
+      List<Map<String, int>> koerper = const [],
+      List<List<List<int>>> fremde = const [],
+      List<List<int>> anschluesse = const [],
+    }) => js.rufe('PlanLeitungen.verlegeMitUmweg', [
+      von,
+      nach,
+      {'koerper': koerper, 'leitungen': fremde, 'anschluesse': anschluesse},
+    ]);
+
+    // Ein Kasten mit einer Reihe Anschlüsse oben und einem unten: Alle festen
+    // Formen von oben nach unten durch ihn hindurch berühren einen Anschluss.
+    final kasten = [koerper(60, 100, 160, 200)];
+    const klemmen = [
+      [80, 100],
+      [100, 100],
+      [120, 100],
+      [100, 200],
+    ];
+
+    test('wo verlege einen Weg findet, ist es genau dieser', () {
+      final fremde = [
+        [
+          [0, 150],
+          [300, 150],
+        ],
+      ];
+      var verglichen = 0;
+      for (var x = 0; x <= 240; x += 30) {
+        for (var y = 0; y <= 300; y += 30) {
+          for (final von in const [
+            [100, 100],
+            [20, 40],
+          ]) {
+            final argumente = [
+              von,
+              [x, y],
+              {'koerper': kasten, 'leitungen': fremde, 'anschluesse': klemmen},
+            ];
+            final einfach = js.rufe('PlanLeitungen.verlege', argumente);
+            if (einfach == null) continue;
+            expect(
+              js.rufe('PlanLeitungen.verlegeMitUmweg', argumente),
+              einfach,
+              reason: '$von nach $x,$y',
+            );
+            verglichen++;
+          }
+        }
+      }
+      expect(verglichen, greaterThan(100));
+    });
+
+    test('führt um das eigene Bauteil herum, wenn keine Form reicht', () {
+      final argumente = [
+        [100, 100],
+        [100, 260],
+        {'koerper': kasten, 'leitungen': <Object?>[], 'anschluesse': klemmen},
+      ];
+      expect(js.rufe('PlanLeitungen.verlege', argumente), isNull);
+      final weg = js.rufe('PlanLeitungen.verlegeMitUmweg', argumente) as List;
+      // Ein Raster nach oben, links am Kasten vorbei (nicht auf seinem
+      // Umriss), dann in einem Zug nach unten und zurück: die wenigsten Knicke,
+      // auf der kürzeren Seite.
+      expect(weg, [
+        [100, 100],
+        [100, 90],
+        [50, 90],
+        [50, 260],
+        [100, 260],
+      ]);
+      expect(
+        js.rufe('PlanLeitungen.beruehrteAnschluesse', [weg, klemmen]),
+        isEmpty,
+      );
+    });
+
+    test('liegt nicht längs einer fremden Leitung', () {
+      final fremde = [
+        [
+          [50, 0],
+          [50, 300],
+        ],
+      ];
+      final weg = mitUmweg(
+        [100, 100],
+        [100, 260],
+        koerper: kasten,
+        fremde: fremde,
+        anschluesse: klemmen,
+      );
+      expect(js.rufe('PlanLeitungen.ueberlappung', [weg, fremde.single]), 0);
+    });
+
+    test('ein umstellter Anschluss hat keinen Weg', () {
+      expect(
+        mitUmweg(
+          [100, 100],
+          [200, 200],
+          anschluesse: const [
+            [90, 100],
+            [110, 100],
+            [100, 90],
+            [100, 110],
+          ],
+        ),
+        isNull,
+      );
+    });
+
+    test('gleiche Enden: nichts zu verlegen', () {
+      expect(mitUmweg([20, 20], [20, 20]), isNull);
+    });
+  });
+
   group('Anschlüsse als Hindernis', () {
     Object? verlegeMit(
       List<int> von,

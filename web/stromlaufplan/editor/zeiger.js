@@ -328,6 +328,7 @@
           if (!startet(a, weit)) return;
           const ziel = endeFuer(k, trefferBei(p), p);
           a.ziel = ziel && ziel.id !== a.ausser ? ziel : null;
+          planeVorschau(a);
           k.zeichneVorschau();
           k.statusZeile.textContent = k.statusText();
         },
@@ -358,6 +359,23 @@
     function beendeMitSchritt(a, abbruch) {
       if (a.bewegt && !abbruch) { modell().verbuche(a.vorher); k.geaendert(); }
       else { if (a.bewegt) modell().stelleWieder(a.vorher); k.zeichne(); }
+    }
+
+    /**
+     * Der Weg der Vorschau (`a.weg`). Gibt es keinen, bleibt die Leitung trotzdem zu sehen, als direkter Weg ohne Rücksicht
+     * auf Hindernisse, und `a.grund` sagt, warum sie so nicht geht.
+     */
+    function planeVorschau(a) {
+      const punkt = a.ziel ? a.ziel.punkt : [a.ende.x, a.ende.y];
+      // Gesucht wird nur, wenn sich am Raster etwas ändert: Wo es keinen Weg gibt, durchsucht der Umweg den ganzen Plan.
+      const schluessel = JSON.stringify([a.ziel ? a.ziel.ende : null, punkt.map(Leitungen.aufRaster)]);
+      if (schluessel === a.schluessel) return;
+      a.schluessel = schluessel;
+      a.weg = modell().vorschauLeitung(a.von, a.ziel ? a.ziel.ende : { punkt: punkt });
+      a.grund = '';
+      if (a.weg) return;
+      a.weg = Leitungen.verlege(a.vonPunkt, punkt, {});
+      if (a.weg) a.grund = global.PlanModell.KEIN_WEG;
     }
 
     function legeLeitung(a) {

@@ -3257,13 +3257,41 @@ T.sei = new EditorTeile.Seiten({}, true, {
         expect(verbunden('B2.o', 'B2.u'), isFalse);
       });
 
+      test(
+        'steht ein Schließer dazwischen, führt die Leitung um ihn herum',
+        () {
+          js.rufe('T.neuEditor');
+          lade(
+            schaltung([
+              b('B1', 'schiene', 0, 40, {'leiter': 'L1', 'laenge': 400}),
+              b('B2', 'schliesser', 100, 100, {'bmk': 'S1'}),
+              b('B3', 'spule', 100, 200, {'bmk': 'K1'}),
+            ]),
+          );
+          final r = erg('zieheLeitung', [
+            {
+              'schiene': 'B1',
+              'punkt': [100, 40],
+            },
+            {'bauteil': 'B3', 'key': 'o'},
+          ]);
+          expect(r['ok'], isTrue);
+          expect(verbunden('B2.o', 'B3.o'), isFalse);
+          expect(verbunden('B2.u', 'B3.o'), isFalse);
+        },
+      );
+
       test('ohne Weg wird keine Leitung gelegt und der Satz sagt, warum', () {
         js.rufe('T.neuEditor');
+        // Die Spule hat ihren oberen Anschluss zwischen den Anschlüssen dreier
+        // Schließer; nach unten liegt ihr eigener Körper.
         lade(
           schaltung([
             b('B1', 'schiene', 0, 40, {'leiter': 'L1', 'laenge': 400}),
-            b('B2', 'schliesser', 100, 100, {'bmk': 'S1'}),
+            b('B2', 'schliesser', 100, 150, {'bmk': 'S1'}),
             b('B3', 'spule', 100, 200, {'bmk': 'K1'}),
+            b('B4', 'schliesser', 90, 160, {'bmk': 'S2'}),
+            b('B5', 'schliesser', 110, 160, {'bmk': 'S3'}),
           ]),
         );
         final vorher = text(plan());
@@ -4026,5 +4054,35 @@ T.sei = new EditorTeile.Seiten({}, true, {
         isEmpty,
       );
     });
+  });
+
+  group('Leitung um das eigene Bauteil', () {
+    // Die LOGO! der Beispielaufgabe: N oben, die Schiene N unter dem Kasten.
+    void ladeLeer() => expect(
+      ruf('lade', [
+        jsonDecode(
+          File(
+            'test/stromlaufplan/beispiele/wendeschuetz-logo/loesungen/leer.json',
+          ).readAsStringSync(),
+        ),
+      ]),
+      isTrue,
+    );
+
+    for (final (key, x) in [('n', 320), ('i1', 360)]) {
+      test('vom Anschluss $key oben zur Schiene N darunter', () {
+        ladeLeer();
+        final von = {'bauteil': 'B5', 'key': key};
+        final nach = {
+          'schiene': 'B4',
+          'punkt': [x, 740],
+        };
+        final vorschau = ruf('vorschauLeitung', [von, nach]) as List?;
+        expect(vorschau, isNotNull);
+        expect(vorschau!.first, [x, 360]);
+        expect(vorschau.last, [x, 740]);
+        expect((ruf('zieheLeitung', [von, nach]) as Map)['ok'], isTrue);
+      });
+    }
   });
 }

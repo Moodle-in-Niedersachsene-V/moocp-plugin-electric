@@ -32,6 +32,11 @@
  *                  Leitung ein Stück gemeinsam hat (Kreuzen ist erlaubt), gewinnt. Gibt es keinen, gilt der erste, der
  *                  keinen Anschluss berührt (der L senkrecht zuerst, wenn er das tut). Null bei gleichen Enden (es gibt
  *                  nichts zu verlegen) und wenn jeder Kandidat einen Anschluss berührt (es gibt keinen Weg).
+ *   verlegeMitUmweg(von, nach, hindernisse)   wie verlege; findet es keinen Weg, sucht es einen auf dem Raster mit mehr
+ *                  Knicken: möglichst nicht auf dem Umriss eines Körpers (dort sähe man die Leitung nicht), dann mit den
+ *                  wenigsten Knicken, dann der kürzeste; er berührt keine Anschlüsse und Leitungsenden, läuft nicht längs
+ *                  einer fremden Linie und nicht über den linken oder oberen Rand des Plans. Null, wenn es auch so keinen
+ *                  Weg gibt. Wo verlege einen Weg findet, ist es genau dieser.
  *   suche(von, ziel, hindernisse)   Linienzug von `von` zu `ziel` ({ punkt } oder { linie }), gesucht auf dem Raster als
  *                  kürzester Weg mit wenigen Knicken. Hindernisse wie bei verlege; zusätzlich berührt der Weg keine Enden
  *                  fremder Leitungen und läuft nicht längs einer fremden Linie. Ist das Ziel eine Linie (Leitung oder
@@ -265,11 +270,28 @@
   }
 
   // ------------------------------------------------------------------
-  // Suche (nur beim Laden)
+  // Suche
   // ------------------------------------------------------------------
   const SUCHE_RAND = 5;
   const KNICK_KOSTEN = 3;
   const SUCHE_MAX_KNOTEN = 250000;
+  // Beim Laden zählen Länge und Knicke zusammen: ein Knick so viel wie drei Stufen.
+  const GEMISCHT = { knick: KNICK_KOSTEN * RASTER, umriss: 0, abNull: false };
+  // Beim Umweg zählt ein Knick mehr als jede Länge, die im Suchfeld möglich ist, und eine Stufe auf dem Umriss eines
+  // Körpers mehr als jede Zahl von Knicken: So gilt die Rangfolge Umriss, Knicke, Länge mit einer einzigen Zahl.
+  const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true };
+
+  /** Ob die Stufe von a nach b auf dem Umriss eines Körpers liegt. */
+  function aufUmriss(ax, ay, bx, by, koerper) {
+    return koerper.some((k) => {
+      const x1 = Math.min(k.x1, k.x2);
+      const x2 = Math.max(k.x1, k.x2);
+      const y1 = Math.min(k.y1, k.y2);
+      const y2 = Math.max(k.y1, k.y2);
+      if (ay === by) return (ay === y1 || ay === y2) && Math.min(ax, bx) >= x1 && Math.max(ax, bx) <= x2;
+      return (ax === x1 || ax === x2) && Math.min(ay, by) >= y1 && Math.max(ay, by) <= y2;
+    });
+  }
 
   function schluesselVon(x, y) {
     return x + ',' + y;
@@ -289,7 +311,7 @@
     }
   }
 
-  function sucheDirekt(von, ziel, hindernisse) {
+  function sucheDirekt(von, ziel, hindernisse, wertung) {
     const h = hindernisse || {};
     const start = rasterPunkt(von);
     const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
@@ -372,6 +394,9 @@
     const spalten = (x2 - x1) / RASTER + 1;
     const zeilen = (y2 - y1) / RASTER + 1;
     if (spalten * zeilen > SUCHE_MAX_KNOTEN) return null;
+    // Der Plan beginnt links oben bei 0; dorthinaus darf nur, wer schon draußen beginnt oder endet.
+    const links = wertung.abNull ? Math.min(Math.max(x1, 0), start[0], zielPunkt ? zielPunkt[0] : 0) : x1;
+    const oben = wertung.abNull ? Math.min(Math.max(y1, 0), start[1], zielPunkt ? zielPunkt[1] : 0) : y1;
 
     const imKoerper = (x, y) =>
       koerper.some((k) => {
@@ -447,10 +472,11 @@
       for (let r = 0; r < 4; r++) {
         const nx = e.x + RICHTUNGEN[r].x * RASTER;
         const ny = e.y + RICHTUNGEN[r].y * RASTER;
-        if (nx < x1 || nx > x2 || ny < y1 || ny > y2) continue;
+        if (nx < links || nx > x2 || ny < oben || ny > y2) continue;
         const k = schluesselVon(nx, ny);
         if ((gesperrt[k] && !ziele[k]) || imKoerper(nx, ny) || !stufeFrei(e.x, e.y, nx, ny)) continue;
-        const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? KNICK_KOSTEN * RASTER : 0);
+        const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? wertung.knick : 0) +
+          (wertung.umriss && aufUmriss(e.x, e.y, nx, ny, koerper) ? wertung.umriss : 0);
         const nz = zustand(nx, ny, r);
         if (kosten.has(nz) && kosten.get(nz) <= neu) continue;
         kosten.set(nz, neu);
@@ -480,8 +506,14 @@
   // Mehr Anfänge als diese probiert die Suche nicht: Gibt es von den nächsten keinen Weg, gibt es meist keinen.
   const SUCHE_ANFAENGE = 12;
 
+  function verlegeMitUmweg(von, nach, hindernisse) {
+    const einfach = verlege(von, nach, hindernisse);
+    if (einfach !== null || gleich(rasterPunkt(von), rasterPunkt(nach))) return einfach;
+    return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG);
+  }
+
   function suche(von, ziel, hindernisse) {
-    const direkt = sucheDirekt(von, ziel, hindernisse);
+    const direkt = sucheDirekt(von, ziel, hindernisse, GEMISCHT);
     if (direkt !== null) return direkt;
     // Ein Anschluss hat nur so viele freie Richtungen, wie Körper und Leitungen ihm lassen. Sind alle von Leitungen belegt,
     // die dort enden, zweigt der Weg von einer von ihnen ab: Ein Ende auf ihrer Linie ist mit ihr und damit mit dem Anschluss verbunden.
@@ -513,7 +545,7 @@
       .sort((a, b) => abstand(a) - abstand(b) || a[0] - b[0] || a[1] - b[1])
       .slice(0, SUCHE_ANFAENGE);
     for (let i = 0; i < liste.length; i++) {
-      const weg = sucheDirekt(liste[i], ziel, hindernisse);
+      const weg = sucheDirekt(liste[i], ziel, hindernisse, GEMISCHT);
       if (weg !== null) return weg;
     }
     return null;
@@ -847,7 +879,7 @@
   }
 
   return {
-    verlege, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
+    verlege, verlegeMitUmweg, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
     liegtAuf, aufRaster, kopie, gleich, ueberlappung, durchquertKoerper,
   };
 });
