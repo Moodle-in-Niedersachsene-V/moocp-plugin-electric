@@ -14,8 +14,9 @@
  *                        es wird in `k.stueck` über seine Enden gemerkt und gilt nicht mehr, wenn es sie nicht mehr gibt
  *     schienenGriffe()   die Griffe an der gewählten Schiene
  *
- * Jede Art zu ziehen ist ein Eintrag in ARTEN mit `bewege(a, e, p, weit)` und `beende(a, abbruch)`; `beginne…` legt die
- * Aktion `k.aktion` an. Eine Aktion hat `art`, `zeiger` (Kennung des Zeigers), `cx`/`cy` (Bildschirmstelle des Drückens),
+ * Das Gerüst, das Schieben und der Auswahlrahmen stehen in gemeinsam/editor/zeigerzug.js (`k.zug`). Jede weitere Art zu
+ * ziehen ist ein Eintrag in ARTEN mit `bewege(a, e, p, weit)` und `beende(a, abbruch)`; `beginne…` legt die
+ * Aktion an (`k.aktion`). Eine Aktion hat `art`, `zeiger` (Kennung des Zeigers), `cx`/`cy` (Bildschirmstelle des Drückens),
  * `bewegt` und meist `vorher` (Stand des Modells zum Zurückstellen).
  */
 (function (global) {
@@ -25,11 +26,10 @@
   const Leitungen = global.PlanLeitungen;
   const Einrasten = global.PlanEinrasten;
   const EditorTeile = global.EditorTeile;
-  if (!Bib || !Leitungen || !Einrasten || !EditorTeile || !EditorTeile.dom) {
+  if (!Bib || !Leitungen || !Einrasten || !EditorTeile || !EditorTeile.zeigerzug) {
     throw new Error('PlanZeiger: PlanBibliothek, PlanLeitungen, PlanEinrasten und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
-  const { fange } = EditorTeile.dom;
-  const DOPPELKLICK_MS = 400;
+    const DOPPELKLICK_MS = 400;
   /** Zwei Drücke, die so weit auseinander liegen (Bildschirmpixel), sind keine zwei Klicks auf dieselbe Stelle mehr. */
   const DOPPELKLICK_PX = 5;
 
@@ -205,15 +205,8 @@
     }
 
     const ARTEN = {
-      schieben: {
-        bewege(a, e) {
-          flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
-          flaeche.scrollTop = a.st - (e.clientY - a.cy);
-        },
-        beende() { k.svg.style.cursor = ''; },
-      },
-
       ziehen: {
+        brichAb: stelleVorherWieder,
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
           if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
@@ -232,6 +225,7 @@
           meldeUngueltig(a, r.ungueltig || '');
         },
         beende(a, abbruch) {
+          if (abgewiesen(a, abbruch)) return;
           if (a.bewegt && !abbruch) {
             modell().legeAb(a.ids);
             modell().verbuche(a.vorher);
@@ -259,6 +253,7 @@
       },
 
       marke: {
+        brichAb: stelleVorherWieder,
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
           const dx = Math.max(a.start[0] + p.x - a.px, a.kleinster[0]);
@@ -271,6 +266,7 @@
       },
 
       abschnitt: {
+        brichAb: stelleVorherWieder,
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
           // Die gezogene Leitung ist gewählt, damit sie sich bei einer abgelehnten Lage rot zeigt.
@@ -281,6 +277,7 @@
           meldeUngueltig(a, r.ungueltig || '');
         },
         beende(a, abbruch) {
+          if (abgewiesen(a, abbruch)) return;
           if (!a.bewegt && !abbruch) {
             k.auswahl.klick(a.id, false);
             k.stueck = a.gedrueckt;
@@ -292,6 +289,7 @@
       },
 
       schienenende: {
+        brichAb: stelleVorherWieder,
         bewege(a, e, p, weit) {
           if (!startet(a, weit)) return;
           let x = Math.max(p.x, 0);
@@ -305,22 +303,6 @@
           k.zeichne();
         },
         beende: beendeMitSchritt,
-      },
-
-      rahmen: {
-        bewege(a, e, p, weit) {
-          a.x1 = p.x;
-          a.y1 = p.y;
-          if (!a.bewegt && weit) a.bewegt = true;
-          if (!a.bewegt) return;
-          const r = modell().imRahmen(a.x0, a.y0, a.x1, a.y1);
-          k.auswahl.rahmenAuswahl(a.basis, r.bauteile.concat(r.leitungen));
-          k.zeichne();
-        },
-        beende(a, abbruch) {
-          if (!a.bewegt && !abbruch && !a.shift) k.auswahl.leere();
-          k.zeichne();
-        },
       },
 
       leitung: {
@@ -349,6 +331,20 @@
         },
       },
     };
+
+    /** Esc während des Ziehens: Der Plan steht wieder wie vorher. */
+    function stelleVorherWieder(a) {
+      if (a.bewegt) { modell().stelleWieder(a.vorher); k.geaendert(); } else k.zeichne();
+    }
+
+    /** Wurde an einer Stelle losgelassen, die nicht gelten darf, steht alles wieder wie vorher, und die Zeile sagt warum. */
+    function abgewiesen(a, abbruch) {
+      if (!a.ungueltig || abbruch) return false;
+      modell().stelleWieder(a.vorher);
+      k.geaendert();
+      k.zeigeMeldung(a.ungueltig, true);
+      return true;
+    }
 
     /** Ende einer gezogenen Marke: ein Rückgängig-Schritt, wenn sich etwas bewegt hat. */
     function beendeVerbuchend(a, abbruch) {
@@ -399,18 +395,7 @@
     const { trefferBei, griffBei } = treffer;
     const modell = () => k.modell;
 
-    function beginneSchieben(e) {
-      if (k.aktion) return;
-      fange(svg, e);
-      k.aktion = { art: 'schieben', zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, sl: flaeche.scrollLeft, st: flaeche.scrollTop };
-      svg.style.cursor = 'grabbing';
-    }
-
-    /** Wie die meisten Aktionen beginnen: Der Zeiger wird gefangen, der Stand des Modells für das Zurückstellen gemerkt. */
-    function beginne(e, art, felder) {
-      fange(svg, e);
-      k.aktion = Object.assign({ art: art, zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, bewegt: false }, felder);
-    }
+    const beginne = (e, art, felder) => k.zug.beginne(e, art, felder);
 
     function beginneZiehen(e, p, id) {
       const neu = k.auswahl.klick(id, e.shiftKey);
@@ -469,17 +454,12 @@
       } else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
     }
 
-    /** Ein Druck auf freie Fläche beginnt einen Auswahlrahmen. */
-    function beginneRahmen(e, p) {
-      beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: k.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
-    }
-
     /** Beginnt, was unter dem Zeiger liegt: ein Griff, eine Beschriftung, ein Bauteil, eine Schiene oder eine Leitung. */
     function beginneAnTreffer(e, p) {
       const griff = griffBei(p);
       if (griff) { beginne(e, 'schienenende', { id: griff.id, ende: griff.ende, vorher: modell().merke() }); return; }
       const t = trefferBei(p);
-      if (!t) beginneRahmen(e, p);
+      if (!t) k.zug.beginneRahmen(e, p);
       else if (t.art === 'marke') beginneMarke(e, p, t);
       else if (t.art === 'anschluss') beginneLeitung(e, p, { bauteil: t.anschluss.bauteil, key: t.anschluss.key }, t.anschluss.punkt, t.anschluss.bauteil);
       else if (t.art === 'bauteil') beginneZiehen(e, p, t.id);
@@ -487,7 +467,7 @@
       else beginneAnLeitung(e, p, t);
     }
 
-    return { beginneSchieben, beginneAnTreffer };
+    return { beginneAnTreffer };
   }
 
   function baue(k) {
@@ -498,7 +478,27 @@
     const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
     const { hinweis, setzeHover } = hoverFuer(k, treffer);
     const { ARTEN } = artenFuer(k, treffer);
-    const { beginneSchieben, beginneAnTreffer } = beginnenFuer(k, treffer);
+    const { beginneAnTreffer } = beginnenFuer(k, treffer);
+    // Gerüst, Schieben und Auswahlrahmen: gemeinsam/editor/zeigerzug.js.
+    k.zug = EditorTeile.zeigerzug.baue({
+      svg, flaeche,
+      punkt: (e) => k.punkt(e),
+      zeichne: () => k.zeichne(),
+      schwelle: masse.ZIEH_PX,
+      arten: ARTEN,
+      rahmen: {
+        auswahl: k.auswahl,
+        treffer: (x0, y0, x1, y1) => { const r = modell().imRahmen(x0, y0, x1, y1); return r.bauteile.concat(r.leitungen); },
+      },
+      raeume: () => { k.fuehrung = null; flaeche.classList.remove('sp-ungueltig'); },
+      vorBewegung: (e) => { if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e); },
+      losgelassen: (e) => k.simModus.lasse('z' + e.pointerId),
+      ohneAktion: (e) => {
+        setzeHover(e);
+        if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
+      },
+    });
+    const beginneSchieben = k.zug.beginneSchieben;
 
     // ---------------- Ereignisse ----------------
     // Ein Doppelklick wird beim zweiten Drücken erkannt, nicht am Ereignis dblclick: Das erste Drücken zeichnet die Fläche
@@ -547,44 +547,8 @@
       beginneAnTreffer(e, p);
     }
 
-    function beiBewegt(e) {
-      if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e);
-      if (!k.aktion) {
-        setzeHover(e);
-        if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
-        return;
-      }
-      const a = k.aktion;
-      if (a.zeiger !== e.pointerId) return;
-      if (a.art === 'schieben') { ARTEN.schieben.bewege(a, e); return; }
-      const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > masse.ZIEH_PX;
-      ARTEN[a.art].bewege(a, e, k.punkt(e), weit);
-    }
-
-    /** Ende einer Mausaktion; bei `abbruch` wird nichts Neues angelegt. */
-    function beende(e, abbruch) {
-      if (!k.aktion || k.aktion.zeiger !== e.pointerId) return;
-      const a = k.aktion;
-      k.aktion = null;
-      k.fuehrung = null;
-      flaeche.classList.remove('sp-ungueltig');
-      if (a.ungueltig && !abbruch) {
-        modell().stelleWieder(a.vorher);
-        k.geaendert();
-        k.zeigeMeldung(a.ungueltig, true);
-        return;
-      }
-      ARTEN[a.art].beende(a, abbruch);
-    }
-
     function brichAb() {
-      const a = k.aktion;
-      k.aktion = null;
-      k.fuehrung = null;
-      flaeche.classList.remove('sp-ungueltig');
-      if (a.art === 'schieben') svg.style.cursor = '';
-      if (a.bewegt && a.vorher !== undefined) { modell().stelleWieder(a.vorher); k.geaendert(); } else k.zeichne();
-      k.aktualisiereAnzeige();
+      if (k.zug.brichAb()) k.aktualisiereAnzeige();
     }
 
     /** Rechtsklick auf der Fläche: Menü mit den Befehlen für das Teil unter dem Zeiger (nur eine Abkürzung zu den Knöpfen). */
@@ -609,16 +573,12 @@
     }
 
     svg.addEventListener('pointerdown', beiRunter);
-    svg.addEventListener('pointermove', beiBewegt);
     svg.addEventListener('pointerleave', () => {
       if (k.aktion) return;
       setzeHover(null);
       // Ein Ziehen aus der Leiste führt die Leiste selbst: Sie hält den Zeiger.
       if (!k.leistenZug) k.palette.entferneVorschau();
     });
-    svg.addEventListener('pointerup', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, false); });
-    svg.addEventListener('pointercancel', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
-    svg.addEventListener('lostpointercapture', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
     svg.addEventListener('contextmenu', kontextmenue);
     k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });
 

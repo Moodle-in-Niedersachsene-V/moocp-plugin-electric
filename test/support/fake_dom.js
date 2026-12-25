@@ -123,6 +123,7 @@
       return null;
     }
     focus() { dokument.activeElement = this; }
+    setPointerCapture(id) { this.gefangen = id; }
     getBoundingClientRect() { return this.rechteck; }
     get clientWidth() { return this.breite; }
     get clientHeight() { return this.hoehe; }

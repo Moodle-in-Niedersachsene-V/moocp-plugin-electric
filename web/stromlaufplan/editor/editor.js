@@ -962,7 +962,6 @@
       mitFormLive: erstellen && !!global.PlanPruef,
       // Im Erstellmodus gibt es „Lösung prüfen“ auf Musterlösung und Ausprobieren; ob es möglich ist, sagt `rueckmeldung.kannPruefen`.
       // Der Zustand der Oberfläche:
-      aktion: null,          // laufende Mausaktion (siehe zeiger.js)
       platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
       fuehrung: null,        // Hilfslinie beim Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
       hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
@@ -1045,6 +1044,8 @@
     k.rueckmeldung = global.PlanRueckmeldungAnsicht.baue(k);
     k.pruefHinweis = k.erstell ? k.erstell.baueKopf() : null;
     baueWurzel(k, container);
+    // Die laufende Mausaktion hält das Gerüst der Zeigereingaben, das zeiger.js baut.
+    Object.defineProperty(k, 'aktion', { get: () => (k.zug ? k.zug.aktion : null), set: (a) => { if (k.zug) k.zug.aktion = a; } });
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
     k.zuordnung = teilDerLogo('PlanZuordnung', k);

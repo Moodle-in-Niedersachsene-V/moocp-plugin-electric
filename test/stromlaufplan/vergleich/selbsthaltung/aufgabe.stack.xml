@@ -6722,6 +6722,94 @@ verwirf,
 }
 EditorTeile.leistenzug = { baue, eintragsKnopf };
 })(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+'use strict';
+const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+const { fange } = EditorTeile.dom;
+function baue(o) {
+const { svg, flaeche } = o;
+let aktion = null;
+function beginne(e, art, felder) {
+fange(svg, e);
+aktion = Object.assign({ art, zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, bewegt: false }, felder);
+}
+function beginneSchieben(e) {
+if (aktion) return;
+beginne(e, 'schieben', { sl: flaeche.scrollLeft, st: flaeche.scrollTop });
+svg.style.cursor = 'grabbing';
+}
+function beginneRahmen(e, p) {
+beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: o.rahmen.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
+}
+const arten = Object.assign({
+schieben: {
+bewege(a, e) {
+flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
+flaeche.scrollTop = a.st - (e.clientY - a.cy);
+},
+beende() { svg.style.cursor = ''; },
+brichAb() { svg.style.cursor = ''; o.zeichne(); },
+},
+rahmen: {
+schwelle: o.rahmen.schwelle,
+bewege(a, e, p, weit) {
+a.x1 = p.x;
+a.y1 = p.y;
+if (weit) a.bewegt = true;
+if (!a.bewegt) return;
+o.rahmen.auswahl.rahmenAuswahl(a.basis, o.rahmen.treffer(a.x0, a.y0, a.x1, a.y1));
+o.zeichne();
+},
+beende(a, abbruch) {
+if (!a.bewegt && !abbruch && !a.shift) o.rahmen.auswahl.leere();
+o.zeichne();
+},
+},
+}, o.arten);
+function bewege(e) {
+if (o.vorBewegung) o.vorBewegung(e);
+const a = aktion;
+if (!a) { o.ohneAktion(e); return; }
+if (a.zeiger !== e.pointerId) return;
+const art = arten[a.art];
+if (a.art === 'schieben') { art.bewege(a, e); return; }
+const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > (art.schwelle === undefined ? o.schwelle : art.schwelle);
+art.bewege(a, e, o.punkt(e), weit);
+}
+function nimm() {
+const a = aktion;
+aktion = null;
+if (o.raeume) o.raeume(a);
+return a;
+}
+function beende(e, abbruch) {
+if (o.losgelassen) o.losgelassen(e);
+if (!aktion || aktion.zeiger !== e.pointerId) return;
+const a = nimm();
+arten[a.art].beende(a, abbruch);
+}
+function brichAb() {
+if (!aktion) return false;
+const a = nimm();
+const art = arten[a.art];
+if (art.brichAb) art.brichAb(a); else art.beende(a, true);
+return true;
+}
+svg.addEventListener('pointermove', bewege);
+svg.addEventListener('pointerup', (e) => beende(e, false));
+svg.addEventListener('pointercancel', (e) => beende(e, true));
+svg.addEventListener('lostpointercapture', (e) => beende(e, true));
+return {
+get aktion() { return aktion; },
+set aktion(a) { aktion = a; },
+beginne,
+beginneSchieben,
+beginneRahmen,
+brichAb,
+};
+}
+EditorTeile.zeigerzug = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
 require('../../gemeinsam/editor/grund.js');
@@ -10465,10 +10553,9 @@ const Bib = global.PlanBibliothek;
 const Leitungen = global.PlanLeitungen;
 const Einrasten = global.PlanEinrasten;
 const EditorTeile = global.EditorTeile;
-if (!Bib || !Leitungen || !Einrasten || !EditorTeile || !EditorTeile.dom) {
+if (!Bib || !Leitungen || !Einrasten || !EditorTeile || !EditorTeile.zeigerzug) {
 throw new Error('PlanZeiger: PlanBibliothek, PlanLeitungen, PlanEinrasten und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
 }
-const { fange } = EditorTeile.dom;
 const DOPPELKLICK_MS = 400;
 const DOPPELKLICK_PX = 5;
 function endeFuer(k, t, p) {
@@ -10605,14 +10692,8 @@ flaeche.classList.toggle('sp-ungueltig', grund !== '');
 k.statusZeile.textContent = grund !== '' ? grund : k.statusText();
 }
 const ARTEN = {
-schieben: {
-bewege(a, e) {
-flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
-flaeche.scrollTop = a.st - (e.clientY - a.cy);
-},
-beende() { k.svg.style.cursor = ''; },
-},
 ziehen: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
@@ -10631,6 +10712,7 @@ k.zeichne();
 meldeUngueltig(a, r.ungueltig || '');
 },
 beende(a, abbruch) {
+if (abgewiesen(a, abbruch)) return;
 if (a.bewegt && !abbruch) {
 modell().legeAb(a.ids);
 modell().verbuche(a.vorher);
@@ -10655,6 +10737,7 @@ k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beg
 beende() { k.svg.style.cursor = ''; k.zeichne(); },
 },
 marke: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 const dx = Math.max(a.start[0] + p.x - a.px, a.kleinster[0]);
@@ -10665,6 +10748,7 @@ k.zeichne();
 beende: beendeVerbuchend,
 },
 abschnitt: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 if (!k.auswahl.enthaelt(a.id)) k.waehle([a.id]);
@@ -10674,6 +10758,7 @@ k.zeichne();
 meldeUngueltig(a, r.ungueltig || '');
 },
 beende(a, abbruch) {
+if (abgewiesen(a, abbruch)) return;
 if (!a.bewegt && !abbruch) {
 k.auswahl.klick(a.id, false);
 k.stueck = a.gedrueckt;
@@ -10684,6 +10769,7 @@ beendeMitSchritt(a, abbruch);
 },
 },
 schienenende: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 let x = Math.max(p.x, 0);
@@ -10697,21 +10783,6 @@ modell().verlaengereSchiene(a.id, a.ende, x, a.vorher);
 k.zeichne();
 },
 beende: beendeMitSchritt,
-},
-rahmen: {
-bewege(a, e, p, weit) {
-a.x1 = p.x;
-a.y1 = p.y;
-if (!a.bewegt && weit) a.bewegt = true;
-if (!a.bewegt) return;
-const r = modell().imRahmen(a.x0, a.y0, a.x1, a.y1);
-k.auswahl.rahmenAuswahl(a.basis, r.bauteile.concat(r.leitungen));
-k.zeichne();
-},
-beende(a, abbruch) {
-if (!a.bewegt && !abbruch && !a.shift) k.auswahl.leere();
-k.zeichne();
-},
 },
 leitung: {
 bewege(a, e, p, weit) {
@@ -10738,6 +10809,16 @@ legeLeitung(a);
 },
 },
 };
+function stelleVorherWieder(a) {
+if (a.bewegt) { modell().stelleWieder(a.vorher); k.geaendert(); } else k.zeichne();
+}
+function abgewiesen(a, abbruch) {
+if (!a.ungueltig || abbruch) return false;
+modell().stelleWieder(a.vorher);
+k.geaendert();
+k.zeigeMeldung(a.ungueltig, true);
+return true;
+}
 function beendeVerbuchend(a, abbruch) {
 if (a.bewegt && !abbruch && modell().verbuche(a.vorher)) k.geaendert();
 else { if (a.bewegt && abbruch) modell().stelleWieder(a.vorher); k.zeichne(); }
@@ -10773,16 +10854,7 @@ function beginnenFuer(k, treffer) {
 const { svg, flaeche, masse } = k;
 const { trefferBei, griffBei } = treffer;
 const modell = () => k.modell;
-function beginneSchieben(e) {
-if (k.aktion) return;
-fange(svg, e);
-k.aktion = { art: 'schieben', zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, sl: flaeche.scrollLeft, st: flaeche.scrollTop };
-svg.style.cursor = 'grabbing';
-}
-function beginne(e, art, felder) {
-fange(svg, e);
-k.aktion = Object.assign({ art: art, zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, bewegt: false }, felder);
-}
+const beginne = (e, art, felder) => k.zug.beginne(e, art, felder);
 function beginneZiehen(e, p, id) {
 const neu = k.auswahl.klick(id, e.shiftKey);
 if (neu.includes(id)) {
@@ -10828,21 +10900,18 @@ else if (!fest && !zweigt(e)) {
 beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke(), gedrueckt: { id: t.id, a: punkte[index], b: punkte[index + 1] } });
 } else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
 }
-function beginneRahmen(e, p) {
-beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: k.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
-}
 function beginneAnTreffer(e, p) {
 const griff = griffBei(p);
 if (griff) { beginne(e, 'schienenende', { id: griff.id, ende: griff.ende, vorher: modell().merke() }); return; }
 const t = trefferBei(p);
-if (!t) beginneRahmen(e, p);
+if (!t) k.zug.beginneRahmen(e, p);
 else if (t.art === 'marke') beginneMarke(e, p, t);
 else if (t.art === 'anschluss') beginneLeitung(e, p, { bauteil: t.anschluss.bauteil, key: t.anschluss.key }, t.anschluss.punkt, t.anschluss.bauteil);
 else if (t.art === 'bauteil') beginneZiehen(e, p, t.id);
 else if (t.art === 'schiene') beginneAnSchiene(e, p, t.id);
 else beginneAnLeitung(e, p, t);
 }
-return { beginneSchieben, beginneAnTreffer };
+return { beginneAnTreffer };
 }
 function baue(k) {
 const { svg, flaeche, masse } = k;
@@ -10852,7 +10921,26 @@ const treffer = trefferFuer(k);
 const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
 const { hinweis, setzeHover } = hoverFuer(k, treffer);
 const { ARTEN } = artenFuer(k, treffer);
-const { beginneSchieben, beginneAnTreffer } = beginnenFuer(k, treffer);
+const { beginneAnTreffer } = beginnenFuer(k, treffer);
+k.zug = EditorTeile.zeigerzug.baue({
+svg, flaeche,
+punkt: (e) => k.punkt(e),
+zeichne: () => k.zeichne(),
+schwelle: masse.ZIEH_PX,
+arten: ARTEN,
+rahmen: {
+auswahl: k.auswahl,
+treffer: (x0, y0, x1, y1) => { const r = modell().imRahmen(x0, y0, x1, y1); return r.bauteile.concat(r.leitungen); },
+},
+raeume: () => { k.fuehrung = null; flaeche.classList.remove('sp-ungueltig'); },
+vorBewegung: (e) => { if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e); },
+losgelassen: (e) => k.simModus.lasse('z' + e.pointerId),
+ohneAktion: (e) => {
+setzeHover(e);
+if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
+},
+});
+const beginneSchieben = k.zug.beginneSchieben;
 function istDoppelklick(e) {
 const doppelt = e.timeStamp - letzterDruck.zeit < DOPPELKLICK_MS
 && Math.abs(e.clientX - letzterDruck.x) < DOPPELKLICK_PX && Math.abs(e.clientY - letzterDruck.y) < DOPPELKLICK_PX;
@@ -10892,41 +10980,8 @@ return;
 }
 beginneAnTreffer(e, p);
 }
-function beiBewegt(e) {
-if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e);
-if (!k.aktion) {
-setzeHover(e);
-if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
-return;
-}
-const a = k.aktion;
-if (a.zeiger !== e.pointerId) return;
-if (a.art === 'schieben') { ARTEN.schieben.bewege(a, e); return; }
-const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > masse.ZIEH_PX;
-ARTEN[a.art].bewege(a, e, k.punkt(e), weit);
-}
-function beende(e, abbruch) {
-if (!k.aktion || k.aktion.zeiger !== e.pointerId) return;
-const a = k.aktion;
-k.aktion = null;
-k.fuehrung = null;
-flaeche.classList.remove('sp-ungueltig');
-if (a.ungueltig && !abbruch) {
-modell().stelleWieder(a.vorher);
-k.geaendert();
-k.zeigeMeldung(a.ungueltig, true);
-return;
-}
-ARTEN[a.art].beende(a, abbruch);
-}
 function brichAb() {
-const a = k.aktion;
-k.aktion = null;
-k.fuehrung = null;
-flaeche.classList.remove('sp-ungueltig');
-if (a.art === 'schieben') svg.style.cursor = '';
-if (a.bewegt && a.vorher !== undefined) { modell().stelleWieder(a.vorher); k.geaendert(); } else k.zeichne();
-k.aktualisiereAnzeige();
+if (k.zug.brichAb()) k.aktualisiereAnzeige();
 }
 function kontextmenue(e) {
 e.preventDefault();
@@ -10948,15 +11003,11 @@ eintraege.push({ text: 'Löschen', kuerzel: 'Entf', tu: k.loescheAuswahl });
 k.oeffneMenue(e, eintraege);
 }
 svg.addEventListener('pointerdown', beiRunter);
-svg.addEventListener('pointermove', beiBewegt);
 svg.addEventListener('pointerleave', () => {
 if (k.aktion) return;
 setzeHover(null);
 if (!k.leistenZug) k.palette.entferneVorschau();
 });
-svg.addEventListener('pointerup', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, false); });
-svg.addEventListener('pointercancel', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
-svg.addEventListener('lostpointercapture', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
 svg.addEventListener('contextmenu', kontextmenue);
 k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });
 return { trefferBei, setzeHover, hinweis, brichAb, beginneSchieben, schienenGriffe, gewaehltesStueck, bauteilVonTreffer };
@@ -12960,7 +13011,6 @@ lesen: !erstellen && optionen.nurLesen === true,
 mitFeedback: !erstellen && anzeige.feedback === true,
 mitNachbewertung: !erstellen && anzeige.feedback !== true && !!global.PlanPruef && Array.isArray(eigentlich.anforderungen) && eigentlich.anforderungen.length > 0,
 mitFormLive: erstellen && !!global.PlanPruef,
-aktion: null,          // laufende Mausaktion (siehe zeiger.js)
 platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
 fuehrung: null,        // Hilfslinie beim Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
 hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
@@ -13034,6 +13084,7 @@ k.palette = global.PlanPalette.baue(k);
 k.rueckmeldung = global.PlanRueckmeldungAnsicht.baue(k);
 k.pruefHinweis = k.erstell ? k.erstell.baueKopf() : null;
 baueWurzel(k, container);
+Object.defineProperty(k, 'aktion', { get: () => (k.zug ? k.zug.aktion : null), set: (a) => { if (k.zug) k.zug.aktion = a; } });
 k.zeiger = global.PlanZeiger.baue(k);
 k.eigenschaften = global.PlanEigenschaften.baue(k);
 k.zuordnung = teilDerLogo('PlanZuordnung', k);
@@ -16964,6 +17015,94 @@ verwirf,
 }
 EditorTeile.leistenzug = { baue, eintragsKnopf };
 })(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+'use strict';
+const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+const { fange } = EditorTeile.dom;
+function baue(o) {
+const { svg, flaeche } = o;
+let aktion = null;
+function beginne(e, art, felder) {
+fange(svg, e);
+aktion = Object.assign({ art, zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, bewegt: false }, felder);
+}
+function beginneSchieben(e) {
+if (aktion) return;
+beginne(e, 'schieben', { sl: flaeche.scrollLeft, st: flaeche.scrollTop });
+svg.style.cursor = 'grabbing';
+}
+function beginneRahmen(e, p) {
+beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: o.rahmen.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
+}
+const arten = Object.assign({
+schieben: {
+bewege(a, e) {
+flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
+flaeche.scrollTop = a.st - (e.clientY - a.cy);
+},
+beende() { svg.style.cursor = ''; },
+brichAb() { svg.style.cursor = ''; o.zeichne(); },
+},
+rahmen: {
+schwelle: o.rahmen.schwelle,
+bewege(a, e, p, weit) {
+a.x1 = p.x;
+a.y1 = p.y;
+if (weit) a.bewegt = true;
+if (!a.bewegt) return;
+o.rahmen.auswahl.rahmenAuswahl(a.basis, o.rahmen.treffer(a.x0, a.y0, a.x1, a.y1));
+o.zeichne();
+},
+beende(a, abbruch) {
+if (!a.bewegt && !abbruch && !a.shift) o.rahmen.auswahl.leere();
+o.zeichne();
+},
+},
+}, o.arten);
+function bewege(e) {
+if (o.vorBewegung) o.vorBewegung(e);
+const a = aktion;
+if (!a) { o.ohneAktion(e); return; }
+if (a.zeiger !== e.pointerId) return;
+const art = arten[a.art];
+if (a.art === 'schieben') { art.bewege(a, e); return; }
+const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > (art.schwelle === undefined ? o.schwelle : art.schwelle);
+art.bewege(a, e, o.punkt(e), weit);
+}
+function nimm() {
+const a = aktion;
+aktion = null;
+if (o.raeume) o.raeume(a);
+return a;
+}
+function beende(e, abbruch) {
+if (o.losgelassen) o.losgelassen(e);
+if (!aktion || aktion.zeiger !== e.pointerId) return;
+const a = nimm();
+arten[a.art].beende(a, abbruch);
+}
+function brichAb() {
+if (!aktion) return false;
+const a = nimm();
+const art = arten[a.art];
+if (art.brichAb) art.brichAb(a); else art.beende(a, true);
+return true;
+}
+svg.addEventListener('pointermove', bewege);
+svg.addEventListener('pointerup', (e) => beende(e, false));
+svg.addEventListener('pointercancel', (e) => beende(e, true));
+svg.addEventListener('lostpointercapture', (e) => beende(e, true));
+return {
+get aktion() { return aktion; },
+set aktion(a) { aktion = a; },
+beginne,
+beginneSchieben,
+beginneRahmen,
+brichAb,
+};
+}
+EditorTeile.zeigerzug = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
 require('../../gemeinsam/editor/grund.js');
@@ -20707,10 +20846,9 @@ const Bib = global.PlanBibliothek;
 const Leitungen = global.PlanLeitungen;
 const Einrasten = global.PlanEinrasten;
 const EditorTeile = global.EditorTeile;
-if (!Bib || !Leitungen || !Einrasten || !EditorTeile || !EditorTeile.dom) {
+if (!Bib || !Leitungen || !Einrasten || !EditorTeile || !EditorTeile.zeigerzug) {
 throw new Error('PlanZeiger: PlanBibliothek, PlanLeitungen, PlanEinrasten und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
 }
-const { fange } = EditorTeile.dom;
 const DOPPELKLICK_MS = 400;
 const DOPPELKLICK_PX = 5;
 function endeFuer(k, t, p) {
@@ -20847,14 +20985,8 @@ flaeche.classList.toggle('sp-ungueltig', grund !== '');
 k.statusZeile.textContent = grund !== '' ? grund : k.statusText();
 }
 const ARTEN = {
-schieben: {
-bewege(a, e) {
-flaeche.scrollLeft = a.sl - (e.clientX - a.cx);
-flaeche.scrollTop = a.st - (e.clientY - a.cy);
-},
-beende() { k.svg.style.cursor = ''; },
-},
 ziehen: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 if (a.festSatz && !a.gemeldet) { a.gemeldet = true; k.zeigeMeldung(a.festSatz + ' Es bleibt stehen.', true); }
@@ -20873,6 +21005,7 @@ k.zeichne();
 meldeUngueltig(a, r.ungueltig || '');
 },
 beende(a, abbruch) {
+if (abgewiesen(a, abbruch)) return;
 if (a.bewegt && !abbruch) {
 modell().legeAb(a.ids);
 modell().verbuche(a.vorher);
@@ -20897,6 +21030,7 @@ k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beg
 beende() { k.svg.style.cursor = ''; k.zeichne(); },
 },
 marke: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 const dx = Math.max(a.start[0] + p.x - a.px, a.kleinster[0]);
@@ -20907,6 +21041,7 @@ k.zeichne();
 beende: beendeVerbuchend,
 },
 abschnitt: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 if (!k.auswahl.enthaelt(a.id)) k.waehle([a.id]);
@@ -20916,6 +21051,7 @@ k.zeichne();
 meldeUngueltig(a, r.ungueltig || '');
 },
 beende(a, abbruch) {
+if (abgewiesen(a, abbruch)) return;
 if (!a.bewegt && !abbruch) {
 k.auswahl.klick(a.id, false);
 k.stueck = a.gedrueckt;
@@ -20926,6 +21062,7 @@ beendeMitSchritt(a, abbruch);
 },
 },
 schienenende: {
+brichAb: stelleVorherWieder,
 bewege(a, e, p, weit) {
 if (!startet(a, weit)) return;
 let x = Math.max(p.x, 0);
@@ -20939,21 +21076,6 @@ modell().verlaengereSchiene(a.id, a.ende, x, a.vorher);
 k.zeichne();
 },
 beende: beendeMitSchritt,
-},
-rahmen: {
-bewege(a, e, p, weit) {
-a.x1 = p.x;
-a.y1 = p.y;
-if (!a.bewegt && weit) a.bewegt = true;
-if (!a.bewegt) return;
-const r = modell().imRahmen(a.x0, a.y0, a.x1, a.y1);
-k.auswahl.rahmenAuswahl(a.basis, r.bauteile.concat(r.leitungen));
-k.zeichne();
-},
-beende(a, abbruch) {
-if (!a.bewegt && !abbruch && !a.shift) k.auswahl.leere();
-k.zeichne();
-},
 },
 leitung: {
 bewege(a, e, p, weit) {
@@ -20980,6 +21102,16 @@ legeLeitung(a);
 },
 },
 };
+function stelleVorherWieder(a) {
+if (a.bewegt) { modell().stelleWieder(a.vorher); k.geaendert(); } else k.zeichne();
+}
+function abgewiesen(a, abbruch) {
+if (!a.ungueltig || abbruch) return false;
+modell().stelleWieder(a.vorher);
+k.geaendert();
+k.zeigeMeldung(a.ungueltig, true);
+return true;
+}
 function beendeVerbuchend(a, abbruch) {
 if (a.bewegt && !abbruch && modell().verbuche(a.vorher)) k.geaendert();
 else { if (a.bewegt && abbruch) modell().stelleWieder(a.vorher); k.zeichne(); }
@@ -21015,16 +21147,7 @@ function beginnenFuer(k, treffer) {
 const { svg, flaeche, masse } = k;
 const { trefferBei, griffBei } = treffer;
 const modell = () => k.modell;
-function beginneSchieben(e) {
-if (k.aktion) return;
-fange(svg, e);
-k.aktion = { art: 'schieben', zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, sl: flaeche.scrollLeft, st: flaeche.scrollTop };
-svg.style.cursor = 'grabbing';
-}
-function beginne(e, art, felder) {
-fange(svg, e);
-k.aktion = Object.assign({ art: art, zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, bewegt: false }, felder);
-}
+const beginne = (e, art, felder) => k.zug.beginne(e, art, felder);
 function beginneZiehen(e, p, id) {
 const neu = k.auswahl.klick(id, e.shiftKey);
 if (neu.includes(id)) {
@@ -21070,21 +21193,18 @@ else if (!fest && !zweigt(e)) {
 beginne(e, 'abschnitt', { id: t.id, index: index, vorher: modell().merke(), gedrueckt: { id: t.id, a: punkte[index], b: punkte[index + 1] } });
 } else beginneLeitung(e, p, { leitung: t.id, punkt: [p.x, p.y] }, t.treffer.punkt, t.id);
 }
-function beginneRahmen(e, p) {
-beginne(e, 'rahmen', { x0: p.x, y0: p.y, x1: p.x, y1: p.y, basis: k.auswahl.rahmenBasis(e.shiftKey), shift: e.shiftKey });
-}
 function beginneAnTreffer(e, p) {
 const griff = griffBei(p);
 if (griff) { beginne(e, 'schienenende', { id: griff.id, ende: griff.ende, vorher: modell().merke() }); return; }
 const t = trefferBei(p);
-if (!t) beginneRahmen(e, p);
+if (!t) k.zug.beginneRahmen(e, p);
 else if (t.art === 'marke') beginneMarke(e, p, t);
 else if (t.art === 'anschluss') beginneLeitung(e, p, { bauteil: t.anschluss.bauteil, key: t.anschluss.key }, t.anschluss.punkt, t.anschluss.bauteil);
 else if (t.art === 'bauteil') beginneZiehen(e, p, t.id);
 else if (t.art === 'schiene') beginneAnSchiene(e, p, t.id);
 else beginneAnLeitung(e, p, t);
 }
-return { beginneSchieben, beginneAnTreffer };
+return { beginneAnTreffer };
 }
 function baue(k) {
 const { svg, flaeche, masse } = k;
@@ -21094,7 +21214,26 @@ const treffer = trefferFuer(k);
 const { trefferBei, schienenGriffe, gewaehltesStueck } = treffer;
 const { hinweis, setzeHover } = hoverFuer(k, treffer);
 const { ARTEN } = artenFuer(k, treffer);
-const { beginneSchieben, beginneAnTreffer } = beginnenFuer(k, treffer);
+const { beginneAnTreffer } = beginnenFuer(k, treffer);
+k.zug = EditorTeile.zeigerzug.baue({
+svg, flaeche,
+punkt: (e) => k.punkt(e),
+zeichne: () => k.zeichne(),
+schwelle: masse.ZIEH_PX,
+arten: ARTEN,
+rahmen: {
+auswahl: k.auswahl,
+treffer: (x0, y0, x1, y1) => { const r = modell().imRahmen(x0, y0, x1, y1); return r.bauteile.concat(r.leitungen); },
+},
+raeume: () => { k.fuehrung = null; flaeche.classList.remove('sp-ungueltig'); },
+vorBewegung: (e) => { if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e); },
+losgelassen: (e) => k.simModus.lasse('z' + e.pointerId),
+ohneAktion: (e) => {
+setzeHover(e);
+if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
+},
+});
+const beginneSchieben = k.zug.beginneSchieben;
 function istDoppelklick(e) {
 const doppelt = e.timeStamp - letzterDruck.zeit < DOPPELKLICK_MS
 && Math.abs(e.clientX - letzterDruck.x) < DOPPELKLICK_PX && Math.abs(e.clientY - letzterDruck.y) < DOPPELKLICK_PX;
@@ -21134,41 +21273,8 @@ return;
 }
 beginneAnTreffer(e, p);
 }
-function beiBewegt(e) {
-if (k.sim && k.sim.halten.has('z' + e.pointerId)) k.simModus.pruefeHalten(e);
-if (!k.aktion) {
-setzeHover(e);
-if (k.platzEintrag && e.pointerType !== 'touch') k.palette.zeigeVorschau(k.platzEintrag, k.punkt(e));
-return;
-}
-const a = k.aktion;
-if (a.zeiger !== e.pointerId) return;
-if (a.art === 'schieben') { ARTEN.schieben.bewege(a, e); return; }
-const weit = Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > masse.ZIEH_PX;
-ARTEN[a.art].bewege(a, e, k.punkt(e), weit);
-}
-function beende(e, abbruch) {
-if (!k.aktion || k.aktion.zeiger !== e.pointerId) return;
-const a = k.aktion;
-k.aktion = null;
-k.fuehrung = null;
-flaeche.classList.remove('sp-ungueltig');
-if (a.ungueltig && !abbruch) {
-modell().stelleWieder(a.vorher);
-k.geaendert();
-k.zeigeMeldung(a.ungueltig, true);
-return;
-}
-ARTEN[a.art].beende(a, abbruch);
-}
 function brichAb() {
-const a = k.aktion;
-k.aktion = null;
-k.fuehrung = null;
-flaeche.classList.remove('sp-ungueltig');
-if (a.art === 'schieben') svg.style.cursor = '';
-if (a.bewegt && a.vorher !== undefined) { modell().stelleWieder(a.vorher); k.geaendert(); } else k.zeichne();
-k.aktualisiereAnzeige();
+if (k.zug.brichAb()) k.aktualisiereAnzeige();
 }
 function kontextmenue(e) {
 e.preventDefault();
@@ -21190,15 +21296,11 @@ eintraege.push({ text: 'Löschen', kuerzel: 'Entf', tu: k.loescheAuswahl });
 k.oeffneMenue(e, eintraege);
 }
 svg.addEventListener('pointerdown', beiRunter);
-svg.addEventListener('pointermove', beiBewegt);
 svg.addEventListener('pointerleave', () => {
 if (k.aktion) return;
 setzeHover(null);
 if (!k.leistenZug) k.palette.entferneVorschau();
 });
-svg.addEventListener('pointerup', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, false); });
-svg.addEventListener('pointercancel', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
-svg.addEventListener('lostpointercapture', (e) => { k.simModus.lasse('z' + e.pointerId); beende(e, true); });
 svg.addEventListener('contextmenu', kontextmenue);
 k.wurzel.addEventListener('contextmenu', (e) => { if (k.lesen || k.sim) e.preventDefault(); });
 return { trefferBei, setzeHover, hinweis, brichAb, beginneSchieben, schienenGriffe, gewaehltesStueck, bauteilVonTreffer };
@@ -23202,7 +23304,6 @@ lesen: !erstellen && optionen.nurLesen === true,
 mitFeedback: !erstellen && anzeige.feedback === true,
 mitNachbewertung: !erstellen && anzeige.feedback !== true && !!global.PlanPruef && Array.isArray(eigentlich.anforderungen) && eigentlich.anforderungen.length > 0,
 mitFormLive: erstellen && !!global.PlanPruef,
-aktion: null,          // laufende Mausaktion (siehe zeiger.js)
 platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
 fuehrung: null,        // Hilfslinie beim Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
 hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
@@ -23276,6 +23377,7 @@ k.palette = global.PlanPalette.baue(k);
 k.rueckmeldung = global.PlanRueckmeldungAnsicht.baue(k);
 k.pruefHinweis = k.erstell ? k.erstell.baueKopf() : null;
 baueWurzel(k, container);
+Object.defineProperty(k, 'aktion', { get: () => (k.zug ? k.zug.aktion : null), set: (a) => { if (k.zug) k.zug.aktion = a; } });
 k.zeiger = global.PlanZeiger.baue(k);
 k.eigenschaften = global.PlanEigenschaften.baue(k);
 k.zuordnung = teilDerLogo('PlanZuordnung', k);

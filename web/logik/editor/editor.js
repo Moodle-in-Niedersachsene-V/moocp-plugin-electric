@@ -98,7 +98,7 @@
   const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf, rastermuster } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
-  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste) {
+  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste || !EditorTeile.zeigerzug) {
     throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, fange, pfad, ohneBrowser } = dom;
@@ -1915,7 +1915,6 @@
     let modusName = 'bearbeiten';
     const auswahl = new Auswahl();      // wert: {art:'knoten', ids:[…]} | {art:'leitung', ziel, pin} | null
     let platzTyp = null;     // in der Leiste angeklickter Typ, wartet auf Klick in die Fläche
-    let aktion = null;       // laufende Mausaktion: {art:'ziehen'|'verbinden'|'rahmen', zeiger, …}
     let sim = null;          // Simulation: {netz, planIndex, zustand, gehalten: Map(Zeiger → Eingang), halteZahl[], replay}
     let letzterPinKlick = null;   // für den Doppelklick auf einen Pin: {art, id, pin, zeit, cx, cy}
     let letzterKnotenKlick = null;   // Erstellmodus, Doppelklick auf einen Ein- oder Ausgang: {id, zeit, cx, cy}
@@ -2075,6 +2074,7 @@
     function zeichne() {
       // Die Wegfindung läuft auch beim Verschieben jedes Mal. Nur auf einem langsamen Rechner (mehr als
       // SCHNELL_AB_MS) werden beim Verschieben bloß die betroffenen Leitungen einfach neu geführt.
+      const aktion = zug.aktion;
       const schnell = !!(aktion && aktion.art === 'ziehen' && aktion.bewegt) && modell.routenMs > SCHNELL_AB_MS;
       const leitungen = modell.leitungen(schnell);
 
@@ -2191,6 +2191,7 @@
 
     /** Vorschaulinie beim Verbinden, Auswahlrahmen und hervorgehobener Zielpin (billig, ohne alles neu zu zeichnen). */
     function zeichneVorschau() {
+      const aktion = zug.aktion;
       const teile = [];
       if (aktion && aktion.art === 'verbinden') {
         // Von einem aufgenommenen Leitungsende aus läuft die Vorschau vom Ausgang der Quelle.
@@ -2340,7 +2341,7 @@
     function kontextmenue(e) {
       e.preventDefault();                      // auf der Fläche nie das Menü des Browsers
       schliesseMenue();
-      if (lesen || sim || aktion || dialoge.offen) return;
+      if (lesen || sim || zug.aktion || dialoge.offen) return;
       status.meldung = '';
       const p = punkt(e);
       const knotenId = modell.knotenBei(p.x, p.y);
@@ -2660,7 +2661,7 @@
       satz.wechsle(id);
       seite = satz.aktuell;
       modell = seite.modell;
-      auswahl.leere(); platzTyp = null; aktion = null; status.meldung = '';
+      auswahl.leere(); platzTyp = null; zug.aktion = null; status.meldung = '';
       ansicht.zoom = seite.zoom;
       zeichne();
       flaeche.scrollLeft = seite.scroll.x; flaeche.scrollTop = seite.scroll.y;
@@ -2805,8 +2806,8 @@
       if (satz) meldeFest(satz + ' Der gesperrte Teil bleibt stehen.');
     }
 
-    function zurueck() { if (!sim && modell.rueckgaengig()) { aktion = null; geaendert(); } }
-    function wieder() { if (!sim && modell.wiederholen()) { aktion = null; geaendert(); } }
+    function zurueck() { if (!sim && modell.rueckgaengig()) { zug.aktion = null; geaendert(); } }
+    function wieder() { if (!sim && modell.wiederholen()) { zug.aktion = null; geaendert(); } }
 
     /** Doppelklick auf einen Pin: Negation umschalten (nur an Bausteinen, nicht an I und Q). */
     function negiereDoppelklick(pin) {
@@ -2833,20 +2834,12 @@
       }
     }
 
-    /** Lesemodus: Ziehen auf der Fläche verschiebt die Ansicht (Bildlauf), ändert aber nichts. */
-    function beginneSchieben(e) {
-      if (aktion) return;
-      fange(svg, e);
-      aktion = { art: 'schieben', zeiger: e.pointerId, cx: e.clientX, cy: e.clientY, sl: flaeche.scrollLeft, st: flaeche.scrollTop };
-      svg.style.cursor = 'grabbing';
-    }
-
     function beiZeigerRunter(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       wurzel.focus({ preventScroll: true });
-      if (sim) { if (!simZeigerRunter(e) && lesen) beginneSchieben(e); return; }
-      if (aktion) return;                       // ein Zeiger zur Zeit
-      if (lesen) { beginneSchieben(e); return; }
+      if (sim) { if (!simZeigerRunter(e) && lesen) zug.beginneSchieben(e); return; }
+      if (zug.aktion) return;                       // ein Zeiger zur Zeit
+      if (lesen) { zug.beginneSchieben(e); return; }
       if (status.meldung) { status.meldung = ''; aktualisiereAnzeige(); }
       const p = punkt(e);
       if (platzTyp) { platziere(platzTyp, p); return; }
@@ -2864,11 +2857,7 @@
           auswahl.setze({ art: 'leitung', ziel: ziel.getAttribute('data-ziel'), pin: Number(ziel.getAttribute('data-pin')) });
           zeichne();
         } else {
-          fange(svg, e);
-          aktion = {
-            art: 'rahmen', zeiger: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, cx: e.clientX, cy: e.clientY,
-            bewegt: false, additiv: e.shiftKey, basis: auswahl.rahmenBasis(e.shiftKey),
-          };
+          zug.beginneRahmen(e, p);
         }
       }
     }
@@ -2887,13 +2876,11 @@
       const quelle = pin.art === 'ein' ? modell.quelleVon(pin.id, pin.pin) : null;
       // Eine Leitung der gesperrten Vorgabe lässt sich nicht aufnehmen, umhängen oder ersetzen.
       if (pin.art === 'ein' && modell.istFestPin(pin.id, pin.pin)) { meldeFest(modell.festPinSatz(pin.id, 'ändern')); return; }
-      fange(svg, e);
-      aktion = {
-        art: 'verbinden', zeiger: e.pointerId, x: p.x, y: p.y, ziel: null, leer: false,
+      zug.beginne(e, 'verbinden', {
+        x: p.x, y: p.y, ziel: null, leer: false,
         von: { art: pin.art, id: pin.id, pin: pin.pin, punkt: pin.punkt },
         quelle, ursprung: quelle ? { ziel: pin.id, pin: pin.pin } : null,
-        cx: e.clientX, cy: e.clientY, bewegt: false,
-      };
+      });
       zeichneVorschau();
     }
 
@@ -2916,60 +2903,93 @@
       }
       const neu = auswahl.klick(id, e.shiftKey);
       if (neu.includes(id)) {
-        fange(svg, e);
         const ursprung = {};
         for (const k of neu) { const o = modell.positionsObjekt(k); ursprung[k] = { x: o.x, y: o.y }; }
-        aktion = {
-          art: 'ziehen', zeiger: e.pointerId, ursprung, px: p.x, py: p.y, vorher: modell.merke(), bewegt: false,
-          klickAuf: e.shiftKey ? null : id, cx: e.clientX, cy: e.clientY,
+        zug.beginne(e, 'ziehen', {
+          ursprung, px: p.x, py: p.y, vorher: modell.merke(), klickAuf: e.shiftKey ? null : id,
           festSatz: modell.festSatz(neu, 'verschieben'), festGemeldet: false,
-        };
+        });
       }
       zeichne();
     }
 
-    function beiZeigerBewegt(e) {
-      if (!aktion) {
-        zeigeHover(e);
-        if (platzTyp && !sim && e.pointerType !== 'touch') leistenZug.zeigeVorschau(platzTyp, punkt(e));
-        return;
-      }
-      if (aktion.zeiger !== e.pointerId) return;
-      if (aktion.art === 'schieben') {
-        flaeche.scrollLeft = aktion.sl - (e.clientX - aktion.cx);
-        flaeche.scrollTop = aktion.st - (e.clientY - aktion.cy);
-        return;
-      }
-      const p = punkt(e);
-      if (aktion.art === 'ziehen') {
-        if (modell.verschiebeGruppe(aktion.ursprung, p.x - aktion.px, p.y - aktion.py)) { aktion.bewegt = true; zeichne(); }
-        if (aktion.festSatz && !aktion.festGemeldet && Math.hypot(e.clientX - aktion.cx, e.clientY - aktion.cy) > 4) {
-          aktion.festGemeldet = true;
-          meldeFest(aktion.festSatz);
+    // ---------------- Zeigeraktionen: Gerüst, Schieben und Auswahlrahmen in gemeinsam/editor/zeigerzug.js ----------------
+    /** Zieht die gewählten Bausteine mit dem Zeiger. */
+    const artZiehen = {
+      bewege(a, e, p) {
+        if (modell.verschiebeGruppe(a.ursprung, p.x - a.px, p.y - a.py)) { a.bewegt = true; zeichne(); }
+        if (a.festSatz && !a.festGemeldet && Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > 4) {
+          a.festGemeldet = true;
+          meldeFest(a.festSatz);
         }
-      } else if (aktion.art === 'rahmen') {
-        aktion.x1 = p.x; aktion.y1 = p.y;
-        if (!aktion.bewegt && Math.hypot(e.clientX - aktion.cx, e.clientY - aktion.cy) > 3) aktion.bewegt = true;
-        if (aktion.bewegt) {
-          const treffer = modell.knotenImRahmen(aktion.x0, aktion.y0, aktion.x1, aktion.y1);
-          auswahl.rahmenAuswahl(aktion.basis, treffer);
+      },
+      beende(a, abbruch) {
+        if (modell.verbuche(a.vorher)) {
+          geaendert();
+          if (a.festGemeldet) meldeFest(a.festSatz + ' Der gesperrte Teil bleibt stehen.');
+        } else {
+          // Klick ohne Bewegung auf einen Teil einer Mehrfachauswahl wählt nur diesen.
+          if (a.klickAuf && !abbruch && auswahlIds().length > 1) waehleKnoten([a.klickAuf]);
           zeichne();
         }
-      } else {
-        aktion.x = p.x; aktion.y = p.y;
-        const neuBewegt = aktion.bewegt || Math.hypot(e.clientX - aktion.cx, e.clientY - aktion.cy) > 4;
+      },
+    };
+
+    /** Zieht eine neue Leitung oder ein aufgenommenes Leitungsende. */
+    const artVerbinden = {
+      bewege(a, e, p, weit) {
+        a.x = p.x; a.y = p.y;
+        const neuBewegt = a.bewegt || weit;
         // Ein aufgenommenes Leitungsende kann nur an einem Eingang abgelegt werden; sonst verbinden Ausgang und Eingang.
-        const zielArt = aktion.quelle ? 'ein' : aktion.von.art === 'aus' ? 'ein' : 'aus';
-        aktion.ziel = modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom, zielArt);
-        aktion.verboten = verbotenFuer(aktion);
-        aktion.leer = !modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom) && !modell.knotenBei(p.x, p.y);
+        const zielArt = a.quelle ? 'ein' : a.von.art === 'aus' ? 'ein' : 'aus';
+        a.ziel = modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom, zielArt);
+        a.verboten = verbotenFuer(a);
+        a.leer = !modell.pinBei(p.x, p.y, PIN_TREFFER / ansicht.zoom) && !modell.knotenBei(p.x, p.y);
         // Wer vom Pin weggezogen hat, hat nicht geklickt: Dieser Druck darf nicht
         // der erste Klick eines Doppelklicks sein, sonst negieren zwei schnelle
         // Ziehvorgänge am selben Pin ihn ungewollt.
         if (neuBewegt) letzterPinKlick = null;
-        if (neuBewegt && !aktion.bewegt) { aktion.bewegt = true; zeichne(); } else zeichneVorschau();
-      }
-    }
+        if (neuBewegt && !a.bewegt) { a.bewegt = true; zeichne(); } else zeichneVorschau();
+      },
+      // Esc legt nichts an; das Zeichnen danach nimmt die Vorschau weg.
+      brichAb() {},
+      beende(a, abbruch) {
+        if (a.quelle) {
+          // Aufgenommenes Leitungsende: auf anderem Eingang umhängen, auf leerer Fläche löschen, sonst nichts.
+          let neu = false;
+          if (!abbruch && a.bewegt) {
+            if (a.ziel) neu = modell.haengeUm(a.ursprung, { ziel: a.ziel.id, pin: a.ziel.pin });
+            else if (a.leer) neu = modell.trenne(a.ursprung.ziel, a.ursprung.pin);
+          }
+          if (neu) geaendert(); else zeichne();
+          const fest = !neu && !abbruch && a.bewegt ? [a.ursprung, a.ziel && { ziel: a.ziel.id, pin: a.ziel.pin }].find((x) => x && modell.istFestPin(x.ziel, x.pin)) : null;
+          if (fest) meldeFest(modell.festPinSatz(fest.ziel, 'ändern'));
+          else if (!neu && !abbruch && a.bewegt && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
+          return;
+        }
+        let neu = false;
+        if (!abbruch && a.ziel) {
+          const quelle = a.von.art === 'aus' ? a.von.id : a.ziel.id;
+          const ziel = a.von.art === 'aus' ? a.ziel : a.von;
+          neu = modell.verbinde(quelle, ziel.id, ziel.pin);
+        }
+        if (neu) geaendert(); else zeichneVorschau();
+        const ziel = a.von.art === 'aus' ? a.ziel : a.von;
+        if (!neu && !abbruch && ziel && modell.istFestPin(ziel.id, ziel.pin)) meldeFest(modell.festPinSatz(ziel.id, 'ändern'));
+        else if (!neu && !abbruch && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
+      },
+    };
+
+    const zug = EditorTeile.zeigerzug.baue({
+      svg, flaeche, punkt, zeichne, schwelle: 4,
+      arten: { ziehen: artZiehen, verbinden: artVerbinden },
+      rahmen: { auswahl, treffer: (x0, y0, x1, y1) => modell.knotenImRahmen(x0, y0, x1, y1), schwelle: 3 },
+      losgelassen: simZeigerLos,
+      ohneAktion: (e) => {
+        zeigeHover(e);
+        if (platzTyp && !sim && e.pointerType !== 'touch') leistenZug.zeigeVorschau(platzTyp, punkt(e));
+      },
+    });
 
     /**
      * Würde das Loslassen über dem Zielpin eine Schleife ohne Merker oder Ausgang schließen? Dann die Bausteine der
@@ -2992,49 +3012,6 @@
       status.meldung = 'Nicht verbunden: ' + LogoSim.rueckfuehrungText(ids);
       status.fehler = true;
       aktualisiereAnzeige();
-    }
-
-    /** Ende einer Mausaktion; bei `abbruch` wird nichts Neues angelegt. */
-    function beendeAktion(e, abbruch) {
-      if (!aktion || aktion.zeiger !== e.pointerId) return;
-      const a = aktion;
-      aktion = null;
-      if (a.art === 'schieben') { svg.style.cursor = ''; return; }
-      if (a.art === 'ziehen') {
-        if (modell.verbuche(a.vorher)) {
-          geaendert();
-          if (a.festGemeldet) meldeFest(a.festSatz + ' Der gesperrte Teil bleibt stehen.');
-        } else {
-          // Klick ohne Bewegung auf einen Teil einer Mehrfachauswahl wählt nur diesen.
-          if (a.klickAuf && !abbruch && auswahlIds().length > 1) waehleKnoten([a.klickAuf]);
-          zeichne();
-        }
-      } else if (a.art === 'rahmen') {
-        if (!a.bewegt && !abbruch && !a.additiv) auswahl.leere();       // Klick auf leere Fläche hebt die Auswahl auf
-        zeichne();
-      } else if (a.quelle) {
-        // Aufgenommenes Leitungsende: auf anderem Eingang umhängen, auf leerer Fläche löschen, sonst nichts.
-        let neu = false;
-        if (!abbruch && a.bewegt) {
-          if (a.ziel) neu = modell.haengeUm(a.ursprung, { ziel: a.ziel.id, pin: a.ziel.pin });
-          else if (a.leer) neu = modell.trenne(a.ursprung.ziel, a.ursprung.pin);
-        }
-        if (neu) geaendert(); else zeichne();
-        const fest = !neu && !abbruch && a.bewegt ? [a.ursprung, a.ziel && { ziel: a.ziel.id, pin: a.ziel.pin }].find((x) => x && modell.istFestPin(x.ziel, x.pin)) : null;
-        if (fest) meldeFest(modell.festPinSatz(fest.ziel, 'ändern'));
-        else if (!neu && !abbruch && a.bewegt && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
-      } else {
-        let neu = false;
-        if (!abbruch && a.ziel) {
-          const quelle = a.von.art === 'aus' ? a.von.id : a.ziel.id;
-          const ziel = a.von.art === 'aus' ? a.ziel : a.von;
-          neu = modell.verbinde(quelle, ziel.id, ziel.pin);
-        }
-        if (neu) geaendert(); else zeichneVorschau();
-        const ziel = a.von.art === 'aus' ? a.ziel : a.von;
-        if (!neu && !abbruch && ziel && modell.istFestPin(ziel.id, ziel.pin)) meldeFest(modell.festPinSatz(ziel.id, 'ändern'));
-        else if (!neu && !abbruch && a.ziel && a.verboten) meldeVerboteneSchleife(a.verboten);
-      }
     }
 
     // ---------------- Bausteinleiste (Ziehen oder Klick) ----------------
@@ -3101,9 +3078,10 @@
       else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(); }
       else if (taste === 'escape') {
         if (leistenZug.zieht()) { leistenZug.brichAb(); return; }
-        if (platzTyp || aktion) {
+        const a = zug.aktion;
+        if (platzTyp || a) {
           platzTyp = null;
-          if (aktion && (aktion.art === 'verbinden' || aktion.art === 'rahmen')) aktion = null;
+          if (a && (a.art === 'verbinden' || a.art === 'rahmen')) zug.brichAb();
         } else {
           auswahl.leere();
         }
@@ -3183,7 +3161,7 @@
       if (neu === modusName && !replay) return;
       schliesseMenue();
       if (neu === 'simulation') {
-        aktion = null; platzTyp = null; auswahl.leere(); status.meldung = '';
+        zug.aktion = null; platzTyp = null; auswahl.leere(); status.meldung = '';
         svg.style.cursor = ''; pinMarke.setAttribute('display', 'none');
         if (replay && sim && !sim.replay) satz.merkeSchalter(seite.id, sim.netz, sim.zustand.maske);   // läuft schon eine Simulation, wird sie ersetzt
         if (!simStarten(replay)) return;
@@ -3225,11 +3203,7 @@
 
     // ---------------- Zeigerereignisse der Fläche ----------------
     svg.addEventListener('pointerdown', beiZeigerRunter);
-    svg.addEventListener('pointermove', beiZeigerBewegt);
-    svg.addEventListener('pointerleave', () => { if (!aktion) { zeigeHover(null); if (!leistenZug.zieht()) leistenZug.entferneVorschau(); } });
-    svg.addEventListener('pointerup', (e) => { simZeigerLos(e); beendeAktion(e, false); });
-    svg.addEventListener('pointercancel', (e) => { simZeigerLos(e); beendeAktion(e, true); });
-    svg.addEventListener('lostpointercapture', (e) => { simZeigerLos(e); beendeAktion(e, true); });
+    svg.addEventListener('pointerleave', () => { if (!zug.aktion) { zeigeHover(null); if (!leistenZug.zieht()) leistenZug.entferneVorschau(); } });
 
     // ---------------- Lesemodus nachträglich einschalten ----------------
     /** Schaltet in den Lesemodus: Änderungen sind gesperrt, Menüs und Fenster schließen, die Rückmeldung öffnet sich. */
@@ -3237,7 +3211,7 @@
       if (lesen || erstellen) return;
       lesen = true;
       satz.sperre();
-      aktion = null; platzTyp = null; auswahl.leere(); leistenZug.verwirf(); status.meldung = '';
+      zug.aktion = null; platzTyp = null; auswahl.leere(); leistenZug.verwirf(); status.meldung = '';
       schliesseMenue();
       schliesseDialog();
       if (sim) setzeModus('bearbeiten');
@@ -3364,7 +3338,7 @@
       /** Gibt es Änderungen, die noch nicht für die KI gespeichert sind? */
       veraendert,
       /** Läuft gerade ein Ziehen (Baustein, Leitung, Rahmen, aus der Leiste)? Dann wartet eine Änderung der KI. */
-      zieht: () => !!aktion || leistenZug.zieht(),
+      zieht: () => !!zug.aktion || leistenZug.zieht(),
       /** Übernimmt einen vollständigen Entwurf der KI (siehe erstellen.js). */
       uebernimmEntwurf: (quelle) => {
         if (!erstellt) throw new Error('Nur im Erstellmodus.');

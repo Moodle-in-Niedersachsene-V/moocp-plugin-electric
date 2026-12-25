@@ -31,6 +31,7 @@ const gemeinsameEditorDateien = <String>[
   'gemeinsam/editor/auswahl.js',
   'gemeinsam/editor/leiste.js',
   'gemeinsam/editor/leistenzug.js',
+  'gemeinsam/editor/zeigerzug.js',
 ];
 
 /// Das Abgeben aus dem Editor in der Aktivität Aufgabe. Es steht nur im Element
