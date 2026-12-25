@@ -2,7 +2,7 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
-## Unveröffentlicht
+## 0.9.0
 
 - Logikaufgaben: Neue Tasten im Editor: Strg+A wählt alles, die Pfeiltasten verschieben die Auswahl, Enter öffnet die Eigenschaften
 - Logikaufgaben: Ein Teil bewegt sich erst, wenn man ihn ein Stück zieht; Esc bricht das Verschieben ab, und „nicht erlaubt“ zeigt der Zeiger an gesperrten Teilen erst beim Ziehen

@@ -278,6 +278,13 @@ Wer nach Augenmaß bewerten will, trägt die Punkte beim Nachbewerten ein.
 
 # Entwicklerhandbuch
 
+## Datenschutz und Datenwege
+
+- **Keine eigenen Server.** Das Plugin erreicht keinen Rechner im Netz. Es spricht nur mit moocp auf demselben Rechner (um seinen Unterordner im Arbeitsordner zu erfahren) und öffnet den Editor für die Lehrkraft auf einer Adresse des eigenen Rechners (`localhost`). Es hat keine Zusatzadressen und liest und schreibt Moodle nicht selbst; nach Moodle bringt alles die KI mit den Werkzeugen von moocp, mit dessen Freigaben.
+- **Keine Daten von Lernenden.** Das Plugin verarbeitet Aufgaben, Musterlösungen und die Lösungen, die die Lehrkraft selbst zum Ausprobieren baut. Abgaben, Versuche, Bewertungen und Namen von Lernenden liest es nicht und bekommt es nicht.
+- **Im Browser der Lernenden.** Editor, Simulation und Rückmeldung laufen ganz im Browser; der eingebettete Code stellt keine Netzanfragen. Was Lernende bauen, bleibt dort, bis sie es abgeben: in einem Test als Antwort der Frage, in einer Aufgabe mit „Abgeben“ als Text ihrer Abgabe, beides in Moodle und nirgends sonst. Speichern Lernende ihren Stand als Datei, liegt sie auf ihrem Gerät.
+- **An die KI** gehen Aufgabe, Musterlösung und die Prüfergebnisse dazu, die die Lehrkraft mit ihr erarbeitet; nichts über Lernende.
+
 ## Voraussetzungen
 
 - [Dart SDK](https://dart.dev/get-dart) 3.14 oder neuer; das Dart aus einer Flutter-Installation genügt.
