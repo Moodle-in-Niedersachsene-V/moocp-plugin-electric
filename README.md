@@ -340,6 +340,8 @@ Die Tests mit Maxima (Tag `maxima`) vergleichen die Bewertung des JS-Prüfkerns 
 
 Die Tests der Stromlaufplanaufgabe stehen unter `test/stromlaufplan/`: Simulationskern (Netze, Verbraucher, Kurzschluss, Motor, Einschwingen, Wettlauf, Zeit), Prüfkern (Verhalten, Formregeln, Fingerabdruck, Vergleich), die Teile des Editors ohne Oberfläche, die in QuickJS laufen (Modell, Leitungen, Beschriftung, Entwurf, Simulationsanzeige und -steuerung, Rückmeldung), Dart-Domäne, STACK-Frage, Element, Papierfassung und Werkzeuge. Die Beispielaufgaben Selbsthaltung, Wendeschütz, Stern-Dreieck und Wendeschaltung mit LOGO! (`wendeschuetz-logo`) mit Musterlösung und fehlerhaften Lösungen liegen unter `test/stromlaufplan/beispiele/`, die erzeugten Fragen, Elemente, Papierfassungen und Berichte zum Vergleich unter `test/stromlaufplan/vergleich/`. `test/stromlaufplan/plan_frage_abnahme_test.dart` prüft die Abnahme der Auswertung in Maxima (Tag `maxima`), `test/stromlaufplan/beispiele_berichte_test.dart` vergleicht die Berichte der Beispiele mit der Aufzeichnung, `test/stromlaufplan/messung_suche_test.dart` misst die Suche (Tag `messung`). Der gemeinsame Suchlauf hat `test/gemeinsam/erkundung_test.dart`.
 
+Was kein Test abdeckt, prüft man von Hand im Browser: [docs/browser-pruefung.md](docs/browser-pruefung.md).
+
 ## Projektstruktur
 
 Die Ordner und ihre Aufgaben stehen im [Design](docs/design.md#ordner).
