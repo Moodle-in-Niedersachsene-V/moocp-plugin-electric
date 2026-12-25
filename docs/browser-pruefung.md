@@ -11,6 +11,9 @@ Vollbild und Dateiauswahl brauchen eine echte Eingabe (Klick oder Taste von Hand
 - Menü „Datei“: Klick öffnet, zweiter Klick schließt; Pfeil nach unten auf dem Knopf öffnet; Pfeiltasten wandern, Esc schließt und gibt den Fokus an den Knopf zurück; Klick daneben schließt.
 - Strg+O und Strg+S, solange der Fokus im Editor ist (auch in einem Eingabefeld): tun dasselbe wie der Menüeintrag; der Browser öffnet nicht „Seite speichern“. Bei offenem Menü oder Fenster tun sie nichts.
 - Esc schließt ein offenes Fenster (Eigenschaften, Einfügen, Frage) und den Fokus behält der Editor.
+- Verschieben mit dem Zeiger: Ein Teil bewegt sich erst, wenn man es ein Stück zieht (4 Pixel); Esc während des Ziehens stellt die alte Lage her; ebenso zählt ein Auswahlrahmen erst ab 4 Pixeln. „Nicht erlaubt“ zeigt der Zeiger an gesperrten Teilen erst beim Ziehen. Im Lesemodus schiebt Ziehen die Ansicht.
+- Bearbeitungstasten: Strg+Z, Strg+Umschalt+Z, Strg+Y, Strg+A, Entf und Rücktaste; Pfeiltasten verschieben die Auswahl (ein Rückgängig-Schritt je Tastendruck), Enter öffnet die Eigenschaften; Pfeiltasten und Enter auf einem Knopf tun, was der Knopf tut.
+- „Lösung prüfen“: Die Spalte klappt ein und aus, ein Grund einer nicht angerechneten Zeile springt zur genannten und lässt sie aufleuchten, nach einer Änderung steht „Lösung geändert – neu prüfen“.
 
 ## Logikeditor allein (`szene.html`, `erstellen.html`)
 
@@ -25,6 +28,6 @@ Vollbild und Dateiauswahl brauchen eine echte Eingabe (Klick oder Taste von Hand
 
 ## Stromlaufplan mit LOGO! (`stromlaufplan-szene.html?aufgabe=wendeschuetz-logo&loesung=muster`)
 
-- Knopf „Programm“: der Logikeditor erscheint im Plan-Editor; dort gelten Zoom, Rückgängig und Esc für ihn allein, zurück führt derselbe Knopf.
+- Knopf „Programm“: der Logikeditor erscheint im Plan-Editor; dort gelten Zoom, Rückgängig, Esc und die übrigen Bearbeitungstasten für ihn allein, zurück führt „Fertig“ oder „Abbrechen“.
 - Simulation: Die Programmanzeige zeigt die Zustände und lässt sich ein- und ausblenden.
 - Zwei Editoren auf einer Seite (`zwei-editoren.html`, `plan-und-logik.html`): Menü, Vollbild und Tasten wirken nur im Editor mit dem Fokus; der Zähler der Hörer ist nach dem Abbauen wieder 0.
