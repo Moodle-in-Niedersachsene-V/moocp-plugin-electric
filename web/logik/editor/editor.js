@@ -80,8 +80,9 @@
  *
  * Bedienung (Bearbeitungsmodus): Bausteine, Eingänge und Ausgänge aus der Leiste ziehen; Leitung vom Ausgang
  * zum Eingang ziehen (oder umgekehrt); ein Leitungsende an einem belegten Eingang aufnehmen und umhängen oder
- * ins Leere ziehen (löscht); Doppelklick auf einen Pin eines Bausteins negiert ihn; Rahmen aufziehen oder
- * Umschalt+Klick wählt mehrere Teile; Rechtsklick öffnet das Menü (Eigenschaften, Hilfe, Löschen); Strg+Mausrad zoomt.
+ * ins Leere ziehen (löscht); Doppelklick auf einen Pin eines Bausteins negiert ihn; Rahmen aufziehen, Umschalt+Klick
+ * oder Strg+A wählt mehrere Teile; Pfeiltasten verschieben, Enter öffnet die Eigenschaften, Entf löscht; Rechtsklick öffnet
+ * das Menü (Eigenschaften, Hilfe, Löschen); Strg+Mausrad zoomt. Die Tasten stehen in gemeinsam/editor/tasten.js.
  *
  * Aufbau der Datei:
  *   1. Maße und Formen der Bausteine
@@ -98,7 +99,7 @@
   const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf, rastermuster } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
-  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste || !EditorTeile.zeigerzug) {
+  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste || !EditorTeile.zeigerzug || !EditorTeile.tasten) {
     throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, fange, pfad, ohneBrowser } = dom;
@@ -2303,7 +2304,7 @@
           + 'Ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn. '
           // Nur im Erstellmodus (Seite „Ausprobieren“): Lernende öffnen die Eigenschaften nicht per Doppelklick.
           + (erstellen ? 'Doppelklick auf einen Ein- oder Ausgang öffnet Nummer, Name, Beschreibung und Schaltverhalten. ' : '')
-          + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen oder Umschalt+Klick wählt mehrere Teile, Entf löscht, Strg+Mausrad zoomt.';
+          + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Entf löscht, Strg+Mausrad zoomt.';
       }
       statusZeile.textContent = text;
     }
@@ -2806,6 +2807,21 @@
       if (satz) meldeFest(satz + ' Der gesperrte Teil bleibt stehen.');
     }
 
+    /** Die Pfeiltasten: die gewählten Bausteine um einen Rasterschritt, ein Rückgängig-Schritt je Tastendruck. */
+    function verschiebeAuswahl(dx, dy) {
+      const ids = auswahl.ids();
+      if (!ids.length) return;
+      const satz = modell.festSatz(ids, 'verschieben');
+      if (ids.every((id) => modell.istFest(id))) { meldeFest(satz); return; }
+      const vorher = modell.merke();
+      const ursprung = {};
+      for (const id of ids) { const o = modell.positionsObjekt(id); ursprung[id] = { x: o.x, y: o.y }; }
+      modell.verschiebeGruppe(ursprung, dx, dy);
+      if (!modell.verbuche(vorher)) return;
+      geaendert();
+      if (satz) meldeFest(satz + ' Der gesperrte Teil bleibt stehen.');
+    }
+
     function zurueck() { if (!sim && modell.rueckgaengig()) { zug.aktion = null; geaendert(); } }
     function wieder() { if (!sim && modell.wiederholen()) { zug.aktion = null; geaendert(); } }
 
@@ -3069,22 +3085,28 @@
       if (dateiMenue.taste(e)) return;
       if (dialoge.offen || menues.offen || sim || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
-      const strg = e.ctrlKey || e.metaKey;
-      const taste = e.key.toLowerCase();
-      if (strg && taste === 'z') { e.preventDefault(); if (e.shiftKey) wieder(); else zurueck(); }
-      else if (strg && taste === 'y') { e.preventDefault(); wieder(); }
-      else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(); }
-      else if (taste === 'escape') {
-        if (leistenZug.zieht()) { leistenZug.brichAb(); return; }
-        if (platzTyp || zug.aktion) {
-          platzTyp = null;
-          zug.brichAb();
-        } else {
-          auswahl.leere();
-        }
-        status.meldung = '';
-        zeichne();
-      }
+      if (e.key === 'Escape' && leistenZug.zieht()) { leistenZug.brichAb(); return; }
+      EditorTeile.tasten.bearbeite(e, {
+        zieht: !!zug.aktion,
+        brichAb: () => { zug.brichAb(); status.meldung = ''; zeichne(); },
+        zurueck,
+        wieder,
+        waehleAlles: () => { waehleKnoten(modell.bloecke.map((b) => b.id)); zeichne(); },
+        loesche: loescheAuswahl,
+        flaechen: [wurzel, flaeche, svg],
+        schritt: RASTER,
+        verschiebe: verschiebeAuswahl,
+        eigenschaften: () => {
+          const ids = auswahl.ids();
+          const b = ids.length === 1 ? modell.knoten(ids[0]) : null;
+          return b && (b.typ === 'I' || b.typ === 'Q' || b.typ === 'M') ? () => oeffneEigenschaften(b.id) : null;
+        },
+        esc: () => {
+          if (platzTyp) platzTyp = null; else auswahl.leere();
+          status.meldung = '';
+          zeichne();
+        },
+      });
     });
 
     knoepfe.rueckgaengig.addEventListener('click', zurueck);

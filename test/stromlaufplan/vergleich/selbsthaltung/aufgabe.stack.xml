@@ -6849,6 +6849,34 @@ brichAb,
 }
 EditorTeile.zeigerzug = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+'use strict';
+const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+const PFEILE = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+function bearbeite(e, o) {
+const strg = e.ctrlKey || e.metaKey;
+const taste = e.key.toLowerCase();
+const weitere = o.weitere || {};
+const nimm = () => e.preventDefault();
+if (o.zieht) {
+if (taste === 'escape') { nimm(); o.brichAb(); }
+else if (e.key.length > 1 || strg || 'yza'.includes(taste) || Object.prototype.hasOwnProperty.call(weitere, taste)) nimm();
+return;
+}
+const aufFlaeche = o.flaechen.indexOf(e.target) >= 0;
+if (strg && taste === 'z') { nimm(); if (e.shiftKey) o.wieder(); else o.zurueck(); }
+else if (strg && taste === 'y') { nimm(); o.wieder(); }
+else if (strg && taste === 'a') { nimm(); o.waehleAlles(); }
+else if (taste === 'delete' || taste === 'backspace') { nimm(); o.loesche(); }
+else if (taste === 'escape') o.esc();
+else if (aufFlaeche && !strg && PFEILE[e.key]) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
+else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
+const oeffne = o.eigenschaften();
+if (oeffne) { nimm(); oeffne(); }
+} else if (!strg && !e.altKey && Object.prototype.hasOwnProperty.call(weitere, taste)) { nimm(); weitere[taste](); }
+}
+EditorTeile.tasten = { bearbeite };
+})(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
 require('../../gemeinsam/editor/grund.js');
@@ -12350,7 +12378,6 @@ ZIEH_PX: 4,
 GRIFF: 5,
 LEISTE_PX: 44,
 };
-const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
 const OHNE_LOGO = {
 element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
 schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {}, beginne: () => {},
@@ -12795,31 +12822,28 @@ k.geaendert();
 }
 return true;
 }
-function zieheTaste(k, e) {
-if (e.key === 'Escape') { e.preventDefault(); k.zeiger.brichAb(); }
-else if (e.key.length > 1 || e.ctrlKey || e.metaKey || /^[rRyYzZaA]$/.test(e.key)) e.preventDefault();
-}
 function bearbeitenTaste(k, e) {
-const strg = e.ctrlKey || e.metaKey;
-const taste = e.key.toLowerCase();
-const aufFlaeche = e.target === k.wurzel || e.target === k.flaeche || e.target === k.svg;
-if (strg && taste === 'z') { e.preventDefault(); if (e.shiftKey) wieder(k); else zurueck(k); }
-else if (strg && taste === 'y') { e.preventDefault(); wieder(k); }
-else if (strg && taste === 'a') { e.preventDefault(); k.waehle(k.alleIds()); k.zeichne(); }
-else if (!strg && !e.altKey && taste === 'r') { e.preventDefault(); dreheAuswahl(k); }
-else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(k); }
-else if (aufFlaeche && !strg && PFEILE[e.key]) {
-e.preventDefault();
-if (!schiebeStueck(k, PFEILE[e.key][0], PFEILE[e.key][1])) schiebeAuswahl(k, PFEILE[e.key][0], PFEILE[e.key][1]);
-}
-else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
+EditorTeile.tasten.bearbeite(e, {
+zieht: !!k.aktion,
+brichAb: () => k.zeiger.brichAb(),
+zurueck: () => zurueck(k),
+wieder: () => wieder(k),
+waehleAlles: () => { k.waehle(k.alleIds()); k.zeichne(); },
+loesche: () => loescheAuswahl(k),
+flaechen: [k.wurzel, k.flaeche, k.svg],
+schritt: MASSE.RASTER,
+verschiebe: (dx, dy) => { if (!schiebeStueck(k, dx, dy)) schiebeAuswahl(k, dx, dy); },
+eigenschaften: () => {
 const id = auswahlEigenschaften(k);
-if (id !== null) { e.preventDefault(); k.eigenschaften.oeffne(id); }
-} else if (taste === 'escape') {
+return id === null ? null : () => k.eigenschaften.oeffne(id);
+},
+esc: () => {
 if (k.platzEintrag) k.platzEintrag = null; else k.auswahl.leere();
 k.status.meldung = '';
 k.zeichne();
-}
+},
+weitere: { r: () => dreheAuswahl(k) },
+});
 }
 function beiTaste(k, e) {
 if (k.dateiMenue.schliesseOffenes(e)) return;
@@ -12831,8 +12855,7 @@ return;
 }
 if (k.dialoge.offen || k.menues.offen || k.lesen || e.defaultPrevented) return;
 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-if (k.aktion) zieheTaste(k, e);
-else bearbeitenTaste(k, e);
+bearbeitenTaste(k, e);
 }
 function passeEin(k) {
 k.ansicht.einpassen(false);
@@ -17167,6 +17190,34 @@ brichAb,
 }
 EditorTeile.zeigerzug = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+'use strict';
+const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+const PFEILE = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+function bearbeite(e, o) {
+const strg = e.ctrlKey || e.metaKey;
+const taste = e.key.toLowerCase();
+const weitere = o.weitere || {};
+const nimm = () => e.preventDefault();
+if (o.zieht) {
+if (taste === 'escape') { nimm(); o.brichAb(); }
+else if (e.key.length > 1 || strg || 'yza'.includes(taste) || Object.prototype.hasOwnProperty.call(weitere, taste)) nimm();
+return;
+}
+const aufFlaeche = o.flaechen.indexOf(e.target) >= 0;
+if (strg && taste === 'z') { nimm(); if (e.shiftKey) o.wieder(); else o.zurueck(); }
+else if (strg && taste === 'y') { nimm(); o.wieder(); }
+else if (strg && taste === 'a') { nimm(); o.waehleAlles(); }
+else if (taste === 'delete' || taste === 'backspace') { nimm(); o.loesche(); }
+else if (taste === 'escape') o.esc();
+else if (aufFlaeche && !strg && PFEILE[e.key]) { nimm(); o.verschiebe(PFEILE[e.key][0] * o.schritt, PFEILE[e.key][1] * o.schritt); }
+else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
+const oeffne = o.eigenschaften();
+if (oeffne) { nimm(); oeffne(); }
+} else if (!strg && !e.altKey && Object.prototype.hasOwnProperty.call(weitere, taste)) { nimm(); weitere[taste](); }
+}
+EditorTeile.tasten = { bearbeite };
+})(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
 require('../../gemeinsam/editor/grund.js');
@@ -22668,7 +22719,6 @@ ZIEH_PX: 4,
 GRIFF: 5,
 LEISTE_PX: 44,
 };
-const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
 const OHNE_LOGO = {
 element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
 schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {}, beginne: () => {},
@@ -23113,31 +23163,28 @@ k.geaendert();
 }
 return true;
 }
-function zieheTaste(k, e) {
-if (e.key === 'Escape') { e.preventDefault(); k.zeiger.brichAb(); }
-else if (e.key.length > 1 || e.ctrlKey || e.metaKey || /^[rRyYzZaA]$/.test(e.key)) e.preventDefault();
-}
 function bearbeitenTaste(k, e) {
-const strg = e.ctrlKey || e.metaKey;
-const taste = e.key.toLowerCase();
-const aufFlaeche = e.target === k.wurzel || e.target === k.flaeche || e.target === k.svg;
-if (strg && taste === 'z') { e.preventDefault(); if (e.shiftKey) wieder(k); else zurueck(k); }
-else if (strg && taste === 'y') { e.preventDefault(); wieder(k); }
-else if (strg && taste === 'a') { e.preventDefault(); k.waehle(k.alleIds()); k.zeichne(); }
-else if (!strg && !e.altKey && taste === 'r') { e.preventDefault(); dreheAuswahl(k); }
-else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(k); }
-else if (aufFlaeche && !strg && PFEILE[e.key]) {
-e.preventDefault();
-if (!schiebeStueck(k, PFEILE[e.key][0], PFEILE[e.key][1])) schiebeAuswahl(k, PFEILE[e.key][0], PFEILE[e.key][1]);
-}
-else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
+EditorTeile.tasten.bearbeite(e, {
+zieht: !!k.aktion,
+brichAb: () => k.zeiger.brichAb(),
+zurueck: () => zurueck(k),
+wieder: () => wieder(k),
+waehleAlles: () => { k.waehle(k.alleIds()); k.zeichne(); },
+loesche: () => loescheAuswahl(k),
+flaechen: [k.wurzel, k.flaeche, k.svg],
+schritt: MASSE.RASTER,
+verschiebe: (dx, dy) => { if (!schiebeStueck(k, dx, dy)) schiebeAuswahl(k, dx, dy); },
+eigenschaften: () => {
 const id = auswahlEigenschaften(k);
-if (id !== null) { e.preventDefault(); k.eigenschaften.oeffne(id); }
-} else if (taste === 'escape') {
+return id === null ? null : () => k.eigenschaften.oeffne(id);
+},
+esc: () => {
 if (k.platzEintrag) k.platzEintrag = null; else k.auswahl.leere();
 k.status.meldung = '';
 k.zeichne();
-}
+},
+weitere: { r: () => dreheAuswahl(k) },
+});
 }
 function beiTaste(k, e) {
 if (k.dateiMenue.schliesseOffenes(e)) return;
@@ -23149,8 +23196,7 @@ return;
 }
 if (k.dialoge.offen || k.menues.offen || k.lesen || e.defaultPrevented) return;
 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-if (k.aktion) zieheTaste(k, e);
-else bearbeitenTaste(k, e);
+bearbeitenTaste(k, e);
 }
 function passeEin(k) {
 k.ansicht.einpassen(false);

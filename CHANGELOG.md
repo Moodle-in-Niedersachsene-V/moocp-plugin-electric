@@ -4,6 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
+- Logikaufgaben: Neue Tasten im Editor: Strg+A wählt alles, die Pfeiltasten verschieben die Auswahl, Enter öffnet die Eigenschaften
 - Logikaufgaben: Ein Teil bewegt sich erst, wenn man ihn ein Stück zieht; Esc bricht das Verschieben ab, und „nicht erlaubt“ zeigt der Zeiger an gesperrten Teilen erst beim Ziehen
 - Neu: Stromlaufplanaufgaben: Lernende zeichnen, beschriften und simulieren den Stromlaufplan einer Schützsteuerung, auch mit einer LOGO!, ihrem Programm und der Zuordnungsliste, und bekommen Punkte nach Verhalten und acht Formregeln; mit Skill `elektro-stromlaufplanaufgabe`, Editor mit Vorgabe, Musterlösung und Ausprobieren, sperrbarer Vorgabe, STACK-Frage, Element (in einer Aktivität Aufgabe mit „Abgeben“ aus dem Editor) und Papierfassung, dazu die Bibliothek `package:elektro/stromlaufplan.dart` zum Nachrechnen von Abgaben in anderen Dart-Programmen
 - Neu: Logikaufgaben können die Ausgangsstellung sperren („Ausgangsstellung sperren“ im Editor): Lernende können ihre Teile nicht verschieben, löschen oder umbeschriften, aber anschließen; die Punkte ändern sich nie

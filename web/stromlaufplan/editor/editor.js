@@ -124,7 +124,6 @@
     LEISTE_PX: 44,
   };
 
-  const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
 
   /**
    * Was die Teile der LOGO! dem Editor sagen, wenn sie nicht geladen sind: Eine Frage ohne LOGO! trägt sie nicht, und ohne
@@ -673,34 +672,29 @@
   // ==================================================================
   // Tastatur
   // ==================================================================
-  /** Mitten in einem Ziehen wirkt keine Bearbeitungstaste: Der nächste Zeigerschritt überschriebe sie wieder. Esc bricht das Ziehen ab. */
-  function zieheTaste(k, e) {
-    if (e.key === 'Escape') { e.preventDefault(); k.zeiger.brichAb(); }
-    else if (e.key.length > 1 || e.ctrlKey || e.metaKey || /^[rRyYzZaA]$/.test(e.key)) e.preventDefault();
-  }
-
+  /** Die Bearbeitungstasten (gemeinsam/editor/tasten.js); dazu dreht R, und die Pfeiltasten verschieben auch ein Leitungsstück. */
   function bearbeitenTaste(k, e) {
-    const strg = e.ctrlKey || e.metaKey;
-    const taste = e.key.toLowerCase();
-    // Die Pfeiltasten verschieben nur, wenn der Fokus auf der Wurzel oder der Fläche liegt, nicht auf einem Knopf.
-    const aufFlaeche = e.target === k.wurzel || e.target === k.flaeche || e.target === k.svg;
-    if (strg && taste === 'z') { e.preventDefault(); if (e.shiftKey) wieder(k); else zurueck(k); }
-    else if (strg && taste === 'y') { e.preventDefault(); wieder(k); }
-    else if (strg && taste === 'a') { e.preventDefault(); k.waehle(k.alleIds()); k.zeichne(); }
-    else if (!strg && !e.altKey && taste === 'r') { e.preventDefault(); dreheAuswahl(k); }
-    else if (taste === 'delete' || taste === 'backspace') { e.preventDefault(); loescheAuswahl(k); }
-    else if (aufFlaeche && !strg && PFEILE[e.key]) {
-      e.preventDefault();
-      if (!schiebeStueck(k, PFEILE[e.key][0], PFEILE[e.key][1])) schiebeAuswahl(k, PFEILE[e.key][0], PFEILE[e.key][1]);
-    }
-    else if (aufFlaeche && !strg && !e.altKey && taste === 'enter') {
-      const id = auswahlEigenschaften(k);
-      if (id !== null) { e.preventDefault(); k.eigenschaften.oeffne(id); }
-    } else if (taste === 'escape') {
-      if (k.platzEintrag) k.platzEintrag = null; else k.auswahl.leere();
-      k.status.meldung = '';
-      k.zeichne();
-    }
+    EditorTeile.tasten.bearbeite(e, {
+      zieht: !!k.aktion,
+      brichAb: () => k.zeiger.brichAb(),
+      zurueck: () => zurueck(k),
+      wieder: () => wieder(k),
+      waehleAlles: () => { k.waehle(k.alleIds()); k.zeichne(); },
+      loesche: () => loescheAuswahl(k),
+      flaechen: [k.wurzel, k.flaeche, k.svg],
+      schritt: MASSE.RASTER,
+      verschiebe: (dx, dy) => { if (!schiebeStueck(k, dx, dy)) schiebeAuswahl(k, dx, dy); },
+      eigenschaften: () => {
+        const id = auswahlEigenschaften(k);
+        return id === null ? null : () => k.eigenschaften.oeffne(id);
+      },
+      esc: () => {
+        if (k.platzEintrag) k.platzEintrag = null; else k.auswahl.leere();
+        k.status.meldung = '';
+        k.zeichne();
+      },
+      weitere: { r: () => dreheAuswahl(k) },
+    });
   }
 
   function beiTaste(k, e) {
@@ -714,8 +708,7 @@
     }
     if (k.dialoge.offen || k.menues.offen || k.lesen || e.defaultPrevented) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (k.aktion) zieheTaste(k, e);
-    else bearbeitenTaste(k, e);
+    bearbeitenTaste(k, e);
   }
 
   // ==================================================================
