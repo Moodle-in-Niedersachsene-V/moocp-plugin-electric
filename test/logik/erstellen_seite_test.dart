@@ -48,6 +48,7 @@ void main() {
       ...gemeinsameEditorStile,
       'logik/editor/editor.css',
       logikErstellStil,
+      seitenStil,
     ]);
 
     // Die Namen oben sind die, aus denen [StackQuellen] Frage und Element baut.

@@ -1,7 +1,6 @@
 // Die Hilfe des Erstellmodus (`editor/hilfe.js`): Jedes Thema ist vollständig,
 // und was nur mit einer LOGO! gilt, erscheint erst, wenn eine im Plan steht.
 import 'dart:convert';
-
 import 'dart:io';
 
 import 'package:elektro/core/js/js_engine.dart';
@@ -15,7 +14,8 @@ void main() {
     final quellen = await PlanStackQuellen.ausWebOrdner();
     engine = JsEngine();
     final r = engine.auswerten(
-      '${quellen.hilfe}\n${quellen.sim}\n${quellen.editor}\n'
+      '${File('web/stromlaufplan/editor/hilfe.js').readAsStringSync()}\n'
+      '${quellen.sim}\n${quellen.editor}\n'
       '${File('web/stromlaufplan/editor/erstellen.js').readAsStringSync()}\n;1',
     );
     expect(r.istFehler, isFalse, reason: r.text);

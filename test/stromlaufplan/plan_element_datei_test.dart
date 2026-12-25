@@ -459,7 +459,6 @@ void main() {
         kernGemeinsam: quellen.kernGemeinsam,
         sim: quellen.sim,
         pruef: quellen.pruef,
-        hilfe: quellen.hilfe,
         editor: '${quellen.editor}\nvar a = "http://beispiel.de/x";',
         editorCss: quellen.editorCss,
         abnahmeMac: quellen.abnahmeMac,

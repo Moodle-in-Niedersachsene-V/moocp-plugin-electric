@@ -42,3 +42,7 @@ const abgabeStil = 'gemeinsam/editor/abgabe.css';
 /// Stil einer Aufgabenart gelten ([StackQuellen.editorCss] liest sie hier). Die
 /// beiden Seiten verweisen mit je einem `link` auf dieselben Dateien.
 const gemeinsameEditorStile = <String>['gemeinsam/editor/teile.css'];
+
+/// Der Stil der Seite um den Editor, nach allen Stilen der Editoren; nur die
+/// beiden Seiten `erstellen.html` und die Entwicklerseiten laden ihn.
+const seitenStil = 'gemeinsam/editor/seite.css';

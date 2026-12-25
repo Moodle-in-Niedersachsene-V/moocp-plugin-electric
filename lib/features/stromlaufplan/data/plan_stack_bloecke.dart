@@ -108,7 +108,6 @@ String planEditorCode(
     quellen.sim,
     if (logo) quellen.logoKern,
     quellen.pruef,
-    quellen.hilfe,
     quellen.editor,
     if (logo) quellen.logoEditor,
   ].map(ohneKommentareUndEinzug);

@@ -6,7 +6,7 @@ STACK-Fragen und Elemente tragen den Editor als Text in sich, die Frage sogar zw
 
 ## Entscheidung
 
-Was nur der Erstellmodus braucht (Entwurf, Kopfbereich, Seitenwahl, Band, Neu, Öffnen, Speichern und „Fertig“, Hilfe des Plan-Editors samt ihren Stilen), steht in eigenen Dateien (`erstellen.js`, `erstellen.css`, beim Plan auch `aufgabenkopf.js`), die allein die Seite des Erstellmodus lädt. Der Editor kommt ohne sie aus und bietet dann keinen Erstellmodus an; wer ihn ohne sie im Erstellmodus startet, bekommt einen Fehler.
+Was nur der Erstellmodus braucht (Entwurf, Kopfbereich, Seitenwahl, Band, Neu, Öffnen, Speichern und „Fertig“, Hilfe des Plan-Editors samt ihren Stilen), steht in eigenen Dateien (`erstellen.js`, `erstellen.css`, beim Plan auch `aufgabenkopf.js` und `hilfe.js`), die allein die Seite des Erstellmodus lädt. Der Editor kommt ohne sie aus und bietet dann keinen Erstellmodus an; wer ihn ohne sie im Erstellmodus startet, bekommt einen Fehler.
 
 ## Verworfen
 

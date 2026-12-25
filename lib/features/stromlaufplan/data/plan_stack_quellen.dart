@@ -27,11 +27,8 @@ class PlanStackQuellen {
   /// `plan-pruef.js`: die Bewertung, die der Editor in der Frage rechnet.
   final String pruef;
 
-  /// `hilfe.js` des Plan-Editors.
-  final String hilfe;
-
-  /// Die gemeinsamen Editor-Dateien und die des Plan-Editors bis `editor.js`,
-  /// ohne `hilfe.js` ([planEditorDateien]).
+  /// Die gemeinsamen Editor-Dateien und die des Plan-Editors bis `editor.js`
+  /// ([planEditorDateien]).
   final String editor;
 
   /// Wie [editor], mit `abgabe.js` ([abgabeDatei]) nach den gemeinsamen
@@ -63,7 +60,6 @@ class PlanStackQuellen {
     required this.kernGemeinsam,
     required this.sim,
     required this.pruef,
-    required this.hilfe,
     required this.editor,
     required this.editorCss,
     required this.abnahmeMac,
@@ -97,17 +93,15 @@ class PlanStackQuellen {
 
     String liesAlle(Iterable<String> dateien) => dateien.map(lies).join('\n');
 
-    final hilfeDatei = planEditorDateien.first;
     return PlanStackQuellen(
       kernGemeinsam: liesAlle([...gemeinsameKernDateien, erkundungDatei]),
       sim: liesAlle([planBibliothekDatei, planSimDatei]),
       pruef: lies(planPruefDatei),
-      hilfe: lies(hilfeDatei),
-      editor: liesAlle(planEditorDateien.skip(1)),
+      editor: liesAlle(planEditorDateien),
       editorMitAbgabe: liesAlle([
         ...gemeinsameEditorDateien,
         abgabeDatei,
-        ...planEditorDateien.skip(1 + gemeinsameEditorDateien.length),
+        ...planEditorDateien.skip(gemeinsameEditorDateien.length),
       ]),
       abgabeCss: lies(abgabeStil),
       editorCss: liesAlle(planEditorStile),

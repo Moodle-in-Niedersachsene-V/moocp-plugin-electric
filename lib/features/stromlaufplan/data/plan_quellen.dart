@@ -122,12 +122,11 @@ class PlanQuellen {
 /// Die Dateien des Plan-Editors unter `web/` in Ladereihenfolge, wie
 /// `stromlaufplan/editor/erstellen.html` sie nach den Kernen nennt (dahinter
 /// [planLogoEditorDateien]; ohne die Seite `erstellseite.js`, die nur dort
-/// spricht): erst die Hilfetexte, dann die
-/// gemeinsamen Editor-Dateien, dann die des Stromlaufplans, zuletzt `editor.js`.
+/// spricht): erst die gemeinsamen Editor-Dateien, dann die des Stromlaufplans,
+/// zuletzt `editor.js`.
 /// Die STACK-Frage trägt sie alle; ein Test hält die Liste und die Seite
 /// zusammen.
 const planEditorDateien = <String>[
-  'stromlaufplan/editor/hilfe.js',
   ...gemeinsameEditorDateien,
   'stromlaufplan/editor/leitungen.js',
   'stromlaufplan/editor/beschriftung.js',
@@ -151,10 +150,11 @@ const planEditorDateien = <String>[
 ];
 
 /// Was nur die Seite des Erstellmodus zusätzlich lädt, nach [planEditorDateien]
-/// und vor [planLogoEditorDateien]: der Kopf der Aufgabe und der Entwurf der
-/// Lehrkraft, dazu ihr Stil nach [planEditorStile]. Frage, Element und
+/// und vor [planLogoEditorDateien]: die Hilfe, der Kopf der Aufgabe und der
+/// Entwurf der Lehrkraft, dazu ihr Stil nach [planEditorStile]. Frage, Element und
 /// Papierfassung betten es nicht ein.
 const planErstellDateien = <String>[
+  'stromlaufplan/editor/hilfe.js',
   'stromlaufplan/editor/aufgabenkopf.js',
   'stromlaufplan/editor/erstellen.js',
 ];

@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/json/json_lesen.dart';
+import 'package:elektro/core/web/gemeinsame_quellen.dart';
 import 'package:elektro/features/logik/data/element_datei.dart';
 import 'package:elektro/features/logik/data/js_pruefkern.dart';
 import 'package:elektro/features/logik/data/stack_frage.dart';
@@ -33,8 +34,10 @@ const _zeichen = [
   'LogoEditor.erstellen = ',
   '.le-erstellkopf',
   '.le-ek-',
+  '.seite-kopf',
   '.sp-erstellkopf',
   '.sp-ek-',
+  'PLAN_HILFE',
 ];
 
 String _lies(String unter) => File('web/$unter').readAsStringSync();
@@ -104,6 +107,7 @@ void main() {
       logikErstellStil,
       ...planErstellDateien,
       planErstellStil,
+      seitenStil,
     ].map(_lies).join('\n');
     for (final z in _zeichen) {
       expect(dateien.contains(z), isTrue, reason: z);

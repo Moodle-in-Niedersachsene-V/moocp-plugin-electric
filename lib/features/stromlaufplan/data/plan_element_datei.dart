@@ -88,8 +88,7 @@ class PlanElementErzeuger {
     }
     final mitPruefung = aufgabe.anzeige.feedback == true;
     // Die Prüfung und die LOGO! brauchen die gemeinsamen Kerne; die Simulation
-    // läuft sonst ohne sie. Die Hilfe des Plan-Editors gibt es nur im
-    // Erstellmodus.
+    // läuft sonst ohne sie.
     final logo = aufgabe.enthaeltLogo;
     final teile = [
       if (mitPruefung || logo) _quellen.kernGemeinsam,

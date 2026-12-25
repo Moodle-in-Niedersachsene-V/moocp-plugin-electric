@@ -349,10 +349,9 @@ void main() {
       // steht in keiner Frage: Die Seite liest damit abgegebene Stände.
       expect(seite, [
         ..._kernDateien,
-        planEditorDateien.first,
         ...gemeinsameEditorDateien,
         abgabeDatei,
-        ...planEditorDateien.skip(1 + gemeinsameEditorDateien.length),
+        ...planEditorDateien.skip(gemeinsameEditorDateien.length),
         ...planErstellDateien,
         ...planLogoEditorDateien,
         'gemeinsam/editor/erstellseite.js',
@@ -363,7 +362,12 @@ void main() {
         ).allMatches(html))
           p.posix.normalize(p.posix.join('stromlaufplan/editor', m[1]!)),
       ];
-      expect(stile, [...planEditorStile, planErstellStil, ...planLogoStile]);
+      expect(stile, [
+        ...planEditorStile,
+        planErstellStil,
+        ...planLogoStile,
+        seitenStil,
+      ]);
     });
 
     test('kein Testfall fehlt, jede Eingabe passt in 255 Zeichen', () {
@@ -754,7 +758,6 @@ void main() {
         kernGemeinsam: quellen.kernGemeinsam,
         sim: quellen.sim,
         pruef: '${quellen.pruef}\nfetch(1);',
-        hilfe: quellen.hilfe,
         editor: quellen.editor,
         editorCss: quellen.editorCss,
         abnahmeMac: quellen.abnahmeMac,
