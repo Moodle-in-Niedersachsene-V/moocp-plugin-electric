@@ -353,9 +353,17 @@ void main() {
         ...gemeinsameEditorDateien,
         abgabeDatei,
         ...planEditorDateien.skip(1 + gemeinsameEditorDateien.length),
+        ...planErstellDateien,
         ...planLogoEditorDateien,
         'gemeinsam/editor/erstellseite.js',
       ]);
+      final stile = [
+        for (final m in RegExp(
+          r'<link rel="stylesheet" href="([^"]+)"',
+        ).allMatches(html))
+          p.posix.normalize(p.posix.join('stromlaufplan/editor', m[1]!)),
+      ];
+      expect(stile, [...planEditorStile, planErstellStil, ...planLogoStile]);
     });
 
     test('kein Testfall fehlt, jede Eingabe passt in 255 Zeichen', () {

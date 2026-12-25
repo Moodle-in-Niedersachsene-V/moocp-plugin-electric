@@ -2,6 +2,8 @@
 // und was nur mit einer LOGO! gilt, erscheint erst, wenn eine im Plan steht.
 import 'dart:convert';
 
+import 'dart:io';
+
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_quellen.dart';
 import 'package:test/test.dart';
@@ -13,7 +15,8 @@ void main() {
     final quellen = await PlanStackQuellen.ausWebOrdner();
     engine = JsEngine();
     final r = engine.auswerten(
-      '${quellen.hilfe}\n${quellen.sim}\n${quellen.editor}\n;1',
+      '${quellen.hilfe}\n${quellen.sim}\n${quellen.editor}\n'
+      '${File('web/stromlaufplan/editor/erstellen.js').readAsStringSync()}\n;1',
     );
     expect(r.istFehler, isFalse, reason: r.text);
   });

@@ -9,7 +9,9 @@
  * editor/sim-anzeige.js, editor/rueckmeldung.js, editor/pruefung.js, editor/debug-abschnitte.js, dann die Teile mit Oberfläche (zeiger.js, palette.js,
  * eigenschaften.js, strompfade.js, sim-modus.js, rueckmeldung-ansicht.js, datei.js) und zuletzt diese Datei. Für eine Aufgabe
  * mit LOGO! dahinter andockfeld.js, zuordnung.js, programm.js, programm-anzeige.js und der Editor der Logikaufgabe. Stile:
- * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“.
+ * gemeinsam/editor/teile.css und editor/plan.css. Alle eigenen Klassen beginnen mit „sp-“. Den Erstellmodus gibt es nur mit
+ * aufgabenkopf.js, erstellen.js und erstellen.css dahinter, die nur die Seite des Erstellmodus lädt; ohne sie wirft
+ * `starte` im Modus 'erstellen'.
  *
  * Schnittstelle:
  *   const editor = PlanEditor.starte(container, aufgabe, optionen);
@@ -39,7 +41,7 @@
  * Nur im Erstellmodus: editor.entwurf() (die Entwurfsdatei als Objekt), editor.veraendert() (Ungespeichertes?),
  *   editor.zieht() (läuft gerade ein Ziehen oder ist das Programm eines Bauteils offen? Dann wartet eine Änderung der KI), editor.uebernimmEntwurf(quelle) (ersetzt Felder und beide Seiten, je Seite ein
  *   Rückgängig-Schritt).
- * PlanEditor.standErzeugen, PlanEditor.standLesen und PlanEditor.Entwurf sind die von editor/entwurf.js.
+ * PlanEditor.standErzeugen und PlanEditor.standLesen sind die von editor/entwurf.js; editor/erstellen.js hängt Entwurf und hilfeThemen an.
  *
  * Optionen von starte (alle freiwillig):
  *   modus 'erstellen'     Erstellmodus: `aufgabe` ist dann eine Entwurfsdatei, eine aufgabe.json oder leer
@@ -92,7 +94,7 @@
   };
   const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
   if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
-  const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, verdrahteDateiMenue, Dialog, AblageOberflaeche } = EditorTeile;
+  const { klemme, textBreite, dom, debug, Auswahl, Ansicht, Menue, verdrahteDateiMenue, Dialog, AblageOberflaeche } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   if (!dom || !debug || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
     throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -122,7 +124,6 @@
     LEISTE_PX: 44,
   };
 
-  const SEITENNAME = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
   const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
 
   /**
@@ -140,11 +141,10 @@
   // ==================================================================
   const textKnopf = (klasse, titel, text, mehr) => h('button', Object.assign({ type: 'button', class: ('le-knopf ' + klasse).trim(), title: titel, text: text }, mehr));
 
-  /** Alle Knöpfe der Werkzeugleiste und der Bänder; die, die es im Modus nicht gibt, sind null. */
+  /** Alle Knöpfe der Werkzeugleiste und der Bänder (ohne die des Erstellmodus); die, die es im Modus nicht gibt, sind null. */
   function baueKnoepfe(k) {
-    const { erstellen, mitMuster, anKi, optionen } = k;
+    const { mitMuster } = k;
     const nur = (bedingung, erzeuge) => (bedingung ? erzeuge() : null);
-    const seiteKnopf = (art, titel, text, an) => textKnopf('sp-knopf-seite sp-knopf-seite-' + art, titel, text, { 'aria-pressed': an ? 'true' : 'false' });
     return {
       ...bearbeitenKnoepfe(),
       ...ansichtKnoepfe(k.mitVollbild),
@@ -154,16 +154,6 @@
       zuordnung: textKnopf('sp-knopf-zuordnung', 'Was an welchem Ein- und Ausgang der LOGO! angeschlossen ist', 'Zuordnungsliste', { 'aria-pressed': 'false' }),
       muster: nur(mitMuster, () => textKnopf('sp-knopf-muster', 'Zwischen deiner Lösung und der Musterlösung umschalten', 'Musterlösung', { 'aria-pressed': 'false' })),
       musterZurueck: nur(mitMuster, () => textKnopf('', 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', 'Musterlösung zurücksetzen', { hidden: true })),
-      seiteVorgabe: nur(erstellen, () => seiteKnopf('vorgabe', 'Vorgabe bearbeiten: damit beginnen die Lernenden', 'Vorgabe', true)),
-      seiteMuster: nur(erstellen, () => seiteKnopf('muster', 'Musterlösung bearbeiten: so soll der Plan am Ende aussehen', 'Musterlösung', false)),
-      seiteProbe: nur(erstellen, () => seiteKnopf('probe', 'Einen beliebigen Plan zeichnen wie die Lernenden; gehört nicht zur Aufgabe', 'Ausprobieren', false)),
-      vorgabeInMuster: nur(erstellen, () => textKnopf('', 'Den Plan der Vorgabe als Musterlösung übernehmen (Kopie)', 'Vorgabe in Musterlösung übernehmen')),
-      musterAlsVorgabe: nur(erstellen, () => textKnopf('', 'Den Plan der Musterlösung als Vorgabe übernehmen (Kopie)', 'Musterlösung als Vorgabe')),
-      probeVonVorgabe: nur(erstellen, () => textKnopf('', 'Die Seite mit einer Kopie der Vorgabe neu beginnen (Strg+Z nimmt es zurück)', 'Von der Vorgabe beginnen')),
-      probeVonMuster: nur(erstellen, () => textKnopf('', 'Die Seite mit einer Kopie der Musterlösung neu beginnen (Strg+Z nimmt es zurück)', 'Von der Musterlösung beginnen')),
-      hilfe: nur(erstellen, () => textKnopf('', 'Was die Seiten Vorgabe, Musterlösung und Ausprobieren sind und wie man setzt, verdrahtet, beschriftet und simuliert', 'Hilfe')),
-      abbrechen: nur(erstellen && typeof optionen.beiAbbruch === 'function', () => textKnopf('', 'Schließt den Editor, ohne der KI einen Entwurf zu geben', 'Abbrechen')),
-      fertig: nur(anKi, () => textKnopf('le-knopf-ok', 'Gibt den Entwurf an die KI und beendet den Editor (Strg+S)', 'Fertig – an die KI geben')),
       pruefen: nur(k.mitFeedback || k.mitFormLive, () => textKnopf('sp-knopf-pruefen', 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', 'Lösung prüfen')),
       simulation: textKnopf('sp-knopf-sim', 'Den Plan ausprobieren: Taster drücken, Schalter umlegen, Schutzorgane auslösen', 'Simulation starten'),
       zuruecksetzen: textKnopf('', 'Wie Neueinschalten: alle Taster und Schalter in Ruhelage, nichts ausgelöst', 'Zurücksetzen'),
@@ -171,36 +161,26 @@
   }
 
   function werkzeugleisteFuer(k) {
-    const { knoepfe, erstellen } = k;
-    const seitenwahl = erstellen
-      ? h('span', { class: 'le-leistengruppe sp-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'sp-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteVorgabe, knoepfe.seiteMuster, knoepfe.seiteProbe)
-      : null;
+    const { knoepfe } = k;
     return baueWerkzeugleiste(
       k.dateiKnopf,
       gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm, knoepfe.zuordnung),
       gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
-      seitenwahl,
+      k.erstell ? k.erstell.seitenwahl : null,
       knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
       // Erstellmodus ohne Anforderungen: sagen, warum es (noch) kein „Lösung prüfen“ gibt.
       k.pruefHinweis,
       h('span', { class: 'le-abstand' }),
-      knoepfe.hilfe, knoepfe.simulation, knoepfe.abbrechen, knoepfe.fertig);
+      knoepfe.hilfe || null, knoepfe.simulation, knoepfe.abbrechen || null, knoepfe.fertig || null);
   }
 
-  /** Die Bänder über der Fläche: Musterlösung, Erstellmodus (Seite, Kopieren) und Lesemodus. */
+  /** Die Bänder über der Fläche: Musterlösung und Lesemodus (das des Erstellmodus steht in erstellen.js). */
   function baueBaender(k) {
-    const { knoepfe, erstellen, mitMuster, lesen, optionen } = k;
+    const { knoepfe, mitMuster, lesen, optionen } = k;
     const musterText = h('span', { class: 'le-seitenband-text' });
-    const erstellBandName = erstellen ? h('strong', { class: 'sp-seitenband-name' }) : null;
-    const erstellBandText = erstellen ? h('span', { class: 'le-seitenband-text' }) : null;
     return {
       musterText: musterText,
       musterBand: mitMuster ? seitenband('', { hidden: true }, musterText, knoepfe.musterZurueck) : null,
-      erstellBandName: erstellBandName,
-      erstellBandText: erstellBandText,
-      erstellBand: erstellen
-        ? seitenband('sp-erstellband', null, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.vorgabeInMuster, knoepfe.musterAlsVorgabe, knoepfe.probeVonVorgabe, knoepfe.probeVonMuster)
-        : null,
       lesenBand: seitenband('sp-lesenband', { role: 'status', hidden: !lesen }, h('strong', { text: optionen.lesenHinweis || 'Abgegeben – nur Ansicht' })),
     };
   }
@@ -244,7 +224,7 @@
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
     k.andockfeld = teilDerLogo('PlanAndockfeld', k);
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
-      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
+      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstell ? k.erstell.band : null, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
     k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
     container.textContent = '';
     container.appendChild(k.huelle);
@@ -530,7 +510,7 @@
     knoepfe.zuordnung.hidden = k.zuordnung.bauteile().length === 0;
     knoepfe.zuordnung.setAttribute('aria-pressed', k.zuordnung.offen() !== null ? 'true' : 'false');
     knoepfe.zuordnung.classList.toggle('sp-aktiv', k.zuordnung.offen() !== null);
-    if (knoepfe.pruefen) aktualisierePruefen(k, simuliert);
+    if (knoepfe.pruefen) knoepfe.pruefen.disabled = simuliert;
     knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
     knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
     k.simBand.element.hidden = !simuliert;
@@ -546,26 +526,8 @@
     k.wurzel.classList.toggle('sp-lesen', k.lesen);
     k.wurzel.classList.toggle('sp-platzieren', !!k.platzEintrag);
     k.wurzel.classList.toggle('sp-seite-muster', istMuster);
-    k.wurzel.classList.toggle('sp-seite-vorgabe', k.erstellen && k.seite.id === 'eigen');
-    k.wurzel.classList.toggle('sp-seite-probe', k.erstellen && k.seite.id === 'probe');
     k.lesenBand.hidden = !k.lesen;
     k.debugKnopf.hidden = !debug.debugKnopfSichtbar({ erstellen: k.erstellen, freigeschaltet: k.debugFrei });
-  }
-
-  /**
-   * „Lösung prüfen“: im Erstellmodus nur auf Musterlösung und Ausprobieren. Ohne Anforderungen bleibt der Knopf sichtbar, aber
-   * aria-disabled, und der Hinweis daneben sagt, warum (ein gesperrter Knopf könnte das nicht).
-   */
-  function aktualisierePruefen(k, simuliert) {
-    const { knoepfe } = k;
-    knoepfe.pruefen.disabled = simuliert;
-    if (!k.erstellen) return;
-    const verfuegbar = k.seite.id !== 'eigen';
-    const moeglich = k.rueckmeldung.kannPruefen();
-    knoepfe.pruefen.hidden = !verfuegbar;
-    knoepfe.pruefen.setAttribute('aria-disabled', moeglich ? 'false' : 'true');
-    knoepfe.pruefen.classList.toggle('sp-nicht-moeglich', !moeglich);
-    k.pruefHinweis.hidden = !verfuegbar || moeglich;
   }
 
   function aktualisiereMusterband(k, simuliert) {
@@ -580,38 +542,12 @@
     knoepfe.musterZurueck.hidden = !verandert || k.lesen || simuliert;
   }
 
-  const ERSTELLBAND_NAME = { eigen: 'Du bearbeitest: Vorgabe', muster: 'Du bearbeitest: Musterlösung', probe: 'Ausprobieren – gehört nicht zur Aufgabe' };
-  const ERSTELLBAND_TEXT = {
-    eigen: 'Damit beginnen die Lernenden (leer oder vorbereitet).',
-    muster: 'So soll der Plan am Ende aussehen.',
-    probe: 'Zeichne einen Plan wie die Lernenden. „Fertig“ gibt ihn nicht weiter; nach dem Schließen ist er weg.',
-  };
-
-  function aktualisiereErstellband(k, simuliert) {
-    const { knoepfe } = k;
-    const id = k.seite.id;
-    const wahl = { eigen: knoepfe.seiteVorgabe, muster: knoepfe.seiteMuster, probe: knoepfe.seiteProbe };
-    Object.keys(wahl).forEach((name) => {
-      wahl[name].classList.toggle('sp-aktiv', id === name);
-      wahl[name].setAttribute('aria-pressed', id === name ? 'true' : 'false');
-    });
-    k.erstellBand.classList.toggle('sp-erstellband-muster', id === 'muster');
-    k.erstellBand.classList.toggle('sp-erstellband-probe', id === 'probe');
-    k.erstellBandName.textContent = ERSTELLBAND_NAME[id];
-    k.erstellBandText.textContent = ERSTELLBAND_TEXT[id];
-    knoepfe.vorgabeInMuster.hidden = id === 'probe';
-    knoepfe.musterAlsVorgabe.hidden = id === 'probe';
-    knoepfe.probeVonVorgabe.hidden = id !== 'probe';
-    knoepfe.probeVonMuster.hidden = id !== 'probe';
-    [knoepfe.vorgabeInMuster, knoepfe.musterAlsVorgabe, knoepfe.probeVonVorgabe, knoepfe.probeVonMuster].forEach((x) => { x.disabled = simuliert; });
-  }
-
   function aktualisiereAnzeige(k) {
     const simuliert = k.sim !== null;
     aktualisiereKnoepfe(k, simuliert);
     k.status.klassen(false);
     if (k.knoepfe.muster) aktualisiereMusterband(k, simuliert);
-    if (k.erstellen) aktualisiereErstellband(k, simuliert);
+    if (k.erstell) k.erstell.aktualisiere(simuliert);
     k.statusZeile.textContent = statusText(k);
   }
 
@@ -803,9 +739,9 @@
     }
   }
 
-  /** Die Seite mit `id`; „Ausprobieren“ beginnt beim ersten Mal als Kopie der Vorgabe. */
+  /** Die Seite mit `id`; die Seite „Ausprobieren“ des Erstellmodus entsteht beim ersten Mal. */
   function findeSeite(k, id) {
-    if (id === 'probe' && k.erstellen && !k.satz.finde('probe')) k.oberflaeche(k.satz.fuegeHinzu('probe', 'Ausprobieren', klon(k.eigen.modell.schaltung())));
+    if (id === 'probe' && k.erstell) k.erstell.legeProbeAn();
     return k.satz.finde(id);
   }
 
@@ -841,30 +777,11 @@
     if (warSim) k.simModus.starte();
   }
 
-  /** Kopiert den Plan der Seite `von` auf die Seite `nach` und zeigt diese. Strg+Z nimmt es zurück, deshalb fragt nichts nach. */
-  function uebernehmen(k, von, nach) {
-    if (!k.satz.uebernimm(von, nach)) return;
-    wechsleSeite(k, nach);
-    k.auswahl.leere();
-    k.geaendert();
-    passeEin(k);
-    k.zeigeMeldung('Die ' + SEITENNAME[von] + ' ist jetzt auch die ' + SEITENNAME[nach] + '. Strg+Z nimmt es zurück.', false);
-  }
-
   // ==================================================================
   // Hörer an den Knöpfen
   // ==================================================================
   function verdrahteSeiten(k) {
     const { knoepfe } = k;
-    if (k.erstellen) {
-      knoepfe.seiteVorgabe.addEventListener('click', () => wechsleSeite(k, 'eigen'));
-      knoepfe.seiteMuster.addEventListener('click', () => wechsleSeite(k, 'muster'));
-      knoepfe.seiteProbe.addEventListener('click', () => wechsleSeite(k, 'probe'));
-      knoepfe.vorgabeInMuster.addEventListener('click', () => uebernehmen(k, 'eigen', 'muster'));
-      knoepfe.musterAlsVorgabe.addEventListener('click', () => uebernehmen(k, 'muster', 'eigen'));
-      knoepfe.probeVonVorgabe.addEventListener('click', () => uebernehmen(k, 'eigen', 'probe'));
-      knoepfe.probeVonMuster.addEventListener('click', () => uebernehmen(k, 'muster', 'probe'));
-    }
     if (knoepfe.muster) {
       knoepfe.muster.addEventListener('click', () => wechsleSeite(k, k.seite.id === 'muster' ? 'eigen' : 'muster'));
       knoepfe.musterZurueck.addEventListener('click', () => {
@@ -874,21 +791,6 @@
         k.geaendert();
       });
     }
-  }
-
-  /** Die Themen der Hilfe in der Reihenfolge der Datei; die zur LOGO! nur, wenn der gezeigte Plan eine enthält. */
-  const hilfeThemen = (hilfe, mitLogo) => Object.keys(hilfe || {}).map((name) => hilfe[name]).filter((t) => mitLogo || !t.mitLogo);
-
-  /** Hilfe für die Lehrkraft aus der Option `hilfe` (PLAN_HILFE aus editor/hilfe.js, freiwillig). */
-  function zeigeHilfe(k) {
-    const themen = hilfeThemen(k.optionen.hilfe, k.programm.bauteile().length > 0);
-    const inhalt = h('div', { class: 'le-dialog-inhalt' });
-    if (!themen.length) inhalt.append(h('p', { text: 'Es gibt keinen Hilfetext.' }));
-    themen.forEach((thema) => {
-      inhalt.append(h('h3', { class: 'le-hilfe-unter', text: thema.titel }), h('p', { class: 'le-hilfe-kurz', text: thema.kurz }));
-      if (thema.schritte && thema.schritte.length) inhalt.append(h('ol', null, ...thema.schritte.map((t) => h('li', { text: t }))));
-    });
-    k.dialoge.oeffne('Hilfe zum Erstellmodus', inhalt, true).focus({ preventScroll: true });
   }
 
   function verdrahteKnoepfe(k) {
@@ -911,9 +813,9 @@
       const id = programmBauteil(k);
       if (id !== null) k.oeffneProgramm(id);
     });
-    if (knoepfe.hilfe) knoepfe.hilfe.addEventListener('click', () => zeigeHilfe(k));
     k.wurzel.addEventListener('keydown', (e) => beiTaste(k, e));
     verdrahteSeiten(k);
+    if (k.erstell) k.erstell.verdrahte();
     // Vollbild nimmt die Hülle: In ihr steht der Editor samt der Programmansicht der LOGO!.
     verdrahteVollbild({ knopf: knoepfe.vollbild, element: k.huelle, melde: k.zeigeMeldung, aufraeumer: k.aufraeumer });
   }
@@ -1045,6 +947,7 @@
   /** Der Kontext: die Einstellungen aus Aufgabe und Optionen, der Zustand und die Dienste, die die Teile voneinander brauchen. */
   function erzeugeKontext(aufgabe, optionen) {
     const erstellen = optionen.modus === 'erstellen';
+    if (erstellen && !global.PlanErstellen) throw new Error('PlanEditor: Den Erstellmodus gibt es nur mit editor/erstellen.js (nach editor.js laden).');
     const entwurf = erstellen ? new Entwurf.Entwurf(aufgabe) : null;
     const eigentlich = erstellen ? entwurf.aufgabe : aufgabe;
     const anzeige = eigentlich.anzeige || {};
@@ -1112,6 +1015,7 @@
       waehle: (ids) => k.auswahl.waehleKnoten(ids),
       untereGrenze: (ids) => untereGrenze(k, ids),
       passeEin: () => passeEin(k),
+      wechsleSeite: (id) => wechsleSeite(k, id),
       schliesseMenue: (fokus) => k.menues.schliesse(fokus),
       oeffneMenue: (e, eintraege, anker) => k.menues.oeffne(e, eintraege, anker),
       auswahlEigenschaften: () => auswahlEigenschaften(k),
@@ -1138,16 +1042,15 @@
     const k = erzeugeKontext(aufgabe, optionen);
     ergaenzeDienste(k);
     k.knoepfe = baueKnoepfe(k);
+    // Die Teile des Erstellmodus (editor/erstellen.js, editor/aufgabenkopf.js), null außerhalb davon.
+    k.erstell = k.erstellen ? global.PlanErstellen.baue(k) : null;
+    if (k.erstell) Object.assign(k.knoepfe, k.erstell.knoepfe);
     k.dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
     Object.assign(k, baueBaender(k));
     baueFlaeche(k);
     k.palette = global.PlanPalette.baue(k);
     k.rueckmeldung = global.PlanRueckmeldungAnsicht.baue(k);
-    k.pruefHinweis = k.erstellen ? h('span', {
-      class: 'sp-hinweis-pruefen', hidden: true, text: k.rueckmeldung.ohneAnforderungen,
-      title: 'Bewertet wird gegen Anforderungen, die die KI aus Aufgabentext und Musterlösung ableitet. Erst danach lässt sich hier prüfen.',
-    }) : null;
-    k.kopf = k.erstellen ? global.PlanAufgabenkopf.baue(k) : null;
+    k.pruefHinweis = k.erstell ? k.erstell.baueKopf() : null;
     baueWurzel(k, container);
     k.zeiger = global.PlanZeiger.baue(k);
     k.eigenschaften = global.PlanEigenschaften.baue(k);
@@ -1290,9 +1193,7 @@
     starte: starte,
     // Für die Papierfassung (plan_druck_fassung.dart)
     druckBauteile, druckVorlage,
-    hilfeThemen,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
-    Entwurf: Entwurf.Entwurf,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

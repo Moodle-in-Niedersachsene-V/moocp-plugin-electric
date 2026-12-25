@@ -16,7 +16,7 @@ Schützsteuerungen werden auch mit einer Kleinsteuerung gebaut: Taster und Senso
 
 **In der Simulation zeigt der Plan das laufende Programm.** Derselbe Editor zeigt, nur zum Ansehen, das Programm mit den Signalen, die die Simulation des Plans rechnet (Option `fremdeWerte` des Logikeditors, ohne sie bleibt er unverändert). Er rechnet nichts selbst, damit Plan und Programm nie Verschiedenes zeigen. Der Plan bleibt dabei bedienbar.
 
-**Nur Aufgaben mit LOGO! tragen ihren Code.** STACK-Frage und Element bekommen die Dateien der LOGO! und den Editor der Logikaufgabe nur, wenn Vorgabe, Musterlösung oder eine Gegenprobe eine enthält. Eine solche Frage ist rund 1,6 MB groß, eine ohne wächst um nichts.
+**Nur Aufgaben mit LOGO! tragen ihren Code.** STACK-Frage und Element bekommen die Dateien der LOGO! und den Editor der Logikaufgabe nur, wenn Vorgabe, Musterlösung oder eine Gegenprobe eine enthält. Eine solche Frage ist rund 1,5 MB groß, eine ohne wächst um nichts.
 
 **Der Editor lässt eine LOGO! je Plan zu.** Der Kern rechnet auch mehrere; ein geladener Plan mit zweien bleibt, wie er ist. Gedreht wird sie nicht: Ihre Klemmen sind aufgedruckt. In einer gesperrten Vorgabe sind Lage und Beschriftung fest, das Programm nicht.
 

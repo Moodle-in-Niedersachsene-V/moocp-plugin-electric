@@ -35,7 +35,19 @@ void main() {
       ...gemeinsameEditorDateien,
       abgabeDatei,
       _editor,
+      logikErstellDatei,
       'gemeinsam/editor/erstellseite.js',
+    ]);
+    final stile = [
+      for (final m in RegExp(
+        r'<link rel="stylesheet" href="([^"]+)"',
+      ).allMatches(html))
+        p.posix.normalize(p.posix.join('logik/editor', m[1]!)),
+    ];
+    expect(stile, [
+      ...gemeinsameEditorStile,
+      'logik/editor/editor.css',
+      logikErstellStil,
     ]);
 
     // Die Namen oben sind die, aus denen [StackQuellen] Frage und Element baut.

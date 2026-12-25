@@ -3,8 +3,8 @@
 // Logikaufgabe und den Logikeditor tragen, neben der Frage derselben Aufgabe
 // ohne LOGO!. Die Aufgabe mit LOGO! ist die Wendeschaltung mit der Verriegelung
 // in Programm und Verdrahtung. Prüft nur, dass beide Fragen sich erzeugen lassen
-// und ihr Code übersetzbar ist; deshalb Tag `messung`, standardmäßig
-// übersprungen:
+// und ihr Code übersetzbar ist, und nennt die Größe der Logikaufgabe und der
+// Elemente; deshalb Tag `messung`, standardmäßig übersprungen:
 //
 //   dart test test/stromlaufplan/messung_groesse_test.dart --run-skipped -t messung -r expanded
 @Tags(['messung'])
@@ -16,8 +16,13 @@ import 'dart:math';
 
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/json/json_lesen.dart';
-import 'package:elektro/core/stack/stack_text.dart';
+import 'package:elektro/features/logik/data/element_datei.dart';
+import 'package:elektro/features/logik/data/js_pruefkern.dart';
+import 'package:elektro/features/logik/data/stack_frage.dart';
+import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:elektro/features/stromlaufplan/data/js_plan_pruefkern.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart'
+    show PlanElementErzeuger;
 import 'package:elektro/features/stromlaufplan/data/plan_quellen.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_frage.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplan.dart';
@@ -39,6 +44,42 @@ String _lies(String unter) =>
 int _bytes(String text) => utf8.encode(text).length;
 
 void main() {
+  test('Größe der Logikaufgabe und der Elemente', () async {
+    final kern = await JsPruefkern.laden();
+    addTearDown(kern.freigeben);
+    final logikQuellen = await StackQuellen.ausWebOrdner();
+    final logik = Logikaufgabe.ausJsonText(
+      File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+    );
+    final frage = StackFrageErzeuger(
+      kern,
+      logikQuellen,
+      zufall: Random(7),
+    ).erzeuge(logik);
+    print(
+      'Logikfrage muehle-band (XML): ${_bytes(frage.alsXml('2026101500'))} Byte',
+    );
+    print(
+      'Logik-Element muehle-band: '
+      '${_bytes(ElementErzeuger(logikQuellen).erzeuge(logik).html)} Byte',
+    );
+
+    final planQuellen = await PlanStackQuellen.ausWebOrdner();
+    final beispiel = beispielAufgabe('wendeschuetz');
+    final mit = _aufgabe({
+      ...mitK1(beispiel),
+      'musterloesung': wendeschuetzMitLogo(verdrahtet: true),
+      'gegenproben': <Object?>[],
+    });
+    for (final (name, a) in [
+      ('ohne LOGO!', _aufgabe(beispiel)),
+      ('mit LOGO!', mit),
+    ]) {
+      final datei = PlanElementErzeuger(planQuellen).erzeuge(a);
+      print('Plan-Element $name: ${_bytes(datei.html)} Byte');
+    }
+  }, timeout: Timeout.none);
+
   test('Größe der Frage mit LOGO!', () async {
     final kern = await JsStromlaufplanPruefkern.laden();
     addTearDown(kern.freigeben);

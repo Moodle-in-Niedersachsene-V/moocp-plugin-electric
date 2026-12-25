@@ -35,6 +35,7 @@ class PlanEditorZugriff extends JsZugriff {
     ['stromlaufplan', 'editor', 'zuordnung.js'],
     ['stromlaufplan', 'editor', 'programm.js'],
     ['stromlaufplan', 'editor', 'datei.js'],
+    ['stromlaufplan', 'editor', 'erstellen.js'],
   ];
 
   static Future<PlanEditorZugriff> laden() async =>

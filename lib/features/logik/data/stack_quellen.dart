@@ -7,6 +7,12 @@ import '../../../core/web/gemeinsame_quellen.dart';
 import '../domain/pruefkern.dart';
 import 'web_ordner.dart';
 
+/// Was nur die Seite des Erstellmodus (`logik/editor/erstellen.html`) zusätzlich
+/// zu Editor und `editor.css` lädt, unter `web/`, nach ihnen. Fragen, Elemente
+/// und die Papierfassung betten es nicht ein.
+const logikErstellDatei = 'logik/editor/erstellen.js';
+const logikErstellStil = 'logik/editor/erstellen.css';
+
 /// Die JavaScript-, CSS- und Maxima-Quellen, aus denen eine STACK-Frage ihre
 /// Blöcke baut. Sie sind austauschbar, damit sich eine Frage auch mit anderen
 /// Fassungen erzeugen lässt (etwa in Tests).

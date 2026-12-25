@@ -11,6 +11,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Neu: Bibliothek `package:elektro/logik.dart`, mit der andere Dart-Programme aus einer Frage des Plugins und einer Antwort die Tatsachen der Bewertung rechnen, die Abnahme der Auswertung nachprüfen, eine Schaltung als kurzen Text (Netzliste) lesen und zwei Schaltungen im Aufbau vergleichen ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md))
 - Logikaufgaben: Beim Holen eines Bausteins aus der Leiste zeigt eine blasse Vorschau, wo er landet
 - STACK-Fragen und Elemente beider Aufgabenarten sind rund ein Zehntel kleiner
+- STACK-Fragen und Elemente tragen den Code des Erstellmodus nicht mehr und sind dadurch nochmals kleiner
 - Logikaufgaben: „Speichern“ fragt nach dem Dateinamen, und wo der Browser es erlaubt auch nach dem Ordner
 - Logikaufgaben: Im Erstellmodus kopiert und lädt das Menü „Datei“ die Schaltung jeder Seite über die Zwischenablage
 - Logikaufgaben: Ein in Moodle geänderter Text über dem Editor bleibt beim Ändern der Aufgabe erhalten; Absätze im Aufgabentext erscheinen in Frage, Seite und Druck.

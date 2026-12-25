@@ -257,7 +257,7 @@ stroke-linejoin: round;
 .sp-pa:focus-within::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--le-auswahl); pointer-events: none; }
 .sp-mit-anzeige:focus .sp-flaeche, .sp-mit-anzeige .sp-flaeche:focus-within:not(:has(.sp-pa:focus-within)) { outline: 2px solid var(--le-auswahl); outline-offset: -2px; }
 .sp-mit-anzeige .sp-svg:focus { outline: none; }
-.sp-wurzel { --sp-muster: var(--le-muster, #2E7D32); --sp-e-vorgabe: #283593; --sp-e-muster: #7B1FA2; --sp-e-probe: #00695C; }
+.sp-wurzel { --sp-muster: var(--le-muster, #2E7D32); }
 .sp-fuellen { height: 100%; min-height: 0; }
 .sp-fuellen .sp-haupt { flex: 1 1 auto; min-height: 0; }
 .sp-fuellen .sp-flaeche { height: auto; min-height: 0; }
@@ -343,25 +343,10 @@ font: inherit; text-align: left; color: inherit; cursor: grab; touch-action: non
 .sp-fuehrung { stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
 .sp-griff { fill: #fff; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; pointer-events: none; }
 .sp-griff-aktiv { fill: var(--sp-ausgewaehlt); }
-.sp-seitenwahl-titel { margin-right: 2px; font-size: 12px; font-weight: 600; color: #444; }
 .sp-knopf-muster.sp-aktiv { color: #fff; font-weight: 700; background: var(--sp-muster); border-color: #1B5E20; }
-.sp-knopf-seite.sp-aktiv { color: #fff; font-weight: 700; }
-.sp-knopf-seite-vorgabe.sp-aktiv { background: var(--sp-e-vorgabe); border-color: #1A237E; }
-.sp-knopf-seite-muster.sp-aktiv { background: var(--sp-e-muster); border-color: #4A148C; }
-.sp-knopf-seite-probe.sp-aktiv { background: var(--sp-e-probe); border-color: #004D40; }
 .sp-knopf-muster.sp-aktiv:hover:not(:disabled) { background: var(--sp-muster); border-color: #1B5E20; filter: brightness(1.12); }
-.sp-knopf-seite-vorgabe.sp-aktiv:hover:not(:disabled) { background: var(--sp-e-vorgabe); border-color: #1A237E; filter: brightness(1.15); }
-.sp-knopf-seite-muster.sp-aktiv:hover:not(:disabled) { background: var(--sp-e-muster); border-color: #4A148C; filter: brightness(1.15); }
-.sp-knopf-seite-probe.sp-aktiv:hover:not(:disabled) { background: var(--sp-e-probe); border-color: #004D40; filter: brightness(1.15); }
 .sp-seitenband.sp-veraendert, .le-seitenband.sp-veraendert { background: #FFF1D0; border-bottom-color: #C77700; color: #6B4200; }
-.sp-erstellband { background: #E3E6F7; border-bottom-color: var(--sp-e-vorgabe); color: #1A237E; }
-.sp-erstellband.sp-erstellband-muster { background: #F3E1F7; border-bottom-color: var(--sp-e-muster); color: #4A148C; }
-.sp-erstellband.sp-erstellband-probe { background: #DFF2EF; border-bottom-color: var(--sp-e-probe); color: #004D40; }
-.sp-erstellband .le-seitenband-text { font-weight: 400; }
 .sp-seite-muster .sp-flaeche { box-shadow: inset 0 0 0 4px var(--sp-muster); }
-.sp-erstellen.sp-seite-vorgabe .sp-flaeche { box-shadow: inset 0 0 0 4px var(--sp-e-vorgabe); }
-.sp-erstellen.sp-seite-muster .sp-flaeche { box-shadow: inset 0 0 0 4px var(--sp-e-muster); }
-.sp-erstellen.sp-seite-probe .sp-flaeche { box-shadow: inset 0 0 0 4px var(--sp-e-probe); }
 .sp-simband { padding: 5px 10px; background: #E6F2E7; border-bottom: 2px solid var(--sp-muster, #2E7D32); color: #14501A; }
 .sp-sim-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .sp-simband .le-knopf { font-weight: 400; }
@@ -379,7 +364,7 @@ font: inherit; text-align: left; color: inherit; cursor: grab; touch-action: non
 .sp-knopf-sim:hover:not(:disabled) { background: #388E3C; border-color: #1B5E20; }
 .sp-knopf-sim.sp-knopf-sim-an { background: #C62828; border-color: #8E0000; }
 .sp-knopf-sim.sp-knopf-sim-an:hover:not(:disabled) { background: #D32F2F; border-color: #8E0000; }
-.sp-simulation .le-nur-bearbeiten, .sp-simulation .sp-seitenwahl-titel { display: none; }
+.sp-simulation .le-nur-bearbeiten { display: none; }
 .sp-simulation .sp-bausteine { display: none; }
 .sp-simulation .sp-leitung, .sp-simulation .sp-l.sp-schiene { stroke-width: 2.2; }
 .sp-leitung.sp-pot-phase { stroke: var(--sp-phase); }
@@ -446,42 +431,7 @@ font: inherit; text-align: left; color: inherit; cursor: grab; touch-action: non
 .sp-fb-hinweise { margin-top: 8px; padding: 6px 8px; border: 1px solid #9DB8E0; border-radius: 3px; background: #E8F1FB; color: #0D3B73; font-size: 12px; }
 .sp-fb-fehlt { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 8px 10px; border: 2px solid #C62828; border-radius: 4px; background: #FFE9E9; color: #8E0000; }
 .sp-fb-abschnitt { margin: 10px 0 6px; font-size: 13px; }
-.sp-hinweis-pruefen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }
-.sp-knopf-pruefen.sp-nicht-moeglich { opacity: .55; cursor: help; }
-.sp-erstellkopf { padding: 5px 10px 4px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
-.sp-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }
-.sp-ek-pruef { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 4px; white-space: nowrap; }
-.sp-ek-pruef label { font-size: 12px; font-weight: 600; color: #444; }
-.sp-ek-schalter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 2px 8px 0; border: 1px solid #D5D8DC; border-radius: 4px; background: #fff; }
-.sp-ek-schalter-titel { padding-bottom: 4px; font-size: 12px; color: #666; }
-.sp-ek-wahl { flex: none; width: auto; }
-.sp-ek-info {
-position: relative; display: inline-flex; align-items: center; justify-content: center;
-width: 14px; height: 14px; border: 1px solid #8A8F96; border-radius: 50%;
-font-size: 10px; font-weight: 700; color: #5A5F66; cursor: help;
-}
-.sp-ek-info:hover, .sp-ek-info:focus-visible { border-color: var(--sp-ausgewaehlt); color: var(--sp-ausgewaehlt); }
-.sp-ek-info::after {
-content: attr(data-tipp); display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-z-index: 60; width: 260px; padding: 6px 8px; border-radius: 4px; background: #333; color: #fff;
-font-size: 12px; font-weight: 400; line-height: 1.35; white-space: normal; text-align: left;
-}
-.sp-ek-info:hover::after, .sp-ek-info:focus::after { display: block; }
-.sp-ek-textzeile .sp-ek-mehr { padding: 2px 8px; font-size: 12px; }
-.sp-ek-feld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sp-ek-feld label { font-size: 12px; font-weight: 600; color: #444; }
-.sp-ek-feld .le-feld { flex: none; }
-.sp-ek-breit { flex: 1 1 200px; }
-.sp-ek-text { resize: vertical; min-height: 2.6em; }
-.sp-ek-betriebsmittel { margin-bottom: 2px; font-size: 12px; }
-.sp-ek-betriebsmittel summary { cursor: pointer; font-weight: 600; color: #444; }
-.sp-ek-bm { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; gap: 4px 12px; margin-top: 4px; }
-.sp-ek-bmzeile { display: flex; flex-direction: column; gap: 1px; }
-.sp-ek-bmname { font-weight: 600; color: #444; }
-.sp-ek-bmarten { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: #444; }
-.sp-ek-bmarten label { display: inline-flex; align-items: center; gap: 4px; }
-.sp-ek-leer { margin: 2px 0; color: #666; }
-.le-simulation .le-nur-bearbeiten, .le-simulation .le-seitenwahl-titel { display: none; }
+.le-simulation .le-nur-bearbeiten { display: none; }
 .le-knopf-sim {
 margin-left: auto;                       /* bricht die Leiste um, steht die Simulation auch in der zweiten Zeile rechts */
 padding: 6px 14px;
@@ -601,7 +551,6 @@ touch-action: none;                 /* Ziehen auf der Fläche soll nicht die Sei
 .le-simulation .le-eingang { cursor: pointer; }
 .le-markierung { fill: rgba(245, 158, 11, .20); stroke: var(--le-markiert); stroke-width: 3; }
 .le-markierung-stark { fill: rgba(230, 81, 0, .22); stroke: var(--le-markiert-stark); stroke-width: 5; filter: drop-shadow(0 0 4px rgba(230, 81, 0, .8)); }
-.le-ki-marke { fill: rgba(37, 99, 235, .14); stroke: #2563EB; stroke-width: 3; pointer-events: none; }
 .le-halo { fill: none; stroke: var(--le-auswahl); stroke-width: 2; stroke-dasharray: 4 3; }
 .le-pinmarke { fill: rgba(25, 118, 210, .22); stroke: var(--le-auswahl); stroke-width: 1.2; pointer-events: none; }
 .le-vorschau { fill: none; stroke: var(--le-auswahl); stroke-width: 1.6; stroke-dasharray: 5 3; pointer-events: none; }
@@ -683,54 +632,6 @@ button.le-fb-zeile:hover { border-color: #C62828; background: #FFF4F4; }
 .le-radio { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 3px; cursor: pointer; }
 .le-radio:hover { background: #DCEBFA; }
 .le-radio input { margin: 0; cursor: pointer; }
-.le-erstellen { --le-e-ausgang: #283593; --le-e-muster: #7B1FA2; --le-e-probe: #00695C; }
-.le-erstellkopf { padding: 5px 10px 4px; background: #FBFBFB; border-bottom: 1px solid #B5B5B5; }
-.le-ek-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 10px; margin-bottom: 4px; }
-.le-ek-pruef { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 4px; white-space: nowrap; }
-.le-ek-pruef label { font-size: 12px; font-weight: 600; color: #444; }
-.le-ek-schalter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 2px 8px 0; border: 1px solid #D5D8DC; border-radius: 4px; background: #fff; }
-.le-ek-schalter-titel { padding-bottom: 4px; font-size: 12px; color: #666; }
-.le-ek-info {
-position: relative; display: inline-flex; align-items: center; justify-content: center;
-width: 14px; height: 14px; border: 1px solid #8A8F96; border-radius: 50%;
-font-size: 10px; font-weight: 700; color: #5A5F66; cursor: help;
-}
-.le-ek-info:hover, .le-ek-info:focus-visible { border-color: var(--le-auswahl); color: var(--le-auswahl); }
-.le-ek-info::after {
-content: attr(data-tipp); display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-z-index: 60; width: 260px; padding: 6px 8px; border-radius: 4px; background: #333; color: #fff;
-font-size: 12px; font-weight: 400; line-height: 1.35; white-space: normal; text-align: left;
-}
-.le-ek-info:hover::after, .le-ek-info:focus::after { display: block; }
-.le-ek-textzeile .le-ek-mehr { padding: 2px 8px; font-size: 12px; }
-.le-ek-feld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.le-ek-feld label { font-size: 12px; font-weight: 600; color: #444; }
-.le-ek-feld .le-feld { flex: none; }
-.le-ek-breit { flex: 1 1 200px; }
-.le-ek-text { resize: vertical; min-height: 2.6em; }
-.le-ek-knoepfe { align-items: center; margin-bottom: 0; }
-.le-ek-stand { padding: 2px 10px; border-radius: 10px; background: #FFF1D0; color: #6B4200; font-size: 12px; font-weight: 700; }
-.le-ek-meldung { margin-top: 2px; padding: 5px 9px; border: 1px solid #9DB8E0; border-radius: 3px; background: #E8F1FB; color: #0D3B73; }
-.le-ek-meldung.le-ek-fehler { border-color: #C62828; background: #FFE9E9; color: #8E0000; }
-.le-ek-hinweise { margin: 0 0 12px; padding-left: 20px; }
-.le-ek-hinweise li + li { margin-top: 4px; }
-.le-seitenwahl-titel { margin-right: 2px; font-size: 12px; font-weight: 600; color: #444; }
-.le-knopf-seite.le-aktiv { color: #fff; font-weight: 700; border-color: transparent; }
-.le-knopf-seite-ausgang.le-aktiv, .le-knopf-seite-ausgang.le-aktiv:hover:not(:disabled) { background: var(--le-e-ausgang); border-color: transparent; }
-.le-knopf-seite-muster.le-aktiv, .le-knopf-seite-muster.le-aktiv:hover:not(:disabled) { background: var(--le-e-muster); border-color: transparent; }
-.le-knopf-seite-probe.le-aktiv, .le-knopf-seite-probe.le-aktiv:hover:not(:disabled) { background: var(--le-e-probe); border-color: transparent; }
-.le-knopf-seite[aria-disabled="true"] { opacity: .55; cursor: help; }
-.le-erstellband { background: #E3E6F7; border-bottom-color: var(--le-e-ausgang); color: #1A237E; }
-.le-erstellband.le-erstellband-muster { background: #F3E1F7; border-bottom-color: var(--le-e-muster); color: #4A148C; }
-.le-erstellband.le-erstellband-probe { background: #DFF2EF; border-bottom-color: var(--le-e-probe); color: #004D40; }
-.le-erstellband .le-seitenband-text { font-weight: 400; }
-.le-erstellband .le-knopf { margin-left: 0; }
-.le-erstellen.le-seite-ausgang .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang); }
-.le-erstellen.le-seite-muster .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster); }
-.le-erstellen.le-seite-ausgang.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-ausgang), inset 0 0 0 7px #C62828; }
-.le-erstellen.le-seite-muster.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-muster), inset 0 0 0 7px #C62828; }
-.le-erstellen.le-seite-probe .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-probe); }
-.le-erstellen.le-seite-probe.le-schwingt .le-flaeche { box-shadow: inset 0 0 0 4px var(--le-e-probe), inset 0 0 0 7px #C62828; }
 .le-fuellen { height: 100%; min-height: 0; }
 .le-fuellen .le-haupt { flex: 1 1 auto; min-height: 0; }
 .le-fuellen .le-flaeche { height: auto; min-height: 0; }
@@ -743,9 +644,6 @@ font-size: 12px; font-weight: 400; line-height: 1.35; white-space: normal; text-
 .le-lesen.le-simulation .le-flaeche .le-svg { cursor: default; }
 .le-fremd .le-stub, .le-fremd .le-leitung { stroke-width: 2.4; }
 .le-fremd .le-flaeche { overscroll-behavior: contain; }
-@container le-editor (max-width: 1150px) {
-.le-seitenwahl-titel { display: none; }
-}
 .seite {
 margin: 0;
 padding: 0 0 40px;
@@ -805,12 +703,8 @@ font: 12px/1.4 Consolas, "Courier New", monospace;
 background: #F6F7F8;
 border: 1px solid #C8CCD2;
 }
-.le-werkzeugleiste > .le-hinweis-pruefen { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.le-hinweis-pruefen { font-size: 12px; color: #5a5a5a; font-style: italic; white-space: nowrap; cursor: help; }
 .le-fb-korrektur { margin-bottom: 8px; padding: 6px 8px; border: 1px solid #1565C0; border-radius: 3px; background: #E8F1FB; color: #0D2F5A; }
 .le-fb-korrektur p { margin: 4px 0 0; }
-.le-fb-probe-hinweis { margin-bottom: 8px; padding: 5px 8px; border: 1px solid #D9B26B; border-radius: 3px; background: #FFF6E0; color: #6B4200; font-size: 12px; }
-.le-fb-probe-erklaerung { margin: 8px 0 0; padding: 6px 8px; border: 1px solid var(--le-e-probe); border-radius: 3px; background: #DFF2EF; color: #004D40; font-size: 12px; }
 body { margin: 0; padding: .5rem; background: transparent; }
 #plan-editor { height: calc(100vh - 1rem); }
 </style>
@@ -10790,7 +10684,7 @@ const PlanModell = global.PlanModell;
 if (!EditorTeile || !EditorTeile.Seiten || !PlanModell) {
 throw new Error('PlanEntwurf: EditorTeile.Seiten (gemeinsam/editor/seiten.js) und PlanModell müssen vorher geladen sein.');
 }
-const { klon, Seiten } = EditorTeile;
+const { klon } = EditorTeile;
 const istObjekt = global.PlanBibliothek.istObjekt;
 function leererPlan() {
 return { bauteile: [], leitungen: [] };
@@ -10810,108 +10704,7 @@ const schaltung = istObjekt(wert) ? (wert.plan_stand !== undefined ? wert.schalt
 if (!istObjekt(schaltung)) return { fehler: 'Die Datei enthält keinen Stromlaufplan.' };
 return { schaltung: schaltung };
 }
-const ENTWURF_FELDER = ['titel', 'aufgabentext', 'betriebsmittel', 'anzeige', 'beschriftung', 'vorgabe_gesperrt', 'ausgangsstellung', 'musterloesung'];
-const ENTWURF_SEITEN = [
-{ id: 'eigen', feld: 'ausgangsstellung', name: 'Vorgabe' },
-{ id: 'muster', feld: 'musterloesung', name: 'Musterlösung' },
-];
-class EntwurfFehler extends Error {}
-class Entwurf {
-constructor(quelle) {
-const { ausgang, muster } = this._liesFelder(quelle);
-const entwurf = this;
-const aufgabe = {};
-Object.defineProperties(aufgabe, {
-titel: { enumerable: true, get: () => entwurf.titel },
-aufgabentext: { enumerable: true, get: () => entwurf.aufgabentext },
-betriebsmittel: { enumerable: true, get: () => entwurf.betriebsmittel },
-anzeige: { enumerable: true, get: () => entwurf.anzeige },
-beschriftung: { enumerable: true, get: () => (entwurf.beschriftung === null ? undefined : entwurf.beschriftung) },
-});
-Object.assign(aufgabe, this.rest);
-this.aufgabe = aufgabe;
-this.seiten = new Seiten(aufgabe, true, {
-name: 'PlanEditor',
-neuesModell: neuesModell,
-leererAnfang: leererPlan,
-titel: { eigen: 'Vorgabe', muster: 'Musterlösung' },
-anfaenge: { eigen: ausgang || undefined, muster: muster || undefined },
-});
-}
-_liesFelder(quelle) {
-const q = istObjekt(quelle) ? quelle : {};
-const text = (v) => (typeof v === 'string' ? v : '');
-const schalter = (v) => v === true;
-const anz = istObjekt(q.anzeige) ? q.anzeige : {};
-this.titel = text(q.titel);
-this.aufgabentext = text(q.aufgabentext);
-this.betriebsmittel = Array.isArray(q.betriebsmittel) ? klon(q.betriebsmittel) : [];
-this.anzeige = { feedback: schalter(anz.feedback), musterloesung: schalter(anz.musterloesung), export: schalter(anz.export), zwischenablage: schalter(anz.zwischenablage) };
-if (typeof anz.vollbild === 'boolean') this.anzeige.vollbild = anz.vollbild;
-this.beschriftung = istObjekt(q.beschriftung) ? klon(q.beschriftung) : null;
-this.vorgabeGesperrt = typeof q.vorgabe_gesperrt === 'boolean' ? q.vorgabe_gesperrt : null;
-this.rest = {};
-Object.keys(q).forEach((k) => {
-if (k !== 'entwurf' && ENTWURF_FELDER.indexOf(k) < 0) this.rest[k] = klon(q[k]);
-});
-return { ausgang: istObjekt(q.ausgangsstellung) ? q.ausgangsstellung : null, muster: istObjekt(q.musterloesung) ? q.musterloesung : null };
-}
-uebernimm(quelle) {
-ENTWURF_SEITEN.forEach((art) => {
-const q = istObjekt(quelle) ? quelle[art.feld] : null;
-const fehler = istObjekt(q) ? this.seiten.finde(art.id).modell.ladeFehler(q) : null;
-if (fehler) throw new EntwurfFehler(art.name + ': ' + fehler);
-});
-const vorher = JSON.stringify(this.felder());
-const alteRest = Object.keys(this.rest);
-const plaene = this._liesFelder(quelle);
-alteRest.forEach((k) => {
-delete this.aufgabe[k];
-});
-Object.assign(this.aufgabe, this.rest);
-const ergebnis = { felder: [], seiten: {} };
-if (vorher !== JSON.stringify(this.felder())) ergebnis.felder.push('felder');
-ENTWURF_SEITEN.forEach((art) => {
-const modell = this.seiten.finde(art.id).modell;
-const alt = JSON.stringify(modell.schaltung());
-modell.lade((art.id === 'eigen' ? plaene.ausgang : plaene.muster) || leererPlan());
-ergebnis.seiten[art.id] = alt !== JSON.stringify(modell.schaltung());
-});
-return ergebnis;
-}
-setzeStufe(gruppe, wert) {
-this.beschriftung = Object.assign({}, this.beschriftung || {}, { [gruppe]: wert });
-}
-setzeBetriebsmitteltext(index, text) {
-const bm = this.betriebsmittel[index];
-if (!istObjekt(bm)) return;
-if (text === '') delete bm.text;
-else bm.text = text;
-}
-setzeAuchZulaessig(index, arten) {
-const bm = this.betriebsmittel[index];
-if (!istObjekt(bm)) return;
-if (arten.length === 0) delete bm.auch_zulaessig;
-else bm.auch_zulaessig = arten.slice();
-}
-felder() {
-return [this.titel, this.aufgabentext, this.betriebsmittel, this.anzeige, this.beschriftung, this.vorgabeGesperrt, this.rest];
-}
-exportiere() {
-const o = { entwurf: true, titel: this.titel, aufgabentext: this.aufgabentext, betriebsmittel: klon(this.betriebsmittel) };
-Object.assign(o, klon(this.rest));
-o.anzeige = klon(this.anzeige);
-if (this.beschriftung !== null) o.beschriftung = klon(this.beschriftung);
-if (this.vorgabeGesperrt !== null) o.vorgabe_gesperrt = this.vorgabeGesperrt;
-o.ausgangsstellung = this.seiten.finde('eigen').modell.schaltung();
-o.musterloesung = this.seiten.finde('muster').modell.schaltung();
-return o;
-}
-schluessel() {
-return JSON.stringify(this.exportiere());
-}
-}
-global.PlanEntwurf = { leererPlan, neuesModell, standErzeugen, standLesen, Entwurf, EntwurfFehler };
+global.PlanEntwurf = { leererPlan, neuesModell, standErzeugen, standLesen };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
@@ -13308,188 +13101,17 @@ global.PlanRueckmeldungAnsicht = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
-const EditorTeile = global.EditorTeile;
-const Bib = global.PlanBibliothek;
-const Beschriftung = global.PlanBeschriftung;
-const PlanSim = global.PlanSim;
-if (!EditorTeile || !EditorTeile.dom || !Bib || !PlanSim || !Beschriftung) {
-throw new Error('PlanAufgabenkopf: EditorTeile.dom, PlanBibliothek, PlanSim und PlanBeschriftung müssen vorher geladen sein.');
-}
-const { h } = EditorTeile.dom;
-const SCHALTER = [
-['feedback', 'Lösung prüfen',
-'Lernende bekommen den Knopf „Lösung prüfen“. Er zeigt, welche Anforderungen ihr Plan erfüllt und wo es fehlt. Für Übungen an, für bewertete Tests meist aus.'],
-['musterloesung', 'Musterlösung',
-'Lernende bekommen den Knopf „Musterlösung“ und schalten damit zwischen ihrem Plan und der Musterlösung um. Für bewertete Tests aus.'],
-['export', 'Speichern und Öffnen',
-'Lernende bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihren Plan als Datei und arbeiten später daran weiter. Für bewertete Tests aus.'],
-['zwischenablage', 'Zwischenablage',
-'Lernende bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'],
-];
-const ARTEN_ERKLAERUNG = 'Zeichnen Lernende unter diesem Kennzeichen eines der angekreuzten Geräte, gilt es als ebenso richtig und gibt volle Punkte. '
-+ 'Ohne Häkchen fehlt es; nur ein Schutzorgan, das vor demselben schützt wie das genannte, gilt trotzdem als vorhanden und kostet einen Punkt (Formregel „Geforderte Geräte“). Lernende erfahren es nur, wenn es im Aufgabentext steht.';
-const SPERRE_ERKLAERUNG = 'Lernende können die Bauteile und Leitungen der Vorgabe nicht verschieben, drehen, löschen oder umbeschriften; sie schließen nur neue Leitungen daran an. '
-+ 'Zeilen der Zuordnungsliste, die in der Vorgabe stehen, können sie nicht löschen und nur dort ausfüllen, wo du ein Feld leer gelassen hast; eigene Zeilen können sie dazuschreiben. '
-+ 'Geladene Stände, die die Vorgabe verändern, lehnt der Editor ab. Die Bewertung liest die Sperre nie. Hier im Erstellmodus bleibt alles änderbar.';
-const GRUPPEN = [
-['kennzeichen', 'Kennzeichen', 'Wie Lernende die Betriebsmittelkennzeichen (Q1, S2 …) setzen: frei eintippen, aus einer Auswahlliste wählen oder vom Editor vorschlagen lassen. Im Erstellmodus siehst du die Auswahlliste.'],
-['anschluesse', 'Anschlüsse', 'Wie Lernende die Anschlussbezeichnungen (A1, 13-14 …) setzen: in ein Bild des Symbols eintippen oder vom Editor vergeben lassen. Im Erstellmodus siehst du die Felder, schon ausgefüllt.'],
-['strompfade', 'Strompfade', 'Ob der Editor die Strompfadnummern an die Strompfade selbst schreibt oder Lernende sie von Hand eintragen.'],
-];
-const STUFENNAME = { automatisch: 'automatisch', auswahlliste: 'Auswahlliste', freitext: 'Freitext', von_hand: 'von Hand' };
-function baue(k) {
-const entwurf = k.entwurf;
-const fid = (name) => 'sp-ek-' + k.kennung + '-' + name;
-const feldMit = (beschriftung, element, name, klasse) =>
-h('div', { class: 'sp-ek-feld' + (klasse ? ' ' + klasse : '') }, h('label', { for: fid(name), text: beschriftung }), element);
-const info = (erklaerung) => h('span', { class: 'sp-ek-info', tabindex: '0', 'data-tipp': erklaerung, text: '?' });
-const titel = h('input', { class: 'le-feld', id: fid('titel'), type: 'text', maxlength: '120', autocomplete: 'off', placeholder: 'z. B. Motor mit Selbsthaltung' });
-const text = h('textarea', {
-class: 'le-feld sp-ek-text', id: fid('text'), rows: '2',
-placeholder: 'Was soll die Anlage tun? Bedienung, Sicherheit, Besonderheiten – so, dass die KI daraus Anforderungen ableiten kann.',
-});
-const textMehr = h('button', { type: 'button', class: 'le-knopf sp-ek-mehr', 'aria-expanded': 'false', 'aria-controls': fid('text'), title: 'Aufgabentext groß oder klein anzeigen', text: 'Text aufklappen' });
-const schalterFelder = {};
-const schalter = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('schalter') },
-h('span', { class: 'sp-ek-schalter-titel', id: fid('schalter'), text: 'Für Lernende freigeben:' }),
-...SCHALTER.map(([name, beschriftung, erklaerung]) => {
-const feld = h('input', { type: 'checkbox', id: fid(name) });
-schalterFelder[name] = feld;
-return h('div', { class: 'sp-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }), info(erklaerung));
-}));
-const sperre = h('input', { type: 'checkbox', id: fid('sperre') });
-const sperreGruppe = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('vorgabe') },
-h('span', { class: 'sp-ek-schalter-titel', id: fid('vorgabe'), text: 'Vorgabe:' }),
-h('div', { class: 'sp-ek-pruef' }, sperre, h('label', { for: fid('sperre'), text: 'Vorgabe sperren' }), info(SPERRE_ERKLAERUNG)));
-const stufenFelder = {};
-const stufen = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('stufen') },
-h('span', { class: 'sp-ek-schalter-titel', id: fid('stufen'), text: 'Beschriftung der Lernenden:' }),
-...GRUPPEN.map(([name, beschriftung, erklaerung]) => {
-const wahl = h('select', { class: 'le-feld sp-ek-wahl', id: fid('stufe-' + name) },
-...Beschriftung.erlaubteStufen(name).map((wert) => h('option', { value: wert, text: STUFENNAME[wert] })));
-stufenFelder[name] = wahl;
-return h('div', { class: 'sp-ek-pruef' }, h('label', { for: fid('stufe-' + name), text: beschriftung }), wahl, info(erklaerung));
-}));
-const zaehler = h('span', { class: 'sp-ek-zaehler' });
-const tabelle = h('div', { class: 'sp-ek-bm' });
-const betriebsmittel = h('details', { class: 'sp-ek-betriebsmittel' },
-h('summary', null, 'Betriebsmittel der Aufgabe ', zaehler), tabelle);
-const rahmen = h('div', { class: 'sp-erstellkopf' },
-h('div', { class: 'sp-ek-zeile' }, feldMit('Titel', titel, 'titel', 'sp-ek-breit'), schalter),
-h('div', { class: 'sp-ek-zeile sp-ek-textzeile' }, feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', text, 'text', 'sp-ek-breit'), textMehr),
-h('div', { class: 'sp-ek-zeile' }, stufen, sperreGruppe),
-betriebsmittel);
-const bmName = (bm) => bm.kennzeichen + ' (' + PlanSim.artName(bm.art) + ')';
-const bmText = (bm) => (typeof bm.text === 'string' ? bm.text : '');
-const auchZulaessig = (bm, art) => Array.isArray(bm.auch_zulaessig) && bm.auch_zulaessig.indexOf(art) >= 0;
-let zeilen = [];
-function artenKnoten(bm, index, arten) {
-if (arten.length === 0) return null;
-const titelId = fid('bm-arten-' + index);
-return h('div', { class: 'sp-ek-bmarten', role: 'group', 'aria-labelledby': titelId },
-h('span', { id: titelId, text: 'auch zulässig:' }),
-...arten.map(({ art, feld }) => {
-feld.id = titelId + '-' + art;
-feld.addEventListener('change', () => {
-entwurf.setzeAuchZulaessig(index, arten.filter((a) => a.feld.checked).map((a) => a.art));
-k.aktualisiereAnzeige();
-k.rueckmeldung.nachAenderung();
-});
-return h('label', { for: feld.id }, feld, ' ' + PlanSim.artName(art));
-}), info(ARTEN_ERKLAERUNG));
-}
-function zeileKnoten(bm, index) {
-const eingabe = h('input', {
-class: 'le-feld', id: fid('bm-' + index), type: 'text', maxlength: '120', autocomplete: 'off',
-placeholder: 'z. B. Hauptschütz', value: bmText(bm),
-});
-eingabe.addEventListener('input', () => {
-entwurf.setzeBetriebsmitteltext(index, eingabe.value);
-k.aktualisiereAnzeige();
-});
-const arten = global.PlanPruef.kombinierbareArten(bm.art).map((art) => {
-const feld = h('input', { type: 'checkbox' });
-feld.checked = auchZulaessig(bm, art);
-return { art, feld };
-});
-zeilen.push({ name: bmName(bm), eingabe, arten });
-return h('div', { class: 'sp-ek-bmzeile' },
-h('label', { for: fid('bm-' + index), class: 'sp-ek-bmname', text: bmName(bm) }), eingabe, artenKnoten(bm, index, arten));
-}
-function zeigeBetriebsmittel() {
-const liste = entwurf.betriebsmittel;
-zaehler.textContent = '(' + liste.length + ')';
-const gleich = liste.length > 0 && zeilen.length === liste.length && liste.every((bm, i) => zeilen[i].name === bmName(bm));
-if (gleich) {
-liste.forEach((bm, i) => {
-const { eingabe, arten } = zeilen[i];
-if (eingabe.value !== bmText(bm)) eingabe.value = bmText(bm);
-arten.forEach(({ art, feld }) => { feld.checked = auchZulaessig(bm, art); });
-});
-return;
-}
-zeilen = [];
-tabelle.replaceChildren(...(liste.length
-? liste.map((bm, i) => zeileKnoten(bm, i))
-: [h('p', { class: 'sp-ek-leer', text: 'Noch keine Betriebsmittel: Die KI trägt sie aus dem Aufgabentext ein.' })]));
-}
-function zeige() {
-titel.value = entwurf.titel;
-text.value = entwurf.aufgabentext;
-SCHALTER.forEach(([name]) => { schalterFelder[name].checked = entwurf.anzeige[name] === true; });
-sperre.checked = entwurf.vorgabeGesperrt === true;
-const aktuell = Beschriftung.stufen(entwurf.beschriftung, false);
-GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
-zeigeBetriebsmittel();
-}
-titel.addEventListener('input', () => { entwurf.titel = titel.value; k.aktualisiereAnzeige(); });
-text.addEventListener('input', () => { entwurf.aufgabentext = text.value; k.aktualisiereAnzeige(); });
-textMehr.addEventListener('click', () => {
-const auf = text.rows === 2;
-text.rows = auf ? 8 : 2;
-textMehr.textContent = auf ? 'Text zuklappen' : 'Text aufklappen';
-textMehr.setAttribute('aria-expanded', auf ? 'true' : 'false');
-});
-SCHALTER.forEach(([name]) => schalterFelder[name].addEventListener('change', () => {
-entwurf.anzeige[name] = schalterFelder[name].checked;
-k.aktualisiereAnzeige();
-k.rueckmeldung.zeige();
-}));
-sperre.addEventListener('change', () => {
-entwurf.vorgabeGesperrt = sperre.checked;
-k.aktualisiereAnzeige();
-});
-GRUPPEN.forEach(([name]) => stufenFelder[name].addEventListener('change', () => {
-entwurf.setzeStufe(name, stufenFelder[name].value);
-k.zeichne();
-k.rueckmeldung.nachAenderung();
-}));
-zeige();
-return { rahmen, zeige };
-}
-global.PlanAufgabenkopf = { baue };
-})(typeof window !== 'undefined' ? window : globalThis);
-(function (global) {
-'use strict';
 const Entwurf = global.PlanEntwurf;
 const PlanModell = global.PlanModell;
-const Bib = global.PlanBibliothek;
 const EditorTeile = global.EditorTeile;
-if (!Entwurf || !PlanModell || !Bib || !EditorTeile || !EditorTeile.ablage) {
-throw new Error('PlanDatei: PlanEntwurf, PlanModell, PlanBibliothek und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+if (!Entwurf || !PlanModell || !EditorTeile || !EditorTeile.ablage) {
+throw new Error('PlanDatei: PlanEntwurf, PlanModell und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
 }
-const { dateiname, formatiereJson, ablage } = EditorTeile;
+const { dateiname, ablage } = EditorTeile;
 const fehlerText = (f) => (f && f.message ? f.message : f);
 function baue(k) {
-const { optionen, aufgabe, erstellen, ablageUi, entwurf } = k;
-let basis = erstellen ? entwurf.schluessel() : '';
-let anKiLaeuft = false;
-const veraendert = () => erstellen && entwurf.schluessel() !== basis;
+const { optionen, aufgabe, erstellen, ablageUi } = k;
 const stand = () => Entwurf.standErzeugen(aufgabe, k.eigen.modell.schaltung());
-function frageWennVeraendert(tu) {
-if (!veraendert()) { tu(); return; }
-k.dialoge.frage('Ungespeicherte Änderungen', 'Die Änderungen seit dem letzten Speichern gehen verloren, wenn du jetzt weitermachst.', 'Verwerfen und weitermachen', tu);
-}
 function meldeDownload(ergebnis) {
 if (typeof optionen.beiDownload === 'function') optionen.beiDownload(ergebnis);
 }
@@ -13553,80 +13175,8 @@ function ladeAusZwischenablage() {
 if (k.lesen || k.sim) return;
 ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'), erstellen);
 }
-function uebernimmEntwurf(quelle) {
-if (!erstellen) throw new Error('Nur im Erstellmodus.');
-const r = entwurf.uebernimm(quelle);
-k.auswahl.leere();
-k.kopf.zeige();
-k.geaendert();
-return r;
-}
-function neustart(quelle, meldung) {
-try {
-uebernimmEntwurf(quelle);
-} catch (fehler) {
-if (!(fehler instanceof Entwurf.EntwurfFehler)) throw fehler;
-k.zeigeMeldung('Nicht geladen: ' + fehlerText(fehler), true);
-return;
-}
-basis = entwurf.schluessel();
-ablageUi.vergissDateiname();
-k.passeEin();
-k.zeigeMeldung(meldung, false);
-}
-function leseEntwurf(datei) {
-leseDatei(datei, (text) => {
-let quelle;
-try { quelle = JSON.parse(text); } catch (fehler) { k.zeigeMeldung('„' + datei.name + '“ ist keine gültige JSON-Datei.', true); return; }
-if (!Bib.istObjekt(quelle)) { k.zeigeMeldung('„' + datei.name + '“ enthält keine Aufgabe.', true); return; }
-frageWennVeraendert(() => neustart(quelle, '„' + datei.name + '“ ist geladen. Strg+Z nimmt die Pläne je Seite zurück; Titel, Texte und Einstellungen im Kopf ändert es nicht.'));
-});
-}
-function gibAnKi() {
-if (!k.anKi || anKiLaeuft) return;
-const quelle = entwurf.exportiere();
-const schluessel = entwurf.schluessel();
-anKiLaeuft = true;
-k.zeigeMeldung('Der Entwurf wird an die KI gegeben …', false);
-aktualisiereFertig();
-Promise.resolve().then(() => optionen.beiFertig(quelle)).then(
-() => { basis = schluessel; k.zeigeMeldung('Der Entwurf ist bei der KI. Sag ihr im Chat Bescheid.', false); },
-(fehler) => k.zeigeMeldung('Der Entwurf konnte nicht an die KI gegeben werden: ' + fehlerText(fehler) + ' Er bleibt hier erhalten; versuche es noch einmal.', true),
-).then(() => { anKiLaeuft = false; aktualisiereFertig(); k.aktualisiereAnzeige(); });
-}
-function aktualisiereFertig() {
-if (k.knoepfe.fertig) k.knoepfe.fertig.disabled = anKiLaeuft;
-}
-function schreibeEntwurf() {
-const schluessel = entwurf.schluessel();
-const datei = { name: dateiname(entwurf.titel), text: formatiereJson(entwurf.exportiere()) + '\n', mime: 'application/json' };
-ablageUi.speichereUnterNamen(datei, {
-erstellen: true,
-gespeichert: (name, heruntergeladen) => {
-basis = schluessel;
-k.zeigeMeldung('Gespeichert als ' + name + (heruntergeladen ? ' im Download-Ordner.' : '.'), false);
-},
-misslungen: () => k.zeigeMeldung('Das Speichern ist nicht gelungen.', true),
-});
-}
-function brecheAb() {
-const tu = () => Promise.resolve().then(() => optionen.beiAbbruch()).catch((f) => k.zeigeMeldung('Das Abbrechen ist nicht gelungen: ' + fehlerText(f), true));
-if (!veraendert()) { tu(); return; }
-k.dialoge.frage('Abbrechen', 'Die Änderungen gehen verloren, und die KI bekommt keinen Entwurf.', 'Verwerfen und abbrechen', tu);
-}
 function eintraege() {
-if (erstellen) {
-return [
-{ text: 'Neu', titel: 'Eine leere Aufgabe beginnen', tu: () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')) },
-{ text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => k.entwurfWahl.click() },
-{ trenner: true },
-k.anKi
-? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: gibAnKi }
-: { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert den Entwurf als Datei *.entwurf.json', tu: schreibeEntwurf },
-{ trenner: true },
-...ablage.dateiEintraegeZwischenablage({ angezeigteSeite: true, sim: k.sim !== null, kopieren: kopiereStand, laden: ladeAusZwischenablage }),
-];
-}
+if (entwurfMenue) return entwurfMenue.eintraege();
 return ablage.dateiEintraegeLoesung({
 mitExport: k.mitExport, mitZwischenablage: k.mitZwischenablage, lesen: k.lesen, sim: k.sim !== null, speichernMoeglich: optionen.dateiErzeugen !== null,
 titel: { oeffnen: 'Lädt einen gespeicherten Plan in deine Lösung', speichern: 'Speichert deinen Plan als Datei, die du später wieder öffnen kannst' },
@@ -13644,26 +13194,15 @@ k.dateiWahl.value = '';
 if (datei) leseDatei(datei, (text) => ladeStand(text, datei.name));
 });
 }
-if (erstellen) {
-k.entwurfWahl.addEventListener('change', () => {
-const datei = k.entwurfWahl.files && k.entwurfWahl.files[0];
-k.entwurfWahl.value = '';
-if (datei) leseEntwurf(datei);
-});
-if (k.knoepfe.abbrechen) k.knoepfe.abbrechen.addEventListener('click', brecheAb);
-if (k.knoepfe.fertig) k.knoepfe.fertig.addEventListener('click', gibAnKi);
-if (optionen.warnungBeimVerlassen === true) {
-const vorVerlassen = (e) => {
-if (!veraendert()) return undefined;
-e.preventDefault();
-e.returnValue = '';
-return '';
+const entwurfMenue = erstellen ? global.PlanErstellen.datei(k, { leseDatei, kopiereStand, ladeAusZwischenablage }) : null;
+return {
+eintraege, stand, ladeStand, leseDatei,
+uebernimmEntwurf: (quelle) => {
+if (!entwurfMenue) throw new Error('Nur im Erstellmodus.');
+return entwurfMenue.uebernimmEntwurf(quelle);
+},
+veraendert: () => !!entwurfMenue && entwurfMenue.veraendert(),
 };
-global.addEventListener('beforeunload', vorVerlassen);
-k.aufraeumer.push(() => global.removeEventListener('beforeunload', vorVerlassen));
-}
-}
-return { eintraege, stand, ladeStand, leseDatei, uebernimmEntwurf, veraendert };
 }
 global.PlanDatei = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -13686,7 +13225,7 @@ PlanDebug: global.PlanDebug,
 };
 const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
 if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
-const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, verdrahteDateiMenue, Dialog, AblageOberflaeche } = EditorTeile;
+const { klemme, textBreite, dom, debug, Auswahl, Ansicht, Menue, verdrahteDateiMenue, Dialog, AblageOberflaeche } = EditorTeile;
 const EditorSeiten = EditorTeile.Seiten;
 if (!dom || !debug || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
 throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -13705,7 +13244,6 @@ ZIEH_PX: 4,
 GRIFF: 5,
 LEISTE_PX: 44,
 };
-const SEITENNAME = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
 const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
 const OHNE_LOGO = {
 element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
@@ -13714,9 +13252,8 @@ schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oe
 const teilDerLogo = (name, k) => (global[name] ? global[name].baue(k) : OHNE_LOGO);
 const textKnopf = (klasse, titel, text, mehr) => h('button', Object.assign({ type: 'button', class: ('le-knopf ' + klasse).trim(), title: titel, text: text }, mehr));
 function baueKnoepfe(k) {
-const { erstellen, mitMuster, anKi, optionen } = k;
+const { mitMuster } = k;
 const nur = (bedingung, erzeuge) => (bedingung ? erzeuge() : null);
-const seiteKnopf = (art, titel, text, an) => textKnopf('sp-knopf-seite sp-knopf-seite-' + art, titel, text, { 'aria-pressed': an ? 'true' : 'false' });
 return {
 ...bearbeitenKnoepfe(),
 ...ansichtKnoepfe(k.mitVollbild),
@@ -13726,49 +13263,29 @@ programm: symbolKnopf('sp-knopf-programm', '', 'Programm', '▤'),
 zuordnung: textKnopf('sp-knopf-zuordnung', 'Was an welchem Ein- und Ausgang der LOGO! angeschlossen ist', 'Zuordnungsliste', { 'aria-pressed': 'false' }),
 muster: nur(mitMuster, () => textKnopf('sp-knopf-muster', 'Zwischen deiner Lösung und der Musterlösung umschalten', 'Musterlösung', { 'aria-pressed': 'false' })),
 musterZurueck: nur(mitMuster, () => textKnopf('', 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', 'Musterlösung zurücksetzen', { hidden: true })),
-seiteVorgabe: nur(erstellen, () => seiteKnopf('vorgabe', 'Vorgabe bearbeiten: damit beginnen die Lernenden', 'Vorgabe', true)),
-seiteMuster: nur(erstellen, () => seiteKnopf('muster', 'Musterlösung bearbeiten: so soll der Plan am Ende aussehen', 'Musterlösung', false)),
-seiteProbe: nur(erstellen, () => seiteKnopf('probe', 'Einen beliebigen Plan zeichnen wie die Lernenden; gehört nicht zur Aufgabe', 'Ausprobieren', false)),
-vorgabeInMuster: nur(erstellen, () => textKnopf('', 'Den Plan der Vorgabe als Musterlösung übernehmen (Kopie)', 'Vorgabe in Musterlösung übernehmen')),
-musterAlsVorgabe: nur(erstellen, () => textKnopf('', 'Den Plan der Musterlösung als Vorgabe übernehmen (Kopie)', 'Musterlösung als Vorgabe')),
-probeVonVorgabe: nur(erstellen, () => textKnopf('', 'Die Seite mit einer Kopie der Vorgabe neu beginnen (Strg+Z nimmt es zurück)', 'Von der Vorgabe beginnen')),
-probeVonMuster: nur(erstellen, () => textKnopf('', 'Die Seite mit einer Kopie der Musterlösung neu beginnen (Strg+Z nimmt es zurück)', 'Von der Musterlösung beginnen')),
-hilfe: nur(erstellen, () => textKnopf('', 'Was die Seiten Vorgabe, Musterlösung und Ausprobieren sind und wie man setzt, verdrahtet, beschriftet und simuliert', 'Hilfe')),
-abbrechen: nur(erstellen && typeof optionen.beiAbbruch === 'function', () => textKnopf('', 'Schließt den Editor, ohne der KI einen Entwurf zu geben', 'Abbrechen')),
-fertig: nur(anKi, () => textKnopf('le-knopf-ok', 'Gibt den Entwurf an die KI und beendet den Editor (Strg+S)', 'Fertig – an die KI geben')),
 pruefen: nur(k.mitFeedback || k.mitFormLive, () => textKnopf('sp-knopf-pruefen', 'Prüft die angezeigte Lösung und zeigt rechts, was stimmt und was nicht', 'Lösung prüfen')),
 simulation: textKnopf('sp-knopf-sim', 'Den Plan ausprobieren: Taster drücken, Schalter umlegen, Schutzorgane auslösen', 'Simulation starten'),
 zuruecksetzen: textKnopf('', 'Wie Neueinschalten: alle Taster und Schalter in Ruhelage, nichts ausgelöst', 'Zurücksetzen'),
 };
 }
 function werkzeugleisteFuer(k) {
-const { knoepfe, erstellen } = k;
-const seitenwahl = erstellen
-? h('span', { class: 'le-leistengruppe sp-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'sp-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteVorgabe, knoepfe.seiteMuster, knoepfe.seiteProbe)
-: null;
+const { knoepfe } = k;
 return baueWerkzeugleiste(
 k.dateiKnopf,
 gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.drehen, knoepfe.eigenschaften, knoepfe.loeschen, knoepfe.programm, knoepfe.zuordnung),
 gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
-seitenwahl,
+k.erstell ? k.erstell.seitenwahl : null,
 knoepfe.muster || knoepfe.pruefen ? gruppe('Prüfen', knoepfe.muster, knoepfe.pruefen) : null,
 k.pruefHinweis,
 h('span', { class: 'le-abstand' }),
-knoepfe.hilfe, knoepfe.simulation, knoepfe.abbrechen, knoepfe.fertig);
+knoepfe.hilfe || null, knoepfe.simulation, knoepfe.abbrechen || null, knoepfe.fertig || null);
 }
 function baueBaender(k) {
-const { knoepfe, erstellen, mitMuster, lesen, optionen } = k;
+const { knoepfe, mitMuster, lesen, optionen } = k;
 const musterText = h('span', { class: 'le-seitenband-text' });
-const erstellBandName = erstellen ? h('strong', { class: 'sp-seitenband-name' }) : null;
-const erstellBandText = erstellen ? h('span', { class: 'le-seitenband-text' }) : null;
 return {
 musterText: musterText,
 musterBand: mitMuster ? seitenband('', { hidden: true }, musterText, knoepfe.musterZurueck) : null,
-erstellBandName: erstellBandName,
-erstellBandText: erstellBandText,
-erstellBand: erstellen
-? seitenband('sp-erstellband', null, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.vorgabeInMuster, knoepfe.musterAlsVorgabe, knoepfe.probeVonVorgabe, knoepfe.probeVonMuster)
-: null,
 lesenBand: seitenband('sp-lesenband', { role: 'status', hidden: !lesen }, h('strong', { text: optionen.lesenHinweis || 'Abgegeben – nur Ansicht' })),
 };
 }
@@ -13806,7 +13323,7 @@ k.simBand = global.PlanSimModus.band(knoepfe.zuruecksetzen);
 const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
 k.andockfeld = teilDerLogo('PlanAndockfeld', k);
 k.wurzel = h('div', { class: klassen, tabindex: '0' },
-k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstellBand, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
+k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstell ? k.erstell.band : null, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
 k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
 container.textContent = '';
 container.appendChild(k.huelle);
@@ -14040,7 +13557,7 @@ aktualisiereProgrammknopf(k);
 knoepfe.zuordnung.hidden = k.zuordnung.bauteile().length === 0;
 knoepfe.zuordnung.setAttribute('aria-pressed', k.zuordnung.offen() !== null ? 'true' : 'false');
 knoepfe.zuordnung.classList.toggle('sp-aktiv', k.zuordnung.offen() !== null);
-if (knoepfe.pruefen) aktualisierePruefen(k, simuliert);
+if (knoepfe.pruefen) knoepfe.pruefen.disabled = simuliert;
 knoepfe.simulation.textContent = simuliert ? 'Simulation beenden' : 'Simulation starten';
 knoepfe.simulation.classList.toggle('sp-knopf-sim-an', simuliert);
 k.simBand.element.hidden = !simuliert;
@@ -14056,21 +13573,8 @@ k.wurzel.classList.toggle('sp-simulation', simuliert);
 k.wurzel.classList.toggle('sp-lesen', k.lesen);
 k.wurzel.classList.toggle('sp-platzieren', !!k.platzEintrag);
 k.wurzel.classList.toggle('sp-seite-muster', istMuster);
-k.wurzel.classList.toggle('sp-seite-vorgabe', k.erstellen && k.seite.id === 'eigen');
-k.wurzel.classList.toggle('sp-seite-probe', k.erstellen && k.seite.id === 'probe');
 k.lesenBand.hidden = !k.lesen;
 k.debugKnopf.hidden = !debug.debugKnopfSichtbar({ erstellen: k.erstellen, freigeschaltet: k.debugFrei });
-}
-function aktualisierePruefen(k, simuliert) {
-const { knoepfe } = k;
-knoepfe.pruefen.disabled = simuliert;
-if (!k.erstellen) return;
-const verfuegbar = k.seite.id !== 'eigen';
-const moeglich = k.rueckmeldung.kannPruefen();
-knoepfe.pruefen.hidden = !verfuegbar;
-knoepfe.pruefen.setAttribute('aria-disabled', moeglich ? 'false' : 'true');
-knoepfe.pruefen.classList.toggle('sp-nicht-moeglich', !moeglich);
-k.pruefHinweis.hidden = !verfuegbar || moeglich;
 }
 function aktualisiereMusterband(k, simuliert) {
 const { knoepfe } = k;
@@ -14083,36 +13587,12 @@ k.musterText.textContent = verandert ? 'Musterlösung – verändert' : 'Musterl
 k.musterBand.classList.toggle('sp-veraendert', verandert);
 knoepfe.musterZurueck.hidden = !verandert || k.lesen || simuliert;
 }
-const ERSTELLBAND_NAME = { eigen: 'Du bearbeitest: Vorgabe', muster: 'Du bearbeitest: Musterlösung', probe: 'Ausprobieren – gehört nicht zur Aufgabe' };
-const ERSTELLBAND_TEXT = {
-eigen: 'Damit beginnen die Lernenden (leer oder vorbereitet).',
-muster: 'So soll der Plan am Ende aussehen.',
-probe: 'Zeichne einen Plan wie die Lernenden. „Fertig“ gibt ihn nicht weiter; nach dem Schließen ist er weg.',
-};
-function aktualisiereErstellband(k, simuliert) {
-const { knoepfe } = k;
-const id = k.seite.id;
-const wahl = { eigen: knoepfe.seiteVorgabe, muster: knoepfe.seiteMuster, probe: knoepfe.seiteProbe };
-Object.keys(wahl).forEach((name) => {
-wahl[name].classList.toggle('sp-aktiv', id === name);
-wahl[name].setAttribute('aria-pressed', id === name ? 'true' : 'false');
-});
-k.erstellBand.classList.toggle('sp-erstellband-muster', id === 'muster');
-k.erstellBand.classList.toggle('sp-erstellband-probe', id === 'probe');
-k.erstellBandName.textContent = ERSTELLBAND_NAME[id];
-k.erstellBandText.textContent = ERSTELLBAND_TEXT[id];
-knoepfe.vorgabeInMuster.hidden = id === 'probe';
-knoepfe.musterAlsVorgabe.hidden = id === 'probe';
-knoepfe.probeVonVorgabe.hidden = id !== 'probe';
-knoepfe.probeVonMuster.hidden = id !== 'probe';
-[knoepfe.vorgabeInMuster, knoepfe.musterAlsVorgabe, knoepfe.probeVonVorgabe, knoepfe.probeVonMuster].forEach((x) => { x.disabled = simuliert; });
-}
 function aktualisiereAnzeige(k) {
 const simuliert = k.sim !== null;
 aktualisiereKnoepfe(k, simuliert);
 k.status.klassen(false);
 if (k.knoepfe.muster) aktualisiereMusterband(k, simuliert);
-if (k.erstellen) aktualisiereErstellband(k, simuliert);
+if (k.erstell) k.erstell.aktualisiere(simuliert);
 k.statusZeile.textContent = statusText(k);
 }
 function geaendert(k) {
@@ -14265,7 +13745,7 @@ k.flaeche.scrollTop = 0;
 }
 }
 function findeSeite(k, id) {
-if (id === 'probe' && k.erstellen && !k.satz.finde('probe')) k.oberflaeche(k.satz.fuegeHinzu('probe', 'Ausprobieren', klon(k.eigen.modell.schaltung())));
+if (id === 'probe' && k.erstell) k.erstell.legeProbeAn();
 return k.satz.finde(id);
 }
 function wechsleSeite(k, id) {
@@ -14298,25 +13778,8 @@ if (!k.seite.gezeigt) { k.seite.gezeigt = true; passeEin(k); }
 k.rueckmeldung.nachSeitenwechsel();
 if (warSim) k.simModus.starte();
 }
-function uebernehmen(k, von, nach) {
-if (!k.satz.uebernimm(von, nach)) return;
-wechsleSeite(k, nach);
-k.auswahl.leere();
-k.geaendert();
-passeEin(k);
-k.zeigeMeldung('Die ' + SEITENNAME[von] + ' ist jetzt auch die ' + SEITENNAME[nach] + '. Strg+Z nimmt es zurück.', false);
-}
 function verdrahteSeiten(k) {
 const { knoepfe } = k;
-if (k.erstellen) {
-knoepfe.seiteVorgabe.addEventListener('click', () => wechsleSeite(k, 'eigen'));
-knoepfe.seiteMuster.addEventListener('click', () => wechsleSeite(k, 'muster'));
-knoepfe.seiteProbe.addEventListener('click', () => wechsleSeite(k, 'probe'));
-knoepfe.vorgabeInMuster.addEventListener('click', () => uebernehmen(k, 'eigen', 'muster'));
-knoepfe.musterAlsVorgabe.addEventListener('click', () => uebernehmen(k, 'muster', 'eigen'));
-knoepfe.probeVonVorgabe.addEventListener('click', () => uebernehmen(k, 'eigen', 'probe'));
-knoepfe.probeVonMuster.addEventListener('click', () => uebernehmen(k, 'muster', 'probe'));
-}
 if (knoepfe.muster) {
 knoepfe.muster.addEventListener('click', () => wechsleSeite(k, k.seite.id === 'muster' ? 'eigen' : 'muster'));
 knoepfe.musterZurueck.addEventListener('click', () => {
@@ -14326,17 +13789,6 @@ k.auswahl.leere();
 k.geaendert();
 });
 }
-}
-const hilfeThemen = (hilfe, mitLogo) => Object.keys(hilfe || {}).map((name) => hilfe[name]).filter((t) => mitLogo || !t.mitLogo);
-function zeigeHilfe(k) {
-const themen = hilfeThemen(k.optionen.hilfe, k.programm.bauteile().length > 0);
-const inhalt = h('div', { class: 'le-dialog-inhalt' });
-if (!themen.length) inhalt.append(h('p', { text: 'Es gibt keinen Hilfetext.' }));
-themen.forEach((thema) => {
-inhalt.append(h('h3', { class: 'le-hilfe-unter', text: thema.titel }), h('p', { class: 'le-hilfe-kurz', text: thema.kurz }));
-if (thema.schritte && thema.schritte.length) inhalt.append(h('ol', null, ...thema.schritte.map((t) => h('li', { text: t }))));
-});
-k.dialoge.oeffne('Hilfe zum Erstellmodus', inhalt, true).focus({ preventScroll: true });
 }
 function verdrahteKnoepfe(k) {
 const { knoepfe, ansicht } = k;
@@ -14358,9 +13810,9 @@ if (k.sim) { k.programmAnzeige.schalte(anzeigeBauteil(k)); return; }
 const id = programmBauteil(k);
 if (id !== null) k.oeffneProgramm(id);
 });
-if (knoepfe.hilfe) knoepfe.hilfe.addEventListener('click', () => zeigeHilfe(k));
 k.wurzel.addEventListener('keydown', (e) => beiTaste(k, e));
 verdrahteSeiten(k);
+if (k.erstell) k.erstell.verdrahte();
 verdrahteVollbild({ knopf: knoepfe.vollbild, element: k.huelle, melde: k.zeigeMeldung, aufraeumer: k.aufraeumer });
 }
 function sperreEditor(k) {
@@ -14468,6 +13920,7 @@ k.modell = k.seite.modell;
 }
 function erzeugeKontext(aufgabe, optionen) {
 const erstellen = optionen.modus === 'erstellen';
+if (erstellen && !global.PlanErstellen) throw new Error('PlanEditor: Den Erstellmodus gibt es nur mit editor/erstellen.js (nach editor.js laden).');
 const entwurf = erstellen ? new Entwurf.Entwurf(aufgabe) : null;
 const eigentlich = erstellen ? entwurf.aufgabe : aufgabe;
 const anzeige = eigentlich.anzeige || {};
@@ -14528,6 +13981,7 @@ ergebnisAnzeigen: (r) => ergebnisAnzeigen(k, r),
 waehle: (ids) => k.auswahl.waehleKnoten(ids),
 untereGrenze: (ids) => untereGrenze(k, ids),
 passeEin: () => passeEin(k),
+wechsleSeite: (id) => wechsleSeite(k, id),
 schliesseMenue: (fokus) => k.menues.schliesse(fokus),
 oeffneMenue: (e, eintraege, anker) => k.menues.oeffne(e, eintraege, anker),
 auswahlEigenschaften: () => auswahlEigenschaften(k),
@@ -14548,16 +14002,14 @@ optionen = optionen || {};
 const k = erzeugeKontext(aufgabe, optionen);
 ergaenzeDienste(k);
 k.knoepfe = baueKnoepfe(k);
+k.erstell = k.erstellen ? global.PlanErstellen.baue(k) : null;
+if (k.erstell) Object.assign(k.knoepfe, k.erstell.knoepfe);
 k.dateiKnopf = h('button', { type: 'button', class: 'le-knopf le-datei-knopf', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Datei', title: 'Datei: Öffnen und Speichern', text: 'Datei ▾' });
 Object.assign(k, baueBaender(k));
 baueFlaeche(k);
 k.palette = global.PlanPalette.baue(k);
 k.rueckmeldung = global.PlanRueckmeldungAnsicht.baue(k);
-k.pruefHinweis = k.erstellen ? h('span', {
-class: 'sp-hinweis-pruefen', hidden: true, text: k.rueckmeldung.ohneAnforderungen,
-title: 'Bewertet wird gegen Anforderungen, die die KI aus Aufgabentext und Musterlösung ableitet. Erst danach lässt sich hier prüfen.',
-}) : null;
-k.kopf = k.erstellen ? global.PlanAufgabenkopf.baue(k) : null;
+k.pruefHinweis = k.erstell ? k.erstell.baueKopf() : null;
 baueWurzel(k, container);
 k.zeiger = global.PlanZeiger.baue(k);
 k.eigenschaften = global.PlanEigenschaften.baue(k);
@@ -14673,10 +14125,8 @@ return druckSvg('Vorgegebener Stromlaufplan', breite, hoehe, inhalt);
 global.PlanEditor = {
 starte: starte,
 druckBauteile, druckVorlage,
-hilfeThemen,
 standErzeugen: Entwurf.standErzeugen,
 standLesen: Entwurf.standLesen,
-Entwurf: Entwurf.Entwurf,
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 ;
@@ -16500,248 +15950,6 @@ const EINGANG_NUMMERN = Array.from({ length: 8 }, (_, i) => 'I' + (i + 1));
 const AUSGANG_NUMMERN = Array.from({ length: 4 }, (_, i) => 'Q' + (i + 1));
 const MERKER_NUMMERN = LogoSim.MERKER_NUMMERN;
 const ART_VORGABE = 'taster_schliesser';
-const AUFGABEN_SEITEN = ['eigen', 'muster'];
-const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'vorgabe_gesperrt', 'ausgangsstellung', 'musterloesung'];
-const istArt = (art) => typeof art === 'string' && Object.prototype.hasOwnProperty.call(LogoSim.ARTEN, art);
-class ErstellModell extends Modell {
-constructor(entwurf) {
-super(entwurf.aufgabe);
-this.entwurf = entwurf;
-}
-_initNamen() { /* Namen und Schaltverhalten stehen im Entwurf: siehe `daten` unten */ }
-_vorgabe() { return new Map(); }
-get daten() {
-if (!this._nummernDaten) this._nummernDaten = new Map(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN).map((n) => [n, { id: n }]));
-return this._nummernDaten;
-}
-vorgabeName() { return ''; }
-bedeutung(nummer) { return this.entwurf.definition(nummer).text; }
-einstellung(nummer) { return this.entwurf.definition(nummer); }
-aufgabeFuerSimulation() { return { ...this.aufgabe }; }
-_einstellung(nummer, felder) { return this.entwurf.setzeDefinition(nummer, felder); }
-_uebertrageEinstellung() { /* die Angaben gehören zur Nummer, nicht zum Teil */ }
-_ladeEinstellungen() { return {}; }
-pruefSchluessel() {
-return super.pruefSchluessel() + '|' + this.aufgabe.eingaenge.map((e) => e.id + ':' + e.art).join(',');
-}
-}
-class Entwurf {
-constructor(quelle) {
-const { ausgang, muster } = this._liesFelder(quelle);
-const entwurf = this;
-const aufgabe = {};
-Object.defineProperties(aufgabe, {
-titel: { enumerable: true, get: () => entwurf.titel },
-aufgabentext: { enumerable: true, get: () => entwurf.aufgabentext },
-eingaenge: { enumerable: true, get: () => entwurf.eingaengeListe() },
-ausgaenge: { enumerable: true, get: () => entwurf.ausgaengeListe() },
-});
-Object.assign(aufgabe, this.rest);
-this.aufgabe = aufgabe;
-this.seiten = new Seiten(aufgabe, true, {
-neuesModell: () => new ErstellModell(entwurf),
-titel: { eigen: 'Ausgangsstellung', muster: 'Musterlösung' },
-anfaenge: { eigen: ausgang || undefined, muster: muster || undefined },
-});
-}
-_liesFelder(quelle) {
-const q = quelle && typeof quelle === 'object' && !Array.isArray(quelle) ? quelle : {};
-const text = (v) => (typeof v === 'string' ? v : '');
-const schalter = (v) => v === true;       // null und alles andere (auch ältere Entwürfe mit „noch offen“) heißt ausgeschaltet
-const objekt = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
-this.titel = text(q.titel);
-this.aufgabentext = text(q.aufgabentext);
-const anz = objekt(q.anzeige) || {};
-this.anzeige = { feedback: schalter(anz.feedback), musterloesung: schalter(anz.musterloesung), export: schalter(anz.export), zwischenablage: schalter(anz.zwischenablage) };
-if (typeof anz.vollbild === 'boolean') this.anzeige.vollbild = anz.vollbild;
-this.vorgabeGesperrt = q.vorgabe_gesperrt === true;
-this.rest = {};
-for (const k of Object.keys(q)) if (k !== 'entwurf' && !ENTWURF_FELDER.includes(k)) this.rest[k] = klon(q[k]);
-this.defs = { eingaenge: {}, ausgaenge: {} };
-this.ladeHinweise = [];
-const unbekannt = new Set();
-for (const [liste, nummern] of [[q.eingaenge, EINGANG_NUMMERN], [q.ausgaenge, AUSGANG_NUMMERN]]) {
-for (const d of Array.isArray(liste) ? liste : []) {
-if (!d || typeof d.id !== 'string') continue;
-if (nummern.includes(d.id)) this.setzeDefinition(d.id, { name: d.name, text: d.text, art: d.art });
-else unbekannt.add(d.id);
-}
-}
-const ausgang = objekt(q.ausgangsstellung), muster = objekt(q.musterloesung);
-this.beschreibung = { eigen: text(ausgang && ausgang.beschreibung), muster: text(muster && muster.beschreibung) };
-const gueltig = new Set(EINGANG_NUMMERN.concat(AUSGANG_NUMMERN, MERKER_NUMMERN));
-for (const s of [ausgang, muster]) {
-for (const b of s && Array.isArray(s.bloecke) ? s.bloecke : []) {
-if (!b || typeof b !== 'object') continue;
-const nummern = [b.typ === 'I' ? b.eingang : b.typ === 'Q' || b.typ === 'M' ? b.id : null].concat(Array.isArray(b.ein) ? b.ein : []);
-for (const n of nummern) if (typeof n === 'string' && /^[IQM]\d+$/.test(n) && !gueltig.has(n)) unbekannt.add(n);
-}
-}
-if (unbekannt.size) this.ladeHinweise.push(`Nicht übernommen: ${[...unbekannt].join(', ')} (es gibt nur I1–I8, Q1–Q4 und M1–M7).`);
-return { ausgang, muster };
-}
-uebernimm(quelle) {
-for (const [id, feld, name] of [['eigen', 'ausgangsstellung', 'Ausgangsstellung'], ['muster', 'musterloesung', 'Musterlösung']]) {
-const q = quelle && quelle[feld];
-const fehler = q && typeof q === 'object' ? this.seiten.finde(id).modell.ladeFehler(q) : null;
-if (fehler) throw new Error(`${name}: ${fehler}`);
-}
-const vorher = { titel: this.titel, aufgabentext: this.aufgabentext, schalter: JSON.stringify(this.anzeige) + this.vorgabeGesperrt,
-ea: JSON.stringify(this.defs) + JSON.stringify(this.beschreibung), rest: JSON.stringify(this.rest) };
-const alteRest = Object.keys(this.rest);
-const { ausgang, muster } = this._liesFelder(quelle);
-for (const k of alteRest) delete this.aufgabe[k];
-Object.assign(this.aufgabe, this.rest);
-const felder = [];
-if (vorher.titel !== this.titel) felder.push('titel');
-if (vorher.aufgabentext !== this.aufgabentext) felder.push('aufgabentext');
-if (vorher.schalter !== JSON.stringify(this.anzeige) + this.vorgabeGesperrt) felder.push('schalter');
-if (vorher.ea !== JSON.stringify(this.defs) + JSON.stringify(this.beschreibung)) felder.push('ein- und ausgaenge');
-if (vorher.rest !== JSON.stringify(this.rest)) felder.push('rest');
-const seiten = {};
-for (const s of this.aufgabenSeiten()) {
-const q = (s.id === 'eigen' ? ausgang : muster) || { bloecke: [] };
-const alt = new Map(s.modell.schaltung().bloecke.map((b) => [b.id, b]));
-const bloecke = (Array.isArray(q.bloecke) ? q.bloecke : []).map((b) => {
-const a = b && typeof b === 'object' ? alt.get(b.id) : null;
-return a && !(Number.isFinite(b.x) && Number.isFinite(b.y)) ? { ...b, x: a.x, y: a.y } : b;
-});
-s.modell.lade({ ...q, bloecke });
-const ids = [];
-let neu = 0, geaendert = 0;
-const jetzt = new Set();
-for (const b of s.modell.schaltung().bloecke) {
-jetzt.add(b.id);
-const a = alt.get(b.id);
-if (!a) { neu++; ids.push(b.id); } else if (JSON.stringify(a) !== JSON.stringify(b)) { geaendert++; ids.push(b.id); }
-}
-seiten[s.id] = { neu, geaendert, entfernt: [...alt.keys()].filter((id) => !jetzt.has(id)).length, ids };
-}
-return { seiten, felder, hinweise: this.ladeHinweise };
-}
-aufgabenSeiten() {
-return this.seiten ? this.seiten.liste.filter((s) => AUFGABEN_SEITEN.includes(s.id)) : [];
-}
-verwendet() {
-const e = new Set(), a = new Set();
-for (const s of this.aufgabenSeiten()) {
-for (const b of s.modell.bloecke) {
-if (b.typ === 'I') e.add(b.eingang); else if (b.typ === 'Q') a.add(b.id);
-}
-}
-return { eingaenge: EINGANG_NUMMERN.filter((n) => e.has(n)), ausgaenge: AUSGANG_NUMMERN.filter((n) => a.has(n)) };
-}
-definition(nummer) {
-const eingang = EINGANG_NUMMERN.includes(nummer);
-if (!eingang && !AUSGANG_NUMMERN.includes(nummer)) return null;
-const d = (eingang ? this.defs.eingaenge : this.defs.ausgaenge)[nummer] || {};
-const e = { name: d.name || '', text: d.text || '' };
-if (eingang) e.art = istArt(d.art) ? d.art : ART_VORGABE;
-return e;
-}
-setzeDefinition(nummer, felder) {
-const eingang = EINGANG_NUMMERN.includes(nummer);
-const tabelle = eingang ? this.defs.eingaenge : AUSGANG_NUMMERN.includes(nummer) ? this.defs.ausgaenge : null;
-if (!tabelle) return false;
-const alt = this.definition(nummer);
-const neu = { ...alt };
-if (felder.name !== undefined && felder.name !== null) neu.name = String(felder.name);
-if (felder.text !== undefined && felder.text !== null) neu.text = String(felder.text);
-if (eingang && felder.art !== undefined) {
-if (felder.art === null || felder.art === '') neu.art = ART_VORGABE;
-else if (istArt(felder.art)) neu.art = felder.art;
-}
-if (JSON.stringify(neu) === JSON.stringify(alt)) return false;
-if (!neu.name && !neu.text && (!eingang || neu.art === ART_VORGABE)) delete tabelle[nummer]; else tabelle[nummer] = neu;
-return true;
-}
-istDefiniert(nummer) {
-return nummer in this.defs.eingaenge || nummer in this.defs.ausgaenge;
-}
-eingaengeListe() {
-return this.verwendet().eingaenge.map((n) => {
-const d = this.definition(n);
-return { id: n, name: d.name, art: d.art, text: d.text };
-});
-}
-ausgaengeListe() {
-return this.verwendet().ausgaenge.map((n) => {
-const d = this.definition(n);
-return { id: n, name: d.name, text: d.text };
-});
-}
-exportiere() {
-const seite = (id) => {
-const o = {};
-if (this.beschreibung[id]) o.beschreibung = this.beschreibung[id];
-o.bloecke = this.seiten.finde(id).modell.schaltung().bloecke;
-return o;
-};
-const o = { entwurf: true, titel: this.titel, aufgabentext: this.aufgabentext };
-o.eingaenge = this.eingaengeListe();
-o.ausgaenge = this.ausgaengeListe();
-Object.assign(o, klon(this.rest));
-o.anzeige = { feedback: this.anzeige.feedback, musterloesung: this.anzeige.musterloesung, export: this.anzeige.export, zwischenablage: this.anzeige.zwischenablage };
-if (typeof this.anzeige.vollbild === 'boolean') o.anzeige.vollbild = this.anzeige.vollbild;
-if (this.vorgabeGesperrt) o.vorgabe_gesperrt = true;
-o.ausgangsstellung = seite('eigen');
-o.musterloesung = seite('muster');
-return o;
-}
-schluessel() {
-return JSON.stringify(this.exportiere());
-}
-hinweise() {
-const h = [];
-if (!this.titel.trim()) h.push('Es ist noch kein Titel eingetragen.');
-if (!this.aufgabentext.trim()) h.push('Der Aufgabentext fehlt: Ohne ihn weiß die KI nicht, was die Anlage tun soll.');
-const ausgang = this.seiten.finde('eigen'), muster = this.seiten.finde('muster');
-if (!muster.modell.bloecke.length) h.push('Die Musterlösung ist leer.');
-for (const [name, s] of [['Die Ausgangsstellung', ausgang], ['Die Musterlösung', muster]]) {
-const fehler = LogoSim.uebersetze(this.aufgabe, s.modell.schaltung()).fehler;
-if (fehler.length) h.push(`${name} lässt sich nicht übersetzen: ${fehler.join(' ')}`);
-}
-if (muster.modell.bloecke.length && ausgang.modell.strukturSchluessel() === muster.modell.strukturSchluessel()) {
-h.push('Ausgangsstellung und Musterlösung sind gleich: Die Schüler bekämen die Lösung vorgegeben.');
-}
-const e = this.eingaengeListe(), a = this.ausgaengeListe();
-const ohneName = e.concat(a).filter((d) => !d.name.trim()).map((d) => d.id);
-if (ohneName.length) h.push(`Kein Name (Gerät) bei: ${ohneName.join(', ')}.`);
-const namen = new Map();
-for (const d of e.concat(a)) {
-const n = d.name.trim();
-if (n) namen.set(n, (namen.get(n) || []).concat(d.id));
-}
-const ids = new Set(e.concat(a).map((d) => d.id));
-for (const [n, von] of namen) {
-if (von.length > 1) h.push(`Der Name „${n}“ ist mehrfach vergeben (${von.join(', ')}).`);
-else if (ids.has(n) && n !== von[0]) h.push(`Der Name „${n}“ gehört zu ${von[0]}, ist aber die Nummer eines anderen Ein- oder Ausgangs.`);
-}
-if (Array.isArray(this.rest.anforderungen)) {
-const namensraum = LogoSim.namensraum(this.aufgabe);
-for (const x of this.rest.anforderungen) {
-try { LogoSim.parse(x.ausdruck, namensraum); } catch (fehler) { h.push(`Die Anforderung „${x.id}“ passt nicht zu den Ein- und Ausgängen: ${fehler.message}`); }
-}
-}
-return h;
-}
-}
-class ProbeModell extends Modell {
-constructor(entwurf) {
-super(entwurf.aufgabe);
-this.entwurf = entwurf;
-}
-_initNamen() { /* die Angaben der Aufgabe ändern sich mit dem Entwurf: siehe `daten` unten */ }
-_vorgabe() { return new Map(); }
-get daten() {
-return new Map(this.entwurf.eingaengeListe().concat(this.entwurf.ausgaengeListe()).map((d) => [d.id, d]));
-}
-pruefSchluessel() {
-const e = this.entwurf;
-return super.pruefSchluessel() + '|' + JSON.stringify([e.eingaengeListe(), e.ausgaengeListe(), e.rest.anforderungen,
-e.seiten.finde('muster').modell.strukturSchluessel()]);
-}
-}
 function spieleAblauf(netz, start, ablauf) {
 let z = LogoSim.einschalten(netz, start || []);
 const zustaende = [z];
@@ -17055,8 +16263,9 @@ optionen = optionen || {};
 const kennung = EditorTeile.naechsteKennung();
 const aufraeumer = [];
 const erstellen = optionen.modus === 'erstellen';
-const anKi = erstellen && typeof optionen.beiFertig === 'function';   // „Fertig – an die KI geben“ statt Datei im Download-Ordner
-const entwurf = erstellen ? new Entwurf(aufgabe) : null;
+const teil = erstellen ? LogoEditor.erstellen : null;
+if (erstellen && !teil) throw new Error('LogoEditor: Den Erstellmodus gibt es nur mit editor/erstellen.js (nach editor.js laden).');
+const entwurf = erstellen ? new teil.Entwurf(aufgabe) : null;
 if (erstellen) aufgabe = entwurf.aufgabe;
 const anzeige = aufgabe.anzeige || {};
 const mitFeedback = erstellen
@@ -17084,11 +16293,8 @@ const eigen = satz.finde('eigen');
 const oberflaeche = (x) => Object.assign(x, { zoom: 1, scroll: { x: 0, y: 0 }, gezeigt: false, rueckmeldung: null });
 seiten.forEach(oberflaeche);
 const mitProbe = erstellen && mitFeedback;
-const OHNE_ANFORDERUNGEN = 'Prüfen möglich, sobald die KI die Anforderungen ergänzt hat';
 function findeSeite(id) {
-if (id === 'probe' && mitProbe && !satz.finde('probe')) {
-oberflaeche(satz.fuegeHinzu('probe', 'Ausprobieren', klon(eigen.modell.schaltung()), new ProbeModell(entwurf)));
-}
+if (id === 'probe' && erstellt) erstellt.legeProbeAn();
 return satz.finde(id);
 }
 const aufgabenSeite = () => erstellen && seite.id !== 'probe';
@@ -17103,13 +16309,30 @@ let sim = null;          // Simulation: {netz, planIndex, zustand, gehalten: Map
 let letzterPinKlick = null;   // für den Doppelklick auf einen Pin: {art, id, pin, zeit, cx, cy}
 let letzterKnotenKlick = null;   // Erstellmodus, Doppelklick auf einen Ein- oder Ausgang: {id, zeit, cx, cy}
 let rueckmeldungZu = false;   // Rückmeldungsleiste eingeklappt
-let basis = erstellen ? entwurf.schluessel() : '';
-let kopfMeldung = erstellen ? [optionen.startMeldung || ''].concat(entwurf.ladeHinweise).filter(Boolean).join(' ') : '';
-let kopfFehler = false;
-let anKiLaeuft = false;   // Erstellmodus: der Entwurf wird gerade an die KI gegeben
-let kiMarken = new Map(); // Erstellmodus: Seite → Ids der Knoten, die die KI zuletzt neu gelegt oder verändert hat (kurz hervorgehoben)
-let kiMarkenTimer = null;
-const veraendert = () => erstellen && entwurf.schluessel() !== basis;
+const veraendert = () => !!erstellt && erstellt.veraendert();
+const erstellt = erstellen ? teil.baue({
+optionen, entwurf, kennung, satz, auswahl, mitProbe, mitFeedback, aufraeumer, container,
+oberflaeche,
+get seite() { return seite; },
+get modell() { return modell; },
+get sim() { return sim; },
+get wurzel() { return wurzel; },
+get ablageUi() { return ablageUi; },
+geaendert: () => geaendert(),
+zeichne: () => zeichne(),
+zeichneRueckmeldung: () => zeichneRueckmeldung(),
+aktualisiereAnzeige: () => aktualisiereAnzeige(),
+wechsleSeite: (id) => wechsleSeite(id),
+einpassen: (nurBreite) => einpassen(nurBreite),
+setzeModus: (modus) => setzeModus(modus),
+zeigeMeldung: (text, fehler) => zeigeMeldung(text, fehler),
+frage: (...argumente) => frage(...argumente),
+oeffneDialog: (titel, inhalt, breit) => oeffneDialog(titel, inhalt, breit),
+schliesseDialog: () => schliesseDialog(),
+kopiereStand: () => kopiereStand(),
+ladeAusZwischenablage: () => ladeAusZwischenablage(),
+beende: () => beende(),
+}) : null;
 const knoepfe = {
 ...bearbeitenKnoepfe(),
 ...ansichtKnoepfe(mitVollbild),
@@ -17118,17 +16341,6 @@ muster: mitMuster ? h('button', { type: 'button', class: 'le-knopf le-knopf-must
 simulation: h('button', { type: 'button', class: 'le-knopf le-knopf-sim', text: 'Simulation starten' }),
 zuruecksetzen: h('button', { type: 'button', class: 'le-knopf', title: 'Wie Neueinschalten: Taster los, alle Schalter aus (auch die gemerkten), Bausteine 0', text: 'Zurücksetzen', hidden: true }),
 musterZurueck: mitMuster ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Musterlösung wieder so herstellen, wie sie war (Strg+Z macht das rückgängig)', text: 'Musterlösung zurücksetzen', hidden: true }) : null,
-seiteAusgang: erstellen ? h('button', { type: 'button', class: 'le-knopf le-knopf-seite le-knopf-seite-ausgang', 'aria-pressed': 'true', title: 'Ausgangsstellung bearbeiten: damit beginnen die Schüler', text: 'Ausgangsstellung' }) : null,
-seiteMuster: erstellen ? h('button', { type: 'button', class: 'le-knopf le-knopf-seite le-knopf-seite-muster', 'aria-pressed': 'false', title: 'Musterlösung bearbeiten: so soll die Schaltung am Ende aussehen', text: 'Musterlösung' }) : null,
-seiteProbe: erstellen ? h('button', {
-type: 'button', class: 'le-knopf le-knopf-seite le-knopf-seite-probe', 'aria-pressed': 'false', 'aria-disabled': mitProbe ? 'false' : 'true',
-title: mitProbe ? 'Eine beliebige Lösung bauen und mit „Lösung prüfen“ sehen, wie sie bewertet wird; gehört nicht zur Aufgabe' : OHNE_ANFORDERUNGEN,
-text: 'Ausprobieren',
-}) : null,
-probeVonAusgang: mitProbe ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Seite mit einer Kopie der Ausgangsstellung neu beginnen (Strg+Z nimmt es zurück)', text: 'Von der Ausgangsstellung beginnen' }) : null,
-probeVonMuster: mitProbe ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Seite mit einer Kopie der Musterlösung neu beginnen (Strg+Z nimmt es zurück)', text: 'Von der Musterlösung beginnen' }) : null,
-uebernehmeAM: erstellen ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Schaltung der Ausgangsstellung als Musterlösung übernehmen (Kopie)', text: 'Ausgangsstellung in Musterlösung übernehmen' }) : null,
-uebernehmeMA: erstellen ? h('button', { type: 'button', class: 'le-knopf', title: 'Die Schaltung der Musterlösung als Ausgangsstellung übernehmen (Kopie)', text: 'Musterlösung als Ausgangsstellung' }) : null,
 zurueck: h('button', { type: 'button', class: 'le-knopf', text: 'Zurück' }),
 weiter: h('button', { type: 'button', class: 'le-knopf', text: 'Weiter' }),
 beenden: h('button', { type: 'button', class: 'le-knopf', title: 'Zurück in den Bearbeitungsmodus', text: 'Beenden' }),
@@ -17143,73 +16355,13 @@ const werkzeugleiste = baueWerkzeugleiste(
 dateiKnopf,
 gruppe('Bearbeiten', knoepfe.rueckgaengig, knoepfe.wiederholen, knoepfe.loeschen),
 gruppe('Ansicht', knoepfe.kleiner, knoepfe.stufe, knoepfe.groesser, knoepfe.einpassen, knoepfe.vollbild),
-erstellen ? h('span', { class: 'le-leistengruppe le-seitenwahl', role: 'group', 'aria-label': 'Seite' }, h('span', { class: 'le-seitenwahl-titel', text: 'Seite:' }), knoepfe.seiteAusgang, knoepfe.seiteMuster, knoepfe.seiteProbe) : null,
+erstellt ? erstellt.seitenwahl : null,
 (knoepfe.pruefen || knoepfe.muster) ? gruppe('Prüfen', knoepfe.pruefen, knoepfe.muster) : null,
-erstellen && !mitFeedback ? h('span', {
-class: 'le-hinweis-pruefen',
-title: 'Bewertet wird gegen Anforderungen, die die KI aus Aufgabentext und Musterlösung ableitet. Erst danach lässt sich hier prüfen.',
-text: OHNE_ANFORDERUNGEN,
-}) : null,
+erstellt ? erstellt.pruefHinweis : null,
 h('span', { class: 'le-abstand' }),
 schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation);
 const musterText = h('span', { class: 'le-seitenband-text' });
 const musterBand = mitMuster ? seitenband('', { hidden: true }, musterText, knoepfe.musterZurueck) : null;
-const erstellBandName = erstellen ? h('strong', { class: 'le-seitenband-name' }) : null;
-const erstellBandText = erstellen ? h('span', { class: 'le-seitenband-text' }) : null;
-const erstellBand = erstellen
-? seitenband('le-erstellband', null, erstellBandName, erstellBandText, h('span', { class: 'le-abstand' }), knoepfe.uebernehmeAM, knoepfe.uebernehmeMA, knoepfe.probeVonAusgang, knoepfe.probeVonMuster)
-: null;
-const ek = {};
-let erstellKopf = null;
-if (erstellen) {
-const fid = (n) => `le-ek-${kennung}-${n}`;
-const feldMit = (beschriftung, element, name, klasse) =>
-h('div', { class: 'le-ek-feld' + (klasse ? ' ' + klasse : '') }, h('label', { for: fid(name), text: beschriftung }), element);
-ek.titel = h('input', { class: 'le-feld', id: fid('titel'), type: 'text', maxlength: '120', autocomplete: 'off', placeholder: 'z. B. Mühle mit Zuführband' });
-ek.text = h('textarea', { class: 'le-feld le-ek-text', id: fid('text'), rows: '2', placeholder: 'Was soll die Anlage tun? Bedienung, Sicherheit, Besonderheiten – so, dass die KI daraus Anforderungen ableiten kann.' });
-const schalterFeld = (name) => h('input', { type: 'checkbox', id: fid(name) });
-ek.feedback = schalterFeld('feedback');
-ek.muster = schalterFeld('muster');
-ek.export = schalterFeld('export');
-ek.zwischenablage = schalterFeld('zwischenablage');
-ek.sperre = schalterFeld('sperre');
-const schalterMit = (feld, name, beschriftung, erklaerung) =>
-h('div', { class: 'le-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }),
-h('span', { class: 'le-ek-info', tabindex: '0', 'data-tipp': erklaerung, text: '?' }));
-ek.schalter = h('div', { class: 'le-ek-schalter', role: 'group', 'aria-labelledby': fid('schalter') },
-h('span', { class: 'le-ek-schalter-titel', id: fid('schalter'), text: 'Für Schüler freigeben:' }),
-schalterMit(ek.feedback, 'feedback', 'Lösung prüfen',
-'Schüler bekommen den Knopf „Lösung prüfen“. Er zeigt, welche Anforderungen ihre Schaltung erfüllt und wo der Fehler steckt, wenn es nur einer ist. Für Übungen an, für bewertete Tests meist aus.'),
-schalterMit(ek.muster, 'muster', 'Musterlösung',
-'Schüler bekommen den Knopf „Musterlösung“ und schalten damit während der Bearbeitung zwischen ihrer Lösung und der Musterlösung um. Für bewertete Tests aus.'),
-schalterMit(ek.export, 'export', 'Speichern und Öffnen',
-'Schüler bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihre Lösung als Datei und arbeiten später daran weiter. Auf einer Moodle-Seite (Element) laden die Schüler die Datei herunter; moocp fragt Sie dafür beim Schreiben der Seite in einer roten Codewarnung. Für bewertete Tests aus.'),
-schalterMit(ek.zwischenablage, 'zwischenablage', 'Zwischenablage',
-'Schüler bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'));
-ek.sperrGruppe = h('div', { class: 'le-ek-schalter', role: 'group', 'aria-labelledby': fid('sperrtitel') },
-h('span', { class: 'le-ek-schalter-titel', id: fid('sperrtitel'), text: 'Sperre:' }),
-schalterMit(ek.sperre, 'sperre', 'Ausgangsstellung sperren',
-'Schüler können die Bausteine, Eingänge und Ausgänge der Ausgangsstellung nicht verschieben, löschen oder umbeschriften und ihre Leitungen und Negationen nicht ändern. Sie ergänzen eigene Bausteine und schließen freie Anschlüsse an. Hier im Editor bleibt alles änderbar. Die Punkte hängen nie von der Sperre ab.'));
-ek.textMehr = h('button', { type: 'button', class: 'le-knopf le-ek-mehr', 'aria-expanded': 'false', 'aria-controls': fid('text'), title: 'Aufgabentext groß oder klein anzeigen', text: 'Text aufklappen' });
-zeigeKopfFelder();
-ek.datei = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
-ek.stand = h('span', { class: 'le-ek-stand', text: 'Ungespeicherte Änderungen', hidden: true });
-ek.abbrechen = typeof optionen.beiAbbruch === 'function'
-? h('button', { type: 'button', class: 'le-knopf', title: 'Schließt den Editor, ohne der KI einen Entwurf zu geben', text: 'Abbrechen' })
-: null;
-ek.fertig = anKi
-? h('button', { type: 'button', class: 'le-knopf le-knopf-ok', title: 'Gibt den Entwurf an die KI und beendet den Editor (Strg+S)', text: 'Fertig – an die KI geben' })
-: null;
-ek.meldung = h('div', { class: 'le-ek-meldung', role: 'status', hidden: true });
-erstellKopf = h('div', { class: 'le-erstellkopf' },
-h('div', { class: 'le-ek-zeile' },
-feldMit('Titel', ek.titel, 'titel', 'le-ek-breit'),
-ek.schalter, ek.sperrGruppe,
-ek.stand, ek.abbrechen, ek.fertig),
-h('div', { class: 'le-ek-zeile le-ek-textzeile' },
-feldMit('Aufgabentext (für die KI: Was soll die Anlage tun?)', ek.text, 'text', 'le-ek-breit'), ek.textMehr),
-ek.meldung);
-}
 const lesenBand = seitenband('le-lesenband', { role: 'status', hidden: !lesen },
 h('strong', { text: optionen.lesenHinweis || 'Abgegeben – nur Ansicht und Simulation' }));
 const wdTitel = h('strong', { class: 'le-wd-titel' });
@@ -17260,7 +16412,7 @@ const statusZeile = h('div', { class: 'le-status', tabindex: erstellen ? null : 
 const status = new Statuszeile(statusZeile, () => aktualisiereAnzeige());
 const zeigeMeldung = (text, fehler) => status.zeige(text, fehler);
 const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : '') + (fremd ? ' le-fremd' : ''), tabindex: '0' },
-...(fremd ? [haupt] : [lesenBand, erstellKopf, werkzeugleiste, erstellBand, musterBand, wiedergabeBand, haupt, statusleiste(statusZeile, debugKnopf), erstellen ? ek.datei : null, dateiWahl]));
+...(fremd ? [haupt] : [lesenBand, erstellt ? erstellt.kopf : null, werkzeugleiste, erstellt ? erstellt.band : null, musterBand, wiedergabeBand, haupt, statusleiste(statusZeile, debugKnopf), erstellt ? erstellt.dateiwahl : null, dateiWahl]));
 container.textContent = '';
 container.appendChild(wurzel);
 const menues = new Menue(wurzel, kennung, aufraeumer);
@@ -17377,14 +16529,7 @@ g.append(fig);
 knoten.push(g);
 }
 }
-const kiMarke = kiMarken.get(seite.id);
-if (kiMarke) {
-modell.bloecke.forEach((b, i) => {
-if (!kiMarke.has(b.id)) return;
-const k = kastenVon(b.typ);
-knoten[i].append(s('rect', { class: 'le-ki-marke', x: -7, y: -7, width: k.w + 14, height: k.h + 14, rx: 5 }));
-});
-}
+if (erstellt) erstellt.zeichneKiMarken(knoten);
 if (schwinger.size) {
 for (const g of knoten) {
 const id = g.getAttribute('data-id');
@@ -17464,39 +16609,7 @@ musterBand.classList.toggle('le-veraendert', veraendert);
 knoepfe.musterZurueck.hidden = !veraendert || lesen;
 knoepfe.musterZurueck.disabled = laeuft;
 }
-if (erstellen) {
-const id = seite.id;
-const probe = id === 'probe';
-wurzel.classList.toggle('le-seite-ausgang', id === 'eigen');
-wurzel.classList.toggle('le-seite-probe', probe);
-for (const [knopf, an] of [[knoepfe.seiteAusgang, id === 'eigen'], [knoepfe.seiteMuster, id === 'muster'], [knoepfe.seiteProbe, probe]]) {
-knopf.classList.toggle('le-aktiv', an);
-knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
-}
-erstellBand.classList.toggle('le-erstellband-muster', id === 'muster');
-erstellBand.classList.toggle('le-erstellband-probe', probe);
-erstellBandName.textContent = { eigen: 'Du bearbeitest: Ausgangsstellung', muster: 'Du bearbeitest: Musterlösung', probe: 'Ausprobieren – gehört nicht zur Aufgabe' }[id];
-erstellBandText.textContent = {
-eigen: 'Damit beginnen die Schüler (leer oder vorbereitet).',
-muster: 'So soll die Schaltung am Ende aussehen.',
-probe: 'Baue eine Lösung wie die Schüler und sieh mit „Lösung prüfen“, wie sie bewertet wird. „Fertig“ gibt sie nicht weiter; nach dem Schließen ist sie weg.',
-}[id];
-knoepfe.uebernehmeAM.hidden = probe;
-knoepfe.uebernehmeMA.hidden = probe;
-knoepfe.uebernehmeAM.disabled = laeuft;
-knoepfe.uebernehmeMA.disabled = laeuft;
-if (mitProbe) {
-for (const knopf of [knoepfe.probeVonAusgang, knoepfe.probeVonMuster]) {
-knopf.hidden = !probe;
-knopf.disabled = laeuft;
-}
-}
-ek.stand.hidden = !veraendert();
-if (ek.fertig) ek.fertig.disabled = anKiLaeuft;
-ek.meldung.textContent = kopfMeldung;
-ek.meldung.hidden = !kopfMeldung;
-ek.meldung.classList.toggle('le-ek-fehler', kopfFehler);
-}
+if (erstellt) erstellt.aktualisiere(laeuft);
 wiedergabeBand.hidden = !wd;
 if (wd) {
 const letzter = wd.zustaende.length - 1;
@@ -17525,8 +16638,7 @@ text = 'Nur Ansicht: Die Schaltung lässt sich nicht mehr ändern. Ziehen mit de
 } else if (platzTyp) {
 text = `${TYPNAMEN[platzTyp]} platzieren: auf die Arbeitsfläche klicken (Esc bricht ab).`;
 } else if (aufgabenSeite()) {
-text = 'Bausteine, Ein- und Ausgänge aus der Leiste auf die Fläche ziehen. Ein- und Ausgänge festlegen: Doppelklick (oder Rechtsklick → Eigenschaften) für Nummer, Name, Beschreibung und Schaltverhalten. '
-+ 'Verbinden: vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt. Doppelklick auf einen Pin negiert ihn. Entf löscht die Auswahl, Strg+Z macht rückgängig.';
+text = erstellt.statusText();
 } else {
 text = 'Bausteine, Ein- und Ausgänge aus der Leiste auf die Fläche ziehen. Verbinden: vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt. '
 + 'Ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn. '
@@ -17551,7 +16663,7 @@ rm.veraltet = !!rm.rechnet || rm.schluessel !== x.modell.pruefSchluessel();
 if (rm.veraltet) { rm.aktiv = null; rm.markiert = []; }
 }
 }
-if (erstellen) { kopfMeldung = ''; kopfFehler = false; }
+if (erstellt) erstellt.vergissMeldung();
 zeichne();
 zeichneRueckmeldung();
 if (typeof optionen.beiAenderung === 'function') {
@@ -17848,28 +16960,7 @@ flaeche.scrollLeft = seite.scroll.x; flaeche.scrollTop = seite.scroll.y;
 if (!seite.gezeigt) { seite.gezeigt = true; einpassen(true); }
 zeichneRueckmeldung();
 }
-function probeVon(von) {
-if (sim) return;
-satz.uebernimm(von, 'probe');
-auswahl.leere();
-geaendert();
-einpassen(true);
-zeigeMeldung(`Die ${SEITENNAME[von]} ist geladen. Strg+Z nimmt es zurück.`);
-}
-if (erstellen) {
-knoepfe.seiteAusgang.addEventListener('click', () => wechsleSeite('eigen'));
-knoepfe.seiteMuster.addEventListener('click', () => wechsleSeite('muster'));
-knoepfe.seiteProbe.addEventListener('click', () => {
-if (mitProbe) wechsleSeite('probe');
-else zeigeMeldung(OHNE_ANFORDERUNGEN);
-});
-knoepfe.uebernehmeAM.addEventListener('click', () => uebernehmen('eigen', 'muster'));
-knoepfe.uebernehmeMA.addEventListener('click', () => uebernehmen('muster', 'eigen'));
-if (mitProbe) {
-knoepfe.probeVonAusgang.addEventListener('click', () => probeVon('eigen'));
-knoepfe.probeVonMuster.addEventListener('click', () => probeVon('muster'));
-}
-}
+if (erstellt) erstellt.verdrahteSeiten();
 if (knoepfe.muster) {
 knoepfe.muster.addEventListener('click', () => wechsleSeite(istMuster() ? 'eigen' : 'muster'));
 knoepfe.musterZurueck.addEventListener('click', () => {
@@ -17879,146 +16970,9 @@ auswahl.leere();
 geaendert();
 });
 }
-function frageWennVeraendert(tu) {
-if (!veraendert()) { tu(); return; }
-frage('Ungespeicherte Änderungen', 'Die Änderungen seit dem letzten Speichern gehen verloren, wenn du jetzt weitermachst.', 'Verwerfen und weitermachen', tu);
-}
-function setzeKopfMeldung(text, fehler) {
-kopfMeldung = text;
-kopfFehler = !!fehler;
-aktualisiereAnzeige();
-}
-function zeigeKopfFelder() {
-ek.titel.value = entwurf.titel;
-ek.text.value = entwurf.aufgabentext;
-ek.feedback.checked = entwurf.anzeige.feedback === true;
-ek.muster.checked = entwurf.anzeige.musterloesung === true;
-ek.export.checked = entwurf.anzeige.export === true;
-ek.zwischenablage.checked = entwurf.anzeige.zwischenablage === true;
-ek.sperre.checked = entwurf.vorgabeGesperrt === true;
-}
-const KI_MARKE_MS = 6000;
-const KI_FELDER = { titel: 'Titel', aufgabentext: 'Aufgabentext', schalter: 'Schalter für Schüler', 'ein- und ausgaenge': 'Namen der Ein- und Ausgänge' };
-function uebernimmKiEntwurf(quelle) {
-if (!erstellen) throw new Error('Nur im Erstellmodus.');
-if (sim) setzeModus('bearbeiten');
-const r = entwurf.uebernimm(quelle);
-kiMarken = new Map();
-for (const id of Object.keys(r.seiten)) if (r.seiten[id].ids.length) kiMarken.set(id, new Set(r.seiten[id].ids));
-global.clearTimeout(kiMarkenTimer);
-if (kiMarken.size) kiMarkenTimer = global.setTimeout(() => { kiMarken = new Map(); zeichne(); }, KI_MARKE_MS);
-zeigeKopfFelder();
-geaendert();
-const teile = [];
-const schaltungen = [];
-for (const id of ['eigen', 'muster']) {
-const x = r.seiten[id];
-const z = [];
-if (x.neu) z.push(x.neu + ' neu');
-if (x.geaendert) z.push(x.geaendert + ' geändert');
-if (x.entfernt) z.push(x.entfernt + ' entfernt');
-if (z.length) { teile.push(`${SEITENNAME[id]} (${z.join(', ')})`); schaltungen.push(id); }
-}
-for (const f of r.felder) if (KI_FELDER[f]) teile.push(KI_FELDER[f]);
-let text = teile.length ? `Die KI hat geändert: ${teile.join('; ')}.` : 'Die KI hat den Entwurf neu geschickt; es gab nichts zu ändern.';
-if (schaltungen.length) text += ` Strg+Z nimmt die Änderung an der Schaltung zurück${schaltungen.length > 1 ? ' (je Seite)' : ''}.`;
-if (r.hinweise.length) text += ' ' + r.hinweise.join(' ');
-setzeKopfMeldung(text, false);
-return r;
-}
-const UEBERNOMMEN = { 'eigen>muster': 'Die Ausgangsstellung ist jetzt auch die Musterlösung.', 'muster>eigen': 'Die Musterlösung ist jetzt auch die Ausgangsstellung.' };
-const SEITENNAME = { eigen: 'Ausgangsstellung', muster: 'Musterlösung' };
-function uebernehmen(von, nach) {
-if (sim) return;
-const tu = () => {
-if (!satz.uebernimm(von, nach)) return;
-wechsleSeite(nach);
-auswahl.leere();
-geaendert();
-einpassen(true);
-setzeKopfMeldung(UEBERNOMMEN[von + '>' + nach] + ' Strg+Z nimmt es zurück.', false);
-};
-if (!satz.finde(nach).modell.bloecke.length) { tu(); return; }
-frage(`${SEITENNAME[nach]} ersetzen`, `Die ${SEITENNAME[nach]} ist nicht leer. Sie wird durch die Schaltung der Seite „${SEITENNAME[von]}“ ersetzt. Auf der ${SEITENNAME[nach]} nimmt Strg+Z das zurück.`, 'Ersetzen', tu);
-}
-function neustart(quelle, text) {
-beende();
-starte(container, quelle, { ...optionen, startMeldung: text || '', einfuehrung: false });
-}
-function zeigeEinfuehrung() {
-const ok = h('button', { type: 'button', class: 'le-knopf le-knopf-ok', text: 'Verstanden' });
-ok.addEventListener('click', schliesseDialog);
-oeffneDialog('So arbeitest du mit dem Editor', h('div', { class: 'le-dialog-inhalt' },
-h('p', { class: 'le-frage-text', text: 'Mit den Knöpfen „Ausgangsstellung“ und „Musterlösung“ schaltest du hin und her zwischen der Aufgabe, mit der die Schüler beginnen, und der Musterlösung.' }),
-h('p', { class: 'le-frage-text', text: 'Baue zuerst die Musterlösung, übernimm sie dann mit „Musterlösung als Ausgangsstellung“ und lösche dort alles, was die Schüler selbst bauen sollen.' }),
-h('p', { class: 'le-frage-text', text: 'Stelle mit den Häkchen oben unter „Für Schüler freigeben“ ein, welche Knöpfe die Schüler bekommen, z. B. „Lösung prüfen“ oder „Musterlösung“; das „?“ daneben erklärt jedes Häkchen.' }),
-h('div', { class: 'le-form-knoepfe' }, ok)), true);
-ok.focus({ preventScroll: true });
-}
-function leseDatei(datei) {
-const fehler = (text) => setzeKopfMeldung(text, true);
-const leser = new global.FileReader();
-leser.onerror = () => fehler(`„${datei.name}“ konnte nicht gelesen werden.`);
-leser.onload = () => {
-let daten;
-try {
-daten = JSON.parse(String(leser.result).replace(/^\uFEFF/, ''));
-} catch (f) {
-fehler(`„${datei.name}“ ist keine gültige JSON-Datei (${f.message}).`);
-return;
-}
-const erkannt = daten && typeof daten === 'object' && !Array.isArray(daten)
-&& ['titel', 'eingaenge', 'ausgangsstellung', 'musterloesung'].some((k) => k in daten);
-if (!erkannt) { fehler(`„${datei.name}“ ist weder ein Entwurf (*.entwurf.json) noch eine aufgabe.json.`); return; }
-neustart(daten, `„${datei.name}“ geladen.`);
-};
-leser.readAsText(datei, 'utf-8');
-}
-function gibAnKi() {
-const stand = entwurf.exportiere();
-const schluessel = entwurf.schluessel();
-anKiLaeuft = true;
-setzeKopfMeldung('Der Entwurf wird an die KI gegeben …', false);
-Promise.resolve().then(() => optionen.beiFertig(stand)).then(
-() => { basis = schluessel; },
-(f) => setzeKopfMeldung(`Der Entwurf konnte nicht an die KI gegeben werden: ${f && f.message ? f.message : f} Er bleibt hier erhalten; versuche es noch einmal.`, true),
-).then(() => { anKiLaeuft = false; aktualisiereAnzeige(); });
-}
-function brecheAb() {
-const tu = () => Promise.resolve().then(() => optionen.beiAbbruch()).catch((f) => setzeKopfMeldung(`Das Abbrechen ist nicht gelungen: ${f && f.message ? f.message : f}`, true));
-if (!veraendert()) { tu(); return; }
-frage('Abbrechen', 'Die Änderungen gehen verloren, und die KI bekommt keinen Entwurf.', 'Verwerfen und abbrechen', tu);
-}
-function schreibeDatei() {
-const schluessel = entwurf.schluessel();
-const datei = { name: dateiname(entwurf.titel), text: formatiereJson(entwurf.exportiere()) + '\n', mime: 'application/json' };
-ablageUi.speichereUnterNamen(datei, {
-erstellen: true,
-gespeichert: (name, heruntergeladen) => {
-basis = schluessel;
-setzeKopfMeldung(heruntergeladen
-? 'Gespeichert als ' + name + ' im Download-Ordner. Sag der KI: Entwurf liegt im Download-Ordner.'
-: 'Gespeichert als ' + name + '. Sag der KI, in welchem Ordner der Entwurf liegt.', false);
-},
-misslungen: () => setzeKopfMeldung('Das Speichern ist nicht gelungen.', true),
-});
-}
-function speichern() {
-const hinweise = entwurf.hinweise();
-const tu = anKi ? gibAnKi : schreibeDatei;
-if (!hinweise.length) { tu(); return; }
-frage(anKi ? 'Vor dem Weitergeben' : 'Vor dem Speichern', `Das fällt auf. Du kannst trotzdem ${anKi ? 'weitergeben' : 'speichern'}; die KI fragt dann nach, was fehlt.`, anKi ? 'Trotzdem an die KI geben' : 'Trotzdem speichern', tu,
-h('ul', { class: 'le-ek-hinweise' }, ...hinweise.map((t) => h('li', { text: t }))), 'Zurück zum Bearbeiten');
-}
-function vorVerlassen(e) {
-if (!veraendert()) return undefined;
-e.preventDefault();
-e.returnValue = '';
-return '';
-}
 let abgebaut = false;
 function beende() {
-global.clearTimeout(kiMarkenTimer);
+if (erstellt) erstellt.beende();
 abgebaut = true;
 aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
 schliesseDialog();
@@ -18098,25 +17052,7 @@ if (lesen || sim) return;
 ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'), erstellen);
 }
 function dateiEintraege() {
-if (erstellen) {
-const beispiele = optionen.beispiele || global.LOGO_BEISPIELE || {};
-const eintraege = [
-{ text: 'Neu', titel: 'Eine leere Aufgabe beginnen', tu: () => frageWennVeraendert(() => neustart({}, 'Neue, leere Aufgabe.')) },
-{ text: 'Öffnen …', kuerzel: 'Strg+O', titel: 'Einen Entwurf (*.entwurf.json) oder eine aufgabe.json öffnen', tu: () => frageWennVeraendert(() => ek.datei.click()) },
-];
-const namen = Object.keys(beispiele);
-if (namen.length) {
-eintraege.push({
-text: 'Beispiel öffnen', titel: 'Eine Beispielaufgabe als Vorlage öffnen (sie wird kopiert, das Beispiel bleibt unverändert)',
-unter: namen.map((n) => ({ text: beispiele[n].titel || n, tu: () => frageWennVeraendert(() => neustart(klon(beispiele[n]), `Beispiel „${beispiele[n].titel || n}“ als Vorlage geöffnet.`)) })),
-});
-}
-eintraege.push({ trenner: true }, anKi
-? { text: 'Fertig – an die KI geben', kuerzel: 'Strg+S', titel: 'Gibt den Entwurf an die KI und beendet den Editor', aus: anKiLaeuft, grund: 'Der Entwurf wird gerade an die KI gegeben.', tu: speichern }
-: { text: 'Speichern', kuerzel: 'Strg+S', titel: 'Speichert den Entwurf als Datei *.entwurf.json, die die KI liest', tu: speichern });
-eintraege.push({ trenner: true }, ...ablage.dateiEintraegeZwischenablage({ angezeigteSeite: true, sim, kopieren: kopiereStand, laden: ladeAusZwischenablage }));
-return eintraege;
-}
+if (erstellt) return erstellt.dateiEintraege();
 return ablage.dateiEintraegeLoesung({
 mitExport, mitZwischenablage, lesen, sim, speichernMoeglich: optionen.dateiErzeugen !== null,
 titel: {
@@ -18138,42 +17074,7 @@ leser.onload = () => ladeStand(String(leser.result), datei.name);
 leser.readAsText(datei, 'utf-8');
 });
 }
-if (erstellen) {
-ek.titel.addEventListener('input', () => { entwurf.titel = ek.titel.value; kopfMeldung = ''; kopfFehler = false; aktualisiereAnzeige(); });
-ek.text.addEventListener('input', () => { entwurf.aufgabentext = ek.text.value; kopfMeldung = ''; kopfFehler = false; aktualisiereAnzeige(); });
-ek.textMehr.addEventListener('click', () => {
-const auf = ek.text.rows === 2;
-ek.text.rows = auf ? 8 : 2;
-ek.textMehr.textContent = auf ? 'Text zuklappen' : 'Text aufklappen';
-ek.textMehr.setAttribute('aria-expanded', auf ? 'true' : 'false');
-});
-const schalter = (feldName, element) => element.addEventListener('change', () => {
-entwurf.anzeige[feldName] = element.checked;
-kopfMeldung = ''; kopfFehler = false;
-aktualisiereAnzeige();
-zeichneRueckmeldung();   // die Zeile „Schüler sehen diese Rückmeldung nicht“ der Seite „Ausprobieren“
-});
-schalter('feedback', ek.feedback);
-schalter('musterloesung', ek.muster);
-schalter('export', ek.export);
-schalter('zwischenablage', ek.zwischenablage);
-ek.sperre.addEventListener('change', () => {
-entwurf.vorgabeGesperrt = ek.sperre.checked;
-kopfMeldung = ''; kopfFehler = false;
-aktualisiereAnzeige();
-});
-ek.datei.addEventListener('change', () => {
-const datei = ek.datei.files && ek.datei.files[0];
-ek.datei.value = '';                                   // dieselbe Datei darf noch einmal gewählt werden
-if (datei) leseDatei(datei);
-});
-if (ek.abbrechen) ek.abbrechen.addEventListener('click', brecheAb);
-if (ek.fertig) ek.fertig.addEventListener('click', speichern);
-if (optionen.warnungBeimVerlassen === true) {
-global.addEventListener('beforeunload', vorVerlassen);
-aufraeumer.push(() => global.removeEventListener('beforeunload', vorVerlassen));
-}
-}
+if (erstellt) erstellt.verdrahteKopf();
 verdrahteZoom({ knoepfe, ansicht, flaeche });
 verdrahteVollbild({ knopf: knoepfe.vollbild, element: wurzel, melde: zeigeMeldung, aufraeumer, entferntesAbmelden: true });
 const waehleKnoten = (ids) => auswahl.waehleKnoten(ids);
@@ -18624,7 +17525,7 @@ angezeigteSeite: seite.id,
 nurLesen: lesen,
 zoom: ansicht.zoom,
 statusmeldung: status.meldung || null,
-...(erstellen ? { kopfmeldung: kopfMeldung || null, veraendertSeitSpeichern: veraendert(), anKiLaeuft } : {}),
+...(erstellt ? erstellt.debugStand() : {}),
 })],
 ['Aufgabe', () => (erstellen ? entwurf.exportiere() : debugAufgabe(aufgabe))],
 ['Angezeigte Seite: Schaltung', () => seitenInfo(seite)],
@@ -18682,11 +17583,14 @@ return ansicht.zoom;
 },
 einpassen: () => einpassen(false),
 pruefe: pruefeLoesung,
-entwurf: () => (erstellen ? entwurf.exportiere() : null),
+entwurf: () => (erstellt ? erstellt.entwurfDatei() : null),
 veraendert,
 zieht: () => !!aktion || leistenZug.zieht(),
-uebernimmEntwurf: uebernimmKiEntwurf,
-meldung: (text, fehler) => setzeKopfMeldung(text, fehler),
+uebernimmEntwurf: (quelle) => {
+if (!erstellt) throw new Error('Nur im Erstellmodus.');
+return erstellt.uebernimmEntwurf(quelle);
+},
+meldung: (text, fehler) => { if (erstellt) erstellt.meldung(text, fehler); },
 beende,
 };
 if (fremd) {
@@ -18701,10 +17605,7 @@ seite.gezeigt = true;
 const standAbweichung = !erstellen && optionen.stand ? eigen.modell.vorgabeAbweichung(optionen.stand) : null;
 if (standAbweichung) zeigeMeldung(standAbweichung + ' Dein Stand wird so gezeigt, wie du ihn gespeichert hast.', true);
 if (lesen && kannPruefen()) pruefeLoesung();     // nach der Abgabe steht die Rückmeldung sofort da
-if (erstellen && optionen.einfuehrung === true) zeigeEinfuehrung();
-if (erstellen && typeof optionen.beiStart === 'function') {
-try { optionen.beiStart(editor); } catch (fehler) { console.error('LogoEditor: beiStart', fehler); }
-}
+if (erstellt) erstellt.starteFertig(editor);
 return editor;
 }
 const LogoEditor = {
@@ -18715,7 +17616,7 @@ druckBausteine, druckVorlage,
 _modell: {
 Modell, neu: (aufgabe) => new Modell(aufgabe), FORMEN, wegBerechnen, routeLeitungen, verzweigungen, raster, LAYOUT,
 Seiten, ausdruckGroessen, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
-ErstellModell, ProbeModell, Entwurf, dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN,
+dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN, MERKER_NUMMERN, ART_VORGABE,
 },
 };
 global.LogoEditor = LogoEditor;

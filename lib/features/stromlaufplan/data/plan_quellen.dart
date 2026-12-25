@@ -146,10 +146,19 @@ const planEditorDateien = <String>[
   'stromlaufplan/editor/strompfade.js',
   'stromlaufplan/editor/sim-modus.js',
   'stromlaufplan/editor/rueckmeldung-ansicht.js',
-  'stromlaufplan/editor/aufgabenkopf.js',
   'stromlaufplan/editor/datei.js',
   'stromlaufplan/editor/editor.js',
 ];
+
+/// Was nur die Seite des Erstellmodus zusätzlich lädt, nach [planEditorDateien]
+/// und vor [planLogoEditorDateien]: der Kopf der Aufgabe und der Entwurf der
+/// Lehrkraft, dazu ihr Stil nach [planEditorStile]. Frage, Element und
+/// Papierfassung betten es nicht ein.
+const planErstellDateien = <String>[
+  'stromlaufplan/editor/aufgabenkopf.js',
+  'stromlaufplan/editor/erstellen.js',
+];
+const planErstellStil = 'stromlaufplan/editor/erstellen.css';
 
 /// Die Stile des Plan-Editors unter `web/` in Reihenfolge: die gemeinsamen, dann
 /// `plan.css`.

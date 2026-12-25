@@ -40,7 +40,8 @@ void main() {
     quellen = await StackQuellen.ausWebOrdner();
     engine = JsEngine();
     final r = engine.auswerten(
-      '${quellen.logoSim}\n${quellen.editor}\n;typeof LogoEditor',
+      '${quellen.logoSim}\n${quellen.editor}\n;'
+      '${File('web/$logikErstellDatei').readAsStringSync()}\n;typeof LogoEditor',
     );
     expect(r.istFehler, isFalse, reason: r.text);
   });
