@@ -30,12 +30,12 @@
   const Modell = global.PlanRueckmeldung;
   const Pruefung = global.PlanPruefung;
   const Symbole = global.PlanSymbole;
-  if (!EditorTeile || !EditorTeile.dom || !Modell || !Pruefung || !Symbole) {
+  if (!EditorTeile || !EditorTeile.dom || !EditorTeile.pruefrahmen || !Modell || !Pruefung || !Symbole) {
     throw new Error('PlanRueckmeldungAnsicht: EditorTeile.dom, PlanRueckmeldung, PlanPruefung und PlanSymbole müssen vorher geladen sein.');
   }
   const { h } = EditorTeile.dom;
 
-  const ZEICHEN = { ok: '✓', falsch: '✗', offen: '○' };
+  const Rahmen = EditorTeile.pruefrahmen;
   /** So lange läuft eine Prüfung, bevor die Spalte Fortschritt und den Knopf zum Abbrechen zeigt. */
   const FORTSCHRITT_NACH_MS = 400;
   const TAKT_MS = 500;
@@ -78,32 +78,27 @@
       an.sperre ? h('span', { text: an.sperre }) : null);
   }
 
-  function zeileKnoten(z, alt, kennung) {
-    const grund = z.grund === null ? null : z.grundK === null
-      ? h('span', { class: 'sp-fb-grund', text: z.grund })
-      : h('button', { type: 'button', class: 'sp-fb-grund sp-fb-grundlink', 'data-grund': z.grundK, title: 'Zur genannten Anforderung springen', text: z.grund });
-    const text = h('span', { class: 'sp-fb-zeilentext' },
-      h('span', { class: 'sp-fb-text', text: z.text }),
-      grund,
-      z.verstoesse.length ? verstoesseKnoten(z.verstoesse, alt, kennung + ':' + z.k) : null,
-      z.schritte.length ? ablaufKnoten('Gegenbeispiel: So wird die Anforderung verletzt', z.schritte) : null);
-    const zeile = h('div', { class: 'sp-fb-zeile sp-fb-' + z.art + (alt ? ' sp-fb-alt' : '') },
-      h('span', { class: 'sp-fb-zeichen', 'aria-hidden': 'true', text: ZEICHEN[z.art] }), text,
-      z.punkte === null ? null : h('span', { class: 'sp-fb-pkt', text: z.punkte }));
-    return h('li', { 'data-k': z.k }, zeile);
+  function zeileKnoten(spalte, z, alt, kennung) {
+    return spalte.zeile({
+      k: z.k, art: z.art, klassen: alt ? ['alt'] : [], text: z.text, grund: z.grund, grundK: z.grundK, punkte: z.punkte,
+      anhang: [
+        z.verstoesse.length ? verstoesseKnoten(z.verstoesse, alt, kennung + ':' + z.k) : null,
+        z.schritte.length ? ablaufKnoten('Gegenbeispiel: So wird die Anforderung verletzt', z.schritte) : null,
+      ],
+    });
   }
 
-  function gruppeKnoten(g, alt, kennung) {
+  function gruppeKnoten(spalte, g, alt, kennung) {
     return h('section', { class: 'sp-fb-gruppe' },
       h('h3', { class: 'sp-fb-gruppentitel', text: g.titel }),
-      h('ul', { class: 'sp-fb-liste' }, ...g.zeilen.map((z) => zeileKnoten(z, alt, kennung))));
+      h('ul', { class: 'sp-fb-liste' }, ...g.zeilen.map((z) => zeileKnoten(spalte, z, alt, kennung))));
   }
 
   /**
    * Der Inhalt der Spalte zu einer Ansicht des Ansichtsmodells; `alt`: die Lösung hat sich seither geändert; `kennung` trennt die
    * Verstöße zweier Ansichten in einer Spalte.
    */
-  function ansichtKnoten(an, alt, kennung) {
+  function ansichtKnoten(spalte, an, alt, kennung) {
     if (!an.gueltig) {
       return [h('div', { class: 'sp-fb-fehler' }, h('strong', { text: an.fehlerKopf }), liste('sp-fb-fehlerliste', an.fehler))];
     }
@@ -115,7 +110,7 @@
     const teile = [];
     if (an.fehlt) teile.push(fehltKnoten(an, alt, kennung));
     if (an.summe) teile.push(h('div', { class: 'sp-fb-summe' }, h('span', { class: 'sp-fb-punkte', text: an.summe })));
-    an.gruppen.forEach((g) => teile.push(gruppeKnoten(g, alt, kennung)));
+    an.gruppen.forEach((g) => teile.push(gruppeKnoten(spalte, g, alt, kennung)));
     if (an.hinweise.length) {
       const mehr = an.hinweise.length - MAX_HINWEISE;
       teile.push(h('div', { class: 'sp-fb-hinweise' }, h('strong', { text: 'Hinweise' }),
@@ -137,27 +132,8 @@
   function standKnoten(rm) {
     if (rm.abgebrochen) return [h('div', { class: 'sp-fb-veraltet', text: 'Die Prüfung wurde abgebrochen. Mit „Lösung prüfen“ startest du sie neu.' })];
     if (rm.rechnet) return [fortschrittKnoten(rm)];
-    if (rm.veraltet) return [h('div', { class: 'sp-fb-veraltet', text: 'Lösung geändert – neu prüfen' })];
+    if (rm.veraltet) return [h('div', { class: 'sp-fb-veraltet', text: Rahmen.VERALTET })];
     return [];
-  }
-
-  // ==================================================================
-  // Zeitgeber
-  // ==================================================================
-  /** Zeitgeber, die beim Abbau des Editors verschwinden: `plane(fn, ms)` gibt eine Funktion zurück, die den Aufruf zurücknimmt. */
-  function zeitplanung(k) {
-    const zeitgeber = new Set();
-    let abgebaut = false;
-    k.aufraeumer.push(() => {
-      abgebaut = true;
-      zeitgeber.forEach((id) => global.clearTimeout(id));
-      zeitgeber.clear();
-    });
-    return function plane(fn, ms) {
-      const id = global.setTimeout(() => { zeitgeber.delete(id); if (!abgebaut) fn(); }, ms);
-      zeitgeber.add(id);
-      return () => { global.clearTimeout(id); zeitgeber.delete(id); };
-    };
   }
 
   // ==================================================================
@@ -269,10 +245,10 @@
     if (oben < f.scrollTop + RAND_PX || unten > f.scrollTop + f.clientHeight - RAND_PX) f.scrollTop = Math.max(0, (oben + unten) / 2 - f.clientHeight / 2);
   }
 
-  /** Die Klicks in der Spalte: Prüfung abbrechen, zur genannten Zeile springen, die Bauteile eines Verstoßes wählen. */
-  function bedienung(k, inhalt, plane, aktionen) {
+  /** Die Klicks in der Spalte: Prüfung abbrechen und die Bauteile eines Verstoßes wählen (zur Zeile springt der Rahmen). */
+  function bedienung(k, spalte, aktionen) {
     function markiereAktiven(nummern) {
-      inhalt.querySelectorAll('.sp-fb-verstoss').forEach((knopf) => knopf.classList.toggle('sp-fb-aktiv', nummern.indexOf(knopf.getAttribute('data-nr')) >= 0));
+      spalte.inhalt.querySelectorAll('.sp-fb-verstoss').forEach((knopf) => knopf.classList.toggle('sp-fb-aktiv', nummern.indexOf(knopf.getAttribute('data-nr')) >= 0));
     }
 
     function waehleVerstoss(knopf) {
@@ -287,23 +263,8 @@
       markiereAktiven([nr]);
     }
 
-    /** Klick auf den Grund einer nicht angerechneten Zeile: zur genannten Anforderung blättern und sie kurz hervorheben. */
-    function zeigeZeile(nr) {
-      const eintrag = inhalt.querySelector('li[data-k="' + nr + '"]');
-      if (!eintrag) return;
-      eintrag.scrollIntoView({ block: 'nearest' });
-      eintrag.classList.add('sp-fb-blitz');
-      plane(() => eintrag.classList.remove('sp-fb-blitz'), 1600);
-    }
-
-    inhalt.addEventListener('click', (e) => {
-      const ziel = (name) => (e.target.closest ? e.target.closest('[' + name + ']') : null);
-      if (ziel('data-abbruch')) { aktionen.bricheAb(); return; }
-      const grund = ziel('data-grund');
-      if (grund) { zeigeZeile(Number(grund.getAttribute('data-grund'))); return; }
-      const verstoss = ziel('data-bauteile');
-      if (verstoss) waehleVerstoss(verstoss);
-    });
+    spalte.beiKlick('data-abbruch', () => aktionen.bricheAb());
+    spalte.beiKlick('data-bauteile', (bauteile, knopf) => waehleVerstoss(knopf));
     return { markiereAktiven };
   }
 
@@ -327,17 +288,12 @@
       : '');
     /** Die Seite zeigt die Formverstöße der Musterlösung live (nur der Erstellmodus). */
     const liveSeite = (s) => k.mitFormLive && s.id === 'muster';
-    let zu = false;
+    const plane = Rahmen.zeitplanung(k.aufraeumer);
+    const spalte = Rahmen.spalte({ praefix: 'sp', klasse: 'sp-rueckmeldung', zuKlasse: 'sp-zu', plane, zeichne: () => zeichneRueckmeldung() });
 
-    const fbZu = h('button', { type: 'button', class: 'sp-fb-zu' });
-    const inhalt = h('div', { class: 'sp-fb-inhalt' });
-    const titel = h('span', { class: 'sp-fb-titel', text: 'Rückmeldung' });
-    const rahmen = h('div', { class: 'sp-rueckmeldung', hidden: true }, h('div', { class: 'sp-fb-innen' }, h('div', { class: 'sp-fb-kopf' }, titel, fbZu), inhalt));
-
-    const plane = zeitplanung(k);
     const lauf = pruefungen(k, plane, () => zeichneRueckmeldung(), stand);
     const live = formLive(k, plane, () => zeichneRueckmeldung());
-    const klicks = bedienung(k, inhalt, plane, {
+    const klicks = bedienung(k, spalte, {
       bricheAb: () => lauf.bricheAb(),
       // Es ist höchstens ein Verstoß hervorgehoben: der der Formverstöße ('l') oder der der Prüfung ('p').
       merkeAktiven: (nr) => {
@@ -354,7 +310,7 @@
       teile.push(notiz('Die Musterlösung darf gegen keine dieser Regeln verstoßen. Die Liste folgt deinen Änderungen.'));
       if (s.formAn) {
         teile.push(h('h2', { class: 'sp-fb-abschnitt', text: 'Formverstöße' }));
-        ansichtKnoten(s.formAn, false, 'l').forEach((n) => teile.push(n));
+        ansichtKnoten(spalte, s.formAn, false, 'l').forEach((n) => teile.push(n));
       }
       if (!rm && kannPruefen()) {
         teile.push(h('h2', { class: 'sp-fb-abschnitt', text: 'Punkte der Musterlösung' }));
@@ -366,7 +322,7 @@
         if (!rm.veraltet && an.gueltig && !an.schwingt && rm.bericht.punkte < rm.bericht.hoechstpunkte) {
           teile.push(h('div', { class: 'sp-fb-fehler', text: 'Die Musterlösung bekommt nicht alle Punkte. Die Prüfung der Aufgabe verlangt die volle Punktzahl: Baue die Musterlösung fertig oder ändere die Anforderungen.' }));
         }
-        ansichtKnoten(an, rm.veraltet, 'p').forEach((n) => teile.push(n));
+        ansichtKnoten(spalte, an, rm.veraltet, 'p').forEach((n) => teile.push(n));
       }
       return teile;
     }
@@ -381,7 +337,7 @@
       }
       if (rm.bericht) {
         const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
-        ansichtKnoten(an, rm.veraltet, 'p').forEach((n) => teile.push(n));
+        ansichtKnoten(spalte, an, rm.veraltet, 'p').forEach((n) => teile.push(n));
       }
       return teile;
     }
@@ -390,14 +346,11 @@
       const s = k.seite;
       const istMuster = liveSeite(s);
       const teile = istMuster ? teileDerMusterloesung(s) : teileDerPruefung(s);
-      rahmen.hidden = teile.length === 0 || (istMuster && !s.formAn && !s.rueckmeldung);
-      if (rahmen.hidden) return;
-      rahmen.classList.toggle('sp-zu', zu);
-      fbZu.textContent = zu ? '◂' : '▸';
-      fbZu.title = zu ? 'Rückmeldung ausklappen' : 'Rückmeldung einklappen';
-      fbZu.setAttribute('aria-label', fbZu.title);
-      titel.textContent = istMuster ? 'Prüfung der Musterlösung' : 'Rückmeldung';
-      inhalt.replaceChildren(...teile);
+      spalte.rahmen.hidden = teile.length === 0 || (istMuster && !s.formAn && !s.rueckmeldung);
+      if (spalte.rahmen.hidden) return;
+      spalte.zeige();
+      spalte.titel.textContent = istMuster ? 'Prüfung der Musterlösung' : 'Rückmeldung';
+      spalte.inhalt.replaceChildren(...teile);
       klicks.markiereAktiven([s.fbAktiv, s.rueckmeldung ? s.rueckmeldung.fbAktiv : null]);
     }
 
@@ -405,7 +358,7 @@
     function pruefe() {
       if (!kannPruefen() || k.sim) return null;
       const rm = lauf.starte();
-      zu = false;
+      spalte.oeffne();
       k.status.meldung = '';
       k.zeichne();
       zeichneRueckmeldung();
@@ -438,9 +391,8 @@
       else zeichneRueckmeldung();
     }
 
-    fbZu.addEventListener('click', () => { zu = !zu; zeichneRueckmeldung(); });
     return {
-      rahmen: rahmen, kannPruefen: kannPruefen, ohneAnforderungen: OHNE_ANFORDERUNGEN, pruefe: pruefe, pruefeVomKnopf: pruefeVomKnopf,
+      rahmen: spalte.rahmen, kannPruefen: kannPruefen, ohneAnforderungen: OHNE_ANFORDERUNGEN, pruefe: pruefe, pruefeVomKnopf: pruefeVomKnopf,
       nachAenderung: nachAenderung, nachSeitenwechsel: nachSeitenwechsel, zeige: zeichneRueckmeldung,
     };
   }

@@ -99,7 +99,7 @@
   const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf, rastermuster } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
-  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste || !EditorTeile.zeigerzug || !EditorTeile.tasten) {
+  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste || !EditorTeile.zeigerzug || !EditorTeile.tasten || !EditorTeile.pruefrahmen) {
     throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, fange, pfad, ohneBrowser } = dom;
@@ -1919,7 +1919,6 @@
     let sim = null;          // Simulation: {netz, planIndex, zustand, gehalten: Map(Zeiger → Eingang), halteZahl[], replay}
     let letzterPinKlick = null;   // für den Doppelklick auf einen Pin: {art, id, pin, zeit, cx, cy}
     let letzterKnotenKlick = null;   // Erstellmodus, Doppelklick auf einen Ein- oder Ausgang: {id, zeit, cx, cy}
-    let rueckmeldungZu = false;   // Rückmeldungsleiste eingeklappt
     const veraendert = () => !!erstellt && erstellt.veraendert();
 
     // Die Teile des Erstellmodus (editor/erstellen.js), null außerhalb davon. Was der Editor später anlegt, steht als
@@ -2025,12 +2024,12 @@
     const setzeZoom = (neu, ankerX, ankerY) => ansicht.setzeZoom(neu, ankerX, ankerY);
     const einpassen = (nurBreite) => ansicht.einpassen(nurBreite);
 
-    // Rückmeldung rechts: die Fläche wird schmaler, nichts wird überdeckt
-    const fbZu = h('button', { type: 'button', class: 'le-fb-zu', title: 'Rückmeldung einklappen', 'aria-label': 'Rückmeldung einklappen', text: '▸' });
-    const fbInhalt = h('div', { class: 'le-fb-inhalt' });
-    const feedbackSpalte = (mitFeedback || nachbewertung) ? h('div', { class: 'le-feedback', hidden: true },
-      h('div', { class: 'le-fb-innen' },
-        h('div', { class: 'le-fb-kopf' }, h('span', { class: 'le-fb-titel', text: 'Rückmeldung' }), fbZu), fbInhalt)) : null;
+    // Rückmeldung rechts: die Fläche wird schmaler, nichts wird überdeckt (gemeinsam/editor/pruefrahmen.js).
+    const plane = EditorTeile.pruefrahmen.zeitplanung(aufraeumer);
+    const spalte = (mitFeedback || nachbewertung)
+      ? EditorTeile.pruefrahmen.spalte({ praefix: 'le', klasse: 'le-feedback', zuKlasse: 'le-zu', plane, zeichne: () => zeichneRueckmeldung() })
+      : null;
+    const feedbackSpalte = spalte && spalte.rahmen;
 
     const haupt = h('div', { class: 'le-haupt' }, leisteRahmen, flaeche, feedbackSpalte);
     // Auf Seiten für Lernende fokussierbar, damit der versteckte Debug-Knopf auch mit der Tastatur erscheint; ohne Hinweis.
@@ -2524,7 +2523,7 @@
       }
       const rm = { bericht: berichtMit(fertig && such ? such.hinweis() : null), schluessel, veraltet: false, aktiv: null, markiert: [] };
       s.rueckmeldung = rm;
-      rueckmeldungZu = false;
+      if (spalte) spalte.oeffne();
       status.meldung = '';
       zeichne();
       zeichneRueckmeldung();
@@ -2533,34 +2532,30 @@
       const gilt = () => !abgebaut && s.pruefLauf === meins && s.rueckmeldung === rm && !rm.veraltet;
       const takt = () => {
         if (!gilt()) return;
-        if (!such.weiter(25)) { global.setTimeout(takt, 0); return; }
+        if (!such.weiter(25)) { plane(takt, 0); return; }
         if (such.hinweis() === null) return;
         rm.bericht = berichtMit(such.hinweis());
         if (seite === s) zeichneRueckmeldung();
       };
-      if (!fertig) global.setTimeout(takt, 0);
+      if (!fertig) plane(takt, 0);
       return rm.bericht;
     }
-
-    const ZEICHEN = { ok: '✓', falsch: '✗', offen: '○' };
 
     function zeichneRueckmeldung() {
       if (!feedbackSpalte) return;
       const rm = seite.rueckmeldung;
       feedbackSpalte.hidden = !rm;
       if (!rm) return;
-      feedbackSpalte.classList.toggle('le-zu', rueckmeldungZu);
-      fbZu.textContent = rueckmeldungZu ? '◂' : '▸';
-      fbZu.title = rueckmeldungZu ? 'Rückmeldung ausklappen' : 'Rückmeldung einklappen';
-      fbZu.setAttribute('aria-label', fbZu.title);
+      spalte.zeige();
       const b = rm.bericht;
       const probe = seite.id === 'probe';
       const teile = [];
       if (probe && entwurf.anzeige.feedback !== true) {
         teile.push(h('div', { class: 'le-fb-probe-hinweis', text: 'Schüler sehen diese Rückmeldung nicht: „Lösung prüfen“ ist für sie nicht freigegeben.' }));
       }
-      if (!b) { fbInhalt.replaceChildren(...teile, h('div', { class: 'le-fb-veraltet', role: 'status', text: 'Wird bewertet …' })); return; }
-      if (rm.veraltet) teile.push(h('div', { class: 'le-fb-veraltet', role: 'status', text: rm.rechnet ? 'Wird bewertet …' : 'Lösung geändert – neu prüfen' }));
+      const veraltet = (text) => h('div', { class: 'le-fb-veraltet', role: 'status', text });
+      if (!b) { spalte.inhalt.replaceChildren(...teile, veraltet('Wird bewertet …')); return; }
+      if (rm.veraltet) teile.push(veraltet(rm.rechnet ? 'Wird bewertet …' : EditorTeile.pruefrahmen.VERALTET));
       if (!b.gueltig) {
         teile.push(h('div', { class: 'le-fb-fehler', text: 'Die Lösung kann nicht geprüft werden: ' + b.fehler.join(' ') }));
       } else {
@@ -2571,7 +2566,7 @@
             h('strong', { class: 'le-fb-schwingt-kopf', text: 'Die Schaltung schwingt' }),
             h('span', { class: 'le-fb-schwingt-text', text: an.schwingt.text }),
             h('button', { type: 'button', class: 'le-fb-ablauf', 'data-ablauf': '0', disabled: rm.veraltet, title: 'Zeigt Schritt für Schritt, wie die Schaltung zu schwingen beginnt', text: 'Ablauf zeigen' })));
-          fbInhalt.replaceChildren(...teile);
+          spalte.inhalt.replaceChildren(...teile);
           return;
         }
         teile.push(h('div', { class: 'le-fb-summe' }, h('span', { class: 'le-fb-punkte', text: an.summe })));
@@ -2585,27 +2580,21 @@
         const liste = h('ul', { class: 'le-fb-liste' });
         an.zeilen.forEach(({ k, r, art, text, grund, grundK }) => {
           const klickbar = art === 'falsch' && !rm.veraltet;
-          const inhalt = [
-            h('span', { class: 'le-fb-zeichen', 'aria-hidden': 'true', text: ZEICHEN[art] }),
-            h('span', { class: 'le-fb-zeilentext' },
-              h('span', { class: 'le-fb-text', text }),
-              art === 'offen' && grundK === null ? h('span', { class: 'le-fb-grund', text: grund }) : null,
-              art === 'offen' && grundK !== null ? h('button', { type: 'button', class: 'le-fb-grund le-fb-grundlink', 'data-grund': grundK, title: 'Zur genannten Anforderung springen', text: grund }) : null,
-              art === 'falsch' && klickbar ? h('span', { class: 'le-fb-grund', text: r.ablauf ? 'Klicken zeigt Fehler und Ablauf' : 'Klicken zeigt die beteiligten Teile' }) : null),
-            r.punkte > 0 ? h('span', { class: 'le-fb-pkt', text: `${r.erreicht}/${r.punkte}` }) : null,
-          ];
-          const klasse = `le-fb-zeile le-fb-${art}` + (rm.aktiv === k && !rm.veraltet ? ' le-fb-aktiv' : '') + (rm.veraltet ? ' le-fb-alt' : '');
           const status = { ok: 'erfüllt', falsch: 'verletzt', offen: 'erfüllt, aber nicht angerechnet' }[art];
-          const zeile = klickbar
-            ? h('button', { type: 'button', class: klasse, 'data-zeile': k, 'aria-label': `${status}: ${text}` }, ...inhalt)
-            : h('div', { class: klasse, role: 'group', 'aria-label': `${status}: ${text}` }, ...inhalt);
-          liste.append(h('li', { 'data-k': k }, zeile));
+          liste.append(spalte.zeile({
+            k, art, text, grund: art === 'offen' ? grund : null, grundK,
+            klassen: [rm.aktiv === k && !rm.veraltet ? 'aktiv' : null, rm.veraltet ? 'alt' : null].filter(Boolean),
+            anhang: art === 'falsch' && klickbar ? [h('span', { class: 'le-fb-grund', text: r.ablauf ? 'Klicken zeigt Fehler und Ablauf' : 'Klicken zeigt die beteiligten Teile' })] : [],
+            punkte: r.punkte > 0 ? `${r.erreicht}/${r.punkte}` : null,
+            tag: klickbar ? 'button' : 'div',
+            attribute: Object.assign(klickbar ? { type: 'button', 'data-zeile': k } : { role: 'group' }, { 'aria-label': `${status}: ${text}` }),
+          }));
         });
         teile.push(liste);
         // Nur für die Lehrkraft: warum eine Lösung mit einem einzigen Fehler so wenige Punkte haben kann (ADR 0009).
         if (probe && an.korrektur) teile.push(h('p', { class: 'le-fb-probe-erklaerung', text: 'Diese Lösung hat genau einen Fehler. Die Punkte zeigen, was die Schaltung damit noch leistet, nicht wie nah sie an der Musterlösung ist. Mehr Punkte kann die Bewertung dafür nicht geben. In einer Prüfung siehst du den Fehler beim Nachbewerten und kannst Teilpunkte selbst eintragen.' }));
       }
-      fbInhalt.replaceChildren(...teile);
+      spalte.inhalt.replaceChildren(...teile);
     }
 
     /** Klick auf eine verletzte Anforderung: Ein- und Ausgänge der Anforderung hervorheben, Ablauf zeigen. */
@@ -2629,24 +2618,10 @@
       }
     }
 
-    /** Klick auf den Grund einer nicht angerechneten Zeile: zur genannten Anforderung scrollen und sie kurz hervorheben. */
-    function zeigeZeile(k) {
-      const li = fbInhalt.querySelector(`li[data-k="${k}"]`);
-      if (!li) return;
-      li.scrollIntoView({ block: 'nearest' });
-      li.classList.add('le-fb-blitz');
-      global.setTimeout(() => li.classList.remove('le-fb-blitz'), 1600);
+    if (spalte) {
+      spalte.beiKlick('data-ablauf', (k) => waehleRueckmeldungszeile(Number(k)));
+      spalte.beiKlick('data-zeile', (k) => waehleRueckmeldungszeile(Number(k)));
     }
-
-    fbInhalt.addEventListener('click', (e) => {
-      const ablauf = e.target.closest ? e.target.closest('[data-ablauf]') : null;
-      if (ablauf) { waehleRueckmeldungszeile(Number(ablauf.getAttribute('data-ablauf'))); return; }
-      const grund = e.target.closest ? e.target.closest('[data-grund]') : null;
-      if (grund) { zeigeZeile(Number(grund.getAttribute('data-grund'))); return; }
-      const zeile = e.target.closest ? e.target.closest('[data-zeile]') : null;
-      if (zeile) waehleRueckmeldungszeile(Number(zeile.getAttribute('data-zeile')));
-    });
-    fbZu.addEventListener('click', () => { rueckmeldungZu = !rueckmeldungZu; zeichneRueckmeldung(); });
     if (knoepfe.pruefen) knoepfe.pruefen.addEventListener('click', pruefeLoesung);
 
     // ---------------- Seiten wechseln ----------------

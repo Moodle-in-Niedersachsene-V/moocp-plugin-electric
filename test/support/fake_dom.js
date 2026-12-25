@@ -88,6 +88,7 @@
       }
     }
     appendChild(k) { this.append(k); return k; }
+    replaceChildren(...kinder) { this.textContent = ''; this.append(...kinder); }
     remove() {
       const p = this.parentNode;
       if (!p) return;
@@ -112,9 +113,11 @@
       return false;
     }
     get isConnected() { return dokument.documentElement.contains(this); }
-    /** Nur eine Klasse („.name“) oder ein Elementname. */
+    /** Nur eine Klasse („.name“), ein Elementname oder name[attribut="wert"]. */
     querySelector(wahl) {
-      const passt = wahl[0] === '.' ? (k) => k.classList.contains(wahl.slice(1)) : (k) => k.tagName === wahl.toUpperCase();
+      const mit = /^(\w+)\[([\w-]+)="([^"]*)"\]$/.exec(wahl);
+      const passt = mit ? (k) => k.tagName === mit[1].toUpperCase() && k.getAttribute(mit[2]) === mit[3]
+        : wahl[0] === '.' ? (k) => k.classList.contains(wahl.slice(1)) : (k) => k.tagName === wahl.toUpperCase();
       for (const k of this.children) {
         if (passt(k)) return k;
         const t = k.querySelector(wahl);
@@ -122,6 +125,13 @@
       }
       return null;
     }
+    /** Nur „[attribut]“: das nächste Element aufwärts, das es trägt. */
+    closest(wahl) {
+      const name = wahl.slice(1, -1);
+      for (let e = this; e && e.getAttribute; e = e.parentNode) if (e.getAttribute(name) !== null) return e;
+      return null;
+    }
+    scrollIntoView() { this.gerollt = true; }
     focus() { dokument.activeElement = this; }
     setPointerCapture(id) { this.gefangen = id; }
     getBoundingClientRect() { return this.rechteck; }
