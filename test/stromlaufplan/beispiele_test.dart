@@ -55,6 +55,13 @@ const _beispiele = {
     'pol-ueberbrueckt',
     'schuetz-q1-dauernd-erregt',
   },
+  'wendeschuetz-logo': {
+    'anders-richtig',
+    'verriegelung-nur-im-programm',
+    'aus-in-der-liste-als-schliesser',
+    'eingang-nicht-verdrahtet',
+    'motorschutz-nur-im-spulenkreis',
+  },
 };
 
 const _formregeln = {
@@ -125,6 +132,16 @@ Map<String, (int, int)> _anschluesse(String typ) {
         'w2': (0, 80),
         'u2': (20, 80),
         'v2': (40, 80),
+      };
+    case 'logo':
+      return {
+        'l1': (0, 0),
+        'n': (20, 0),
+        for (var i = 1; i <= 8; i++) 'i$i': (40 + 20 * i, 0),
+        for (var q = 1; q <= 4; q++) ...{
+          'q${q}1': (60 * (q - 1), 140),
+          'q${q}2': (60 * (q - 1) + 20, 140),
+        },
       };
   }
   throw StateError('Bauteiltyp $typ fehlt in der Testtabelle');

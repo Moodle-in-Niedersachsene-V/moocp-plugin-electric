@@ -131,7 +131,12 @@ var Messung = {
 ''';
 
 List<Map<String, Object?>> _beispiele() => [
-  for (final b in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'])
+  for (final b in [
+    'selbsthaltung',
+    'wendeschuetz',
+    'stern-dreieck',
+    'wendeschuetz-logo',
+  ])
     for (final l in ['muster', 'ohne-verriegelung'])
       if (File('test/stromlaufplan/beispiele/$b/loesungen/$l.json')
           .existsSync())

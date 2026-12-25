@@ -44,7 +44,7 @@ Wissen für die Beratung:
 | **Textseite**, **Textfeld** | nein, auf Wunsch Feedback im Browser | nein | alles, auch Musterlösung, Anforderungen und Gegenproben |
 | Beschreibung einer **Aktivität Aufgabe** | nicht durch den Editor (die Lehrkraft bewertet selbst), auf Wunsch Feedback im Browser | ja, wenn Lernende aus dem Editor abgeben; sonst nein | alles, auch Musterlösung, Anforderungen und Gegenproben |
 
-Frage und Seite haben eine **Papierfassung**: Druckt die Lehrkraft die Seite, erscheinen statt des Editors Aufgabentext, Bauteilbogen, Tabelle der Betriebsmittel, Vorgabe und Karofelder, nie die Lösung (`references/einsatzort.md`, „Papier“).
+Frage und Seite haben eine **Papierfassung**: Druckt die Lehrkraft die Seite, erscheinen statt des Editors Aufgabentext, Bauteilbogen, Tabelle der Betriebsmittel, Vorgabe und Karofelder, mit LOGO! auch Zuordnungsliste und Platz für das Programm, nie die Lösung (`references/einsatzort.md`, „Papier“).
 
 ## Entscheidungen der Lehrkraft
 
@@ -98,7 +98,7 @@ Der Plan kann eine LOGO! 230RCE enthalten (höchstens eine): versorgt an L1 und 
 2. **Die Anforderungen beschreiben die Anlage.** Sie sprechen von Tastern, Schützen, Leuchten und Motoren, nie von der LOGO! oder ihren Ein- und Ausgängen. Sag der Lehrkraft, dass die Belegung der Klemmen deshalb frei ist; will sie eine bestimmte Belegung, gibt sie die Zeilen der Zuordnungsliste in der gesperrten Vorgabe vor.
 3. **Eine Verriegelung nur im Programm gilt als unsicher.** Die Ausgänge schalten mit den Schützen, und beim Umschalten kann das neue Schütz schon zu sein, bevor das alte offen ist. Sollen Schütze nie zugleich angezogen sein, muss die Verriegelung auch in der Verdrahtung liegen, in Musterlösung und Aufgabentext („verriegeln Sie die Schütze auch in der Verdrahtung“). Verlangt die Lehrkraft ausdrücklich eine reine Programmverriegelung, sag ihr, dass die Bewertung sie als Fehler zählt, und dass das nicht abzuschalten ist.
 4. **Zuordnungsliste:** ob sie bewertet wird (Formregel `zuordnung`), und wenn ja, was Lernende vorfinden: **leer** (sie füllen alles aus), **vorbelegt** (Zeilen in der Vorgabe, änderbar) oder **vorgegeben** (Zeilen in der Vorgabe und `vorgabe_gesperrt`; Lernende füllen nur die leer gelassenen Felder und dürfen Zeilen ergänzen). Die Musterlösung braucht eine stimmige Liste, wenn die Regel bewertet wird; im Editor füllt „Aus der Verdrahtung füllen“ sie.
-5. **Folgen nennen:** Die Frage ist groß (rund 1,8 MB) und mit einer LOGO! in Moodle noch nicht erprobt; die Papierfassung zeigt die LOGO! als Symbol, aber weder Zuordnungsliste noch Programm; soll auf Papier gearbeitet werden, braucht die Lehrkraft dafür ein eigenes Blatt.
+5. **Folgen nennen:** Die Frage ist groß (rund 1,8 MB) und mit einer LOGO! in Moodle noch nicht erprobt; auf Papier stehen in Zuordnungsliste und Programm nur die Einträge der Vorgabe, den Rest füllen und zeichnen Lernende von Hand.
 
 ### Kennzeichnung nach DIN EN 81346-2
 

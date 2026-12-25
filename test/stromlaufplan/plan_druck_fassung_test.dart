@@ -22,7 +22,12 @@ import '../support/svg_lesen.dart';
 
 const _beispiele = 'test/stromlaufplan/beispiele';
 const _vergleich = 'test/stromlaufplan/vergleich';
-const _namen = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _namen = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 // Dateien können je nach Git-Einstellung mit CRLF ausgecheckt sein.
 String _lies(String pfad) =>
@@ -72,6 +77,16 @@ Set<String> _bezeichnungen(Iterable<Map<String, Object?>> bauteile) {
   }
   return aus;
 }
+
+/// Die Beschriftung, die das Symbol einer LOGO! an ihren Ausgängen trägt. Sie
+/// steht in der Zeichnung, auch wenn ein Bauteil der Lösung ebenso heißt.
+Set<String> _klemmenDerLogo(Iterable<Map<String, Object?>> bauteile) => {
+  if (bauteile.any((b) => b['typ'] == 'logo')) ...{
+    for (var i = 1; i <= 4; i++) 'Q$i',
+    '1',
+    '2',
+  },
+};
 
 void main() {
   late PlanStackQuellen quellen;
@@ -452,6 +467,147 @@ void main() {
     });
   });
 
+  group('LOGO!', () {
+    // Die Vorgabe des Beispiels hat eine LOGO! mit teils ausgefüllter Liste und
+    // ohne Programm.
+    Map<String, Object?> json() => _json('wendeschuetz-logo');
+
+    /// Das Beispiel, dessen LOGO! in der Vorgabe [aendere] verändert.
+    Stromlaufplanaufgabe mitLogo(void Function(Map<String, Object?>) aendere) {
+      final j = json();
+      final bauteile = (j['ausgangsstellung'] as Map)['bauteile'] as List;
+      aendere(
+        (bauteile.singleWhere((b) => (b as Map)['typ'] == 'logo') as Map)
+            .cast<String, Object?>(),
+      );
+      return _ausJson(j);
+    }
+
+    List<List<String>> zeilen(String html) => [
+      for (final z in RegExp(
+        '<tr>(<td>[IQ][1-8]</td>.*)</tr>',
+      ).allMatches(html.substring(html.indexOf('Zuordnungsliste'))))
+        [for (final f in RegExp('<td>(.*?)</td>').allMatches(z[1]!)) f[1]!],
+    ];
+
+    int stelle(String html, String text) {
+      final i = html.indexOf(text);
+      expect(i, isNonNegative, reason: text);
+      return i;
+    }
+
+    test('die Liste hat jede Klemme und nur, was die Vorgabe einträgt', () {
+      final a = _aufgabe('wendeschuetz-logo');
+      expect(zeilen(erzeuger.erzeuge(a, 'a').html), [
+        ['I1', 'S0', '', 'Aus'],
+        ['I2', 'S1', '', 'Rechtslauf ein'],
+        ['I3', 'S2', '', 'Linkslauf ein'],
+        ['I4', 'F2', '', 'Motorschutz'],
+        for (var i = 5; i <= 8; i++) ['I$i', '', '', ''],
+        ['Q1', 'Q1', '–', 'Schütz Rechtslauf'],
+        ['Q2', 'Q2', '–', 'Schütz Linkslauf'],
+        ['Q3', '', '–', ''],
+        ['Q4', '', '–', ''],
+      ]);
+      // Die Musterlösung hat das Schaltverhalten und ein Programm.
+      expect(jsonEncode(a.musterloesung!.alsJson()), contains('"oeffner"'));
+    });
+
+    test('ein vorgegebenes Schaltverhalten steht in Worten darin', () {
+      final a = mitLogo((k) {
+        k['zuordnung'] = [
+          {'adresse': 'I1', 'bmk': 'S0', 'verhalten': 'oeffner'},
+          {'adresse': 'I2', 'bmk': 'S1', 'verhalten': 'schliesser'},
+          {'adresse': 'I2', 'bmk': 'S2', 'kommentar': '<b>zwei</b>'},
+        ];
+      });
+      expect(zeilen(erzeuger.erzeuge(a, 'a').html).take(4), [
+        ['I1', 'S0', 'Öffner', ''],
+        ['I2', 'S1', 'Schließer', ''],
+        ['I2', 'S2', '', '&lt;b&gt;zwei&lt;/b&gt;'],
+        ['I3', '', '', ''],
+      ]);
+    });
+
+    test('erst der Plan mit Platz, dann Liste und Programm mit Platz', () {
+      final d = erzeuger.erzeuge(_aufgabe('wendeschuetz-logo'), 'a');
+      const platz = '<div class="ab-loesungsplatz-2"></div>';
+      expect(RegExp(platz).allMatches(d.html), hasLength(12));
+      final stellen = [
+        stelle(d.html, 'a-vorlage.svg'),
+        stelle(d.html, platz),
+        stelle(d.html, 'Zuordnungsliste von K1'),
+        // Die Überschrift und die Bausteine trennt kein Seitenumbruch.
+        stelle(
+          d.html,
+          '<p><strong>Programm von K1</strong><br>'
+          '<img src="@@PLUGINFILE@@/a-bausteine.svg"',
+        ),
+        d.html.lastIndexOf(platz),
+      ];
+      expect(stellen, [...stellen]..sort());
+      expect(d.dateien.keys, [
+        'a-bauteile.svg',
+        'a-vorlage.svg',
+        'a-bausteine.svg',
+      ]);
+    });
+
+    test('ein vorgegebenes Programm ist gezeichnet, mit den Namen aus der '
+        'Liste', () {
+      final a = mitLogo((k) {
+        k['inneres'] = {
+          'bloecke': [
+            {
+              'id': 'B1',
+              'typ': 'OR',
+              'ein': ['I2', 'Q1'],
+            },
+            {
+              'id': 'Q1',
+              'typ': 'Q',
+              'ein': ['B1'],
+            },
+          ],
+        };
+      });
+      final d = erzeuger.erzeuge(a, 'a');
+      expect(d.html, contains('src="@@PLUGINFILE@@/a-programm.svg"'));
+      final svg = leseSvg(d.dateien['a-programm.svg']!);
+      expect(svg.attribute['xmlns'], 'http://www.w3.org/2000/svg');
+      final texte = _alleTexte(svg).join(' ');
+      expect(texte, contains('≥1'));
+      expect(texte, contains('S1'));
+      // Auch die Bausteine: dieselben wie in der Papierfassung der Logikaufgabe.
+      expect(
+        _alleTexte(leseSvg(d.dateien['a-bausteine.svg']!)),
+        containsAll(['AND', 'OR', 'NOT']),
+      );
+    });
+
+    test('steht die LOGO! nur in der Musterlösung, ist die Liste leer', () {
+      final j = json();
+      final vorgabe = j['ausgangsstellung'] as Map;
+      vorgabe['bauteile'] = [
+        for (final b in vorgabe['bauteile'] as List)
+          if ((b as Map)['typ'] != 'logo') b,
+      ];
+      final d = erzeuger.erzeuge(_ausJson(j), 'a');
+      final z = zeilen(d.html);
+      expect(z, hasLength(12));
+      expect(z.every((f) => f[1] == '' && f[3] == ''), isTrue);
+      expect(d.html, contains('Zuordnungsliste der LOGO! 230RCE'));
+      expect(d.dateien.keys, isNot(contains('a-programm.svg')));
+    });
+
+    test('eine Aufgabe ohne LOGO! hat nichts davon', () {
+      final d = erzeuger.erzeuge(_aufgabe('wendeschuetz'), 'a');
+      expect(d.html, isNot(contains('Zuordnungsliste')));
+      expect(d.html, isNot(contains('Programm')));
+      expect(d.dateien.keys, isNot(contains('a-bausteine.svg')));
+    });
+  });
+
   group('Nie die Lösung', () {
     for (final name in _namen) {
       for (final muster in [false, true]) {
@@ -477,7 +633,8 @@ void main() {
           ];
           expect(nurMuster, isNotEmpty);
           final nurInDerLoesung = _bezeichnungen(nurMuster)
-              .difference(_bezeichnungen(a.ausgangsstellung!.bauteile));
+              .difference(_bezeichnungen(a.ausgangsstellung!.bauteile))
+              .difference(_klemmenDerLogo(a.ausgangsstellung!.bauteile));
           expect(nurInDerLoesung, isNotEmpty);
           final texte = _alleTexte(leseSvg(d.dateien['a-vorlage.svg']!));
           for (final t in nurInDerLoesung) {

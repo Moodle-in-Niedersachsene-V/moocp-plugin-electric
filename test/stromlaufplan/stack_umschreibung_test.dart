@@ -48,7 +48,12 @@ void main() {
     }
   }
 
-  for (final name in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+  for (final name in [
+    'selbsthaltung',
+    'wendeschuetz',
+    'stern-dreieck',
+    'wendeschuetz-logo',
+  ]) {
     test('$name: die Auswertung bleibt von den Regeln von STACK unberührt', () {
       final j = _json(name);
       j['anzeige'] = {'feedback': true};

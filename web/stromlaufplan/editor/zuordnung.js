@@ -13,6 +13,7 @@
  *     zeige()                  schreibt den Stand des Plans in die Felder (nach jedem Zeichnen)
  *     uebernimm()              macht aus einer begonnenen Eingabe im Kommentar einen Rückgängig-Schritt
  *   PlanZuordnung.ausVerdrahtung(adressen, zeilen, textFuer)   ohne DOM, siehe unten
+ *   PlanZuordnung.druckZeilen(bauteil)   die Zeilen der Liste für die Papierfassung (ohne DOM, siehe unten)
  *
  * Wie beim Programm der LOGO! steht jede Eingabe sofort im Plan, damit sie in Stand und Antwort ist, wenn die Seite
  * verlassen oder abgegeben wird; die Eingabe in einem Feld ist zusammen ein Rückgängig-Schritt.
@@ -70,6 +71,22 @@
       if (a.unmittelbar.length === 0 && weiter === 0 && a.mittelbar.length > 0) offen.push(a.adresse);
     });
     return { zeilen: neu, offen: offen };
+  }
+
+  /**
+   * Die Liste zum Ausfüllen auf Papier: je Zeile [Adresse, Kennzeichen, Schaltverhalten, Kommentar], mit einer leeren für
+   * jede Adresse ohne Eintrag. Ein Ausgang hat kein Schaltverhalten; dort steht wie im Editor ein Strich.
+   */
+  function druckZeilen(bauteil) {
+    const adressen = Bib.eintrag(bauteil.typ).adressen;
+    const liste = bauteil.zuordnung || [];
+    const namen = { schliesser: 'Schließer', oeffner: 'Öffner' };
+    return adressen.eingaenge.concat(adressen.ausgaenge).flatMap((adresse) => {
+      const hier = liste.filter((z) => z.adresse === adresse);
+      return (hier.length ? hier : [{}]).map((z) => [
+        adresse, schluessel(z.bmk), adressen.ausgaenge.includes(adresse) ? '–' : namen[z.verhalten] || '', z.kommentar || '',
+      ]);
+    });
   }
 
   /** Die Betriebsmittel des Plans als Einträge der Auswahl: [ [kennzeichen, „S1 (Taster)“] ], nach dem Kennzeichen geordnet. */
@@ -382,5 +399,5 @@
     return { bauteile, hat, oeffne, schliesse, offen: () => (ansicht ? ansicht.id : null), zeige, uebernimm };
   }
 
-  global.PlanZuordnung = { baue, ausVerdrahtung };
+  global.PlanZuordnung = { baue, ausVerdrahtung, druckZeilen };
 })(typeof window !== 'undefined' ? window : globalThis);

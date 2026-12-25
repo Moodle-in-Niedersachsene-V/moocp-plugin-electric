@@ -1,0 +1,25 @@
+{
+  "bauteile": [
+    { "id": "B1", "typ": "schiene", "x": 40, "y": 40, "leiter": "L1", "laenge": 640 },
+    { "id": "B2", "typ": "schiene", "x": 40, "y": 60, "leiter": "L2", "laenge": 220 },
+    { "id": "B3", "typ": "schiene", "x": 40, "y": 80, "leiter": "L3", "laenge": 220 },
+    { "id": "B4", "typ": "schiene", "x": 40, "y": 740, "leiter": "N", "laenge": 640 },
+    {
+      "id": "B5",
+      "typ": "logo",
+      "x": 300,
+      "y": 360,
+      "bmk": "K1",
+      "text": "Kleinsteuerung",
+      "zuordnung": [
+        { "adresse": "I1", "bmk": "S0", "kommentar": "Aus" },
+        { "adresse": "I2", "bmk": "S1", "kommentar": "Rechtslauf ein" },
+        { "adresse": "I3", "bmk": "S2", "kommentar": "Linkslauf ein" },
+        { "adresse": "I4", "bmk": "F2", "kommentar": "Motorschutz" },
+        { "adresse": "Q1", "bmk": "Q1", "kommentar": "Schütz Rechtslauf" },
+        { "adresse": "Q2", "bmk": "Q2", "kommentar": "Schütz Linkslauf" }
+      ]
+    }
+  ],
+  "leitungen": []
+}

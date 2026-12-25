@@ -46,7 +46,12 @@ void main() {
     return w;
   }
 
-  final beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+  final beispiele = [
+    'selbsthaltung',
+    'wendeschuetz',
+    'stern-dreieck',
+    'wendeschuetz-logo',
+  ];
 
   group('Gestalt', () {
     test('Formatversion, zwei Zahlen und zwei Prüfsummen unter 2^31', () {

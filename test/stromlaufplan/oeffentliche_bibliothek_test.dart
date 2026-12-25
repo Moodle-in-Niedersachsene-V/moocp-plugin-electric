@@ -18,7 +18,7 @@ import 'package:test/test.dart';
 import '../support/plan_frage_beispiel.dart';
 
 /// Die Punkte, die die Bewertung den Lösungen der Beispiele gibt (Höchstpunkte:
-/// selbsthaltung 25, wendeschuetz und stern-dreieck 30).
+/// selbsthaltung 25, sonst 30).
 const _erwartet = <String, Map<String, int>>{
   'selbsthaltung': {
     'aus-als-schliesser': 6,
@@ -59,6 +59,19 @@ const _erwartet = <String, Map<String, int>>{
     'ohne-verriegelung': 7,
     'pol-ueberbrueckt': 28,
     'schuetz-q1-dauernd-erregt': 3,
+  },
+  'wendeschuetz-logo': {
+    'anders-richtig': 30,
+    'aus-in-der-liste-als-schliesser': 29,
+    'beschriftung-falsch': 29,
+    'eingang-nicht-verdrahtet': 0,
+    'flattert': 0,
+    'leer': 0,
+    'motorschutz-nur-im-spulenkreis': 27,
+    'muster': 30,
+    'ohne-selbsthaltung': 26,
+    'ohne-sicherung': 28,
+    'verriegelung-nur-im-programm': 24,
   },
 };
 

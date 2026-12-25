@@ -13442,9 +13442,9 @@ body { margin: 0; padding: .5rem; background: transparent; }
     document.addEventListener('fullscreenchange', zeigeZustand);
     k.aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeZustand));
   }
+  const hilfeThemen = (hilfe, mitLogo) => Object.keys(hilfe || {}).map((name) => hilfe[name]).filter((t) => mitLogo || !t.mitLogo);
   function zeigeHilfe(k) {
-    const hilfe = k.optionen.hilfe;
-    const themen = hilfe ? Object.keys(hilfe).map((name) => hilfe[name]) : [];
+    const themen = hilfeThemen(k.optionen.hilfe, k.programm.bauteile().length > 0);
     const inhalt = h('div', { class: 'le-dialog-inhalt' });
     if (!themen.length) inhalt.append(h('p', { text: 'Es gibt keinen Hilfetext.' }));
     themen.forEach((thema) => {
@@ -13791,6 +13791,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
   global.PlanEditor = {
     starte: starte,
     druckBauteile, druckVorlage,
+    hilfeThemen,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
     Entwurf: Entwurf.Entwurf,

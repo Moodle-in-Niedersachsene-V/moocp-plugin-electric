@@ -63,7 +63,12 @@ void main() {
     };
   }
 
-  for (final beispiel in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+  for (final beispiel in [
+    'selbsthaltung',
+    'wendeschuetz',
+    'stern-dreieck',
+    'wendeschuetz-logo',
+  ]) {
     test('$beispiel: die Berichte sind die aufgezeichneten', () {
       final ist = berichte(beispiel);
       final datei = File(

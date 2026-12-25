@@ -5604,7 +5604,7 @@
     },
     setzen: {
       titel: 'Bauteile setzen',
-      kurz: 'Bauteile stehen in der Leiste. Zieh ein Bauteil auf die Fläche, oder klicke es an und dann in die Fläche. Ein Bauteil verschiebst du am Körper, R dreht es, Entf löscht es, Strg+Z nimmt den letzten Schritt zurück.',
+      kurz: 'Bauteile stehen in der Leiste. Zieh ein Bauteil auf die Fläche, oder klicke es an und dann in die Fläche. Ein Bauteil verschiebst du am Körper, R dreht es, Entf löscht es, Strg+Z nimmt den letzten Schritt zurück. Unter „Steuergeräte“ steht die LOGO!; sobald eine im Plan ist, erklärt die Hilfe auch sie.',
     },
     leitungen: {
       titel: 'Leitungen ziehen',
@@ -5618,6 +5618,17 @@
       titel: 'Simulation',
       kurz: 'Mit „Simulation starten“ läuft der Plan der gezeigten Seite. Einen Taster hältst du mit gedrückter Maustaste, Schalter klickst du um, Schutzorgane löst du mit einem Klick aus oder setzt sie zurück; neben einem ausgelösten steht „✕ ausgelöst“. Leitungen mit Spannung sind gefärbt. Hat ein Motor Spannung und läuft trotzdem nicht, ist er orange gestrichelt umrandet, und über der Fläche steht, warum; pulsiert der Rand, fließt dabei Strom durch ihn und er würde heiß. Bearbeiten ist währenddessen gesperrt; „Simulation beenden“ bringt es zurück.',
     },
+    logo: {
+      titel: 'LOGO! im Plan',
+      kurz: 'Eine LOGO! verdrahtest du wie jedes Bauteil: L1 und N versorgen sie, Taster und Sensoren liegen an I1 bis I8, und je zwei Klemmen von Q1 bis Q4 sind ein Relaiskontakt für ein Schütz oder eine Leuchte. Was sie schaltet, steht in ihrem Programm.',
+      mitLogo: true,
+      schritte: [
+        'Programm: Ein Doppelklick auf die LOGO! öffnet es. „Fertig“ übernimmt es und führt zurück zum Plan, „Abbrechen“ lässt das vorige stehen.',
+        'Zuordnungsliste: Der Knopf „Zuordnungsliste“ zeigt sie unter dem Plan. „Aus der Verdrahtung füllen“ trägt ein, was angeschlossen ist. In der Vorgabe lässt du leer, was Lernende selbst eintragen sollen.',
+        'Simulation: Ein Doppelklick auf die LOGO! zeigt unter dem Plan ihr Programm mit den Signalen. Ein Taster im Plan wirkt sofort darin.',
+        'Verriegelung: Zwei Schütze nur im Programm zu verriegeln, gilt als unsicher; sie gehört auch in die Verdrahtung.',
+      ],
+    },
     pruefen: {
       titel: 'Lösung prüfen',
       kurz: 'Auf den Seiten Musterlösung und Ausprobieren zeigt „Lösung prüfen“ rechts, wie der Plan nach den Anforderungen der Aufgabe bewertet wird: welche Anforderungen er erfüllt, wo es fehlt und welche Punkte er bekommt. Das geht erst, wenn die KI die Anforderungen ergänzt hat. Die Musterlösung soll alle Punkte bekommen; ein Plan ohne Funktion darf nicht gut aussehen. Hat sich der Plan seit der Prüfung geändert, steht oben „Lösung geändert – neu prüfen“. Lernende haben den Knopf nur, wenn du „Lösung prüfen“ oben für sie freigibst.',
@@ -5629,6 +5640,10 @@
     kopf: {
       titel: 'Titel, Aufgabentext und Freigaben',
       kurz: 'Über der Werkzeugleiste trägst du Titel und Aufgabentext ein, die Texte der Betriebsmittel und bei Schutzorganen, welche anderen ebenso richtig sind, welche Knöpfe Lernende bekommen (Lösung prüfen, Musterlösung, Speichern und Öffnen, Zwischenablage) und wie sie beschriften: Kennzeichen automatisch, aus einer Auswahlliste oder als Freitext, Anschlüsse automatisch oder als Freitext, Strompfadnummern automatisch oder von Hand. Die Betriebsmittel selbst legt die KI mit dir fest.',
+    },
+    abgeben: {
+      titel: 'Abgeben in einer Aktivität Aufgabe',
+      kurz: 'Steht die Aufgabe in Moodle in der Beschreibung einer Aktivität Aufgabe, haben Lernende rechts oben den Knopf „Abgeben“; hier siehst du ihn nicht. Er übergibt ihre Lösung an Moodle, und sie speichern sie dort mit dem Knopf von Moodle. Öffnen sie die Aufgabe wieder, ist der gespeicherte Stand da. Ob sie mehrmals abgeben dürfen, richtet die KI danach ein, wozu die Aufgabe dient.',
     },
     zwischenablage: {
       titel: 'Kopieren und Einfügen',
@@ -12951,9 +12966,9 @@
     document.addEventListener('fullscreenchange', zeigeZustand);
     k.aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeZustand));
   }
+  const hilfeThemen = (hilfe, mitLogo) => Object.keys(hilfe || {}).map((name) => hilfe[name]).filter((t) => mitLogo || !t.mitLogo);
   function zeigeHilfe(k) {
-    const hilfe = k.optionen.hilfe;
-    const themen = hilfe ? Object.keys(hilfe).map((name) => hilfe[name]) : [];
+    const themen = hilfeThemen(k.optionen.hilfe, k.programm.bauteile().length > 0);
     const inhalt = h('div', { class: 'le-dialog-inhalt' });
     if (!themen.length) inhalt.append(h('p', { text: 'Es gibt keinen Hilfetext.' }));
     themen.forEach((thema) => {
@@ -13300,6 +13315,7 @@
   global.PlanEditor = {
     starte: starte,
     druckBauteile, druckVorlage,
+    hilfeThemen,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
     Entwurf: Entwurf.Entwurf,
@@ -23299,9 +23315,9 @@
     document.addEventListener('fullscreenchange', zeigeZustand);
     k.aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeZustand));
   }
+  const hilfeThemen = (hilfe, mitLogo) => Object.keys(hilfe || {}).map((name) => hilfe[name]).filter((t) => mitLogo || !t.mitLogo);
   function zeigeHilfe(k) {
-    const hilfe = k.optionen.hilfe;
-    const themen = hilfe ? Object.keys(hilfe).map((name) => hilfe[name]) : [];
+    const themen = hilfeThemen(k.optionen.hilfe, k.programm.bauteile().length > 0);
     const inhalt = h('div', { class: 'le-dialog-inhalt' });
     if (!themen.length) inhalt.append(h('p', { text: 'Es gibt keinen Hilfetext.' }));
     themen.forEach((thema) => {
@@ -23648,6 +23664,7 @@
   global.PlanEditor = {
     starte: starte,
     druckBauteile, druckVorlage,
+    hilfeThemen,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
     Entwurf: Entwurf.Entwurf,

@@ -16,6 +16,7 @@
  *                           `zusatz` sind seine weiteren Optionen (auch für programm-anzeige.js)
  *   PlanProgramm.titelFuer(bauteil)         „Programm von K1“
  *   PlanProgramm.aufgabeMitNamen(bauteil)   die Klemmen, benannt nach der Zuordnungsliste (ohne DOM, siehe unten)
+ *   PlanProgramm.druck(vorgabe)   Zuordnungsliste und Programm für die Papierfassung (ohne Browser, siehe unten)
  *
  * Jede Änderung steht sofort im Plan (und damit in Stand, Antwort und Entwurf), damit nichts verloren geht, wenn die Seite
  * bei offenem Programm verlassen oder abgegeben wird. Zusammen sind sie ein Rückgängig-Schritt des Plans.
@@ -88,7 +89,8 @@
 
   const SEITE = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobieren' };
 
-  const titelFuer = (b) => 'Programm ' + (typeof b.bmk === 'string' && b.bmk !== '' ? 'von ' + b.bmk : 'der ' + Bib.eintrag(b.typ).name);
+  const bezugFuer = (b) => (typeof b.bmk === 'string' && b.bmk !== '' ? 'von ' + b.bmk : 'der ' + Bib.eintrag(b.typ).name);
+  const titelFuer = (b) => 'Programm ' + bezugFuer(b);
 
   /**
    * Die Klemmen der LOGO! mit den Namen aus ihrer Zuordnungsliste: `name` sind die Kennzeichen der Zeilen einer Adresse, mit
@@ -110,6 +112,26 @@
     aufgabe.eingaenge.forEach(benenne(true));
     aufgabe.ausgaenge.forEach(benenne(false));
     return aufgabe;
+  }
+
+  /**
+   * Was die Papierfassung (plan_druck_fassung.dart) neben dem Plan zeigt: { bausteine, geraete: [{ bezug, zeilen, programm }] },
+   * `bezug` ist „von K1“.
+   * Die Zeichnungen (SVG als Text, ohne Namensraum) kommen vom Editor der Logikaufgabe; `programm` ist null, wenn die Vorgabe
+   * keines hat. Steht in der Vorgabe keine LOGO!, setzen die Lernenden sie selbst und bekommen eine leere Liste.
+   */
+  function druck(vorgabe) {
+    const logik = global[global.PlanLogo.EDITOR];
+    const typ = global.PlanLogo.TYP;
+    const da = ((vorgabe && vorgabe.bauteile) || []).filter((b) => b.typ === typ);
+    return {
+      bausteine: logik.druckBausteine(),
+      geraete: (da.length ? da : [{ typ: typ }]).map((b) => ({
+        bezug: bezugFuer(b),
+        zeilen: global.PlanZuordnung.druckZeilen(b),
+        programm: logik.druckVorlage(Object.assign(aufgabeMitNamen(b), { ausgangsstellung: b.inneres })),
+      })),
+    };
   }
 
   /** Die Aufgabe, mit der der Programmeditor startet: die benannten Klemmen, ohne Datei-Menü, Prüfung und Musterlösung. */
@@ -283,5 +305,5 @@
     return { bauteile, hat, hindernis, oeffne, offen: () => (ansicht ? ansicht.id : null), schliesse };
   }
 
-  global.PlanProgramm = { baue, Sitzung, aufgabeMitNamen, titelFuer, starteProgrammeditor };
+  global.PlanProgramm = { baue, Sitzung, aufgabeMitNamen, titelFuer, starteProgrammeditor, druck };
 })(typeof window !== 'undefined' ? window : globalThis);

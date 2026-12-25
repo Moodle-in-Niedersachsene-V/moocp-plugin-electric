@@ -896,10 +896,12 @@
     k.aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeZustand));
   }
 
-  /** Hilfe für die Lehrkraft aus der Option `hilfe` (PLAN_HILFE aus editor/hilfe.js, freiwillig): alle Themen in der Reihenfolge der Datei. */
+  /** Die Themen der Hilfe in der Reihenfolge der Datei; die zur LOGO! nur, wenn der gezeigte Plan eine enthält. */
+  const hilfeThemen = (hilfe, mitLogo) => Object.keys(hilfe || {}).map((name) => hilfe[name]).filter((t) => mitLogo || !t.mitLogo);
+
+  /** Hilfe für die Lehrkraft aus der Option `hilfe` (PLAN_HILFE aus editor/hilfe.js, freiwillig). */
   function zeigeHilfe(k) {
-    const hilfe = k.optionen.hilfe;
-    const themen = hilfe ? Object.keys(hilfe).map((name) => hilfe[name]) : [];
+    const themen = hilfeThemen(k.optionen.hilfe, k.programm.bauteile().length > 0);
     const inhalt = h('div', { class: 'le-dialog-inhalt' });
     if (!themen.length) inhalt.append(h('p', { text: 'Es gibt keinen Hilfetext.' }));
     themen.forEach((thema) => {
@@ -1310,6 +1312,7 @@
     starte: starte,
     // Für die Papierfassung (plan_druck_fassung.dart)
     druckBauteile, druckVorlage,
+    hilfeThemen,
     standErzeugen: Entwurf.standErzeugen,
     standLesen: Entwurf.standLesen,
     Entwurf: Entwurf.Entwurf,

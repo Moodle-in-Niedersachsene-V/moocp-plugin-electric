@@ -29,7 +29,12 @@ import '../support/logo_plaene.dart';
 const _beispiele = 'test/stromlaufplan/beispiele';
 const _vergleich = 'test/stromlaufplan/vergleich';
 const _version = '2026101500';
-const _namen = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _namen = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 // Dateien können je nach Git-Einstellung mit CRLF ausgecheckt sein.
 String _lies(String pfad) =>
@@ -514,7 +519,10 @@ void main() {
             // Die Vorgabe und die Beschriftungsstufen sind die der Lernenden.
             expect(text, contains('"ausgangsstellung":{"bauteile"'));
             expect(text, contains('"beschriftung":{"kennzeichen":'));
-            expect(text, contains('"vorgabe_gesperrt":false'));
+            expect(
+              text,
+              contains('"vorgabe_gesperrt":${_json(name)['vorgabe_gesperrt']}'),
+            );
           });
         }
       }

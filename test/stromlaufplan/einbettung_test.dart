@@ -68,7 +68,12 @@ void main() {
 
   test('der erzeugte Code der Frage besteht dieselben Prüfungen', () async {
     final quellen = await PlanStackQuellen.ausWebOrdner();
-    for (final name in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+    for (final name in [
+      'selbsthaltung',
+      'wendeschuetz',
+      'stern-dreieck',
+      'wendeschuetz-logo',
+    ]) {
       final aufgabe = Stromlaufplanaufgabe.ausJson(
         JsonObjekt.von(
           jsonDecode(
@@ -109,7 +114,12 @@ void main() {
 
   test('der Code der Element-Datei besteht dieselben Prüfungen', () async {
     final quellen = await PlanStackQuellen.ausWebOrdner();
-    for (final name in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+    for (final name in [
+      'selbsthaltung',
+      'wendeschuetz',
+      'stern-dreieck',
+      'wendeschuetz-logo',
+    ]) {
       final j = (jsonDecode(
         File('test/stromlaufplan/beispiele/$name/aufgabe.json')
             .readAsStringSync(),
@@ -131,7 +141,11 @@ void main() {
             .allMatches(datei.html)
             .last[1]!;
         final grund = '$name, feedback=$feedback';
-        expect(() => pruefeCode(code, grund), returnsNormally, reason: grund);
+        // Mit LOGO! trägt das Element den Editor der Logikaufgabe, in dem „[[“
+        // vorkommt. Das stört nur STACK, und die Frage schreibt es um (oben).
+        if (!aufgabe.enthaeltLogo) {
+          expect(() => pruefeCode(code, grund), returnsNormally, reason: grund);
+        }
         expect(elementFehler(datei.html), isEmpty, reason: grund);
         expect(
           RegExp(r'\b(import|fetch)\b').hasMatch(code),

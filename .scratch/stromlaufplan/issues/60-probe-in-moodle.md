@@ -18,4 +18,4 @@ Belegen, was sich ohne Moodle nicht prüfen lässt.
 
 ## Hinweise
 
-- Braucht ein Beispiel ([Ticket 56](56-beispielaufgabe-mit-logo.md)); vorher trocken im Editor ansehen (`docs/images/quelle/stromlaufplan-szene.html?logo=1`).
+- Braucht ein Beispiel ([Ticket 56](56-beispielaufgabe-mit-logo.md)); vorher trocken im Editor ansehen (`docs/images/quelle/stromlaufplan-szene.html?aufgabe=wendeschuetz-logo`).

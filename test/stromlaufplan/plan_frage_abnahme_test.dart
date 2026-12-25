@@ -19,7 +19,12 @@ import 'package:test/test.dart';
 import '../support/maxima.dart';
 
 const _beispiele = 'test/stromlaufplan/beispiele';
-const _namen = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _namen = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 const _unbestaetigt =
     'Die Auswertung deiner Lösung konnte nicht bestätigt werden. '
     'Deine Lehrkraft sieht sie sich an.';
@@ -134,7 +139,9 @@ void main() {
         }
         final muster = frage.tests.first;
         final leer = frage.tests[1];
-        final mitText = frage.tests[2];
+        // Eine falsche Lösung: Ihre Punkte lassen sich hochsetzen, und sie hat
+        // einen Text.
+        final mitText = frage.tests.skip(2).firstWhere((t) => t.punkte < 1);
         final teile = _ohneAnfuehrungszeichen(mitText.eingaben['ans3']!)
             .split(';');
         String ans3(List<String> t) => '"${t.join(';')}"';

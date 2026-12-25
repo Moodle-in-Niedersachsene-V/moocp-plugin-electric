@@ -8,7 +8,12 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart'
 import 'package:path/path.dart' as p;
 
 /// Die Beispielaufgaben unter `test/stromlaufplan/beispiele/`.
-const planBeispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const planBeispiele = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 const _ordner = 'test/stromlaufplan/beispiele';
 

@@ -440,7 +440,12 @@ globalThis.ueberschneidungen = function (plan) {
 ''');
     });
 
-    for (final beispiel in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+    for (final beispiel in [
+      'selbsthaltung',
+      'wendeschuetz',
+      'stern-dreieck',
+      'wendeschuetz-logo',
+    ]) {
       test('$beispiel: Beschriftungen der Musterlösung überdecken nichts', () {
         final plan = File(
           'test/stromlaufplan/beispiele/$beispiel/loesungen/muster.json',
@@ -593,6 +598,7 @@ globalThis.ueberschneidungen = function (plan) {
         'selbsthaltung',
         'wendeschuetz',
         'stern-dreieck',
+        'wendeschuetz-logo',
       ]) {
         final schaltung = File(
           'test/stromlaufplan/beispiele/$aufgabe/loesungen/muster.json',

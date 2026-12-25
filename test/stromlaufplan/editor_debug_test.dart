@@ -9,7 +9,12 @@ import 'package:test/test.dart';
 
 import '../support/js_zugriff.dart';
 
-const _namen = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _namen = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 class _Zugriff extends JsZugriff {
   _Zugriff(super.engine);

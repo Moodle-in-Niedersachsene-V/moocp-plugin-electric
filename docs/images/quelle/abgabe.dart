@@ -54,17 +54,18 @@ Future<void> main(List<String> argumente) async {
           abgabe: true,
         )
         .html,
-    'stromlaufplan.html':
-        PlanElementErzeuger(await PlanStackQuellen.ausWebOrdner())
-            .erzeuge(
-              Stromlaufplanaufgabe.ausJsonText(
-                _aufgabe(
-                  'test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json',
-                ),
-              ),
-              abgabe: true,
-            )
-            .html,
+    for (final (datei, beispiel) in [
+      ('stromlaufplan.html', 'selbsthaltung'),
+      ('logo.html', 'wendeschuetz-logo'),
+    ])
+      datei: PlanElementErzeuger(await PlanStackQuellen.ausWebOrdner())
+          .erzeuge(
+            Stromlaufplanaufgabe.ausJsonText(
+              _aufgabe('test/stromlaufplan/beispiele/$beispiel/aufgabe.json'),
+            ),
+            abgabe: true,
+          )
+          .html,
     'baustein.txt': baustein.readAsStringSync(),
   };
   for (final MapEntry(key: name, value: inhalt) in dateien.entries) {

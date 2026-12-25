@@ -121,6 +121,7 @@ void main() {
         'selbsthaltung',
         'wendeschuetz',
         'stern-dreieck',
+        'wendeschuetz-logo',
       ]) {
         final p = muster(beispiel);
         final bauteile = (p['bauteile'] as List).cast<Object?>();

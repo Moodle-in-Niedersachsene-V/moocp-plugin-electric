@@ -72,6 +72,19 @@ const _punkte = {
     'leer': 0,
     'flattert': 0,
   },
+  'wendeschuetz-logo': {
+    'anders-richtig': 30,
+    'aus-in-der-liste-als-schliesser': 29,
+    'beschriftung-falsch': 29,
+    'eingang-nicht-verdrahtet': 0,
+    'flattert': 0,
+    'leer': 0,
+    'motorschutz-nur-im-spulenkreis': 27,
+    'muster': 30,
+    'ohne-selbsthaltung': 26,
+    'ohne-sicherung': 28,
+    'verriegelung-nur-im-programm': 24,
+  },
 };
 
 void main() {

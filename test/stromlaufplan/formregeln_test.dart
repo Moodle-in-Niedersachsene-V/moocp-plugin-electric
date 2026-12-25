@@ -1330,6 +1330,8 @@ void main() {
 
   group('ein Plan ohne Bauteile bekommt keine Formpunkte', () {
     test('auch ohne setzt_voraus nicht', () {
+      // Nicht wendeschuetz-logo: Dessen Vorgabe hat mit der LOGO! schon ein
+      // Betriebsmittel, das die Formregeln beurteilen.
       for (final beispiel in [
         'selbsthaltung',
         'wendeschuetz',
@@ -1382,7 +1384,12 @@ void main() {
 
     test('Verstöße und Beurteilte bleiben, wenn Listen gemischt werden', () {
       final pruefplaene = <(Map<String, Object?>, Map<String, Object?>)>[
-        for (final b in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'])
+        for (final b in [
+          'selbsthaltung',
+          'wendeschuetz',
+          'stern-dreieck',
+          'wendeschuetz-logo',
+        ])
           for (final n in ['beschriftung-falsch', 'ohne-sicherung'])
             (beispielAufgabe(b), beispielLoesung(b, n)),
         (
@@ -1435,7 +1442,12 @@ void main() {
     test(
       'die Beispielaufgaben sind in Ordnung, ihre Musterlösung normgerecht',
       () {
-        for (final b in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+        for (final b in [
+          'selbsthaltung',
+          'wendeschuetz',
+          'stern-dreieck',
+          'wendeschuetz-logo',
+        ]) {
           expect(kern.pruefeAufgabe(beispielAufgabe(b)), isEmpty, reason: b);
         }
       },

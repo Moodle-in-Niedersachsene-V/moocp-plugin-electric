@@ -116,7 +116,7 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 
 ### S4 Einsatzorte, Ablage und Anzeige der Stromlaufplanaufgabe
 
-- Einsatzorte, Ablage am Einsatzort, Papierfassung, was Lernende sehen dürfen, und Anzeige-Schalter wie in L3 bis L6. Die Papierfassung zeigt einen Bogen mit allen Bauteilen, die Betriebsmittel der Aufgabe, die Vorgabe und Platz zum Zeichnen von Hand. Frage und Element tragen den Code der LOGO! nur, wenn die Aufgabe eine enthält.
+- Einsatzorte, Ablage am Einsatzort, Papierfassung, was Lernende sehen dürfen, und Anzeige-Schalter wie in L3 bis L6. Die Papierfassung zeigt einen Bogen mit allen Bauteilen, die Betriebsmittel der Aufgabe, die Vorgabe und Platz zum Zeichnen von Hand, mit LOGO! auch die Zuordnungsliste zum Ausfüllen, die Bausteine, ein vorgegebenes Programm und Platz für das Programm. Frage und Element tragen den Code der LOGO! nur, wenn die Aufgabe eine enthält.
 - In der STACK-Frage steht die Antwort als Fingerabdruck des Plans (`ans1`), damit jeder Testfall in die Grenzen von STACK passt; Maxima prüft nur, dass die Auswertung zur Abgabe gehört ([ADR 0019](adr/0019-ans1-ist-ein-fingerabdruck.md)).
 
 ### S5 Beratung zur Stromlaufplanaufgabe

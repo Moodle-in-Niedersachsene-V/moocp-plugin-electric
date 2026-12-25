@@ -1,0 +1,156 @@
+{
+  "bauteile": [
+    { "id": "B1", "typ": "schiene", "x": 40, "y": 40, "leiter": "L1", "laenge": 640 },
+    { "id": "B2", "typ": "schiene", "x": 40, "y": 60, "leiter": "L2", "laenge": 220 },
+    { "id": "B3", "typ": "schiene", "x": 40, "y": 80, "leiter": "L3", "laenge": 220 },
+    { "id": "B4", "typ": "schiene", "x": 40, "y": 740, "leiter": "N", "laenge": 640 },
+    {
+      "id": "B5",
+      "typ": "logo",
+      "x": 300,
+      "y": 360,
+      "bmk": "K1",
+      "text": "Kleinsteuerung",
+      "inneres": {
+        "bloecke": [
+          { "id": "B1", "typ": "OR", "ein": ["I2", "Q1"] },
+          { "id": "B2", "typ": "AND", "ein": ["I1", "I4"] },
+          { "id": "B3", "typ": "AND", "ein": ["B1", "B2", "I3", "Q2"], "neg_ein": [3, 4] },
+          { "id": "Q1", "typ": "Q", "ein": ["B3"] },
+          { "id": "B4", "typ": "OR", "ein": ["I3", "Q2"] },
+          { "id": "B5", "typ": "AND", "ein": ["B4", "B2", "I2", "Q1"], "neg_ein": [3, 4] },
+          { "id": "Q2", "typ": "Q", "ein": ["B5"] }
+        ]
+      },
+      "zuordnung": [
+        { "adresse": "I1", "bmk": "S0", "verhalten": "oeffner", "kommentar": "Aus" },
+        { "adresse": "I2", "bmk": "S1", "verhalten": "schliesser", "kommentar": "Rechtslauf ein" },
+        { "adresse": "I3", "bmk": "S2", "verhalten": "schliesser", "kommentar": "Linkslauf ein" },
+        { "adresse": "I4", "bmk": "F2", "verhalten": "oeffner", "kommentar": "Motorschutz" },
+        { "adresse": "Q1", "bmk": "Q1", "kommentar": "Schütz Rechtslauf" },
+        { "adresse": "Q2", "bmk": "Q2", "kommentar": "Schütz Linkslauf" }
+      ]
+    },
+    {
+      "id": "B6",
+      "typ": "sicherung3",
+      "x": 60,
+      "y": 120,
+      "bmk": "F3",
+      "text": "Hauptsicherung",
+      "anschluesse": { "o1": "1", "u1": "2", "o2": "3", "u2": "4", "o3": "5", "u3": "6" }
+    },
+    {
+      "id": "B7",
+      "typ": "hauptkontakt3",
+      "x": 60,
+      "y": 200,
+      "bmk": "Q1",
+      "anschluesse": { "o1": "1", "u1": "2", "o2": "3", "u2": "4", "o3": "5", "u3": "6" }
+    },
+    {
+      "id": "B8",
+      "typ": "hauptkontakt3",
+      "x": 160,
+      "y": 200,
+      "bmk": "Q2",
+      "anschluesse": { "o1": "1", "u1": "2", "o2": "3", "u2": "4", "o3": "5", "u3": "6" }
+    },
+    {
+      "id": "B9",
+      "typ": "motorschutzrelais",
+      "x": 60,
+      "y": 320,
+      "bmk": "F2",
+      "text": "Motorschutzrelais",
+      "anschluesse": { "o1": "1", "u1": "2", "o2": "3", "u2": "4", "o3": "5", "u3": "6" }
+    },
+    { "id": "B10", "typ": "motor3", "x": 60, "y": 400, "bmk": "M1", "text": "Motor" },
+    {
+      "id": "B12",
+      "typ": "taster_oe",
+      "x": 360,
+      "y": 200,
+      "bmk": "S0",
+      "text": "Aus",
+      "anschluesse": { "o": "11", "u": "12" }
+    },
+    {
+      "id": "B13",
+      "typ": "taster_s",
+      "x": 440,
+      "y": 200,
+      "bmk": "S1",
+      "text": "Rechts",
+      "anschluesse": { "o": "13", "u": "14" }
+    },
+    {
+      "id": "B14",
+      "typ": "taster_s",
+      "x": 520,
+      "y": 200,
+      "bmk": "S2",
+      "text": "Links",
+      "anschluesse": { "o": "13", "u": "14" }
+    },
+    { "id": "B15", "typ": "oeffner", "x": 600, "y": 200, "bmk": "F2", "anschluesse": { "o": "95", "u": "96" } },
+    { "id": "B16", "typ": "oeffner", "x": 320, "y": 580, "bmk": "Q2", "anschluesse": { "o": "21", "u": "22" } },
+    {
+      "id": "B17",
+      "typ": "spule",
+      "x": 320,
+      "y": 660,
+      "bmk": "Q1",
+      "text": "Rechtslauf",
+      "anschluesse": { "o": "A1", "u": "A2" }
+    },
+    { "id": "B18", "typ": "oeffner", "x": 440, "y": 580, "bmk": "Q1", "anschluesse": { "o": "21", "u": "22" } },
+    {
+      "id": "B19",
+      "typ": "spule",
+      "x": 440,
+      "y": 660,
+      "bmk": "Q2",
+      "text": "Linkslauf",
+      "anschluesse": { "o": "A1", "u": "A2" }
+    }
+  ],
+  "leitungen": [
+    { "id": "V1", "punkte": [[60, 40], [60, 120]] },
+    { "id": "V2", "punkte": [[80, 60], [80, 120]] },
+    { "id": "V3", "punkte": [[100, 80], [100, 120]] },
+    { "id": "V4", "punkte": [[60, 160], [60, 200]] },
+    { "id": "V5", "punkte": [[80, 160], [80, 200]] },
+    { "id": "V6", "punkte": [[100, 160], [100, 200]] },
+    { "id": "V7", "punkte": [[60, 170], [200, 170], [200, 200]] },
+    { "id": "V8", "punkte": [[80, 180], [180, 180], [180, 200]] },
+    { "id": "V9", "punkte": [[100, 190], [160, 190], [160, 200]] },
+    { "id": "V10", "punkte": [[60, 240], [60, 320]] },
+    { "id": "V11", "punkte": [[80, 240], [80, 320]] },
+    { "id": "V12", "punkte": [[100, 240], [100, 320]] },
+    { "id": "V13", "punkte": [[160, 240], [160, 300], [60, 300]] },
+    { "id": "V14", "punkte": [[180, 240], [180, 280], [80, 280]] },
+    { "id": "V15", "punkte": [[200, 240], [200, 260], [100, 260]] },
+    { "id": "V16", "punkte": [[60, 360], [60, 400]] },
+    { "id": "V17", "punkte": [[80, 360], [80, 400]] },
+    { "id": "V18", "punkte": [[100, 360], [100, 400]] },
+    { "id": "V21", "punkte": [[300, 160], [600, 160], [600, 200]] },
+    { "id": "V22", "punkte": [[360, 160], [360, 200]] },
+    { "id": "V23", "punkte": [[440, 160], [440, 200]] },
+    { "id": "V24", "punkte": [[520, 160], [520, 200]] },
+    { "id": "V25", "punkte": [[360, 240], [360, 360]] },
+    { "id": "V26", "punkte": [[440, 240], [440, 270], [380, 270], [380, 360]] },
+    { "id": "V27", "punkte": [[520, 240], [520, 290], [400, 290], [400, 360]] },
+    { "id": "V28", "punkte": [[600, 240], [600, 310], [420, 310], [420, 360]] },
+    { "id": "V29", "punkte": [[320, 360], [320, 320], [200, 320], [200, 740]] },
+    { "id": "V30", "punkte": [[600, 160], [660, 160], [660, 520], [300, 520], [300, 500]] },
+    { "id": "V31", "punkte": [[360, 500], [360, 520]] },
+    { "id": "V32", "punkte": [[320, 500], [320, 580]] },
+    { "id": "V33", "punkte": [[320, 620], [320, 660]] },
+    { "id": "V34", "punkte": [[320, 700], [320, 740]] },
+    { "id": "V35", "punkte": [[380, 500], [380, 540], [440, 540], [440, 580]] },
+    { "id": "V36", "punkte": [[440, 620], [440, 660]] },
+    { "id": "V37", "punkte": [[440, 700], [440, 740]] },
+    { "id": "V19", "punkte": [[300, 40], [300, 360]] }
+  ]
+}

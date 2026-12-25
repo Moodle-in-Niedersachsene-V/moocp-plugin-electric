@@ -101,6 +101,9 @@ Map<String, int> beobachtung(
         o[name] = b(lauf.angezogen(name));
       case 'leuchte':
         o[name] = b(lauf.leuchtet(name));
+      case 'logo':
+        // Keine Größe der Anforderungen: Beobachtet wird, was sie schaltet.
+        break;
       default:
         final m = lauf.motor(name);
         final laeuft = m['laeuft'] == true;

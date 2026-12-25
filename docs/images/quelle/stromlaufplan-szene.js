@@ -20,6 +20,7 @@
     selbsthaltung: ['aus-als-schliesser', 'beschriftung-falsch', 'flattert', 'leer', 'muster', 'ohne-selbsthaltung', 'ohne-sicherung'],
     wendeschuetz: ['beschriftung-falsch', 'flattert', 'leer', 'muster', 'ohne-selbsthaltung', 'ohne-sicherung', 'ohne-verriegelung'],
     'stern-dreieck': ['beschriftung-falsch', 'flattert', 'leer', 'muster', 'ohne-selbsthaltung', 'ohne-sicherung', 'ohne-verriegelung'],
+    'wendeschuetz-logo': ['anders-richtig', 'aus-in-der-liste-als-schliesser', 'beschriftung-falsch', 'eingang-nicht-verdrahtet', 'flattert', 'leer', 'motorschutz-nur-im-spulenkreis', 'muster', 'ohne-selbsthaltung', 'ohne-sicherung', 'verriegelung-nur-im-programm'],
   };
   const q = new URLSearchParams(location.search);
   const aufgabeName = q.get('aufgabe') || 'selbsthaltung';

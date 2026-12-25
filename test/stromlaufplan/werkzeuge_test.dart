@@ -472,7 +472,12 @@ void main() {
   });
 
   group('elektro_stromlaufplan_pruefen', () {
-    for (final name in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+    for (final name in [
+      'selbsthaltung',
+      'wendeschuetz',
+      'stern-dreieck',
+      'wendeschuetz-logo',
+    ]) {
       test('das Beispiel $name ist in Ordnung', () async {
         final a = await rufe(werkzeuge.pruefen, {'aufgabe': _aufgabe(name)});
         expect(a.fehler, isFalse, reason: a.text);

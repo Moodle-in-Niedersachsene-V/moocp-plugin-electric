@@ -17,7 +17,12 @@ void main() {
   final muster = beispielLoesung('selbsthaltung', 'muster');
 
   test('die Beispielaufgaben sind lesbar', () {
-    for (final b in ['selbsthaltung', 'wendeschuetz', 'stern-dreieck']) {
+    for (final b in [
+      'selbsthaltung',
+      'wendeschuetz',
+      'stern-dreieck',
+      'wendeschuetz-logo',
+    ]) {
       expect(kern.pruefeAufgabe(beispielAufgabe(b)), isEmpty, reason: b);
     }
   });

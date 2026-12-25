@@ -117,6 +117,26 @@ final _faelle = <String, Map<String, _Fall>>{
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
+  'wendeschuetz-logo': {
+    'muster': _f({}, 30),
+    // Mit RS-Flipflops statt Selbsthaltung im Programm.
+    'anders-richtig': _f({}, 30),
+    'ohne-selbsthaltung': _f({'selbsthaltung', 'selbsthaltung_links'}, 26),
+    // Das Programm trennt Q1 und schaltet Q2 im selben Augenblick ein; ohne die
+    // Öffner in den Spulenkreisen entscheidet, welches Schütz schneller ist.
+    'verriegelung-nur-im-programm': _f({'richtung', 'verriegelt'}, 24),
+    // F2 nur im Spulenkreis: Das Programm behält den Befehl. Dazu nennt die
+    // Liste F2 an einer Klemme, an der nichts liegt (ein Verstoß).
+    'motorschutz-nur-im-spulenkreis': _f({'nur_auf_befehl'}, 27),
+    // Nur Verstöße gegen die Form: Zuordnungsliste, Absicherung, Kennzeichen.
+    'aus-in-der-liste-als-schliesser': _f({}, 29),
+    'ohne-sicherung': _f({}, 28),
+    'beschriftung-falsch': _f({}, 29),
+    // Das Programm wartet auf I4: Kein Schütz zieht an, also zählt nichts.
+    'eingang-nicht-verdrahtet': _f(null, 0),
+    'leer': _f(null, 0),
+    'flattert': _f(null, 0),
+  },
 };
 
 void main() {

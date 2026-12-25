@@ -2,7 +2,7 @@
 // ahmt die Seiten der Aufgabe so weit nach, wie der Abgabebaustein von moocp sie liest, mit dem erzeugten Element im
 // abgeschotteten Rahmen und dem echten Baustein aus build/abgabe/ (vorher: dart run docs/images/quelle/abgabe.dart <moocp>).
 //
-// Aufruf: abgabe.html?aufgabe=stromlaufplan|logik&stand=leer|gespeichert|abgegeben&seite=aufgabe|bearbeiten
+// Aufruf: abgabe.html?aufgabe=stromlaufplan|logo|logik&stand=leer|gespeichert|abgegeben&seite=aufgabe|bearbeiten
 //   aufgabe    welches Element in der Beschreibung steht
 //   stand      womit es beginnt: nichts gespeichert, ein gespeicherter Entwurf, endgültig abgegeben
 //   seite      die Aufgabenseite oder Moodles Seite „Abgabe bearbeiten“
@@ -20,6 +20,7 @@
   const BEISPIEL = {
     logik: { titel: 'Mühle mit Zuführband', aufgabe: 'test/logik/beispiele/muehle-band/aufgabe.json', loesung: 'test/logik/beispiele/muehle-band/loesungen/fehler_negation_fehlt.json' },
     stromlaufplan: { titel: 'Motorsteuerung mit Selbsthaltung', aufgabe: 'test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json', loesung: 'test/stromlaufplan/beispiele/selbsthaltung/loesungen/ohne-selbsthaltung.json' },
+    logo: { titel: 'Wendeschaltung mit LOGO!', aufgabe: 'test/stromlaufplan/beispiele/wendeschuetz-logo/aufgabe.json', loesung: 'test/stromlaufplan/beispiele/wendeschuetz-logo/loesungen/ohne-selbsthaltung.json' },
   };
   const q = new URLSearchParams(location.search);
 
@@ -58,7 +59,7 @@
     const neu = ['aufgabe', 'stand', 'seite', 'feld', 'baustein', 'element'].some((n) => q.has(n));
     if (gemerkt && !neu) return gemerkt;
     const e = {
-      aufgabe: q.get('aufgabe') === 'logik' ? 'logik' : 'stromlaufplan', stand: q.get('stand') || 'leer', feld: q.get('feld') || '',
+      aufgabe: BEISPIEL[q.get('aufgabe')] ? q.get('aufgabe') : 'stromlaufplan', stand: q.get('stand') || 'leer', feld: q.get('feld') || '',
       baustein: q.get('baustein') || BAU + 'baustein.txt', element: q.get('element') || '', gespeichert: '',
     };
     if (e.stand !== 'leer') e.gespeichert = await beispielAbgabe(e.aufgabe);
@@ -84,7 +85,7 @@
       });
       l.append(' | ');
     };
-    gruppe('aufgabe', e.aufgabe, ['stromlaufplan', 'logik']);
+    gruppe('aufgabe', e.aufgabe, ['stromlaufplan', 'logo', 'logik']);
     gruppe('stand', e.stand, ['leer', 'gespeichert', 'abgegeben']);
     gruppe('seite', bearbeiten ? 'bearbeiten' : 'aufgabe', ['aufgabe', 'bearbeiten']);
     l.append('(ein Wechsel beginnt neu; die Knöpfe unten verhalten sich wie die von Moodle)');

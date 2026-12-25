@@ -11,11 +11,27 @@ import 'package:test/test.dart';
 import '../support/plan_kern_zugriff.dart';
 import '../support/plan_pruef_zugriff.dart';
 
-const _beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _beispiele = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 /// Die Lösungen, die sich nur in der Form von der Musterlösung unterscheiden:
-/// Sie verhalten sich wie sie.
-const _gleichImVerhalten = {'ohne-sicherung'};
+/// Sie verhalten sich wie sie. Mit LOGO! gehört auch ein anderes Programm mit
+/// demselben Verhalten dazu.
+const _gleichImVerhalten = {
+  'selbsthaltung': {'ohne-sicherung'},
+  'wendeschuetz': {'ohne-sicherung'},
+  'stern-dreieck': {'ohne-sicherung'},
+  'wendeschuetz-logo': {
+    'ohne-sicherung',
+    'anders-richtig',
+    'aus-in-der-liste-als-schliesser',
+    'beschriftung-falsch',
+  },
+};
 
 void main() {
   late PlanKernZugriff kern;
@@ -65,15 +81,19 @@ void main() {
       });
     }
 
-    test('anders gebaut mit gleichem Verhalten: ohne Sicherung', () {
-      final aufgabe = beispielAufgabe('selbsthaltung');
-      final r = vergleiche(
-        aufgabe,
-        beispielLoesung('selbsthaltung', 'muster'),
-        beispielLoesung('selbsthaltung', 'ohne-sicherung'),
-      );
-      expect(r['ergebnis'], 'gleich');
-    });
+    for (final MapEntry(key: beispiel, value: namen)
+        in _gleichImVerhalten.entries) {
+      for (final name in namen) {
+        test('anders gebaut mit gleichem Verhalten: $beispiel $name', () {
+          final r = vergleiche(
+            beispielAufgabe(beispiel),
+            beispielLoesung(beispiel, 'muster'),
+            beispielLoesung(beispiel, name),
+          );
+          expect(r['ergebnis'], 'gleich');
+        });
+      }
+    }
   });
 
   group('verschieden', () {
@@ -81,7 +101,8 @@ void main() {
       final aufgabe = beispielAufgabe(beispiel);
       final muster = beispielLoesung(beispiel, 'muster');
       for (final name in loesungen(beispiel)) {
-        if (name == 'muster' || _gleichImVerhalten.contains(name)) continue;
+        if (name == 'muster') continue;
+        if (_gleichImVerhalten[beispiel]!.contains(name)) continue;
         test(
           '$beispiel gegen $name: ein Ablauf, der den Unterschied zeigt',
           () {

@@ -28,7 +28,12 @@ import '../support/block_umgebung.dart';
 
 const _beispiele = 'test/stromlaufplan/beispiele';
 const _vergleich = 'test/stromlaufplan/vergleich';
-const _namen = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _namen = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 // Dateien können je nach Git-Einstellung mit CRLF ausgecheckt sein.
 String _lies(String pfad) =>

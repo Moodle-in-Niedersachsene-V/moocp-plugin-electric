@@ -30,13 +30,18 @@ String svgMitNamensraum(String svg) =>
 /// Raum zum Zeichnen: so viele Karofelder von 2 cm (12 cm).
 const _loesungsplatz = 6;
 
+/// Karofelder zum Zeichnen; [druckBlock] setzt sie an das Ende.
+final zeichenplatz = List.filled(
+  _loesungsplatz,
+  '<div class="ab-loesungsplatz-2"></div>',
+).join('\n');
+
 /// Der Rahmen der Papierfassung um [inhalt]: der Aufgabentext (HTML, wenn es
 /// einen gibt) vorweg, der Raum zum Zeichnen am Ende.
 String druckBlock(List<String> inhalt, {String? aufgabentextHtml}) => [
   '<div class="ab-nur-drucken d-none d-print-block">',
   if (aufgabentextHtml != null && aufgabentextHtml.isNotEmpty) aufgabentextHtml,
   ...inhalt,
-  for (var i = 0; i < _loesungsplatz; i++)
-    '<div class="ab-loesungsplatz-2"></div>',
+  zeichenplatz,
   '</div>',
 ].join('\n');

@@ -17,7 +17,12 @@ import 'package:test/test.dart';
 import '../support/plan_editor_zugriff.dart';
 import 'schaltungen.dart';
 
-const _beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _beispiele = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 String _lies(String pfad) => File(pfad).readAsStringSync();
 
@@ -785,11 +790,13 @@ void main() {
       'selbsthaltung': {'Q1': 0, 'P1': 24, 'M1': 0},
       'wendeschuetz': {'Q1': 0, 'Q2': 1, 'M1': 0},
       'stern-dreieck': {'Q1': 0, 'Q2': 5, 'Q3': 5, 'K1': 19, 'M1': 0},
+      'wendeschuetz-logo': {'Q1': 0, 'Q2': 1, 'M1': 0},
     };
     const hoechst = {
       'selbsthaltung': 25,
       'wendeschuetz': 30,
       'stern-dreieck': 30,
+      'wendeschuetz-logo': 30,
     };
 
     for (final MapEntry(key: beispiel, value: punkte) in erwartet.entries) {

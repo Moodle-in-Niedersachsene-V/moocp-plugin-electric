@@ -9,7 +9,12 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplan.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:test/test.dart';
 
-const _beispiele = ['selbsthaltung', 'wendeschuetz', 'stern-dreieck'];
+const _beispiele = [
+  'selbsthaltung',
+  'wendeschuetz',
+  'stern-dreieck',
+  'wendeschuetz-logo',
+];
 
 String _lies(String beispiel, String datei) =>
     File('test/stromlaufplan/beispiele/$beispiel/$datei').readAsStringSync();
