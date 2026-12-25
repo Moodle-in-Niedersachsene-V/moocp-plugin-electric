@@ -47,6 +47,10 @@ class PlanStackQuellen {
   /// Der Editor der Logikaufgabe ([planLogoEditorDateien]), nach [editor].
   final String logoEditor;
 
+  /// Wie [logoEditor] ohne die Hilfetexte zu den Bausteinen
+  /// ([logikHilfeDatei]): für die Musterlösung, die nur im Lesemodus läuft.
+  final String logoEditorLesen;
+
   /// Die Stile des Editors der Logikaufgabe ([planLogoStile]).
   final String logoCss;
 
@@ -65,6 +69,7 @@ class PlanStackQuellen {
     required this.abnahmeMac,
     this.logoKern = '',
     this.logoEditor = '',
+    this.logoEditorLesen = '',
     this.logoCss = '',
     this.editorMitAbgabe = '',
     this.abgabeCss = '',
@@ -109,6 +114,9 @@ class PlanStackQuellen {
       abnahmeMac: lies('logik/kern/logo-abnahme.mac'),
       logoKern: liesAlle(planLogoKernDateien),
       logoEditor: liesAlle(planLogoEditorDateien),
+      logoEditorLesen: liesAlle(
+        planLogoEditorDateien.where((d) => d != logikHilfeDatei),
+      ),
       logoCss: liesAlle(planLogoStile),
     );
   }

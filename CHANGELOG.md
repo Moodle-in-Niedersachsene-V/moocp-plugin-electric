@@ -9,6 +9,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Neu: Logikaufgaben: In einer Aktivität Aufgabe geben Lernende ihren Stand mit „Abgeben“ direkt aus dem Editor ab und finden ihn beim nächsten Öffnen wieder; der Skill fragt dafür nach dem Zweck der Aufgabe und leitet die Einstellungen ab ([ADR 0026](docs/adr/0026-abgabe-ueber-den-abgabebaustein.md))
 - Neu: Logikaufgaben als Element: Lernende können ihren Stand als Datei speichern und den Editor im Vollbild öffnen, wenn Sie es freischalten.
 - Neu: Bibliothek `package:elektro/logik.dart`, mit der andere Dart-Programme aus einer Frage des Plugins und einer Antwort die Tatsachen der Bewertung rechnen, die Abnahme der Auswertung nachprüfen, eine Schaltung als kurzen Text (Netzliste) lesen und zwei Schaltungen im Aufbau vergleichen ([ADR 0012](docs/adr/0012-bewertung-als-bibliothek.md))
+- STACK-Fragen und Elemente beider Aufgabenarten sind rund ein Zehntel kleiner
 - Logikaufgaben: „Speichern“ fragt nach dem Dateinamen, und wo der Browser es erlaubt auch nach dem Ordner
 - Logikaufgaben: Im Erstellmodus kopiert und lädt das Menü „Datei“ die Schaltung jeder Seite über die Zwischenablage
 - Logikaufgaben: Ein in Moodle geänderter Text über dem Editor bleibt beim Ändern der Aufgabe erhalten; Absätze im Aufgabentext erscheinen in Frage, Seite und Druck.

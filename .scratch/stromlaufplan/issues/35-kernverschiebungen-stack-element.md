@@ -12,7 +12,7 @@ Der gemeinsame STACK- und Elementcode liegt in `lib/core/`, und die erzeugten Au
 - Architektur, Abschnitt 8.6 (Tabelle, ohne die Zeile `json_lesen`, die Ticket 29 erledigt hat).
 - `lib/core/moodle/element_regeln.dart` (`ohneMoocpKopf`, `elementFehler`) aus `lib/features/logik/data/element_regeln.dart`.
 - `lib/core/moodle/element_rahmen.dart` (`rahmenFuer`, JSON-Block-Schreiber und -Leser mit Block-Kennung als Parameter) aus `lib/features/logik/data/element_datei.dart`.
-- `lib/core/stack/stack_text.dart` (`ohneKommentare`, `fuerStack`, `pruefeCode`, `dateinamenStammZu`, `dateinameZu`) aus `stack_bloecke.dart`.
+- `lib/core/stack/stack_text.dart` (`ohneKommentareUndEinzug`, `fuerStack`, `pruefeCode`, `dateinamenStammZu`, `dateinameZu`) aus `stack_bloecke.dart`.
 - `lib/core/stack/stack_xml.dart` (`StackFrage`, `StackTestfall`, `alsXml`, Kommentarspeicher mit Marker als Parameter, `stackVersionAusVorlage`, `Vorgaenger`, XML-Texthilfen) aus `stack_frage.dart` und `stack_ablage.dart`.
 - `lib/core/stack/stack_vorlagen.dart` (`editorStart`/`musterStart` mit Namen des Editors und des Auswerters als Parameter) aus `stack_vorlagen.dart`.
 - `lib/core/stack/auswertung_text.dart` (Parsen von `punkte;z;text`, Anführungszeichen entfernen) aus `lib/features/logik/domain/abnahme.dart`.

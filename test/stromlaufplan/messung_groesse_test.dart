@@ -82,26 +82,33 @@ void main() {
     print('\nDateien der LOGO!: roh -> vorbereitet (je Block) in Byte');
     var summe = 0;
     for (final datei in [...planLogoKernDateien, ...planLogoEditorDateien]) {
-      final fertig = _bytes(fuerStack(ohneKommentare(_lies(datei))));
+      final fertig = _bytes(fuerStack(ohneKommentareUndEinzug(_lies(datei))));
       summe += fertig;
       print('  $datei: ${_bytes(_lies(datei))} -> $fertig');
     }
-    // Das CSS geht mit seinen Kommentaren als JSON-Text in den Code.
     for (final datei in planLogoStile) {
-      final css = _bytes(jsonEncode(_lies(datei))) - 2;
+      final css = _bytes(jsonEncode(ohneKommentareUndEinzug(_lies(datei)))) - 2;
       summe += css;
       print('  $datei: ${_bytes(_lies(datei))} -> $css');
     }
-    print('  Summe je Block: $summe, in beiden Blöcken: ${2 * summe}');
+    final hilfe = _bytes(
+      fuerStack(ohneKommentareUndEinzug(_lies(logikHilfeDatei))),
+    );
+    print(
+      '  Summe im Fragetext: $summe, im Block der Musterlösung (ohne '
+      '$logikHilfeDatei): ${summe - hilfe}',
+    );
 
     final logikeditor = [
       for (final d in planLogoEditorDateien)
-        if (d.startsWith('logik/')) _bytes(fuerStack(ohneKommentare(_lies(d)))),
-      for (final d in planLogoStile) _bytes(jsonEncode(_lies(d))) - 2,
+        if (d.startsWith('logik/') && d != logikHilfeDatei)
+          _bytes(fuerStack(ohneKommentareUndEinzug(_lies(d)))),
+      for (final d in planLogoStile)
+        _bytes(jsonEncode(ohneKommentareUndEinzug(_lies(d)))) - 2,
     ].reduce((a, b) => a + b);
     print(
-      '  Editor der Logikaufgabe mit Hilfe und CSS: $logikeditor; so viel '
-      'sparte der Block der Musterlösung ohne ihn',
+      '  Editor der Logikaufgabe mit CSS im Block der Musterlösung: '
+      '$logikeditor',
     );
 
     // ans2 ist JSON.stringify(editor.schaltung()), also der Plan der Lösung.

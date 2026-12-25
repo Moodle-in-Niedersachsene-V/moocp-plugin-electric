@@ -69,10 +69,12 @@ class ElementErzeuger {
       if (aufgabe.anzeige.feedback == true) _quellen.logoPruef,
       _quellen.hilfe,
       abgabe ? _quellen.editorMitAbgabe : _quellen.editor,
-    ].map(ohneKommentare);
+    ].map(ohneKommentareUndEinzug);
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
-    final start = _start(vollbild: vollbild, abgabe: abgabe);
+    final start = ohneKommentareUndEinzug(
+      _start(vollbild: vollbild, abgabe: abgabe),
+    );
     final aufgabentext = aufgabe.aufgabentext;
     final drucktext =
         aufgabentextHtml ??
@@ -86,7 +88,9 @@ class ElementErzeuger {
       blockJson: aufgabe.alsJson(),
       code:
           "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
-      css: [_quellen.editorCss, if (abgabe) _quellen.abgabeCss].join('\n'),
+      css: ohneKommentareUndEinzug(
+        [_quellen.editorCss, if (abgabe) _quellen.abgabeCss].join('\n'),
+      ),
       papier: (stamm) =>
           DruckFassungErzeuger(_quellen)
               .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),

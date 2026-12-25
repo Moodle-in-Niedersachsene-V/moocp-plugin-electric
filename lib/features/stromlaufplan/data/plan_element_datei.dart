@@ -98,7 +98,8 @@ class PlanElementErzeuger {
       if (mitPruefung) _quellen.pruef,
       abgabe ? _quellen.editorMitAbgabe : _quellen.editor,
       if (logo) _quellen.logoEditor,
-    ].map(ohneKommentare);
+      _start(vollbild: aufgabe.anzeige.vollbild == true, abgabe: abgabe),
+    ].map(ohneKommentareUndEinzug);
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
     final aufgabentext = aufgabe.aufgabentext;
@@ -112,12 +113,13 @@ class PlanElementErzeuger {
       behaelterId: _behaelterId,
       blockId: _blockId,
       blockJson: aufgabe.alsJson(),
-      code:
-          "(function () {\n  'use strict';\n${[...teile, _start(vollbild: vollbild, abgabe: abgabe)].join('\n;\n')}\n})();",
-      css: [
-        _quellen.css(mitLogo: logo),
-        if (abgabe) _quellen.abgabeCss,
-      ].join('\n'),
+      code: "(function () {\n  'use strict';\n${teile.join('\n;\n')}\n})();",
+      css: ohneKommentareUndEinzug(
+        [
+          _quellen.css(mitLogo: logo),
+          if (abgabe) _quellen.abgabeCss,
+        ].join('\n'),
+      ),
       papier: (stamm) =>
           PlanDruckFassungErzeuger(_quellen)
               .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),

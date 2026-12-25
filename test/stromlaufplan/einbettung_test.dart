@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/features/logik/data/stack_bloecke.dart';
 import 'package:elektro/features/logik/data/web_ordner.dart';
@@ -40,7 +41,7 @@ void main() {
   test('der Code besteht die Prüfungen für Fragen und Elemente', () {
     for (final datei in dateien) {
       final name = p.basename(datei.path);
-      final code = ohneKommentare(datei.readAsStringSync());
+      final code = ohneKommentareUndEinzug(datei.readAsStringSync());
       expect(() => pruefeCode(code, name), returnsNormally, reason: name);
       expect(
         elementFehler('<body><script>\n$code\n</script></body>'),
@@ -54,7 +55,7 @@ void main() {
     for (final datei in dateien) {
       final text = datei.readAsStringSync();
       expect(
-        ohneKommentare(text).contains('`'),
+        ohneKommentareUndEinzug(text).contains('`'),
         isFalse,
         reason: '${datei.path}: Vorlagenzeichenkette',
       );
@@ -63,6 +64,44 @@ void main() {
         isFalse,
         reason: datei.path,
       );
+    }
+  });
+
+  // Dass beim Einbetten der Leerraum am Zeilenrand wegfallen darf, setzt
+  // voraus, dass keine Zeichenkette über mehrere Zeilen geht. Geprüft wird jede
+  // Datei unter `web/`, also auch die der Logikaufgabe und des Editors.
+  test('ohne Einzug bleibt jede eingebettete Datei dieselbe', () async {
+    final web = await findeWebOrdner();
+    final engine = JsEngine();
+    addTearDown(engine.freigeben);
+    final alle = Directory(web.path)
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.js') || f.path.endsWith('.css'))
+        .toList();
+    expect(alle.length, greaterThan(dateien.length));
+    for (final datei in alle) {
+      final text = datei.readAsStringSync();
+      expect(
+        RegExp(r'\\\r?$', multiLine: true).hasMatch(text),
+        isFalse,
+        reason: '${datei.path}: Fortsetzung mit \\',
+      );
+      final code = ohneKommentareUndEinzug(text);
+      if (datei.path.endsWith('.css')) continue;
+      // Eine Vorlagenzeichenkette über mehrere Zeilen hinterlässt Zeilen mit
+      // ungerader Zahl von „`“.
+      for (final zeile in code.split('\n')) {
+        expect(
+          '`'.allMatches(zeile).length.isEven,
+          isTrue,
+          reason: '${datei.path}: offene Vorlagenzeichenkette in $zeile',
+        );
+      }
+      final r = engine.auswerten(
+        '(function(){ new Function(${jsonEncode(code)}); return 1; })()',
+      );
+      expect(r.istFehler, isFalse, reason: '${datei.path}: ${r.text}');
     }
   });
 
@@ -105,6 +144,12 @@ void main() {
           isFalse,
           reason: grund,
         );
+        final engine = JsEngine();
+        addTearDown(engine.freigeben);
+        final r = engine.auswerten(
+          '(function(){ new Function(${jsonEncode(code)}); return 1; })()',
+        );
+        expect(r.istFehler, isFalse, reason: '$grund: ${r.text}');
         // Alles steckt in einer Funktion.
         expect(code, startsWith("(function () {\n  'use strict';"));
         expect(code, endsWith('})();'));
@@ -147,6 +192,12 @@ void main() {
           expect(() => pruefeCode(code, grund), returnsNormally, reason: grund);
         }
         expect(elementFehler(datei.html), isEmpty, reason: grund);
+        final engine = JsEngine();
+        addTearDown(engine.freigeben);
+        final r = engine.auswerten(
+          '(function(){ new Function(${jsonEncode(code)}); return 1; })()',
+        );
+        expect(r.istFehler, isFalse, reason: '$grund: ${r.text}');
         expect(
           RegExp(r'\b(import|fetch)\b').hasMatch(code),
           isFalse,

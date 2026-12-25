@@ -250,7 +250,7 @@ void main() {
   });
 
   group('Fragetext ohne Freigabe', () {
-    final pruefZeile = ohneKommentare(
+    final pruefZeile = ohneKommentareUndEinzug(
       File('web/logik/kern/logo-pruef.js').readAsStringSync(),
     ).split('\n').firstWhere((z) => z.trim().length > 50).trim();
 
@@ -535,15 +535,16 @@ void main() {
       expect(() => erzeuger.erzeuge(a), throwsA(isA<StackFrageFehler>()));
     });
 
-    test('ohneKommentare entfernt nur ganze Kommentarzeilen', () {
+    test('ohneKommentareUndEinzug: ganze Kommentarzeilen und Zeilenränder', () {
       expect(
-        ohneKommentare(
-          'a();\n  // x\n/* y */\n/*\n * z\n */\nb(); // bleibt\n',
+        ohneKommentareUndEinzug(
+          'a();\n  // x\n/* y */\n/*\n * z\n */\n  b(); // bleibt  \n'
+          '\tc(\'  d  \');\n  /* e */ f();\n',
         ),
-        'a();\nb(); // bleibt',
+        'a();\nb(); // bleibt\nc(\'  d  \');\n/* e */ f();',
       );
       expect(
-        () => ohneKommentare('/*\n x */ b();'),
+        () => ohneKommentareUndEinzug('/*\n x */ b();'),
         throwsA(isA<StackFrageFehler>()),
       );
     });

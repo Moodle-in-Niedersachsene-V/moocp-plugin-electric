@@ -103,7 +103,7 @@ final _kernDateien = [
 void _erwarteInReihenfolge(String block, List<String> dateien) {
   var ab = 0;
   for (final d in dateien) {
-    final zeile = fuerStack(ohneKommentare(_lies(p.join('web', d))))
+    final zeile = fuerStack(ohneKommentareUndEinzug(_lies(p.join('web', d))))
         .split('\n')
         .firstWhere((z) => z.trim().length > 30);
     final stelle = block.indexOf(zeile, ab);
@@ -328,6 +328,14 @@ void main() {
           ...planEditorDateien,
           ...planLogoEditorDateien,
         ]);
+        // Die Musterlösung zeigt das Programm, aber nur im Lesemodus: ohne die
+        // Hilfetexte zu den Bausteinen.
+        _erwarteInReihenfolge(mitLogo.allgemeinesFeedback, [
+          for (final d in planLogoEditorDateien)
+            if (d != logikHilfeDatei) d,
+        ]);
+        expect(mitLogo.fragetext, contains('LOGO_HILFE = '));
+        expect(mitLogo.allgemeinesFeedback, isNot(contains('LOGO_HILFE = ')));
       },
     );
 

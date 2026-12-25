@@ -26,6 +26,10 @@ const planLogoKernDateien = <String>[
   'stromlaufplan/kern/plan-logo.js',
 ];
 
+/// Die Hilfetexte zu den Bausteinen der Logikaufgabe. Ihr Editor zeigt sie nur
+/// beim Bearbeiten.
+const logikHilfeDatei = 'logik/editor/hilfe.js';
+
 /// Was der Plan-Editor nur für die LOGO! braucht, nach [planEditorDateien]: das
 /// Feld mit der Zuordnungsliste, das Programm und seine Anzeige in der
 /// Simulation, dazu der Editor der Logikaufgabe samt Hilfetexten, in dem das
@@ -36,7 +40,7 @@ const planLogoEditorDateien = <String>[
   'stromlaufplan/editor/zuordnung.js',
   'stromlaufplan/editor/programm.js',
   'stromlaufplan/editor/programm-anzeige.js',
-  'logik/editor/hilfe.js',
+  logikHilfeDatei,
   'logik/editor/editor.js',
 ];
 

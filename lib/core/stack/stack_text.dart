@@ -25,12 +25,17 @@ final _verboten = [
   RegExp(r'\[\[(iframe|javascript|script|style|geogebra|parsons|include)\b'),
 ];
 
-/// Quelltext ohne Zeilen, die nur aus einem Kommentar bestehen (spart rund ein
-/// Fünftel; die Frage trägt den Editor zweimal und die heruntergeladene Seite
-/// noch einmal). Nur ganze Kommentarzeilen: Mehrzeilige Zeichenketten gibt es
-/// in den Quellen nicht, ein Test prüft, dass der Code danach noch übersetzbar
-/// bleibt.
-String ohneKommentare(String code) {
+/// JavaScript oder CSS, wie es in Frage und Element steht: ohne Zeilen, die nur
+/// aus einem Kommentar bestehen, ohne Leerzeilen und ohne Leerraum am Anfang und
+/// Ende jeder Zeile. Die Frage trägt den Editor zweimal, deshalb zählt jedes
+/// Byte. Die Zeilenumbrüche bleiben: JavaScript ergänzt an ihnen Semikolons,
+/// und in CSS trennen sie wie jeder Leerraum. Der Leerraum am Zeilenrand gehört
+/// nie zu einer Zeichenkette, weil in den Quellen keine über mehrere Zeilen geht
+/// (weder als Vorlagenzeichenkette noch mit Fortsetzung durch `\`); ein Test
+/// prüft das und dass der Code danach noch übersetzbar ist. Mehr wird bewusst nicht
+/// gekürzt: Kommentare hinter Code ließen sich ohne Zerlegen in Tokens nicht
+/// sicher erkennen.
+String ohneKommentareUndEinzug(String code) {
   final aus = <String>[];
   var block = false;
   for (final z in code.split(RegExp(r'\r?\n'))) {
@@ -51,11 +56,11 @@ String ohneKommentare(String code) {
       if (!s.contains('*/')) {
         block = true;
       } else if (!s.endsWith('*/')) {
-        aus.add(z);
+        aus.add(s);
       }
       continue;
     }
-    aus.add(z);
+    aus.add(s);
   }
   return aus.join('\n');
 }

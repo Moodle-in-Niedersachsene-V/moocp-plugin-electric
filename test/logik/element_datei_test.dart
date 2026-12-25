@@ -209,7 +209,7 @@ void main() {
       });
     }
 
-    final pruefZeile = ohneKommentare(
+    final pruefZeile = ohneKommentareUndEinzug(
       File('web/logik/kern/logo-pruef.js').readAsStringSync(),
     ).split('\n').firstWhere((z) => z.trim().length > 50).trim();
 

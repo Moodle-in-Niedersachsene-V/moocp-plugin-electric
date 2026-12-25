@@ -404,10 +404,10 @@ After each step the logic editor works: every step is "move code, re-import unde
 
 ### 7.3 Constraints from moocp element rules and STACK (apply to every new JS file from the first commit)
 
-- No multi-line string or template literal; only whole-line comments are stripped (`ohneKommentare`).
+- No multi-line string or template literal; only whole-line comments and the whitespace at both ends of each line are stripped (`ohneKommentareUndEinzug`).
 - None of: an address with `http`, the words `import` or `fetch` as whole words (also in strings and trailing comments), `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `importScripts`, `localStorage`, `sessionStorage`, `indexedDB`, `cookie`, `parent`/`top`/`opener.` access, `{@`, `{#`, `[[`, `]]`, `<script`, `</script`, `<!--`. The SVG namespace is never written out; it comes from `SVG_NS()`.
 - No second file loaded at run time; everything is concatenated into one function.
-- A test (`test/stromlaufplan/einbettung_test.dart`) runs `pruefeCode(ohneKommentare(…))` and `elementFehler` over every new JS file from milestone 1 on, so a violation fails the day it is written.
+- A test (`test/stromlaufplan/einbettung_test.dart`) runs `pruefeCode(ohneKommentareUndEinzug(…))` and `elementFehler` over every new JS file from milestone 1 on, so a violation fails the day it is written.
 - `erstellseite.js` and the `erstellen.html` pages are the only places that talk to the plugin; they are never embedded.
 - STACK test inputs: `ans1` is the fingerprint (about 40 characters), `ans2` in test cases stays `"{}"`, `ans3` is shortened with a recomputed hash as today – no test case is dropped.
 
@@ -472,7 +472,7 @@ Exports: `JsStromlaufplanPruefkern`, `aufgabeAusFragenvariablen`, `frageDatenAus
 | `lib\core\json\json_lesen.dart` | `logik\domain\json_lesen.dart` | `JsonObjekt`, `jsonDecodeOderFehler`, `FormatFehler`; the logic file keeps `typedef LogikFormatFehler = FormatFehler` (public API unchanged) |
 | `lib\core\moodle\element_regeln.dart` | `logik\data\element_regeln.dart` | `ohneMoocpKopf`, `elementFehler` |
 | `lib\core\moodle\element_rahmen.dart` | `logik\data\element_datei.dart` | `rahmenFuer`, the JSON-block writer/reader with the block id as parameter |
-| `lib\core\stack\stack_text.dart` | `logik\data\stack_bloecke.dart` | `ohneKommentare`, `fuerStack`, `pruefeCode`, `dateinamenStammZu`, `dateinameZu` |
+| `lib\core\stack\stack_text.dart` | `logik\data\stack_bloecke.dart` | `ohneKommentareUndEinzug`, `fuerStack`, `pruefeCode`, `dateinamenStammZu`, `dateinameZu` |
 | `lib\core\stack\stack_xml.dart` | `logik\data\stack_frage.dart`, `stack_ablage.dart` | `StackFrage`, `StackTestfall`, `alsXml`, the comment store with the marker as parameter, `stackVersionAusVorlage`, `Vorgaenger`, XML text helpers |
 | `lib\core\stack\stack_vorlagen.dart` | `logik\data\stack_vorlagen.dart` | `editorStart`/`musterStart` with the editor and evaluator names as parameters; output for the logic task must stay byte-identical |
 | `lib\core\stack\auswertung_text.dart` | `logik\domain\abnahme.dart` | parsing `punkte;z;text`, stripping quotes |

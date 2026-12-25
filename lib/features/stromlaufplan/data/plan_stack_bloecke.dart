@@ -111,9 +111,9 @@ String planEditorCode(
     quellen.hilfe,
     quellen.editor,
     if (logo) quellen.logoEditor,
-  ].map(ohneKommentare);
+  ].map(ohneKommentareUndEinzug);
   final start = einsetzen(editorStart, {
-    'CSS': jsonEncode(quellen.css(mitLogo: logo)),
+    'CSS': jsonEncode(ohneKommentareUndEinzug(quellen.css(mitLogo: logo))),
     'AUFGABE': jsonFuerCode(planEditorAufgabe(aufgabe)),
     'DIAGNOSE': 'false',
     'KENNUNG': '$kennung',
@@ -121,13 +121,15 @@ String planEditorCode(
     'STARTFEHLER': startFehler,
   });
   return fuerStack(
-    "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
+    "(function () {\n  'use strict';\n${[...teile, ohneKommentareUndEinzug(start)].join('\n;\n')}\n})();",
   );
 }
 
 /// JavaScript für den zweiten Block im allgemeinen Feedback: nur Simulation und
 /// Editor, die Musterlösung als eigene Lösung im Lesemodus. Ohne Bewertung und
-/// Hilfe (nichts davon ist im Lesemodus erreichbar), ohne gebundene Eingaben.
+/// Hilfe (nichts davon ist im Lesemodus erreichbar, auch nicht die Hilfe zu den
+/// Bausteinen, die der Editor der Logikaufgabe nur beim Rechtsklick während des
+/// Bearbeitens anbietet), ohne gebundene Eingaben.
 /// Bei einer Aufgabe mit LOGO! kommen ihr Kern (er braucht die gemeinsamen
 /// Kerne) und der Editor für ihr Programm dazu.
 /// Wirft [StackFrageFehler], wenn die Aufgabe keine Musterlösung hat.
@@ -142,8 +144,8 @@ String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
     quellen.sim,
     if (logo) quellen.logoKern,
     quellen.editor,
-    if (logo) quellen.logoEditor,
-  ].map(ohneKommentare);
+    if (logo) quellen.logoEditorLesen,
+  ].map(ohneKommentareUndEinzug);
   final klein = {
     'titel': ?aufgabe.titel,
     'betriebsmittel': [
@@ -153,12 +155,12 @@ String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
     'anzeige': {'feedback': false, 'musterloesung': false, 'export': false},
   };
   final start = einsetzen(musterStart, {
-    'CSS': jsonEncode(quellen.css(mitLogo: logo)),
+    'CSS': jsonEncode(ohneKommentareUndEinzug(quellen.css(mitLogo: logo))),
     'AUFGABE': jsonFuerCode(klein),
     'MUSTER': jsonFuerCode(_plan(muster)),
     'STARTFEHLER': startFehler,
   });
   return fuerStack(
-    "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
+    "(function () {\n  'use strict';\n${[...teile, ohneKommentareUndEinzug(start)].join('\n;\n')}\n})();",
   );
 }

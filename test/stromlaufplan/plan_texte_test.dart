@@ -101,7 +101,7 @@ void main() {
       ]) {
         expect(() => pruefeCode(block, 'Block'), returnsNormally);
       }
-      final literal = RegExp(r'var AUFGABE = (.*);\n  var DIAGNOSE')
+      final literal = RegExp(r'var AUFGABE = (.*);\nvar DIAGNOSE')
           .firstMatch(frage.fragetext)![1]!;
       final editor = (jsonDecode(literal) as Map).cast<String, Object?>();
       expect(editor['aufgabentext'], text);

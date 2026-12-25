@@ -15,7 +15,7 @@ Die Bauteiltabelle und der Leser für das Schaltungsformat existieren als reiner
 - Jeder Typ aus Abschnitt 2.1 ist vorhanden; die Anschlusspositionen stimmen für alle vier Drehungen.
 - Alle Gültigkeitsfehler aus 1.1 und 2.3 werden gemeldet; ein ungültiger Plan liefert die Meldung.
 - Neue Tests: `test/stromlaufplan/bibliothek_test.dart`, `test/stromlaufplan/format_test.dart`, `test/stromlaufplan/einbettung_test.dart`.
-- `einbettung_test.dart` führt `pruefeCode(ohneKommentare(…))` und `elementFehler` über jede neue JS-Datei aus (Architektur, Abschnitt 7.3); Ticket 02 legt ihn an, spätere Tickets erweitern die Dateiliste.
+- `einbettung_test.dart` führt `pruefeCode(ohneKommentareUndEinzug(…))` und `elementFehler` über jede neue JS-Datei aus (Architektur, Abschnitt 7.3); Ticket 02 legt ihn an, spätere Tickets erweitern die Dateiliste.
 - Die Logik-Suite ist grün: `test/logik/`, `test/core/`, `test/werkzeuge_test.dart`, `test/skills_test.dart`, `test/plugin_*_test.dart`.
 - `dart analyze` ohne Meldungen, `dart format` angewendet.
 

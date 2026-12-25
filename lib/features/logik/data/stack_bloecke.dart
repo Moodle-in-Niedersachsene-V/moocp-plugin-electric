@@ -11,7 +11,7 @@ export '../../../core/stack/stack_text.dart'
         dateinameZu,
         dateinamenStammZu,
         fuerStack,
-        ohneKommentare,
+        ohneKommentareUndEinzug,
         pruefeCode;
 
 /// Höhe der Rahmen in Pixel: der Editor füllt sie ganz aus (Option fuellen).
@@ -71,9 +71,9 @@ String editorCode(
     quellen.logoPruef,
     quellen.hilfe,
     quellen.editor,
-  ].map(ohneKommentare);
+  ].map(ohneKommentareUndEinzug);
   final start = einsetzen(editorStart, {
-    'CSS': jsonEncode(quellen.editorCss),
+    'CSS': jsonEncode(ohneKommentareUndEinzug(quellen.editorCss)),
     'AUFGABE': jsonEncode(editorAufgabe(aufgabe)),
     'DIAGNOSE': 'false',
     'DATEINAME': jsonEncode(dateinameZu(aufgabe.titel)),
@@ -82,7 +82,9 @@ String editorCode(
     'STARTFEHLER': startFehler,
   });
   const kopf = "(function logoHaupt() {\n  'use strict';\n";
-  return fuerStack('$kopf${[...teile, start].join('\n;\n')}\n})();');
+  return fuerStack(
+    '$kopf${[...teile, ohneKommentareUndEinzug(start)].join('\n;\n')}\n})();',
+  );
 }
 
 /// JavaScript für den zweiten Block im allgemeinen Feedback: nur Simulation
@@ -94,7 +96,7 @@ String musterCode(StackQuellen quellen, Logikaufgabe aufgabe) {
   if (muster == null) {
     throw const StackFrageFehler('Die Aufgabe hat keine Musterlösung.');
   }
-  final teile = [quellen.logoSim, quellen.editor].map(ohneKommentare);
+  final teile = [quellen.logoSim, quellen.editor].map(ohneKommentareUndEinzug);
   final klein = {
     'titel': ?aufgabe.titel,
     'eingaenge': [for (final e in aufgabe.eingaenge) e.alsJson()],
@@ -102,12 +104,12 @@ String musterCode(StackQuellen quellen, Logikaufgabe aufgabe) {
     'anzeige': {'feedback': false, 'musterloesung': false, 'export': false},
   };
   final start = einsetzen(musterStart, {
-    'CSS': jsonEncode(quellen.editorCss),
+    'CSS': jsonEncode(ohneKommentareUndEinzug(quellen.editorCss)),
     'AUFGABE': jsonEncode(klein),
     'MUSTER': jsonEncode(muster.alsJson()),
     'STARTFEHLER': startFehler,
   });
   return fuerStack(
-    "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
+    "(function () {\n  'use strict';\n${[...teile, ohneKommentareUndEinzug(start)].join('\n;\n')}\n})();",
   );
 }
