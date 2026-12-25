@@ -91,7 +91,7 @@
   function gruppeKnoten(spalte, g, alt, kennung) {
     return h('section', { class: 'sp-fb-gruppe' },
       h('h3', { class: 'sp-fb-gruppentitel', text: g.titel }),
-      h('ul', { class: 'sp-fb-liste' }, ...g.zeilen.map((z) => zeileKnoten(spalte, z, alt, kennung))));
+      h('ul', { class: 'le-fb-liste sp-fb-liste' }, ...g.zeilen.map((z) => zeileKnoten(spalte, z, alt, kennung))));
   }
 
   /**
@@ -100,16 +100,16 @@
    */
   function ansichtKnoten(spalte, an, alt, kennung) {
     if (!an.gueltig) {
-      return [h('div', { class: 'sp-fb-fehler' }, h('strong', { text: an.fehlerKopf }), liste('sp-fb-fehlerliste', an.fehler))];
+      return [h('div', { class: 'le-fb-fehler sp-fb-fehler' }, h('strong', { text: an.fehlerKopf }), liste('sp-fb-fehlerliste', an.fehler))];
     }
     if (an.schwingt) {
-      return [h('div', { class: 'sp-fb-schwingt' },
-        h('strong', { class: 'sp-fb-schwingt-kopf', text: an.schwingt.text }),
+      return [h('div', { class: 'le-fb-schwingt sp-fb-schwingt' },
+        h('strong', { class: 'le-fb-schwingt-kopf sp-fb-schwingt-kopf', text: an.schwingt.text }),
         an.schwingt.schritte.length ? ablaufKnoten('Ablauf, der zum Schwingen führt', an.schwingt.schritte) : null)];
     }
     const teile = [];
     if (an.fehlt) teile.push(fehltKnoten(an, alt, kennung));
-    if (an.summe) teile.push(h('div', { class: 'sp-fb-summe' }, h('span', { class: 'sp-fb-punkte', text: an.summe })));
+    if (an.summe) teile.push(h('div', { class: 'le-fb-summe sp-fb-summe' }, h('span', { class: 'le-fb-punkte sp-fb-punkte', text: an.summe })));
     an.gruppen.forEach((g) => teile.push(gruppeKnoten(spalte, g, alt, kennung)));
     if (an.hinweise.length) {
       const mehr = an.hinweise.length - MAX_HINWEISE;
@@ -121,7 +121,7 @@
 
   /** Der Fortschritt einer laufenden Prüfung; erst nach einer Weile mit Sekunden und dem Knopf zum Abbrechen. */
   function fortschrittKnoten(rm) {
-    if (!rm.fortschritt) return h('div', { class: 'sp-fb-veraltet', text: 'Wird geprüft …' });
+    if (!rm.fortschritt) return h('div', { class: 'le-fb-veraltet sp-fb-veraltet', text: 'Wird geprüft …' });
     return h('div', { class: 'sp-fb-fortschritt' },
       h('span', { text: 'Wird geprüft … ' + Math.floor(rm.lauf.vergangen() / 1000) + ' s' }),
       h('progress', { class: 'sp-fb-balken' }),
@@ -130,9 +130,9 @@
 
   /** Der Stand der Prüfung über den Zeilen (bleibt beim Blättern sichtbar); leer, wenn es nichts zu sagen gibt. */
   function standKnoten(rm) {
-    if (rm.abgebrochen) return [h('div', { class: 'sp-fb-veraltet', text: 'Die Prüfung wurde abgebrochen. Mit „Lösung prüfen“ startest du sie neu.' })];
+    if (rm.abgebrochen) return [h('div', { class: 'le-fb-veraltet sp-fb-veraltet', text: 'Die Prüfung wurde abgebrochen. Mit „Lösung prüfen“ startest du sie neu.' })];
     if (rm.rechnet) return [fortschrittKnoten(rm)];
-    if (rm.veraltet) return [h('div', { class: 'sp-fb-veraltet', text: Rahmen.VERALTET })];
+    if (rm.veraltet) return [h('div', { class: 'le-fb-veraltet sp-fb-veraltet', text: Rahmen.VERALTET })];
     return [];
   }
 
@@ -320,7 +320,7 @@
         teile.push(h('h2', { class: 'sp-fb-abschnitt', text: 'Punkte der Musterlösung' }));
         const an = rm.an || (rm.an = Modell.anzeige(rm.bericht, rm.schaltung));
         if (!rm.veraltet && an.gueltig && !an.schwingt && rm.bericht.punkte < rm.bericht.hoechstpunkte) {
-          teile.push(h('div', { class: 'sp-fb-fehler', text: 'Die Musterlösung bekommt nicht alle Punkte. Die Prüfung der Aufgabe verlangt die volle Punktzahl: Baue die Musterlösung fertig oder ändere die Anforderungen.' }));
+          teile.push(h('div', { class: 'le-fb-fehler sp-fb-fehler', text: 'Die Musterlösung bekommt nicht alle Punkte. Die Prüfung der Aufgabe verlangt die volle Punktzahl: Baue die Musterlösung fertig oder ändere die Anforderungen.' }));
         }
         ansichtKnoten(spalte, an, rm.veraltet, 'p').forEach((n) => teile.push(n));
       }

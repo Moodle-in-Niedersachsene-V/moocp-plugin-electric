@@ -48,18 +48,21 @@
   }
 
   function spalte(o) {
-    const klasse = (name) => o.praefix + '-fb-' + name;
+    // Jedes Teil trägt den gemeinsamen Namen (Blattstil: teile.css) und, wo er ein anderer ist, den des Editors.
+    const namen = (name) => Array.from(new Set(['le-fb-' + name, o.praefix + '-fb-' + name]));
+    const klasse = (name) => namen(name).join(' ');
     const plane = o.plane;
     let zu = false;
 
     const knopf = h('button', { type: 'button', class: klasse('zu') });
     const titel = h('span', { class: klasse('titel'), text: 'Rückmeldung' });
     const inhalt = h('div', { class: klasse('inhalt') });
-    const rahmen = h('div', { class: o.klasse, hidden: true },
+    const rahmen = h('div', { class: 'le-fb-spalte ' + o.klasse, hidden: true },
       h('div', { class: klasse('innen') }, h('div', { class: klasse('kopf') }, titel, knopf), inhalt));
 
     function zeige() {
       rahmen.classList.toggle(o.zuKlasse, zu);
+      rahmen.classList.toggle('le-fb-eingeklappt', zu);
       knopf.textContent = zu ? '◂' : '▸';
       knopf.title = zu ? 'Rückmeldung ausklappen' : 'Rückmeldung einklappen';
       knopf.setAttribute('aria-label', knopf.title);
@@ -70,8 +73,9 @@
       const eintrag = inhalt.querySelector('li[data-k="' + k + '"]');
       if (!eintrag) return;
       eintrag.scrollIntoView({ block: 'nearest' });
-      eintrag.classList.add(klasse('blitz'));
-      plane(() => eintrag.classList.remove(klasse('blitz')), BLITZ_MS);
+      const blitz = (an) => namen('blitz').forEach((x) => eintrag.classList.toggle(x, an));
+      blitz(true);
+      plane(() => blitz(false), BLITZ_MS);
     }
 
     const klicks = [];
@@ -89,8 +93,8 @@
       const grund = z.grund === null ? null : z.grundK === null
         ? h('span', { class: klasse('grund'), text: z.grund })
         : h('button', { type: 'button', class: klasse('grund') + ' ' + klasse('grundlink'), 'data-grund': z.grundK, title: 'Zur genannten Anforderung springen', text: z.grund });
-      const namen = [z.art].concat(z.klassen || []);
-      const huelle = h(z.tag || 'div', Object.assign({ class: [klasse('zeile')].concat(namen.map(klasse)).join(' ') }, z.attribute),
+      const zusaetze = [z.art].concat(z.klassen || []);
+      const huelle = h(z.tag || 'div', Object.assign({ class: [klasse('zeile')].concat(zusaetze.map(klasse)).join(' ') }, z.attribute),
         h('span', { class: klasse('zeichen'), 'aria-hidden': 'true', text: ZEICHEN[z.art] }),
         h('span', { class: klasse('zeilentext') }, h('span', { class: klasse('text'), text: z.text }), grund, ...(z.anhang || [])),
         z.punkte === null ? null : h('span', { class: klasse('pkt'), text: z.punkte }));

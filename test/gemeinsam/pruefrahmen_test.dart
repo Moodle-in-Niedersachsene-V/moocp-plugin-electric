@@ -51,7 +51,7 @@ var klick = function (e) { ausloesen(spalte.inhalt, 'click', { target: e }); };
     ]);
     expect(
       js.wert("li.children[0].getAttribute('class')"),
-      'xx-fb-zeile xx-fb-falsch xx-fb-alt',
+      'le-fb-zeile xx-fb-zeile le-fb-falsch xx-fb-falsch le-fb-alt xx-fb-alt',
     );
   });
 
