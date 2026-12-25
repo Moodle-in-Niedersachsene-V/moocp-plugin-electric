@@ -359,7 +359,7 @@
 
   neu('text', 'Sonstiges', 'Freier Text', { rolle: 'text', anschluesse: [] });
 
-  const GRUPPEN = ['Versorgung', 'Schutz', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Steuergeräte', 'Sonstiges'];
+  const GRUPPEN = ['Versorgung', 'Schutz', 'Steuergeräte', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Sonstiges'];
 
   // ------------------------------------------------------------------
   // Abfragen
