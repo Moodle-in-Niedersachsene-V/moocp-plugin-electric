@@ -137,6 +137,50 @@ overflow: auto;
 .le-symbolknopf .le-knopf-symbol { display: inline; }
 .le-symbolknopf { padding: 4px 8px; }
 }
+.le-bausteine {
+position: relative;
+flex: 0 0 176px;
+background: #FAFAFA;
+border-right: 1px solid #B5B5B5;
+user-select: none;
+}
+.le-bausteine-innen { position: absolute; inset: 0; padding: 6px; overflow-y: auto; }
+.le-gruppe {
+margin: 6px 0 4px;
+padding: 2px 4px;
+background: #E3E3E3;
+font-size: 12px;
+font-weight: 700;
+text-transform: uppercase;
+letter-spacing: .03em;
+}
+.le-eintrag {
+display: flex;
+align-items: center;
+gap: 10px;
+width: 100%;
+padding: 4px 6px;
+border: 1px solid transparent;
+border-radius: 3px;
+background: transparent;
+font: inherit;
+text-align: left;
+color: inherit;
+cursor: grab;
+touch-action: none;
+}
+.le-eintrag:hover { background: #E8F1FB; border-color: #B7D3F0; }
+.le-eintrag.le-aktiv { background: #CFE4FA; border-color: var(--le-auswahl); }
+.le-svg {
+display: block;
+min-width: 100%;
+min-height: 100%;
+user-select: none;
+touch-action: none;                 /* Ziehen auf der Fläche soll nicht die Seite scrollen */
+}
+.le-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
+.le-setzvorschau { opacity: .5; pointer-events: none; }
+.le-setzvorschau.le-ungueltig { opacity: 1; }
 .sp-wurzel {
 --sp-strich: #1B1B1B;
 --sp-flaeche: #FFFFFF;
@@ -270,27 +314,15 @@ stroke-linejoin: round;
 .sp-programm-halter { flex: 1 1 auto; min-height: 0; }
 .sp-programm-halter > .le-wurzel { border: 0; }
 .sp-haupt { position: relative; display: flex; min-height: 0; }
-.sp-bausteine { position: relative; flex: 0 0 232px; background: #FAFAFA; border-right: 1px solid #B5B5B5; user-select: none; }
-.sp-bausteine-innen { position: absolute; inset: 0; padding: 6px; overflow-y: auto; }
-.sp-gruppe { margin: 6px 0 4px; padding: 2px 4px; background: #E3E3E3; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-.sp-eintrag {
-display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 6px;
-border: 1px solid transparent; border-radius: 3px; background: transparent;
-font: inherit; text-align: left; color: inherit; cursor: grab; touch-action: none;
-}
-.sp-eintrag:hover { background: #E8F1FB; border-color: #B7D3F0; }
-.sp-eintrag.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
+.sp-bausteine { flex-basis: 232px; }
+.sp-eintrag { gap: 8px; padding: 3px 6px; }
 .sp-mini-feld { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; }
 .sp-mini { display: block; }
-.sp-eintragtext { min-width: 0; font-size: 13px; overflow-wrap: break-word; line-height: 1.15; }
+.sp-eintrag .le-eintragtext { min-width: 0; font-size: 13px; overflow-wrap: break-word; line-height: 1.15; }
 .sp-lesen .sp-bausteine { opacity: .45; pointer-events: none; }
 .sp-platzieren .sp-svg { cursor: crosshair; }
 .sp-flaeche { position: relative; flex: 1; min-width: 0; height: 480px; overflow: auto; background: #fff; }
-.sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
-.sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
-.sp-setzvorschau { opacity: .5; pointer-events: none; }
-.sp-setzvorschau.sp-ungueltig { opacity: 1; }
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .sp-leitung.sp-gewaehlt { stroke: var(--sp-ausgewaehlt); stroke-width: 2.5; }
 .sp-stueck { stroke: var(--sp-ausgewaehlt); stroke-width: 7; stroke-linecap: round; opacity: .3; pointer-events: none; }
@@ -467,40 +499,6 @@ border-bottom: 2px solid var(--le-markiert-stark);
 .le-wd-schritt { min-width: 7.5em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .le-wd-text { margin-top: 4px; font-family: Consolas, "Courier New", monospace; font-size: 13px; }
 .le-haupt { position: relative; display: flex; min-height: 0; }
-.le-bausteine {
-position: relative;
-flex: 0 0 176px;
-background: #FAFAFA;
-border-right: 1px solid #B5B5B5;
-user-select: none;
-}
-.le-bausteine-innen { position: absolute; inset: 0; padding: 6px; overflow-y: auto; }
-.le-gruppe {
-margin: 6px 0 4px;
-padding: 2px 4px;
-background: #E3E3E3;
-font-size: 12px;
-font-weight: 700;
-text-transform: uppercase;
-letter-spacing: .03em;
-}
-.le-eintrag {
-display: flex;
-align-items: center;
-gap: 10px;
-width: 100%;
-padding: 4px 6px;
-border: 1px solid transparent;
-border-radius: 3px;
-background: transparent;
-font: inherit;
-text-align: left;
-color: inherit;
-cursor: grab;
-touch-action: none;
-}
-.le-eintrag:hover { background: #E8F1FB; border-color: #B7D3F0; }
-.le-eintrag.le-aktiv { background: #CFE4FA; border-color: var(--le-auswahl); }
 .le-eintrag.le-erschoepft .le-eintragtext { color: #8A8A8A; }
 .le-mini { flex: 0 0 auto; }
 .le-simulation .le-bausteine { opacity: .45; pointer-events: none; }
@@ -513,18 +511,8 @@ min-height: 440px;
 overflow: auto;
 background: #fff;
 }
-.le-svg {
-display: block;
-min-width: 100%;
-min-height: 100%;
-user-select: none;
-touch-action: none;                 /* Ziehen auf der Fläche soll nicht die Seite scrollen */
-}
 .le-rasterpunkt { fill: #A9A9A9; }
 .le-schwingt .le-flaeche { box-shadow: inset 0 0 0 3px #C62828; }
-.le-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
-.le-setzvorschau { opacity: .5; pointer-events: none; }
-.le-setzvorschau.le-ungueltig { opacity: 1; }
 .le-setzhalo { fill: none; stroke: #C62828; stroke-width: 2; }
 .le-wurzel svg text { font-family: inherit; fill: #111; pointer-events: none; user-select: none; }
 .le-koerper { fill: var(--le-gelb); stroke: var(--le-rand); stroke-width: 1.5; }
@@ -7401,14 +7389,25 @@ EditorTeile.Dialog = Dialog;
 const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
 const { klemme } = EditorTeile;
 class Ansicht {
-constructor(flaeche, svg, { zeichne, inhalt, rand, zoomMin }) {
+constructor(flaeche, svg, { zeichne, inhalt, rand, zoomMin, welt, muster, raster }) {
 this.flaeche = flaeche;
 this.svg = svg;
 this.zeichne = zeichne;
 this.inhalt = inhalt;
 this.rand = rand;
 this.zoomMin = zoomMin || Ansicht.ZOOM_MIN;
+this.welt = welt;
+this.muster = muster;
+this.raster = raster;
 this.zoom = 1;
+}
+passeGroesseAn(groesse) {
+this.svg.setAttribute('width', Math.ceil(groesse.x * this.zoom));
+this.svg.setAttribute('height', Math.ceil(groesse.y * this.zoom));
+this.welt.setAttribute('transform', 'scale(' + this.zoom + ')');
+const schritt = (this.zoom >= 0.6 ? this.raster : 2 * this.raster) * this.zoom;
+this.muster.setAttribute('width', schritt);
+this.muster.setAttribute('height', schritt);
 }
 punkt(e) {
 const r = this.svg.getBoundingClientRect();
@@ -7457,7 +7456,13 @@ this.setzeZoom(this.zoom * Math.exp(-delta * 0.0015), e.clientX, e.clientY);
 Ansicht.ZOOM_MIN = 0.4;
 Ansicht.ZOOM_MAX = 3;
 Ansicht.ZOOM_EINPASSEN_MAX = 1.5;   // „Einpassen“ vergrößert höchstens so weit
+function rastermuster(id, raster, klasse) {
+const { s } = EditorTeile.dom;
+return s('pattern', { id, width: raster, height: raster, patternUnits: 'userSpaceOnUse' },
+s('circle', { class: klasse, cx: 0.5, cy: 0.5, r: 0.7 }));
+}
 EditorTeile.Ansicht = Ansicht;
+EditorTeile.rastermuster = rastermuster;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
@@ -7576,6 +7581,10 @@ EditorTeile.leiste = { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, verdrahte
 const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
 const { h, fange } = EditorTeile.dom;
 const ZIEH_PX = 5;
+function eintragsKnopf({ klasse, daten, titel, name, bild }) {
+return h('button', Object.assign({ type: 'button', class: klasse ? 'le-eintrag ' + klasse : 'le-eintrag', title: titel }, daten),
+bild, h('span', { class: 'le-eintragtext', text: name }));
+}
 function baue(o) {
 let zug = null;
 let stelle = null;
@@ -7666,7 +7675,7 @@ brichAb: () => { if (zug) beende({ pointerId: zug.zeiger }, true); },
 verwirf,
 };
 }
-EditorTeile.leistenzug = { baue };
+EditorTeile.leistenzug = { baue, eintragsKnopf };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
@@ -11932,23 +11941,25 @@ function eintragsKnopf(eintrag, maxPx) {
 const mass = Symbole.paletteMass(eintrag.typ);
 const faktor = Math.min(1, maxPx / mass.breite, maxPx / mass.hoehe);
 const mini = s('svg', { class: 'sp-mini', viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: Math.ceil(mass.breite * faktor), height: Math.ceil(mass.hoehe * faktor) }, Symbole.palette(eintrag.typ));
-return h('button', { type: 'button', class: 'sp-eintrag', 'data-schluessel': eintrag.schluessel, title: eintrag.titel + ' (ziehen oder anklicken)' },
-h('span', { class: 'sp-mini-feld' }, mini), h('span', { class: 'sp-eintragtext', text: eintrag.name }));
+return EditorTeile.leistenzug.eintragsKnopf({
+klasse: 'sp-eintrag', daten: { 'data-schluessel': eintrag.schluessel }, titel: eintrag.titel + ' (ziehen oder anklicken)', name: eintrag.name,
+bild: h('span', { class: 'sp-mini-feld' }, mini),
+});
 }
 function baue(k) {
-const leiste = h('div', { class: 'sp-bausteine-innen' });
+const leiste = h('div', { class: 'le-bausteine-innen' });
 const eintraege = [];
 Bib.gruppen().forEach((name) => {
 const typen = Bib.typenDerGruppe(name);
 if (!typen.length) return;
-leiste.append(h('div', { class: 'sp-gruppe', text: name }));
+leiste.append(h('div', { class: 'le-gruppe', text: name }));
 eintraegeDerGruppe(typen).forEach((eintrag) => {
 eintrag.knopf = eintragsKnopf(eintrag, k.masse.LEISTE_PX);
 eintraege.push(eintrag);
 leiste.append(eintrag.knopf);
 });
 });
-const rahmen = h('div', { class: 'sp-bausteine' }, leiste);
+const rahmen = h('div', { class: 'le-bausteine sp-bausteine' }, leiste);
 const startwerte = (typ) => Beschriftung.startwerte(k.modell.bauteile, typ, k.stufen(), k.erstellen);
 function fragePassendes(id) {
 const b = k.bauteilMitId(id);
@@ -11973,11 +11984,11 @@ fragePassendes(r.id);
 }
 function vorschauKnoten(b, grund) {
 const symbol = Symbole.zeichne(b, {});
-if (!grund) return s('g', { class: 'sp-setzvorschau' }, symbol);
+if (!grund) return s('g', { class: 'le-setzvorschau' }, symbol);
 symbol.classList.add('sp-ausgewaehlt');
 const kb = Symbole.begrenzung(b);
 const halo = s('rect', { class: 'sp-halo', x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 });
-return s('g', { class: 'sp-setzvorschau sp-ungueltig' }, halo, symbol);
+return s('g', { class: 'le-setzvorschau le-ungueltig sp-ungueltig' }, halo, symbol);
 }
 function vorschauBei(eintrag, p) {
 const { lage, felder } = entwurf(eintrag, p);
@@ -11988,7 +11999,7 @@ return { knoten: vorschauKnoten(neu.bauteil, grund), fuehrung: lage.fuehrung, gr
 }
 function geistFuer(eintrag) {
 const mass = Symbole.paletteMass(eintrag.typ);
-const element = h('div', { class: 'sp-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
+const element = h('div', { class: 'le-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
 return { element: element, breite: mass.breite, hoehe: mass.hoehe };
 }
 function waehlePlatzEintrag(eintrag) {
@@ -13266,8 +13277,7 @@ lesenBand: seitenband('sp-lesenband', { role: 'status', hidden: !lesen }, h('str
 function baueFlaeche(k) {
 const { RASTER, OBEN, LINKS } = k.masse;
 const rasterId = 'sp-raster-' + k.kennung;
-const rasterMuster = s('pattern', { id: rasterId, width: RASTER, height: RASTER, patternUnits: 'userSpaceOnUse' },
-s('circle', { class: 'sp-rasterpunkt', cx: 0.5, cy: 0.5, r: 0.7 }));
+const rasterMuster = EditorTeile.rastermuster(rasterId, RASTER, 'sp-rasterpunkt');
 const leitungsEbene = s('g', { class: 'sp-ebene-leitungen' });
 const punktEbene = s('g', { class: 'sp-ebene-punkte' });
 const bauteilEbene = s('g', { class: 'sp-ebene-bauteile' });
@@ -13277,13 +13287,13 @@ const pinMarke = s('circle', { class: 'sp-pinmarke', r: 7, display: 'none' });
 const strompfadEbene = s('g', { class: 'sp-ebene-strompfade' });
 const planEbene = s('g', { class: 'sp-plan', transform: 'translate(' + LINKS + ' ' + OBEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, strompfadEbene, vorschauEbene, pinMarke);
 const welt = s('g', { class: 'sp-welt' }, planEbene);
-const svg = s('svg', { class: 'sp-svg', width: 800, height: 500 },
+const svg = s('svg', { class: 'le-svg sp-svg', width: 800, height: 500 },
 s('defs', null, rasterMuster),
 s('rect', { class: 'sp-hintergrund', width: '100%', height: '100%', fill: 'url(#' + rasterId + ')' }),
 welt);
 const flaeche = h('div', { class: 'sp-flaeche' }, svg);
 Object.assign(k, { rasterMuster, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke, strompfadEbene, welt, svg, flaeche });
-k.ansicht = new Ansicht(flaeche, svg, { zeichne: () => k.zeichne(), inhalt: () => k.groesse, rand: 0 });
+k.ansicht = new Ansicht(flaeche, svg, { zeichne: () => k.zeichne(), inhalt: () => k.groesse, rand: 0, welt, muster: rasterMuster, raster: RASTER });
 }
 function baueWurzel(k, container) {
 const { knoepfe, erstellen, lesen, optionen } = k;
@@ -13369,15 +13379,10 @@ k.textEbene.replaceChildren(...texte);
 return { breit: teile.breit, hoch: teile.hoch };
 }
 function passeGroesseAn(k, inhalt) {
-const { LINKS, OBEN, RAND, RASTER } = k.masse;
+const { LINKS, OBEN, RAND } = k.masse;
 k.groesse = { x: LINKS + inhalt.breit + RAND, y: inhalt.hoch + OBEN + RAND };
-k.svg.setAttribute('width', Math.ceil(k.groesse.x * k.ansicht.zoom));
-k.svg.setAttribute('height', Math.ceil(k.groesse.y * k.ansicht.zoom));
-k.welt.setAttribute('transform', 'scale(' + k.ansicht.zoom + ')');
+k.ansicht.passeGroesseAn(k.groesse);
 k.strompfade.positioniere();
-const rasterSchritt = (k.ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * k.ansicht.zoom;
-k.rasterMuster.setAttribute('width', rasterSchritt);
-k.rasterMuster.setAttribute('height', rasterSchritt);
 }
 function zeichne(k) {
 const sim = k.simModus.beginneZeichnen();
@@ -13537,7 +13542,7 @@ k.simBand.element.hidden = !simuliert;
 if (simuliert) k.simModus.aktualisiereBand();
 k.palette.eintraege.forEach((x) => {
 x.knopf.disabled = simuliert;
-x.knopf.classList.toggle('sp-aktiv', k.platzEintrag === x);
+x.knopf.classList.toggle('le-aktiv', k.platzEintrag === x);
 });
 zeigeZoom({ knoepfe, ansicht });
 k.dateiKnopf.hidden = !k.datei.eintraege().length;
@@ -14965,7 +14970,7 @@ else wurzel.LOGO_HILFE = hilfe;
 'use strict';
 const EditorTeile = global.EditorTeile;
 if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf } = EditorTeile;
+const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf, rastermuster } = EditorTeile;
 const EditorSeiten = EditorTeile.Seiten;
 if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste) {
 throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -16351,15 +16356,13 @@ leiste.append(h('div', { class: 'le-gruppe', text: gruppe.name }));
 for (const typ of gruppe.typen) {
 const v = vorlage(typ);
 const mini = s('svg', { class: 'le-mini', viewBox: v.box.join(' '), width: 42, height: Math.round(42 * v.box[3] / v.box[2]) }, v.figur);
-const eintrag = h('button', { type: 'button', class: 'le-eintrag', 'data-typ': typ, title: TYPINFO[typ] },
-mini, h('span', { class: 'le-eintragtext', text: TYPNAMEN[typ] }));
+const eintrag = EditorTeile.leistenzug.eintragsKnopf({ daten: { 'data-typ': typ }, titel: TYPINFO[typ], name: TYPNAMEN[typ], bild: mini });
 leistenEintraege.set(typ, eintrag);
 leiste.append(eintrag);
 }
 }
 const rasterId = `le-raster-${kennung}`;
-const rasterMuster = s('pattern', { id: rasterId, width: RASTER, height: RASTER, patternUnits: 'userSpaceOnUse' },
-s('circle', { class: 'le-rasterpunkt', cx: 0.5, cy: 0.5, r: 0.7 }));
+const rasterMuster = rastermuster(rasterId, RASTER, 'le-rasterpunkt');
 const vorschauEbene = s('g', { class: 'le-ebene-vorschau' });
 const leitungsEbene = s('g', { class: 'le-ebene-leitungen' });
 const knotenEbene = s('g', { class: 'le-ebene-knoten' });
@@ -16370,7 +16373,7 @@ s('defs', null, rasterMuster),
 s('rect', { class: 'le-hintergrund', width: '100%', height: '100%', fill: `url(#${rasterId})` }),
 welt);
 const flaeche = h('div', { class: 'le-flaeche' }, svg);
-const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => modell.inhalt(), rand: RAND, zoomMin: fremd ? FREMD_ZOOM_MIN : undefined });
+const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => modell.inhalt(), rand: RAND, zoomMin: fremd ? FREMD_ZOOM_MIN : undefined, welt, muster: rasterMuster, raster: RASTER });
 const punkt = (e) => ansicht.punkt(e);
 const setzeZoom = (neu, ankerX, ankerY) => ansicht.setzeZoom(neu, ankerX, ankerY);
 const einpassen = (nurBreite) => ansicht.einpassen(nurBreite);
@@ -16412,12 +16415,7 @@ function zeichne() {
 const schnell = !!(aktion && aktion.art === 'ziehen' && aktion.bewegt) && modell.routenMs > SCHNELL_AB_MS;
 const leitungen = modell.leitungen(schnell);
 const groesse = modell.ausdehnung(leitungen);
-svg.setAttribute('width', Math.ceil(groesse.x * ansicht.zoom));
-svg.setAttribute('height', Math.ceil(groesse.y * ansicht.zoom));
-welt.setAttribute('transform', `scale(${ansicht.zoom})`);
-const rasterSchritt = (ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * ansicht.zoom;
-rasterMuster.setAttribute('width', rasterSchritt);
-rasterMuster.setAttribute('height', rasterSchritt);
+ansicht.passeGroesseAn(groesse);
 const nachId = new Map(modell.bloecke.map((b) => [b.id, b]));
 let sigI = null;
 if (sim) sigI = signaleDerEingaenge();

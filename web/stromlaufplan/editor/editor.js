@@ -189,8 +189,7 @@
   function baueFlaeche(k) {
     const { RASTER, OBEN, LINKS } = k.masse;
     const rasterId = 'sp-raster-' + k.kennung;
-    const rasterMuster = s('pattern', { id: rasterId, width: RASTER, height: RASTER, patternUnits: 'userSpaceOnUse' },
-      s('circle', { class: 'sp-rasterpunkt', cx: 0.5, cy: 0.5, r: 0.7 }));
+    const rasterMuster = EditorTeile.rastermuster(rasterId, RASTER, 'sp-rasterpunkt');
     const leitungsEbene = s('g', { class: 'sp-ebene-leitungen' });
     const punktEbene = s('g', { class: 'sp-ebene-punkte' });
     const bauteilEbene = s('g', { class: 'sp-ebene-bauteile' });
@@ -200,13 +199,13 @@
     const strompfadEbene = s('g', { class: 'sp-ebene-strompfade' });
     const planEbene = s('g', { class: 'sp-plan', transform: 'translate(' + LINKS + ' ' + OBEN + ')' }, leitungsEbene, punktEbene, bauteilEbene, textEbene, strompfadEbene, vorschauEbene, pinMarke);
     const welt = s('g', { class: 'sp-welt' }, planEbene);
-    const svg = s('svg', { class: 'sp-svg', width: 800, height: 500 },
+    const svg = s('svg', { class: 'le-svg sp-svg', width: 800, height: 500 },
       s('defs', null, rasterMuster),
       s('rect', { class: 'sp-hintergrund', width: '100%', height: '100%', fill: 'url(#' + rasterId + ')' }),
       welt);
     const flaeche = h('div', { class: 'sp-flaeche' }, svg);
     Object.assign(k, { rasterMuster, leitungsEbene, punktEbene, bauteilEbene, textEbene, vorschauEbene, pinMarke, strompfadEbene, welt, svg, flaeche });
-    k.ansicht = new Ansicht(flaeche, svg, { zeichne: () => k.zeichne(), inhalt: () => k.groesse, rand: 0 });
+    k.ansicht = new Ansicht(flaeche, svg, { zeichne: () => k.zeichne(), inhalt: () => k.groesse, rand: 0, welt, muster: rasterMuster, raster: RASTER });
   }
 
   /** Die Wurzel des Editors im Behälter und die Dienste, die an ihr hängen (Menüs, Fenster, Ablage). */
@@ -315,15 +314,10 @@
 
   /** Passt Größe der Fläche, Zoom und Raster dem Inhalt an. */
   function passeGroesseAn(k, inhalt) {
-    const { LINKS, OBEN, RAND, RASTER } = k.masse;
+    const { LINKS, OBEN, RAND } = k.masse;
     k.groesse = { x: LINKS + inhalt.breit + RAND, y: inhalt.hoch + OBEN + RAND };
-    k.svg.setAttribute('width', Math.ceil(k.groesse.x * k.ansicht.zoom));
-    k.svg.setAttribute('height', Math.ceil(k.groesse.y * k.ansicht.zoom));
-    k.welt.setAttribute('transform', 'scale(' + k.ansicht.zoom + ')');
+    k.ansicht.passeGroesseAn(k.groesse);
     k.strompfade.positioniere();
-    const rasterSchritt = (k.ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * k.ansicht.zoom;
-    k.rasterMuster.setAttribute('width', rasterSchritt);
-    k.rasterMuster.setAttribute('height', rasterSchritt);
   }
 
   /** Zeichnet den Plan ganz neu; in der Simulation zeigt er den Zustand der Anlage (die Auswahl bleibt, wird aber nicht gezeigt). */
@@ -516,7 +510,7 @@
     if (simuliert) k.simModus.aktualisiereBand();
     k.palette.eintraege.forEach((x) => {
       x.knopf.disabled = simuliert;
-      x.knopf.classList.toggle('sp-aktiv', k.platzEintrag === x);
+      x.knopf.classList.toggle('le-aktiv', k.platzEintrag === x);
     });
     zeigeZoom({ knoepfe, ansicht });
     k.dateiKnopf.hidden = !k.datei.eintraege().length;

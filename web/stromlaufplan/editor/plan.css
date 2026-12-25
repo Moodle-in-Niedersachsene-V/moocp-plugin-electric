@@ -172,28 +172,16 @@
 .sp-programm-halter > .le-wurzel { border: 0; }
 .sp-haupt { position: relative; display: flex; min-height: 0; }
 
-.sp-bausteine { position: relative; flex: 0 0 232px; background: #FAFAFA; border-right: 1px solid #B5B5B5; user-select: none; }
-.sp-bausteine-innen { position: absolute; inset: 0; padding: 6px; overflow-y: auto; }
-.sp-gruppe { margin: 6px 0 4px; padding: 2px 4px; background: #E3E3E3; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-.sp-eintrag {
-  display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 6px;
-  border: 1px solid transparent; border-radius: 3px; background: transparent;
-  font: inherit; text-align: left; color: inherit; cursor: grab; touch-action: none;
-}
-.sp-eintrag:hover { background: #E8F1FB; border-color: #B7D3F0; }
-.sp-eintrag.sp-aktiv { background: #CFE4FA; border-color: var(--le-auswahl, #1976D2); }
+.sp-bausteine { flex-basis: 232px; }
+.sp-eintrag { gap: 8px; padding: 3px 6px; }
 .sp-mini-feld { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; }
 .sp-mini { display: block; }
-.sp-eintragtext { min-width: 0; font-size: 13px; overflow-wrap: break-word; line-height: 1.15; }
+.sp-eintrag .le-eintragtext { min-width: 0; font-size: 13px; overflow-wrap: break-word; line-height: 1.15; }
 .sp-lesen .sp-bausteine { opacity: .45; pointer-events: none; }
 .sp-platzieren .sp-svg { cursor: crosshair; }
 
 .sp-flaeche { position: relative; flex: 1; min-width: 0; height: 480px; overflow: auto; background: #fff; }
-.sp-svg { display: block; min-width: 100%; min-height: 100%; user-select: none; touch-action: none; }
 .sp-rasterpunkt { fill: #B5B5B5; }
-.sp-geist { position: fixed; z-index: 1000; opacity: .8; pointer-events: none; }
-.sp-setzvorschau { opacity: .5; pointer-events: none; }
-.sp-setzvorschau.sp-ungueltig { opacity: 1; }
 
 /* --- Editor: Plan --- */
 .sp-leitung { fill: none; stroke: var(--sp-strich); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

@@ -95,7 +95,7 @@
 
   const EditorTeile = global.EditorTeile;
   if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf } = EditorTeile;
+  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf, rastermuster } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
   if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste) {
@@ -2002,16 +2002,14 @@
       for (const typ of gruppe.typen) {
         const v = vorlage(typ);
         const mini = s('svg', { class: 'le-mini', viewBox: v.box.join(' '), width: 42, height: Math.round(42 * v.box[3] / v.box[2]) }, v.figur);
-        const eintrag = h('button', { type: 'button', class: 'le-eintrag', 'data-typ': typ, title: TYPINFO[typ] },
-          mini, h('span', { class: 'le-eintragtext', text: TYPNAMEN[typ] }));
+        const eintrag = EditorTeile.leistenzug.eintragsKnopf({ daten: { 'data-typ': typ }, titel: TYPINFO[typ], name: TYPNAMEN[typ], bild: mini });
         leistenEintraege.set(typ, eintrag);
         leiste.append(eintrag);
       }
     }
 
     const rasterId = `le-raster-${kennung}`;
-    const rasterMuster = s('pattern', { id: rasterId, width: RASTER, height: RASTER, patternUnits: 'userSpaceOnUse' },
-      s('circle', { class: 'le-rasterpunkt', cx: 0.5, cy: 0.5, r: 0.7 }));
+    const rasterMuster = rastermuster(rasterId, RASTER, 'le-rasterpunkt');
     const vorschauEbene = s('g', { class: 'le-ebene-vorschau' });
     const leitungsEbene = s('g', { class: 'le-ebene-leitungen' });
     const knotenEbene = s('g', { class: 'le-ebene-knoten' });
@@ -2022,7 +2020,7 @@
       s('rect', { class: 'le-hintergrund', width: '100%', height: '100%', fill: `url(#${rasterId})` }),
       welt);
     const flaeche = h('div', { class: 'le-flaeche' }, svg);
-    const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => modell.inhalt(), rand: RAND, zoomMin: fremd ? FREMD_ZOOM_MIN : undefined });
+    const ansicht = new Ansicht(flaeche, svg, { zeichne: () => zeichne(), inhalt: () => modell.inhalt(), rand: RAND, zoomMin: fremd ? FREMD_ZOOM_MIN : undefined, welt, muster: rasterMuster, raster: RASTER });
     const punkt = (e) => ansicht.punkt(e);
     const setzeZoom = (neu, ankerX, ankerY) => ansicht.setzeZoom(neu, ankerX, ankerY);
     const einpassen = (nurBreite) => ansicht.einpassen(nurBreite);
@@ -2081,12 +2079,7 @@
       const leitungen = modell.leitungen(schnell);
 
       const groesse = modell.ausdehnung(leitungen);
-      svg.setAttribute('width', Math.ceil(groesse.x * ansicht.zoom));
-      svg.setAttribute('height', Math.ceil(groesse.y * ansicht.zoom));
-      welt.setAttribute('transform', `scale(${ansicht.zoom})`);
-      const rasterSchritt = (ansicht.zoom >= 0.6 ? RASTER : 2 * RASTER) * ansicht.zoom;
-      rasterMuster.setAttribute('width', rasterSchritt);
-      rasterMuster.setAttribute('height', rasterSchritt);
+      ansicht.passeGroesseAn(groesse);
 
       // Signale für die Simulation einmal je Zeichnen
       const nachId = new Map(modell.bloecke.map((b) => [b.id, b]));

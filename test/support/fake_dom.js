@@ -99,6 +99,14 @@
     get children() { return this.kinder.filter((k) => typeof k !== 'string'); }
     set textContent(t) { for (const k of this.children) k.parentNode = null; this.kinder = t === '' ? [] : [String(t)]; }
     get textContent() { return this.kinder.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); }
+    // Nur „<svg></svg>“: So fragt dom.js den Namensraum ab.
+    set innerHTML(t) {
+      this.textContent = '';
+      const svg = new Element('svg');
+      svg.namespaceURI = 'http://www.w3.org/2000/svg';
+      this.append(svg);
+    }
+    get firstChild() { return this.kinder[0] || null; }
     contains(e) {
       for (; e; e = e.parentNode) if (e === this) return true;
       return false;

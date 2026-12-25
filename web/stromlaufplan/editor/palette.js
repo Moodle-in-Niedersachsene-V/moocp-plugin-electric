@@ -44,24 +44,26 @@
     const mass = Symbole.paletteMass(eintrag.typ);
     const faktor = Math.min(1, maxPx / mass.breite, maxPx / mass.hoehe);
     const mini = s('svg', { class: 'sp-mini', viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: Math.ceil(mass.breite * faktor), height: Math.ceil(mass.hoehe * faktor) }, Symbole.palette(eintrag.typ));
-    return h('button', { type: 'button', class: 'sp-eintrag', 'data-schluessel': eintrag.schluessel, title: eintrag.titel + ' (ziehen oder anklicken)' },
-      h('span', { class: 'sp-mini-feld' }, mini), h('span', { class: 'sp-eintragtext', text: eintrag.name }));
+    return EditorTeile.leistenzug.eintragsKnopf({
+      klasse: 'sp-eintrag', daten: { 'data-schluessel': eintrag.schluessel }, titel: eintrag.titel + ' (ziehen oder anklicken)', name: eintrag.name,
+      bild: h('span', { class: 'sp-mini-feld' }, mini),
+    });
   }
 
   function baue(k) {
-    const leiste = h('div', { class: 'sp-bausteine-innen' });
+    const leiste = h('div', { class: 'le-bausteine-innen' });
     const eintraege = [];
     Bib.gruppen().forEach((name) => {
       const typen = Bib.typenDerGruppe(name);
       if (!typen.length) return;
-      leiste.append(h('div', { class: 'sp-gruppe', text: name }));
+      leiste.append(h('div', { class: 'le-gruppe', text: name }));
       eintraegeDerGruppe(typen).forEach((eintrag) => {
         eintrag.knopf = eintragsKnopf(eintrag, k.masse.LEISTE_PX);
         eintraege.push(eintrag);
         leiste.append(eintrag.knopf);
       });
     });
-    const rahmen = h('div', { class: 'sp-bausteine' }, leiste);
+    const rahmen = h('div', { class: 'le-bausteine sp-bausteine' }, leiste);
 
     // ---------------- Setzen ----------------
     /**
@@ -100,11 +102,11 @@
     /** Das blasse Symbol; an einer abgelehnten Stelle mit denselben Klassen wie ein Bauteil, das beim Verschieben rot wird. */
     function vorschauKnoten(b, grund) {
       const symbol = Symbole.zeichne(b, {});
-      if (!grund) return s('g', { class: 'sp-setzvorschau' }, symbol);
+      if (!grund) return s('g', { class: 'le-setzvorschau' }, symbol);
       symbol.classList.add('sp-ausgewaehlt');
       const kb = Symbole.begrenzung(b);
       const halo = s('rect', { class: 'sp-halo', x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 });
-      return s('g', { class: 'sp-setzvorschau sp-ungueltig' }, halo, symbol);
+      return s('g', { class: 'le-setzvorschau le-ungueltig sp-ungueltig' }, halo, symbol);
     }
 
     /** Die blasse Vorschau an der Stelle, an die `platziere` das Bauteil setzen würde. */
@@ -119,7 +121,7 @@
     // ---------------- Ziehen und Anklicken ----------------
     function geistFuer(eintrag) {
       const mass = Symbole.paletteMass(eintrag.typ);
-      const element = h('div', { class: 'sp-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
+      const element = h('div', { class: 'le-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
       return { element: element, breite: mass.breite, hoehe: mass.hoehe };
     }
 

@@ -5,6 +5,7 @@
  * Raster er sitzt, weiß nur der Editor und gibt es hinein. Läuft nur im Browser; wird nach dom.js geladen (Reihenfolge:
  * lib/core/web/gemeinsame_quellen.dart).
  *
+ *   EditorTeile.leistenzug.eintragsKnopf(o)  der Knopf eines Eintrags (siehe dort)
  *   EditorTeile.leistenzug.baue(o)   hängt die Hörer an `o.leiste` an; o:
  *     leiste, flaeche, wurzel  Elemente: Leiste, rollbare Zeichenfläche, Wurzel des Editors (bekommt Fokus und Geist)
  *     eintragVon(ziel)         null oder { eintrag, knopf } zum Ziel eines Ereignisses in der Leiste
@@ -37,6 +38,15 @@
   const { h, fange } = EditorTeile.dom;
   /** So weit muss der Zeiger in der Leiste gezogen sein, bevor aus einem Druck ein Ziehen wird (Bildschirmpixel). */
   const ZIEH_PX = 5;
+
+  /**
+   * Der Knopf eines Eintrags der Leiste: `bild` (das Mini-Symbol) und sein Name; `daten` sind die Attribute, an denen der
+   * Editor den Eintrag wiedererkennt, `klasse` seine eigene Klasse neben der gemeinsamen.
+   */
+  function eintragsKnopf({ klasse, daten, titel, name, bild }) {
+    return h('button', Object.assign({ type: 'button', class: klasse ? 'le-eintrag ' + klasse : 'le-eintrag', title: titel }, daten),
+      bild, h('span', { class: 'le-eintragtext', text: name }));
+  }
 
   function baue(o) {
     /** Laufender Zug: { eintrag, zeiger, x0, y0, geist }, sonst null. */
@@ -142,5 +152,5 @@
     };
   }
 
-  EditorTeile.leistenzug = { baue };
+  EditorTeile.leistenzug = { baue, eintragsKnopf };
 })(typeof window !== 'undefined' ? window : globalThis);
