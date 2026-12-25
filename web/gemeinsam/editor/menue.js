@@ -1,7 +1,8 @@
 /*
  * Menüs und Kontextmenüs der Editoren (global EditorTeile.Menue). Eine Instanz gehört zu einer Editor-Wurzel und
- * hält das eine offene Menü in `offen`. Welche Einträge ein Menü hat, entscheidet der Editor. Wird nach dom.js
- * geladen (Reihenfolge: lib/core/web/gemeinsame_quellen.dart).
+ * hält das eine offene Menü in offen. Dazu der Knopf „Datei“ mit seinen Tasten (EditorTeile.verdrahteDateiMenue).
+ * Welche Einträge ein Menü hat, entscheidet der Editor. Wird nach dom.js geladen
+ * (Reihenfolge: lib/core/web/gemeinsame_quellen.dart).
  */
 (function (global) {
   'use strict';
@@ -126,5 +127,60 @@
     }
   }
 
+  /**
+   * Der Knopf „Datei“ einer Editor-Instanz und die Tasten dazu. Der Knopf öffnet und schließt das Menü, auch mit Pfeil
+   * nach unten.
+   *   menues, dialoge       Menue und Dialog der Instanz
+   *   knopf                 der Knopf „Datei“
+   *   eintraege()           die Einträge im aktuellen Zustand (siehe Menue.baue); leer: es gibt kein Menü
+   *   melde(text, fehler)   die Meldung des Editors, für den Grund eines ausgegrauten Eintrags
+   * Zurück kommen zwei Fälle für den keydown-Hörer an der Wurzel; beide geben zurück, ob die Taste verbraucht ist:
+   *   schliesseOffenes(e)   Esc schließt ein offenes Menü oder Fenster
+   *   taste(e)              Strg+O und Strg+S, die Kürzel der Einträge
+   */
+  function verdrahteDateiMenue({ menues, dialoge, knopf, eintraege, melde }) {
+    const offenAmKnopf = () => !!menues.offen && menues.offen.anker === knopf;
+    const oeffne = () => {
+      const liste = eintraege();
+      if (dialoge.offen || !liste.length) return;
+      menues.oeffne(null, liste, knopf);
+    };
+    knopf.addEventListener('click', () => { if (offenAmKnopf()) menues.schliesse(true); else oeffne(); });
+    knopf.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!offenAmKnopf()) oeffne(); }
+    });
+
+    function schliesseOffenes(e) {
+      if (e.key !== 'Escape' || !(menues.offen || dialoge.offen)) return false;
+      e.preventDefault();
+      if (menues.offen) {
+        const hatAnker = !!menues.offen.anker;
+        menues.schliesse(true);
+        if (!hatAnker) menues.wurzel.focus({ preventScroll: true });
+      } else {
+        dialoge.schliesse();
+      }
+      return true;
+    }
+
+    function taste(e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || dialoge.offen || menues.offen || e.defaultPrevented) return false;
+      const kuerzel = 'Strg+' + e.key.toUpperCase();
+      const eintrag = kuerzel === 'Strg+O' || kuerzel === 'Strg+S' ? eintraege().find((x) => x.kuerzel === kuerzel) : null;
+      if (eintrag) {
+        e.preventDefault();
+        if (eintrag.aus) melde(eintrag.grund, false); else eintrag.tu();
+        return true;
+      }
+      // Ohne eigenes Speichern hielte sonst der Browser „Seite speichern“ bereit: eine Moodle-Seite statt der Lösung.
+      if (kuerzel !== 'Strg+S') return false;
+      e.preventDefault();
+      return true;
+    }
+
+    return { schliesseOffenes, taste };
+  }
+
   EditorTeile.Menue = Menue;
+  EditorTeile.verdrahteDateiMenue = verdrahteDateiMenue;
 })(typeof window !== 'undefined' ? window : globalThis);

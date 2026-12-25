@@ -92,7 +92,7 @@
   };
   const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
   if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
-  const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche } = EditorTeile;
+  const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, verdrahteDateiMenue, Dialog, AblageOberflaeche } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   if (!dom || !debug || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
     throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -744,33 +744,6 @@
   // ==================================================================
   // Tastatur
   // ==================================================================
-  /** Strg+O und Strg+S stehen im Menü „Datei“; sie gelten, solange der Fokus im Editor ist. Gibt zurück, ob die Taste verbraucht ist. */
-  function dateiTaste(k, e) {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || k.dialoge.offen || k.menues.offen || e.defaultPrevented) return false;
-    const kuerzel = 'Strg+' + e.key.toUpperCase();
-    const eintrag = kuerzel === 'Strg+O' || kuerzel === 'Strg+S' ? k.datei.eintraege().find((x) => x.kuerzel === kuerzel) : null;
-    if (eintrag) {
-      e.preventDefault();
-      if (eintrag.aus) k.zeigeMeldung(eintrag.grund, false); else eintrag.tu();
-      return true;
-    }
-    if (kuerzel !== 'Strg+S') return false;
-    e.preventDefault();
-    return true;
-  }
-
-  /** Esc schließt ein offenes Menü oder Fenster. */
-  function schliesseOffenes(k, e) {
-    e.preventDefault();
-    if (k.menues.offen) {
-      const hatAnker = !!k.menues.offen.anker;
-      k.schliesseMenue(true);
-      if (!hatAnker) k.wurzel.focus({ preventScroll: true });
-    } else {
-      k.dialoge.schliesse();
-    }
-  }
-
   /** Mitten in einem Ziehen wirkt keine Bearbeitungstaste: Der nächste Zeigerschritt überschriebe sie wieder. Esc bricht das Ziehen ab. */
   function zieheTaste(k, e) {
     if (e.key === 'Escape') { e.preventDefault(); k.zeiger.brichAb(); }
@@ -802,9 +775,10 @@
   }
 
   function beiTaste(k, e) {
-    if (e.key === 'Escape' && (k.menues.offen || k.dialoge.offen)) { schliesseOffenes(k, e); return; }
+    if (k.dateiMenue.schliesseOffenes(e)) return;
     if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
-    if (dateiTaste(k, e)) return;
+    // Strg+O und Strg+S stehen im Menü „Datei“; sie gelten, solange der Fokus im Editor ist.
+    if (k.dateiMenue.taste(e)) return;
     if (k.sim) {
       if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
       return;
@@ -1184,6 +1158,7 @@
     k.strompfade = global.PlanStrompfade.baue(k);
     k.simModus = global.PlanSimModus.baue(k, k.simBand);
     k.datei = global.PlanDatei.baue(k);
+    k.dateiMenue = verdrahteDateiMenue({ menues: k.menues, dialoge: k.dialoge, knopf: k.dateiKnopf, eintraege: k.datei.eintraege, melde: k.zeigeMeldung });
     verdrahteKnoepfe(k);
     debug.verdrahteKnopf({
       knopf: k.debugKnopf, statusZeile: k.statusZeile, erstellen: k.erstellen, ablageUi: k.ablageUi,

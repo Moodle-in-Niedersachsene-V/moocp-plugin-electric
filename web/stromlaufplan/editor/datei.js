@@ -4,7 +4,7 @@
  * Das Format der Dateien steht in editor/entwurf.js. Wird von editor/editor.js geladen und mit dem Kontext des Editors gebaut
  * (siehe dort); läuft nur im Browser.
  *
- *   PlanDatei.baue(k)   hängt die Hörer an und gibt zurück:
+ *   PlanDatei.baue(k)   hängt die Hörer an (den Knopf „Datei“ verdrahtet der Editor) und gibt zurück:
  *     eintraege()           die Einträge des Menüs „Datei“ im aktuellen Zustand (leer: es gibt kein Menü)
  *     stand()               der Stand der eigenen Lösung { plan_stand, titel, schaltung }
  *     ladeStand(text, name, herkunft)   lädt einen Stand in die eigene Lösung, im Erstellmodus auf die gezeigte Seite;
@@ -218,17 +218,6 @@
         oeffnen: waehleDatei, speichern: speichere, kopieren: kopiereStand, laden: ladeAusZwischenablage,
       });
     }
-
-    function oeffneMenue() {
-      const liste = eintraege();
-      if (k.dialoge.offen || !liste.length) return;
-      k.oeffneMenue(null, liste, k.dateiKnopf);
-    }
-    const offenAmKnopf = () => k.menues.offen && k.menues.offen.anker === k.dateiKnopf;
-    k.dateiKnopf.addEventListener('click', () => { if (offenAmKnopf()) k.schliesseMenue(true); else oeffneMenue(); });
-    k.dateiKnopf.addEventListener('keydown', (ev) => {
-      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!offenAmKnopf()) oeffneMenue(); }
-    });
 
     // ---------------- Hörer ----------------
     if (k.mitExport) {

@@ -6700,7 +6700,46 @@ if (anker) { anker.setAttribute('aria-expanded', 'true'); anker.setAttribute('ar
 element.querySelector('.le-menue-eintrag').focus({ preventScroll: true });
 }
 }
+function verdrahteDateiMenue({ menues, dialoge, knopf, eintraege, melde }) {
+const offenAmKnopf = () => !!menues.offen && menues.offen.anker === knopf;
+const oeffne = () => {
+const liste = eintraege();
+if (dialoge.offen || !liste.length) return;
+menues.oeffne(null, liste, knopf);
+};
+knopf.addEventListener('click', () => { if (offenAmKnopf()) menues.schliesse(true); else oeffne(); });
+knopf.addEventListener('keydown', (ev) => {
+if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!offenAmKnopf()) oeffne(); }
+});
+function schliesseOffenes(e) {
+if (e.key !== 'Escape' || !(menues.offen || dialoge.offen)) return false;
+e.preventDefault();
+if (menues.offen) {
+const hatAnker = !!menues.offen.anker;
+menues.schliesse(true);
+if (!hatAnker) menues.wurzel.focus({ preventScroll: true });
+} else {
+dialoge.schliesse();
+}
+return true;
+}
+function taste(e) {
+if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || dialoge.offen || menues.offen || e.defaultPrevented) return false;
+const kuerzel = 'Strg+' + e.key.toUpperCase();
+const eintrag = kuerzel === 'Strg+O' || kuerzel === 'Strg+S' ? eintraege().find((x) => x.kuerzel === kuerzel) : null;
+if (eintrag) {
+e.preventDefault();
+if (eintrag.aus) melde(eintrag.grund, false); else eintrag.tu();
+return true;
+}
+if (kuerzel !== 'Strg+S') return false;
+e.preventDefault();
+return true;
+}
+return { schliesseOffenes, taste };
+}
 EditorTeile.Menue = Menue;
+EditorTeile.verdrahteDateiMenue = verdrahteDateiMenue;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
@@ -12901,16 +12940,6 @@ titel: { oeffnen: 'Lädt einen gespeicherten Plan in deine Lösung', speichern: 
 oeffnen: waehleDatei, speichern: speichere, kopieren: kopiereStand, laden: ladeAusZwischenablage,
 });
 }
-function oeffneMenue() {
-const liste = eintraege();
-if (k.dialoge.offen || !liste.length) return;
-k.oeffneMenue(null, liste, k.dateiKnopf);
-}
-const offenAmKnopf = () => k.menues.offen && k.menues.offen.anker === k.dateiKnopf;
-k.dateiKnopf.addEventListener('click', () => { if (offenAmKnopf()) k.schliesseMenue(true); else oeffneMenue(); });
-k.dateiKnopf.addEventListener('keydown', (ev) => {
-if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!offenAmKnopf()) oeffneMenue(); }
-});
 if (k.mitExport) {
 ablageUi.beobachteVerstoss((ereignis) => {
 k.zeigeMeldung('Speichern ist in diesem Browser hier nicht möglich.' + (k.mitZwischenablage ? ' Kopiere deinen Plan über die Zwischenablage.' : ''), true);
@@ -12964,7 +12993,7 @@ PlanDebug: global.PlanDebug,
 };
 const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
 if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
-const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche } = EditorTeile;
+const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, verdrahteDateiMenue, Dialog, AblageOberflaeche } = EditorTeile;
 const EditorSeiten = EditorTeile.Seiten;
 if (!dom || !debug || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
 throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -13494,29 +13523,6 @@ k.geaendert();
 }
 return true;
 }
-function dateiTaste(k, e) {
-if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || k.dialoge.offen || k.menues.offen || e.defaultPrevented) return false;
-const kuerzel = 'Strg+' + e.key.toUpperCase();
-const eintrag = kuerzel === 'Strg+O' || kuerzel === 'Strg+S' ? k.datei.eintraege().find((x) => x.kuerzel === kuerzel) : null;
-if (eintrag) {
-e.preventDefault();
-if (eintrag.aus) k.zeigeMeldung(eintrag.grund, false); else eintrag.tu();
-return true;
-}
-if (kuerzel !== 'Strg+S') return false;
-e.preventDefault();
-return true;
-}
-function schliesseOffenes(k, e) {
-e.preventDefault();
-if (k.menues.offen) {
-const hatAnker = !!k.menues.offen.anker;
-k.schliesseMenue(true);
-if (!hatAnker) k.wurzel.focus({ preventScroll: true });
-} else {
-k.dialoge.schliesse();
-}
-}
 function zieheTaste(k, e) {
 if (e.key === 'Escape') { e.preventDefault(); k.zeiger.brichAb(); }
 else if (e.key.length > 1 || e.ctrlKey || e.metaKey || /^[rRyYzZaA]$/.test(e.key)) e.preventDefault();
@@ -13544,9 +13550,9 @@ k.zeichne();
 }
 }
 function beiTaste(k, e) {
-if (e.key === 'Escape' && (k.menues.offen || k.dialoge.offen)) { schliesseOffenes(k, e); return; }
+if (k.dateiMenue.schliesseOffenes(e)) return;
 if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
-if (dateiTaste(k, e)) return;
+if (k.dateiMenue.taste(e)) return;
 if (k.sim) {
 if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
 return;
@@ -13869,6 +13875,7 @@ k.oeffneProgramm = k.programm.oeffne;
 k.strompfade = global.PlanStrompfade.baue(k);
 k.simModus = global.PlanSimModus.baue(k, k.simBand);
 k.datei = global.PlanDatei.baue(k);
+k.dateiMenue = verdrahteDateiMenue({ menues: k.menues, dialoge: k.dialoge, knopf: k.dateiKnopf, eintraege: k.datei.eintraege, melde: k.zeigeMeldung });
 verdrahteKnoepfe(k);
 debug.verdrahteKnopf({
 knopf: k.debugKnopf, statusZeile: k.statusZeile, erstellen: k.erstellen, ablageUi: k.ablageUi,
@@ -14842,7 +14849,7 @@ else wurzel.LOGO_HILFE = hilfe;
 'use strict';
 const EditorTeile = global.EditorTeile;
 if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
+const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
 const EditorSeiten = EditorTeile.Seiten;
 if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
 throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -17426,15 +17433,7 @@ speichern: 'Speichert deine Lösung als Datei, die du später wieder öffnen kan
 oeffnen: waehleDatei, speichern: speichereStand, kopieren: kopiereStand, laden: ladeAusZwischenablage,
 });
 }
-function oeffneDateiMenue() {
-const eintraege = dateiEintraege();
-if (dialoge.offen || !eintraege.length) return;
-oeffneMenue(null, eintraege, dateiKnopf);
-}
-dateiKnopf.addEventListener('click', () => { if (menues.offen && menues.offen.anker === dateiKnopf) schliesseMenue(true); else oeffneDateiMenue(); });
-dateiKnopf.addEventListener('keydown', (ev) => {
-if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!(menues.offen && menues.offen.anker === dateiKnopf)) oeffneDateiMenue(); }
-});
+const dateiMenue = verdrahteDateiMenue({ menues, dialoge, knopf: dateiKnopf, eintraege: dateiEintraege, melde: zeigeMeldung });
 if (mitExport) {
 dateiWahl.addEventListener('change', () => {
 const datei = dateiWahl.files && dateiWahl.files[0];
@@ -17766,21 +17765,8 @@ aktualisiere: aktualisiereAnzeige,
 });
 wurzel.addEventListener('keydown', (e) => {
 if (fremd) return;
-if (e.key === 'Escape' && (menues.offen || dialoge.offen)) {          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
-e.preventDefault();
-if (menues.offen) { const hatAnker = !!menues.offen.anker; schliesseMenue(true); if (!hatAnker) wurzel.focus({ preventScroll: true }); } else { schliesseDialog(); }
-return;
-}
-if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !dialoge.offen && !menues.offen && !e.defaultPrevented) {
-const kuerzel = 'Strg+' + e.key.toUpperCase();
-const eintrag = (kuerzel === 'Strg+O' || kuerzel === 'Strg+S') ? dateiEintraege().find((x) => x.kuerzel === kuerzel) : null;
-if (eintrag) {
-e.preventDefault();
-if (eintrag.aus) zeigeMeldung(eintrag.grund, false); else eintrag.tu();
-return;
-}
-if (kuerzel === 'Strg+S') { e.preventDefault(); return; }
-}
+if (dateiMenue.schliesseOffenes(e)) return;          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
+if (dateiMenue.taste(e)) return;
 if (dialoge.offen || menues.offen || sim || lesen || e.defaultPrevented) return;
 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
 const strg = e.ctrlKey || e.metaKey;
@@ -22162,7 +22148,46 @@ if (anker) { anker.setAttribute('aria-expanded', 'true'); anker.setAttribute('ar
 element.querySelector('.le-menue-eintrag').focus({ preventScroll: true });
 }
 }
+function verdrahteDateiMenue({ menues, dialoge, knopf, eintraege, melde }) {
+const offenAmKnopf = () => !!menues.offen && menues.offen.anker === knopf;
+const oeffne = () => {
+const liste = eintraege();
+if (dialoge.offen || !liste.length) return;
+menues.oeffne(null, liste, knopf);
+};
+knopf.addEventListener('click', () => { if (offenAmKnopf()) menues.schliesse(true); else oeffne(); });
+knopf.addEventListener('keydown', (ev) => {
+if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!offenAmKnopf()) oeffne(); }
+});
+function schliesseOffenes(e) {
+if (e.key !== 'Escape' || !(menues.offen || dialoge.offen)) return false;
+e.preventDefault();
+if (menues.offen) {
+const hatAnker = !!menues.offen.anker;
+menues.schliesse(true);
+if (!hatAnker) menues.wurzel.focus({ preventScroll: true });
+} else {
+dialoge.schliesse();
+}
+return true;
+}
+function taste(e) {
+if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || dialoge.offen || menues.offen || e.defaultPrevented) return false;
+const kuerzel = 'Strg+' + e.key.toUpperCase();
+const eintrag = kuerzel === 'Strg+O' || kuerzel === 'Strg+S' ? eintraege().find((x) => x.kuerzel === kuerzel) : null;
+if (eintrag) {
+e.preventDefault();
+if (eintrag.aus) melde(eintrag.grund, false); else eintrag.tu();
+return true;
+}
+if (kuerzel !== 'Strg+S') return false;
+e.preventDefault();
+return true;
+}
+return { schliesseOffenes, taste };
+}
 EditorTeile.Menue = Menue;
+EditorTeile.verdrahteDateiMenue = verdrahteDateiMenue;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
@@ -28363,16 +28388,6 @@ titel: { oeffnen: 'Lädt einen gespeicherten Plan in deine Lösung', speichern: 
 oeffnen: waehleDatei, speichern: speichere, kopieren: kopiereStand, laden: ladeAusZwischenablage,
 });
 }
-function oeffneMenue() {
-const liste = eintraege();
-if (k.dialoge.offen || !liste.length) return;
-k.oeffneMenue(null, liste, k.dateiKnopf);
-}
-const offenAmKnopf = () => k.menues.offen && k.menues.offen.anker === k.dateiKnopf;
-k.dateiKnopf.addEventListener('click', () => { if (offenAmKnopf()) k.schliesseMenue(true); else oeffneMenue(); });
-k.dateiKnopf.addEventListener('keydown', (ev) => {
-if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!offenAmKnopf()) oeffneMenue(); }
-});
 if (k.mitExport) {
 ablageUi.beobachteVerstoss((ereignis) => {
 k.zeigeMeldung('Speichern ist in diesem Browser hier nicht möglich.' + (k.mitZwischenablage ? ' Kopiere deinen Plan über die Zwischenablage.' : ''), true);
@@ -28426,7 +28441,7 @@ PlanDebug: global.PlanDebug,
 };
 const fehlend = Object.keys(NOETIG).filter((name) => !NOETIG[name]);
 if (fehlend.length) throw new Error('PlanEditor: Diese Dateien müssen vorher geladen sein: ' + fehlend.join(', ') + '.');
-const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, Dialog, AblageOberflaeche } = EditorTeile;
+const { klemme, textBreite, klon, dom, debug, Auswahl, Ansicht, Menue, verdrahteDateiMenue, Dialog, AblageOberflaeche } = EditorTeile;
 const EditorSeiten = EditorTeile.Seiten;
 if (!dom || !debug || !EditorSeiten || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
 throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -28956,29 +28971,6 @@ k.geaendert();
 }
 return true;
 }
-function dateiTaste(k, e) {
-if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || k.dialoge.offen || k.menues.offen || e.defaultPrevented) return false;
-const kuerzel = 'Strg+' + e.key.toUpperCase();
-const eintrag = kuerzel === 'Strg+O' || kuerzel === 'Strg+S' ? k.datei.eintraege().find((x) => x.kuerzel === kuerzel) : null;
-if (eintrag) {
-e.preventDefault();
-if (eintrag.aus) k.zeigeMeldung(eintrag.grund, false); else eintrag.tu();
-return true;
-}
-if (kuerzel !== 'Strg+S') return false;
-e.preventDefault();
-return true;
-}
-function schliesseOffenes(k, e) {
-e.preventDefault();
-if (k.menues.offen) {
-const hatAnker = !!k.menues.offen.anker;
-k.schliesseMenue(true);
-if (!hatAnker) k.wurzel.focus({ preventScroll: true });
-} else {
-k.dialoge.schliesse();
-}
-}
 function zieheTaste(k, e) {
 if (e.key === 'Escape') { e.preventDefault(); k.zeiger.brichAb(); }
 else if (e.key.length > 1 || e.ctrlKey || e.metaKey || /^[rRyYzZaA]$/.test(e.key)) e.preventDefault();
@@ -29006,9 +28998,9 @@ k.zeichne();
 }
 }
 function beiTaste(k, e) {
-if (e.key === 'Escape' && (k.menues.offen || k.dialoge.offen)) { schliesseOffenes(k, e); return; }
+if (k.dateiMenue.schliesseOffenes(e)) return;
 if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
-if (dateiTaste(k, e)) return;
+if (k.dateiMenue.taste(e)) return;
 if (k.sim) {
 if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
 return;
@@ -29331,6 +29323,7 @@ k.oeffneProgramm = k.programm.oeffne;
 k.strompfade = global.PlanStrompfade.baue(k);
 k.simModus = global.PlanSimModus.baue(k, k.simBand);
 k.datei = global.PlanDatei.baue(k);
+k.dateiMenue = verdrahteDateiMenue({ menues: k.menues, dialoge: k.dialoge, knopf: k.dateiKnopf, eintraege: k.datei.eintraege, melde: k.zeigeMeldung });
 verdrahteKnoepfe(k);
 debug.verdrahteKnopf({
 knopf: k.debugKnopf, statusZeile: k.statusZeile, erstellen: k.erstellen, ablageUi: k.ablageUi,
@@ -30240,7 +30233,7 @@ global.PlanProgrammAnzeige = { baue };
 'use strict';
 const EditorTeile = global.EditorTeile;
 if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
+const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
 const EditorSeiten = EditorTeile.Seiten;
 if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
 throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
@@ -32824,15 +32817,7 @@ speichern: 'Speichert deine Lösung als Datei, die du später wieder öffnen kan
 oeffnen: waehleDatei, speichern: speichereStand, kopieren: kopiereStand, laden: ladeAusZwischenablage,
 });
 }
-function oeffneDateiMenue() {
-const eintraege = dateiEintraege();
-if (dialoge.offen || !eintraege.length) return;
-oeffneMenue(null, eintraege, dateiKnopf);
-}
-dateiKnopf.addEventListener('click', () => { if (menues.offen && menues.offen.anker === dateiKnopf) schliesseMenue(true); else oeffneDateiMenue(); });
-dateiKnopf.addEventListener('keydown', (ev) => {
-if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!(menues.offen && menues.offen.anker === dateiKnopf)) oeffneDateiMenue(); }
-});
+const dateiMenue = verdrahteDateiMenue({ menues, dialoge, knopf: dateiKnopf, eintraege: dateiEintraege, melde: zeigeMeldung });
 if (mitExport) {
 dateiWahl.addEventListener('change', () => {
 const datei = dateiWahl.files && dateiWahl.files[0];
@@ -33164,21 +33149,8 @@ aktualisiere: aktualisiereAnzeige,
 });
 wurzel.addEventListener('keydown', (e) => {
 if (fremd) return;
-if (e.key === 'Escape' && (menues.offen || dialoge.offen)) {          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
-e.preventDefault();
-if (menues.offen) { const hatAnker = !!menues.offen.anker; schliesseMenue(true); if (!hatAnker) wurzel.focus({ preventScroll: true }); } else { schliesseDialog(); }
-return;
-}
-if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !dialoge.offen && !menues.offen && !e.defaultPrevented) {
-const kuerzel = 'Strg+' + e.key.toUpperCase();
-const eintrag = (kuerzel === 'Strg+O' || kuerzel === 'Strg+S') ? dateiEintraege().find((x) => x.kuerzel === kuerzel) : null;
-if (eintrag) {
-e.preventDefault();
-if (eintrag.aus) zeigeMeldung(eintrag.grund, false); else eintrag.tu();
-return;
-}
-if (kuerzel === 'Strg+S') { e.preventDefault(); return; }
-}
+if (dateiMenue.schliesseOffenes(e)) return;          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
+if (dateiMenue.taste(e)) return;
 if (dialoge.offen || menues.offen || sim || lesen || e.defaultPrevented) return;
 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
 const strg = e.ctrlKey || e.metaKey;

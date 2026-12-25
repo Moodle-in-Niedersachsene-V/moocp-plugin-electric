@@ -92,7 +92,7 @@
 
   const EditorTeile = global.EditorTeile;
   if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
+  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
   if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
@@ -3464,15 +3464,7 @@
       });
     }
 
-    function oeffneDateiMenue() {
-      const eintraege = dateiEintraege();
-      if (dialoge.offen || !eintraege.length) return;
-      oeffneMenue(null, eintraege, dateiKnopf);
-    }
-    dateiKnopf.addEventListener('click', () => { if (menues.offen && menues.offen.anker === dateiKnopf) schliesseMenue(true); else oeffneDateiMenue(); });
-    dateiKnopf.addEventListener('keydown', (ev) => {
-      if (ev.key === 'ArrowDown') { ev.preventDefault(); if (!(menues.offen && menues.offen.anker === dateiKnopf)) oeffneDateiMenue(); }
-    });
+    const dateiMenue = verdrahteDateiMenue({ menues, dialoge, knopf: dateiKnopf, eintraege: dateiEintraege, melde: zeigeMeldung });
 
     if (mitExport) {
       dateiWahl.addEventListener('change', () => {
@@ -3866,23 +3858,9 @@
     // ---------------- Tastatur ----------------
     wurzel.addEventListener('keydown', (e) => {
       if (fremd) return;
-      if (e.key === 'Escape' && (menues.offen || dialoge.offen)) {          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
-        e.preventDefault();
-        if (menues.offen) { const hatAnker = !!menues.offen.anker; schliesseMenue(true); if (!hatAnker) wurzel.focus({ preventScroll: true }); } else { schliesseDialog(); }
-        return;
-      }
+      if (dateiMenue.schliesseOffenes(e)) return;          // Menü und Fenster schließen zuerst, auch im Simulationsmodus
       // Strg+O und Strg+S stehen im Menü „Datei“; sie gelten nur, solange der Fokus im Editor ist (auch in dessen Eingabefeldern).
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !dialoge.offen && !menues.offen && !e.defaultPrevented) {
-        const kuerzel = 'Strg+' + e.key.toUpperCase();
-        const eintrag = (kuerzel === 'Strg+O' || kuerzel === 'Strg+S') ? dateiEintraege().find((x) => x.kuerzel === kuerzel) : null;
-        if (eintrag) {
-          e.preventDefault();
-          if (eintrag.aus) zeigeMeldung(eintrag.grund, false); else eintrag.tu();
-          return;
-        }
-        // Ohne eigenes Speichern hielte sonst der Browser „Seite speichern“ bereit: eine Moodle-Seite statt der Lösung.
-        if (kuerzel === 'Strg+S') { e.preventDefault(); return; }
-      }
+      if (dateiMenue.taste(e)) return;
       if (dialoge.offen || menues.offen || sim || lesen || e.defaultPrevented) return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;     // Eingabefelder des Kopfbereichs (Erstellmodus)
       const strg = e.ctrlKey || e.metaKey;
