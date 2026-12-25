@@ -24,6 +24,7 @@ const gemeinsameEditorDateien = <String>[
   'gemeinsam/editor/seiten.js',
   'gemeinsam/editor/debug.js',
   'gemeinsam/editor/ablage.js',
+  'gemeinsam/editor/dateiablauf.js',
   'gemeinsam/editor/menue.js',
   'gemeinsam/editor/dialog.js',
   'gemeinsam/editor/ansicht.js',

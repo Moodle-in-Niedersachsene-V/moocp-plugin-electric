@@ -212,7 +212,6 @@
   /** Die Wurzel des Editors im Behälter und die Dienste, die an ihr hängen (Menüs, Fenster, Ablage). */
   function baueWurzel(k, container) {
     const { knoepfe, erstellen, lesen, optionen } = k;
-    k.dateiWahl = k.mitExport ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     k.entwurfWahl = erstellen ? h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     k.haupt = h('div', { class: 'sp-haupt' }, k.palette.rahmen, k.flaeche, k.rueckmeldung.rahmen);
     // Auf Seiten für Lernende fokussierbar, damit der versteckte Debug-Knopf auch mit der Tastatur erscheint; ohne Hinweis.
@@ -224,7 +223,7 @@
     const klassen = 'le-wurzel sp-wurzel' + (erstellen ? ' sp-erstellen' : '') + (optionen.fuellen ? ' sp-fuellen' : '') + (lesen ? ' sp-lesen' : '');
     k.andockfeld = teilDerLogo('PlanAndockfeld', k);
     k.wurzel = h('div', { class: klassen, tabindex: '0' },
-      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstell ? k.erstell.band : null, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl, k.dateiWahl);
+      k.lesenBand, k.kopf ? k.kopf.rahmen : null, werkzeugleisteFuer(k), k.erstell ? k.erstell.band : null, k.musterBand, k.simBand.element, k.haupt, k.andockfeld.element, statusleiste(k.statusZeile, k.debugKnopf), k.entwurfWahl);
     k.huelle = h('div', { class: 'sp-huelle' + (optionen.fuellen ? ' sp-fuellen' : '') }, k.wurzel);
     container.textContent = '';
     container.appendChild(k.huelle);

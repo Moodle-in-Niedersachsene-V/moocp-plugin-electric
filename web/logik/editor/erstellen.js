@@ -667,12 +667,10 @@
 
     function leseDatei(datei) {
       const fehler = (text) => setzeKopfMeldung(text, true);
-      const leser = new global.FileReader();
-      leser.onerror = () => fehler(`„${datei.name}“ konnte nicht gelesen werden.`);
-      leser.onload = () => {
+      EditorTeile.leseDatei(datei, (text) => {
         let daten;
         try {
-          daten = JSON.parse(String(leser.result).replace(/^\uFEFF/, ''));
+          daten = JSON.parse(text.replace(/^\uFEFF/, ''));
         } catch (f) {
           fehler(`„${datei.name}“ ist keine gültige JSON-Datei (${f.message}).`);
           return;
@@ -681,8 +679,7 @@
           && ['titel', 'eingaenge', 'ausgangsstellung', 'musterloesung'].some((k) => k in daten);
         if (!erkannt) { fehler(`„${datei.name}“ ist weder ein Entwurf (*.entwurf.json) noch eine aufgabe.json.`); return; }
         neustart(daten, `„${datei.name}“ geladen.`);
-      };
-      leser.readAsText(datei, 'utf-8');
+      }, fehler);
     }
 
     /** „Fertig – an die KI geben“: schickt den Entwurf an beiFertig; bei einem Fehler bleibt er stehen und nichts geht verloren. */

@@ -22,6 +22,7 @@ class PlanEditorZugriff extends JsZugriff {
     ['gemeinsam', 'editor', 'verlauf.js'],
     ['gemeinsam', 'editor', 'seiten.js'],
     ['gemeinsam', 'editor', 'ablage.js'],
+    ['gemeinsam', 'editor', 'dateiablauf.js'],
     ['stromlaufplan', 'editor', 'leitungen.js'],
     ['stromlaufplan', 'editor', 'beschriftung.js'],
     ['stromlaufplan', 'editor', 'symbole.js'],

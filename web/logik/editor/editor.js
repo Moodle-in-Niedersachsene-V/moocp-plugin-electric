@@ -95,10 +95,10 @@
 
   const EditorTeile = global.EditorTeile;
   if (!EditorTeile) throw new Error('LogoEditor: EditorTeile (gemeinsam/editor/grund.js) muss vorher geladen sein.');
-  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche } = EditorTeile;
+  const { klemme, textBreite, klon, dateiname, einzeilig, formatiereJson, dom, Verlauf, ablage, debug, Menue, verdrahteDateiMenue, Dialog, Ansicht, Auswahl, AblageOberflaeche, verdrahteDateiablauf } = EditorTeile;
   const EditorSeiten = EditorTeile.Seiten;
   // Die Reihenfolge der gemeinsamen Dateien steht in lib/core/web/gemeinsame_quellen.dart.
-  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !EditorTeile.leiste) {
+  if (!dom || !Verlauf || !EditorSeiten || !ablage || !debug || !Menue || !Dialog || !Ansicht || !Auswahl || !AblageOberflaeche || !verdrahteDateiablauf || !EditorTeile.leiste) {
     throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, fange, pfad, ohneBrowser } = dom;
@@ -1943,8 +1943,8 @@
       frage: (...argumente) => frage(...argumente),
       oeffneDialog: (titel, inhalt, breit) => oeffneDialog(titel, inhalt, breit),
       schliesseDialog: () => schliesseDialog(),
-      kopiereStand: () => kopiereStand(),
-      ladeAusZwischenablage: () => ladeAusZwischenablage(),
+      kopiereStand: () => dateiAblauf.kopiere(),
+      ladeAusZwischenablage: () => dateiAblauf.ladeAusZwischenablage(),
       beende: () => beende(),
     }) : null;
 
@@ -2034,14 +2034,13 @@
       h('div', { class: 'le-fb-innen' },
         h('div', { class: 'le-fb-kopf' }, h('span', { class: 'le-fb-titel', text: 'Rückmeldung' }), fbZu), fbInhalt)) : null;
 
-    const dateiWahl = mitExport ? h('input', { type: 'file', accept: '.html,.htm,.json,text/html,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }) : null;
     const haupt = h('div', { class: 'le-haupt' }, leisteRahmen, flaeche, feedbackSpalte);
     // Auf Seiten für Lernende fokussierbar, damit der versteckte Debug-Knopf auch mit der Tastatur erscheint; ohne Hinweis.
     const statusZeile = h('div', { class: 'le-status', tabindex: erstellen ? null : '0' });
     const status = new Statuszeile(statusZeile, () => aktualisiereAnzeige());
     const zeigeMeldung = (text, fehler) => status.zeige(text, fehler);
     const wurzel = h('div', { class: 'le-wurzel' + (erstellen ? ' le-erstellen' : '') + (optionen.fuellen ? ' le-fuellen' : '') + (lesen ? ' le-lesen' : '') + (fremd ? ' le-fremd' : ''), tabindex: '0' },
-      ...(fremd ? [haupt] : [lesenBand, erstellt ? erstellt.kopf : null, werkzeugleiste, erstellt ? erstellt.band : null, musterBand, wiedergabeBand, haupt, statusleiste(statusZeile, debugKnopf), erstellt ? erstellt.dateiwahl : null, dateiWahl]));
+      ...(fremd ? [haupt] : [lesenBand, erstellt ? erstellt.kopf : null, werkzeugleiste, erstellt ? erstellt.band : null, musterBand, wiedergabeBand, haupt, statusleiste(statusZeile, debugKnopf), erstellt ? erstellt.dateiwahl : null]));
     container.textContent = '';
     container.appendChild(wurzel);
 
@@ -2701,102 +2700,42 @@
     const standObjekt = () => standErzeugen(aufgabe, eigen.modell.schaltung());
 
 
-    if (mitExport) {
-      ablageUi.beobachteVerstoss((ereignis) => {
-        zeigeMeldung('Speichern ist in diesem Browser hier nicht möglich.' + (mitZwischenablage ? ' Kopiere deine Lösung über die Zwischenablage.' : ''), true);
-        if (typeof optionen.beiDownload === 'function') {
-          try { optionen.beiDownload({ ok: false, fehler: 'Verstoß gegen die Inhaltsrichtlinie: ' + ereignis.blockedURI }); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
-        }
-      });
-    }
-
-    /**
-     * Speichert den Stand als Datei (HTML-Seite mit dem Editor aus optionen.dateiErzeugen, sonst JSON) unter dem Namen,
-     * den die Person wählt. Meldet das Ergebnis an beiDownload; ein Abbruch ist keines.
-     */
-    function speichereStand() {
-      const melde = (ergebnis) => {
-        if (typeof optionen.beiDownload !== 'function') return;
-        try { optionen.beiDownload(ergebnis); } catch (fehler) { console.error('LogoEditor: beiDownload', fehler); }
-      };
-      const misslungen = (fehler) => {
-        zeigeMeldung('Das Speichern ist nicht gelungen.', true);
-        melde({ ok: false, fehler: fehler && fehler.message ? fehler.message : String(fehler) });
-      };
-      let d;
-      try {
-        const stand = standObjekt();
-        d = typeof optionen.dateiErzeugen === 'function'
-          ? optionen.dateiErzeugen(stand)
-          : { name: dateiname(aufgabe.titel, '-loesung.json'), text: JSON.stringify(stand, null, 1) + '\n', mime: 'application/json' };
-      } catch (fehler) { misslungen(fehler); return; }
-      ablageUi.speichereUnterNamen(d, {
-        erstellen: false,
-        gespeichert: (name, heruntergeladen) => {
-          zeigeMeldung('„' + name + (heruntergeladen ? '“ wird heruntergeladen.' : '“ ist gespeichert.'), false);
-          melde({ ok: true, fehler: '' });
-        },
-        misslungen,
-      });
-    }
-
     /** Die Nummern der Ein- und Ausgänge der Aufgabe (im Erstellmodus folgen sie dem, was auf den Seiten liegt). */
     const aufgabenNummern = () => (aufgabe.eingaenge || []).concat(aufgabe.ausgaenge || []).map((d) => d.id);
 
-    /**
-     * Lädt einen gespeicherten Stand (Text einer HTML-Seite oder JSON) in die eigene Lösung, im Erstellmodus auf die
-     * gezeigte Seite. Gibt { ok, meldung } zurück.
-     * `name` ist der Dateiname, `herkunft` sonst ein Satzteil wie „aus der Zwischenablage“.
-     */
-    function ladeStand(text, name, herkunft) {
-      if (lesen) return { ok: false, meldung: 'Im Lesemodus lässt sich nichts laden.' };
-      if (sim) return { ok: false, meldung: 'Während der Simulation lässt sich nichts laden.' };
-      const r = standLesen(text, aufgabe, { andereAufgabe: erstellen });
-      if (r.fehler) { zeigeMeldung(r.fehler, true); return { ok: false, meldung: r.fehler }; }
-      const wer = name ? '„' + name + '“' : 'Der Stand' + (herkunft ? ' ' + herkunft : '');
-      const ziel = erstellen ? seite : eigen;
-      const abgelehnt = ziel.modell.vorgabeAbweichung(r.schaltung) || ziel.modell.ladeFehler(r.schaltung);
-      if (abgelehnt) {
-        const f = wer + ' wurde nicht geladen: ' + abgelehnt;
-        zeigeMeldung(f, true);
-        return { ok: false, meldung: f };
-      }
-      const vorher = aufgabenNummern();
-      editor.lade(r.schaltung, ziel.id);
-      // Die Ein- und Ausgänge eines Entwurfs sind die auf seinen Seiten: Ändert das Laden sie, soll es niemand übersehen.
-      const jetzt = aufgabenNummern();
-      const dazu = jetzt.filter((n) => !vorher.includes(n)), weg = vorher.filter((n) => !jetzt.includes(n));
-      const m = wer + ' ist geladen.'
-        + (r.fremderTitel ? ' Er stammt aus der Aufgabe „' + r.fremderTitel + '“.' : '')
-        + (erstellen && dazu.length ? ' Die Aufgabe hat jetzt auch ' + dazu.join(', ') + '.' : '')
-        + (erstellen && weg.length ? ' Die Aufgabe hat ' + weg.join(', ') + ' nicht mehr.' : '')
-        + ' Strg+Z macht es rückgängig.';
-      zeigeMeldung(m, false);
-      return { ok: true, meldung: m };
-    }
-
-    /** Öffnet die Dateiauswahl für „Öffnen …“ (Lösungsmodus). */
-    function waehleDatei() {
-      if (lesen || sim) return;
-      ablageUi.waehleDatei(dateiWahl, () => {
-        zeigeMeldung('Die Dateiauswahl lässt sich hier nicht öffnen.' + (mitZwischenablage ? ' „Aus Zwischenablage laden“ im Menü „Datei“ nimmt den gespeicherten Stand an.' : ''), true);
-      });
-    }
-
-    /** „In Zwischenablage kopieren“ im Menü „Datei“. */
-    function kopiereStand() {
-      const kopie = erstellen ? standErzeugen(aufgabe, seite.modell.schaltung()) : standObjekt();
-      ablageUi.kopiereText(standAlsText(kopie), 'In Zwischenablage kopieren', () => zeigeMeldung('In die Zwischenablage kopiert.', false));
-    }
-
-    /**
-     * „Aus Zwischenablage laden“: immer das Fenster mit dem Feld für Strg+V. clipboard.readText ist im Moodle-Rahmen
-     * in Chrome und Edge gesperrt und öffnet in Firefox ein zusätzliches Menü „Einfügen“; ein Weg für alle ist einfacher.
-     */
-    function ladeAusZwischenablage() {
-      if (lesen || sim) return;
-      ablageUi.oeffneEinfuegeDialog((text) => ladeStand(text, null, 'aus der Zwischenablage'), erstellen);
-    }
+    const dateiAblauf = verdrahteDateiablauf({
+      wurzel, ablageUi, optionen, mitZwischenablage,
+      annahme: mitExport ? '.html,.htm,.json,text/html,application/json' : null,
+      angezeigteSeite: erstellen,
+      name: 'LogoEditor',
+      titel: () => aufgabe.titel,
+      stand: standObjekt,
+      kopie: () => (erstellen ? standErzeugen(aufgabe, seite.modell.schaltung()) : standObjekt()),
+      lies: (text) => {
+        const r = standLesen(text, aufgabe, { andereAufgabe: erstellen });
+        return r.fehler ? r : { schaltung: r.schaltung, zusatz: r.fremderTitel };
+      },
+      pruefe: (schaltung) => {
+        const ziel = erstellen ? seite : eigen;
+        const abgelehnt = ziel.modell.vorgabeAbweichung(schaltung) || ziel.modell.ladeFehler(schaltung);
+        return abgelehnt ? { fehler: abgelehnt } : { schaltung };
+      },
+      lade: (schaltung, fremderTitel) => {
+        const vorher = aufgabenNummern();
+        editor.lade(schaltung, (erstellen ? seite : eigen).id);
+        // Die Ein- und Ausgänge eines Entwurfs sind die auf seinen Seiten: Ändert das Laden sie, soll es niemand übersehen.
+        const jetzt = aufgabenNummern();
+        const dazu = jetzt.filter((n) => !vorher.includes(n)), weg = vorher.filter((n) => !jetzt.includes(n));
+        return (fremderTitel ? ' Er stammt aus der Aufgabe „' + fremderTitel + '“.' : '')
+          + (erstellen && dazu.length ? ' Die Aufgabe hat jetzt auch ' + dazu.join(', ') + '.' : '')
+          + (erstellen && weg.length ? ' Die Aufgabe hat ' + weg.join(', ') + ' nicht mehr.' : '');
+      },
+      lesen: () => lesen,
+      sim: () => !!sim,
+      melde: zeigeMeldung,
+      texte: { kopiereHinweis: 'Kopiere deine Lösung über die Zwischenablage.' },
+    });
+    const { ladeStand } = dateiAblauf;
 
     /** Die Einträge des Menüs „Datei“ im aktuellen Zustand (siehe baueMenue); leer: es gibt kein Menü. */
     function dateiEintraege() {
@@ -2807,23 +2746,11 @@
           oeffnen: 'Lädt eine gespeicherte Lösung (HTML) oder eine Schaltungsdatei (JSON) in deine Lösung',
           speichern: 'Speichert deine Lösung als Datei, die du später wieder öffnen kannst',
         },
-        oeffnen: waehleDatei, speichern: speichereStand, kopieren: kopiereStand, laden: ladeAusZwischenablage,
+        oeffnen: dateiAblauf.waehleDatei, speichern: dateiAblauf.speichere, kopieren: dateiAblauf.kopiere, laden: dateiAblauf.ladeAusZwischenablage,
       });
     }
 
     const dateiMenue = verdrahteDateiMenue({ menues, dialoge, knopf: dateiKnopf, eintraege: dateiEintraege, melde: zeigeMeldung });
-
-    if (mitExport) {
-      dateiWahl.addEventListener('change', () => {
-        const datei = dateiWahl.files && dateiWahl.files[0];
-        dateiWahl.value = '';                                  // dieselbe Datei darf noch einmal gewählt werden
-        if (!datei) return;
-        const leser = new global.FileReader();
-        leser.onerror = () => zeigeMeldung('„' + datei.name + '“ konnte nicht gelesen werden.', true);
-        leser.onload = () => ladeStand(String(leser.result), datei.name);
-        leser.readAsText(datei, 'utf-8');
-      });
-    }
 
     if (erstellt) erstellt.verdrahteKopf();
 
