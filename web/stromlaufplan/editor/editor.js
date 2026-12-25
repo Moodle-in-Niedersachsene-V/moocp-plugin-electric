@@ -98,7 +98,7 @@
     throw new Error('PlanEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, pfad } = dom;
-  const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
+  const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, verdrahteZoom, zeigeZoom, verdrahteVollbild, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
 
   const MASSE = {
     RASTER: Bib.RASTER,
@@ -539,9 +539,7 @@
       x.knopf.disabled = simuliert;
       x.knopf.classList.toggle('sp-aktiv', k.platzEintrag === x);
     });
-    knoepfe.kleiner.disabled = ansicht.zoom <= Ansicht.ZOOM_MIN + 1e-6;
-    knoepfe.groesser.disabled = ansicht.zoom >= Ansicht.ZOOM_MAX - 1e-6;
-    knoepfe.stufe.textContent = Math.round(ansicht.zoom * 100) + ' %';
+    zeigeZoom({ knoepfe, ansicht });
     k.dateiKnopf.hidden = !k.datei.eintraege().length;
     const istMuster = k.seite.id === 'muster';
     k.wurzel.classList.toggle('sp-simulation', simuliert);
@@ -904,31 +902,6 @@
     }
   }
 
-  function verdrahteVollbild(k) {
-    const knopf = k.knoepfe.vollbild;
-    if (!knopf) return;
-    const textSpan = knopf.querySelector('.le-knopf-text');
-    const symbolSpan = knopf.querySelector('.le-knopf-symbol');
-    const zeigeZustand = () => {
-      const an = document.fullscreenElement === k.huelle;
-      knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
-      knopf.title = an ? 'Vollbild beenden (Esc)' : 'Editor im Vollbild zeigen (Esc beendet es)';
-      knopf.setAttribute('aria-label', an ? 'Vollbild beenden' : 'Vollbild');
-      textSpan.textContent = an ? 'Vollbild beenden' : 'Vollbild';
-      symbolSpan.textContent = an ? '⤡' : '⛶';
-    };
-    const fehler = (f) => k.zeigeMeldung('Vollbild ist hier nicht möglich' + (f && f.message ? ': ' + f.message : '.'), true);
-    knopf.setAttribute('aria-pressed', 'false');
-    knopf.addEventListener('click', () => {
-      try {
-        const antwort = document.fullscreenElement === k.huelle ? document.exitFullscreen() : k.huelle.requestFullscreen();
-        if (antwort && typeof antwort.catch === 'function') antwort.catch(fehler);
-      } catch (f) { fehler(f); }
-    });
-    document.addEventListener('fullscreenchange', zeigeZustand);
-    k.aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeZustand));
-  }
-
   /** Die Themen der Hilfe in der Reihenfolge der Datei; die zur LOGO! nur, wenn der gezeigte Plan eine enthält. */
   const hilfeThemen = (hilfe, mitLogo) => Object.keys(hilfe || {}).map((name) => hilfe[name]).filter((t) => mitLogo || !t.mitLogo);
 
@@ -946,11 +919,7 @@
 
   function verdrahteKnoepfe(k) {
     const { knoepfe, ansicht } = k;
-    k.flaeche.addEventListener('wheel', (e) => ansicht.rad(e), { passive: false });
-    knoepfe.groesser.addEventListener('click', () => ansicht.setzeZoom(ansicht.zoom * 1.25));
-    knoepfe.kleiner.addEventListener('click', () => ansicht.setzeZoom(ansicht.zoom / 1.25));
-    knoepfe.stufe.addEventListener('click', () => ansicht.setzeZoom(1));
-    knoepfe.einpassen.addEventListener('click', () => ansicht.einpassen(false));
+    verdrahteZoom({ knoepfe, ansicht, flaeche: k.flaeche });
     knoepfe.rueckgaengig.addEventListener('click', () => zurueck(k));
     knoepfe.wiederholen.addEventListener('click', () => wieder(k));
     knoepfe.drehen.addEventListener('click', () => dreheAuswahl(k));
@@ -971,7 +940,8 @@
     if (knoepfe.hilfe) knoepfe.hilfe.addEventListener('click', () => zeigeHilfe(k));
     k.wurzel.addEventListener('keydown', (e) => beiTaste(k, e));
     verdrahteSeiten(k);
-    verdrahteVollbild(k);
+    // Vollbild nimmt die Hülle: In ihr steht der Editor samt der Programmansicht der LOGO!.
+    verdrahteVollbild({ knopf: knoepfe.vollbild, element: k.huelle, melde: k.zeigeMeldung, aufraeumer: k.aufraeumer });
   }
 
   // ==================================================================

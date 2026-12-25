@@ -99,7 +99,7 @@
     throw new Error('LogoEditor: Die gemeinsamen Editor-Dateien (gemeinsam/editor/) müssen vorher geladen sein.');
   }
   const { h, s, fange, pfad, ohneBrowser } = dom;
-  const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
+  const { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, verdrahteZoom, zeigeZoom, verdrahteVollbild, gruppe, werkzeugleiste: baueWerkzeugleiste, seitenband, statusleiste, Statuszeile } = EditorTeile.leiste;
   const { letzteFehler, versuche, debugKnopfSichtbar, DEBUG_KLICKS, DEBUG_FENSTER_MS } = debug;
 
   const LogoSim = global.LogoSim;
@@ -116,7 +116,6 @@
   const PIN = 10;           // Länge der Pin-Linien links und rechts am Baustein
   const NEG_R = 4;          // Radius des Negationskreises
   const PIN_TREFFER = 12;   // Trefferradius um einen Pin in Bildschirmpixeln (in jeder Zoomstufe)
-  const { ZOOM_MIN, ZOOM_MAX } = Ansicht;     // die Grenzen des Zooms stehen in gemeinsam/editor/ansicht.js
   const DOPPELKLICK_MS = 500;       // Zeit für den zweiten Klick der Pin-Negation
   const FREMD_ZOOM_MIN = 0.1;       // so klein wird die reine Anzeige (Option fremdeWerte), damit auch ein großes Programm hineinpasst
   const SCHNELL_AB_MS = 40;         // dauert die Wegfindung länger, wird sie beim Verschieben vereinfacht
@@ -2647,9 +2646,7 @@
       knoepfe.rueckgaengig.disabled = laeuft || !modell.kannRueckgaengig();
       knoepfe.wiederholen.disabled = laeuft || !modell.kannWiederholen();
       knoepfe.loeschen.disabled = laeuft || !auswahlLoeschbar();
-      knoepfe.kleiner.disabled = ansicht.zoom <= ZOOM_MIN + 1e-6;
-      knoepfe.groesser.disabled = ansicht.zoom >= ZOOM_MAX - 1e-6;
-      knoepfe.stufe.textContent = Math.round(ansicht.zoom * 100) + ' %';
+      zeigeZoom({ knoepfe, ansicht });
       knoepfe.simulation.textContent = laeuft ? 'Simulation beenden' : 'Simulation starten';
       knoepfe.simulation.classList.toggle('le-laeuft', laeuft);
       knoepfe.zuruecksetzen.hidden = !laeuft || !!wd;
@@ -3528,37 +3525,9 @@
     }
 
     // ---------------- Zoom ----------------
-    flaeche.addEventListener('wheel', (e) => ansicht.rad(e), { passive: false });
-    knoepfe.groesser.addEventListener('click', () => setzeZoom(ansicht.zoom * 1.25));
-    knoepfe.kleiner.addEventListener('click', () => setzeZoom(ansicht.zoom / 1.25));
-    knoepfe.stufe.addEventListener('click', () => setzeZoom(1));
-    knoepfe.einpassen.addEventListener('click', () => einpassen(false));
-
-    // Vollbild: der ganze Editor, nicht nur die Fläche. Esc beendet es im Browser selbst; fullscreenchange hält die Beschriftung richtig.
-    if (knoepfe.vollbild) {
-      const knopf = knoepfe.vollbild;
-      const textSpan = knopf.querySelector('.le-knopf-text');
-      const symbolSpan = knopf.querySelector('.le-knopf-symbol');
-      const zeigeVollbildZustand = () => {
-        if (!wurzel.isConnected) { document.removeEventListener('fullscreenchange', zeigeVollbildZustand); return; }
-        const an = document.fullscreenElement === wurzel;
-        knopf.setAttribute('aria-pressed', an ? 'true' : 'false');
-        knopf.title = an ? 'Vollbild beenden (Esc)' : 'Editor im Vollbild zeigen (Esc beendet es)';
-        knopf.setAttribute('aria-label', an ? 'Vollbild beenden' : 'Vollbild');
-        textSpan.textContent = an ? 'Vollbild beenden' : 'Vollbild';
-        symbolSpan.textContent = an ? '⤡' : '⛶';
-      };
-      const vollbildFehler = (fehler) => zeigeMeldung('Vollbild ist hier nicht möglich' + (fehler && fehler.message ? ': ' + fehler.message : '.'), true);
-      knopf.setAttribute('aria-pressed', 'false');
-      knopf.addEventListener('click', () => {
-        try {
-          const antwort = document.fullscreenElement === wurzel ? document.exitFullscreen() : wurzel.requestFullscreen();
-          if (antwort && typeof antwort.catch === 'function') antwort.catch(vollbildFehler);
-        } catch (fehler) { vollbildFehler(fehler); }
-      });
-      document.addEventListener('fullscreenchange', zeigeVollbildZustand);
-      aufraeumer.push(() => document.removeEventListener('fullscreenchange', zeigeVollbildZustand));
-    }
+    verdrahteZoom({ knoepfe, ansicht, flaeche });
+    // Vollbild: der ganze Editor, nicht nur die Fläche.
+    verdrahteVollbild({ knopf: knoepfe.vollbild, element: wurzel, melde: zeigeMeldung, aufraeumer, entferntesAbmelden: true });
 
     // ---------------- Bearbeiten ----------------
     const waehleKnoten = (ids) => auswahl.waehleKnoten(ids);
