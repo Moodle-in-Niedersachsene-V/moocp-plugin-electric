@@ -176,11 +176,17 @@ stroke-linejoin: round;
 .sp-wurzel .sp-text { font-family: "Segoe UI", Arial, sans-serif; fill: var(--sp-strich); stroke: none; pointer-events: none; user-select: none; }
 .sp-fett { font-weight: 700; }
 .sp-wurzel .sp-platzhalter { fill: #999; }
-.sp-k.sp-logo-anzeige { fill: #ECEFF1; }
+.sp-k.sp-logo-anzeige { fill: #DCE4D6; }
 .sp-k.sp-logo-anzeige.sp-logo-an { fill: #E2F3C4; }
-.sp-k.sp-logo-anzeige.sp-logo-dunkel { fill: #546E7A; }
-.sp-l.sp-logo-bild.sp-logo-dunkel { stroke: #78909C; }
-.sp-k.sp-logo-marke.sp-logo-ein { fill: var(--sp-erregt-strich); stroke: var(--sp-erregt-strich); }
+.sp-k.sp-logo-anzeige.sp-logo-dunkel { fill: #455A64; }
+.sp-wurzel .sp-text.sp-logo-hinweis { fill: #fff; font-weight: 700; }
+.sp-k.sp-logo-taste { fill: #CFD8DC; stroke-width: 1; }
+.sp-k.sp-logo-taste.sp-logo-ok { fill: #43A047; }
+.sp-wurzel .sp-text.sp-logo-tastentext { fill: #1B1B1B; }
+.sp-logo-pfeil { fill: #37474F; stroke: none; }
+.sp-k.sp-logo-marke.sp-logo-ein { fill: var(--sp-phase); stroke: var(--sp-phase); }
+.sp-l.sp-logo-ein { stroke: var(--sp-phase); stroke-width: 2.5; }
+.sp-wurzel .sp-text.sp-logo-ein { fill: var(--sp-phase); font-weight: 700; }
 .sp-erregt .sp-spule { fill: var(--sp-erregt); stroke: var(--sp-erregt-strich); }
 .sp-leuchtet .sp-lampe { fill: var(--sp-leuchtet); }
 .sp-laeuft .sp-motor { fill: var(--sp-erregt); }
@@ -331,6 +337,7 @@ font: inherit; text-align: left; color: inherit; cursor: grab; touch-action: non
 .sp-zielleitung { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 3; opacity: .45; pointer-events: none; }
 .sp-vorschau { fill: none; stroke: var(--sp-ausgewaehlt); stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
 .sp-vorschau-frei { stroke: #8A8A8A; }
+.sp-vorschau-verboten { stroke: #C62828; stroke-width: 2.5; }
 .sp-start { fill: var(--sp-ausgewaehlt); pointer-events: none; }
 .sp-rahmen { fill: rgba(25, 118, 210, .08); stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .sp-fuehrung { stroke: var(--sp-ausgewaehlt); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; }
@@ -1134,7 +1141,7 @@ neu('motor6', 'Verbraucher', 'Drehstrommotor, sechs Klemmen', {
 rolle: 'verbraucher', antrieb: 'motor6', anschluesse: motorAnschluesse(true), buchstaben: ['M'], anschlussregel: 'fest',
 });
 neu('text', 'Sonstiges', 'Freier Text', { rolle: 'text', anschluesse: [] });
-const GRUPPEN = ['Versorgung', 'Schutz', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Steuergeräte', 'Sonstiges'];
+const GRUPPEN = ['Versorgung', 'Schutz', 'Steuergeräte', 'Kontakte', 'Betätigung', 'Sensoren', 'Spulen', 'Verbraucher', 'Sonstiges'];
 function eintrag(typ) {
 return typeof typ === 'string' && Object.prototype.hasOwnProperty.call(EINTRAEGE, typ) ? EINTRAEGE[typ] : null;
 }
@@ -6899,6 +6906,103 @@ this.element.classList.toggle('le-status-hinweis', !!this.meldung && !schwingt &
 }
 EditorTeile.leiste = { symbolKnopf, bearbeitenKnoepfe, ansichtKnoepfe, gruppe, werkzeugleiste, seitenband, statusleiste, Statuszeile };
 })(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+'use strict';
+const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+const { h, fange } = EditorTeile.dom;
+const ZIEH_PX = 5;
+function baue(o) {
+let zug = null;
+let stelle = null;
+const zeigeBeides = () => { o.zeichneVorschau(); o.status(); };
+function zeigeVorschau(eintrag, p) {
+stelle = { eintrag: eintrag, punkt: p };
+zeigeBeides();
+}
+function entferneVorschau() {
+if (!stelle) return;
+stelle = null;
+zeigeBeides();
+}
+function vorschau() {
+const aktiv = zug ? zug.eintrag : o.gewaehlt();
+if (!stelle || stelle.eintrag !== aktiv) return null;
+return o.vorschau(stelle.eintrag, stelle.punkt);
+}
+function ueberFlaeche(e) {
+const r = o.flaeche.getBoundingClientRect();
+return e.clientX >= r.left && e.clientX < r.left + o.flaeche.clientWidth && e.clientY >= r.top && e.clientY < r.top + o.flaeche.clientHeight;
+}
+function verwirf() {
+if (zug && zug.geist) zug.geist.element.remove();
+zug = null;
+}
+function beende(e, abbruch) {
+const z = zug;
+if (!z || z.zeiger !== e.pointerId) return;
+zug = null;
+if (z.geist) {
+z.geist.element.remove();
+const setzen = !abbruch && ueberFlaeche(e);
+stelle = null;
+if (setzen) { o.setze(z.eintrag, o.punkt(e)); return; }
+o.zeichneVorschau();
+o.aktualisiere();
+} else if (!abbruch) {
+stelle = null;
+o.klick(z.eintrag);
+}
+}
+o.leiste.addEventListener('pointerdown', (e) => {
+const treffer = o.eintragVon(e.target);
+if (!treffer || o.gesperrt() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+e.preventDefault();                       // kein Textmarkieren, kein Bildziehen
+o.wurzel.focus({ preventScroll: true });
+o.menueZu();
+o.meldungWeg();
+fange(treffer.knopf, e);
+stelle = null;
+zug = { eintrag: treffer.eintrag, zeiger: e.pointerId, x0: e.clientX, y0: e.clientY, geist: null };
+});
+o.leiste.addEventListener('pointermove', (e) => {
+const z = zug;
+if (!z || z.zeiger !== e.pointerId) return;
+if (!z.geist && Math.hypot(e.clientX - z.x0, e.clientY - z.y0) > ZIEH_PX) {
+z.geist = o.geist(z.eintrag);
+o.wurzel.appendChild(z.geist.element);
+}
+if (!z.geist) return;
+const g = z.geist;
+g.element.style.left = (e.clientX - g.breite / 2) + 'px';
+g.element.style.top = (e.clientY - g.hoehe / 2) + 'px';
+const drin = ueberFlaeche(e);
+g.element.hidden = drin;
+if (drin) zeigeVorschau(z.eintrag, o.punkt(e));
+else entferneVorschau();
+});
+o.leiste.addEventListener('pointerup', (e) => beende(e, false));
+o.leiste.addEventListener('pointercancel', (e) => beende(e, true));
+o.leiste.addEventListener('keydown', (e) => {
+const treffer = o.eintragVon(e.target);
+if (treffer && !o.gesperrt() && (e.key === 'Enter' || e.key === ' ')) {
+e.preventDefault();
+o.meldungWeg();
+stelle = null;
+o.klick(treffer.eintrag);
+}
+});
+return {
+zieht: () => !!zug,
+vorschau,
+zeigeVorschau,
+entferneVorschau,
+vergiss: () => { stelle = null; },
+brichAb: () => { if (zug) beende({ pointerId: zug.zeiger }, true); },
+verwirf,
+};
+}
+EditorTeile.leistenzug = { baue };
+})(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
 require('../../gemeinsam/editor/grund.js');
@@ -7038,6 +7142,18 @@ return wege.length > 0 ? wege[0] : null;
 const SUCHE_RAND = 5;
 const KNICK_KOSTEN = 3;
 const SUCHE_MAX_KNOTEN = 250000;
+const GEMISCHT = { knick: KNICK_KOSTEN * RASTER, umriss: 0, abNull: false };
+const UMWEG = { knick: 1e7, umriss: 1e12, abNull: true };
+function aufUmriss(ax, ay, bx, by, koerper) {
+return koerper.some((k) => {
+const x1 = Math.min(k.x1, k.x2);
+const x2 = Math.max(k.x1, k.x2);
+const y1 = Math.min(k.y1, k.y2);
+const y2 = Math.max(k.y1, k.y2);
+if (ay === by) return (ay === y1 || ay === y2) && Math.min(ax, bx) >= x1 && Math.max(ax, bx) <= x2;
+return (ax === x1 || ax === x2) && Math.min(ay, by) >= y1 && Math.max(ay, by) <= y2;
+});
+}
 function schluesselVon(x, y) {
 return x + ',' + y;
 }
@@ -7053,7 +7169,7 @@ x += dx * RASTER;
 y += dy * RASTER;
 }
 }
-function sucheDirekt(von, ziel, hindernisse) {
+function sucheDirekt(von, ziel, hindernisse, wertung) {
 const h = hindernisse || {};
 const start = rasterPunkt(von);
 const zielPunkt = ziel.punkt ? rasterPunkt(ziel.punkt) : null;
@@ -7129,6 +7245,8 @@ y2 = aufRaster(y2) + SUCHE_RAND * RASTER;
 const spalten = (x2 - x1) / RASTER + 1;
 const zeilen = (y2 - y1) / RASTER + 1;
 if (spalten * zeilen > SUCHE_MAX_KNOTEN) return null;
+const links = wertung.abNull ? Math.min(Math.max(x1, 0), start[0], zielPunkt ? zielPunkt[0] : 0) : x1;
+const oben = wertung.abNull ? Math.min(Math.max(y1, 0), start[1], zielPunkt ? zielPunkt[1] : 0) : y1;
 const imKoerper = (x, y) =>
 koerper.some((k) => {
 const kx1 = Math.min(k.x1, k.x2);
@@ -7201,10 +7319,11 @@ break;
 for (let r = 0; r < 4; r++) {
 const nx = e.x + RICHTUNGEN[r].x * RASTER;
 const ny = e.y + RICHTUNGEN[r].y * RASTER;
-if (nx < x1 || nx > x2 || ny < y1 || ny > y2) continue;
+if (nx < links || nx > x2 || ny < oben || ny > y2) continue;
 const k = schluesselVon(nx, ny);
 if ((gesperrt[k] && !ziele[k]) || imKoerper(nx, ny) || !stufeFrei(e.x, e.y, nx, ny)) continue;
-const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? KNICK_KOSTEN * RASTER : 0);
+const neu = e.k + RASTER + (e.d !== 4 && e.d !== r ? wertung.knick : 0) +
+(wertung.umriss && aufUmriss(e.x, e.y, nx, ny, koerper) ? wertung.umriss : 0);
 const nz = zustand(nx, ny, r);
 if (kosten.has(nz) && kosten.get(nz) <= neu) continue;
 kosten.set(nz, neu);
@@ -7230,8 +7349,13 @@ function vergleicheEintrag(a, b) {
 return a.k - b.k || a.n - b.n;
 }
 const SUCHE_ANFAENGE = 12;
+function verlegeMitUmweg(von, nach, hindernisse) {
+const einfach = verlege(von, nach, hindernisse);
+if (einfach !== null || gleich(rasterPunkt(von), rasterPunkt(nach))) return einfach;
+return sucheDirekt(von, { punkt: nach }, hindernisse, UMWEG);
+}
 function suche(von, ziel, hindernisse) {
-const direkt = sucheDirekt(von, ziel, hindernisse);
+const direkt = sucheDirekt(von, ziel, hindernisse, GEMISCHT);
 if (direkt !== null) return direkt;
 const h = hindernisse || {};
 const start = rasterPunkt(von);
@@ -7261,7 +7385,7 @@ const liste = Object.keys(anfaenge)
 .sort((a, b) => abstand(a) - abstand(b) || a[0] - b[0] || a[1] - b[1])
 .slice(0, SUCHE_ANFAENGE);
 for (let i = 0; i < liste.length; i++) {
-const weg = sucheDirekt(liste[i], ziel, hindernisse);
+const weg = sucheDirekt(liste[i], ziel, hindernisse, GEMISCHT);
 if (weg !== null) return weg;
 }
 return null;
@@ -7549,7 +7673,7 @@ if (gruppen.some((g) => Object.keys(g).length + k.anschluesse >= 3)) treffer.pus
 return treffer.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
 }
 return {
-verlege, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
+verlege, verlegeMitUmweg, suche, verschiebeAbschnitt, projiziere, schneideLeitung, legeNeu, verzweigungspunkte, beruehrteAnschluesse, normalisiere,
 liegtAuf, aufRaster, kopie, gleich, ueberlappung, durchquertKoerper,
 };
 });
@@ -8264,26 +8388,66 @@ SYMBOLE.motor3 = motorSymbol(false);
 SYMBOLE.motor6 = motorSymbol(true);
 const LOGO_RAND = 10;
 const LOGO_SCHRIFT = 10;
-const LOGO_Y = { oben: 22, markeEin: 25, anzeige: 38, anzeigeHoehe: 34, name: 87, markeAus: 94, ausgang: 114, klemme: 126 };
+const LOGO_Y = { oben: 22, markeEin: 25, anzeige: 35, anzeigeHoehe: 46, name: 93, ausgang: 108, kontakt: 117, klemme: 127 };
+const LOGO_ANZEIGE = { x: 6, breite: 114 };
+const LOGO_TASTEN = [
+{ x: 157, y: 35, breite: 16, hoehe: 12, pfeil: [0, -1] },
+{ x: 140, y: 49, breite: 16, hoehe: 12, pfeil: [-1, 0] },
+{ x: 174, y: 49, breite: 16, hoehe: 12, pfeil: [1, 0] },
+{ x: 157, y: 63, breite: 16, hoehe: 12, pfeil: [0, 1] },
+{ x: 140, y: 80, breite: 23, hoehe: 13, text: 'ESC' },
+{ x: 167, y: 80, breite: 23, hoehe: 13, text: 'OK', klasse: 'sp-logo-ok' },
+];
 function logoMarke(x, y, wert) {
 return rechteck(x - 4, y, 8, 6, 'sp-k sp-logo-marke' + (wert ? ' sp-logo-ein' : ''));
 }
-function logoAnzeige(stand) {
+function logoAnzeige(bauteil, stand) {
+const { x, breite } = LOGO_ANZEIGE;
 const y = LOGO_Y.anzeige;
 const zusatz = stand === '' ? '' : ' sp-logo-' + stand;
-const zeile = (dy, breite) => linie(60, y + dy, 60 + breite, y + dy, 'sp-l sp-logo-bild' + zusatz);
-return [rechteck(40, y, 120, LOGO_Y.anzeigeHoehe, 'sp-k sp-logo-anzeige' + zusatz), zeile(9, 80), zeile(17, 52), zeile(25, 66)];
+const feld = rechteck(x, y, breite, LOGO_Y.anzeigeHoehe, 'sp-k sp-logo-anzeige' + zusatz);
+if (stand === 'dunkel') {
+return [feld, ...['Keine Versorgung:', 'L1 und N anschließen.'].map((zeile, i) =>
+schrift(bauteil, x + breite / 2, y + 20 + 13 * i, zeile, LOGO_SCHRIFT, 'middle', 'sp-text sp-logo-hinweis'))];
+}
+const zeile = (dy, laenge) => linie(x + 14, y + dy, x + 14 + laenge, y + dy, 'sp-l sp-logo-bild' + zusatz);
+return [feld, zeile(12, 80), zeile(23, 52), zeile(34, 66)];
+}
+function logoTasten(bauteil) {
+const aus = [];
+LOGO_TASTEN.forEach((t) => {
+aus.push(rechteck(t.x, t.y, t.breite, t.hoehe, 'sp-k sp-logo-taste' + (t.klasse ? ' ' + t.klasse : '')));
+const mx = t.x + t.breite / 2;
+const my = t.y + t.hoehe / 2;
+if (t.pfeil) {
+const [dx, dy] = t.pfeil;
+aus.push(pfad('M' + (mx + 4 * dx) + ' ' + (my + 4 * dy) + ' L' + (mx - 2 * dx + 4 * dy) + ' ' + (my - 2 * dy + 4 * dx) +
+' L' + (mx - 2 * dx - 4 * dy) + ' ' + (my - 2 * dy - 4 * dx) + ' Z', 'sp-logo-pfeil'));
+} else aus.push(schrift(bauteil, mx, my + 2.8, t.text, 8, 'middle', 'sp-text sp-fett sp-logo-tastentext'));
+});
+return aus;
+}
+function logoKontakt(x1, x2, unten, zu) {
+const y = LOGO_Y.kontakt;
+const fest = x2 - 5;
+return [
+linienzug([x1, unten - LOGO_RAND, x1, y, x1 + 5, y]),
+linienzug([x2, unten - LOGO_RAND, x2, y, fest, y]),
+linie(x1 + 5, y, zu ? fest : fest - 1, zu ? y : y - 7),
+];
 }
 function anzeigeFlaeche(bauteil) {
 const xWerte = Bib.eintrag(bauteil.typ).anschluesse.map((a) => a.x);
 const links = Math.min(...xWerte) - LOGO_RAND + 3;
 const oben = LOGO_Y.markeEin + 8;
-return { x: links, y: oben, breite: Math.max(...xWerte) + LOGO_RAND - 3 - links, hoehe: LOGO_Y.markeAus - 2 - oben };
+return { x: links, y: oben, breite: Math.max(...xWerte) + LOGO_RAND - 3 - links, hoehe: LOGO_Y.kontakt - 11 - oben };
 }
 function logoPalette() {
 const kinder = [rechteck(0, 6, 44, 28, 'sp-k sp-logo')];
 for (let x = 6; x <= 38; x += 8) kinder.push(linie(x, 0, x, 6), linie(x, 34, x, 40));
-kinder.push(rechteck(9, 13, 26, 14, 'sp-k sp-logo-anzeige'), linie(13, 18, 31, 18), linie(13, 22, 25, 22));
+kinder.push(rechteck(4, 11, 21, 18, 'sp-k sp-logo-anzeige'), linie(8, 17, 21, 17), linie(8, 22, 17, 22));
+[ [31.5, 11], [28, 15.5], [35, 15.5], [31.5, 20] ].forEach(([x, y]) => kinder.push(rechteck(x, y, 4, 4, 'sp-k sp-logo-taste')));
+kinder.push(rechteck(28, 26, 5, 4, 'sp-k sp-logo-taste'), rechteck(35, 26, 5, 4, 'sp-k sp-logo-taste sp-logo-ok'));
 return gruppe('sp-symbol', ...kinder);
 }
 SYMBOLE.logo = (bauteil, zustand) => {
@@ -8297,20 +8461,25 @@ const rechts = Math.max(...xWerte) + LOGO_RAND;
 const innen = zustand.innenleben;
 const versorgt = !!innen && innen.versorgt;
 const kinder = [rechteck(links, LOGO_RAND, rechts - links, unten - 2 * LOGO_RAND, 'sp-k sp-logo')];
-const text = (x, y, inhalt, klasse) => kinder.push(schrift(bauteil, x, y, inhalt, LOGO_SCHRIFT, 'middle', klasse));
-e.anschluesse.forEach((a) => kinder.push(linie(a.x, a.y, a.x, a.y === 0 ? LOGO_RAND : unten - LOGO_RAND)));
-[e.versorgung.leiter, e.versorgung.neutral].concat(e.eingaenge).forEach((key) => text(lage.get(key).x, LOGO_Y.oben, key.toUpperCase()));
+const text = (x, y, inhalt, klasse, anker) => kinder.push(schrift(bauteil, x, y, inhalt, LOGO_SCHRIFT, anker || 'middle', klasse));
+const ein = (klasse, wert) => klasse + (wert ? ' sp-logo-ein' : '');
+const einsAn = (key) => versorgt && !!innen.ein[e.eingaenge.indexOf(key)];
+e.anschluesse.filter((a) => a.y === 0).forEach((a) => kinder.push(linie(a.x, a.y, a.x, LOGO_RAND, ein('sp-l', einsAn(a.key)))));
+e.anschluesse.filter((a) => a.y !== 0).forEach((a) => kinder.push(linie(a.x, a.y, a.x, unten - LOGO_RAND)));
+[e.versorgung.leiter, e.versorgung.neutral].concat(e.eingaenge).forEach((key) => text(lage.get(key).x, LOGO_Y.oben, key.toUpperCase(), ein('sp-text', einsAn(key))));
 e.ausgaenge.forEach((paar, i) => {
 const x1 = lage.get(paar[0]).x;
 const x2 = lage.get(paar[1]).x;
-text((x1 + x2) / 2, LOGO_Y.ausgang, 'Q' + (i + 1), 'sp-text sp-fett');
-text(x1, LOGO_Y.klemme, '1');
-text(x2, LOGO_Y.klemme, '2');
-if (versorgt) kinder.push(logoMarke((x1 + x2) / 2, LOGO_Y.markeAus, innen.aus[i]));
+const zu = versorgt && !!innen.aus[i];
+logoKontakt(x1, x2, unten, zu).forEach((n) => kinder.push(n));
+text((x1 + x2) / 2, LOGO_Y.ausgang, 'Q' + (i + 1), ein('sp-text sp-fett', zu));
+text(x1 - 3, LOGO_Y.klemme, '1', 'sp-text', 'end');
+text(x2 + 3, LOGO_Y.klemme, '2', 'sp-text', 'start');
 });
 if (versorgt) e.eingaenge.forEach((key, i) => kinder.push(logoMarke(lage.get(key).x, LOGO_Y.markeEin, innen.ein[i])));
-logoAnzeige(!innen ? '' : versorgt ? 'an' : 'dunkel').forEach((k) => kinder.push(k));
-text((links + rechts) / 2, LOGO_Y.name, e.name, 'sp-text sp-fett');
+logoAnzeige(bauteil, !innen ? '' : versorgt ? 'an' : 'dunkel').forEach((n) => kinder.push(n));
+logoTasten(bauteil).forEach((n) => kinder.push(n));
+text(LOGO_ANZEIGE.x + LOGO_ANZEIGE.breite / 2, LOGO_Y.name, e.name, 'sp-text sp-fett');
 return gruppe('sp-symbol', ...kinder);
 };
 SYMBOLE.schiene = (bauteil, zustand) => {
@@ -8496,6 +8665,7 @@ const DRUCK_STIL = [
 '.sp-text { font-family: Arial, Helvetica, sans-serif; fill: #000; stroke: none; }',
 '.sp-fett { font-weight: 700; }',
 '.sp-platzhalter { fill: #999; }',
+'.sp-logo-pfeil { fill: #000; stroke: none; }',
 '.sp-leitung { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
 '.sp-punkt { fill: #000; }',
 '.sp-bmk, .sp-anschlusstext, .sp-freitext, .sp-strompfad { font-family: Arial, Helvetica, sans-serif; fill: #000; }',
@@ -8523,7 +8693,7 @@ const RASTER = PlanBibliothek.RASTER;
 const GRENZE = 100000;
 const STANDARD_LAENGE = 200;
 const STROMPFAD_ZEICHEN = 10;
-const KEIN_WEG = 'Zwischen diesen beiden Punkten gibt es keinen Weg, der nicht über einen Anschluss eines anderen Bauteils läuft. Zeichne die Leitung in zwei Teilen.';
+const KEIN_WEG = 'Zwischen diesen beiden Punkten ist kein Weg frei, der keinen Anschluss eines anderen Bauteils berührt und auf keiner fremden Leitung liegt. Zeichne die Leitung in zwei Teilen.';
 const BEKANNT_BAUTEIL = ['id', 'typ', 'x', 'y', 'dreh', 'leiter', 'laenge', 'bmk', 'text', 'zeit', 'anschluesse', 'lage'];
 const BEKANNT_LEITUNG = ['id', 'punkte', 'von', 'nach'];
 const BEKANNT_STROMPFAD = ['x', 'nr'];
@@ -9228,7 +9398,7 @@ _weg(von, nach) {
 return this._wegVon(von, nach, this.bauteile, this.leitungen);
 }
 _wegVon(von, nach, bauteile, leitungen) {
-return PlanLeitungen.verlege(von, nach, {
+return PlanLeitungen.verlegeMitUmweg(von, nach, {
 koerper: this._hindernisseVon(bauteile),
 leitungen: this._fremdeLinien(bauteile, leitungen),
 anschluesse: this._anschlussPunkte(bauteile).map((a) => a.punkt),
@@ -9807,6 +9977,7 @@ return Object.keys(gruppen)
 }
 }
 PlanModell.ueberlappenRechtecke = ueberlappenRechtecke;
+PlanModell.KEIN_WEG = KEIN_WEG;
 PlanModell.mitFestenTeilen = (schaltung) => markiereFest(schaltung, null, null);
 PlanModell.ohneFesteTeile = (schaltung) => markiereFest(schaltung, [], []);
 global.PlanModell = PlanModell;
@@ -10207,6 +10378,7 @@ const PlanSim = global.PlanSim;
 if (!Bib || !PlanSim) throw new Error('PlanSimAnzeige: PlanBibliothek und PlanSim (kern/) müssen vorher geladen sein.');
 const MAX_HINWEISE = 5;
 const MAX_STARTFEHLER = 3;
+const OHNE_VERSORGUNG = 'Keine Versorgung: L1 und N anschließen.';
 const istKurzschlussKnoten = PlanSim.istKurzschluss;
 function namenListe(namen) {
 if (namen.length < 2) return namen.join('');
@@ -10355,6 +10527,7 @@ return 'Die Simulation startet nicht: ' + zeigen.join(' ') + (rest > 0 ? ' … u
 global.PlanSimAnzeige = {
 MAX_HINWEISE, namenListe, potentialArt, kurzschlussKnoten, kurzschlussText, restText, bedienText, bedienbar,
 betaetigteSymbole, reihenfolge, kurzNetze, diagnoseZu, ausgeloestPlatz, zustandFuer, bandInhalt, startFehler,
+OHNE_VERSORGUNG,
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
@@ -10756,16 +10929,14 @@ const b = k.bauteilMitId(t.anschluss.bauteil);
 const bez = b && b.anschluesse ? b.anschluesse[t.anschluss.key] : '';
 return k.bauteilName(b) + ', Anschluss ' + (bez ? bez : t.anschluss.key) + ': Ziehen zeichnet eine Leitung von hier.';
 }
-const fest = (t.art === 'bauteil' || t.art === 'schiene' || t.art === 'leitung' || t.art === 'marke') && k.modell.istFest(t.id);
-if (fest && t.art !== 'marke') {
-const wer = t.art === 'leitung' ? 'Leitung' : k.bauteilName(k.bauteilMitId(t.id));
-return wer + ' gehört zur gesperrten Vorgabe und lässt sich nicht ändern. Leitungen lassen sich daran anschließen: von hier oder zu hier ziehen.';
-}
+const fest = (t.art === 'bauteil' || t.art === 'schiene' || t.art === 'leitung') && k.modell.istFest(t.id);
 if (t.art === 'bauteil') {
 const name = k.bauteilName(k.bauteilMitId(t.id));
-if (k.programm.hat(t.id)) return name + ': Doppelklick öffnet das Programm, Enter die Eigenschaften. Ziehen verschiebt, Entf löscht.';
+if (k.programm.hat(t.id)) return name + ': Doppelklick öffnet das Programm, Enter die Eigenschaften.' + (fest ? '' : ' Ziehen verschiebt, Entf löscht.');
+if (fest) return name + ': Doppelklick öffnet die Eigenschaften. Leitungen ziehst du von den Anschlüssen.';
 return name + ': Ziehen verschiebt, Doppelklick öffnet die Eigenschaften, R dreht, Entf löscht.';
 }
+if (fest) return t.art === 'leitung' ? 'Leitung: Ziehen zeichnet eine Abzweigung.' : 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': Ziehen zeichnet eine Leitung von der Schiene.';
 if (t.art === 'marke') return 'Beschriftung: Ziehen verschiebt sie, Doppelklick öffnet die Eigenschaften des Bauteils.';
 if (t.art === 'schiene') {
 return 'Schiene ' + (k.bauteilMitId(t.id).leiter || '') + ': anklicken wählt sie; Ziehen zeichnet eine Leitung von der Schiene, eine gewählte Schiene verschiebt sich.';
@@ -10778,12 +10949,12 @@ if (k.sim) { k.simModus.hover(e); return; }
 const frei = e && !k.lesen && !k.platzEintrag;
 const mitGriff = frei && griffBei(k.punkt(e));
 const neu = frei && !mitGriff && e.pointerType !== 'touch' ? trefferBei(k.punkt(e)) : null;
-const fest = neu && (neu.art === 'bauteil' || neu.art === 'schiene') && k.modell.istFest(neu.id);
-let cursor = neu ? CURSOR[neu.art] || 'crosshair' : '';
+const festesBauteil = neu && neu.art === 'bauteil' && k.modell.istFest(neu.id);
+let cursor = neu && !festesBauteil ? CURSOR[neu.art] || 'crosshair' : '';
 if (neu && neu.art === 'leitung' && !k.modell.istFest(neu.id) && !zweigt(e)) {
 cursor = waagerecht(k.leitungMitId(neu.id).punkte, neu.treffer.abschnitt) ? 'ns-resize' : 'ew-resize';
 }
-svg.style.cursor = mitGriff ? 'ew-resize' : fest ? 'not-allowed' : cursor;
+svg.style.cursor = mitGriff ? 'ew-resize' : cursor;
 const aenderung = JSON.stringify(neu) !== JSON.stringify(k.hover);
 k.hover = neu;
 if (neu && neu.art === 'anschluss') {
@@ -10860,9 +11031,10 @@ gesperrt: {
 bewege(a, e, p, weit) {
 if (!startet(a, weit) || a.gemeldet) return;
 a.gemeldet = true;
+k.svg.style.cursor = 'not-allowed';
 k.zeigeMeldung(modell().festSatz(a.ids, 'verschieben') + ' Eine neue Leitung beginnt an einem Anschluss oder an einer Leitung, die nicht gewählt ist.', true);
 },
-beende() { k.zeichne(); },
+beende() { k.svg.style.cursor = ''; k.zeichne(); },
 },
 marke: {
 bewege(a, e, p, weit) {
@@ -10929,6 +11101,7 @@ a.ende = { x: p.x, y: p.y };
 if (!startet(a, weit)) return;
 const ziel = endeFuer(k, trefferBei(p), p);
 a.ziel = ziel && ziel.id !== a.ausser ? ziel : null;
+planeVorschau(a);
 k.zeichneVorschau();
 k.statusZeile.textContent = k.statusText();
 },
@@ -10954,6 +11127,17 @@ else { if (a.bewegt && abbruch) modell().stelleWieder(a.vorher); k.zeichne(); }
 function beendeMitSchritt(a, abbruch) {
 if (a.bewegt && !abbruch) { modell().verbuche(a.vorher); k.geaendert(); }
 else { if (a.bewegt) modell().stelleWieder(a.vorher); k.zeichne(); }
+}
+function planeVorschau(a) {
+const punkt = a.ziel ? a.ziel.punkt : [a.ende.x, a.ende.y];
+const schluessel = JSON.stringify([a.ziel ? a.ziel.ende : null, punkt.map(Leitungen.aufRaster)]);
+if (schluessel === a.schluessel) return;
+a.schluessel = schluessel;
+a.weg = modell().vorschauLeitung(a.von, a.ziel ? a.ziel.ende : { punkt: punkt });
+a.grund = '';
+if (a.weg) return;
+a.weg = Leitungen.verlege(a.vonPunkt, punkt, {});
+if (a.weg) a.grund = global.PlanModell.KEIN_WEG;
 }
 function legeLeitung(a) {
 const r = modell().zieheLeitung(a.von, a.ziel.ende);
@@ -11168,11 +11352,10 @@ const Symbole = global.PlanSymbole;
 const Einrasten = global.PlanEinrasten;
 const Beschriftung = global.PlanBeschriftung;
 const EditorTeile = global.EditorTeile;
-if (!Bib || !Symbole || !Einrasten || !Beschriftung || !EditorTeile || !EditorTeile.dom) {
+if (!Bib || !Symbole || !Einrasten || !Beschriftung || !EditorTeile || !EditorTeile.dom || !EditorTeile.leistenzug) {
 throw new Error('PlanPalette: PlanBibliothek, PlanSymbole, PlanEinrasten, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
 }
-const { h, s, fange } = EditorTeile.dom;
-const LEISTE_ZIEH_PX = 5;
+const { h, s } = EditorTeile.dom;
 function eintraegeDerGruppe(typen) {
 const liste = [];
 typen.forEach((e) => {
@@ -11189,7 +11372,6 @@ return h('button', { type: 'button', class: 'sp-eintrag', 'data-schluessel': ein
 h('span', { class: 'sp-mini-feld' }, mini), h('span', { class: 'sp-eintragtext', text: eintrag.name }));
 }
 function baue(k) {
-let setzen = null;
 const leiste = h('div', { class: 'sp-bausteine-innen' });
 const eintraege = [];
 Bib.gruppen().forEach((name) => {
@@ -11218,23 +11400,12 @@ return { lage: lage, felder: Object.assign({}, eintrag.felder, startwerte(eintra
 function platziere(eintrag, p) {
 const { lage, felder } = entwurf(eintrag, p);
 k.platzEintrag = null;
-setzen = null;
+zug.vergiss();
 const r = k.modell.legeAn(eintrag.typ, lage.x, lage.y, felder);
 if (!k.ergebnisAnzeigen(r)) { k.zeichneVorschau(); k.aktualisiereAnzeige(); return; }
 k.waehle([r.id]);
 k.geaendert();
 fragePassendes(r.id);
-}
-function zeigeVorschau(eintrag, p) {
-setzen = { eintrag: eintrag, punkt: p };
-k.zeichneVorschau();
-k.statusZeile.textContent = k.statusText();
-}
-function entferneVorschau() {
-if (!setzen) return;
-setzen = null;
-k.zeichneVorschau();
-k.statusZeile.textContent = k.statusText();
 }
 function vorschauKnoten(b, grund) {
 const symbol = Symbole.zeichne(b, {});
@@ -11244,87 +11415,50 @@ const kb = Symbole.begrenzung(b);
 const halo = s('rect', { class: 'sp-halo', x: kb.x1 - 4, y: kb.y1 - 4, width: kb.x2 - kb.x1 + 8, height: kb.y2 - kb.y1 + 8 });
 return s('g', { class: 'sp-setzvorschau sp-ungueltig' }, halo, symbol);
 }
-function vorschau() {
-const aktiv = k.leistenZug ? k.leistenZug.eintrag : k.platzEintrag;
-if (!setzen || setzen.eintrag !== aktiv) return null;
-const { lage, felder } = entwurf(setzen.eintrag, setzen.punkt);
-const neu = k.modell.neuesBauteil(setzen.eintrag.typ, lage.x, lage.y, felder);
+function vorschauBei(eintrag, p) {
+const { lage, felder } = entwurf(eintrag, p);
+const neu = k.modell.neuesBauteil(eintrag.typ, lage.x, lage.y, felder);
 if (!neu.ok) return null;
 const grund = k.modell.platzFehler(neu.bauteil);
 return { knoten: vorschauKnoten(neu.bauteil, grund), fuehrung: lage.fuehrung, grund: grund };
 }
 function geistFuer(eintrag) {
 const mass = Symbole.paletteMass(eintrag.typ);
-const geist = h('div', { class: 'sp-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
-k.wurzel.appendChild(geist);
-return geist;
-}
-function imFlaechenbereich(e) {
-const r = k.flaeche.getBoundingClientRect();
-return e.clientX >= r.left && e.clientX < r.left + k.flaeche.clientWidth && e.clientY >= r.top && e.clientY < r.top + k.flaeche.clientHeight;
+const element = h('div', { class: 'sp-geist' }, s('svg', { viewBox: '0 0 ' + mass.breite + ' ' + mass.hoehe, width: mass.breite, height: mass.hoehe }, Symbole.palette(eintrag.typ)));
+return { element: element, breite: mass.breite, hoehe: mass.hoehe };
 }
 function waehlePlatzEintrag(eintrag) {
 k.platzEintrag = k.platzEintrag === eintrag ? null : eintrag;
-setzen = null;
 k.zeichneVorschau();
 k.aktualisiereAnzeige();
 }
-const eintragVon = (ziel) => {
+const zug = EditorTeile.leistenzug.baue({
+leiste: leiste,
+get flaeche() { return k.flaeche; },
+get wurzel() { return k.wurzel; },
+eintragVon: (ziel) => {
 const knopf = ziel.closest ? ziel.closest('.sp-eintrag') : null;
-return knopf ? eintraege.find((x) => x.knopf === knopf) || null : null;
+const eintrag = knopf ? eintraege.find((x) => x.knopf === knopf) : null;
+return eintrag ? { eintrag: eintrag, knopf: knopf } : null;
+},
+gewaehlt: () => k.platzEintrag,
+klick: waehlePlatzEintrag,
+setze: platziere,
+gesperrt: () => k.lesen || !!k.sim,
+menueZu: () => k.schliesseMenue(),
+meldungWeg: () => { k.status.meldung = ''; },
+punkt: (e) => k.punkt(e),
+geist: geistFuer,
+vorschau: vorschauBei,
+zeichneVorschau: () => k.zeichneVorschau(),
+status: () => { k.statusZeile.textContent = k.statusText(); },
+aktualisiere: () => k.aktualisiereAnzeige(),
+});
+return {
+rahmen, eintraege, platziere,
+zeigeVorschau: zug.zeigeVorschau, entferneVorschau: zug.entferneVorschau, vorschau: zug.vorschau,
+zieht: zug.zieht, brichZiehenAb: zug.brichAb, verwirfZug: zug.verwirf,
 };
-leiste.addEventListener('pointerdown', (e) => {
-const eintrag = eintragVon(e.target);
-if (!eintrag || k.lesen || k.sim || (e.pointerType === 'mouse' && e.button !== 0)) return;
-e.preventDefault();
-k.wurzel.focus({ preventScroll: true });
-k.schliesseMenue();
-k.status.meldung = '';
-fange(eintrag.knopf, e);
-setzen = null;
-k.leistenZug = { eintrag: eintrag, zeiger: e.pointerId, x0: e.clientX, y0: e.clientY, geist: null };
-});
-leiste.addEventListener('pointermove', (e) => {
-const z = k.leistenZug;
-if (!z || z.zeiger !== e.pointerId) return;
-if (!z.geist && Math.hypot(e.clientX - z.x0, e.clientY - z.y0) > LEISTE_ZIEH_PX) z.geist = geistFuer(z.eintrag);
-if (!z.geist) return;
-const mass = Symbole.paletteMass(z.eintrag.typ);
-z.geist.style.left = (e.clientX - mass.breite / 2) + 'px';
-z.geist.style.top = (e.clientY - mass.hoehe / 2) + 'px';
-const ueberFlaeche = imFlaechenbereich(e);
-z.geist.hidden = ueberFlaeche;
-if (ueberFlaeche) zeigeVorschau(z.eintrag, k.punkt(e));
-else entferneVorschau();
-});
-const leistenEnde = (e, abbruch) => {
-const z = k.leistenZug;
-if (!z || z.zeiger !== e.pointerId) return;
-k.leistenZug = null;
-if (z.geist) {
-z.geist.remove();
-if (!abbruch && imFlaechenbereich(e)) { platziere(z.eintrag, k.punkt(e)); return; }
-setzen = null;
-k.zeichneVorschau();
-k.aktualisiereAnzeige();
-} else if (!abbruch) {
-waehlePlatzEintrag(z.eintrag);
-}
-};
-function brichZiehenAb() {
-if (k.leistenZug) leistenEnde({ pointerId: k.leistenZug.zeiger }, true);
-}
-leiste.addEventListener('pointerup', (e) => leistenEnde(e, false));
-leiste.addEventListener('pointercancel', (e) => leistenEnde(e, true));
-leiste.addEventListener('keydown', (e) => {
-const eintrag = eintragVon(e.target);
-if (eintrag && !k.lesen && !k.sim && (e.key === 'Enter' || e.key === ' ')) {
-e.preventDefault();
-k.status.meldung = '';
-waehlePlatzEintrag(eintrag);
-}
-});
-return { rahmen, eintraege, platziere, zeigeVorschau, entferneVorschau, vorschau, brichZiehenAb };
 }
 global.PlanPalette = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -11919,7 +12053,7 @@ return false;
 const steuerung = new global.SimSteuerung(anlage, { beiAenderung: beiAenderung });
 k.aktion = null;
 k.platzEintrag = null;
-k.leistenZug = null;
+k.palette.verwirfZug();
 k.hover = null;
 k.schliesseMenue();
 k.dialoge.schliesse();
@@ -11936,7 +12070,9 @@ reihenfolge: Anzeige.reihenfolge(bedienbar, (id) => k.bauteilMitId(id) || { x: 0
 scroll: { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop },
 halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
 };
+k.programmAnzeige.beginne();
 k.zeichne();
+if (Object.values(k.sim.letzte.innenleben || {}).some((i) => !i.versorgt)) k.zeigeMeldung(Anzeige.OHNE_VERSORGUNG, true);
 return true;
 }
 function stoppe() {
@@ -11972,7 +12108,8 @@ const sim = k.sim;
 const ueber = e && e.pointerType !== 'touch' ? bauteilBei(e) : null;
 const info = ueber ? sim.bedienbar.get(ueber) || null : null;
 svg.style.cursor = info ? 'pointer' : '';
-const hinweis = info ? Anzeige.bedienText(info, sim.letzte) : '';
+const zeigtProgramm = !info && !!ueber && k.programm.hat(ueber);
+const hinweis = info ? Anzeige.bedienText(info, sim.letzte) : zeigtProgramm ? k.bauteilName(k.bauteilMitId(ueber)) + ': Doppelklick zeigt oder schließt das Programm.' : '';
 if (hinweis === sim.hinweis && info === sim.hover && ueber === sim.ueber) return;
 sim.hover = info;
 sim.ueber = ueber;
@@ -12838,7 +12975,7 @@ const SEITENNAME = { eigen: 'Vorgabe', muster: 'Musterlösung', probe: 'Ausprobi
 const PFEILE = { ArrowLeft: [-MASSE.RASTER, 0], ArrowRight: [MASSE.RASTER, 0], ArrowUp: [0, -MASSE.RASTER], ArrowDown: [0, MASSE.RASTER] };
 const OHNE_LOGO = {
 element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
-schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {},
+schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {}, beginne: () => {},
 };
 const teilDerLogo = (name, k) => (global[name] ? global[name].baue(k) : OHNE_LOGO);
 const textKnopf = (klasse, titel, text, mehr) => h('button', Object.assign({ type: 'button', class: ('le-knopf ' + klasse).trim(), title: titel, text: text }, mehr));
@@ -13062,8 +13199,10 @@ teile.push(s('path', { class: 'sp-zielleitung', d: leitungsPfad([ [li.x1, li.y1]
 }
 teile.push(s('circle', { class: 'sp-ziel', cx: ziel.punkt[0], cy: ziel.punkt[1], r: 8 }));
 }
-const weg = k.modell.vorschauLeitung(a.von, ziel ? ziel.ende : { punkt: [a.ende.x, a.ende.y] });
-if (weg) teile.push(s('path', { class: 'sp-vorschau' + (ziel ? '' : ' sp-vorschau-frei'), d: leitungsPfad(weg) }));
+if (a.weg) {
+const art = a.grund ? ' sp-vorschau-verboten' : ziel ? '' : ' sp-vorschau-frei';
+teile.push(s('path', { class: 'sp-vorschau' + art, d: leitungsPfad(a.weg) }));
+}
 teile.push(s('circle', { class: 'sp-start', cx: a.vonPunkt[0], cy: a.vonPunkt[1], r: 5 }));
 return teile;
 }
@@ -13107,7 +13246,7 @@ if (k.lesen) return 'Nur Ansicht: Der Plan lässt sich nicht mehr ändern. ' + (
 const setzen = k.palette.vorschau();
 if (setzen && setzen.grund) return setzen.grund;
 if (k.platzEintrag) return k.platzEintrag.titel + ' platzieren: auf die Zeichenfläche klicken (Esc bricht ab).';
-if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
+if (k.aktion && k.aktion.art === 'leitung' && k.aktion.bewegt) return k.aktion.grund || 'Leitung ziehen: auf einem Anschluss, einer Schiene oder einer Leitung loslassen (Esc bricht ab).';
 const stueck = k.zeiger.hinweis() ? null : k.zeiger.gewaehltesStueck();
 if (stueck && !k.modell.istFest(stueck.id)) {
 return 'Leitung gewählt: ' + (stueck.waagerecht ? '↑ und ↓' : '← und →') + ' verschieben das markierte Stück, Entf löscht die Leitung.';
@@ -13396,7 +13535,7 @@ k.zeichne();
 }
 function beiTaste(k, e) {
 if (e.key === 'Escape' && (k.menues.offen || k.dialoge.offen)) { schliesseOffenes(k, e); return; }
-if (e.key === 'Escape' && k.leistenZug) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
+if (e.key === 'Escape' && k.palette.zieht()) { e.preventDefault(); k.palette.brichZiehenAb(); return; }
 if (dateiTaste(k, e)) return;
 if (k.sim) {
 if (!k.dialoge.offen && !k.menues.offen && !e.defaultPrevented) k.simModus.taste(e);
@@ -13551,7 +13690,7 @@ k.lesen = true;
 k.satz.sperre();
 k.aktion = null;
 k.platzEintrag = null;
-k.leistenZug = null;
+k.palette.verwirfZug();
 k.auswahl.leere();
 k.status.meldung = '';
 k.schliesseMenue();
@@ -13627,7 +13766,7 @@ return k.ansicht.zoom;
 einpassen: () => k.ansicht.einpassen(false),
 entwurf: () => (k.erstellen ? k.entwurf.exportiere() : null),
 veraendert: k.datei.veraendert,
-zieht: () => !!k.aktion || !!k.leistenZug || k.programm.offen() !== null,
+zieht: () => !!k.aktion || k.palette.zieht() || k.programm.offen() !== null,
 uebernimmEntwurf: k.datei.uebernimmEntwurf,
 meldung: (text, fehler) => k.zeigeMeldung(text, fehler),
 beende: () => beende(k),
@@ -13666,7 +13805,6 @@ mitNachbewertung: !erstellen && anzeige.feedback !== true && !!global.PlanPruef 
 mitFormLive: erstellen && !!global.PlanPruef,
 aktion: null,          // laufende Mausaktion (siehe zeiger.js)
 platzEintrag: null,    // in der Leiste angeklickter Eintrag, wartet auf den Klick in die Fläche
-leistenZug: null,      // laufendes Ziehen aus der Leiste
 fuehrung: null,        // Hilfslinie beim Verschieben: { x, y1, y2 } auf der Achse, an der ein Bauteil einrastet
 hover: null,           // was unter dem Zeiger liegt (nur für die Statuszeile und die Markierung)
 markenListe: [],       // die Beschriftungen der letzten Zeichnung mit Rechteck: { id, name, x1, y1, x2, y2, … }
