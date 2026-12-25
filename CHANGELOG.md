@@ -12,6 +12,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Logikaufgaben: Beim Holen eines Bausteins aus der Leiste zeigt eine blasse Vorschau, wo er landet
 - STACK-Fragen und Elemente beider Aufgabenarten sind rund ein Zehntel kleiner
 - STACK-Fragen und Elemente tragen den Code des Erstellmodus nicht mehr und sind dadurch nochmals kleiner
+- Logikaufgaben: Die Statuszeile verspricht Lernenden keinen Doppelklick mehr, der Ein- und Ausgänge ändert
 - Logikaufgaben: „Speichern“ fragt nach dem Dateinamen, und wo der Browser es erlaubt auch nach dem Ordner
 - Logikaufgaben: Im Erstellmodus kopiert und lädt das Menü „Datei“ die Schaltung jeder Seite über die Zwischenablage
 - Logikaufgaben: Ein in Moodle geänderter Text über dem Editor bleibt beim Ändern der Aufgabe erhalten; Absätze im Aufgabentext erscheinen in Frage, Seite und Druck.
