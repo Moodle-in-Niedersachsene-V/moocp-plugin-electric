@@ -203,7 +203,10 @@
         scroll: { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop },
         halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
       };
+      k.programmAnzeige.beginne();
       k.zeichne();
+      // Ohne Versorgung läuft nichts, und am Gerät ist das bei kleinem Zoom kaum zu lesen.
+      if (Object.values(k.sim.letzte.innenleben || {}).some((i) => !i.versorgt)) k.zeigeMeldung(Anzeige.OHNE_VERSORGUNG, true);
       return true;
     }
 

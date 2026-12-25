@@ -42,7 +42,7 @@
       schritte: [
         'Programm: Ein Doppelklick auf die LOGO! öffnet es. „Fertig“ übernimmt es und führt zurück zum Plan, „Abbrechen“ lässt das vorige stehen.',
         'Zuordnungsliste: Der Knopf „Zuordnungsliste“ zeigt sie unter dem Plan. „Aus der Verdrahtung füllen“ trägt ein, was angeschlossen ist. In der Vorgabe lässt du leer, was Lernende selbst eintragen sollen.',
-        'Simulation: Ein Doppelklick auf die LOGO! zeigt unter dem Plan ihr Programm mit den Signalen. Ein Taster im Plan wirkt sofort darin.',
+        'Simulation: Beim Start steht unter dem Plan das Programm mit den Signalen; wer es schließt, holt es mit einem Doppelklick auf die LOGO! zurück. Eine 1 an einer Klemme ist rot, der Kontakt eines Ausgangs schließt. Ohne L1 und N bleibt die Anzeige dunkel und nennt das.',
         'Verriegelung: Zwei Schütze nur im Programm zu verriegeln, gilt als unsicher; sie gehört auch in die Verdrahtung.',
       ],
     },

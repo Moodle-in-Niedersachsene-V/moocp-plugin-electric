@@ -25,8 +25,10 @@
  *                bei 'gefahr' pulsierend
  *   kurzschluss  das Bauteil liegt im Kurzschluss
  *   innenleben   nur bei Bauteilen mit Innenleben: { versorgt, ein: [0/1 je Eingang], aus: [0/1 je Ausgang] } aus
- *                anzeige.innenleben. Die LOGO! zeigt damit ihre Anzeige beleuchtet oder dunkel und je Ein- und Ausgang
- *                eine Marke (leer 0, gefüllt 1); ohne Versorgung ist die Anzeige dunkel und es gibt keine Marken
+ *                anzeige.innenleben. Die LOGO! zeigt damit ihre Anzeige beleuchtet oder dunkel, je Eingang eine Marke (leer 0,
+ *                gefüllt 1) und je Ausgang den Kontakt offen oder geschlossen; eine 1 ist in der Farbe der Leitungen mit
+ *                Spannung. Ohne Versorgung ist die Anzeige dunkel und nennt den Grund, es gibt keine Marken, die Kontakte
+ *                sind offen
  *   palette      Symbol für die Leiste: nie mit Schrift (Schrift wird zu Strichen), nie mit Zustand
  * Die Klassen (sp-erregt, sp-leuchtet, sp-ausgeloest, sp-laeuft, sp-kurzschluss, sp-betaetigt, sp-geschlossen) setzt
  * `zeichne` auf die Gruppe; plan.css färbt danach.
@@ -492,40 +494,89 @@
   SYMBOLE.motor3 = motorSymbol(false);
   SYMBOLE.motor6 = motorSymbol(true);
 
-  // Die Kleinsteuerung: ein Kasten mit den aufgedruckten Klemmenbezeichnungen, dem Namen und einer Anzeige als festem
-  // Bild. Die Klemmen stehen in der Zeile der Bibliothek; der Kasten ragt seitlich 10 über die äußersten hinaus und
-  // lässt oben und unten 10 für die Anschlussleitungen.
+  // Die Kleinsteuerung, vereinfacht nach der Front des Geräts: links die Anzeige, rechts daneben die vier Cursortasten im
+  // Kreuz, darunter ESC (grau) und OK (grün); an den Ausgängen je Relais ein Schließer, wie er auf dem Gerät
+  // aufgedruckt ist. Die Tasten sind nur Bild. Die Klemmen stehen in der Zeile der Bibliothek; der Kasten ragt seitlich 10
+  // über die äußersten hinaus und lässt oben und unten 10 für die Anschlussleitungen.
   const LOGO_RAND = 10;
   const LOGO_SCHRIFT = 10;
-  /** Höhen von oben: Bezeichnungen oben, Marken der Eingänge, Anzeige, Name, Marken der Ausgänge, „Q1“, „1“ und „2“. */
-  const LOGO_Y = { oben: 22, markeEin: 25, anzeige: 38, anzeigeHoehe: 34, name: 87, markeAus: 94, ausgang: 114, klemme: 126 };
+  /** Höhen von oben: Bezeichnungen, Marken der Eingänge, Anzeige, Name, „Q1“, Kontakte der Ausgänge, „1“ und „2“. */
+  const LOGO_Y = { oben: 22, markeEin: 25, anzeige: 35, anzeigeHoehe: 46, name: 93, ausgang: 108, kontakt: 117, klemme: 127 };
+  const LOGO_ANZEIGE = { x: 6, breite: 114 };
+  /** Die Tasten rechts neben der Anzeige: { x, y, breite, hoehe } und das Zeichen darauf. */
+  const LOGO_TASTEN = [
+    { x: 157, y: 35, breite: 16, hoehe: 12, pfeil: [0, -1] },
+    { x: 140, y: 49, breite: 16, hoehe: 12, pfeil: [-1, 0] },
+    { x: 174, y: 49, breite: 16, hoehe: 12, pfeil: [1, 0] },
+    { x: 157, y: 63, breite: 16, hoehe: 12, pfeil: [0, 1] },
+    { x: 140, y: 80, breite: 23, hoehe: 13, text: 'ESC' },
+    { x: 167, y: 80, breite: 23, hoehe: 13, text: 'OK', klasse: 'sp-logo-ok' },
+  ];
 
-  /** Die Marke eines Ein- oder Ausgangs: leer bei 0, gefüllt bei 1. */
+  /** Die Marke eines Eingangs: leer bei 0, gefüllt bei 1. */
   function logoMarke(x, y, wert) {
     return rechteck(x - 4, y, 8, 6, 'sp-k sp-logo-marke' + (wert ? ' sp-logo-ein' : ''));
   }
 
-  /** Das feste Bild auf der Anzeige: drei Zeilen; `stand` ist '' (Plan), 'an' (versorgt) oder 'dunkel'. */
-  function logoAnzeige(stand) {
+  /**
+   * Die Anzeige: drei Zeilen als festes Bild; `stand` ist '' (Plan), 'an' (versorgt) oder 'dunkel'. Ohne Versorgung steht
+   * statt der Zeilen der Grund darin.
+   */
+  function logoAnzeige(bauteil, stand) {
+    const { x, breite } = LOGO_ANZEIGE;
     const y = LOGO_Y.anzeige;
     const zusatz = stand === '' ? '' : ' sp-logo-' + stand;
-    const zeile = (dy, breite) => linie(60, y + dy, 60 + breite, y + dy, 'sp-l sp-logo-bild' + zusatz);
-    return [rechteck(40, y, 120, LOGO_Y.anzeigeHoehe, 'sp-k sp-logo-anzeige' + zusatz), zeile(9, 80), zeile(17, 52), zeile(25, 66)];
+    const feld = rechteck(x, y, breite, LOGO_Y.anzeigeHoehe, 'sp-k sp-logo-anzeige' + zusatz);
+    if (stand === 'dunkel') {
+      return [feld, ...['Keine Versorgung:', 'L1 und N anschließen.'].map((zeile, i) =>
+        schrift(bauteil, x + breite / 2, y + 20 + 13 * i, zeile, LOGO_SCHRIFT, 'middle', 'sp-text sp-logo-hinweis'))];
+    }
+    const zeile = (dy, laenge) => linie(x + 14, y + dy, x + 14 + laenge, y + dy, 'sp-l sp-logo-bild' + zusatz);
+    return [feld, zeile(12, 80), zeile(23, 52), zeile(34, 66)];
   }
 
-  /** Der Platz im Symbol der LOGO! zwischen den Marken der Eingänge und der Ausgänge, vom Ursprung des Bauteils aus. */
+  function logoTasten(bauteil) {
+    const aus = [];
+    LOGO_TASTEN.forEach((t) => {
+      aus.push(rechteck(t.x, t.y, t.breite, t.hoehe, 'sp-k sp-logo-taste' + (t.klasse ? ' ' + t.klasse : '')));
+      const mx = t.x + t.breite / 2;
+      const my = t.y + t.hoehe / 2;
+      if (t.pfeil) {
+        const [dx, dy] = t.pfeil;
+        // Ein Dreieck mit der Spitze in Richtung (dx, dy).
+        aus.push(pfad('M' + (mx + 4 * dx) + ' ' + (my + 4 * dy) + ' L' + (mx - 2 * dx + 4 * dy) + ' ' + (my - 2 * dy + 4 * dx) +
+          ' L' + (mx - 2 * dx - 4 * dy) + ' ' + (my - 2 * dy - 4 * dx) + ' Z', 'sp-logo-pfeil'));
+      } else aus.push(schrift(bauteil, mx, my + 2.8, t.text, 8, 'middle', 'sp-text sp-fett sp-logo-tastentext'));
+    });
+    return aus;
+  }
+
+  /** Ein Ausgang: die Leitungen von seinen zwei Klemmen und dazwischen der Schließer, liegend und geschlossen bei 1. */
+  function logoKontakt(x1, x2, unten, zu) {
+    const y = LOGO_Y.kontakt;
+    const fest = x2 - 5;
+    return [
+      linienzug([x1, unten - LOGO_RAND, x1, y, x1 + 5, y]),
+      linienzug([x2, unten - LOGO_RAND, x2, y, fest, y]),
+      linie(x1 + 5, y, zu ? fest : fest - 1, zu ? y : y - 7),
+    ];
+  }
+
+  /** Der Platz im Symbol der LOGO! zwischen den Marken der Eingänge und den Kontakten der Ausgänge, vom Ursprung des Bauteils aus. */
   function anzeigeFlaeche(bauteil) {
     const xWerte = Bib.eintrag(bauteil.typ).anschluesse.map((a) => a.x);
     const links = Math.min(...xWerte) - LOGO_RAND + 3;
     const oben = LOGO_Y.markeEin + 8;
-    return { x: links, y: oben, breite: Math.max(...xWerte) + LOGO_RAND - 3 - links, hoehe: LOGO_Y.markeAus - 2 - oben };
+    return { x: links, y: oben, breite: Math.max(...xWerte) + LOGO_RAND - 3 - links, hoehe: LOGO_Y.kontakt - 11 - oben };
   }
 
   /** Das Zeichen der Leiste: klein gezeichnet, weil das große dort auf Haarlinien schrumpfte. */
   function logoPalette() {
     const kinder = [rechteck(0, 6, 44, 28, 'sp-k sp-logo')];
     for (let x = 6; x <= 38; x += 8) kinder.push(linie(x, 0, x, 6), linie(x, 34, x, 40));
-    kinder.push(rechteck(9, 13, 26, 14, 'sp-k sp-logo-anzeige'), linie(13, 18, 31, 18), linie(13, 22, 25, 22));
+    kinder.push(rechteck(4, 11, 21, 18, 'sp-k sp-logo-anzeige'), linie(8, 17, 21, 17), linie(8, 22, 17, 22));
+    [ [31.5, 11], [28, 15.5], [35, 15.5], [31.5, 20] ].forEach(([x, y]) => kinder.push(rechteck(x, y, 4, 4, 'sp-k sp-logo-taste')));
+    kinder.push(rechteck(28, 26, 5, 4, 'sp-k sp-logo-taste'), rechteck(35, 26, 5, 4, 'sp-k sp-logo-taste sp-logo-ok'));
     return gruppe('sp-symbol', ...kinder);
   }
 
@@ -540,20 +591,26 @@
     const innen = zustand.innenleben;
     const versorgt = !!innen && innen.versorgt;
     const kinder = [rechteck(links, LOGO_RAND, rechts - links, unten - 2 * LOGO_RAND, 'sp-k sp-logo')];
-    const text = (x, y, inhalt, klasse) => kinder.push(schrift(bauteil, x, y, inhalt, LOGO_SCHRIFT, 'middle', klasse));
-    e.anschluesse.forEach((a) => kinder.push(linie(a.x, a.y, a.x, a.y === 0 ? LOGO_RAND : unten - LOGO_RAND)));
-    [e.versorgung.leiter, e.versorgung.neutral].concat(e.eingaenge).forEach((key) => text(lage.get(key).x, LOGO_Y.oben, key.toUpperCase()));
+    const text = (x, y, inhalt, klasse, anker) => kinder.push(schrift(bauteil, x, y, inhalt, LOGO_SCHRIFT, anker || 'middle', klasse));
+    /** Eine 1 färbt Leitung, Marke und Bezeichnung wie eine Leitung mit Spannung; die Form (gefüllte Marke, Kontakt) sagt es ohne Farbe. */
+    const ein = (klasse, wert) => klasse + (wert ? ' sp-logo-ein' : '');
+    const einsAn = (key) => versorgt && !!innen.ein[e.eingaenge.indexOf(key)];
+    e.anschluesse.filter((a) => a.y === 0).forEach((a) => kinder.push(linie(a.x, a.y, a.x, LOGO_RAND, ein('sp-l', einsAn(a.key)))));
+    e.anschluesse.filter((a) => a.y !== 0).forEach((a) => kinder.push(linie(a.x, a.y, a.x, unten - LOGO_RAND)));
+    [e.versorgung.leiter, e.versorgung.neutral].concat(e.eingaenge).forEach((key) => text(lage.get(key).x, LOGO_Y.oben, key.toUpperCase(), ein('sp-text', einsAn(key))));
     e.ausgaenge.forEach((paar, i) => {
       const x1 = lage.get(paar[0]).x;
       const x2 = lage.get(paar[1]).x;
-      text((x1 + x2) / 2, LOGO_Y.ausgang, 'Q' + (i + 1), 'sp-text sp-fett');
-      text(x1, LOGO_Y.klemme, '1');
-      text(x2, LOGO_Y.klemme, '2');
-      if (versorgt) kinder.push(logoMarke((x1 + x2) / 2, LOGO_Y.markeAus, innen.aus[i]));
+      const zu = versorgt && !!innen.aus[i];
+      logoKontakt(x1, x2, unten, zu).forEach((n) => kinder.push(n));
+      text((x1 + x2) / 2, LOGO_Y.ausgang, 'Q' + (i + 1), ein('sp-text sp-fett', zu));
+      text(x1 - 3, LOGO_Y.klemme, '1', 'sp-text', 'end');
+      text(x2 + 3, LOGO_Y.klemme, '2', 'sp-text', 'start');
     });
     if (versorgt) e.eingaenge.forEach((key, i) => kinder.push(logoMarke(lage.get(key).x, LOGO_Y.markeEin, innen.ein[i])));
-    logoAnzeige(!innen ? '' : versorgt ? 'an' : 'dunkel').forEach((k) => kinder.push(k));
-    text((links + rechts) / 2, LOGO_Y.name, e.name, 'sp-text sp-fett');
+    logoAnzeige(bauteil, !innen ? '' : versorgt ? 'an' : 'dunkel').forEach((n) => kinder.push(n));
+    logoTasten(bauteil).forEach((n) => kinder.push(n));
+    text(LOGO_ANZEIGE.x + LOGO_ANZEIGE.breite / 2, LOGO_Y.name, e.name, 'sp-text sp-fett');
     return gruppe('sp-symbol', ...kinder);
   };
 
@@ -782,6 +839,7 @@
     '.sp-text { font-family: Arial, Helvetica, sans-serif; fill: #000; stroke: none; }',
     '.sp-fett { font-weight: 700; }',
     '.sp-platzhalter { fill: #999; }',
+    '.sp-logo-pfeil { fill: #000; stroke: none; }',
     '.sp-leitung { fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }',
     '.sp-punkt { fill: #000; }',
     '.sp-bmk, .sp-anschlusstext, .sp-freitext, .sp-strompfad { font-family: Arial, Helvetica, sans-serif; fill: #000; }',

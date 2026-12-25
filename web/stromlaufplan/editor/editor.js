@@ -131,7 +131,7 @@
    */
   const OHNE_LOGO = {
     element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
-    schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {},
+    schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {}, beginne: () => {},
   };
   const teilDerLogo = (name, k) => (global[name] ? global[name].baue(k) : OHNE_LOGO);
 

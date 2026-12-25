@@ -624,17 +624,40 @@ void main() {
       expect(zaehle(z.zeichne(bauteil('logo')), 'sp-logo-marke'), 0);
     });
 
-    test('versorgt: eine Marke je Ein- und Ausgang, gefüllt bei 1', () {
-      final svg = z.zeichne(bauteil('logo'), stand(true));
-      expect(zaehle(svg, 'sp-logo-marke'), 12);
-      expect(zaehle(svg, 'sp-logo-ein'), 3);
-      expect(zaehle(svg, 'sp-logo-an'), 4);
+    /// Die Höhe des freien Endes jedes Kontakts an den Ausgängen Q1 bis Q4:
+    /// Er liegt mit der Leitung auf gleicher Höhe, wenn er geschlossen ist.
+    List<num> kontakte(String svg) => [
+      for (final k in _lies(svg).alle)
+        if (k.name == 'line' && k.zahl('y1') == 117) k.zahl('y2'),
+    ];
+
+    test('im Plan sind die vier Ausgänge offene Schließer', () {
+      expect(kontakte(z.zeichne(bauteil('logo'))), [110, 110, 110, 110]);
     });
 
-    test('ohne Versorgung dunkel und ohne Marken', () {
+    test('versorgt: Marken an den Eingängen, Kontakte an den Ausgängen', () {
+      final svg = z.zeichne(bauteil('logo'), stand(true));
+      expect(zaehle(svg, 'sp-logo-marke'), 8);
+      // I1 und I3 mit Marke, Bezeichnung und Anschlussleitung, dazu „Q1“.
+      expect(zaehle(svg, 'sp-logo-ein'), 7);
+      expect(zaehle(svg, 'sp-logo-an'), 4);
+      expect(kontakte(svg), [117, 110, 110, 110]);
+    });
+
+    test('ohne Versorgung dunkel, ohne Marken und mit dem Grund', () {
       final svg = z.zeichne(bauteil('logo'), stand(false));
       expect(zaehle(svg, 'sp-logo-marke'), 0);
-      expect(zaehle(svg, 'sp-logo-dunkel'), 4);
+      expect(zaehle(svg, 'sp-logo-ein'), 0);
+      expect(zaehle(svg, 'sp-logo-dunkel'), 1);
+      expect(svg, contains('>Keine Versorgung:</text>'));
+      expect(svg, contains('>L1 und N anschließen.</text>'));
+      expect(kontakte(svg), [110, 110, 110, 110]);
+    });
+
+    test('die Papierfassung zeigt offene Kontakte und die Tasten', () {
+      final svg = z.zeichne(bauteil('logo'));
+      expect(svg, contains('>ESC</text>'));
+      expect(svg, contains('>OK</text>'));
     });
   });
 }

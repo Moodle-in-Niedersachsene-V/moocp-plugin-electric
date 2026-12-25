@@ -22,6 +22,7 @@
  *   ausgeloestPlatz(dreh, kasten, kennzeichen)  { x, y, anker } für die Marke „✕ ausgelöst“ neben einem Schutzorgan
  *   bandInhalt(a, ctx)                 { frueher, kurz, infos, mehr }: der Text des Kurzschlussbandes und die Hinweise
  *   startFehler(fehler)                der Satz, wenn die Simulation nicht startet
+ *   OHNE_VERSORGUNG                    der Satz, wenn ein Bauteil mit Innenleben keine Versorgung hat
  */
 (function (global) {
   'use strict';
@@ -32,6 +33,7 @@
 
   const MAX_HINWEISE = 5;
   const MAX_STARTFEHLER = 3;
+  const OHNE_VERSORGUNG = 'Keine Versorgung: L1 und N anschließen.';
   const istKurzschlussKnoten = PlanSim.istKurzschluss;
 
   /** „L1, L2 und N“ aus einer Liste von Namen. */
@@ -234,5 +236,6 @@
   global.PlanSimAnzeige = {
     MAX_HINWEISE, namenListe, potentialArt, kurzschlussKnoten, kurzschlussText, restText, bedienText, bedienbar,
     betaetigteSymbole, reihenfolge, kurzNetze, diagnoseZu, ausgeloestPlatz, zustandFuer, bandInhalt, startFehler,
+    OHNE_VERSORGUNG,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

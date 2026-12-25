@@ -74,7 +74,7 @@
     element.addEventListener('keydown', (e) => { if (feld) feld.taste(e); });
 
     function zeige(neu) {
-      if (feld) feld.schliessen();
+      if (feld) (feld.verdraengt || feld.schliessen)();
       feld = neu;
       titel.textContent = neu.titel;
       element.setAttribute('aria-label', neu.titel);

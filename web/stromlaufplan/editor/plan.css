@@ -50,12 +50,18 @@
 .sp-fett { font-weight: 700; }
 .sp-wurzel .sp-platzhalter { fill: #999; }
 
-/* --- LOGO!: Anzeige und die Marken der Ein- und Ausgänge in der Simulation --- */
-.sp-k.sp-logo-anzeige { fill: #ECEFF1; }
+/* --- LOGO!: Anzeige, Tasten (nur Bild) und die 1 an Ein- und Ausgängen --- */
+.sp-k.sp-logo-anzeige { fill: #DCE4D6; }
 .sp-k.sp-logo-anzeige.sp-logo-an { fill: #E2F3C4; }
-.sp-k.sp-logo-anzeige.sp-logo-dunkel { fill: #546E7A; }
-.sp-l.sp-logo-bild.sp-logo-dunkel { stroke: #78909C; }
-.sp-k.sp-logo-marke.sp-logo-ein { fill: var(--sp-erregt-strich); stroke: var(--sp-erregt-strich); }
+.sp-k.sp-logo-anzeige.sp-logo-dunkel { fill: #455A64; }
+.sp-wurzel .sp-text.sp-logo-hinweis { fill: #fff; font-weight: 700; }
+.sp-k.sp-logo-taste { fill: #CFD8DC; stroke-width: 1; }
+.sp-k.sp-logo-taste.sp-logo-ok { fill: #43A047; }
+.sp-wurzel .sp-text.sp-logo-tastentext { fill: #1B1B1B; }
+.sp-logo-pfeil { fill: #37474F; stroke: none; }
+.sp-k.sp-logo-marke.sp-logo-ein { fill: var(--sp-phase); stroke: var(--sp-phase); }
+.sp-l.sp-logo-ein { stroke: var(--sp-phase); stroke-width: 2.5; }
+.sp-wurzel .sp-text.sp-logo-ein { fill: var(--sp-phase); font-weight: 700; }
 
 /* --- Zustand: erregte Spule, leuchtende Lampe, laufender Motor --- */
 .sp-erregt .sp-spule { fill: var(--sp-erregt); stroke: var(--sp-erregt-strich); }

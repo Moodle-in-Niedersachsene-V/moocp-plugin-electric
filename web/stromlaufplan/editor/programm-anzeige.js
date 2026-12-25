@@ -4,10 +4,12 @@
  * daneben bedienbar. Wird von editor/editor.js geladen und mit dem Kontext des Editors gebaut (siehe dort).
  *
  *   PlanProgrammAnzeige.baue(k)   gibt zurück:
+ *     beginne()                   vor dem ersten Zeichnen einer Simulation: Das Programm des ersten Bauteils mit Innenleben
+ *                                 soll sich von selbst zeigen, außer jemand hat es in dieser Sitzung geschlossen
  *     schalte(id)                 zeigt das Programm des Bauteils oder blendet es wieder aus; nur in der Simulation
  *     offen()                     die Kennung des Bauteils, dessen Programm zu sehen ist, sonst null
  *     zeige()                     gleicht die Anzeige mit der Simulation ab (nach jedem Zeichnen des Plans): Signale, Lage; ohne
- *                                 Simulation verschwindet sie, mit der nächsten kommt sie wieder, wenn sie niemand geschlossen hat
+ *                                 Simulation verschwindet sie, mit der nächsten kommt sie wieder
  *
  * Die Option `programmAnzeige` des Editors wählt den Ort: 'feld' (Vorgabe) ist das Andockfeld unter der Fläche, 'symbol' der
  * Platz der Anzeige im Symbol der LOGO!. Der Inhalt ist an beiden Orten derselbe.
@@ -17,9 +19,10 @@
 
   const PlanSim = global.PlanSim;
   const Symbole = global.PlanSymbole;
+  const SimAnzeige = global.PlanSimAnzeige;
   const EditorTeile = global.EditorTeile;
-  if (!PlanSim || !Symbole || !global.PlanProgramm || !EditorTeile || !EditorTeile.dom || !EditorTeile.leiste) {
-    throw new Error('PlanProgrammAnzeige: PlanSim, PlanSymbole, PlanProgramm und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
+  if (!PlanSim || !Symbole || !SimAnzeige || !global.PlanProgramm || !EditorTeile || !EditorTeile.dom || !EditorTeile.leiste) {
+    throw new Error('PlanProgrammAnzeige: PlanSim, PlanSymbole, PlanSimAnzeige, PlanProgramm und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { h } = EditorTeile.dom;
 
@@ -28,7 +31,6 @@
   const PFEILE = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
   const LEGENDE = 'Rot ist 1, blau ist 0. Nur Ansicht.';
   const OHNE_PROGRAMM = 'Das Programm ist leer.';
-  const OHNE_VERSORGUNG = 'Keine Versorgung: Das Programm läuft nicht.';
 
   /**
    * Die Anzeige des Programms von `b` in ihrem Halter. Sie passt es ein und bleibt eingepasst, wenn sich ihre Größe ändert, bis
@@ -96,7 +98,7 @@
   }
 
   /** Der Ort im Andockfeld: Überschrift, Legende und die Knöpfe für den Zoom im Kopf des Feldes. */
-  function ortFeld(k, inhalt, titel, schliesse) {
+  function ortFeld(k, inhalt, titel, schliesse, verdraenge) {
     const hinweis = h('span', { class: 'sp-pa-hinweis' });
     const alle = EditorTeile.leiste.ansichtKnoepfe(false);
     alle.kleiner.title = 'Verkleinern (Strg+Mausrad, −)';
@@ -105,7 +107,7 @@
     alle.kleiner.addEventListener('click', () => inhalt.zoome(1 / ZOOM_SCHRITT));
     alle.groesser.addEventListener('click', () => inhalt.zoome(ZOOM_SCHRITT));
     alle.einpassen.addEventListener('click', inhalt.passeEin);
-    k.andockfeld.zeige({ id: ID, titel: titel, kopf: [hinweis, alle.kleiner, alle.groesser, alle.einpassen], inhalt: inhalt.halter, taste: inhalt.beiTaste, schliessen: schliesse });
+    k.andockfeld.zeige({ id: ID, titel: titel, kopf: [hinweis, alle.kleiner, alle.groesser, alle.einpassen], inhalt: inhalt.halter, taste: inhalt.beiTaste, schliessen: schliesse, verdraengt: verdraenge });
     return {
       lege: () => {},
       sage: (text, wichtig) => {
@@ -148,6 +150,8 @@
     let gewuenscht = null;
     // Die aufgebaute Anzeige { id, inhalt, ort } oder null.
     let anzeige = null;
+    // Jemand hat die Anzeige geschlossen: Sie drängt sich in dieser Sitzung nicht wieder auf.
+    let zugemacht = false;
 
     function baueAb() {
       if (!anzeige) return;
@@ -158,17 +162,23 @@
       k.wurzel.classList.remove('sp-mit-anzeige');
     }
 
-    function schliesse(fokus) {
+    /** Die Anzeige weicht, etwa weil ein anderes Feld ihren Platz bekommt; beim nächsten Start darf sie wiederkommen. */
+    function weiche() {
       gewuenscht = null;
       baueAb();
       k.aktualisiereAnzeige();
+    }
+
+    function schliesse(fokus) {
+      zugemacht = true;
+      weiche();
       if (fokus) k.wurzel.focus({ preventScroll: true });
     }
 
     function baueAuf(b) {
       const titel = global.PlanProgramm.titelFuer(b);
       const inhalt = baueInhalt(k, b, () => schliesse(true));
-      const ort = imSymbol ? ortSymbol(k, inhalt, titel, b.id) : ortFeld(k, inhalt, titel, () => schliesse(true));
+      const ort = imSymbol ? ortSymbol(k, inhalt, titel, b.id) : ortFeld(k, inhalt, titel, () => schliesse(true), weiche);
       inhalt.starte();
       anzeige = { id: b.id, inhalt, ort };
       k.wurzel.classList.add('sp-mit-anzeige');
@@ -187,7 +197,7 @@
       if (!anzeige) baueAuf(b);
       const werte = PlanSim.werteInneres(b, k.sim.letzte);
       anzeige.inhalt.setze(werte);
-      const hinweis = !b.inneres || b.inneres.bloecke.length === 0 ? OHNE_PROGRAMM : werte === null ? OHNE_VERSORGUNG : '';
+      const hinweis = !b.inneres || b.inneres.bloecke.length === 0 ? OHNE_PROGRAMM : werte === null ? SimAnzeige.OHNE_VERSORGUNG : '';
       anzeige.ort.sage(hinweis || LEGENDE, hinweis !== '');
       anzeige.ort.lege();
     }
@@ -197,13 +207,18 @@
       if (gewuenscht === id) { schliesse(false); return; }
       baueAb();
       if (!imSymbol) k.zuordnung.schliesse(false);
+      zugemacht = false;
       gewuenscht = id;
       zeige();
       k.aktualisiereAnzeige();
     }
 
+    function beginne() {
+      if (!zugemacht && gewuenscht === null) gewuenscht = k.programm.bauteile()[0] || null;
+    }
+
     k.aufraeumer.push(baueAb);
-    return { schalte, offen: () => (anzeige ? anzeige.id : null), zeige };
+    return { beginne, schalte, offen: () => (anzeige ? anzeige.id : null), zeige };
   }
 
   global.PlanProgrammAnzeige = { baue };
