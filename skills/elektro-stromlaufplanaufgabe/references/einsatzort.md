@@ -46,7 +46,7 @@ Beides schaltest du **nie von dir aus** ein; du berätst und fragst. `export` (�
 
 ### Aufgabe
 
-In einer **Aktivität Aufgabe** geben Lernende ihren Stand mit „Abgeben“ direkt aus dem Editor ab und finden ihn beim nächsten Öffnen wieder. Dafür braucht es zweierlei: das Element mit `mit_abgabe: true` und den Abgabebaustein von moocp, ein festes Skript in der Beschreibung, das den Stand ins Abgabefeld einträgt. An einer Moodle-Instanz ist der Ablauf noch nicht ausprobiert.
+In einer **Aktivität Aufgabe** geben Lernende ihren Stand mit „Abgeben“ direkt aus dem Editor ab und finden ihn beim nächsten Öffnen wieder. Dafür braucht es zweierlei: das Element mit `mit_abgabe: true` und den Abgabebaustein von moocp, ein festes Skript in der Beschreibung, das den Stand ins Abgabefeld einträgt. Durchgespielt ist der Ablauf an Moodle 5.1 mit dem Theme Boost; an einer anderen Instanz soll die Lehrkraft ihn vor dem Einsatz einmal mit einem Testlernenden durchspielen.
 
 #### Beraten: Wozu ist die Aufgabe da?
 
@@ -70,7 +70,7 @@ Die Schlüssel stehen im Skill `moodle` („Aufgabe (`assign`)“). `abgabebaust
 | „Lösung prüfen“ (`feedback`) | **an** | mit der Lehrkraft klären; Vorschlag **aus** |
 | Zwischenablage (`zwischenablage`) | **an** | **an** |
 
-Die Zwischenablage ist in beiden Fällen der Weg von Hand, falls das Abgeben einmal nicht geht, und der Weg, auf dem die Lehrkraft einen abgegebenen Stand öffnet. `export` und `vollbild` bleiben **aus**: Der Abgabebaustein nimmt nur einen Rahmen ohne zusätzliche Rechte an, und das Werkzeug lehnt die Verbindung ab. Setzt die Lehrkraft eines der beiden Häkchen, sag ihr, dass sie sich zwischen ihm und dem Abgeben aus dem Editor entscheidet.
+Die Zwischenablage ist in beiden Fällen der Weg von Hand, falls das Abgeben einmal nicht geht, und der Weg, auf dem die Lehrkraft einen abgegebenen Stand öffnet. `export` und `vollbild` bleiben **aus**: Der Abgabebaustein nimmt nur einen Rahmen ohne zusätzliche Rechte an, und das Werkzeug lehnt die Verbindung ab. Setzt die Lehrkraft eines der beiden Häkchen, sag ihr, dass sie sich zwischen ihm und dem Abgeben aus dem Editor entscheidet. Mehr Platz haben Lernende hier trotzdem: Über dem Editor setzt der Abgabebaustein den Knopf „Großansicht“, mit dem er das Browserfenster füllt; „Abgeben“ beendet sie. Einzustellen ist dafür nichts.
 
 In den Arbeitsauftrag schreibst du den Weg in zwei Sätzen, passend zum Zweck. Beim Üben: „Drücke im Editor „Abgeben“ und speichere dann mit dem Knopf von Moodle. Du kannst jederzeit wiederkommen, weiterarbeiten und neu abgeben.“ Beim Bewerten: „Drücke im Editor „Abgeben“ und speichere; bis zum Abgabetermin kannst du weiterarbeiten. Bist du fertig, drücke „Aufgabe abgeben“; danach kannst du nichts mehr ändern.“
 

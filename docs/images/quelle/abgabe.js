@@ -153,8 +153,9 @@
     const beschreibung = document.getElementById('beschreibung');
     const adresse = e.element || BAU + e.aufgabe + '.html';
     await lade(adresse);
-    await setzeBaustein(e, beschreibung);
+    // Wie in Moodle steht der Rahmen schon da, wenn der Baustein dahinter läuft.
     beschreibung.prepend(el('iframe', { sandbox: 'allow-scripts', src: adresse, title: BEISPIEL[e.aufgabe].titel, height: '760' }));
+    await setzeBaustein(e, beschreibung);
   }
 
   start().catch((fehler) => {

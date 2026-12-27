@@ -1,6 +1,6 @@
 # 0026 Abgabe aus dem Editor über den Abgabebaustein von moocp
 
-Status: gilt. An einer Moodle-Instanz noch nicht ausprobiert; auch moocp führt den Abgabebaustein als Erprobung (moocp E52).
+Status: gilt. Durchgespielt mit dem Stromlaufplan-Editor an Moodle 5.1 mit dem Theme Boost, mit dem Logikeditor noch nicht; moocp führt den Abgabebaustein als Erprobung (moocp E52).
 
 In einer Aktivität Aufgabe sollen Lernende den Stand des Editors direkt abgeben und beim nächsten Öffnen dort weiterarbeiten. Der abgeschottete Rahmen kommt nicht an die Moodle-Sitzung ([ADR 0005](0005-einsatzorte.md)), und das bleibt so. moocp liefert die Gegenseite: den **Abgabebaustein**, ein festes Skript in der Beschreibung der Aufgabe, das den Stand ins Abgabefeld einträgt und den gespeicherten zurückgibt. Mit ihm spricht ein Element nur über Nachrichten; welche das sind, beschreibt moocp (`docs/plugins/abgabe-aus-elementen.md` dort).
 
@@ -10,7 +10,7 @@ In einer Aktivität Aufgabe sollen Lernende den Stand des Editors direkt abgeben
 
 **Ob ein Element abgibt, ist eine Angabe beim Erzeugen** (`mit_abgabe`), kein Feld der Aufgabe. Dieselbe Aufgabe kann an einem anderen Ort ohne Abgabe stehen. Fehlt die Angabe beim erneuten Erzeugen, bleibt es, wie es das bisherige Element hatte.
 
-**Nicht zusammen mit `export` und `vollbild`.** Der Baustein nimmt nur einen Rahmen mit genau `sandbox="allow-scripts"` an. Der Erzeuger lehnt die Verbindung ab, statt ein Element zu schreiben, in dem das Abgeben still ausbleibt.
+**Nicht zusammen mit `export` und `vollbild`.** Der Baustein nimmt nur einen Rahmen mit genau `sandbox="allow-scripts"` an. Der Erzeuger lehnt die Verbindung ab, statt ein Element zu schreiben, in dem das Abgeben still ausbleibt. Statt des Vollbilds bietet der Baustein selbst eine Großansicht an (ein Knopf der Moodle-Seite über dem Rahmen, ohne weitere Rechte), die beim Abgeben endet; der Editor tut dafür nichts und hat keinen eigenen Knopf.
 
 **Der Knopf erscheint erst, wenn der Baustein sagt, dass die Person abgeben kann.** Ohne Antwort sieht der Editor aus wie an jeder anderen Stelle.
 

@@ -97,11 +97,11 @@ Sagen Sie der KI, wozu die Aufgabe da ist; die Einstellungen leitet sie daraus a
 - **Üben:** Lernende kommen beliebig oft wieder und geben neue Fassungen ab. In Moodle steht für Sie immer die letzte. „Aufgabe abgeben“ in Moodle ist dafür nicht nötig.
 - **Bewerten:** Lernende arbeiten bis zum Termin an ihrem Entwurf und geben ihn mit „Aufgabe abgeben“ einmal verbindlich ab; danach ändert sich nichts mehr, außer Sie öffnen die Abgabe wieder. Die Punkte vergeben Sie. Weil Musterlösung und Anforderungen in der Seite lesbar sind, ist für eine Klassenarbeit der Test der richtige Ort.
 
-Beim Einrichten zeigt moocp ein rotes Fenster: In der Beschreibung der Aufgabe läuft dann ein festes Skript von moocp, der Abgabebaustein, der den Stand ins Abgabefeld einträgt. Speichern als Datei und Vollbild (`export`, `vollbild`) gehen in einer solchen Aufgabe nicht; die Zwischenablage bleibt als Weg von Hand.
+Beim Einrichten zeigt moocp ein rotes Fenster: In der Beschreibung der Aufgabe läuft dann ein festes Skript von moocp, der Abgabebaustein, der den Stand ins Abgabefeld einträgt. Speichern als Datei und Vollbild (`export`, `vollbild`) gehen in einer solchen Aufgabe nicht; die Zwischenablage bleibt als Weg von Hand. Mehr Platz gibt der Knopf „Großansicht“ über dem Editor: Er füllt das Browserfenster und endet beim Abgeben.
 
 **Eine Abgabe ansehen:** In Moodle steht ein Satz und darunter eine lange Zeichenfolge ab `MOOCP-STAND`. Kopieren Sie beides, öffnen Sie die Aufgabe (oder eine Seite des Editors, den die KI Ihnen öffnet) und wählen Sie „Datei“ → „Aus Zwischenablage laden“. In der Aufgabe braucht das den Schalter `zwischenablage`.
 
-An einer Moodle-Instanz ist das noch nicht ausprobiert: Spielen Sie es vor dem Einsatz einmal mit einem Testlernenden durch, vom Abgeben bis zum Wiederkommen. In der Moodle-App erscheint der Knopf nicht.
+Durchgespielt ist das mit dem Stromlaufplan-Editor an Moodle 5.1 mit dem Theme Boost. Spielen Sie es an Ihrer Instanz vor dem ersten Einsatz einmal mit einem Testlernenden durch, vom Abgeben bis zum Wiederkommen. In der Moodle-App erscheint der Knopf nicht.
 
 #### Was Lernende sehen dürfen: die Anzeige-Schalter
 
