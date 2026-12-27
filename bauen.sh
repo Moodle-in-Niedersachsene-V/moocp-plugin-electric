@@ -75,6 +75,12 @@ cp -R "$ORDNER/web" "$ZIEL/web"
 cp "$ORDNER/LICENSE.md" "$ORDNER/LIZENZEN.txt" "$ZIEL/"
 if [[ -d "$ORDNER/skills" ]]; then
   cp -R "$ORDNER/skills" "$ZIEL/skills"
+  # Jeder Skill wird einzeln installiert und findet nur seine eigenen Dateien:
+  # Was allen gemeinsam ist, kommt deshalb in references/ jedes Skills.
+  for skill in "$ZIEL"/skills/elektro-*/; do
+    cp "$ZIEL"/skills/gemeinsam/*.md "${skill}references/"
+  done
+  rm -rf "${ZIEL:?}/skills/gemeinsam"
 fi
 if [[ ! -f "$ZIEL/$PROGRAMM" ]]; then
   echo "Gebaut nach $ZIEL, aber plugin.json nennt $PROGRAMM, und das gibt es hier nicht: Der Bau für diese Plattform steht aus." >&2

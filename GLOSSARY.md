@@ -33,6 +33,7 @@
 - **Auswertung:** was der Editor in der STACK-Frage ins Antwortfeld schreibt (Punkte, Rückmeldung, Hash; die Punkte stehen von Anfang an fest, nur die Zeile „Nur ein Fehler“ kann später dazukommen); Maxima prüft nur den Hash und übernimmt Punkte und Rückmeldung.
 - **Nachbewerten:** Die Lehrkraft öffnet einen Versuch, der Editor rechnet die Auswertung im Browser der Lehrkraft aus, sie trägt die Punkte mit „Bewertung überschreiben“ ein; nötig bei einer nicht bestätigten Auswertung, möglich immer, etwa für Teilpunkte bei einem Einzelfehler.
 - **Feedback:** „Lösung prüfen“ im Editor durch den JS-Kern; keine Note.
+- **Planungsgespräch („Grilling“):** das Gespräch vor dem Bauen einer neuen Aufgabe, in dem die KI die Lehrkraft Thema für Thema durch alle offenen Entscheidungen führt.
 - **Anzeige-Schalter:** Freigaben der Lehrkraft für Lernende: Feedback, Musterlösung, Export (Herunterladen), Zwischenablage und, freiwillig, Vollbild (nur im Element).
 - **Abgeben aus dem Editor:** Lernende übergeben den Stand des Editors mit „Abgeben“ an die Abgabe einer Aktivität Aufgabe ([ADR 0026](docs/adr/0026-abgabe-ueber-den-abgabebaustein.md)). Gespeichert und endgültig abgegeben wird in Moodle.
 - **Abgabebaustein:** das feste Skript von moocp in der Beschreibung einer Aktivität Aufgabe, das den Stand eines Elements ins Abgabefeld einträgt und den gespeicherten zurückgibt (Begriff aus moocp).
@@ -41,7 +42,7 @@
 
 ## Stromlaufplanaufgaben
 
-Was oben für Logikaufgaben steht (Einsatzort, Prüfung und Übung, Editor, Musterlösung, Gegenprobe, Ausprobieren, Auswertung, Nachbewerten, Anzeige-Schalter, Entwurf), gilt für Stromlaufplanaufgaben ebenso.
+Was oben für Logikaufgaben steht (Einsatzort, Prüfung und Übung, Editor, Musterlösung, Gegenprobe, Ausprobieren, Auswertung, Nachbewerten, Planungsgespräch, Anzeige-Schalter, Entwurf), gilt für Stromlaufplanaufgaben ebenso.
 
 - **Stromlaufplanaufgabe:** eine Aufgabe, in der Lernende einen Stromlaufplan mit Haupt- und Steuerstromkreis auf einem Blatt zeichnen, normgerecht beschriften und simulieren (verbindungsprogrammierte Steuerung). Gegenstück zur Logikaufgabe. Im Code: `Stromlaufplanaufgabe`.
 - **Hauptstromkreis:** der Teil des Plans, der die Verbraucher mit Energie versorgt (etwa der Motor über die Hauptkontakte eines Schützes). **Steuerstromkreis:** der Teil, in dem Taster, Kontakte und Spulen die Schütze schalten. Beide stehen auf einem Blatt.

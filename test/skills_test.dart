@@ -51,6 +51,20 @@ void main() {
     expect(skills, containsAll(_funktionen.map((f) => f.skill)));
   });
 
+  test('das Planungsgespräch bespricht jeden Anzeige-Schalter', () {
+    final text = File('skills/gemeinsam/planungsgespraech.md')
+        .readAsStringSync();
+    for (final schalter in [
+      'feedback',
+      'musterloesung',
+      'export',
+      'zwischenablage',
+      'vollbild',
+    ]) {
+      expect(text, contains('(`$schalter`'));
+    }
+  });
+
   for (final skill in skills) {
     group('Skill $skill', () {
       final kopf = RegExp(r'^---\nname: (.+)\ndescription: "(.+)"\n---\n')
@@ -72,6 +86,23 @@ void main() {
           final name = datei.uri.pathSegments.last;
           expect(text, contains('references/$name'));
         }
+      });
+
+      test('jede genannte Referenz gibt es, im Skill oder gemeinsam', () {
+        final text = File('skills/$skill/SKILL.md').readAsStringSync();
+        for (final m in RegExp(r'references/([a-z_]+\.md)').allMatches(text)) {
+          final eigene = File('skills/$skill/references/${m[1]}').existsSync();
+          final gemeinsame = File('skills/gemeinsam/${m[1]}').existsSync();
+          // Beides zugleich hieße: Der Bau überschreibt die eigene Datei.
+          expect(eigene != gemeinsame, isTrue, reason: m[1]);
+        }
+      });
+
+      test('das Planungsgespräch gehört zum Skill', () {
+        expect(
+          File('skills/$skill/SKILL.md').readAsStringSync(),
+          contains('references/planungsgespraech.md'),
+        );
       });
 
       test('genannte Werkzeuge elektro_… gibt es', () {

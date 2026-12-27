@@ -115,5 +115,12 @@ foreach ($datei in 'LICENSE.md', 'LIZENZEN.txt') {
 }
 if (Test-Path -LiteralPath (Join-Path $ordner 'skills') -PathType Container) {
     Copy-Item -LiteralPath (Join-Path $ordner 'skills') -Destination (Join-Path $Ziel 'skills') -Recurse
+    # Jeder Skill wird einzeln installiert und findet nur seine eigenen Dateien:
+    # Was allen gemeinsam ist, kommt deshalb in references\ jedes Skills.
+    $gemeinsam = Join-Path $Ziel 'skills\gemeinsam'
+    foreach ($skill in $beschreibung.skills) {
+        Copy-Item -Path (Join-Path $gemeinsam '*.md') -Destination (Join-Path $Ziel "skills\$skill\references")
+    }
+    Remove-Item -LiteralPath $gemeinsam -Recurse -Force
 }
 Write-Host "moocp-plugin-electric liegt fertig in $Ziel"

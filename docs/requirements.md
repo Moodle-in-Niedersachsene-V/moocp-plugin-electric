@@ -80,6 +80,8 @@ Gilt für Logikaufgabe und Stromlaufplanaufgabe in der Beschreibung einer Aktivi
 - Kommt im Gespräch Steuerungstechnik vor (SPS, LOGO!, Verknüpfungssteuerung, Selbsthaltung, Schütz, Not-Aus, Lernfeld …), bietet die KI Logikaufgaben von sich aus an, mit einem kurzen didaktischen Vorschlag. Die Lehrkraft muss die Funktion nicht kennen.
 - Die KI berät zum Einsatzort: Ein Test speichert und kann bewerten; in einer Aktivität Aufgabe geben Lernende ihren Stand aus dem Editor ab, und die Lehrkraft beurteilt ihn selbst; Textseite und Textfeld speichern nichts. Bei einer Aktivität Aufgabe fragt sie nach dem pädagogischen Zweck (üben und beliebig oft weiterarbeiten, eine verbindliche Arbeit, oder nur zeigen), nicht nach Einstellungen, und leitet die Einstellungen daraus ab. Für eine Klassenarbeit nur der Test, weil ein Element die Musterlösung für geschickte Lernende lesbar enthält. Herunterladen und Vollbild im Element rät sie nur, wenn die Lehrkraft es will, und nennt den Preis: die rote Codewarnung von moocp beim Schreiben eines neuen Rahmens und bei jeder Änderung der Elementdatei.
 
+- **Planungsgespräch:** Ist bei einer neuen Aufgabe nicht alles entschieden, was sich einstellen lässt, beginnt die KI von selbst ein Gespräch: ein Thema je Nachricht, mit Möglichkeiten, Folgen für Schüler und Lehrkraft und einer Empfehlung. Vorher baut sie nichts. Was schon gesagt ist, fragt sie nicht; „mach du“ überlässt ihr ein Thema oder den Rest; am Ende steht eine Zusammenfassung, der die Lehrkraft zustimmt. Es hängt von keinem fremden Skill ab ([ADR 0028](adr/0028-planungsgespraech-vor-dem-bauen.md)).
+
 ### L8 Weitere Funktionen
 
 Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einander zu berühren. Gemeinsames (MCP-Server, Verbindung zu moocp, JavaScript-Maschine, lokaler Webserver, gemeinsame Teile von Kernen und Editoren) gehört keiner Funktion. Ergebnisse und Bedienung der Logikaufgabe bleiben unverändert, wenn eine andere Funktion Teile mit ihr teilt.
@@ -122,6 +124,7 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 ### S5 Beratung zur Stromlaufplanaufgabe
 
 - Kommen im Gespräch Stromlaufplan, Schützsteuerung, verbindungsprogrammierte Steuerung, Selbsthaltung, Wendeschütz- oder Stern-Dreieck-Schaltung vor, bietet die KI Stromlaufplanaufgaben an.
+- Das Planungsgespräch (L7) gilt ebenso.
 - Welche Kategorien zählen (Funktion, Sicherheit, Absicherung, Motorschutz, Kennzeichen, Anschlüsse, Strompfade, bei Aufgaben mit LOGO! die Zuordnungsliste), fragt die KI ab, jede mit einer kurzen Erklärung; Sicherheit ist vorausgewählt. Ebenso die Stufen der Beschriftung.
 - Bei Aufgaben mit Verbrauchern oder Motoren spricht die KI den Schutz an: ob der Text ihn erwähnt oder das Drandenken zur Aufgabe gehört, ob sein Vorhandensein bewertet wird und was ein anderes Schutzorgan als das geforderte gilt. Die Entscheidung trifft die Lehrkraft.
 
