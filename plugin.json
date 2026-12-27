@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/Moodle-in-Niedersachsene-V/moocp/main/docs/plugins/plugin.schema.json",
   "name": "moocp-plugin-electric",
   "shortName": "elektro",
-  "version": "0.9.2",
+  "version": "0.9.4",
   "apiVersion": 3,
   "tools": true,
   "program": "bin/elektro.exe",

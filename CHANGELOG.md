@@ -2,6 +2,10 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## 0.9.4
+
+- Skills: Vor einer neuen Logik- oder Stromlaufplanaufgabe führt die KI die Lehrkraft von selbst durch alles, was noch offen ist, ein Thema je Nachricht mit Möglichkeiten, Folgen und Empfehlung, und baut erst nach ihrem Ja zur Zusammenfassung ([ADR 0028](docs/adr/0028-planungsgespraech-vor-dem-bauen.md))
+
 ## 0.9.2
 
 - Abgeben aus dem Editor: an Moodle 5.1 mit dem Theme Boost durchgespielt; Skills und Handbuch beschreiben die „Großansicht“, die der Abgabebaustein von moocp über dem Editor anbietet
