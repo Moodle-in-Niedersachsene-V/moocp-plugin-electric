@@ -36,6 +36,9 @@ Map<String, Object?> _jahr(
   'impuls': impuls,
 };
 
+Map<String, Object?> _monatlich(String ein, String aus) =>
+    _jahr(ein, aus, jaehrlich: true, monatlich: true);
+
 void main() {
   late ZeitKernZugriff k;
   setUpAll(() async => k = await ZeitKernZugriff.laden());
@@ -311,7 +314,7 @@ void main() {
     });
 
     test('jährlich 01.11. bis 01.03. über Neujahr, Jahre des Bereichs', () {
-      final par = _jahr('2026-11-01', '2027-03-01', jaehrlich: true);
+      final par = _jahr('2026-11-01', '2028-03-01', jaehrlich: true);
       expect(
         schaltungen('JAHR', par, '2026-01-01T00:00:00', '2099-12-31T00:00:00'),
         [
@@ -361,31 +364,72 @@ void main() {
       );
     });
 
-    test('monatlich von Tag bis Tag im Zeitraum', () {
-      final par = _jahr('2026-01-15', '2026-03-18', monatlich: true);
+    test('Handbuch: 15.12.2008 bis 07.01.2010 schaltet 2010 nicht mehr', () {
+      final par = _jahr('2008-12-15', '2010-01-07', jaehrlich: true);
       expect(
-        schaltungen(
-          'JAHR',
-          {...par, 'aus': '2026-03-18'},
-          '2000-01-01T00:00:00',
-          '2099-01-01T00:00:00',
-        ),
+        schaltungen('JAHR', par, '2000-01-01T00:00:00', '2099-12-31T00:00:00'),
         [
-          'Do 15.01.2026 00:00:00 1',
-          'So 18.01.2026 00:00:00 0',
-          'So 15.02.2026 00:00:00 1',
-          'Mi 18.02.2026 00:00:00 0',
-          'So 15.03.2026 00:00:00 1',
-          'Mi 18.03.2026 00:00:00 0',
+          'Mo 15.12.2008 00:00:00 1',
+          'Mi 07.01.2009 00:00:00 0',
+          'Di 15.12.2009 00:00:00 1',
+          'Do 07.01.2010 00:00:00 0',
         ],
       );
     });
 
+    test('Handbuch: monatlich vom 1. bis 5. in jedem Monat 2008 bis 2010', () {
+      // Die Monate der Daten zählen nicht.
+      for (final (ein, aus) in [
+        ('2008-01-01', '2010-12-05'),
+        ('2008-06-01', '2010-02-05'),
+      ]) {
+        final liste = schaltungen(
+          'JAHR',
+          _monatlich(ein, aus),
+          '2000-01-01T00:00:00',
+          '2099-01-01T00:00:00',
+        );
+        expect(liste, hasLength(2 * 36));
+        expect(liste.take(4), [
+          'Di 01.01.2008 00:00:00 1',
+          'Sa 05.01.2008 00:00:00 0',
+          'Fr 01.02.2008 00:00:00 1',
+          'Di 05.02.2008 00:00:00 0',
+        ]);
+        expect(liste.skip(70), [
+          'Mi 01.12.2010 00:00:00 1',
+          'So 05.12.2010 00:00:00 0',
+        ]);
+      }
+    });
+
+    test('monatlich über den Monatswechsel, zuletzt im November', () {
+      final liste = schaltungen(
+        'JAHR',
+        _monatlich('2026-01-20', '2026-01-10'),
+        '2000-01-01T00:00:00',
+        '2099-01-01T00:00:00',
+      );
+      expect(liste, hasLength(2 * 11));
+      expect(liste.take(2), [
+        'Di 20.01.2026 00:00:00 1',
+        'Di 10.02.2026 00:00:00 0',
+      ]);
+      expect(liste.skip(20), [
+        'Fr 20.11.2026 00:00:00 1',
+        'Do 10.12.2026 00:00:00 0',
+      ]);
+    });
+
     test('monatlich: Der 31. fehlt im April', () {
       // Einschalten am 31. entfällt, Ausschalten am 1. des Folgemonats.
-      final ein = _jahr('2026-03-31', '2026-06-02', monatlich: true);
       expect(
-        schaltungen('JAHR', ein, '2026-01-01T00:00:00', '2027-01-01T00:00:00'),
+        schaltungen(
+          'JAHR',
+          _monatlich('2026-01-31', '2026-12-02'),
+          '2026-03-15T00:00:00',
+          '2026-06-15T00:00:00',
+        ),
         [
           'Di 31.03.2026 00:00:00 1',
           'Do 02.04.2026 00:00:00 0',
@@ -393,9 +437,13 @@ void main() {
           'Di 02.06.2026 00:00:00 0',
         ],
       );
-      final aus = _jahr('2026-04-20', '2026-05-31', monatlich: true);
       expect(
-        schaltungen('JAHR', aus, '2026-01-01T00:00:00', '2027-01-01T00:00:00'),
+        schaltungen(
+          'JAHR',
+          _monatlich('2026-01-20', '2026-12-31'),
+          '2026-04-15T00:00:00',
+          '2026-06-15T00:00:00',
+        ),
         [
           'Mo 20.04.2026 00:00:00 1',
           'Fr 01.05.2026 00:00:00 0',
@@ -405,26 +453,49 @@ void main() {
       );
     });
 
-    test('jährlich und monatlich: nur in den Monaten von Ein bis Aus', () {
-      final par = _jahr(
-        '2026-11-10',
-        '2027-01-12',
-        jaehrlich: true,
-        monatlich: true,
-      );
+    test('monatlich 1. bis 31.: Aus am 1. fällt auf Ein, es bleibt an', () {
+      final par = _monatlich('2026-01-01', '2026-12-31');
       expect(
-        schaltungen('JAHR', par, '2026-01-01T00:00:00', '2027-12-01T00:00:00'),
+        schaltungen('JAHR', par, '2026-03-15T00:00:00', '2026-07-15T00:00:00'),
         [
-          'Di 10.11.2026 00:00:00 1',
-          'Do 12.11.2026 00:00:00 0',
-          'Do 10.12.2026 00:00:00 1',
-          'Sa 12.12.2026 00:00:00 0',
-          'So 10.01.2027 00:00:00 1',
-          'Di 12.01.2027 00:00:00 0',
-          'Mi 10.11.2027 00:00:00 1',
-          'Fr 12.11.2027 00:00:00 0',
+          'Di 31.03.2026 00:00:00 0',
+          'Mi 01.04.2026 00:00:00 1',
+          'So 31.05.2026 00:00:00 0',
+          'Mo 01.06.2026 00:00:00 1',
         ],
       );
+    });
+
+    test('Impulsausgabe: Vom Aus-Datum zählt nur das Jahr', () {
+      List<String> pulse(Map<String, Object?> par) => schaltungen(
+        'JAHR',
+        par,
+        '2000-01-01T00:00:00',
+        '2099-12-31T00:00:00',
+      );
+      // Handbuch: jährlich am 15.03. in 2008, 2009 und 2010.
+      expect(
+        pulse(_jahr('2008-03-15', '2010-01-01', jaehrlich: true, impuls: true)),
+        [
+          'Sa 15.03.2008 00:00:00 Impuls',
+          'So 15.03.2009 00:00:00 Impuls',
+          'Mo 15.03.2010 00:00:00 Impuls',
+        ],
+      );
+      expect(pulse(_jahr('2008-03-15', '2008-01-01', impuls: true)), [
+        'Sa 15.03.2008 00:00:00 Impuls',
+      ]);
+      expect(
+        pulse({..._monatlich('2008-01-31', '2008-01-31'), 'impuls': true}),
+        hasLength(7),
+      );
+    });
+
+    test('monatlich ohne jährlich ist ungültig', () {
+      final par = _jahr('2026-01-01', '2026-01-05', monatlich: true);
+      expect(k.rufe('LogoZeit.pruefePar', ['JAHR', par]), [
+        'Monatlich geht nur zusammen mit jährlich.',
+      ]);
     });
 
     test('Grenzen 2000 und 2099', () {
@@ -434,15 +505,14 @@ void main() {
         schaltungen('JAHR', par, '2000-01-01T00:00:00', '2099-12-31T23:59:59'),
         ['Do 31.12.2099 00:00:00 0'],
       );
-      final jaehrlich = _jahr('2000-12-31', '2099-01-02', jaehrlich: true);
       expect(
         schaltungen(
           'JAHR',
-          jaehrlich,
-          '2099-06-01T00:00:00',
+          _jahr('2000-12-31', '2099-01-02', jaehrlich: true),
+          '2098-06-01T00:00:00',
           '2099-12-31T23:59:59',
         ),
-        ['Do 31.12.2099 00:00:00 1'],
+        ['Mi 31.12.2098 00:00:00 1', 'Fr 02.01.2099 00:00:00 0'],
       );
     });
 

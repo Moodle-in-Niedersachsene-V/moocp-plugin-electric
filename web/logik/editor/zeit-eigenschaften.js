@@ -120,7 +120,11 @@
       return zeilen;
     }
     if (typ === 'JAHR') {
-      const art = [par.jaehrlich ? 'jährlich' : null, par.monatlich ? 'monatlich' : null, par.impuls ? 'Impuls' : null].filter(Boolean);
+      if (par.monatlich) {
+        const [eJ, , eT] = par.ein.split('-'), [aJ, , aT] = par.aus.split('-');
+        return [par.impuls ? eT + '. monatlich, Impuls' : eT + '.–' + aT + '. monatlich', eJ === aJ ? eJ : eJ + '–' + aJ];
+      }
+      const art = [par.jaehrlich ? 'jährlich' : null, par.impuls ? 'Impuls' : null].filter(Boolean);
       return [datumText(par.ein) + '–' + datumText(par.aus), ...(art.length ? [art.join(', ')] : [])];
     }
     return ['TH ' + zeitText(par.th), 'TL ' + zeitText(par.tl)];
@@ -245,8 +249,20 @@
       const jaehrlich = haken('jaehrlich', 'jährlich', par.jaehrlich);
       const monatlich = haken('monatlich', 'monatlich', par.monatlich);
       const impuls = haken('impuls', 'Impulsausgabe', par.impuls);
-      teile.push(jaehrlich.element, monatlich.element, impuls.element,
-        h('p', { class: 'le-form-hinweis', text: 'Geschaltet wird um 00:00 Uhr; am Aus-Datum ist der Ausgang schon aus.' }));
+      const hinweis = h('p', { class: 'le-form-hinweis' });
+      // Wie im Original: Monatlich schließt jährlich ein und hält es fest.
+      const kopple = () => {
+        if (monatlich.feld.checked) jaehrlich.feld.checked = true;
+        jaehrlich.feld.disabled = monatlich.feld.checked;
+        const zaehlt = impuls.feld.checked
+          ? (monatlich.feld.checked ? 'Impuls am Ein-Tag jedes Monats vom Ein- bis zum Aus-Jahr. '
+            : jaehrlich.feld.checked ? 'Impuls am Ein-Datum jedes Jahres vom Ein- bis zum Aus-Jahr. ' : 'Ein Impuls am Ein-Datum. ')
+          : (monatlich.feld.checked ? 'In jedem Monat vom Ein- bis zum Aus-Jahr; von den Daten zählen nur Tag und Jahr. ' : '');
+        hinweis.textContent = zaehlt + 'Geschaltet wird um 00:00 Uhr' + (impuls.feld.checked ? '.' : '; am Aus-Datum ist der Ausgang schon aus.');
+      };
+      for (const f of [jaehrlich.feld, monatlich.feld, impuls.feld]) f.addEventListener('change', kopple);
+      kopple();
+      teile.push(jaehrlich.element, monatlich.element, impuls.element, hinweis);
       lies = () => ({ ein: ein.value, aus: aus.value, jaehrlich: jaehrlich.feld.checked, monatlich: monatlich.feld.checked, impuls: impuls.feld.checked });
     } else {
       const zeiten = {};

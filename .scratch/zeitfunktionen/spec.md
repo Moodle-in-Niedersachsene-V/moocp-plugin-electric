@@ -12,7 +12,7 @@ Die Simulation der LOGO! kennt bisher keine Zeit. Sie bekommt sieben Zeitfunktio
 - Die Uhr ist ein Gleichteil beider Editoren. Zeitrelais im Plan und Zeitbausteine der LOGO! laufen auf einer einzigen Zeitbasis.
 - Schwierige Teile sind durch Tests abgesichert.
 
-Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler geliefert hat (unten „PDF“), und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4). Mit **Annahme** markierte Sätze belegt keine der beiden.
+Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler geliefert hat (unten „PDF“), und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4), für die Jahresschaltuhr die Beispiele der Ausgabe A5E01248535-AA, dazu Beobachtungen des Entwicklers am Original. Mit **Annahme** markierte Sätze belegt keine der beiden.
 
 ## 1. Bausteine
 
@@ -50,9 +50,9 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 
 **WOCHE.** Drei Nocken, je mit Wochentagen, Ein-Zeit und Aus-Zeit (Minuten genau); jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1; hat ein Nocken dieselbe Ein- und Aus-Zeit, gilt Aus. Folge: Mo–Fr 22:00 bis 06:00 schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das. Überlappen sich Nocken, schaltet die erste Aus-Zeit aus (Mo 8–12 und Mo 9–10: aus ab 10); auch das steht in der Hilfe.
 
-**JAHR.** Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Jährlich: jedes Jahr des Jahresbereichs, auch über Neujahr. Monatlich: von Tag bis Tag in jedem Monat des Zeitraums. Keins von beiden: einmal von Datum bis Datum. Beides: monatlich, aber nur in den Monaten Ein bis Aus jedes Jahres (Annahme). Der Jahresbereich nennt die Jahre, in denen ein Zeitraum beginnt; der letzte läuft ins Folgejahr. Liegt bei einmaligem Schalten das Aus-Datum nicht nach dem Ein-Datum, schaltet die Uhr nie; ebenso monatlich bei gleichem Tag. Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet er am 1. des Folgemonats (Annahme). Bereich 2000 bis 2099.
+**JAHR.** Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Ohne Häkchen: einmal von Datum bis Datum. Jährlich: in jedem Jahr vom Ein- bis zum Aus-Jahr, auch über Neujahr; ein Zeitraum beginnt nur, wenn er noch im Aus-Jahr endet. Monatlich schließt jährlich ein, wie im Original, wo das Häkchen „jährlich“ dann gesetzt und gesperrt ist: von Tag bis Tag in jedem Monat vom Ein- bis zum Aus-Jahr; die Monate der beiden Daten zählen nicht (im Handbuch stehen dort Platzhalter). Liegt bei einmaligem Schalten das Aus-Datum nicht nach dem Ein-Datum, schaltet die Uhr nie; ebenso monatlich bei gleichem Tag. Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet er am 1. des Folgemonats (Annahme). Mit Impulsausgabe zählt vom Aus-Datum nur das Jahr. Bereich 2000 bis 2099.
 
-**Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0 (Annahme zur Länge). Er kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen. Auch ein Einschalten genau zum Einschaltzeitpunkt (`beginn`) gibt den Impuls.
+**Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0; das entspricht dem einen Zyklus der LOGO!. Er kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen. Auch ein Einschalten genau zum Einschaltzeitpunkt (`beginn`) gibt den Impuls.
 
 ### Gültigkeit und Vorgaben
 

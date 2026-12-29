@@ -2,7 +2,7 @@
 
 Status: gilt.
 
-Die LOGO! der Simulation bekommt Zeitfunktionen: Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter. Sie verhalten sich wie das Original, und Simulation und Bewertung berücksichtigen ihr Zeitverhalten. Quellen für das Verhalten sind die Auszüge aus der LOGO!-Hilfe (PDF) und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4). Mit **Annahme** markierte Sätze belegt keine der beiden; sie lassen sich an einer LOGO! klären.
+Die LOGO! der Simulation bekommt Zeitfunktionen: Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter. Sie verhalten sich wie das Original, und Simulation und Bewertung berücksichtigen ihr Zeitverhalten. Quellen für das Verhalten sind die Auszüge aus der LOGO!-Hilfe (PDF) und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4), für die Jahresschaltuhr die Beispiele der Ausgabe A5E01248535-AA, dazu Beobachtungen des Entwicklers am Original. Mit **Annahme** markierte Sätze belegt keine der beiden; sie lassen sich an einer LOGO! klären.
 
 Worauf die Zeiten laufen, regelt [ADR 0030](0030-eine-zeitbasis.md).
 
@@ -32,9 +32,9 @@ Für beide Schalter gilt: T mindestens 100 ms, T!L ≤ T! ≤ T; T! = 0 oder T!L
 
 **Wochenschaltuhr** (keine Eingänge; drei Nocken, Impulsausgabe). Jeder Nocken hat Wochentage, Ein-Zeit und Aus-Zeit auf die Minute genau; jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1. Folge: „Montag bis Freitag, 22:00 bis 06:00“ schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das. Überlappen sich Nocken, schaltet die erste Aus-Zeit aus.
 
-**Jahresschaltuhr** (keine Eingänge; Ein-Datum, Aus-Datum, jährlich, monatlich, Impulsausgabe; 2000 bis 2099). Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Jährlich: in jedem Jahr des Jahresbereichs, auch über Neujahr. Monatlich: von Tag bis Tag in jedem Monat des Zeitraums. Keins von beiden: einmal von Datum bis Datum. Beides: monatlich, aber nur in den Monaten des Ein- bis zum Aus-Datum jedes Jahres (Annahme). Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet sie am 1. des Folgemonats aus (Annahme).
+**Jahresschaltuhr** (keine Eingänge; Ein-Datum, Aus-Datum, jährlich, monatlich, Impulsausgabe; 2000 bis 2099). Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Ohne Häkchen: einmal von Datum bis Datum. Jährlich: in jedem Jahr vom Ein- bis zum Aus-Jahr, auch über Neujahr; ein Zeitraum beginnt nur, wenn er noch im Aus-Jahr endet. Monatlich schließt jährlich ein, wie im Original, wo das Häkchen „jährlich“ dann gesetzt und gesperrt ist: von Tag bis Tag in jedem Monat vom Ein- bis zum Aus-Jahr; die Monate der beiden Daten zählen nicht (im Handbuch stehen dort Platzhalter). Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet sie am 1. des Folgemonats aus (Annahme). Mit Impulsausgabe zählt vom Aus-Datum nur das Jahr.
 
-**Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0 (Annahme zur Länge). Der Impuls kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen.
+**Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0; das entspricht dem einen Zyklus der LOGO!. Der Impuls kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen.
 
 **Nicht enthalten:** Remanenz (die Simulation kennt keinen Netzausfall; im Plan verliert die LOGO! ohne Versorgung ihren Zustand), „Schutz aktiv“ (sperrt am Gerät nur das Menü) und Zeitwerte aus anderen Bausteinen.
 

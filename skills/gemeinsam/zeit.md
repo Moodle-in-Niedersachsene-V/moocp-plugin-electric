@@ -26,6 +26,8 @@ Jeder Baustein ist `{ "id", "typ", "ein", "par" }`. Zeiten sind ganze Millisekun
 
 `tv` oder `tvl` 0 heißt ohne Vorwarnung. Eine Wochenschaltuhr schaltet nur an ihren Tagen: „Mo–Fr 22:00 bis 06:00“ schaltet am Samstagmorgen nicht aus.
 
+Die Jahresschaltuhr schaltet um 00:00 Uhr; am Aus-Datum ist sie schon aus. Ohne `jaehrlich` schaltet sie einmal von Datum bis Datum. Mit `jaehrlich` wiederholt sie das in jedem Jahr vom Ein- bis zum Aus-Jahr; ein Zeitraum über Neujahr beginnt nur, wenn er noch im Aus-Jahr endet (`"2026-11-01"` bis `"2028-03-01"` schaltet zuletzt im November 2027 ein). `monatlich` geht nur zusammen mit `jaehrlich`: Sie schaltet dann in jedem Monat dieser Jahre von Tag bis Tag, die Monate der beiden Daten zählen nicht. Mit `impuls` zählt vom Aus-Datum nur das Jahr.
+
 ## Was die Bewertung mit Zeit macht
 
 - **`immer` kennt keine Dauern.** Jeder Ablauf einer Zeit und jedes Schalten einer Uhr ist ein Ereignis ohne Sekunden, in jeder Reihenfolge zwischen den Bausteinen und Zeitrelais; die Schaltuhren beginnen in jeder Stellung, springen aber nicht: Die Uhr zu stellen ist in `immer` kein Ereignis. Was nach dem Stellen der Uhr gelten muss, schreibst du als `zeitablauf`. Das ist strenger als die Wirklichkeit: Eine Anforderung, die nur stimmt, weil eine Zeit kürzer ist als eine andere, verliert auch bei der richtigen Lösung. Schreib `immer` nur für das, was unabhängig von den Zeiten gelten muss (Verriegelung, Aus schaltet ab, kein Anlauf ohne Befehl), und Aussagen über Dauern und Uhrzeiten als `zeitablauf`.

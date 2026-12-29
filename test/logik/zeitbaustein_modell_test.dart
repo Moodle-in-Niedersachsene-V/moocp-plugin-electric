@@ -145,6 +145,11 @@ void main() {
         ('JAHR', {..._jahr, 'ein': '2027-02-29'}, 'par.ein'),
         ('JAHR', {..._jahr, 'aus': '2100-01-01'}, 'par.aus'),
         ('JAHR', {..._jahr, 'impuls': 'BOESE'}, 'par.impuls'),
+        (
+          'JAHR',
+          {..._jahr, 'jaehrlich': false, 'monatlich': true},
+          'par.monatlich',
+        ),
       ];
       for (final (typ, par, stelle) in faelle) {
         final s = _schaltung(typ, par);
