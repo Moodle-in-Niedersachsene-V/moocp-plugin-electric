@@ -13,7 +13,7 @@ Zeitrelais im Plan, Verzögerungen und Impulsgeber der LOGO! messen Dauern; Woch
 
 Der Kalender rechnet in reinen Zahlen, ohne Zeitzone und Sommerzeit. Beim Start der Simulation wird einmal die Ortszeit des Rechners übernommen.
 
-**Fristen.** Folgezeiten beginnen am Sollzeitpunkt des auslösenden Ereignisses, nicht am Takt.
+**Fristen.** Folgezeiten beginnen am Sollzeitpunkt des auslösenden Ereignisses, nicht am Takt. Vor jeder Bedienung, jedem Zurücksetzen und jedem Stellen der Uhr wird alles bis dahin Fällige ausgeführt. Das Ergebnis hängt so nie vom Takt ab.
 
 **Gleichzeitig Fälliges** läuft nacheinander, mit Einschwingen dazwischen: erst Schaltpunkte der Uhren, dann Relais in ihrer festen Reihenfolge im Plan, dann Zeitbausteine nach Platz des Bauteils im Plan und Platz im Programm. Jede solche Folge untersucht `immer` ohnehin; die Simulation zeigt also nichts, was die Bewertung nicht kennt.
 

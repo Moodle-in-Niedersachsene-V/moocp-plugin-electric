@@ -1,6 +1,6 @@
 # 05 LOGO! mit Zeit im Stromlaufplan
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02, 03
 Merkmale: riskant
 

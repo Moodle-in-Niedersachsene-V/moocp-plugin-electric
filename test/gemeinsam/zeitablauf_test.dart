@@ -2,15 +2,18 @@
 // Spielzeugmaschine, deren Verhalten jeder Test selbst festlegt.
 import 'dart:convert';
 
+import 'package:elektro/core/json/json_lesen.dart';
+import 'package:elektro/features/logik/domain/zeitablauf.dart';
 import 'package:test/test.dart';
 
 import '../support/js_zugriff.dart';
 
 // Zustand: { w: {Name: Wert}, f: [{ frist, kennung }] }. Ein Schalter setzt den
-// Wert seines Namens; `regeln` legt fest, was sonst geschieht. Fällig wird die
-// früheste Frist, bei gleicher die zuerst eingetragene.
+// Wert seines Namens; `regeln` legt fest, was sonst geschieht. Fällig sind alle
+// Ereignisse der frühesten Frist; `reihenfolge` sortiert, wie die Maschine sie
+// nennt.
 const _spielzeug = r'''
-var protokoll = [];
+var protokoll = [], reihenfolge = function (liste) { return liste; };
 function kopie(z) { return JSON.parse(JSON.stringify(z)); }
 function baue(regeln) {
   var r = regeln || {};
@@ -37,15 +40,17 @@ function baue(regeln) {
       protokoll.push(['uhr', ElektroKalender.alsText(uhr), zeit]);
       return r.stelleUhr ? liste(r.stelleUhr(kopie(z), uhr, zeit)) : [z];
     },
-    naechstes: function (z) {
+    naechste: function (z) {
       var e = frueheste(z);
-      return e === null ? null : { frist: e.frist, ereignis: e.kennung };
+      if (e === null) return null;
+      var alle = z.f.filter(function (x) { return x.frist === e.frist; });
+      return { frist: e.frist, ereignisse: reihenfolge(alle.map(function (x) { return x.kennung; })) };
     },
     fuehreAus: function (z, kennung, zeit) {
       protokoll.push(['faellig', kennung, zeit]);
       var neu = kopie(z);
-      var e = frueheste(neu);
-      neu.f.splice(neu.f.indexOf(e), 1);
+      var frist = frueheste(neu).frist;
+      neu.f.splice(neu.f.findIndex(function (x) { return x.frist === frist && x.kennung === kennung; }), 1);
       return liste(r.faellig(neu, kennung, zeit));
     },
     wert: function (z, text) {
@@ -53,7 +58,13 @@ function baue(regeln) {
       var w = z.w[m[2]] || 0;
       return m[1] && w !== 2 ? 1 - w : w;
     },
-    schluessel: r.schluessel || function (z) { return JSON.stringify([z.w, z.f]); },
+    // Gleich in jeder Reihenfolge, in der Werte und Fristen entstanden sind.
+    schluessel: r.schluessel || function (z) {
+      return JSON.stringify([
+        Object.keys(z.w).sort().map(function (n) { return [n, z.w[n]]; }),
+        z.f.map(function (e) { return e.frist + ':' + e.kennung; }).sort(),
+      ]);
+    },
   };
 }
 // Q1 folgt S1 und fällt erst 3 s nach dem Loslassen ab.
@@ -327,6 +338,213 @@ void main() {
     });
   });
 
+  group('einmal genau bei von', () {
+    Map<String, Object?> abSekunde5(
+      List<Map<String, Object?>> ablauf, [
+      String gilt = 'Q1',
+    ]) => {
+      'ein': ['Q1'],
+      'ablauf': ablauf,
+      'erwartet': [erw(5, 8, gilt, true)],
+    };
+    const nie = 'Bei 8 s: Zwischen 5 s und 8 s war Q1 nie sicher 1';
+
+    test('was nur noch vom alten Zustand übrig ist, zählt nicht', () {
+      // Erst S2 betätigt, dann Q1 losgelassen: Dazwischen ist Q1 noch 1.
+      for (final ablauf in [
+        [
+          {
+            'bei': 5,
+            'ein': ['S2'],
+            'aus': ['Q1'],
+          },
+        ],
+        [
+          {
+            'bei': 5,
+            'ein': ['S2'],
+          },
+          {
+            'bei': 5,
+            'aus': ['Q1'],
+          },
+        ],
+      ]) {
+        expect(grund(abSekunde5(ablauf), '{}'), nie, reason: '$ablauf');
+      }
+    });
+
+    test('auch nicht bei einem fremden Ereignis zum selben Zeitpunkt', () {
+      expect(
+        grund(abSekunde5(const []), r'''{
+  einschalten: function (z) {
+    z.f = [{ frist: 5000, kennung: 'fremd' }, { frist: 5000, kennung: 'ab' }];
+    return z;
+  },
+  faellig: function (z, k) { if (k === 'ab') z.w.Q1 = 0; return z; },
+}'''),
+        nie,
+      );
+    });
+
+    test('war er seit von einmal nicht 1, zählt der Zwischenzustand', () {
+      final r = abSekunde5([
+        {
+          'bei': 5,
+          'aus': ['Q1'],
+        },
+        {
+          'bei': 5,
+          'ein': ['Q1'],
+        },
+        {
+          'bei': 5,
+          'aus': ['Q1'],
+        },
+      ]);
+      expect(grund(r, '{}'), null);
+    });
+
+    test('der eingeschwungene Zustand zählt immer', () {
+      expect(grund(abSekunde5(const []), '{}'), null);
+    });
+
+    test('bei 0 gilt der Zustand vor dem Einschalten als nicht 1', () {
+      final r = {
+        'ein': ['Q1'],
+        'ablauf': [
+          {
+            'bei': 0,
+            'aus': ['Q1'],
+          },
+        ],
+        'erwartet': [erw(0, 1, 'Q1', true)],
+      };
+      expect(grund(r, '{}'), null);
+    });
+  });
+
+  group('gleichzeitig Fälliges', () {
+    // Die Ereignisse [namen] sind alle bei 1 s fällig; [tue] sagt, was das
+    // Ereignis `k` tut.
+    String zugleich(List<String> namen, String tue) =>
+        '''{
+  einschalten: function (z) {
+    z.f = ${_json(namen)}.map(function (k) { return { frist: 1000, kennung: k }; });
+    return z;
+  },
+  faellig: function (z, k, zeit) { $tue return z; },
+}''';
+
+    /// Der Grund, gleich in welcher Reihenfolge die Maschine sie nennt.
+    Object? inJederReihenfolge(
+      Map<String, Object?> anforderung,
+      String regeln,
+    ) {
+      final gruende = [
+        for (final r in [
+          'return liste;',
+          'return liste.slice().reverse();',
+          'return liste.slice(1).concat(liste.slice(0, 1));',
+        ])
+          () {
+            js.ausfuehren('reihenfolge = function (liste) { $r };');
+            return pruefe(anforderung, regeln);
+          }(),
+      ];
+      expect(gruende[1], gruende[0]);
+      expect(gruende[2], gruende[0]);
+      return gruende[0]['grund'];
+    }
+
+    // `b` schaltet Q1 nur, wenn `a` noch nicht war.
+    final wettrennen = zugleich(
+      ['a', 'b', 'c'],
+      r'''
+if (k === 'a') z.w.A = 1; else if (k === 'b' && !z.w.A) z.w.Q1 = 1;''',
+    );
+
+    test('jede Reihenfolge muss die Erwartung erfüllen', () {
+      expect(
+        inJederReihenfolge({
+          'erwartet': [erw(2, 3, 'Q1')],
+        }, wettrennen),
+        'Bei 2 s: Q1 ist 0, erwartet war 1',
+      );
+      expect(
+        inJederReihenfolge({
+          'erwartet': [erw(2, 3, 'nicht Q1')],
+        }, wettrennen),
+        'Bei 2 s: Q1 ist 1, erwartet war 0',
+      );
+    });
+
+    test('einmal braucht in jeder Reihenfolge einen Zeugen', () {
+      expect(
+        inJederReihenfolge({
+          'erwartet': [erw(0, 3, 'Q1', true)],
+        }, wettrennen),
+        'Bei 3 s: Zwischen 0 s und 3 s war Q1 nie sicher 1',
+      );
+    });
+
+    test('unbestimmt und 0 in zwei Zweigen geben immer denselben Satz', () {
+      final r = zugleich(
+        ['a', 'b'],
+        r'''
+if (k === 'a') z.w.A = 1; else if (!z.w.A) z.w.Q1 = 2;''',
+      );
+      inJederReihenfolge({
+        'erwartet': [erw(2, 3, 'Q1')],
+      }, r);
+    });
+
+    test(
+      'gleiche Zustände werden zusammengelegt: Teilmengen, nicht Folgen',
+      () {
+        final namen = [for (var i = 0; i < 8; i++) 'e$i'];
+        expect(
+          grund({
+            'erwartet': [erw(0, 2, 'nicht Q1')],
+          }, zugleich(namen, 'z.w[k] = 1;')),
+          null,
+        );
+        expect(
+          js.wert(
+            "protokoll.filter(function (p) { return p[0] === 'faellig'; }).length",
+          ),
+          8 * 128,
+        );
+      },
+    );
+
+    test('vier gleichlaufende Impulsgeber', () {
+      const takte = r'''{
+  einschalten: function (z) {
+    z.f = ['a', 'b', 'c', 'd'].map(function (k) { return { frist: 1000, kennung: k }; });
+    return z;
+  },
+  faellig: function (z, k, zeit) {
+    z.w[k] = 1 - (z.w[k] || 0);
+    z.f.push({ frist: zeit + 1000, kennung: k });
+    return z;
+  },
+}''';
+      final uhr = Stopwatch()..start();
+      expect(
+        grund({
+          'erwartet': [erw(0, 1000, 'nicht Q1')],
+        }, takte),
+        null,
+      );
+      printOnFailure('${uhr.elapsedMilliseconds} ms');
+      print(
+        'Vier Impulsgeber, 999 Zeitpunkte, 31 968 Ereignisse: '
+        '${uhr.elapsedMilliseconds} ms',
+      );
+    });
+  });
+
   group('unbestimmt', () {
     const offen = r'''{
   einschalten: function (z) { z.w.Q1 = 2; return z; },
@@ -465,41 +683,67 @@ if (k === 'q') z.w.Q1 = 1; else if (k === 'aus') z.w.Q1 = 0; else if (k === 'q2'
   faellig: function (z, k, zeit) { z.f.push({ frist: zeit + 10, kennung: 't' }); return z; },
 }''';
 
-    test('10 000 Ereignisse gehen, eines mehr nicht', () {
+    Map<String, Object?> bis(num ende) => {
+      'erwartet': [erw(0, ende, 'nicht Q1')],
+    };
+
+    test('10 000 Zeitpunkte mit Ereignissen gehen, einer mehr nicht', () {
+      expect(grund(bis(100.01), takt), null);
       expect(
-        grund({
-          'erwartet': [erw(0, 100.01, 'nicht Q1')],
-        }, takt),
-        null,
+        grund(bis(100.02), takt),
+        'Bis 100,01 s hat der Ablauf an mehr als 10 000 Zeitpunkten Ereignisse.',
       );
+    });
+
+    // [anzahl] Ereignisse nacheinander im selben Zeitpunkt.
+    String kette(int anzahl) =>
+        '''{
+  einschalten: function (z) { z.f = [{ frist: 1000, kennung: 't' }]; z.w.n = 1; return z; },
+  faellig: function (z, k, zeit) {
+    if (z.w.n < $anzahl) { z.w.n++; z.f.push({ frist: zeit, kennung: 't' }); }
+    return z;
+  },
+}''';
+
+    test('50 000 ausgeführte Ereignisse gehen, eines mehr nicht', () {
+      expect(grund(bis(2), kette(50000)), null);
       expect(
-        grund({
-          'erwartet': [erw(0, 100.02, 'nicht Q1')],
-        }, takt),
-        'Bis 100,01 s hat der Ablauf mehr als 10 000 Ereignisse.',
+        grund(bis(2), kette(50001)),
+        'Bis 1 s hat der Ablauf mehr als 50 000 Ereignisse.',
       );
     });
 
     test('eine Folge ohne Ende im selben Zeitpunkt bricht ab', () {
       expect(
-        grund(
-          {
-            'erwartet': [erw(0, 1, 'nicht Q1')],
-          },
-          r'''{
+        grund(bis(1), r'''{
   einschalten: function (z) { z.f = [{ frist: 0, kennung: 't' }]; return z; },
   faellig: function (z) { z.f.push({ frist: 0, kennung: 't' }); return z; },
-}''',
-        ),
-        'Bis 0 s hat der Ablauf mehr als 10 000 Ereignisse.',
+}'''),
+        'Bis 0 s hat der Ablauf mehr als 50 000 Ereignisse.',
       );
     });
 
-    test('mehr als 100 Jahre werden nicht gerechnet', () {
+    test('1000 Verläufe gehen, einer mehr nicht', () {
+      String viele(int anzahl) =>
+          '''{
+  einschalten: function (z) {
+    var alle = [];
+    for (var i = 0; i < $anzahl; i++) { var x = kopie(z); x.w.n = i; alle.push(x); }
+    return alle;
+  },
+}''';
+      expect(grund(bis(1), viele(1000)), null);
       expect(
-        grund({
-          'erwartet': [erw(0, 3155760001, 'Q1')],
-        }),
+        grund(bis(1), viele(1001)),
+        'Bei 0 s gibt es mehr als 1000 mögliche Verläufe.',
+      );
+    });
+
+    test('100 Jahre werden gerechnet, mehr nicht', () {
+      expect(grund(bis(3155760000)), null);
+      js.ausfuehren('protokoll = [];');
+      expect(
+        grund(bis(3155760000.01)),
         'Der Ablauf dauert länger als 100 Jahre.',
       );
       expect(js.wert('protokoll'), isEmpty);
@@ -724,6 +968,9 @@ if (k === 'q') z.w.Q1 = 1; else if (k === 'aus') z.w.Q1 = 0; else if (k === 'q2'
           'erwartet': [erw(1, 1, 'Q1')],
         }: 'erwartet[0].bis muss größer als von sein.',
         {
+          'erwartet': [erw(2, 2.000000005, 'Q1')],
+        }: 'erwartet[0].bis muss größer als von sein.',
+        {
           'erwartet': [
             {'von': 0, 'bis': 1},
           ],
@@ -761,6 +1008,63 @@ if (k === 'q') z.w.Q1 = 1; else if (k === 'aus') z.w.Q1 = 0; else if (k === 'q2'
         );
       }
       expect(form({}), ['erwartet fehlt.']);
+    });
+
+    /// Die Meldung der Dart-Seite, null ohne Fehler.
+    String? dart(String anforderung) {
+      try {
+        liesZeitablauf(
+          JsonObjekt.von(jsonDecode(anforderung), 'Anforderung'),
+          'x',
+        );
+        return null;
+      } on FormatFehler catch (e) {
+        return e.meldung;
+      }
+    }
+
+    String fenster(String von, String bis) =>
+        '{"erwartet": [{"von": $von, "bis": $bis, "gilt": "Q1"}]}';
+    List<Object?> kern(String anforderung) =>
+        js.wert('ElektroZeitablauf.pruefeForm($anforderung, namen)')
+            as List<Object?>;
+
+    test('JavaScript und Dart entscheiden über das Raster gleich', () {
+      for (final zeit in [
+        '0.07',
+        '0.29',
+        '3600.01',
+        '269512927.03',
+        '3155759999.99',
+        '1e300',
+      ]) {
+        expect(dart(fenster('0', zeit)), null, reason: zeit);
+        expect(kern(fenster('0', zeit)), isEmpty, reason: zeit);
+      }
+      for (final zeit in [
+        '0.005',
+        '3600.005',
+        '269512927.035',
+        '1e307',
+        '1e999',
+      ]) {
+        final wert = zeit == '1e999' ? 'Infinity' : zeit;
+        expect(
+          dart(fenster('0', zeit)),
+          contains('erwartet[0].bis muss eine Zahl von Sekunden'),
+          reason: zeit,
+        );
+        expect(kern(fenster('0', wert)), [
+          startsWith('erwartet[0].bis muss eine Zahl von Sekunden'),
+        ], reason: zeit);
+      }
+    });
+
+    test('ein nach dem Runden leeres Fenster ist auch in Dart ein Fehler', () {
+      expect(
+        dart(fenster('2', '2.000000005')),
+        'Anforderung x: erwartet[0].bis muss größer als von sein.',
+      );
     });
   });
 }

@@ -26,6 +26,13 @@ const planLogoKernDateien = <String>[
   'stromlaufplan/kern/plan-logo.js',
 ];
 
+/// Der Zeitkern der LOGO!, den nur eine Aufgabe mit Zeitbausteinen trägt. Er
+/// gehört vor `plan-logo.js`, das die Zeitbausteine sonst nicht kennt.
+const planZeitKernDateien = <String>[
+  'gemeinsam/kern/kalender.js',
+  'logik/kern/logo-zeit.js',
+];
+
 /// Die Hilfetexte zu den Bausteinen der Logikaufgabe. Ihr Editor zeigt sie nur
 /// beim Bearbeiten.
 const logikHilfeDatei = 'logik/editor/hilfe.js';

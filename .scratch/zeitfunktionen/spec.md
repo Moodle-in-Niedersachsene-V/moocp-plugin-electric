@@ -48,11 +48,11 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 
 **KOMFORT.** Bei Q=0 (und außerhalb einer laufenden Vorwarnung) schaltet Trg 0→1 ein, Ta startet an der steigenden Flanke. Bleibt Trg mindestens TL auf 1, gilt Dauerlicht: kein Ende, keine Vorwarnung. Sonst Vorwarnung wie beim Treppenlicht und Aus bei T. Trg 0→1 schaltet aus, solange der Baustein eingeschaltet ist (auch in der Vorwarnung, in der Q kurz 0 ist; Annahme). R=1 hat Vorrang und setzt Q und Ta zurück; danach schaltet erst eine neue Flanke wieder ein.
 
-**WOCHE.** Drei Nocken, je mit Wochentagen, Ein-Zeit und Aus-Zeit (Minuten genau); jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1; hat ein Nocken dieselbe Ein- und Aus-Zeit, gilt Aus. Folge: Mo–Fr 22:00 bis 06:00 schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das.
+**WOCHE.** Drei Nocken, je mit Wochentagen, Ein-Zeit und Aus-Zeit (Minuten genau); jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1; hat ein Nocken dieselbe Ein- und Aus-Zeit, gilt Aus. Folge: Mo–Fr 22:00 bis 06:00 schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das. Überlappen sich Nocken, schaltet die erste Aus-Zeit aus (Mo 8–12 und Mo 9–10: aus ab 10); auch das steht in der Hilfe.
 
 **JAHR.** Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Jährlich: jedes Jahr des Jahresbereichs, auch über Neujahr. Monatlich: von Tag bis Tag in jedem Monat des Zeitraums. Keins von beiden: einmal von Datum bis Datum. Beides: monatlich, aber nur in den Monaten Ein bis Aus jedes Jahres (Annahme). Der Jahresbereich nennt die Jahre, in denen ein Zeitraum beginnt; der letzte läuft ins Folgejahr. Liegt bei einmaligem Schalten das Aus-Datum nicht nach dem Ein-Datum, schaltet die Uhr nie; ebenso monatlich bei gleichem Tag. Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet er am 1. des Folgemonats (Annahme). Bereich 2000 bis 2099.
 
-**Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0 (Annahme zur Länge). Er kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen.
+**Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0 (Annahme zur Länge). Er kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen. Auch ein Einschalten genau zum Einschaltzeitpunkt (`beginn`) gibt den Impuls.
 
 ### Gültigkeit und Vorgaben
 
@@ -72,7 +72,7 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 - **Laufzeit** in ms läuft nur vorwärts und treibt Zeitrelais, Verzögerungen und Impulsgeber.
 - **Kalenderzeit** ist Laufzeit plus Versatz und treibt nur Wochen- und Jahresschaltuhr. „Uhr stellen“ ändert nur den Versatz; laufende Zeiten laufen ungestört weiter.
 - Der Kalender rechnet in reinen Zahlen, ohne Zeitzone und Sommerzeit. Beim Start der Simulation wird einmal die Ortszeit des Rechners übernommen.
-- Folgezeiten beginnen am Sollzeitpunkt des auslösenden Ereignisses, nicht am Takt.
+- Folgezeiten beginnen am Sollzeitpunkt des auslösenden Ereignisses, nicht am Takt. Vor jeder Bedienung, jedem Zurücksetzen und jedem Stellen der Uhr wird alles bis dahin Fällige ausgeführt; das Ergebnis hängt so nie vom Takt ab. Fristen sind ganze Millisekunden.
 - Gleichzeitig Fälliges läuft nacheinander, mit Einschwingen dazwischen: erst Schaltpunkte der Uhren, dann Relais nach `k`, dann Zeitbausteine nach Platz des Bauteils im Plan und Platz im Programm. Jede solche Folge untersucht `immer` ohnehin; die Simulation zeigt also nichts, was die Bewertung nicht kennt.
 - Mit LOGO! im Plan gibt es genau eine Zeitbasis und eine Anzeige, die des Plans. Die Programmanzeige (`fremdeWerte`) hat weder Uhr noch Takt.
 
@@ -100,9 +100,11 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 
 - Zeiten sind Sekunden seit dem Einschalten im Raster 10 ms. `beginn` ist Pflicht, wenn die Aufgabe Zeitbausteine anbietet. `ein` ganz oben: beim Einschalten betätigt. `ein`/`aus` heißt betätigt/losgelassen, nicht Signal 1/0.
 - `gilt` muss zu jedem Zeitpunkt in [von, bis) gelten, nachdem alles zu diesem Zeitpunkt Fällige erledigt ist. Geprüft wird am Beginn des Fensters und nach jedem Ereignis darin; das ist lückenlos.
-- `einmal: true`: Ein Zustand im Fenster genügt, auch ein Zwischenzustand. Nur so sind Impulse prüfbar.
+- **Gleichzeitig Fälliges:** Der Ablauf wird in jeder Reihenfolge verfolgt, wie ein Wettlauf; jeder Zweig muss jede Erwartung erfüllen. So hängen Punkte nie vom Platz eines Bausteins ab, und das Ergebnis passt zu `immer`. Die Simulation zeigt eine dieser Reihenfolgen (Abschnitt 2).
+- `einmal: true`: Ein Zustand im Fenster genügt, auch ein Zwischenzustand, in jedem Zweig ein eigener. Nur so sind Impulse prüfbar. Genau bei `von` zählt ein Zwischenzustand nur, wenn der Ausdruck vor diesem Zeitpunkt nicht 1 war oder seitdem einmal nicht 1 war; was bei `von` nur noch vom alten Zustand übrig ist, zählt nicht. Der eingeschwungene Zustand zählt immer.
+- `von` und `bis` werden nach dem Runden auf das Raster verglichen; ein leeres Fenster ist ein Formfehler.
 - Die Toleranz bestimmt die Lehrkraft durch die Lücke zwischen zwei Fenstern. `vorher`, `steigt`, `faellt` sind in `gilt` nicht erlaubt.
-- Grenzen: 10 000 Ereignisse je Ablauf, höchstens 100 Jahre. Darüber ist die Anforderung nicht erfüllt, mit einem Satz dazu; geraten wird nie.
+- Grenzen: 10 000 Zeitpunkte mit Ereignissen je Zweig, 50 000 ausgeführte Ereignisse über alle Zweige, 1000 Zweige, höchstens 100 Jahre. Darüber ist die Anforderung nicht erfüllt, mit einem Satz dazu; geraten wird nie.
 - Im Plan mit Wettlauf ([ADR 0021](../../docs/adr/0021-wettlauf.md)) werden alle Endstände verfolgt (höchstens 1000), und jeder muss die Erwartung erfüllen. Ein Relais ohne Zeitwert in Plan und Aufgabe: nicht erfüllt, mit Satz.
 - Gegenbeispiel: der Ablauf mit Zeitpunkten und dem Satz „Bei 63,5 s (Mo 02.03.2026 21:59:58): Q1 ist 1, erwartet war 0“. Steht im Ablauf kein Kalender, fehlt die Klammer.
 - `zeitablauf` gilt auch für Stromlaufplanaufgaben ohne LOGO!, nur mit Zeitrelais.
@@ -165,7 +167,7 @@ Zustand = { w: [Werte], p: [je Zeitbaustein {phase, start, trg, r}], keim }
 
 **`web/gemeinsam/editor/uhr.js`** (`EditorTeile.Uhr`): `new Uhr({ dialog, kennung, lies, stelle })` → `{ element, zeichne() }`.
 
-**`web/gemeinsam/kern/zeitablauf.js`** (`ElektroZeitablauf`): `pruefeForm(anforderung, namen)` → Sätze; `pruefe(anforderung, maschine)` → `{ erfuellt, spur: [{bei, uhr, text}], grund }`. Maschine: `einschalten(betaetigt, uhr)` → [Zustand], `stelle(z, namen, wert, zeit)` → [Zustand], `stelleUhr(z, uhr, zeit)` → [Zustand], `naechstes(z, zeit)` → `{frist, ereignis} | null`, `fuehreAus(z, ereignis, zeit)` → [Zustand], `wert(z, ausdruck)` → 0 | 1 | 2 (unbestimmt), `schluessel(z)` samt allen ausstehenden Fristen. Sie kennt weder LOGO! noch Relais.
+**`web/gemeinsam/kern/zeitablauf.js`** (`ElektroZeitablauf`): `pruefeForm(anforderung, namen)` → Sätze; `pruefe(anforderung, maschine)` → `{ erfuellt, spur: [{bei, uhr, text}], grund }`. Maschine: `einschalten(betaetigt, uhr)` → [Zustand], `stelle(z, namen, wert, zeit)` → [Zustand], `stelleUhr(z, uhr, zeit)` → [Zustand], `naechste(z, zeit)` → `{frist, ereignisse: [Ereignis]} | null` (alle mit der frühesten Frist), `fuehreAus(z, ereignis, zeit)` → [Zustand], `wert(z, ausdruck)` → 0 | 1 | 2 (unbestimmt), `schluessel(z)` samt allen ausstehenden Fristen. Sie kennt weder LOGO! noch Relais.
 
 **Naht `plan-sim.js`:** `schritt(zustand, ein, umwelt)` bekommt ein drittes Argument, `ereignisse(zustand)` wird benutzt, neu und freiwillig sind `laeuftAb(zustand, b, umwelt)`, `uhren`, `naechsterSchaltpunkt`, `uhrGraph`. Neue Ereignisse: `{art:'innen', c, b, zeitpunkt}` und `{art:'uhr', werte, impuls, zeitpunkt}`. Der Planzustand trägt `umwelt` nur bei einem Innenleben mit Zeit; `umwelt.zeit` und `keim` stehen nicht im Schlüssel, `umwelt.uhr` schon. Ohne Versorgung gilt der Anfangszustand, die Uhr läuft weiter.
 

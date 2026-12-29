@@ -20,3 +20,4 @@ Zeitbausteine lassen sich platzieren, einstellen und simulieren; beide Simulatio
 - Aus Ticket 03: `SimSteuerung` reicht `'takt'` nur weiter, solange eine Zeit läuft. Die Uhr muss auch laufen, wenn nichts aussteht oder die Schaltung steht; hier lösen.
 - Aus Ticket 04: Der Stil der Uhr steht in `web/gemeinsam/editor/uhr.css` (nicht in `teile.css`), damit Fragen der Logikaufgabe ohne Zeitbausteine unverändert bleiben.
 - Aus Ticket 06: `ENTWURF_FELDER` in beiden `erstellen.js` kennt `zeitbausteine` noch nicht.
+- Aus Ticket 05 (10b): `SimSteuerung` hat `kalender()`, `stelleUhr(ms)`, Optionen `beginn` und `keim`, `restzeiten().innen` und `anzeige().innenZeiten`; ob eine Anlage Zeit hat, sagt `anlage.inneres.some(c => c.zeit)`. Offen: Zwischen `holeNach()` und der Bedienung kann die echte Uhr um 1 ms weiterlaufen; beide müssen denselben Zeitpunkt benutzen (mit Test).

@@ -20,9 +20,12 @@
  *     melde       Funktion (art) nach jedem Takt: 'schritt' (Ereignisse ausgeführt) oder 'takt' (nur die Zeit lief)
  *   basis.laufzeit()            ms seit dem Start
  *   basis.kalender()            Kalenderzeit in ms
- *   basis.stelleUhr(kalender)   stellt die Kalenderzeit; die Laufzeit bleibt
- *   basis.tick()                führt alles Fällige aus (höchstens 1000 Ereignisse) und meldet (der Takt ruft es)
- *   basis.stoppe()              hält den Takt an; danach tut `tick` nichts mehr
+ *   basis.versatz()             Kalenderzeit minus Laufzeit
+ *   basis.stelleUhr(kalender)   führt erst alles Fällige aus, dann stellt es die Kalenderzeit; die Laufzeit bleibt
+ *   basis.holeNach()            führt alles Fällige aus (höchstens 1000 Ereignisse), meldet nichts und sagt, ob etwas
+ *                               lief. Wer etwas bedient, ruft es vorher: Das Ergebnis hängt so nie vom Takt ab
+ *   basis.tick()                `holeNach` und dann melden (der Takt ruft es)
+ *   basis.stoppe()              hält den Takt an; danach tun `holeNach` und `tick` nichts mehr
  */
 (function (global) {
   'use strict';
@@ -83,12 +86,17 @@
       return this.laufzeit() + this._versatz;
     }
 
+    versatz() {
+      return this._versatz;
+    }
+
     stelleUhr(kalenderMs) {
+      this.holeNach();
       this._versatz = kalenderMs - this.laufzeit();
     }
 
-    tick() {
-      if (this._gestoppt) return;
+    holeNach() {
+      if (this._gestoppt) return false;
       const bis = this.laufzeit();
       let geschaltet = false;
       for (let n = 0; n < EREIGNISSE_JE_TAKT && !this._gestoppt; n++) {
@@ -97,6 +105,12 @@
         this._fuehreAus(e.kennung, e.frist);
         geschaltet = true;
       }
+      return geschaltet;
+    }
+
+    tick() {
+      if (this._gestoppt) return;
+      const geschaltet = this.holeNach();
       if (!this._gestoppt) this._melde(geschaltet ? 'schritt' : 'takt');
     }
 

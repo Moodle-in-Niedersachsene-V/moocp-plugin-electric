@@ -30,7 +30,7 @@ Worauf die Zeiten laufen, regelt [ADR 0030](0030-eine-zeitbasis.md).
 
 Für beide Schalter gilt: T mindestens 100 ms, T!L ≤ T! ≤ T; T! = 0 oder T!L = 0 heißt keine Vorwarnung; beim Komfortschalter ist TL < T. Die Vorgabe der Vorwarnung richtet sich nach der Einheit von T (Tabelle im PDF): Sekunden 990 ms und 500 ms, Minuten 15 s und 1 s, Stunden 15 min und 1 min.
 
-**Wochenschaltuhr** (keine Eingänge; drei Nocken, Impulsausgabe). Jeder Nocken hat Wochentage, Ein-Zeit und Aus-Zeit auf die Minute genau; jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1. Folge: „Montag bis Freitag, 22:00 bis 06:00“ schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das.
+**Wochenschaltuhr** (keine Eingänge; drei Nocken, Impulsausgabe). Jeder Nocken hat Wochentage, Ein-Zeit und Aus-Zeit auf die Minute genau; jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1. Folge: „Montag bis Freitag, 22:00 bis 06:00“ schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das. Überlappen sich Nocken, schaltet die erste Aus-Zeit aus.
 
 **Jahresschaltuhr** (keine Eingänge; Ein-Datum, Aus-Datum, jährlich, monatlich, Impulsausgabe; 2000 bis 2099). Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Jährlich: in jedem Jahr des Jahresbereichs, auch über Neujahr. Monatlich: von Tag bis Tag in jedem Monat des Zeitraums. Keins von beiden: einmal von Datum bis Datum. Beides: monatlich, aber nur in den Monaten des Ein- bis zum Aus-Datum jedes Jahres (Annahme). Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet sie am 1. des Folgemonats aus (Annahme).
 
@@ -58,10 +58,11 @@ Eine Anforderung der Art `zeitablauf` beschreibt, was wann betätigt, losgelasse
 
 - Zeiten sind Sekunden seit dem Einschalten im Raster 10 ms. Der Kalenderbeginn ist Pflicht, wenn die Aufgabe Zeitbausteine anbietet. „Ein“ und „aus“ heißen betätigt und losgelassen, nicht Signal 1 und 0.
 - Eine Erwartung muss zu jedem Zeitpunkt in [von, bis) gelten, nachdem alles zu diesem Zeitpunkt Fällige erledigt ist. Geprüft wird am Beginn des Fensters und nach jedem Ereignis darin; das ist lückenlos.
-- Mit `einmal` genügt ein Zustand im Fenster, auch ein Zwischenzustand. Nur so sind Impulse prüfbar.
+- Was zum selben Zeitpunkt fällig ist, wird in jeder Reihenfolge verfolgt, wie ein Wettlauf, und jeder Zweig muss jede Erwartung erfüllen. Sonst hingen Punkte vom Platz eines Bausteins ab.
+- Mit `einmal` genügt ein Zustand im Fenster, auch ein Zwischenzustand, in jedem Zweig ein eigener. Nur so sind Impulse prüfbar. Was am Beginn des Fensters nur noch vom alten Zustand übrig ist, zählt nicht.
 - Die Toleranz bestimmt die Lehrkraft durch die Lücke zwischen zwei Fenstern. `vorher`, `steigt` und `faellt` sind in Erwartungen nicht erlaubt.
-- Grenzen: 10 000 Ereignisse je Ablauf, höchstens 100 Jahre. Darüber ist die Anforderung nicht erfüllt, mit einem Satz dazu; geraten wird nie.
-- Im Plan mit Wettlauf ([ADR 0021](0021-wettlauf.md)) werden alle Endstände verfolgt (höchstens 1000), und jeder muss die Erwartung erfüllen. Ein Zeitrelais, für das weder Plan noch Aufgabe einen Zeitwert nennen, macht die Anforderung unerfüllt, mit Satz.
+- Grenzen: 10 000 Zeitpunkte mit Ereignissen je Zweig, 50 000 ausgeführte Ereignisse, 1000 Zweige, höchstens 100 Jahre. Darüber ist die Anforderung nicht erfüllt, mit einem Satz dazu; geraten wird nie.
+- Im Plan mit Wettlauf ([ADR 0021](0021-wettlauf.md)) werden alle Endstände verfolgt, und jeder muss die Erwartung erfüllen. Ein Zeitrelais, für das weder Plan noch Aufgabe einen Zeitwert nennen, macht die Anforderung unerfüllt, mit Satz.
 - Das Gegenbeispiel ist der Ablauf mit Zeitpunkten und ein Satz wie „Bei 63,5 s (Mo 02.03.2026 21:59:58): Q1 ist 1, erwartet war 0“. Steht im Ablauf kein Kalender, fehlt die Klammer.
 - **Bekannte Grenze:** Geprüft werden nur die beschriebenen Abläufe. Dagegen verändert die Aufgabenprüfung jeden Zeitparameter der Musterlösung und meldet, was keine Anforderung bemerkt.
 
@@ -80,4 +81,5 @@ Die Suche nach dem Einzelfehler ([ADR 0009](0009-punkte-nur-nach-verhalten.md)) 
 
 ## Verworfen
 
+- **Gleichzeitig Fälliges in einem Zug ausführen:** Die Simulation erreichte dann Zustände, die `immer` nicht kennt, weil es Abläufe nacheinander untersucht.
 - **Vollständige Suche mit Uhren (Zonengraph):** Ein Prototyp war meist schnell, brauchte aber für eine Wochenschaltuhr mit frei laufendem 1-s-Impulsgeber 57 602 Zonen und 21,5 s, und die Sprache der Anforderungen dafür ist schwer zu erklären.

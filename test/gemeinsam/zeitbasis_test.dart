@@ -76,6 +76,48 @@ basis.tick();
     expect(js.wert('ablauf.length'), 2000);
   });
 
+  test('holeNach führt Fälliges aus und meldet nichts', () {
+    js.ausfuehren(r'''
+offen = [
+  { frist: 2000, kennung: 'a', rang: 0 },
+  { frist: 2001, kennung: 'b', rang: 0 },
+];
+uhr = 3000;
+''');
+    expect(js.wert('[basis.holeNach(), basis.holeNach()]'), [true, false]);
+    expect(js.wert('[ablauf, meldungen]'), [
+      [
+        ['a', 2000],
+      ],
+      <Object?>[],
+    ]);
+  });
+
+  test('holeNach hat die Grenze eines Takts', () {
+    js.ausfuehren(r'''
+offen = [{ frist: 0, kennung: 'x', rang: 0 }];
+nachfolger = { x: { kennung: 'x', nach: 0 } };
+basis.holeNach();
+''');
+    expect(js.wert('ablauf.length'), 1000);
+  });
+
+  test('stelleUhr führt zuerst das Fällige aus', () {
+    js.ausfuehren(r'''
+var beiAusfuehrung = [];
+var alt = basis._fuehreAus;
+basis._fuehreAus = function (k, f) { beiAusfuehrung.push(basis.kalender()); alt(k, f); };
+offen = [{ frist: 2000, kennung: 'a', rang: 0 }];
+uhr = 3000;
+basis.stelleUhr(900000);
+''');
+    expect(js.wert('[beiAusfuehrung, basis.kalender(), basis.versatz()]'), [
+      [502000],
+      900000,
+      898000,
+    ]);
+  });
+
   test('ohne Fälliges meldet der Takt nur die Zeit', () {
     js.ausfuehren('basis.tick();');
     expect(js.wert('meldungen'), ['takt']);

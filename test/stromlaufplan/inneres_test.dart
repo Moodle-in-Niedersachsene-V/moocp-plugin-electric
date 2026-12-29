@@ -9,6 +9,11 @@ import 'schaltungen.dart';
 /// letzten Eingänge. Die Attrappe verändert den Zustand, den sie bekommt, absichtlich
 /// an Ort und Stelle: Der Kern muss ihr eine Kopie geben.
 ///
+/// Dazu eine Attrappe mit Zeit (`test_zeit`): Ausgang 0 folgt Eingang 0 und
+/// fällt 5 s später ab, Ausgang 1 folgt ihrer Schaltuhr, die in jedem Abschnitt
+/// von 10 s in der zweiten Hälfte 1 ist (`inneres.impuls`: nur ein Impuls bei
+/// deren Beginn). Sie braucht keinen Zeitkern.
+///
 /// Anschlüsse: Versorgung `l` und `n`, Eingänge `e1` und `e2`, Ausgangskontakte
 /// `a1o`-`a1u` und `a2o`-`a2u`. Die Lagen sind verschieden und liegen innerhalb
 /// von 100 Pixeln, damit die Skizze keine Anschlüsse zusammenfallen lässt.
@@ -62,6 +67,49 @@ PlanSim.registriereInneres('stromstoss', {
   },
   ereignisse: function (zustand) {
     return [];
+  },
+});
+PlanBibliothek.ergaenze('test_zeit', Object.assign({}, PlanBibliothek.eintrag('test_stromstoss'), {
+  inneres: 'zeitprobe',
+}));
+PlanSim.registriereInneres('zeitprobe', {
+  erzeuge: function (daten) {
+    return { zeit: true, zustand: { impuls: !!(daten && daten.impuls), aus: [0, 0], bis: null } };
+  },
+  schritt: function (zustand, ein, umwelt) {
+    if (ein[0] === 1) {
+      zustand.aus[0] = 1;
+      zustand.bis = null;
+    } else if (zustand.aus[0] === 1 && zustand.bis === null) {
+      zustand.bis = umwelt.zeit + 5000;
+    }
+    zustand.aus[1] = umwelt.uhr[0];
+    return { zustand: zustand, aus: zustand.aus.slice(), stabil: true };
+  },
+  schluessel: function (z) {
+    return z.aus.join('') + (z.bis === null ? '' : 'l');
+  },
+  ereignisse: function (z) {
+    return z.bis === null ? [] : [{ b: 0, kennung: 'T1', frist: z.bis, art: 'aus' }];
+  },
+  laeuftAb: function (z) {
+    z.aus[0] = 0;
+    z.bis = null;
+    return { zustand: z };
+  },
+  uhren: function (z, ms) {
+    return [!z.impuls && ms % 10000 >= 5000 ? 1 : 0];
+  },
+  naechsterSchaltpunkt: function (z, ms) {
+    let bei = ms - (ms % 5000) + 5000;
+    if (z.impuls && bei % 10000 !== 5000) bei += 5000;
+    return { bei: bei, impuls: [z.impuls ? 1 : 0] };
+  },
+  uhrGraph: function (zustaende) {
+    const starts = [zustaende.map(function () { return [0]; })];
+    const folgen = {};
+    folgen[zustaende.map(function () { return '0'; }).join(',')] = [];
+    return { starts: starts, folgen: folgen };
   },
 });
 ''';
@@ -434,6 +482,129 @@ void main() {
       expect(l.fehlerhaft, isTrue);
       expect(l.fehler, contains('Art des Ereignisses'));
       expect(l.ausstehend, isEmpty);
+    });
+  });
+
+  group('Innenleben mit Zeit', () {
+    PlanSkizze zeitplan() => PlanSkizze()
+      ..alleSchienen()
+      ..bauteil('K', 'test_zeit', 'K9')
+      ..bauteil('W', 'schalter_s', 'S1')
+      ..bauteil('P1', 'leuchte', 'P1')
+      ..bauteil('P2', 'leuchte', 'P2')
+      ..kette(['L1', 'K.l'])
+      ..kette(['N', 'K.n'])
+      ..kette(['L1', 'W.o'])
+      ..kette(['W.u', 'K.e1'])
+      ..kette(['L1', 'K.a1o'])
+      ..kette(['K.a1u', 'P1.o'])
+      ..kette(['P1.u', 'N'])
+      ..kette(['L1', 'K.a2o'])
+      ..kette(['K.a2u', 'P2.o'])
+      ..kette(['P2.u', 'N']);
+
+    Map<String, Object?> umwelt(Lauf l) => (l.zustand['umwelt'] as Map).cast();
+
+    Object? schluessel(Lauf l, Map<String, Object?> neu) =>
+        kern.rufe('PlanSim.zustandsSchluessel', [
+          l.anlage,
+          {
+            ...l.zustand,
+            'umwelt': {...umwelt(l), ...neu},
+          },
+        ]);
+
+    List<Map> ereignisse(Lauf l) =>
+        (kern.rufe('PlanSim.ereignisse', [l.anlage, l.zustand]) as List).cast();
+
+    test('nur mit Zeit trägt der Zustand eine Umwelt', () {
+      expect(lauf(stromstossplan()).zustand.containsKey('umwelt'), isFalse);
+      expect(umwelt(lauf(zeitplan())), {
+        'zeit': 0,
+        'keim': 0,
+        'uhr': {
+          'K': [0],
+        },
+      });
+    });
+
+    test('die Folgezeit beginnt zum Zeitpunkt des Ereignisses', () {
+      final l = lauf(zeitplan());
+      l.ereignis({'art': 'eingang', 'liste': 'bet', 'i': 0, 'zeitpunkt': 1000});
+      l.ereignis({'art': 'eingang', 'liste': 'bet', 'i': 0, 'zeitpunkt': 2000});
+      expect(ereignisse(l), [
+        {
+          'art': 'innen',
+          'c': 0,
+          'b': 0,
+          'id': 'K',
+          'kennzeichen': 'K9',
+          'kennung': 'T1',
+          'frist': 7000,
+          'was': 'aus',
+        },
+      ]);
+      expect(l.leuchtet('P1'), isTrue);
+      l.ereignis({'art': 'innen', 'c': 0, 'b': 0, 'zeitpunkt': 7000});
+      expect(l.leuchtet('P1'), isFalse);
+      expect(umwelt(l)['zeit'], 7000);
+      expect(ereignisse(l), isEmpty);
+      l.ereignis({'art': 'innen', 'c': 0, 'b': 0});
+      expect(l.fehler, contains('kein Zeitablauf'));
+    });
+
+    test('die Schaltuhr gehört zum Schlüssel, Zeitpunkt und Keim nicht', () {
+      final l = lauf(zeitplan());
+      final davor = schluessel(l, const {});
+      expect(schluessel(l, {'zeit': 500, 'keim': 3}), davor);
+      l.ereignis({
+        'art': 'uhr',
+        'werte': {
+          'K': [1],
+        },
+      });
+      expect(l.leuchtet('P2'), isTrue);
+      expect(schluessel(l, const {}), isNot(davor));
+    });
+
+    test('ein Impuls nennt den Zustand dazwischen', () {
+      final l = lauf(zeitplan());
+      l.ereignis({
+        'art': 'uhr',
+        'werte': {
+          'K': [0],
+        },
+        'impuls': {
+          'K': [1],
+        },
+      });
+      expect(l.leuchtet('P2'), isFalse);
+      final zwischen = (l.letztes['zwischen'] as Map).cast<String, Object?>();
+      expect(((zwischen['inneres'] as Map)['K'] as Map)['aus'], [0, 1]);
+    });
+
+    test('die Schaltpunkte kommen aus den Bauteilen', () {
+      final l = lauf(zeitplan());
+      expect(kern.rufe('PlanSim.uhren', [l.anlage, 7000]), {
+        'K': [1],
+      });
+      expect(kern.rufe('PlanSim.naechsterSchaltpunkt', [l.anlage, 7000]), {
+        'bei': 10000,
+        'werte': {
+          'K': [0],
+        },
+        'impuls': {
+          'K': [0],
+        },
+      });
+      expect(kern.rufe('PlanSim.uhrGraph', [l.anlage]), {
+        'starts': [
+          {
+            'K': [0],
+          },
+        ],
+        'folgen': {'0': <Object?>[]},
+      });
     });
   });
 

@@ -5,6 +5,8 @@
 /// (`web/gemeinsam/kern/zeitablauf.js`).
 library;
 
+import 'dart:math' as math;
+
 import '../../../core/json/json_lesen.dart';
 import 'zeitbaustein.dart';
 
@@ -33,8 +35,14 @@ Map<String, Object?> liesZeitablauf(JsonObjekt j, String id) {
 
   num sekunden(JsonObjekt o, String schluessel, String stelle) {
     final wert = o.zahlOderNull(schluessel) ?? fehler(stelle, 'fehlt.');
-    final raster = wert * 1000 / zeitRasterMs;
-    if (wert < 0 || (raster - raster.round()).abs() > 1e-6) {
+    // Die Rechenungenauigkeit wächst mit dem Wert, deshalb auch die Toleranz.
+    // Dieselbe Regel steht in JavaScript. `round` wirft bei unendlich, deshalb
+    // zuerst `isFinite` und dann `roundToDouble`.
+    final raster = wert.toDouble() * 1000 / zeitRasterMs;
+    if (wert < 0 ||
+        !raster.isFinite ||
+        (raster - raster.roundToDouble()).abs() >
+            math.max(1e-6, raster * 1e-15)) {
       fehler(stelle, 'muss eine Zahl von Sekunden ab 0 im Raster 10 ms sein.');
     }
     return wert;
@@ -55,7 +63,11 @@ Map<String, Object?> liesZeitablauf(JsonObjekt j, String id) {
     final stelle = 'erwartet[${k++}]';
     final von = sekunden(e, 'von', '$stelle.von');
     final bis = sekunden(e, 'bis', '$stelle.bis');
-    if (bis <= von) fehler('$stelle.bis', 'muss größer als von sein.');
+    // Verglichen wird im Raster: Sonst wäre ein leeres Fenster stets erfüllt.
+    double imRaster(num s) => (s * 1000 / zeitRasterMs).roundToDouble();
+    if (imRaster(bis) <= imRaster(von)) {
+      fehler('$stelle.bis', 'muss größer als von sein.');
+    }
     e.text('gilt');
     e.wahrheitswertOderNull('einmal');
   });

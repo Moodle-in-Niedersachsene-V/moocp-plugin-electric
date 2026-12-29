@@ -23,10 +23,10 @@
  *   einschalten(betaetigt, uhr)    betaetigt: Namen; uhr: Kalenderzeit oder null
  *   stelle(z, namen, wert, zeit)   wert 1 betätigt, 0 losgelassen
  *   stelleUhr(z, uhr, zeit)        uhr: die neue Kalenderzeit
- *   naechstes(z, zeit)             { frist, ereignis } des nächsten Fälligen (in der Reihenfolge der Maschine) oder
- *                                  null. Ein nur augenblicklicher Zustand (Impuls) braucht ein Ereignis mit
- *                                  frist = zeit, das ihn beendet.
- *   fuehreAus(z, ereignis, zeit)
+ *   naechste(z, zeit)              { frist, ereignisse: [ereignis] } mit allen Ereignissen der frühesten Frist
+ *                                  (nie leer) oder null; ihre Reihenfolge ist gleichgültig. Ein nur augenblicklicher
+ *                                  Zustand (Impuls) braucht ein Ereignis mit frist = zeit, das ihn beendet.
+ *   fuehreAus(z, ereignis, zeit)   führt genau eines davon aus; danach fragt der Kern erneut
  *   wert(z, ausdruck)              ausdruck: der Text aus `gilt`; 0, 1 oder 2 (unbestimmt)
  *   schluessel(z)                  Text, der Zustände nur dann gleich nennt, wenn sie sich ab jetzt nie
  *                                  unterscheiden, also auch mit allen ausstehenden Fristen
@@ -34,8 +34,14 @@
  * andere ist ein Programmfehler und geht weiter.
  *
  * Zu jedem Zeitpunkt laufen nacheinander: das Fällige, dann die Schritte des Ablaufs in ihrer Reihenfolge (je
- * Schritt uhr, ein, aus), dann alles, was dadurch zum selben Zeitpunkt fällig wird. Erst dann wird `gilt` beurteilt.
- * Für `einmal` zählt dagegen auch jeder Zustand dazwischen, und jeder Zweig eines Wettlaufs braucht seinen eigenen.
+ * Schritt uhr, ein, aus), dann alles, was dadurch zum selben Zeitpunkt fällig wird. Gleichzeitig Fälliges wird in
+ * jeder Reihenfolge verfolgt; jede ist wie ein Wettlauf ein eigener Zweig. Erst danach wird `gilt` beurteilt, und
+ * jeder Zweig muss jede Erwartung erfüllen. Für `einmal` zählt auch jeder Zustand dazwischen, in jedem Zweig ein
+ * eigener; genau bei `von` aber nur, wenn der Ausdruck vor diesem Zeitpunkt oder seitdem einmal nicht 1 war: Was
+ * dort nur vom alten Zustand übrig ist, liegt nicht im Fenster.
+ *
+ * Grenzen: 10 000 Zeitpunkte mit Ereignissen je Zweig, 50 000 ausgeführte Ereignisse über alle Zweige, 1000 Zweige,
+ * 100 Jahre.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik(require('./ausdruck.js'), require('./kalender.js'));
@@ -43,7 +49,8 @@
 })(typeof self !== 'undefined' ? self : this, function (ElektroAusdruck, ElektroKalender) {
   'use strict';
 
-  const EREIGNISSE_MAX = 10000;
+  const ZEITPUNKTE_MAX = 10000;
+  const EREIGNISSE_MAX = 50000;
   const ZWEIGE_MAX = 1000;
   const DAUER_MAX = 36525 * 86400000;
   const RASTER_MS = 10;
@@ -87,8 +94,10 @@
       fehler.push(stelle + ' fehlt.');
       return null;
     }
+    // Die Rechenungenauigkeit wächst mit dem Wert, deshalb auch die Toleranz. Dieselbe Regel steht in Dart.
     const raster = wert * 1000 / RASTER_MS;
-    if (typeof wert !== 'number' || !(wert >= 0 && Math.abs(raster - Math.round(raster)) <= 1e-6)) {
+    const toleranz = Math.max(1e-6, raster * 1e-15);
+    if (typeof wert !== 'number' || !(wert >= 0 && Number.isFinite(raster) && Math.abs(raster - Math.round(raster)) <= toleranz)) {
       fehler.push(stelle + ' muss eine Zahl von Sekunden ab 0 im Raster 10 ms sein.');
       return null;
     }
@@ -140,7 +149,7 @@
       }
       const von = pruefeSekunden(e.von, stelle + '.von', fehler);
       const bis = pruefeSekunden(e.bis, stelle + '.bis', fehler);
-      if (von !== null && bis !== null && bis <= von) fehler.push(stelle + '.bis muss größer als von sein.');
+      if (von !== null && bis !== null && inMs(bis) <= inMs(von)) fehler.push(stelle + '.bis muss größer als von sein.');
       pruefeGilt(e.gilt, stelle + '.gilt', namen, fehler);
       if (!fehlt(e.einmal) && typeof e.einmal !== 'boolean') fehler.push(stelle + '.einmal muss wahr oder falsch sein.');
     });
@@ -197,60 +206,110 @@
     const letzterSchritt = schritte.length ? schritte[schritte.length - 1].bei : -1;
     const ende = Math.max(letzterSchritt, ...erwartet.map((e) => e.bis));
 
-    // Ein Zweig: { z, gesehen }; gesehen hat je einmaliger Erwartung eine 1, sobald dieser Zweig ihren Zeugen hat.
+    // Ein Zweig: { z, marken, ohne, mit, naechste }. marken hat je einmaliger Erwartung ein Zeichen: '1' dieser Zweig
+    // hat seinen Zeugen, 'n' genau bei `von` war der Ausdruck schon einmal nicht 1, sonst '0'. ohne und mit zählen
+    // seine Zeitpunkte mit Ereignissen, falls zum laufenden keines mehr kommt und falls doch.
     let zeit = 0;
     let ereignisse = 0;
 
-    function beobachte(z, gesehen) {
+    function beobachte(z, marken) {
       let neu = '';
       einmalige.forEach((e, i) => {
-        const trifft = gesehen[i] === '1' || (e.von <= zeit && zeit < e.bis && maschine.wert(z, e.gilt) === 1);
-        neu += trifft ? '1' : '0';
+        let marke = marken[i];
+        if (marke !== '1' && e.von <= zeit && zeit < e.bis) {
+          const trifft = maschine.wert(z, e.gilt) === 1;
+          if (zeit > e.von) marke = trifft ? '1' : marke;
+          else if (!trifft) marke = 'n';
+          else if (marke === 'n') marke = '1';
+        }
+        neu += marke;
       });
-      return { z: z, gesehen: neu };
+      return neu;
     }
 
-    function folgen(zustaende, gesehen) {
+    /** Vor allem, was zu diesem Zeitpunkt geschieht: War der Ausdruck eines hier beginnenden Fensters nicht 1? */
+    function beginneZeitpunkt(w) {
+      let marken = '';
+      einmalige.forEach((e, i) => {
+        marken += e.von === zeit && maschine.wert(w.z, e.gilt) !== 1 ? 'n' : w.marken[i];
+      });
+      return Object.assign({}, w, { marken: marken });
+    }
+
+    /** Der eingeschwungene Zustand zählt immer. */
+    function beendeZeitpunkt(w) {
+      let marken = '';
+      einmalige.forEach((e, i) => {
+        const zeuge = w.marken[i] === '1' || (e.von <= zeit && zeit < e.bis && maschine.wert(w.z, e.gilt) === 1);
+        marken += zeuge ? '1' : '0';
+      });
+      return { z: w.z, marken: marken, ohne: w.ohne, mit: w.ohne + 1 };
+    }
+
+    function folgen(zustaende, marken, ohne, mit) {
       if (zustaende.length === 0 || zustaende.some(fehlt)) throw abbruch(SCHWINGT);
-      return zustaende.map((z) => beobachte(z, gesehen));
+      return zustaende.map((z) => ({ z: z, marken: beobachte(z, marken), ohne: ohne, mit: mit }));
     }
 
-    // Zweige werden nur zusammengelegt, wenn auch ihre Zeugen gleich sind: Sonst erbte einer den Zeugen des anderen.
-    function vereine(zweige) {
-      const bekannt = new Map();
-      zweige.forEach((w) => {
-        const n = maschine.naechstes(w.z, zeit);
-        const k = JSON.stringify([w.gesehen, n ? n.frist : null, maschine.schluessel(w.z)]);
-        if (!bekannt.has(k)) bekannt.set(k, w);
-      });
-      return Array.from(bekannt.values());
+    // Zweige werden nur zusammengelegt, wenn auch ihre Marken gleich sind: Sonst erbte einer den Zeugen des anderen.
+    // Von den Zählern bleibt der größere, das ist der Zweig, der die Grenze zuerst erreicht.
+    function lege(menge, w) {
+      const schluessel = JSON.stringify([w.marken, w.naechste ? w.naechste.frist : null, maschine.schluessel(w.z)]);
+      const da = menge.get(schluessel);
+      if (!da) {
+        menge.set(schluessel, w);
+        return;
+      }
+      da.ohne = Math.max(da.ohne, w.ohne);
+      da.mit = Math.max(da.mit, w.mit);
     }
 
     function begrenze(anzahl) {
       if (anzahl > ZWEIGE_MAX) throw abbruch('Bei ' + zeitText(zeit) + ' gibt es mehr als 1000 mögliche Verläufe.');
     }
 
-    /** Führt alles Fällige aus, rundenweise je ein Ereignis, bis in keinem Zweig mehr etwas fällig ist. */
+    function vereine(zweige) {
+      const menge = new Map();
+      zweige.forEach((w) => {
+        w.naechste = maschine.naechste(w.z, zeit);
+        lege(menge, w);
+      });
+      begrenze(menge.size);
+      return Array.from(menge.values());
+    }
+
+    const faellig = (w) => !!w.naechste && w.naechste.frist <= zeit;
+
+    /**
+     * Führt alles Fällige aus, rundenweise je ein Ereignis, bis in keinem Zweig mehr etwas fällig ist. Jedes der
+     * gleichzeitig fälligen ergibt einen Folgezweig. Weil gleiche Zustände nach jeder Runde eins werden, wachsen die
+     * Zweige nur mit den Teilmengen der Ereignisse, nicht mit ihren Reihenfolgen.
+     */
     function erledige(zweige) {
-      const ruhig = [];
-      let offen = zweige;
-      while (offen.length) {
-        const weiter = [];
-        for (const w of offen) {
-          const n = maschine.naechstes(w.z, zeit);
-          if (!n || n.frist > zeit) {
-            ruhig.push(w);
-            continue;
+      const ruhig = new Map();
+      let offen = new Map();
+      const sortiere = (w, weiter) => {
+        w.naechste = maschine.naechste(w.z, zeit);
+        lege(faellig(w) ? weiter : ruhig, w);
+        begrenze(ruhig.size + weiter.size);
+      };
+      zweige.forEach((w) => sortiere(w, offen));
+      while (offen.size) {
+        const weiter = new Map();
+        for (const w of offen.values()) {
+          // Ohne Ereignis fiele der Zweig weg, und übrig bliebe nichts, was eine Erwartung verletzen könnte.
+          if (w.naechste.ereignisse.length === 0) throw new Error('ElektroZeitablauf: fällig, aber ohne Ereignis.');
+          for (const ereignis of w.naechste.ereignisse) {
+            if (++ereignisse > EREIGNISSE_MAX) throw abbruch('Bis ' + zeitText(zeit) + ' hat der Ablauf mehr als 50 000 Ereignisse.');
+            if (w.mit > ZEITPUNKTE_MAX) {
+              throw abbruch('Bis ' + zeitText(zeit) + ' hat der Ablauf an mehr als 10 000 Zeitpunkten Ereignisse.');
+            }
+            folgen(maschine.fuehreAus(w.z, ereignis, zeit), w.marken, w.mit, w.mit).forEach((f) => sortiere(f, weiter));
           }
-          ereignisse++;
-          if (ereignisse > EREIGNISSE_MAX) throw abbruch('Bis ' + zeitText(zeit) + ' hat der Ablauf mehr als 10 000 Ereignisse.');
-          weiter.push(...folgen(maschine.fuehreAus(w.z, n.ereignis, zeit), w.gesehen));
-          begrenze(ruhig.length + weiter.length);
         }
-        offen = vereine(weiter);
-        begrenze(ruhig.length + offen.length);
+        offen = weiter;
       }
-      return vereine(ruhig);
+      return Array.from(ruhig.values());
     }
 
     function wende(zweige, schritt) {
@@ -258,8 +317,7 @@
       const jede = (tue) => {
         const neu = [];
         for (const w of ergebnis) {
-          neu.push(...folgen(tue(w.z), w.gesehen));
-          begrenze(neu.length);
+          neu.push(...folgen(tue(w.z), w.marken, w.ohne, w.mit));
         }
         ergebnis = vereine(neu);
       };
@@ -273,8 +331,8 @@
       return ergebnis;
     }
 
-    function verletzt(e, z, t) {
-      const grund = 'Bei ' + zeitText(t) + ': ' + befund(e, maschine, z);
+    function verletzt(e, satz, t) {
+      const grund = 'Bei ' + zeitText(t) + ': ' + satz;
       spur.push(Object.assign(eintrag(t, grund, [], [], null), {
         fenster: { nr: e.nr, von: e.von / 1000, bis: e.bis / 1000, gilt: e.gilt, einmal: e.einmal },
       }));
@@ -285,8 +343,9 @@
       if (ende > DAUER_MAX) return nichtErfuellt('Der Ablauf dauert länger als 100 Jahre.');
       const betaetigt = anforderung.ein || [];
       spur.push(eintrag(0, ['Einschalten', schrittText(betaetigt, [], null)].filter(Boolean).join(', '), betaetigt, [], null));
-      let zweige = folgen(maschine.einschalten(betaetigt, uhrBei(0)), '0'.repeat(einmalige.length));
-      begrenze(zweige.length);
+      // Vor dem Einschalten ist nichts 1.
+      const marken = einmalige.map((e) => (e.von === 0 ? 'n' : '0')).join('');
+      let zweige = folgen(maschine.einschalten(betaetigt, uhrBei(0)), marken, 0, 1);
       let naechsterSchritt = 0;
       let geschlossen = 0;
       for (;;) {
@@ -294,18 +353,18 @@
         while (naechsterSchritt < schritte.length && schritte[naechsterSchritt].bei === zeit) {
           zweige = wende(zweige, schritte[naechsterSchritt++]);
         }
-        zweige = vereine(erledige(zweige).map((w) => beobachte(w.z, w.gesehen)));
+        zweige = vereine(erledige(zweige).map(beendeZeitpunkt));
 
         for (const e of erwartet) {
           if (e.einmal || zeit < e.von || zeit >= e.bis) continue;
-          const falsch = zweige.find((w) => maschine.wert(w.z, e.gilt) !== 1);
-          if (falsch) return verletzt(e, falsch.z, zeit);
+          const falsch = zweige.filter((w) => maschine.wert(w.z, e.gilt) !== 1);
+          // Welcher Zweig zuerst kommt, hängt an der Maschine; der Satz soll es nicht.
+          if (falsch.length) return verletzt(e, falsch.map((w) => befund(e, maschine, w.z)).sort()[0], zeit);
         }
 
         let weiter = Infinity;
         for (const w of zweige) {
-          const n = maschine.naechstes(w.z, zeit);
-          if (n) weiter = Math.min(weiter, n.frist);
+          if (w.naechste) weiter = Math.min(weiter, w.naechste.frist);
         }
         if (naechsterSchritt < schritte.length) weiter = Math.min(weiter, schritte[naechsterSchritt].bei);
         for (const e of erwartet) {
@@ -317,11 +376,12 @@
         // Ein `einmal`-Fenster ohne Zeugen scheitert an seinem Ende, bevor dort etwas geschieht.
         while (geschlossen < einmalige.length && (fertig || einmalige[geschlossen].bis <= weiter)) {
           const i = geschlossen++;
-          const ohne = zweige.find((w) => w.gesehen[i] !== '1');
-          if (ohne) return verletzt(einmalige[i], ohne.z, einmalige[i].bis);
+          const ohne = zweige.find((w) => w.marken[i] !== '1');
+          if (ohne) return verletzt(einmalige[i], befund(einmalige[i], maschine, ohne.z), einmalige[i].bis);
         }
         if (fertig) return { erfuellt: true, spur: [], grund: null };
         zeit = weiter;
+        zweige = zweige.map(beginneZeitpunkt);
       }
     }
 
