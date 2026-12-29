@@ -73,6 +73,9 @@ Zeitparameter pruefeZeitparameter(Bausteintyp typ, Object? par) {
         p.datum(par, 'aus', 'Aus-Datum', 'Aus');
         p.schalter(par, 'jaehrlich', 'jährlich');
         p.schalter(par, 'monatlich', 'monatlich');
+        if (par['monatlich'] == true && par['jaehrlich'] == false) {
+          p.fehler.add('par.monatlich geht nur mit par.jaehrlich: true.');
+        }
         p.schalter(par, 'impuls', 'Impulsausgabe');
       default:
         throw ArgumentError.value(typ, 'typ', 'kein Zeitbaustein');

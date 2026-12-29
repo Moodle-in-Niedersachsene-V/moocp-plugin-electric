@@ -139,6 +139,39 @@ void main() {
       expect(js.wert("feld('ein-fehler').textContent"), contains('Ein-Datum'));
     });
 
+    test('Jahresschaltuhr: monatlich setzt jährlich und hält es fest', () {
+      js.ausfuehren('''
+        oeffne('JAHR', { ein: '2026-01-10', aus: '2027-01-20', jaehrlich: false, monatlich: false, impuls: false });
+        feld('monatlich').checked = true;
+        ausloesen(feld('monatlich'), 'change');
+      ''');
+      expect(
+        js.wert("[feld('jaehrlich').checked, feld('jaehrlich').disabled]"),
+        [true, true],
+      );
+      js.ausfuehren('ok();');
+      expect(js.wert('[uebernommen.jaehrlich, uebernommen.monatlich]'), [
+        true,
+        true,
+      ]);
+      expect(js.wert("LogoZeitEigenschaften.parZeilen('JAHR', uebernommen)"), [
+        '10.–20. monatlich',
+        '2026–2027',
+      ]);
+      expect(
+        js.wert(
+          "LogoZeitEigenschaften.parZeilen('JAHR', "
+          "Object.assign({}, uebernommen, { aus: '2026-01-20', impuls: true }))",
+        ),
+        ['10. monatlich, Impuls', '2026'],
+      );
+      js.ausfuehren('''
+        feld('monatlich').checked = false;
+        ausloesen(feld('monatlich'), 'change');
+      ''');
+      expect(js.wert("feld('jaehrlich').disabled"), false);
+    });
+
     test('die Zeilen unter dem Baustein', () {
       expect(
         js.wert(

@@ -81,7 +81,7 @@
     },
     JAHR: {
       titel: 'Jahresschaltuhr',
-      kurz: 'Schaltet um 00:00 Uhr am Ein-Datum ein und am Aus-Datum aus; am Aus-Datum ist der Ausgang schon aus. „jährlich“ wiederholt den Zeitraum in jedem Jahr von Ein- bis Aus-Jahr, „monatlich“ schaltet in jedem Monat des Zeitraums von Tag bis Tag. Mit „Impulsausgabe“ ist der Ausgang beim Einschalten nur kurz 1.',
+      kurz: 'Schaltet um 00:00 Uhr am Ein-Datum ein und am Aus-Datum aus; am Aus-Datum ist der Ausgang schon aus. „jährlich“ wiederholt den Zeitraum in jedem Jahr vom Ein- bis zum Aus-Jahr; über Neujahr beginnt er zuletzt im Jahr davor. „monatlich“ schaltet in jedem Monat dieser Jahre von Tag bis Tag, die Monate der Daten zählen dann nicht. Mit „Impulsausgabe“ ist der Ausgang beim Einschalten nur kurz 1.',
       anschluesse: [['Ausgang', '1 im Zeitraum']],
     },
     KOMFORT: {

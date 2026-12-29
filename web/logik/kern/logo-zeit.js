@@ -140,6 +140,7 @@
       if (datumMs(par.ein) === null) saetze.push('Das Ein-Datum muss ein Datum von 2000 bis 2099 sein.');
       if (datumMs(par.aus) === null) saetze.push('Das Aus-Datum muss ein Datum von 2000 bis 2099 sein.');
       if (!JAHR_SCHALTER.every((s) => typeof par[s] === 'boolean')) saetze.push('Jährlich, monatlich und Impulsausgabe sind ja oder nein.');
+      else if (par.monatlich && !par.jaehrlich) saetze.push('Monatlich geht nur zusammen mit jährlich.');
       return saetze;
     },
     parZuZahlen: (par) => [datumZahl(par.ein), datumZahl(par.aus), JAHR_SCHALTER.reduce((m, s, i) => m | (par[s] ? 1 << i : 0), 0)],
@@ -515,67 +516,71 @@
   /** Der Ausschalttag; fehlt er in dem Monat, der Erste des Folgemonats. */
   const ausschaltMs = (jahr, monat, tag) => (tag <= tageImMonat(jahr, monat) ? tagMs(jahr, monat, tag) : tagMs(jahr, monat + 1, 1));
 
-  /** Die Einschaltzeiträume [von, bis) der Jahresschaltuhr. */
+  /**
+   * Die Einschaltzeiträume [von, bis) der Jahresschaltuhr, aufsteigend und ohne Überlappung. Monatlich zählen von den
+   * Daten nur Tag und Jahr. Ein Zeitraum über Neujahr beginnt nur, wenn er noch im Aus-Jahr endet. Mit Impulsausgabe
+   * gibt es kein Ausschalten: bis ist null, und vom Aus-Datum zählt nur das Jahr.
+   */
   function zeitraeume(par) {
     const [eJ, eM, eT] = par.ein.split('-').map(Number);
     const [aJ, aM, aT] = par.aus.split('-').map(Number);
-    const ende = datumMs(par.aus);
-    const liste = [];
-    const nimm = (jahr, monat, von, bis) => {
-      // Fehlt der Einschalttag in dem Monat, entfällt das Einschalten.
-      if (eT <= tageImMonat(jahr, monat) && von < bis) liste.push([von, bis]);
-    };
-    // Ein Tag des Monats bis zum nächsten Aus-Tag; gleiche Tage ergeben keinen Zeitraum.
-    const monatsweise = (jahr, monat, vorEnde) => {
-      const von = tagMs(jahr, monat, eT);
-      if (aT !== eT && (!vorEnde || von < ende)) nimm(jahr, monat, von, ausschaltMs(jahr, aT > eT ? monat : monat + 1, aT));
-    };
-    if (!par.jaehrlich && !par.monatlich) {
-      nimm(eJ, eM, datumMs(par.ein), ende);
-    } else if (!par.monatlich) {
-      // Jede Saison, die in einem Jahr des Bereichs beginnt, auch über Neujahr.
-      const spaeter = aM > eM || (aM === eM && aT >= eT);
-      for (let j = eJ; j <= aJ; j++) nimm(j, eM, tagMs(j, eM, eT), ausschaltMs(spaeter ? j : j + 1, aM, aT));
-    } else if (!par.jaehrlich) {
-      for (let m = eJ * 12 + eM - 1; m <= aJ * 12 + aM - 1; m++) monatsweise(Math.floor(m / 12), (m % 12) + 1, true);
+    const beginne = [];
+    if (par.monatlich) {
+      for (let j = eJ; j <= aJ; j++) for (let m = 1; m <= 12; m++) beginne.push([j, m]);
+    } else if (par.jaehrlich) {
+      for (let j = eJ; j <= aJ; j++) beginne.push([j, eM]);
     } else {
-      for (let j = eJ; j <= aJ; j++) {
-        const letzter = aM >= eM ? aM : aM + 12;
-        for (let m = eM; m <= letzter; m++) monatsweise(m > 12 ? j + 1 : j, m > 12 ? m - 12 : m, false);
+      beginne.push([eJ, eM]);
+    }
+    /** Jahr und Monat des Ausschaltens; der Monat darf 13 sein. */
+    const endeZu = (j, m) => {
+      if (par.monatlich) return [j, aT > eT ? m : m + 1];
+      if (par.jaehrlich) return [aM > eM || (aM === eM && aT >= eT) ? j : j + 1, aM];
+      return [aJ, aM];
+    };
+    const liste = [];
+    for (const [j, m] of beginne) {
+      // Fehlt der Einschalttag in dem Monat, entfällt das Einschalten.
+      if (eT > tageImMonat(j, m)) continue;
+      const von = tagMs(j, m, eT);
+      if (par.impuls) {
+        liste.push([von, null]);
+        continue;
       }
+      if (par.monatlich && aT === eT) continue;
+      const [bJ, bM] = endeZu(j, m);
+      const bis = ausschaltMs(bJ, bM, aT);
+      if (von < bis && bis < tagMs(aJ + 1, 1, 1)) liste.push([von, bis]);
     }
     return liste;
   }
 
   function jahresplan(par) {
     const liste = zeitraeume(par);
-    const pulse = liste.map((z) => z[0]).sort((a, b) => a - b);
-    const menge = new Set(pulse);
-    // Aneinander stoßende und überlappende Zeiträume sind einer: Nur seine Ränder sind Pegelwechsel.
-    const bloecke = [];
-    for (const [von, bis] of liste.slice().sort((a, b) => a[0] - b[0])) {
-      const letzter = bloecke[bloecke.length - 1];
-      if (letzter && von <= letzter[1]) letzter[1] = Math.max(letzter[1], bis);
-      else bloecke.push([von, bis]);
+    const pulse = new Set(liste.map((z) => z[0]));
+    // Fällt ein Ausschalten auf das nächste Einschalten, bleibt der Ausgang an: Beide Ränder heben sich auf.
+    const raender = [];
+    for (const [von, bis] of liste) {
+      if (raender[raender.length - 1] === von) raender.pop();
+      else raender.push(von);
+      if (!par.impuls) raender.push(bis);
     }
-    const raender = bloecke.flat();
-    const danach = (werte, ms) => {
+    const danach = (ms) => {
       let a = 0;
-      let b = werte.length;
+      let b = raender.length;
       while (a < b) {
         const mitte = (a + b) >> 1;
-        if (werte[mitte] > ms) b = mitte;
+        if (raender[mitte] > ms) b = mitte;
         else a = mitte + 1;
       }
       return a;
     };
-    const punkte = par.impuls ? pulse : raender;
     return {
       impuls: par.impuls,
-      wert: (ms) => danach(raender, ms) % 2,
-      naechster: (ms) => { const i = danach(punkte, ms); return i < punkte.length ? punkte[i] : null; },
-      pulsBei: (ms) => menge.has(ms),
-      zeitpunkte: punkte,
+      wert: (ms) => (par.impuls ? 0 : danach(ms) % 2),
+      naechster: (ms) => { const i = danach(ms); return i < raender.length ? raender[i] : null; },
+      pulsBei: (ms) => pulse.has(ms),
+      zeitpunkte: raender,
     };
   }
 
@@ -728,11 +733,14 @@
       });
       schalter('impuls');
     } else if (typ === 'JAHR') {
-      for (const feld of ['ein', 'aus']) {
+      // Mit Impulsausgabe zählt vom Aus-Datum nur das Jahr.
+      for (const feld of par.impuls ? ['ein'] : ['ein', 'aus']) {
         neu(ANDERE_ZEIT, feld === 'ein' ? 'Ein-Datum' : 'Aus-Datum',
           [DATUM_TAGE, -DATUM_TAGE].map((d) => eine(datumVerschoben(par, feld, d))));
       }
-      JAHR_SCHALTER.forEach(schalter);
+      schalter('jaehrlich');
+      neu(ANDERE_EINSTELLUNG, SCHALTERNAME.monatlich, [eine(Object.assign({}, par, { jaehrlich: true, monatlich: !par.monatlich }))]);
+      schalter('impuls');
     }
     return liste;
   }
