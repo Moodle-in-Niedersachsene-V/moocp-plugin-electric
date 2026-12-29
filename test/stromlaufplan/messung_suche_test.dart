@@ -2,7 +2,7 @@
 // ungünstigste Pläne mit 10 Quellen (fünf Setz- und fünf Rücksetzschalter,
 // dazu so viele Haltekreise, wie die Zustandszahl verlangt); dazu ein einzelner
 // Schritt mit vielen Wettläufen bis zur Grenze `PlanSim.MAX_ZUSTAENDE`. Prüft nichts, gibt
-// nur Zeiten aus (Messwerte in den Tickets 26 und 52); deshalb Tag `messung`,
+// nur Zeiten aus (Messwerte in den Issues #83 und #109); deshalb Tag `messung`,
 // standardmäßig übersprungen:
 //
 //   dart test test/stromlaufplan/messung_suche_test.dart --run-skipped -t messung

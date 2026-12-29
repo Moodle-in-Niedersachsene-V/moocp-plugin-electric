@@ -1,5 +1,5 @@
 // Der Prüfkern des Stromlaufplans über QuickJS, wie das Plugin ihn aufruft:
-// Die Beispiele aus Ticket 03 treffen ihr erwartetes Ergebnis, Fehler kommen
+// Die Beispiele aus Issue #60 treffen ihr erwartetes Ergebnis, Fehler kommen
 // als die vereinbarten Ausnahmen, und die Auswertung für die STACK-Frage
 // stimmt mit dem Kennzeichen des Kerns überein.
 import 'dart:convert';

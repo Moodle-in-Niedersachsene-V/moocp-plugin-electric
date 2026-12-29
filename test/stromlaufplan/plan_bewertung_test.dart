@@ -1,5 +1,5 @@
 // Die Aufgabenprüfung und die Teillösungen des Stromlaufplans über QuickJS:
-// Jeder Prüfpunkt hat einen Fall, der aus einem der Beispiele aus Ticket 03
+// Jeder Prüfpunkt hat einen Fall, der aus einem der Beispiele aus Issue #60
 // mit genau einem absichtlichen Fehler gebaut ist; die drei Beispiele selbst
 // bestehen die Prüfung.
 import 'dart:convert';
