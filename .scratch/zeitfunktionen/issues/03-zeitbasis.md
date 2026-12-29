@@ -1,6 +1,6 @@
 # 03 Zeitbasis und SimSteuerung
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02 (nur kalender.js)
 
 Grundlage: [Spezifikation](../spec.md)

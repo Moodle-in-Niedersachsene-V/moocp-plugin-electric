@@ -4,7 +4,8 @@ import 'json_lesen.dart';
 class Baustein {
   final String id;
 
-  /// AND, NAND, OR, NOR, XOR, NOT, RS, Q, M (Merker) oder I. Ob der Typ gültig ist,
+  /// AND, NAND, OR, NOR, XOR, NOT, RS, Q, M (Merker), I oder ein Zeitbaustein
+  /// (EAV, WOCHE, JAHR, KOMFORT, TAKT, ZUFALL, TREPPE). Ob der Typ gültig ist,
   /// entscheidet der Prüfkern, damit die Meldung dieselbe bleibt wie im Editor.
   final String typ;
 
@@ -19,6 +20,10 @@ class Baustein {
   final List<int> negEin;
   final bool negAus;
 
+  /// Die Parameter eines Zeitbausteins, ungeprüft wie gelesen: Eine Abgabe mit
+  /// falschem `par` wird gemeldet (`pruefeZeitparameter`), nicht abgewiesen.
+  final Object? par;
+
   /// Lage im Editor; für die Bewertung ohne Bedeutung, geht aber nicht verloren.
   final num? x;
   final num? y;
@@ -30,6 +35,7 @@ class Baustein {
     this.ein,
     this.negEin = const [],
     this.negAus = false,
+    this.par,
     this.x,
     this.y,
   });
@@ -41,6 +47,7 @@ class Baustein {
     ein: j.textlisteOderNull('ein'),
     negEin: j.ganzzahlen('neg_ein'),
     negAus: j.wahrheitswertOderNull('neg_aus') ?? false,
+    par: j.ohne(const {})['par'],
     x: j.zahlOderNull('x'),
     y: j.zahlOderNull('y'),
   );
@@ -52,6 +59,7 @@ class Baustein {
     'ein': ?ein,
     if (negEin.isNotEmpty) 'neg_ein': negEin,
     if (negAus) 'neg_aus': true,
+    'par': ?par,
     'x': ?x,
     'y': ?y,
   };

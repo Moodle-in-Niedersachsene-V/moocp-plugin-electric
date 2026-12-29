@@ -17,3 +17,6 @@ Zeitbausteine lassen sich platzieren, einstellen und simulieren; beide Simulatio
 - `fremdeWerte` startet keinen Takt. Im Plan mit LOGO! gibt es genau eine Uhr und einen Takt, und Stellen wirkt auf das Programm.
 
 ## Comments
+- Aus Ticket 03: `SimSteuerung` reicht `'takt'` nur weiter, solange eine Zeit läuft. Die Uhr muss auch laufen, wenn nichts aussteht oder die Schaltung steht; hier lösen.
+- Aus Ticket 04: Der Stil der Uhr steht in `web/gemeinsam/editor/uhr.css` (nicht in `teile.css`), damit Fragen der Logikaufgabe ohne Zeitbausteine unverändert bleiben.
+- Aus Ticket 06: `ENTWURF_FELDER` in beiden `erstellen.js` kennt `zeitbausteine` noch nicht.

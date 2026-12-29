@@ -40,7 +40,7 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 
 **EAV.** Trg 0→1 startet TH; bleibt Trg 1, wird Q nach TH 1. Trg 1→0 startet TL; bleibt Trg 0, wird Q nach TL 0. Ein Wechsel vor Ablauf bricht die laufende Zeit ab. Die Zeit 0 wirkt im selben Schritt.
 
-**ZUFALL.** Wie `EAV`; an der Flanke wird die Zeit aus 0 bis TH (oder 0 bis TL) im Raster 10 ms gezogen. Der Kern zieht aus einem übergebenen Keim, nie aus dem Zufall der Umgebung.
+**ZUFALL.** Wie `EAV`; an der Flanke wird die Zeit aus 0 bis TH (oder 0 bis TL) im Raster 10 ms gezogen. Der Kern zieht aus einem übergebenen Keim, nie aus dem Zufall der Umgebung. Eine gezogene 0 bei TH oder TL über 0 wirkt nicht im selben Schritt, sondern ist sofort fällig, damit die Suche nicht vom Keim abhängt.
 
 **TAKT.** En 0→1 beginnt mit TH (Q=1), dann TL (Q=0), und so fort. En=0: Q=0, der Takt beginnt beim nächsten En von vorn. Inv negiert nur bei En=1.
 
@@ -48,9 +48,9 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 
 **KOMFORT.** Bei Q=0 (und außerhalb einer laufenden Vorwarnung) schaltet Trg 0→1 ein, Ta startet an der steigenden Flanke. Bleibt Trg mindestens TL auf 1, gilt Dauerlicht: kein Ende, keine Vorwarnung. Sonst Vorwarnung wie beim Treppenlicht und Aus bei T. Trg 0→1 schaltet aus, solange der Baustein eingeschaltet ist (auch in der Vorwarnung, in der Q kurz 0 ist; Annahme). R=1 hat Vorrang und setzt Q und Ta zurück; danach schaltet erst eine neue Flanke wieder ein.
 
-**WOCHE.** Drei Nocken, je mit Wochentagen, Ein-Zeit und Aus-Zeit (Minuten genau); jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1. Folge: Mo–Fr 22:00 bis 06:00 schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das.
+**WOCHE.** Drei Nocken, je mit Wochentagen, Ein-Zeit und Aus-Zeit (Minuten genau); jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1; hat ein Nocken dieselbe Ein- und Aus-Zeit, gilt Aus. Folge: Mo–Fr 22:00 bis 06:00 schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das.
 
-**JAHR.** Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Jährlich: jedes Jahr des Jahresbereichs, auch über Neujahr. Monatlich: von Tag bis Tag in jedem Monat des Zeitraums. Keins von beiden: einmal von Datum bis Datum. Beides: monatlich, aber nur in den Monaten Ein bis Aus jedes Jahres (Annahme). Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet er am 1. des Folgemonats (Annahme). Bereich 2000 bis 2099.
+**JAHR.** Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Jährlich: jedes Jahr des Jahresbereichs, auch über Neujahr. Monatlich: von Tag bis Tag in jedem Monat des Zeitraums. Keins von beiden: einmal von Datum bis Datum. Beides: monatlich, aber nur in den Monaten Ein bis Aus jedes Jahres (Annahme). Der Jahresbereich nennt die Jahre, in denen ein Zeitraum beginnt; der letzte läuft ins Folgejahr. Liegt bei einmaligem Schalten das Aus-Datum nicht nach dem Ein-Datum, schaltet die Uhr nie; ebenso monatlich bei gleichem Tag. Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet er am 1. des Folgemonats (Annahme). Bereich 2000 bis 2099.
 
 **Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0 (Annahme zur Länge). Er kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen.
 
@@ -159,13 +159,13 @@ Umwelt  = { zeit: ms, uhr: [0|1 je Uhr], keim: Zahl }
 Zustand = { w: [Werte], p: [je Zeitbaustein {phase, start, trg, r}], keim }
 ```
 
-`rechne` ist bei gleichen Argumenten idempotent (Pflicht der Naht zum Plan). In der Suche ist `zeit` immer 0. Beim Laden meldet die Datei ihre Typen über `LogoSim.ergaenzeTypen(TYPEN)` an; ohne sie kennt `LogoSim` sie nicht.
+`uhren` liefert für Uhren mit Impulsausgabe 0; für einen Impuls ruft der Aufrufer `rechne` mit `werte | impuls` und danach mit `werte`. `laeuftAb` setzt die Folgezeit ab der Frist; der Aufrufer setzt `umwelt.zeit` auf die Frist. `rechne` ist bei gleichen Argumenten idempotent (Pflicht der Naht zum Plan). In der Suche ist `zeit` immer 0. Beim Laden meldet die Datei ihre Typen über `LogoSim.ergaenzeTypen(TYPEN)` an; ohne sie kennt `LogoSim` sie nicht.
 
 **`web/gemeinsam/editor/zeitbasis.js`** (`EditorTeile.Zeitbasis`): `new Zeitbasis({ jetzt, takt, beginn, naechstes, fuehreAus, melde })`. `naechstes()` → `{ frist (Laufzeit in ms), kennung, rang } | null`, `fuehreAus(kennung, frist)`, höchstens 1000 je Takt. Methoden: `laufzeit()`, `kalender()`, `stelleUhr(kalenderMs)`, `tick()`, `stoppe()`.
 
 **`web/gemeinsam/editor/uhr.js`** (`EditorTeile.Uhr`): `new Uhr({ dialog, kennung, lies, stelle })` → `{ element, zeichne() }`.
 
-**`web/gemeinsam/kern/zeitablauf.js`** (`ElektroZeitablauf`): `pruefeForm(anforderung, namen)` → Sätze; `pruefe(anforderung, maschine)` → `{ erfuellt, spur: [{bei, uhr, text}], grund }`. Maschine: `einschalten(betaetigt, uhr)` → [Zustand], `stelle(z, namen, wert, zeit)` → [Zustand], `stelleUhr(z, uhr, zeit)` → [Zustand], `naechstes(z, zeit)` → `{frist, ereignis} | null`, `fuehreAus(z, ereignis, zeit)` → [Zustand], `wert(z, ausdruck)` → 0 | 1 | 2 (unbestimmt), `schluessel(z)`. Sie kennt weder LOGO! noch Relais.
+**`web/gemeinsam/kern/zeitablauf.js`** (`ElektroZeitablauf`): `pruefeForm(anforderung, namen)` → Sätze; `pruefe(anforderung, maschine)` → `{ erfuellt, spur: [{bei, uhr, text}], grund }`. Maschine: `einschalten(betaetigt, uhr)` → [Zustand], `stelle(z, namen, wert, zeit)` → [Zustand], `stelleUhr(z, uhr, zeit)` → [Zustand], `naechstes(z, zeit)` → `{frist, ereignis} | null`, `fuehreAus(z, ereignis, zeit)` → [Zustand], `wert(z, ausdruck)` → 0 | 1 | 2 (unbestimmt), `schluessel(z)` samt allen ausstehenden Fristen. Sie kennt weder LOGO! noch Relais.
 
 **Naht `plan-sim.js`:** `schritt(zustand, ein, umwelt)` bekommt ein drittes Argument, `ereignisse(zustand)` wird benutzt, neu und freiwillig sind `laeuftAb(zustand, b, umwelt)`, `uhren`, `naechsterSchaltpunkt`, `uhrGraph`. Neue Ereignisse: `{art:'innen', c, b, zeitpunkt}` und `{art:'uhr', werte, impuls, zeitpunkt}`. Der Planzustand trägt `umwelt` nur bei einem Innenleben mit Zeit; `umwelt.zeit` und `keim` stehen nicht im Schlüssel, `umwelt.uhr` schon. Ohne Versorgung gilt der Anfangszustand, die Uhr läuft weiter.
 

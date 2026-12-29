@@ -1,6 +1,6 @@
 # 07 Prüfer für `zeitablauf`
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 Merkmale: riskant
 

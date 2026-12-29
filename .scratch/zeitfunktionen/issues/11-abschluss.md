@@ -16,3 +16,5 @@ Alles, was das Verhalten beschreibt, passt zum neuen Stand.
 - Im Diff der Vergleichsdaten steht nur eingebetteter Code; Punkte und Prüfsummen sind gleich. Ganze Testsuite, Analyzer und Formatter sauber. Beide Editoren im Browser nach der Checkliste geprüft.
 
 ## Comments
+- Der Skill sagt der Lehrkraft: Eine Formregel zum Zeitwert und ein `zeitablauf` zum selben Relais können beide Punkte kosten.
+- Formatbeschreibungen in beiden Werkzeugdateien (`logik_werkzeuge.dart`, `stromlaufplan_werkzeuge.dart`) ergänzen.

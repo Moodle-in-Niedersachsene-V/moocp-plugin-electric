@@ -17,3 +17,5 @@ Relais und Zeitbausteine laufen im Plan auf derselben Zeitbasis.
 - Zeitpunkte und Keim stehen nie im Schlüssel. Bestehende `berichte.json` bleiben gleich.
 
 ## Comments
+- Aus Ticket 06: Der Planvergleich erkennt andere Zeiten nur, wenn die Prüfform des Kerns `par` enthält (`plan-logo.js` über `antwortAusNetz`).
+- Aus Ticket 02: `logo-zeit.js` muss vor `plan-logo.js` geladen sein (`TYP_ZU_CODE` entsteht beim Laden). `bausteinAus` muss Parameter hinter `neg` lesen und `par` über `zahlenZuPar` herstellen. `LogoSim.einschalten` und `schritt` werfen bei Zeitbausteinen; dafür `LogoZeit` nehmen.

@@ -1,17 +1,15 @@
 /*
- * Steuerung der Simulation im Stromlaufplan-Editor (global SimSteuerung): hält den Zustand der Anlage, führt Eingriffe der
- * Bedienung und ablaufende Zeiten als Schritte von PlanSim aus und ist die einzige Zeitquelle des Editors. Sie kennt kein
- * DOM; Uhr und Takt lassen sich von außen vorgeben, sodass Tests die Zeit von Hand weiterstellen. Bauteile mit Innenleben
- * haben keine eigenen Zeitgeber: Ihre ausstehenden Ereignisse kommen über dieselbe Schnittstelle (PlanSim.ereignisse) und
- * laufen auf derselben Uhr.
+ * Steuerung der Simulation im Stromlaufplan-Editor (global SimSteuerung): hält den Zustand der Anlage und führt Eingriffe der
+ * Bedienung und ablaufende Zeiten als Schritte von PlanSim aus. Die Zeit liefert die Zeitbasis (EditorTeile.Zeitbasis), die
+ * einzige Zeitquelle des Editors. Sie kennt kein DOM; Uhr und Takt lassen sich von außen vorgeben, sodass Tests die Zeit
+ * von Hand weiterstellen. Bauteile mit Innenleben haben keine eigenen Zeitgeber: Ihre ausstehenden Ereignisse kommen über
+ * dieselbe Schnittstelle (PlanSim.ereignisse) und laufen auf derselben Uhr.
  *
- * Abhängigkeit: kern/plan-sim.js (und damit plan-bibliothek.js) muss vorher geladen sein.
+ * Abhängigkeit: kern/plan-sim.js (und damit plan-bibliothek.js) und gemeinsam/editor/zeitbasis.js müssen vorher geladen sein.
  *
  *   const steuerung = new SimSteuerung(anlage, optionen);   anlage = PlanSim.uebersetze(aufgabe, schaltung) ohne Fehler
  *   optionen (alle freiwillig)
- *     jetzt          Funktion () → Millisekunden (Vorgabe: Date.now)
- *     takt           { starte(f, ms) → Kennung, stoppe(Kennung) } (Vorgabe: setInterval und clearInterval; fehlen sie,
- *                    gibt es keinen Takt, und der Aufrufer ruft `tick()` selbst)
+ *     jetzt, takt    Uhr und Takt, wie bei EditorTeile.Zeitbasis
  *     beiAenderung   Funktion (art) nach jeder Änderung: 'schritt' (der Zustand hat sich geändert) oder 'takt' (nur die
  *                    Restzeiten haben sich geändert)
  *   steuerung.zustand()              der Zustand (nach PlanSim.einschalten), nie verändern
@@ -43,19 +41,8 @@
 (function (global) {
   'use strict';
 
-  /** So viele Abläufe führt ein Takt höchstens aus: Ein Plan, der Zeitrelais ständig neu startet, hält ihn nicht auf. */
-  const ABLAEUFE_JE_TAKT = 1000;
   /** Sekunden für ein Zeitrelais, dessen Zeit weder im Plan noch in der Aufgabe steht. */
   const STANDARD_ZEIT = 5;
-  const TAKT_MS = 100;
-
-  function standardTakt() {
-    if (typeof global.setInterval !== 'function' || typeof global.clearInterval !== 'function') return null;
-    return {
-      starte: (f, ms) => global.setInterval(f, ms),
-      stoppe: (kennung) => global.clearInterval(kennung),
-    };
-  }
 
   class SimSteuerung {
     constructor(anlage, optionen) {
@@ -65,8 +52,9 @@
       if (anlage && Array.isArray(anlage.fehler) && anlage.fehler.length) {
         throw new Error('SimSteuerung: Die Anlage hat Fehler: ' + anlage.fehler.join(' '));
       }
+      const Zeitbasis = global.EditorTeile && global.EditorTeile.Zeitbasis;
+      if (!Zeitbasis) throw new Error('SimSteuerung: EditorTeile.Zeitbasis (gemeinsam/editor/zeitbasis.js) muss vorher geladen sein.');
       this._anlage = anlage;
-      this._jetzt = typeof o.jetzt === 'function' ? o.jetzt : () => Date.now();
       this._beiAenderung = typeof o.beiAenderung === 'function' ? o.beiAenderung : null;
       // Je ausstehendem Ablauf (Schlüssel k aus PlanSim.ereignisse): { verzoegerung, frist (ms), ohneZeit }
       this._fristen = new Map();
@@ -82,10 +70,16 @@
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
       this._wettlauf = { einheiten: [], stand: '' };
-      this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
-      this._takt = o.takt === undefined ? standardTakt() : o.takt;
-      this._taktKennung = null;
-      if (this._takt) this._taktKennung = this._takt.starte(() => this.tick(), TAKT_MS);
+      // Die Laufzeit beginnt bei 0: Das Einschalten geschieht, bevor die Zeitbasis den Takt startet.
+      this._nimm(this._sim.einschalten(anlage, null), 0);
+      this._basis = new Zeitbasis({
+        jetzt: o.jetzt,
+        takt: o.takt,
+        naechstes: () => this._naechstes(),
+        fuehreAus: (k, frist) => this._laufeAb(k, frist),
+        // Ohne laufende Zeit ändert ein Takt nichts an der Anzeige.
+        melde: (art) => { if (art === 'schritt' || this._fristen.size) this._melde(art); },
+      });
     }
 
     /** Übernimmt das Ergebnis eines Schrittes; `zeitpunkt` ist die Zeit, zu der der Schritt als geschehen gilt. */
@@ -177,9 +171,23 @@
       if (this._zuGross) return { fehler: 'Die Simulation steht still. Mit „Zurücksetzen“ beginnt sie neu.' };
       const r = this._sim.schritt(this._anlage, this._zustand, ereignis);
       if (r.fehler) return { fehler: r.fehler };
-      this._nimm(r, this._jetzt());
+      this._nimm(r, this._basis.laufzeit());
       this._melde('schritt');
       return null;
+    }
+
+    _naechstes() {
+      const offen = [];
+      this._fristen.forEach((f, k) => offen.push({ frist: f.frist, kennung: k, rang: k }));
+      return global.EditorTeile.Zeitbasis.frueheste(offen);
+    }
+
+    _laufeAb(k, frist) {
+      const r = this._sim.schritt(this._anlage, this._zustand, { art: 'zeit', k: k });
+      if (r.fehler) throw new Error('SimSteuerung: ' + r.fehler);
+      // Folgende Zeiten laufen von dem Zeitpunkt, an dem das Relais abgelaufen ist, nicht von dem des Taktes: Ein Takt, der
+      // spät kommt, verschiebt die Kette sonst.
+      this._nimm(r, frist);
     }
 
     zustand() {
@@ -216,7 +224,7 @@
       const rest = {};
       const ohneZeit = [];
       this._fristen.forEach((f, k) => {
-        rest[k] = Math.max(0, f.frist - this._jetzt()) / 1000;
+        rest[k] = Math.max(0, f.frist - this._basis.laufzeit()) / 1000;
         if (f.ohneZeit) ohneZeit.push(k);
       });
       return { rest: rest, ohneZeit: ohneZeit };
@@ -246,26 +254,7 @@
     }
 
     tick() {
-      if (this._gestoppt || this._steht()) return;
-      const jetzt = this._jetzt();
-      let geschaltet = false;
-      for (let n = 0; n < ABLAEUFE_JE_TAKT; n++) {
-        let faellig = null;
-        this._fristen.forEach((f, k) => {
-          if (f.frist > jetzt) return;
-          if (faellig === null || f.frist < faellig.frist || (f.frist === faellig.frist && k < faellig.k)) faellig = { k: k, frist: f.frist };
-        });
-        if (faellig === null) break;
-        const r = this._sim.schritt(this._anlage, this._zustand, { art: 'zeit', k: faellig.k });
-        if (r.fehler) throw new Error('SimSteuerung: ' + r.fehler);
-        // Folgende Zeiten laufen von dem Zeitpunkt, an dem das Relais abgelaufen ist, nicht von dem des Taktes: Ein Takt, der
-        // spät kommt, verschiebt die Kette sonst.
-        this._nimm(r, faellig.frist);
-        geschaltet = true;
-        if (this._steht()) break;
-      }
-      if (geschaltet) this._melde('schritt');
-      else if (this._fristen.size) this._melde('takt');
+      this._basis.tick();
     }
 
     zuruecksetze() {
@@ -277,7 +266,7 @@
       this._kurzschlussAusloeser = [];
       this._kurzschlussNetze = [];
       this._wettlauf = { einheiten: [], stand: '' };
-      this._nimm(r, this._jetzt());
+      this._nimm(r, this._basis.laufzeit());
       this._melde('schritt');
       return null;
     }
@@ -285,8 +274,7 @@
     stoppe() {
       if (this._gestoppt) return;
       this._gestoppt = true;
-      if (this._takt && this._taktKennung !== null) this._takt.stoppe(this._taktKennung);
-      this._taktKennung = null;
+      this._basis.stoppe();
       this._fristen = new Map();
     }
   }

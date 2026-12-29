@@ -1,6 +1,6 @@
 # 06 Datenmodell in Dart
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: keine
 
 Grundlage: [Spezifikation](../spec.md)

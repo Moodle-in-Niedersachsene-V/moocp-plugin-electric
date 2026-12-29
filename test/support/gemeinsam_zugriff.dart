@@ -10,9 +10,13 @@ import 'js_zugriff.dart';
 class GemeinsamZugriff extends JsZugriff {
   GemeinsamZugriff._(super.engine);
 
-  static Future<GemeinsamZugriff> laden() async => GemeinsamZugriff._(
+  /// [weitere] sind Dateien unter `web/`, die nach den gemeinsamen laden.
+  static Future<GemeinsamZugriff> laden([
+    List<String> weitere = const [],
+  ]) async => GemeinsamZugriff._(
     await JsZugriff.ladeEngine([
-      for (final datei in gemeinsameEditorDateien) datei.split('/'),
+      for (final datei in [...gemeinsameEditorDateien, ...weitere])
+        datei.split('/'),
     ], zusatz: File('test/support/fake_dom.js').readAsStringSync()),
   );
 }

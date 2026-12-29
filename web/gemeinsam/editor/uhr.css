@@ -1,0 +1,9 @@
+/*
+ * Stil der Uhr der Simulation (uhr.js), nach teile.css. Eine eigene Datei, damit nur die Fragen und Elemente sie tragen,
+ * die die Uhr laden.
+ */
+.le-uhr { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.le-uhr-zeit { font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-uhr-zeile { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.le-uhr-zeile label { flex: 0 0 5em; }
+.le-uhr-fehler { margin: -4px 0 8px calc(5em + 8px); font-size: 12px; color: #B00020; }

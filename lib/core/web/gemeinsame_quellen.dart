@@ -36,6 +36,18 @@ const gemeinsameEditorDateien = <String>[
   'gemeinsam/editor/pruefrahmen.js',
 ];
 
+/// Die Zeitfunktionen der Editoren unter `web/`, in Ladereihenfolge: nach
+/// [gemeinsameEditorDateien] und vor den Dateien der Aufgabenart, [uhrStil] nach
+/// [gemeinsameEditorStile]. Sie stehen nicht in jenen Listen, weil Frage und
+/// Element der Logikaufgabe sie nicht tragen; der Plan-Editor lädt sie über
+/// `planEditorDateien`, die beiden Seiten `erstellen.html` als Skript-Tags.
+const zeitEditorDateien = <String>[
+  'gemeinsam/kern/kalender.js',
+  'gemeinsam/editor/zeitbasis.js',
+  'gemeinsam/editor/uhr.js',
+];
+const uhrStil = 'gemeinsam/editor/uhr.css';
+
 /// Das Abgeben aus dem Editor in der Aktivität Aufgabe. Es steht nur im Element
 /// dafür, nach [gemeinsameEditorDateien] und vor den Dateien der Aufgabenart,
 /// und in den beiden Seiten `erstellen.html`; [abgabeStil] nach allen Stilen.

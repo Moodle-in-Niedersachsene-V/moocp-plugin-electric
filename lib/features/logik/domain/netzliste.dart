@@ -21,7 +21,9 @@ import 'schaltung.dart';
 ///
 /// Bei vertauschbaren Bausteinen (UND, ODER, …) stehen nur die beschalteten
 /// Eingänge, weil ein offener nicht mitwirkt; bei NICHT, RS, Q und M steht
-/// ein offener Eingang als `offen`. Auch eine ungültige oder unfertige
+/// ein offener Eingang als `offen`. Ein Zeitbaustein steht mit den Namen seiner
+/// Eingänge und seinen geprüften Parametern, etwa `EAV(Trg: I1; TH 5 s, TL 3 s)`;
+/// lassen sie sich nicht lesen, steht `Parameter ungültig`. Auch eine ungültige oder unfertige
 /// Schaltung, etwa eine Abgabe mit Ein- und Ausgängen, die die Aufgabe nicht
 /// hat, ist darstellbar; ihre Fehler stehen am Ende.
 ///
@@ -38,6 +40,7 @@ String netzliste(Schaltung schaltung, {Logikaufgabe? aufgabe}) {
   final aufbau = Aufbau.lies(
     schaltung,
     eingaenge: {...?aufgabe?.eingaenge.map((e) => e.id)},
+    zeitbausteine: aufgabe?.zeitbausteine ?? true,
   );
   final zeilen = <String>[];
 
@@ -155,9 +158,22 @@ String _zeile(Knoten k) {
     Bausteintyp.rs => 'RS(S: ${pins[0]}, R: ${pins.skip(1).join(', ')})',
     final Bausteintyp t when t.vertauschbar =>
       '${t.wort}(${beschaltet.isEmpty ? 'offen' : beschaltet.join(', ')})',
+    final Bausteintyp t when t.istZeit => _zeit(t, pins, k),
     final Bausteintyp t => '${t.wort}(${pins.join(', ')})',
   };
   return '${k.kennung} = $rechts${k.negAus ? ', Ausgang negiert' : ''}';
+}
+
+String _zeit(Bausteintyp typ, List<String> pins, Knoten k) {
+  final parameter = k.parameter!;
+  final angaben = parameter.fehler.isNotEmpty
+      ? 'Parameter ungültig'
+      : [for (final a in parameter.angaben) ?a.kurz].join(', ');
+  final eingaenge = [
+    for (final (i, p) in pins.indexed)
+      i < typ.anschluesse.length ? '${typ.anschluesse[i]}: $p' : p,
+  ].join(', ');
+  return '${typ.kuerzel}(${[if (eingaenge.isNotEmpty) eingaenge, if (angaben.isNotEmpty) angaben].join('; ')})';
 }
 
 String _pin(Pin p) {

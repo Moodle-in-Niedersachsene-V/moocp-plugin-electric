@@ -1,6 +1,6 @@
 # 02 Kalender und Zeitkern
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: keine
 Merkmale: riskant
 

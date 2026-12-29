@@ -128,6 +128,7 @@ class PlanQuellen {
 /// zusammen.
 const planEditorDateien = <String>[
   ...gemeinsameEditorDateien,
+  ...zeitEditorDateien,
   'stromlaufplan/editor/leitungen.js',
   'stromlaufplan/editor/beschriftung.js',
   'stromlaufplan/editor/symbole.js',
@@ -164,5 +165,6 @@ const planErstellStil = 'stromlaufplan/editor/erstellen.css';
 /// `plan.css`.
 const planEditorStile = <String>[
   ...gemeinsameEditorStile,
+  uhrStil,
   'stromlaufplan/editor/plan.css',
 ];

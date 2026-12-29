@@ -22,9 +22,17 @@ final class AufbauGleich extends Aufbauvergleich {
 /// anders ist als am Bezug, verankert an den Ausgängen und Merkern; sie sind
 /// eine Lesehilfe, keine vollständige Liste.
 final class AufbauVerschieden extends Aufbauvergleich {
-  const AufbauVerschieden(this.unterschiede, {super.hinweise});
+  const AufbauVerschieden(
+    this.unterschiede, {
+    this.parameter = const [],
+    super.hinweise,
+  });
 
   final List<String> unterschiede;
+
+  /// Die Unterschiede der Parameter von Zeitbausteinen, die sich entsprechen;
+  /// sie stehen auch in [unterschiede].
+  final List<String> parameter;
 }
 
 /// Vergleicht den Aufbau von [schaltung] mit [bezug], typisch eine Abgabe mit
@@ -32,7 +40,7 @@ final class AufbauVerschieden extends Aufbauvergleich {
 /// vergleicht `Pruefkern.vergleiche`.
 ///
 /// Gleich heißt: derselbe Graph aus Bausteinen mit gleichem Typ, gleichen
-/// Negationen an Ein- und Ausgängen und gleicher Verdrahtung auf die Eingänge,
+/// Parametern (Zeitbausteine), gleichen Negationen an Ein- und Ausgängen und gleicher Verdrahtung auf die Eingänge,
 /// Ausgänge und Merker, die beide Schaltungen beim Namen nennen. Ohne
 /// Bedeutung sind die Nummern der Bausteine (B001 …), ihre Reihenfolge in der
 /// Datei, Positionen, Freitext, Eingangsbausteine statt der Id des Eingangs,
@@ -84,8 +92,9 @@ Aufbauvergleich vergleicheAufbau(
   Logikaufgabe? aufgabe,
 }) {
   final eingaenge = {...?aufgabe?.eingaenge.map((e) => e.id)};
-  final a = Aufbau.lies(schaltung, eingaenge: eingaenge);
-  final b = Aufbau.lies(bezug, eingaenge: eingaenge);
+  final zeit = aufgabe?.zeitbausteine ?? true;
+  final a = Aufbau.lies(schaltung, eingaenge: eingaenge, zeitbausteine: zeit);
+  final b = Aufbau.lies(bezug, eingaenge: eingaenge, zeitbausteine: zeit);
   final hinweise = [
     ..._ohneVerbindung(a, 'In der Schaltung'),
     ..._ohneVerbindung(b, 'Im Bezug'),
@@ -105,7 +114,8 @@ Aufbauvergleich vergleicheAufbau(
     return AufbauGleich(hinweise: hinweise);
   }
 
-  final meldungen = _Unterschiede(na, nb, aufgabe).alle();
+  final vergleich = _Unterschiede(na, nb, aufgabe);
+  final meldungen = vergleich.alle();
   for (final (n, wo) in [(na, 'In der Schaltung'), (nb, 'Im Bezug')]) {
     final anker = n.mehrdeutigBei;
     if (anker != null) {
@@ -129,10 +139,14 @@ Aufbauvergleich vergleicheAufbau(
     );
   }
   const hoechstens = 12;
-  return AufbauVerschieden([
-    ...meldungen.take(hoechstens),
-    if (meldungen.length > hoechstens) 'Dazu weitere Unterschiede.',
-  ], hinweise: hinweise);
+  return AufbauVerschieden(
+    [
+      ...meldungen.take(hoechstens),
+      if (meldungen.length > hoechstens) 'Dazu weitere Unterschiede.',
+    ],
+    parameter: vergleich.parameter,
+    hinweise: hinweise,
+  );
 }
 
 List<String> _ohneVerbindung(Aufbau a, String wo) {
@@ -200,7 +214,11 @@ class _Normalform {
   static String _inhalt(Knoten k, String Function(Pin) pin) {
     final pins = k.wirksamePins.map(pin).toList();
     if (k.typ?.vertauschbar ?? false) pins.sort();
-    return '${k.typ?.kuerzel}${k.negAus ? '!' : ''}(${pins.join(',')})';
+    final angaben = k.parameter?.angaben;
+    final par = angaben == null
+        ? ''
+        : '[${angaben.map((a) => '${a.name}=${a.wert}').join(';')}]';
+    return '${k.typ?.kuerzel}${k.negAus ? '!' : ''}$par(${pins.join(',')})';
   }
 
   void _baue() {
@@ -320,6 +338,9 @@ class _Unterschiede {
   final _Normalform b;
   final Logikaufgabe? aufgabe;
   final _meldungen = <String>[];
+
+  /// Die Meldungen zu Parametern, auch in den Meldungen von [alle].
+  final parameter = <String>[];
   final _verglichen = <(Knoten, Knoten)>{};
 
   List<String> alle() {
@@ -382,6 +403,7 @@ class _Unterschiede {
         'Am Ausgang ${_genitiv(ka, lage)} ${_negation(ka.negAus)}.',
       );
     }
+    _parameter(ka, kb);
     if (ta.vertauschbar) {
       _vertauschbar(ka, kb, lage);
     } else {
@@ -389,13 +411,29 @@ class _Unterschiede {
     }
   }
 
+  void _parameter(Knoten ka, Knoten kb) {
+    if (ka.typ != kb.typ) return;
+    final pa = ka.parameter?.angaben ?? const [];
+    final pb = kb.parameter?.angaben ?? const [];
+    final anders = [
+      for (var i = 0; i < pa.length && i < pb.length; i++)
+        if (pa[i].wert != pb[i].wert)
+          '${pa[i].name} ${pa[i].wert} statt ${pb[i].wert}',
+    ];
+    if (anders.isEmpty) return;
+    final satz = '${ka.kennung}: ${anders.join(', ')}.';
+    parameter.add(satz);
+    _meldungen.add(satz);
+  }
+
   void _platzweise(Knoten ka, Knoten kb, _Lage lage) {
     for (var i = 0; i < ka.pins.length && i < kb.pins.length; i++) {
       final pa = ka.pins[i];
       final pb = kb.pins[i];
       if (a.pinSchluessel(pa) == b.pinSchluessel(pb)) continue;
-      final pin = ka.typ == Bausteintyp.rs
-          ? (i == 0 ? 'Eingang S' : 'Eingang R')
+      final namen = ka.typ?.anschluesse ?? const [];
+      final pin = namen.length > 1 && i < namen.length
+          ? 'Eingang ${namen[i]}'
           : 'Eingang';
       final ort = '$pin ${_genitiv(ka, lage)}';
       if (a.quellSchluessel(pa.quelle) == b.quellSchluessel(pb.quelle)) {

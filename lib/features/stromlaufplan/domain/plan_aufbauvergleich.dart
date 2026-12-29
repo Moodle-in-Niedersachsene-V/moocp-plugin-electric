@@ -1,4 +1,6 @@
 import '../../../core/json/json_lesen.dart';
+import '../../logik/domain/aufbauvergleich.dart';
+import '../../logik/domain/schaltung.dart';
 import 'plan_netzliste.dart';
 import 'plan_pruefkern.dart';
 import 'stromlaufplan.dart';
@@ -53,6 +55,7 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
     this.anderesKennzeichen = const [],
     this.andereBezeichnungen = const [],
     this.anderesProgramm = const [],
+    this.programmParameter = const {},
     this.verbindungen = const PlanVerbindungenNichtVerglichen(),
   });
 
@@ -68,6 +71,10 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
   /// Die Bauteile des Plans, deren Programm ein anderes ist als beim
   /// entsprechenden Bauteil des Bezugs.
   final List<PlanSymbol> anderesProgramm;
+
+  /// Zu einem Bauteil aus [anderesProgramm] die Parameter der Zeitbausteine,
+  /// die anders sind, wie [AufbauVerschieden.parameter] sie nennt.
+  final Map<PlanSymbol, List<String>> programmParameter;
   final PlanVerbindungsvergleich verbindungen;
 
   /// Die Unterschiede in Worten, ein Satz je Eintrag.
@@ -88,7 +95,8 @@ final class PlanAufbauVerschieden extends PlanAufbauvergleich {
         'Andere Anschlussbezeichnungen an ${_nenne(g.plan.first)}: '
             'im Plan ${_bezeichnungen(g.plan)}, '
             'im Bezug ${_bezeichnungen(g.bezug)}.',
-      for (final s in anderesProgramm) 'Anderes Programm: ${_nenne(s)}.',
+      for (final s in anderesProgramm)
+        ['Anderes Programm: ${_nenne(s)}.', ...?programmParameter[s]].join(' '),
       ...switch (verbindungen) {
         PlanVerbindungenNichtVerglichen(:final ununterscheidbar)
             when ununterscheidbar.isEmpty =>
@@ -347,12 +355,17 @@ PlanAufbauVerschieden _unterschiede(
       anderesKennzeichen.isEmpty &&
       nurImPlan.isEmpty &&
       nurImBezug.isEmpty;
+  final anderesProgramm = _anderesProgramm(a, b, gepaartMitAnderemKennzeichen);
   return PlanAufbauVerschieden(
     nurImPlan: nurImPlan,
     nurImBezug: nurImBezug,
     anderesKennzeichen: anderesKennzeichen,
     andereBezeichnungen: andereBezeichnungen,
-    anderesProgramm: _anderesProgramm(a, b, gepaartMitAnderemKennzeichen),
+    anderesProgramm: anderesProgramm,
+    programmParameter: {
+      for (final symbol in anderesProgramm)
+        symbol: _programmParameter(a, b, symbol, gepaartMitAnderemKennzeichen),
+    },
     verbindungen: zuordenbar
         ? _vergleicheNetze(a.netze(), b.netze(entspricht))
         : PlanVerbindungenNichtVerglichen(ununterscheidbar: ununterscheidbar),
@@ -391,6 +404,33 @@ List<PlanSymbol> _anderesProgramm(
   ];
 }
 
+/// Die anderen Parameter der Zeitbausteine im Programm von [symbol], wenn
+/// eindeutig ist, welches Bauteil des Bezugs ihm entspricht.
+List<String> _programmParameter(
+  _Aufbau a,
+  _Aufbau b,
+  PlanSymbol symbol,
+  List<(_Teil, _Teil)> gepaart,
+) {
+  final teil = a.teile.values.firstWhere((t) => t.symbol == symbol);
+  var dort = [
+    for (final (t, u) in gepaart)
+      if (t == teil) u,
+  ];
+  if (dort.isEmpty &&
+      a.teile.values.where((t) => t.merkmal == teil.merkmal).length == 1) {
+    dort = [
+      for (final u in b.teile.values)
+        if (u.merkmal == teil.merkmal) u,
+    ];
+  }
+  final eigenes = teil.schaltung;
+  final anderes = dort.length == 1 ? dort.single.schaltung : null;
+  if (eigenes == null || anderes == null) return const [];
+  final vergleich = vergleicheAufbau(eigenes, anderes);
+  return vergleich is AufbauVerschieden ? vergleich.parameter : const [];
+}
+
 PlanVerbindungenVerglichen _vergleicheNetze(
   Map<String, PlanNetz> a,
   Map<String, PlanNetz> b,
@@ -414,6 +454,7 @@ class _Teil {
     required this.leiter,
     required this.bezeichnungen,
     required this.programm,
+    required this.schaltung,
     required this.symbol,
   });
 
@@ -426,6 +467,9 @@ class _Teil {
   /// [schluessel], damit die Verbindungen auch bei anderem Programm verglichen
   /// werden.
   final String? programm;
+
+  /// Das Programm, falls es sich als Schaltung lesen lässt.
+  final Schaltung? schaltung;
   final PlanSymbol symbol;
 
   /// Alles, woran der Vergleich das Symbol erkennt.
@@ -555,6 +599,9 @@ class _Aufbau {
         leiter: leiter is String ? leiter : '',
         bezeichnungen: bezeichnungen.join(','),
         programm: netze.innenleben[id],
+        schaltung: netze.innenleben.containsKey(id)
+            ? _schaltung(b['inneres'])
+            : null,
         symbol: symbole[id]!,
       );
     }
@@ -584,5 +631,15 @@ class _Aufbau {
       for (final n in gruppen.keys.toList()..sort())
         (gruppen[n]!, zeilen[n] ?? ''),
     ], const []);
+  }
+}
+
+Schaltung? _schaltung(Object? inneres) {
+  try {
+    return inneres == null
+        ? Schaltung.leer
+        : Schaltung.ausJson(JsonObjekt.von(inneres, 'Programm'));
+  } on FormatFehler {
+    return null;
   }
 }

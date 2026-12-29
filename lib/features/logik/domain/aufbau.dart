@@ -1,4 +1,5 @@
 import 'schaltung.dart';
+import 'zeitbaustein.dart';
 
 /// Die Bausteintypen, wie der Prüfkern sie kennt (`TYPEN` in `logo-sim.js`),
 /// mit dem Wort, das Rückmeldung und Korrektur benutzen.
@@ -9,15 +10,36 @@ enum Bausteintyp {
   nor('NOR', 'NOR', 4, vertauschbar: true),
   xor('XOR', 'XOR', 2, vertauschbar: true),
   nicht('NOT', 'NICHT', 1),
-  rs('RS', 'RS', 2),
+  rs('RS', 'RS', 2, anschluesse: ['S', 'R']),
   ausgang('Q', 'Q', 1),
-  merker('M', 'Merker', 1);
+  merker('M', 'Merker', 1),
+  eav('EAV', 'EAV', 1, istZeit: true, anschluesse: ['Trg']),
+  woche('WOCHE', 'Wochenschaltuhr-Baustein', 0, istZeit: true),
+  jahr('JAHR', 'Jahresschaltuhr-Baustein', 0, istZeit: true),
+  komfort(
+    'KOMFORT',
+    'Komfortschalter',
+    2,
+    istZeit: true,
+    anschluesse: ['Trg', 'R'],
+  ),
+  takt('TAKT', 'Impulsgeber', 2, istZeit: true, anschluesse: ['En', 'Inv']),
+  zufall('ZUFALL', 'Zufallsgenerator', 1, istZeit: true, anschluesse: ['En']),
+  treppe(
+    'TREPPE',
+    'Treppenlichtschalter',
+    1,
+    istZeit: true,
+    anschluesse: ['Trg'],
+  );
 
   const Bausteintyp(
     this.kuerzel,
     this.wort,
     this.pinzahl, {
     this.vertauschbar = false,
+    this.istZeit = false,
+    this.anschluesse = const [],
   });
 
   /// `typ` im Schaltungsformat.
@@ -30,6 +52,13 @@ enum Bausteintyp {
   /// nur die Menge der beschalteten Pins. Bei RS (Setzen, Rücksetzen), NICHT,
   /// Q und M zählt der Platz.
   final bool vertauschbar;
+
+  /// Ein Zeitbaustein mit Parametern (`par`); es gibt ihn nur in Aufgaben, die
+  /// Zeitbausteine anbieten.
+  final bool istZeit;
+
+  /// Die Namen der Eingänge, wo der Platz zählt und sie verschieden heißen.
+  final List<String> anschluesse;
 
   static Bausteintyp? ausKuerzel(String kuerzel) {
     for (final t in values) {
@@ -77,7 +106,7 @@ class Pin {
 /// Ein Baustein der Schaltung außer den Eingangsbausteinen, die nur für einen
 /// Eingang stehen.
 class Knoten {
-  Knoten._(this.kennung, this.typ, this.negAus, this.stelle);
+  Knoten._(this.kennung, this.typ, this.negAus, this.stelle, this.parameter);
 
   /// Die Id aus der Schaltung, wenn sie dem Muster ihres Typs folgt (B001,
   /// Q1, M1), sonst eine Ersatzkennung X1, X2 …
@@ -89,6 +118,9 @@ class Knoten {
 
   /// Stelle in der Schaltung, nur um Gleichstände fest aufzulösen.
   final int stelle;
+
+  /// Die geprüften Parameter eines Zeitbausteins, sonst `null`.
+  final Zeitparameter? parameter;
 
   final List<Pin> pins = [];
 
@@ -158,8 +190,13 @@ class Aufbau {
   }
 
   /// Liest [schaltung]. [eingaenge] sind die Ids der Eingänge der Aufgabe,
-  /// falls bekannt; der Prüfkern löst eine Quelle zuerst nach ihnen auf.
-  factory Aufbau.lies(Schaltung schaltung, {Set<String> eingaenge = const {}}) {
+  /// falls bekannt; der Prüfkern löst eine Quelle zuerst nach ihnen auf. Ohne
+  /// [zeitbausteine] sind deren Typen unbekannt.
+  factory Aufbau.lies(
+    Schaltung schaltung, {
+    Set<String> eingaenge = const {},
+    bool zeitbausteine = true,
+  }) {
     final fehler = <String>[];
     void melde(String text) {
       if (!fehler.contains(text)) fehler.add(text);
@@ -193,7 +230,10 @@ class Aufbau {
         if (b.typ != 'I') b,
     ];
     for (final (stelle, b) in bloecke.indexed) {
-      final typ = Bausteintyp.ausKuerzel(b.typ);
+      final gefunden = Bausteintyp.ausKuerzel(b.typ);
+      final typ = zeitbausteine || !(gefunden?.istZeit ?? false)
+          ? gefunden
+          : null;
       final muster = switch (typ) {
         Bausteintyp.ausgang => _ausgangsKennung,
         Bausteintyp.merker => _merkerKennung,
@@ -215,7 +255,13 @@ class Aufbau {
         }
       }
       if (typ == null) melde('$kennung: unbekannter Bausteintyp.');
-      final k = Knoten._(kennung, typ, b.negAus, stelle);
+      final parameter = typ != null && typ.istZeit
+          ? pruefeZeitparameter(typ, b.par)
+          : null;
+      for (final f in parameter?.fehler ?? const <String>[]) {
+        melde('$kennung: $f');
+      }
+      final k = Knoten._(kennung, typ, b.negAus, stelle, parameter);
       knoten.add(k);
       nachId.putIfAbsent(b.id, () => k);
       if (alias.containsKey(b.id)) melde('Eine Kennung kommt doppelt vor.');

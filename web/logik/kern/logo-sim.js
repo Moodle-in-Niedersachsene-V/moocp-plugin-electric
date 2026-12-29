@@ -40,6 +40,19 @@
     M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
   };
 
+  /**
+   * Trägt weitere Bausteintypen ein, so die Zeitfunktionen aus kern/logo-zeit.js: Ohne diese Datei bleiben sie
+   * unbekannt, und Fragen ohne Zeit tragen ihren Code nicht. Ein Typ mit Parametern bringt `pruefePar(par)` → Sätze
+   * und `parZuZahlen(par)` → ganze Zahlen mit; diese hängt antwortAusNetz hinter die Negationen. Ein Name oder Code,
+   * den es schon gibt, ist ein Programmierfehler.
+   */
+  function ergaenzeTypen(typen) {
+    for (const [name, typ] of Object.entries(typen)) {
+      if (name in TYPEN || Object.values(TYPEN).some((t) => t.code === typ.code)) throw new Error(`LogoSim: Bausteintyp ${name} (Code ${typ.code}) gibt es schon.`);
+      TYPEN[name] = typ;
+    }
+  }
+
   /** Nummern der Merker wie in LOGO! (M1 bis M7; Sondermerker gibt es nicht). */
   const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
 
@@ -207,7 +220,12 @@
           quellen.push(null);
         }
       }
-      return { id: b.id, typ: b.typ, quellen, negEin, negAus };
+      const baustein = { id: b.id, typ: b.typ, quellen, negEin, negAus };
+      if (typ.pruefePar) {
+        for (const satz of typ.pruefePar(b.par)) fehler.push(`${b.id}: ${satz}`);
+        baustein.par = b.par;
+      }
+      return baustein;
     });
     for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
 
@@ -222,7 +240,8 @@
    * Übersetztes Netz → Zahlenliste [bl, aus], wie sie lk_bewerte (kern/logo-kern.mac)
    * und bewerteListe (kern/logo-pruef.js) erwarten; dasselbe schreibt der Editor.
    * Je Baustein [typcode, q1, …, qK, neg] mit q: 0 unbeschaltet, -i Eingang i, j Baustein j (ab 1) und neg als
-   * Bitmaske (Bit k-1 = Eingang k, Bit K = Ausgang). Ein fremder Eingang (Quelle {art:'x'}, immer 0) ist ein
+   * Bitmaske (Bit k-1 = Eingang k, Bit K = Ausgang); ein Typ mit Parametern hängt sie als ganze Zahlen an
+   * (parZuZahlen). Ein fremder Eingang (Quelle {art:'x'}, immer 0) ist ein
    * beschalteter Pin und steht als -(n+1) für „Eingang n+1“, den es in der Aufgabe nicht gibt und der nie betätigt
    * wird. Er darf nicht als unbeschaltet stehen: Ein freier Pin wirkt nicht mit, auch nicht negiert, ein fremder
    * Eingang liefert dagegen 0 (negiert 1). So ist die Antwort eine gewöhnliche Zahlenliste, und beide Prüfkerne
@@ -232,7 +251,9 @@
     const fremd = -(netz.eingaenge.length + 1);
     const bl = netz.plan.map((b) => {
       const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-      return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+      const typ = TYPEN[b.typ];
+      return [typ.code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg],
+        typ.parZuZahlen ? typ.parZuZahlen(b.par) : []);
     });
     return [bl, netz.ausgaenge.map((a) => a.block + 1)];
   }
@@ -333,7 +354,7 @@
   }
 
   return {
-    TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+    TYPEN, ergaenzeTypen, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
     startMasken, namensraum, parse: ElektroAusdruck.parse, werte: ElektroAusdruck.werte,
   };
 });

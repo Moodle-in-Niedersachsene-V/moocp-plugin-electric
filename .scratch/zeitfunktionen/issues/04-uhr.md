@@ -1,6 +1,6 @@
 # 04 Uhr als Gleichteil
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02 (nur kalender.js)
 
 Grundlage: [Spezifikation](../spec.md)
