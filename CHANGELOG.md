@@ -7,6 +7,8 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Zeitfunktionen der LOGO! (sieben Zeitbausteine) in Logikaufgabe und Programm der LOGO!, mit Bewertung der Zeit (`immer` und die Anforderungsart `zeitablauf`) und Hinweisen auf unbemerkte Zeiten in der Aufgabenprüfung ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
 - Uhr in der Simulation, die man stellen kann, und eine Zeitbasis für Zeitrelais und Zeitbausteine ([ADR 0030](docs/adr/0030-eine-zeitbasis.md))
 - Behoben: Eine Betätigung kurz vor dem Ablauf eines Zeitrelais konnte sein Schalten in der Simulation verschlucken
+- Hilfe zu den Bausteinen der LOGO! in einfacher Sprache, mit beschriftetem Bild und Zeitdiagrammen, auch in der Leiste, in der Simulation und in den Eigenschaften
+- Taster und Schalter haben im Logikeditor dieselben Zeichen wie im Stromlaufplan
 
 ## 0.9.4
 

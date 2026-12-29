@@ -132,6 +132,7 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 
 - Eine Aufgabe beider Arten kann Zeitbausteine anbieten (Häkchen „Zeitfunktionen“, Feld `zeitbausteine`): Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter, mit dem Verhalten und den Parametern des Originals, soweit Handbuch und Hilfe es belegen ([ADR 0029](adr/0029-zeitbausteine-und-zeitablauf.md)). Ohne das Feld sind sie unbekannt; Aufgaben ohne Zeit ändern sich nicht.
 - Lehrkraft und Lernende bauen sie im Logikeditor und im Programm der LOGO! und stellen ihre Parameter ein; ein Fehler steht am Feld.
+- Die Hilfe erklärt Lernenden, die nicht gut lesen, jeden Baustein in kurzen Sätzen: mit beschriftetem Bild, bei Zeitbausteinen mit jeder Einstellung und Beispielen für den Zeitablauf (außer bei den Schaltuhren).
 - Nicht nachgebildet sind Remanenz und Parameterschutz. Am Original geprüft sind nur einzelne Grenzfälle, nicht das ganze Verhalten.
 
 ### Z2 Zeit in der Simulation

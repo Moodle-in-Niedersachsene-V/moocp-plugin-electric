@@ -28,13 +28,13 @@
     KOMFORT: 'Komfort\u00ADschalter', ZUFALL: 'Zufalls\u00ADgenerator', TREPPE: 'Treppenlicht\u00ADschalter',
   };
   const INFO = {
-    EAV: 'Schaltet verzögert ein und verzögert aus',
-    WOCHE: 'Schaltet an Wochentagen zu Uhrzeiten',
-    JAHR: 'Schaltet nach Datum',
-    KOMFORT: 'Stromstoßschalter mit Ausschaltverzögerung und Dauerlicht',
-    TAKT: 'Asynchroner Impulsgeber: taktet, solange En 1 ist',
-    ZUFALL: 'Verzögert ein und aus um eine zufällige Zeit',
-    TREPPE: 'Treppenlichtschalter mit Ausschaltvorwarnung',
+    EAV: 'Schaltet später ein und später aus',
+    WOCHE: 'Schaltet an Wochentagen zu festen Uhrzeiten',
+    JAHR: 'Schaltet an festen Tagen im Jahr',
+    KOMFORT: 'Licht mit einem Taster: kurz drücken für eine Zeit, lange drücken für Dauerlicht',
+    TAKT: 'Geht immer wieder an und aus, solange En 1 ist',
+    ZUFALL: 'Schaltet nach einer zufälligen Zeit',
+    TREPPE: 'Licht, das nach einer Zeit von selbst ausgeht',
   };
 
   /** Einheiten einer Zeit; die Einheit ist nur Anzeige, gespeichert werden Millisekunden. */

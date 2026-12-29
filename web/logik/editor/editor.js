@@ -1674,25 +1674,33 @@
   }
 
   /**
-   * Kontaktsymbol im Eingangskästchen (46 × 30 px, Grundlinie bei y = 40 = Höhe des Ausgangs): Ruhestellung oder betätigt.
-   * Schließer und Schalter: offen in Ruhe, geschlossen betätigt. Öffner: in Ruhe liegt der Hebel am Haken.
+   * Kontaktsymbol im Eingangskästchen (46 px breit, Grundlinie bei y = 40 = Höhe des Ausgangs): Ruhestellung oder betätigt.
+   * Dieselben Zeichen wie im Stromlaufplan (stromlaufplan/editor/symbole.js), hier liegend: Die Betätigung kommt von oben.
+   * Darum liegt der Hebel des Schließers über der Grundlinie und der des Öffners darunter; beide bewegen sich nach unten.
    */
   function kontaktSymbol(art, an) {
     const g = s('g', { class: 'le-kontakt', transform: 'translate(24 0)' });
-    const B = 40, P1 = 10, P2 = 34;                                    // Grundlinie, linker und rechter Pol
-    let spitze;
-    if (art === 'taster_oeffner') spitze = an ? { x: 26, y: 10 } : { x: P2, y: 22 };
-    else spitze = an ? { x: P2, y: B } : { x: 30, y: 14 };
-    g.append(s('line', { x1: 0, y1: B, x2: P1, y2: B }), s('line', { x1: P2, y1: B, x2: EINGANG.w - 24, y2: B }));   // reicht bis zum Kastenrand und geht in die Pin-Linie über
-    if (art === 'taster_oeffner') g.append(s('line', { x1: P2, y1: B, x2: P2, y2: 22 }));   // Haken, an dem der Hebel anliegt
-    g.append(s('line', { class: 'le-hebel', x1: P1, y1: B, x2: spitze.x, y2: spitze.y }));
-    g.append(s('circle', { class: 'le-pol', cx: P1, cy: B, r: 3 }), s('circle', { class: 'le-pol', cx: P2, cy: B, r: 3 }));
-    if (art === 'schalter') {
-      g.append(s('circle', { class: 'le-knauf', cx: spitze.x, cy: spitze.y, r: 4 }));
-    } else {
-      // Taster: Stößel über der Hebelmitte, betätigt ist er eingedrückt.
-      const mx = (P1 + spitze.x) / 2, my = (B + spitze.y) / 2, oben = an ? my - 5 : my - 12;
-      g.append(s('line', { x1: mx, y1: my, x2: mx, y2: oben }), s('line', { x1: mx - 6, y1: oben, x2: mx + 6, y2: oben }));
+    const B = 40, P1 = 10, P2 = 34, X = 21;                            // Grundlinie, linkes und rechtes Kontaktende, Wirklinie
+    const oeffner = art === 'taster_oeffner';
+    const [ruhe, betaetigt] = oeffner ? [{ x: 37, y: 51.25 }, { x: 30, y: 57 }] : [{ x: 32, y: 22 }, { x: P2, y: B }];
+    const spitze = an ? betaetigt : ruhe;
+    const hebelBei = (e) => B + (e.y - B) * (X - P1) / (e.x - P1);     // Höhe, in der die Wirklinie den Hebel trifft
+    const kopf = 7 + hebelBei(spitze) - hebelBei(ruhe);
+    const linie = (x1, y1, x2, y2, klasse) => g.append(s('line', { class: klasse, x1, y1, x2, y2 }));
+    linie(0, B, P1, B);
+    linie(P2, B, EINGANG.w - 24, B);                                   // reicht bis zum Kastenrand und geht in die Pin-Linie über
+    if (oeffner) linie(P2, B, P2, 50);                                 // Haken, an dem der Hebel in Ruhe anliegt
+    linie(P1, B, spitze.x, spitze.y, 'le-hebel');
+    linie(X - 6, kopf, X + 6, kopf, 'le-betaetigung');
+    if (art === 'schalter') {                                          // Handbetätigung mit Raste: Das V unterbricht die Wirklinie
+      linie(X, kopf, X, kopf + 5, 'le-wirklinie');
+      linie(X, kopf + 11, X, hebelBei(spitze), 'le-wirklinie');
+      linie(X, kopf + 5, X + 5, kopf + 8, 'le-betaetigung');
+      linie(X + 5, kopf + 8, X, kopf + 11, 'le-betaetigung');
+    } else {                                                           // Betätigung durch Drücken, ohne Raste
+      linie(X, kopf, X, hebelBei(spitze), 'le-wirklinie');
+      linie(X - 6, kopf, X - 6, kopf + 5, 'le-betaetigung');
+      linie(X + 6, kopf, X + 6, kopf + 5, 'le-betaetigung');
     }
     return g;
   }
@@ -1807,7 +1815,8 @@
     '.le-punkt { fill: #000; stroke: none; }',
     '.le-kontakt line { stroke: #000; stroke-width: 2; fill: none; stroke-linecap: round; }',
     '.le-kontakt .le-hebel { stroke-width: 2.6; }',
-    '.le-pol, .le-knauf { fill: #000; }',
+    '.le-kontakt .le-betaetigung { stroke-width: 1.6; }',
+    '.le-kontakt .le-wirklinie { stroke-width: 1.4; stroke-dasharray: 3 2; stroke-linecap: butt; }',
   ].join('\n');
 
   /** Eigenständiges SVG (ohne Namensraum) auf weißer Fläche: Titel, Stil, Grundfläche, Inhalt. */
@@ -1871,7 +1880,7 @@
   // ------------------------------------------------------------------
   // Zeitdiagramm für die Hilfe
   // ------------------------------------------------------------------
-  const ZD = { beschriftung: 74, schritt: 34, zeile: 44, hoch: 12, tief: 32, rand: 8 };
+  const ZD = { beschriftung: 74, schritt: 34, breite: 514, zeile: 44, hoch: 12, tief: 32, rand: 8 };
 
   /**
    * Geometrie eines Zeitdiagramms: je Signal eine Zeile mit Rechteckverlauf über gleich breite
@@ -1880,12 +1889,14 @@
    */
   function zeitdiagramm(zeilen) {
     const n = Math.max(0, ...zeilen.map((z) => z[1].length));
+    // Lange Abläufe rücken zusammen, damit das Fenster nicht seitlich rollt.
+    const schritt = n ? Math.min(ZD.schritt, Math.floor((ZD.breite - ZD.beschriftung - ZD.rand) / n)) : ZD.schritt;
     const aus = zeilen.map(([name, werte], r) => {
       const y0 = ZD.rand + r * ZD.zeile;
       const yv = (w) => y0 + (w ? ZD.hoch : ZD.tief);
       const punkte = [];
       werte.forEach((w, k) => {
-        const x0 = ZD.beschriftung + k * ZD.schritt, x1 = x0 + ZD.schritt;
+        const x0 = ZD.beschriftung + k * schritt, x1 = x0 + schritt;
         if (k === 0 || werte[k - 1] !== w) punkte.push({ x: x0, y: yv(w) });
         punkte.push({ x: x1, y: yv(w) });
       });
@@ -1893,7 +1904,7 @@
       const eck = punkte.filter((p, i) => !(i > 0 && i < punkte.length - 1 && punkte[i - 1].y === p.y && punkte[i + 1].y === p.y));
       return { name, y: y0, hochY: yv(1), tiefY: yv(0), werte: werte.slice(), punkte: eck, d: pfad(eck) };
     });
-    return { breite: ZD.beschriftung + n * ZD.schritt + ZD.rand, hoehe: 2 * ZD.rand + zeilen.length * ZD.zeile, schritte: n, zeilen: aus };
+    return { breite: ZD.beschriftung + n * schritt + ZD.rand, schritt, hoehe: 2 * ZD.rand + zeilen.length * ZD.zeile, schritte: n, zeilen: aus };
   }
 
   /** SVG zu zeitdiagramm(): Beschriftung links, 1 und 0 als Marken, feine Linien an den Schritten, Verlauf als Linienzug. */
@@ -1901,7 +1912,7 @@
     const z = zeitdiagramm(zeilen);
     const svg = s('svg', { class: 'le-zeitdiagramm', viewBox: `0 0 ${z.breite} ${z.hoehe}`, width: z.breite, height: z.hoehe, role: 'img' });
     for (let k = 0; k <= z.schritte; k++) {
-      const x = ZD.beschriftung + k * ZD.schritt;
+      const x = ZD.beschriftung + k * z.schritt;
       svg.append(s('line', { class: 'le-zd-raster', x1: x, y1: ZD.rand, x2: x, y2: z.hoehe - ZD.rand }));
     }
     for (const r of z.zeilen) {
@@ -1912,6 +1923,71 @@
       svg.append(s('path', { class: 'le-zd-linie', d: r.d }));
     }
     return svg;
+  }
+
+  // ==================================================================
+  // 3a. Hilfe zu einem Baustein (window.LOGO_HILFE, editor/hilfe.js)
+  // ==================================================================
+  const HB = { faktor: 1.6, faktorKlein: 1.2, spalte: 128, rand: 10, zeile: 14 };
+
+  /** Bild des Bausteins mit beschrifteten Anschlüssen: links die Eingänge, rechts der Ausgang. */
+  function hilfeBild(typ, anschluesse) {
+    const kasten = kastenVon(typ);
+    const pins = typ === 'I' ? [] : typeof kasten.ein === 'number' ? [kasten.ein] : kasten.ein;
+    const links = anschluesse.filter((a) => a[0] !== 'Ausgang'), rechts = anschluesse.find((a) => a[0] === 'Ausgang');
+    // Ein Eingang zeigt alle Arten untereinander; ihr Name steht links, wo er keine Anschlüsse hat.
+    const figuren = typ === 'I'
+      ? Object.keys(ARTTEXT).map((art) => ({ figur: eingangKoerper(art, false), name: ARTTEXT[art] }))
+      : [{ figur: vorlage(typ).figur }];
+    const f = typ === 'I' ? HB.faktorKlein : HB.faktor, bild = kasten.h * f;
+    const x0 = HB.spalte + PIN * f, x1 = x0 + (kasten.w + PIN) * f;
+    const breite = x1 + HB.spalte, hoehe = figuren.length * (bild + HB.rand) + HB.rand;
+    const svg = s('svg', { class: 'le-hilfe-bild', viewBox: `0 0 ${breite} ${hoehe}`, width: breite, height: hoehe, role: 'img' });
+    const marke = (x, y, anker, [name, , stichwort]) => {
+      const oben = stichwort ? y - HB.zeile / 2 : y;
+      svg.append(s('text', { class: 'le-hilfe-pin', x, y: oben, dy: '0.35em', 'text-anchor': anker, text: name }));
+      if (stichwort) svg.append(s('text', { class: 'le-hilfe-stichwort', x, y: oben + HB.zeile, dy: '0.35em', 'text-anchor': anker, text: stichwort }));
+    };
+    figuren.forEach(({ figur, name }, i) => {
+      const y0 = HB.rand + i * (bild + HB.rand);
+      svg.append(s('g', { transform: `translate(${x0} ${y0}) scale(${f})` }, figur));
+      if (name) marke(HB.spalte - 6, y0 + bild / 2, 'end', [name]);
+      if (links.length === pins.length) {
+        links.forEach((a, k) => marke(HB.spalte - 6, y0 + pins[k] * f, 'end', a));
+      } else if (links.length) {
+        // Eine Beschriftung für alle Eingänge: Eine Klammer fasst sie zusammen.
+        const oben = y0 + pins[0] * f, unten = y0 + pins[pins.length - 1] * f;
+        svg.append(s('path', { class: 'le-hilfe-klammer', d: `M${HB.spalte - 4} ${oben}h-6V${unten}h6` }));
+        marke(HB.spalte - 16, (oben + unten) / 2, 'end', links[0]);
+      }
+      if (rechts) marke(x1 + 6, y0 + kasten.aus * f, 'start', rechts);
+    });
+    return svg;
+  }
+
+  /** Der Inhalt der Hilfe zu einem Baustein als Liste von Elementen. */
+  function hilfeInhalt(typ) {
+    const hilfe = (global.LOGO_HILFE || {})[typ];
+    if (!hilfe) return [h('p', { text: 'Für diesen Baustein gibt es keinen Hilfetext.' })];
+    const absatz = (text) => h('p', { class: 'le-hilfe-kurz', text });
+    const titel = (text) => h('h3', { class: 'le-hilfe-unter', text });
+    const tabelle = (kopf, zeilen) => h('table', { class: 'le-hilfe-tabelle' },
+      h('thead', null, h('tr', null, h('th', { text: kopf }), h('th', { text: 'Bedeutung' }))),
+      h('tbody', null, ...zeilen.map(([a, b]) => h('tr', null, h('td', { text: a }), h('td', { text: b })))));
+    const teile = [
+      h('div', { class: 'le-hilfe-rahmen' }, hilfeBild(typ, hilfe.anschluesse)),
+      titel('Wofür?'), absatz(hilfe.wofuer),
+      titel('So geht es'), ...hilfe.kurz.map(absatz), h('p', { class: 'le-hilfe-klein', text: '1 heißt: an. 0 heißt: aus.' }),
+    ];
+    for (const d of hilfe.diagramme || []) {
+      teile.push(titel(d.titel ? 'Beispiel: ' + d.titel : 'Beispiel'), h('div', { class: 'le-zd-rahmen' }, zeitdiagrammSvg(d.zeilen)));
+      if (d.par) teile.push(h('p', { class: 'le-hilfe-klein', text: 'Ein Kästchen ist 1 Sekunde.' }));
+      teile.push(absatz(d.text));
+    }
+    teile.push(titel('Anschlüsse'), tabelle('Anschluss', hilfe.anschluesse));
+    if (hilfe.einstellungen) teile.push(titel('Einstellungen'), tabelle('Einstellung', hilfe.einstellungen));
+    if (hilfe.wissen) teile.push(titel('Gut zu wissen'), ...hilfe.wissen.map(absatz));
+    return teile;
   }
 
   // ==================================================================
@@ -2436,7 +2512,7 @@
       } else if (wd) {
         text = 'Mit „Zurück“ und „Weiter“ durch den Ablauf gehen. Rote Rahmen und Leitungen haben Signal 1; die gelb-orange markierten Ein- und Ausgänge kommen in der Anforderung vor.';
       } else if (laeuft) {
-        text = 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter anklicken. Rote Rahmen und Leitungen haben Signal 1.';
+        text = 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter anklicken. Rote Rahmen und Leitungen haben Signal 1. Rechtsklick auf einen Baustein zeigt seine Hilfe.';
       } else if (lesen) {
         text = 'Nur Ansicht: Die Schaltung lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert die Schaltung aus.';
       } else if (platzTyp) {
@@ -2449,7 +2525,7 @@
           // Nur im Erstellmodus (Seite „Ausprobieren“): Lernende öffnen die Eigenschaften nicht per Doppelklick.
           + (erstellen ? 'Doppelklick auf einen Ein- oder Ausgang öffnet Nummer, Name, Beschreibung und Schaltverhalten. ' : '')
           + (modell.hatZeit() ? 'Doppelklick auf eine Zeitfunktion (oder Enter) öffnet ihre Zeiten. ' : '')
-          + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Entf löscht, Strg+Mausrad zoomt.';
+          + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen), in der Leiste die Hilfe. Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Entf löscht, Strg+Mausrad zoomt.';
       }
       statusZeile.textContent = text;
     }
@@ -2483,14 +2559,20 @@
     }
 
     // ---------------- Kontextmenü ----------------
-    /** Rechtsklick auf der Fläche (nur im Bearbeitungsmodus): Menü je nach Ziel. */
+    /** Rechtsklick auf der Fläche: Menü je nach Ziel; in der Simulation nur die Hilfe. */
     function kontextmenue(e) {
       e.preventDefault();                      // auf der Fläche nie das Menü des Browsers
       schliesseMenue();
-      if (lesen || sim || zug.aktion || dialoge.offen) return;
-      status.meldung = '';
+      if (lesen || zug.aktion || dialoge.offen) return;
       const p = punkt(e);
       const knotenId = modell.knotenBei(p.x, p.y);
+      if (sim) {
+        // Nicht am Eingang: Auf einem Tablet öffnete langes Drücken eines Tasters sonst das Menü.
+        const typ = knotenId && modell.knoten(knotenId).typ;
+        if (typ && typ !== 'I') oeffneMenue(e, [['Hilfe', () => zeigeHilfe(typ)]]);
+        return;
+      }
+      status.meldung = '';
       let eintraege = null;
       if (knotenId) {
         const ids = auswahlIds();
@@ -2516,25 +2598,10 @@
     // ---------------- Fenster (Hilfe, Eigenschaften) ----------------
     const hatEigenschaften = (typ) => typ === 'I' || typ === 'Q' || typ === 'M' || istZeitTyp(typ);
 
-    /** Hilfe zu einem Baustein, Eingang oder Ausgang aus window.LOGO_HILFE (editor/hilfe.js). */
+    /** Hilfe zu einem Baustein, Eingang oder Ausgang. */
     function zeigeHilfe(typ) {
       const hilfe = (global.LOGO_HILFE || {})[typ];
-      const inhalt = h('div', { class: 'le-dialog-inhalt' });
-      if (!hilfe) {
-        inhalt.append(h('p', { text: 'Für diesen Baustein gibt es keinen Hilfetext.' }));
-      } else {
-        inhalt.append(h('p', { class: 'le-hilfe-kurz', text: hilfe.kurz }));
-        if (hilfe.anschluesse && hilfe.anschluesse.length) {
-          inhalt.append(h('table', { class: 'le-hilfe-tabelle' },
-            h('thead', null, h('tr', null, h('th', { text: 'Anschluss' }), h('th', { text: 'Bedeutung' }))),
-            h('tbody', null, ...hilfe.anschluesse.map(([a, b]) => h('tr', null, h('td', { text: a }), h('td', { text: b }))))));
-        }
-        if (hilfe.zeitdiagramm) {
-          inhalt.append(h('h3', { class: 'le-hilfe-unter', text: 'Zeitdiagramm' }), h('div', { class: 'le-zd-rahmen' }, zeitdiagrammSvg(hilfe.zeitdiagramm)));
-          if (hilfe.zeitdiagramm_text) inhalt.append(h('p', { class: 'le-hilfe-zd-text', text: hilfe.zeitdiagramm_text }));
-        }
-      }
-      oeffneDialog(hilfe ? hilfe.titel : 'Hilfe', inhalt, true).focus({ preventScroll: true });
+      oeffneDialog(hilfe ? hilfe.titel : 'Hilfe', h('div', { class: 'le-dialog-inhalt' }, ...hilfeInhalt(typ)), true).focus({ preventScroll: true });
     }
 
     /**
@@ -2647,7 +2714,9 @@
           if (anders) geaendert();
         },
       });
-      oeffneDialog(`Eigenschaften – ${typName(b.typ)} ${b.id}`, form, false);
+      // Die Hilfe klappt im selben Fenster auf: So bleibt stehen, was schon eingetragen ist.
+      const klappe = h('details', { class: 'le-hilfe-klappe' }, h('summary', { text: 'Hilfe: Was bedeuten die Einstellungen?' }), ...hilfeInhalt(b.typ));
+      oeffneDialog(`Eigenschaften – ${typName(b.typ)} ${b.id}`, h('div', null, klappe, form), false);
       fokus.focus({ preventScroll: true });
     }
 
@@ -3269,6 +3338,12 @@
     knoepfe.wiederholen.addEventListener('click', wieder);
     knoepfe.loeschen.addEventListener('click', loescheAuswahl);
     svg.addEventListener('contextmenu', kontextmenue);
+    leiste.addEventListener('contextmenu', (e) => {
+      const eintrag = e.target.closest && e.target.closest('[data-typ]');
+      if (!eintrag || lesen || dialoge.offen || leistenZug.zieht()) return;
+      e.preventDefault();
+      oeffneMenue(e, [['Hilfe', () => zeigeHilfe(eintrag.getAttribute('data-typ'))]]);
+    });
     // Im Lesemodus ist das Kontextmenü im ganzen Editor gesperrt, auch das des Browsers (Leiste, Band, Rückmeldung).
     wurzel.addEventListener('contextmenu', (e) => { if (lesen) e.preventDefault(); });
 
