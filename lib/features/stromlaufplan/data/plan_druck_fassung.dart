@@ -144,15 +144,18 @@ class PlanDruckFassungErzeuger {
     Stromlaufplanaufgabe aufgabe,
   ) {
     final mitLogo = aufgabe.enthaeltLogo;
+    final zeit = mitLogo && aufgabe.zeitbausteine;
     final fuerZeichnung = _fuerZeichnung(aufgabe);
     // Die LOGO! steht erst in der Bibliothek, wenn ihr Kern geladen ist.
     final quellen = mitLogo
         ? [
             _quellen.kernGemeinsam,
+            if (zeit) _quellen.kalender,
             _quellen.sim,
-            _quellen.logoKern,
-            _quellen.editor,
+            zeit ? _quellen.logoZeitKern : _quellen.logoKern,
+            zeit ? _quellen.editorOhneKalender : _quellen.editor,
             _quellen.logoEditor,
+            if (zeit) _quellen.logoZeitEditor,
           ]
         : [_quellen.sim, _quellen.editor];
     final logoAufruf = mitLogo

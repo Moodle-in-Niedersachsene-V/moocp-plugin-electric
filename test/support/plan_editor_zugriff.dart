@@ -23,6 +23,8 @@ class PlanEditorZugriff extends JsZugriff {
     ['gemeinsam', 'editor', 'seiten.js'],
     ['gemeinsam', 'editor', 'ablage.js'],
     ['gemeinsam', 'editor', 'dateiablauf.js'],
+    ['gemeinsam', 'kern', 'kalender.js'],
+    ['gemeinsam', 'editor', 'zeitbasis.js'],
     ['stromlaufplan', 'editor', 'leitungen.js'],
     ['stromlaufplan', 'editor', 'beschriftung.js'],
     ['stromlaufplan', 'editor', 'symbole.js'],
@@ -39,6 +41,15 @@ class PlanEditorZugriff extends JsZugriff {
     ['stromlaufplan', 'editor', 'erstellen.js'],
   ];
 
-  static Future<PlanEditorZugriff> laden() async =>
-      PlanEditorZugriff._(await JsZugriff.ladeEngine(_dateien));
+  /// Mit [zeitkern] kommt vor `plan-logo.js` der Zeitkern der LOGO! dazu.
+  static Future<PlanEditorZugriff> laden({bool zeitkern = false}) async {
+    final dateien = [..._dateien];
+    if (zeitkern) {
+      dateien.insertAll(dateien.indexWhere((t) => t.last == 'plan-logo.js'), [
+        ['gemeinsam', 'kern', 'kalender.js'],
+        ['logik', 'kern', 'logo-zeit.js'],
+      ]);
+    }
+    return PlanEditorZugriff._(await JsZugriff.ladeEngine(dateien));
+  }
 }

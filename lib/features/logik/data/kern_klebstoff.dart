@@ -16,7 +16,7 @@ var ElektroKern = (function () {
     return schaltungen.map((s) => LogoPruef.bericht(aufgabe, s, daten, undefined, abgabe));
   }
   function uebersetzungsfehler(aufgabe, schaltung) {
-    return LogoSim.uebersetze(aufgabe, schaltung).fehler;
+    return LogoPruef.uebersetze(aufgabe, schaltung).fehler;
   }
   function rueckfuehrungsfehler(schaltung) {
     const bloecke = schaltung && Array.isArray(schaltung.bloecke) ? schaltung.bloecke : [];
@@ -96,7 +96,9 @@ var ElektroKern = (function () {
   // fremde: wie bei bewerte, die Antwortliste einer Abgabe mit Ein- und Ausgängen, die die Aufgabe nicht hat.
   function antwortliste(aufgabe, schaltung, fremde) {
     try {
-      return { liste: LogoSim.antwortListe(aufgabe, schaltung, fremde) };
+      const netz = LogoPruef.uebersetze(aufgabe, schaltung, fremde);
+      if (netz.fehler.length) return { fehler: 'Schaltung ungültig: ' + netz.fehler.join(' ') };
+      return { liste: LogoSim.antwortAusNetz(netz) };
     } catch (fehler) {
       return { fehler: fehler.message };
     }
@@ -118,7 +120,16 @@ var ElektroKern = (function () {
       return { fehler: fehler.message };
     }
   }
+  // Nur Aufgaben mit Zeitbausteinen haben Zeitparameter.
+  function zeitMeldungen(aufgabe) {
+    try {
+      return aufgabe.zeitbausteine === true ? LogoPruef.zeit.mutationen(aufgabe) : [];
+    } catch (fehler) {
+      return [fehler.message];
+    }
+  }
   return {
+    zeitMeldungen,
     teilloesungen,
     bewerte, vergleiche, uebersetzungsfehler, rueckfuehrungsfehler, aufgabeFehler, steigendeAusgaenge,
     ausdrucksbaum, antwortliste, auswertung, kuerzeAuswertung, kennzeichen,

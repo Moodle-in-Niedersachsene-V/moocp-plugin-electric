@@ -90,13 +90,23 @@ class PlanElementErzeuger {
     // Die Prüfung und die LOGO! brauchen die gemeinsamen Kerne; die Simulation
     // läuft sonst ohne sie.
     final logo = aufgabe.enthaeltLogo;
+    final zeit = logo && aufgabe.zeitbausteine;
+    final ablauf = mitPruefung && aufgabe.enthaeltZeitablauf;
     final teile = [
       if (mitPruefung || logo) _quellen.kernGemeinsam,
+      if (zeit || ablauf) _quellen.kalender,
+      if (ablauf) _quellen.zeitablauf,
       _quellen.sim,
-      if (logo) _quellen.logoKern,
+      if (logo) zeit ? _quellen.logoZeitKern : _quellen.logoKern,
       if (mitPruefung) _quellen.pruef,
-      abgabe ? _quellen.editorMitAbgabe : _quellen.editor,
+      if (zeit || ablauf)
+        abgabe
+            ? _quellen.editorMitAbgabeOhneKalender
+            : _quellen.editorOhneKalender
+      else
+        abgabe ? _quellen.editorMitAbgabe : _quellen.editor,
       if (logo) _quellen.logoEditor,
+      if (zeit) _quellen.logoZeitEditor,
       _start(vollbild: aufgabe.anzeige.vollbild == true, abgabe: abgabe),
     ].map(ohneKommentareUndEinzug);
     final herunterladen = aufgabe.anzeige.export == true;

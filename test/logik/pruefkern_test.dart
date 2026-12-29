@@ -54,6 +54,12 @@ void main() {
               .toList()
             ..sort();
 
+      // Die Vergleichsdaten halten den Stand ohne Zeit fest; Aufgaben mit
+      // Zeitbausteinen haben keine.
+      final mitZeit = Logikaufgabe.ausJsonText(
+        _lies(p.join(_beispiele, name, 'aufgabe.json')),
+      ).zeitbausteine;
+
       setUpAll(() {
         aufgabe = Logikaufgabe.ausJsonText(
           _lies(p.join(_beispiele, name, 'aufgabe.json')),
@@ -62,6 +68,10 @@ void main() {
 
       test('pruefeAufgabe trifft die Vergleichsdaten', () {
         final meldungen = bewertung.pruefeAufgabe(aufgabe);
+        if (mitZeit) {
+          expect(meldungen, isEmpty);
+          return;
+        }
         final erwartet = _lies(
           p.join(_vergleich, name, 'aufgabe.pruefeAufgabe.json'),
         );
@@ -95,6 +105,8 @@ void main() {
             expect(verletzt.first.start, start);
           }
         });
+
+        if (mitZeit) continue;
 
         test(
           '$loesung: Bericht als Text und JSON trifft die Vergleichsdaten',

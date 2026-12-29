@@ -19,7 +19,7 @@ In einem Test stehen oft mehrere Fragen auf einer Seite, und Logik- und Stromlau
 
 Elektrisch gilt dieselbe Regel wie für jeden Verbraucher ([ADR 0015](0015-elektrische-simulation-ohne-stroeme.md)): Das Bauteil ist versorgt, wenn an der einen Versorgungsklemme genau ein Außenleiter und an der anderen genau N liegt; ein Eingang ist erregt, wenn das Bauteil versorgt ist und an ihm genau ein Außenleiter liegt; ein Ausgangskontakt leitet, solange sein Ausgang 1 ist. Der Kern ruft den Schritt im selben Durchlauf wie die Beurteilung der Spulen, und die Ausgänge schalten mit ihnen, auch in der Überlappungsprobe. Ohne Versorgung sind alle Ausgänge 0, und der Zustand ist wieder der erzeugte. Der innere Zustand gehört zum Zustand des Plans.
 
-**Eine Uhr.** Bauteile mit Innenleben haben keine Zeitgeber; ihre Zeitereignisse plant die Uhr der Simulation des Plans ein ([ADR 0016](0016-zeit-als-ereignis.md)).
+**Zeit kommt von außen.** Bauteile mit Innenleben haben keine Zeitgeber und lesen keine Uhr. Der Schritt bekommt als Umwelt die Laufzeit, die Stellung der Schaltuhren und den Keim des Zufalls übergeben und ist bei gleichen Argumenten idempotent. Zeitereignisse plant die Zeitbasis der Simulation des Plans ein ([ADR 0030](0030-eine-zeitbasis.md)). Ein Innenleben mit Zeit meldet freiwillig zusätzlich, wie ein Ablauf wirkt, welche Schaltuhren es hat, wann ihr nächster Schaltpunkt ist und welche Übergänge sie in der Suche haben. Nur dann trägt der Zustand des Plans die Umwelt; in seinem Schlüssel stehen die Stellung der Schaltuhren, nicht Laufzeit und Keim. Ohne Versorgung gilt der Anfangszustand, die Uhr läuft weiter.
 
 **Querverweise.** Der übersetzte Plan hält zu jedem Anschluss sein Netz und zu jedem Netz die Anschlüsse mit Kennzeichen und Text. „Was hängt an Eingang I3“ ist damit eine Abfrage auf diesen Tabellen.
 
@@ -34,5 +34,5 @@ Elektrisch gilt dieselbe Regel wie für jeden Verbraucher ([ADR 0015](0015-elekt
 ## Verworfen
 
 - **Eine geteilte Ansicht von Plan und Programm** zum Bearbeiten: im Rahmen einer Testfrage zu eng für beide ([ADR 0024](0024-logo-als-bauteil-im-stromlaufplan.md)).
-- **Zeitgeber im Innenleben:** zwei Uhren für Plan und Programm laufen auseinander und lassen sich in Tests nicht von Hand stellen.
+- **Zeitgeber im Innenleben:** Plan und Programm liefen auseinander und ließen sich in Tests nicht von Hand stellen ([ADR 0030](0030-eine-zeitbasis.md)).
 - **Eine Editor-Instanz je Seite als globales Objekt:** schließt mehrere Fragen mit Editor auf einer Seite aus. Das globale Objekt der Seiten des Erstellmodus bleibt Bindeglied der Seite; der Editorcode selbst liest es nie.

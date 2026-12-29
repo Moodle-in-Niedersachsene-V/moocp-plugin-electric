@@ -7,7 +7,20 @@
  *
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanPruef; dort müssen
  * kern/plan-bibliothek.js, kern/plan-sim.js, gemeinsam/kern/erkundung.js, gemeinsam/kern/ausdruck.js und
- * gemeinsam/kern/auswertung.js vorher geladen sein). Rein und deterministisch: keine Uhr, kein Zufall, kein DOM.
+ * gemeinsam/kern/auswertung.js vorher geladen sein; für eine Aufgabe mit `zeitablauf` auch gemeinsam/kern/kalender.js
+ * und gemeinsam/kern/zeitablauf.js, für Zeitbausteine die Dateien, die plan-logo.js nennt). Rein und deterministisch:
+ * keine Uhr, kein Zufall, kein DOM.
+ *
+ * Zeit (docs/adr/0029-zeitbausteine-und-zeitablauf.md). `immer` und `erreichbar` kennen keine Dauern: Ein Zeitrelais
+ * läuft in jeder Reihenfolge ab. Hat ein Programm im Plan Zeitbausteine (nur mit `zeitbausteine` der Aufgabe gültig),
+ * ist auch jeder Ablauf eines Bausteins und jeder Wechsel der Schaltuhren ein Ereignis, der Zwischenstand während
+ * eines Impulses zählt, und eingeschaltet wird in jeder Stellung der Schaltuhren; `erreichbar` gibt es in solchen
+ * Aufgaben nicht. `zeitablauf` rechnet mit den wirklichen Zeiten: ElektroZeitablauf über `ablaufMaschine`, auch ohne
+ * LOGO!; fremde Schalter, Not-Halt und Sensoren des Plans stehen dabei in jeder Stellung.
+ *
+ * Damit die Seite bedienbar bleibt, haben alle Abläufe eines Berichts zusammen EREIGNISSE_JE_BERICHT Ereignisse, jede
+ * Anforderung `zeitablauf` gleich viele, und sie werden in den Scheiben der Suche nachgerechnet. Die Punkte hängen so
+ * nie von Uhr, Rechner oder Reihenfolge ab.
  *
  * Fehlerarten wie in plan-sim.js: Eine Aufgabe, die sich nicht bewerten lässt, ist ein Eingabefehler und liefert
  * { fehler: 'Satz' } statt eines Ergebnisses; ein Plan mit Fehlern ist keiner, er bekommt einen Bericht mit
@@ -32,6 +45,10 @@
  *       zuordnung) für einen Plan; je Regel
  *       { verstoesse: [{ bauteile: [Kennungen], text }], beurteilt }. Die Aufgabe liefert nur die Stufe der
  *       Strompfadnummern, die geforderten Zeiten und die geforderten Geräte. Ein Plan mit Fehlern hat gueltig false und keine Regeln.
+ *   zeitmutationen(aufgabe) → [Satz]
+ *       Zeiten der Musterlösung (Zeitrelais, Parameter der Zeitbausteine), die keine Anforderung `zeitablauf` mit Punkten
+ *       bemerkt; leer ohne Zeitbausteine und ohne `zeitablauf`. Rechnet höchstens PRUEF_SCHRITTE Schritte und sagt sonst,
+ *       ab welcher Zeit nichts geprüft ist.
  *   zuordnung(schaltung) → { gueltig, fehler, bauteile: [{ kennung, kennzeichen, adressen }] }
  *       Je Bauteil mit Innenleben, dessen Klemmen Adressen haben, was die Regel zuordnung liest: je Adresse, erst die der
  *       Eingänge, { adresse, eingang, angeschlossen (ein Eingang: Seine Klemme liegt an einer Schiene oder ein Weg führt
@@ -60,7 +77,9 @@
  *   starteBewertung(aufgabe, schaltung, optionen) → suche oder { fehler }
  *       Dieselbe Bewertung als Suche, die sich in Scheiben rechnen lässt: suche.laufe(bisMs, jetzt),
  *       suche.laufeSchritte(anzahl) (beide wie bei ElektroErkundung, sie liefern true, wenn die Suche fertig ist),
- *       suche.fertig und suche.bericht (null, bis die Suche fertig ist).
+ *       suche.fertig und suche.bericht (null, bis die Suche fertig ist). Fertig ist sie, wenn auch die Abläufe
+ *       `zeitablauf` nachgerechnet sind. suche.vorlaeufig() liefert den Bericht zum bisherigen Stand: Offene Zeilen
+ *       (mit `offen`) sind nicht erfüllt; solange die Zustandssuche läuft, bringt keine Zeile Punkte.
  *       optionen: { daten (aus aufgabeDaten), grenze (größte Zahl verschiedener Zustände, Standard GRENZE) }.
  *   teilloesungen(aufgabe) → [{ kennzeichen, art, bauteile: [Kennungen], schaltung, ohneInneres? }]
  *       Je Betriebsmittel der Aufgabe von der Art schuetz, zeitrelais_anzug, zeitrelais_abfall, leuchte, motor3 oder motor6, dessen Hauptsymbol (das Bauteil, dessen
@@ -94,7 +113,8 @@
  *       Zeit, die dort nicht läuft, bleibt für ihn ohne Wirkung); welchen Endstand eines Wettlaufs die Folge meint, sagt nur
  *       `folge` („dabei: …“). Unbestimmt: ein Plan ist ungültig, hat mehr als MAX_QUELLEN Quellen, ein einzelner Schritt ist
  *       zu groß zum Durchrechnen, oder die Suche erreicht die Grenze (optionen.grenze, Standard GRENZE); unbestimmt gilt nie
- *       als gleich.
+ *       als gleich. Mit Zeitbausteinen, oder bei einer Aufgabe mit Zeit und verschiedenen Zeiten der Relais, ist das
+ *       Ergebnis nur gleich (dieselben Pläne bis auf die Lage, mit denselben Netzen) oder unbestimmt.
  *   auswertungText(aufgabe, bericht, fingerabdruck, kennung, schluessel) → "punkte;z;text"
  *       Das Antwortfeld ans3, mit z über die Zahlen des Fingerabdrucks. Ohne anzeige.feedback der Aufgabe bleibt der
  *       Text leer. Der Text sagt, was Punkte kostet, in 900 Zeichen: die nicht erfüllten Anforderungen mit ihrem Text, die
@@ -107,10 +127,15 @@
  *       Editors: namen (Kennzeichen, die Zeilen nennen), fehltTeile („Schütz Q1“), fehlt (der Satz darüber oder null),
  *       hinweise [{ text, bauteile }] (die Sätze zu `abweichung`, dann die Vermutungen aus `kandidaten`), ursachen (je Zeile
  *       von ergebnisse „Nicht prüfbar, …“ oder null), sperre (Satz, dass weitere Zeilen erst danach zählen, oder null).
- *   auswerter(aufgabe, kennung, schluessel) → { fehler } oder { aendere(schaltung, schreibe) }
- *       Bewertet zu jeder Änderung des Plans in einem Zug und ruft schreibe(antwort, auswertung) mit dem Fingerabdruck als
- *       Text („[2,16,…]“, das Antwortfeld ans1, wie bei der Logikaufgabe) und dem Text der Auswertung; bei einem
- *       Eingabefehler liefert aendere { fehler } und schreibt nichts, sonst null.
+ *   auswerter(aufgabe, kennung, schluessel, optionen) → { fehler } oder { aendere(schaltung, schreibe, scheitere) }
+ *       Bewertet jede Änderung des Plans und ruft schreibe(antwort, auswertung) mit dem Fingerabdruck als Text
+ *       („[2,16,…]“, das Antwortfeld ans1, wie bei der Logikaufgabe) und dem Text der Auswertung; bei einem
+ *       Eingabefehler liefert aendere { fehler } und schreibt nichts, sonst null. Zustandssuche und Abläufe laufen
+ *       zusammen höchstens budgetMs am Stück (500): Sind sie dann nicht fertig, geht sofort die vorläufige Auswertung
+ *       hinaus (nie mehr Punkte als die endgültige), damit der Plan gespeichert ist, und nach dem Rest in Stücken von
+ *       stueckMs (20) die endgültige. Eine neue Änderung verwirft die laufende Rechnung. Eine Ausnahme in einem
+ *       späteren Stück bekommt scheitere(fehler). optionen auch: jetzt() (ms) und warte(fn); ohne Uhr oder Zeitgeber
+ *       (QuickJS) wird in einem Zug gerechnet.
  *
  * Beobachtungsgrößen: der Name einer Größe ist das Kennzeichen des Betriebsmittels der Aufgabe.
  *   taster, schalter, not_halt, grenztaster, naeherungsschalter   betätigt; oeffner(X), schliesser(X)
@@ -158,6 +183,7 @@
  *              start, ablauf, gegenbeispiel,              // nur bei verletzter „immer“-Anforderung
  *              start_endstand,                            // nur wenn das Einschalten mehrere Endstände hat
  *              fehlt, fehlt_arten,                        // nur wenn die Zeile ein Betriebsmittel nennt, das der Plan nicht hat
+ *              offen,                                     // nur im vorläufigen Bericht: die Zeile ist noch nicht nachgerechnet
  *              verstoesse }] }                            // nur bei Formregeln: [{ bauteile, text }]
  *   Eine verletzte „immer“-Anforderung, deren Ausdruck nur oeffner/schliesser liest, hat keinen Ablauf, nur gegenbeispiel mit
  *   einem Satz je Größe („S0 ist im Plan als Schließer gezeichnet.“).
@@ -184,14 +210,19 @@
       require('./plan-sim.js'),
       require('../../gemeinsam/kern/erkundung.js'),
       require('../../gemeinsam/kern/ausdruck.js'),
-      require('../../gemeinsam/kern/auswertung.js')
+      require('../../gemeinsam/kern/auswertung.js'),
+      {
+        zeitablauf: () => require('../../gemeinsam/kern/zeitablauf.js'),
+        kalender: () => require('../../gemeinsam/kern/kalender.js'),
+      }
     );
   } else {
     wurzel.PlanPruef = fabrik(
-      wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.ElektroErkundung, wurzel.ElektroAusdruck, wurzel.ElektroAuswertung
+      wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.ElektroErkundung, wurzel.ElektroAusdruck, wurzel.ElektroAuswertung,
+      { zeitablauf: () => wurzel.ElektroZeitablauf, kalender: () => wurzel.ElektroKalender }
     );
   }
-})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, ElektroErkundung, ElektroAusdruck, ElektroAuswertung) {
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, ElektroErkundung, ElektroAusdruck, ElektroAuswertung, zeitKerne) {
   'use strict';
 
   if (!PlanBibliothek) throw new Error('PlanPruef: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
@@ -200,6 +231,15 @@
   if (!ElektroAusdruck) throw new Error('PlanPruef: ElektroAusdruck (gemeinsam/kern/ausdruck.js) muss vorher geladen sein.');
   if (!ElektroAuswertung) throw new Error('PlanPruef: ElektroAuswertung (gemeinsam/kern/auswertung.js) muss vorher geladen sein.');
   const huelle = ElektroAuswertung.huelle;
+
+  /** Die Zeitkerne trägt nur, wer sie braucht (Frage und Element je Aufgabe); deshalb erst beim Aufruf. */
+  function zeitKern(name, datei) {
+    const kern = zeitKerne[name]();
+    if (!kern) throw new Error('PlanPruef: gemeinsam/kern/' + datei + ' muss geladen sein.');
+    return kern;
+  }
+  const zeitablaufKern = () => zeitKern('zeitablauf', 'zeitablauf.js');
+  const kalenderKern = () => zeitKern('kalender', 'kalender.js');
 
   /** Höchstzahl untersuchter Zustände, wie bei der Logikaufgabe. */
   const GRENZE = 100000;
@@ -211,7 +251,22 @@
   const MAX_QUELLEN = 10;
   /** Der Name der Größe „Kurzschluss“; kein Betriebsmittel darf so heißen. */
   const KURZSCHLUSS = 'kurzschluss';
+  /** So viele Zwischenstände darf das gleichzeitige Betätigen in einem Ablauf haben. */
+  const ZWEIGE_BEIM_BETAETIGEN = 1000;
   const SCHALTEND = ['schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'];
+  /**
+   * So viele Ereignisse haben alle Abläufe `zeitablauf` eines Berichts zusammen, jede Anforderung gleich viele. Die Zahl
+   * lässt acht Anforderungen mit je 1200 Ereignissen zu (ein Impulsgeber mit 1 s Ein- und Ausschaltzeit über 1200 s)
+   * und begrenzt das Nachrechnen auch bei neun Impulsgebern auf wenige Sekunden im Browser. Sie zählt Ereignisse, nicht
+   * Zeit: Die Punkte sind auf jedem Rechner dieselben.
+   */
+  const EREIGNISSE_JE_BERICHT = 12000;
+  const GRUND_OFFEN = 'Das wird noch nachgerechnet.';
+  /**
+   * So lange rechnet `auswerter` höchstens am Stück. Wer abgibt, solange noch gerechnet wird, bekommt die niedrigere
+   * vorläufige Bewertung; das soll nur bei wirklich großen Plänen vorkommen können.
+   */
+  const AM_STUECK_MS = 500;
   /** Namen in Anforderungen: Buchstabe mit Ziffern, davor darf eine Anlagenziffer stehen (`Q1`, `1Q1`). */
   const NAMENMUSTER = '[0-9]*[A-Za-z][A-Za-z0-9_]*';
   /**
@@ -487,11 +542,43 @@
     return '';
   }
 
+  /** Die Betriebsmittel, die ein Ablauf betätigt oder loslässt, ohne Doppelte; nur nach einer Formprüfung ohne Fehler. */
+  function namenDesAblaufs(a) {
+    const namen = [];
+    const nimm = (liste) => (liste || []).forEach((n) => { if (namen.indexOf(n) < 0) namen.push(n); });
+    nimm(a.ein);
+    (a.ablauf || []).forEach((s) => {
+      nimm(s.ein);
+      nimm(s.aus);
+    });
+    return namen;
+  }
+
+  /** Liest eine Anforderung `zeitablauf` in die Zeile; die Ausdrücke in `gilt` belegen dabei ihre Stellen im Namensraum. */
+  function liesAblauf(zeile, a, name, raum, kontext, fehler) {
+    if (kontext.zeitbausteine && (a.beginn === undefined || a.beginn === null)) {
+      fehler.push(name + ': beginn fehlt (Datum und Uhrzeit beim Einschalten, etwa 2026-03-02T08:00:00).');
+    }
+    const saetze = zeitablaufKern().pruefeForm(a, { bedienbar: kontext.bedienbar, groessen: raum.namen, optionen: raum.optionen });
+    saetze.forEach((s) => fehler.push(name + ': ' + s));
+    if (saetze.length > 0) return;
+    zeile.ablauf = a;
+    const genannt = namenDesAblaufs(a);
+    a.erwartet.forEach((e) => {
+      betriebsmittelIn(parseAusdruck(e.gilt, raum).baum, raum.slots).forEach((n) => { if (genannt.indexOf(n) < 0) genannt.push(n); });
+    });
+    zeile.genannt = genannt;
+  }
+
   /** Die gelesene Zeile einer Anforderung (ohne die Voraussetzungen, die erst nach allen Zeilen aufgelöst werden). */
-  function liesZeile(a, nr, raum, fehler) {
+  function liesZeile(a, nr, raum, kontext, fehler) {
     const name = zeilenName(a, nr);
     if (!istText(a.id)) fehler.push(name + ': Es fehlt die Kennung (id).');
-    if (['immer', 'erreichbar', 'form'].indexOf(a.art) < 0) fehler.push(name + ': Die Art „' + a.art + '“ gibt es nicht.');
+    if (['immer', 'erreichbar', 'form', 'zeitablauf'].indexOf(a.art) < 0) fehler.push(name + ': Die Art „' + a.art + '“ gibt es nicht.');
+    // Ein Zeuge aus einer zeitlich unmöglichen Reihenfolge gäbe Punkte zu Unrecht (docs/adr/0029).
+    if (a.art === 'erreichbar' && kontext.zeitbausteine) {
+      fehler.push(name + ': „erreichbar“ gibt es in Aufgaben mit Zeitbausteinen nicht; dafür ist „zeitablauf“ da.');
+    }
     pruefePunkte(a, name, fehler);
     const zeile = {
       id: a.id,
@@ -504,7 +591,9 @@
       bedingung: null,
       genannt: [],
       voraus: [],
+      ablauf: null,
     };
+    if (a.art === 'zeitablauf') liesAblauf(zeile, a, name, raum, kontext, fehler);
     if (a.art === 'form' && !istText(a.regel)) fehler.push(name + ': Es fehlt die Regel.');
     if (a.art === 'immer' || a.art === 'erreichbar') {
       zeile.baum = liesAusdruck(a, name, raum, fehler);
@@ -539,7 +628,7 @@
     });
   }
 
-  function liesAnforderungen(aufgabe, raum, umfeld, fehler) {
+  function liesAnforderungen(aufgabe, raum, umfeld, kontext, fehler) {
     const roh = Array.isArray(aufgabe.anforderungen) ? aufgabe.anforderungen : [];
     if (roh.length === 0) {
       fehler.push('Die Aufgabe hat keine Anforderungen.');
@@ -549,7 +638,7 @@
       fehler.push('Jede Anforderung muss ein Objekt sein.');
       return [];
     }
-    const zeilen = roh.map((a, k) => liesZeile(a, k + 1, raum, fehler));
+    const zeilen = roh.map((a, k) => liesZeile(a, k + 1, raum, kontext, fehler));
     roh.forEach((a, k) => {
       if (a.art === 'form') pruefeFormzeile(a, zeilenName(a, k + 1), umfeld, fehler);
     });
@@ -600,7 +689,9 @@
     const quellen = quellenAus(betriebsmittel);
     if (quellen.length > MAX_QUELLEN) fehler.push(MELDUNG_ZU_VIELE_QUELLEN);
     const umfeld = formUmfeld(aufgabe);
-    const zeilen = liesAnforderungen(aufgabe, raum, umfeld, fehler);
+    const zeitbausteine = aufgabe.zeitbausteine === true;
+    const bedienbar = new Set(quellen.filter((q) => q.ort !== 'zeit').map((q) => q.kennzeichen));
+    const zeilen = liesAnforderungen(aufgabe, raum, umfeld, { zeitbausteine: zeitbausteine, bedienbar: bedienbar }, fehler);
     if (fehler.length > 0) return { fehler: fehler, daten: null };
     const such = baueSuchpruefungen(zeilen);
     return {
@@ -609,6 +700,8 @@
         betriebsmittel: betriebsmittel,
         quellen: quellen,
         slots: raum.slots,
+        raum: raum,
+        zeitbausteine: zeitbausteine,
         zeilen: zeilen,
         pruefungen: such.pruefungen,
         stelle: such.stelle,
@@ -859,9 +952,64 @@
     return liste;
   }
 
-  /** Das Ereignis der Suche als Ereignis von PlanSim. */
-  function simEreignis(e) {
-    return e.art === 'zeit' ? { art: 'zeit', k: e.k } : { art: 'eingang', liste: e.liste, i: e.i };
+  /** Das Ereignis der Suche als Ereignis von PlanSim; `z` ist der Zustand davor. */
+  function simEreignis(z, e) {
+    if (e.art === 'zeit') return { art: 'zeit', k: e.k };
+    if (e.art === 'innen') return { art: 'innen', c: e.c, b: e.b };
+    // Den Impuls gibt die Suche als zwei Ereignisse: erst die Pegel mit ihm, später die ohne ihn.
+    if (e.art === 'uhr') return { art: 'uhr', werte: e.werte };
+    if (e.art === 'pulsende') return { art: 'uhr', werte: z.puls };
+    return { art: 'eingang', liste: e.liste, i: e.i };
+  }
+
+  // ------------------------------------------------------------------
+  // Zeit der Bauteile mit Innenleben
+  // ------------------------------------------------------------------
+  /** Ob ein Programm im Plan Zeitbausteine oder Schaltuhren hat. */
+  const hatInnereZeit = (anlage) => anlage.inneres.some((c) => c.zeit === true);
+
+  const hatImpuls = (impuls) => Object.keys(impuls).some((id) => impuls[id].indexOf(1) >= 0);
+
+  /** Die Pegel der Schaltuhren mit den Impulsen, die gerade anstehen. */
+  function mitImpuls(werte, impuls) {
+    const aus = {};
+    Object.keys(werte).forEach((id) => { aus[id] = werte[id].map((w, k) => w | impuls[id][k]); });
+    return aus;
+  }
+
+  /**
+   * Die Stellungen der Schaltuhren beim Einschalten: { uhr (Pegel), puls (die Pegel nach dem Impuls) oder null, impuls
+   * oder null }: jede mögliche Stellung, dazu jeder Zeitpunkt genau auf einem Impuls.
+   */
+  function uhrStarts(graph) {
+    const starts = graph.starts.map((werte) => ({ uhr: werte, puls: null, impuls: null }));
+    const bekannt = new Set();
+    Object.keys(graph.folgen).forEach((von) => graph.folgen[von].forEach((f) => {
+      const schluessel = ElektroErkundung.kanonisch([f.werte, f.impuls]);
+      if (!hatImpuls(f.impuls) || bekannt.has(schluessel)) return;
+      bekannt.add(schluessel);
+      starts.push({ uhr: mitImpuls(f.werte, f.impuls), puls: f.werte, impuls: f.impuls });
+    }));
+    return starts;
+  }
+
+  /** Während eines Impulses trägt der Zustand der Suche in `puls` die Pegel, die nach ihm gelten. */
+  function mitPuls(zustand, puls) {
+    return puls ? Object.assign({}, zustand, { puls: puls }) : zustand;
+  }
+
+  /** Was die Schaltuhren der Bauteile bei einem Wechsel der Pegel tun, als Satz. */
+  function uhrText(anlage, davor, werte, impuls) {
+    const teile = [];
+    anlage.inneres.forEach((c) => {
+      if (c.zeit !== true) return;
+      werte[c.id].forEach((w, k) => {
+        const was = impuls[c.id][k] === 1 ? 'gibt einen Impuls' : w === davor[c.id][k] ? null : w === 1 ? 'schaltet ein' : 'schaltet aus';
+        const satz = 'Die Schaltuhr in ' + c.bezeichnung + ' ' + was;
+        if (was !== null && teile.indexOf(satz) < 0) teile.push(satz);
+      });
+    });
+    return teile.length > 0 ? teile.join(', ') : 'Die Schaltuhren schalten';
   }
 
   /**
@@ -884,13 +1032,16 @@
   }
 
   /**
-   * Die Ergebnisse des Einschaltens (`PlanSim.einschaltenAlle`), Nummer k für die Startstellung k. Ist eines zu groß zum
+   * Die Ergebnisse des Einschaltens (`PlanSim.einschaltenAlle`), Nummer k für die Startstellung k, mit den Schaltuhren auf
+   * `uhr` (siehe uhrStarts, null ohne Zeit in den Bauteilen). Ist eines zu groß zum
    * Durchrechnen, steht es an letzter Stelle: Die Suche endet dort, und die übrigen kosteten nur Zeit.
    */
-  function startErgebnisse(anlage, schalter) {
+  function startErgebnisse(anlage, schalter, uhr) {
     const liste = [];
     for (let k = 0; k < Math.pow(2, schalter.length) && !(k > 0 && liste[k - 1].zuGross); k++) {
-      liste.push(ohneFehler(PlanSim.einschaltenAlle(anlage, { bet: startBet(anlage, schalter, k) })));
+      const start = { bet: startBet(anlage, schalter, k) };
+      if (uhr) start.umwelt = { uhr: uhr.uhr };
+      liste.push(ohneFehler(PlanSim.einschaltenAlle(anlage, start)));
     }
     return liste;
   }
@@ -1003,17 +1154,61 @@
    * ist: Dann sagt ihr Ergebnis nichts).
    */
   function maschine(daten, anlage) {
-    const quellenListe = quellenDerAnlage(daten, anlage);
-    const schalter = startSchalter(quellenListe);
+    const echte = quellenDerAnlage(daten, anlage);
+    // Hinter den Quellen stehen in einem Plan mit Zeit in den Bauteilen die Ereignisse, die von selbst kommen (Ablauf
+    // eines Zeitbausteins, Schaltuhr), damit ein Ablauf im Bericht sie nennen kann.
+    const quellenListe = echte.slice();
+    const zeit = hatInnereZeit(anlage);
+    const graph = zeit ? ohneFehler(PlanSim.uhrGraph(anlage)) : null;
+    const uhren = zeit ? uhrStarts(graph) : [null];
+    const zusatz = new Map();
+    const zusatzQuelle = (schluessel, quelle) => {
+      if (!zusatz.has(schluessel)) {
+        const nr = quellenListe.length + 1;
+        quellenListe.push(Object.assign({ nr: nr, fremd: false }, quelle));
+        zusatz.set(schluessel, nr);
+      }
+      return zusatz.get(schluessel);
+    };
+    const uhrQuelle = () => zusatzQuelle('uhr', { kennzeichen: '', name: 'Schaltuhr', bauteil: null, art: 'uhr', ort: 'uhr' });
+    /** Die Ereignisse der Zeit in den Bauteilen nach denen der Quellen; während eines Impulses nur sein Ende und Abläufe. */
+    const zeitEreignisse = (z, betaetigt) => {
+      const ablaeufe = ohneFehler(PlanSim.ereignisse(anlage, z)).filter((e) => e.art === 'innen').map((e) => ({
+        q: zusatzQuelle(e.c + '.' + e.b, { kennzeichen: e.kennzeichen, name: e.kennung, bauteil: e.id, art: 'logo', ort: 'innen' }),
+        art: 'innen', c: e.c, b: e.b, wert: 1, text: 'Bei ' + e.kennung + ' in ' + e.kennzeichen + ' läuft die Zeit ab',
+      }));
+      if (z.puls) {
+        const ende = { q: uhrQuelle(), art: 'pulsende', wert: 0, text: 'Der Impuls ist vorbei' };
+        return [ende].concat(betaetigt.filter((e) => e.art === 'zeit'), ablaeufe);
+      }
+      const uhr = (graph.folgen[ohneFehler(PlanSim.uhrSchluessel(anlage, z.umwelt.uhr))] || []).map((f, i) => {
+        const impuls = hatImpuls(f.impuls);
+        return {
+          q: uhrQuelle(), art: 'uhr', wert: i + 1, werte: impuls ? mitImpuls(f.werte, f.impuls) : f.werte,
+          puls: impuls ? f.werte : null, text: uhrText(anlage, z.umwelt.uhr, f.werte, f.impuls),
+        };
+      });
+      return betaetigt.concat(ablaeufe, uhr);
+    };
+    const ereignisseVon = (z) => {
+      const betaetigt = moeglicheEreignisse(anlage, echte, z);
+      return zeit ? zeitEreignisse(z, betaetigt) : betaetigt;
+    };
+    const schalter = startSchalter(echte);
     const leser = leserDerSlots(daten, anlage);
     const beobachter = neuerBeobachter(daten, anlage);
     let starts = null;
     const startFaelle = () => {
       if (starts === null) {
         starts = [];
-        startErgebnisse(anlage, schalter).forEach((r, k) => {
-          const faelle = faelleVon(r);
-          faelle.forEach((nr) => starts.push({ k: k, endstand: faelle.length > 1 ? nr : undefined, ergebnis: r }));
+        let zuGrossesEnde = false;
+        uhren.forEach((uhr) => {
+          if (zuGrossesEnde) return;
+          startErgebnisse(anlage, schalter, uhr).forEach((r, k) => {
+            zuGrossesEnde = zuGrossesEnde || r.zuGross;
+            const faelle = faelleVon(r);
+            faelle.forEach((nr) => starts.push({ k: k, endstand: faelle.length > 1 ? nr : undefined, ergebnis: r, uhr: uhr }));
+          });
         });
       }
       return starts;
@@ -1023,39 +1218,46 @@
     let zuGross = false;
     const merkeZuGross = (r) => { zuGross = zuGross || r.zuGross; };
     /** Der Zustand eines Falls (siehe faelleVon; ohne `endstand` ist es der einzige), null beim Schwingen. */
-    const zustandDesFalls = (r, endstand) => {
+    const zustandDesFalls = (r, endstand, puls) => {
       merkeZuGross(r);
       beobachter.innere.schritt(r);
-      return r.schwingen !== null || r.zuGross ? null : r.endstaende[endstand || 0].zustand;
+      return r.schwingen !== null || r.zuGross ? null : mitPuls(r.endstaende[endstand || 0].zustand, puls);
     };
     const ergebnis = (z, e) => {
       if (gemerkt.z !== z) gemerkt = { z: z, ergebnisse: new Map() };
-      if (!gemerkt.ergebnisse.has(e.q)) gemerkt.ergebnisse.set(e.q, ohneFehler(PlanSim.schrittAlle(anlage, z, simEreignis(e))));
-      return gemerkt.ergebnisse.get(e.q);
+      const schluessel = e.q + ':' + e.wert;
+      if (!gemerkt.ergebnisse.has(schluessel)) {
+        gemerkt.ergebnisse.set(schluessel, ohneFehler(PlanSim.schrittAlle(anlage, z, simEreignis(z, e))));
+      }
+      return gemerkt.ergebnisse.get(schluessel);
     };
+    /** Die Pegel, die nach einem Impuls gelten, der nach dem Ereignis noch ansteht. */
+    const pulsNach = (z, e) => (e.art === 'uhr' ? e.puls : e.art === 'pulsende' ? null : z.puls);
     return {
       quellenListe: quellenListe,
       beobachter: beobachter,
       startQuellen: (nr) => eingeschalteteQuellen(schalter, startFaelle()[nr].k),
       startFall: (nr) => startFaelle()[nr],
-      betaetigungen: (z) => moeglicheEreignisse(anlage, quellenListe, z),
+      startZusatz: (nr) => (zeit ? uhrStandTeile(anlage, startFaelle()[nr].uhr) : []),
+      betaetigungen: ereignisseVon,
       ergebnis: ergebnis,
       merkeZuGross: merkeZuGross,
+      pulsNach: pulsNach,
       zuGross: () => zuGross,
-      starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.endstand)),
+      starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.endstand, s.uhr === null ? null : s.uhr.puls)),
       moegliche: (z) => {
         const liste = [];
-        moeglicheEreignisse(anlage, quellenListe, z).forEach((e) => {
+        ereignisseVon(z).forEach((e) => {
           const faelle = faelleVon(ergebnis(z, e));
           faelle.forEach((nr) => liste.push(faelle.length > 1 ? Object.assign({ endstand: nr }, e) : e));
         });
         return liste;
       },
-      schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.endstand),
+      schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.endstand, pulsNach(z, e)),
       schluessel: (z) => {
         const s = ohneFehler(PlanSim.zustandsSchluessel(anlage, z));
         beobachter.stellung(s, z);
-        return s + '|' + z.ks;
+        return s + '|' + z.ks + (z.puls ? '*' + ohneFehler(PlanSim.uhrSchluessel(anlage, z.puls)) : '');
       },
       beobachte: (z) => {
         const a = ohneFehler(PlanSim.auswerten(anlage, stellungVon(anlage, z)));
@@ -1069,7 +1271,20 @@
   // ------------------------------------------------------------------
   // Gegenbeispiel in Worten
   // ------------------------------------------------------------------
+  /** Wie die Schaltuhren beim Einschalten stehen, als Satzteile. */
+  function uhrStandTeile(anlage, start) {
+    const teile = [];
+    anlage.inneres.forEach((c) => {
+      if (c.zeit !== true) return;
+      const impuls = start.impuls !== null && start.impuls[c.id].indexOf(1) >= 0;
+      if (impuls) teile.push('die Schaltuhr in ' + c.bezeichnung + ' gibt einen Impuls');
+      else if (start.uhr[c.id].indexOf(1) >= 0) teile.push('die Schaltuhr in ' + c.bezeichnung + ' ist ein');
+    });
+    return teile;
+  }
+
   function ereignisText(q, e) {
+    if (e.text !== undefined) return e.text;
     if (e.art === 'zeit') return 'Die Zeit von ' + q.name + ' läuft ab';
     if (q.ort === 'ausg') return q.name + (e.wert === 1 ? ' auslösen' : ' zurücksetzen');
     if (q.art === 'schalter') return q.name + (e.wert === 1 ? ' einschalten' : ' ausschalten');
@@ -1346,7 +1561,7 @@
     const teile = Array.from(gruppen.keys()).map((wort) => {
       const namen = gruppen.get(wort);
       return aufzaehlung(namen) + (namen.length === 1 ? ' ist ' : ' sind ') + wort;
-    });
+    }).concat(m.startZusatz === undefined ? [] : m.startZusatz(k));
     return 'Einschalten' + (teile.length > 0 ? ' (' + teile.join(', ') + ')' : '');
   }
 
@@ -1434,11 +1649,291 @@
     };
     const start = m.startFall(spur.startNr);
     let z = buche(einschaltenText(m, spur.startNr), start.ergebnis, start.endstand, null);
+    if (z !== null && start.uhr !== null) z = mitPuls(z, start.uhr.puls);
     for (let i = 0; i < spur.ablauf.length && z !== null; i++) {
       const e = spur.ablauf[i];
+      const puls = m.pulsNach(z, e);
       z = buche(schrittText(m, spur.ablauf, i, gedrueckt), m.ergebnis(z, e), e.endstand, e);
+      if (z !== null) z = mitPuls(z, puls);
     }
     return { zeilen: zeilen, schwingen: schwingen };
+  }
+
+  // ------------------------------------------------------------------
+  // Maschine für `zeitablauf` (mit Zeitpunkten)
+  // ------------------------------------------------------------------
+  /** Die Zeit eines Zeitrelais in Sekunden: die am Hauptsymbol im Plan, sonst die der Aufgabe, sonst null. */
+  function relaisZeit(anlage, bm) {
+    const haupt = anlage.bauteile.find((b) => b.id === bm.haupt[0]);
+    if (haupt && typeof haupt.zeit === 'number') return haupt.zeit;
+    return typeof bm.zeit === 'number' ? bm.zeit : null;
+  }
+
+  /**
+   * Ob ein Bauteil mit Innenleben eine Zufallszeit gezogen hat: LogoZeit trägt sie als `d` am Stand des Bausteins. Einen
+   * dritten Wert kennt die Simulation des Plans nicht, mit einer gezogenen Zeit ist ein Ablauf also nicht sicher.
+   */
+  function zufallGezogen(anlage, z) {
+    return anlage.inneres.some((c) => {
+      const p = z.inneres[c.id].zustand.p;
+      return c.zeit === true && Array.isArray(p) && p.some((x) => x.d !== undefined);
+    });
+  }
+
+  /**
+   * Die Maschine für ElektroZeitablauf (Schnittstelle dort beschrieben) über einer Anlage mit allen Betriebsmitteln der
+   * Anforderung. Zustand { z (PlanSim), fristen (je ausstehendem Zeitrelais k: { frist, verzoegerung }), puls (die Pegel
+   * nach einem anstehenden Impuls oder null), uhrBis (die zuletzt abgearbeitete Kalenderzeit), versatz (Kalenderzeit
+   * minus Laufzeit), ksBei (der Zeitpunkt, an dem in einem Schritt ein Kurzschluss auftrat, sonst null: `z.ks` kennt
+   * nur den letzten Schritt), herkunft ({ fremd, rennen }: wie die fremden Schalter stehen und wie der letzte Wettlauf
+   * ausging, als Satzteile) }. Fremde Schalter, Not-Halt und Sensoren nennt kein Ablauf; er gilt in jeder ihrer Stellungen, wie
+   * `immer` in jeder gilt. `leser` wie leserDerSlots, `zaehle` wird je Schritt der Simulation gerufen.
+   */
+  function ablaufMaschine(daten, anlage, leser, zaehle) {
+    const zeitInnen = hatInnereZeit(anlage);
+    const zufall = {
+      satz: 'Das Programm zieht eine Zufallszeit; im Stromlaufplan lässt sich ein solcher Ablauf nicht nachrechnen.',
+    };
+
+    /** Der Zustand der Maschine zum Zustand z der Simulation; `ohne` ist das Relais, dessen Zeit gerade ablief. */
+    function nachher(fristenDavor, z, zeit, rest, ohne) {
+      if (zeitInnen && zufallGezogen(anlage, z)) throw zufall;
+      const fristen = {};
+      ohneFehler(PlanSim.ereignisse(anlage, z)).forEach((e) => {
+        if (e.art !== 'zeit') return;
+        const alt = fristenDavor[e.k];
+        if (alt !== undefined && e.k !== ohne && alt.verzoegerung === e.verzoegerung) fristen[e.k] = alt;
+        else if (e.zeit === null) throw { satz: 'Für ' + e.kennzeichen + ' nennen weder Plan noch Aufgabe eine Zeit.' };
+        else fristen[e.k] = { frist: zeit + Math.round(e.zeit * 1000), verzoegerung: e.verzoegerung };
+      });
+      const ksBei = z.ks === 1 || rest.ksBei === zeit ? zeit : null;
+      return { z: z, fristen: fristen, puls: rest.puls, uhrBis: rest.uhrBis, versatz: rest.versatz, ksBei: ksBei, herkunft: rest.herkunft };
+    }
+
+    /** Die Zustände nach dem Ergebnis eines Schritts; [] heißt, die Schaltung schwingt. */
+    function zustaende(r, fristen, zeit, rest, ohne) {
+      if (r.zuGross) throw { satz: SCHRITT_ZU_GROSS };
+      if (r.schwingen !== null) return [];
+      return r.endstaende.map((e) => {
+        const rennen = istOffen(r) ? entscheidungenVon(r, e).filter((x) => x !== null) : [];
+        const herkunft = rennen.length > 0 ? { fremd: rest.herkunft.fremd, rennen: rennen } : rest.herkunft;
+        return nachher(fristen, e.zustand, zeit, Object.assign({}, rest, { herkunft: herkunft }), ohne);
+      });
+    }
+
+    function schritt(s, ereignis, zeit, rest, ohne) {
+      zaehle();
+      const r = ohneFehler(PlanSim.schrittAlle(anlage, s.z, Object.assign({ zeitpunkt: zeit }, ereignis)));
+      return zustaende(r, s.fristen, zeit, rest, ohne);
+    }
+
+    /** Ein leeres Teilergebnis heißt, ein Zweig schwingt: Dann schwingt das Ganze, sonst ginge er unter. */
+    const alle = (liste, tue) => {
+      const teile = liste.map(tue);
+      return teile.some((x) => x.length === 0) ? [] : [].concat(...teile);
+    };
+    const impulsEnde = (s, zeit) => (s.puls ? schritt(s, { art: 'uhr', werte: s.puls }, zeit, Object.assign({}, s, { puls: null })) : [s]);
+    const bmVon = (name) => anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)];
+    const kippe = (s, bm, zeit) => schritt(s, { art: 'eingang', liste: bm.liste, i: bm.platz }, zeit, s);
+
+    /** Gleichzeitig Betätigtes wird in jeder Reihenfolge verfolgt; die Reihenfolge der Namen entscheidet nichts. */
+    function stelleAlle(s, bms, wert, zeit) {
+      let stufe = [{ s: s, offen: bms.filter((bm) => s.z[bm.liste][bm.platz] !== wert) }];
+      const fertig = [];
+      let schwingt = false;
+      while (stufe.length > 0 && !schwingt) {
+        const weiter = new Map();
+        stufe.forEach((x) => {
+          if (x.offen.length === 0) fertig.push(x.s);
+          x.offen.forEach((bm) => {
+            const offen = x.offen.filter((y) => y !== bm);
+            const folge = kippe(x.s, bm, zeit);
+            if (folge.length === 0) schwingt = true;
+            folge.forEach((n) => {
+              weiter.set(schluessel(n) + '|' + offen.map((y) => y.kennzeichen).join(), { s: n, offen: offen });
+            });
+          });
+        });
+        stufe = Array.from(weiter.values());
+        if (stufe.length > ZWEIGE_BEIM_BETAETIGEN) throw { satz: 'Beim gleichzeitigen Betätigen gibt es mehr als 1000 mögliche Verläufe.' };
+      }
+      return schwingt ? [] : fertig;
+    }
+
+    /** Die Kalenderzeit uhr wird gestellt; genau auf einem Schaltpunkt gibt es dessen Impuls, übersprungene gibt es nicht. */
+    function uhrPegel(uhr) {
+      const werte = ohneFehler(PlanSim.uhren(anlage, uhr));
+      const n = ohneFehler(PlanSim.naechsterSchaltpunkt(anlage, uhr - 1));
+      return n !== null && n.bei === uhr && hatImpuls(n.impuls) ? { jetzt: mitImpuls(werte, n.impuls), danach: werte } : { jetzt: werte, danach: null };
+    }
+
+    function schluessel(s) {
+      const innen = ohneFehler(PlanSim.ereignisse(anlage, s.z)).filter((e) => e.art === 'innen').map((e) => e.c + '.' + e.b + ':' + e.frist);
+      const relais = Object.keys(s.fristen).map((k) => k + ':' + s.fristen[k].frist);
+      return [ohneFehler(PlanSim.zustandsSchluessel(anlage, s.z)), s.ksBei, innen.join(), relais.join(), s.versatz, s.uhrBis,
+        s.puls ? ohneFehler(PlanSim.uhrSchluessel(anlage, s.puls)) : ''].join('|');
+    }
+
+    return {
+      einschalten(betaetigt, uhr) {
+        const bet = anlage.bet.map(() => 0);
+        const spaeter = [];
+        Array.from(new Set(betaetigt)).map(bmVon).forEach((bm) => {
+          if (bm.liste === 'bet') bet[bm.platz] = 1;
+          else spaeter.push(bm);
+        });
+        const pegel = zeitInnen && uhr !== null ? uhrPegel(uhr) : { jetzt: {}, danach: null };
+        const rest = { puls: pegel.danach, uhrBis: uhr, versatz: uhr };
+        const fremde = quellenDerAnlage(daten, anlage).filter((q) => q.fremd && q.ort === 'bet' && SCHALTEND.indexOf(q.art) >= 0);
+        let liste = [];
+        for (let k = 0; k < Math.pow(2, fremde.length); k++) {
+          const start = { bet: bet.slice(), umwelt: { zeit: 0, keim: 1, uhr: pegel.jetzt } };
+          const stellungen = fremde.map((q, j) => {
+            const an = Math.floor(k / Math.pow(2, j)) % 2 === 1;
+            if (an) start.bet[q.bm.platz] = 1;
+            const wort = startZustandWort(q);
+            return q.name + ' ist ' + (an ? wort : wort === 'eingeschaltet' ? 'ausgeschaltet' : 'nicht ' + wort);
+          });
+          zaehle();
+          const r = ohneFehler(PlanSim.einschaltenAlle(anlage, start));
+          const n = zustaende(r, {}, 0, Object.assign({}, rest, { herkunft: { fremd: stellungen, rennen: [] } }));
+          if (n.length === 0) return [];
+          liste = liste.concat(n);
+        }
+        return spaeter.length > 0 ? alle(liste, (s) => stelleAlle(s, spaeter, 1, 0)) : liste;
+      },
+      stelle: (s, namen, wert, zeit) => alle(impulsEnde(s, zeit), (x) => stelleAlle(x, Array.from(new Set(namen)).map(bmVon), wert, zeit)),
+      stelleUhr(s, uhr, zeit) {
+        return alle(impulsEnde(s, zeit), (x) => {
+          const rest = { puls: null, uhrBis: uhr, versatz: uhr - zeit, ksBei: x.ksBei, herkunft: x.herkunft };
+          if (!zeitInnen) return [Object.assign({}, x, rest)];
+          const pegel = uhrPegel(uhr);
+          return schritt(x, { art: 'uhr', werte: pegel.jetzt }, zeit, Object.assign(rest, { puls: pegel.danach }));
+        });
+      },
+      naechste(s, zeit) {
+        const faellig = Object.keys(s.fristen).map((k) => ({ frist: s.fristen[k].frist, ereignis: { art: 'zeit', k: Number(k) } }));
+        ohneFehler(PlanSim.ereignisse(anlage, s.z)).forEach((e) => {
+          if (e.art === 'innen') faellig.push({ frist: e.frist, ereignis: { art: 'innen', c: e.c, b: e.b } });
+        });
+        if (zeitInnen && s.uhrBis !== null) {
+          const n = ohneFehler(PlanSim.naechsterSchaltpunkt(anlage, s.uhrBis));
+          if (n !== null) faellig.push({ frist: n.bei - s.versatz, ereignis: { art: 'uhr', punkt: n } });
+        }
+        if (s.puls) faellig.push({ frist: zeit, ereignis: { art: 'pulsende' } });
+        if (faellig.length === 0) return null;
+        const frist = Math.min.apply(null, faellig.map((f) => f.frist));
+        return { frist: frist, ereignisse: faellig.filter((f) => f.frist === frist).map((f) => f.ereignis) };
+      },
+      fuehreAus(s, e, zeit) {
+        if (e.art === 'pulsende') return impulsEnde(s, zeit);
+        if (e.art === 'uhr') {
+          const impuls = hatImpuls(e.punkt.impuls);
+          const werte = impuls ? mitImpuls(e.punkt.werte, e.punkt.impuls) : e.punkt.werte;
+          const rest = Object.assign({}, s, { puls: impuls ? e.punkt.werte : null, uhrBis: e.punkt.bei });
+          return schritt(s, { art: 'uhr', werte: werte }, zeit, rest);
+        }
+        return schritt(s, e, zeit, s, e.art === 'zeit' ? e.k : undefined);
+      },
+      wert(s, ausdruck, zeit) {
+        const a = ohneFehler(PlanSim.auswerten(anlage, stellungVon(anlage, s.z)));
+        // Ein Kurzschluss zählt für den Zeitpunkt, an dem er auftrat; danach nur, wenn er andauert.
+        const z = Object.assign({}, s.z, { ks: s.ksBei === zeit || a.ungeschuetzt ? 1 : 0 });
+        const vektor = leser.map((l) => l(z, a));
+        return ElektroAusdruck.werte(parseAusdruck(ausdruck, daten.raum).baum, { aus: vektor }, { aus: vektor });
+      },
+      zusatz: (s) => s.herkunft.fremd.concat(s.herkunft.rennen).join(', ') || null,
+      schluessel: schluessel,
+    };
+  }
+
+  /** Die Optionen für ElektroZeitablauf: der Anteil einer Anforderung an EREIGNISSE_JE_BERICHT. */
+  function ablaufOptionen(daten) {
+    const anzahl = daten.zeilen.filter((z) => z.art === 'zeitablauf').length;
+    return { ereignisse: Math.floor(EREIGNISSE_JE_BERICHT / Math.max(1, anzahl)) };
+  }
+
+  // ------------------------------------------------------------------
+  // Prüfung der Aufgabe: Bemerkt eine Anforderung eine andere Zeit?
+  // ------------------------------------------------------------------
+  /** So viele Schritte der Simulation darf die Prüfung der Zeiten insgesamt rechnen; so bleibt ihre Dauer begrenzt. */
+  const PRUEF_SCHRITTE = 40000;
+  const ANDERE_ZEIT = 'Keine Anforderung bemerkt eine andere Zeit bei';
+
+  /**
+   * Alle Zeiten der Musterlösung mit ihren Änderungen, wie ElektroZeitablauf.unbemerktSatz sie liest: je { meldung, wo,
+   * kennung, varianten: [{ plan: geänderte Musterlösung, name }] }.
+   */
+  function zeitAenderungen(anlage, muster) {
+    const liste = [];
+    const mit = (id, aendere) => Object.assign({}, muster, {
+      bauteile: muster.bauteile.map((b) => (b.id === id ? aendere(b) : b)),
+    });
+    anlage.betriebsmittel.forEach((bm) => {
+      if (bm.abwesend || ortDerArt(bm.art) !== 'zeit') return;
+      const zeit = relaisZeit(anlage, bm);
+      if (zeit === null) return;
+      // Im Raster 10 ms, wie die Zeiten der Bausteine.
+      // Bei sehr kurzen Zeiten rundet der Faktor auf dieselbe Zeit zurück; dann ist es ein Schritt des Rasters.
+      const zeiten = [1.2, 0.8].map((f) => {
+        const x = Math.round(zeit * f * 100) / 100;
+        return x !== zeit ? x : Math.round(zeit * 100 + Math.sign(f - 1)) / 100;
+      }).filter((x) => x > 0 && x !== zeit);
+      liste.push({ meldung: ANDERE_ZEIT, kennung: bm.name, wo: 'Zeit',
+        varianten: zeiten.map((x) => ({ plan: mit(bm.haupt[0], (b) => Object.assign({}, b, { zeit: x })), name: null })) });
+    });
+    muster.bauteile.forEach((teil) => {
+      PlanSim.zeitAenderungenInneres(teil).forEach((x) => liste.push({
+        meldung: x.meldung, wo: x.wo, kennung: x.id + ' in ' + PlanBibliothek.kennzeichenSchluessel(teil.bmk),
+        varianten: x.varianten.map((v) => ({ plan: mit(teil.id, (b) => Object.assign({}, b, { inneres: v.inneres })), name: v.name })),
+      }));
+    });
+    return liste;
+  }
+
+  /**
+   * Die Sätze zu Zeiten der Musterlösung, die keine Anforderung bemerkt: Sie ändert jede und prüft, ob eine Anforderung
+   * `zeitablauf`, die Punkte bringt oder voraussetzt, dann nicht mehr erfüllt ist; `immer` kennt keine Dauer. Nur für
+   * Aufgaben mit Zeitbausteinen oder `zeitablauf`. Setzt eine Musterlösung mit voller Punktzahl voraus.
+   */
+  function zeitmutationen(aufgabe) {
+    const g = liesAufgabe(aufgabe);
+    const muster = istObjekt(aufgabe) ? aufgabe.musterloesung : null;
+    if (g.fehler.length > 0 || !istObjekt(muster)) return [];
+    const daten = g.daten;
+    if (!daten.zeitbausteine && !daten.zeilen.some((z) => z.art === 'zeitablauf')) return [];
+    const anlage = PlanSim.uebersetze(aufgabe, muster);
+    if (anlage.fehler.length > 0) return [];
+    const voraus = daten.zeilen.map((z) => z.voraus);
+    const zaehlt = new Set();
+    daten.zeilen.forEach((z, k) => { if (z.punkte > 0) [k].concat(huelle(k, voraus)).forEach((x) => zaehlt.add(x)); });
+    const relevant = daten.zeilen.filter((z, k) => z.art === 'zeitablauf' && zaehlt.has(k));
+
+    let rest = PRUEF_SCHRITTE;
+    const zaehle = () => {
+      if (--rest < 0) throw { satz: 'Grenze der Prüfung' };
+    };
+    /** Ob alle Abläufe mit dem geänderten Plan erfüllt bleiben; ein ungültiger Plan (eine Zeit außer Bereich) zählt nicht. */
+    const unbemerkt = (variante) => {
+      const geaendert = PlanSim.uebersetze(aufgabe, variante.plan);
+      if (geaendert.fehler.length > 0) return false;
+      const leser = leserDerSlots(daten, geaendert);
+      const optionen = ablaufOptionen(daten);
+      const k = relevant.findIndex((z) => !zeitablaufKern()
+        .pruefe(z.ablauf, ablaufMaschine(daten, geaendert, leser, zaehle), optionen).erfuellt);
+      // Die Anforderung, die eine Änderung bemerkt, bemerkt oft auch die nächste: Sie kommt zuerst, das spart Läufe.
+      if (k > 0) relevant.unshift(relevant.splice(k, 1)[0]);
+      return k < 0;
+    };
+    const saetze = [];
+    for (const x of zeitAenderungen(anlage, muster)) {
+      const satz = zeitablaufKern().unbemerktSatz(x, x.kennung, unbemerkt);
+      if (rest < 0) {
+        return saetze.concat('Die Zeiten ließen sich nicht vollständig prüfen (ab ' + x.kennung + '): Die Abläufe haben zu viele Ereignisse.');
+      }
+      if (satz !== null) saetze.push(satz);
+    }
+    return saetze;
   }
 
   // ------------------------------------------------------------------
@@ -2346,9 +2841,60 @@
     return stelle.bedingung !== null && !ergebnis.pruefungen[stelle.bedingung].erfuellt ? 2 : 1;
   }
 
-  /** Das Urteil über alle Zeilen aus dem Ergebnis der Suche; Formregeln wertet dieser Kern nicht aus (0). */
-  function urteile(daten, anlage, ergebnis) {
-    return daten.zeilen.map((z, k) => (daten.stelle[k] === null ? 0 : urteilVon(z, daten.stelle[k], ergebnis, anlage)));
+  /**
+   * Das Urteil über alle Zeilen aus dem Ergebnis der Suche und den nachgerechneten Abläufen (`ablaeufe`, je Zeile
+   * `zeitablauf` das Ergebnis von ElektroZeitablauf, sonst null); Formregeln wertet dieser Kern hier nicht aus (0).
+   */
+  function urteile(daten, anlage, ergebnis, ablaeufe) {
+    return daten.zeilen.map((z, k) => {
+      if (z.art === 'zeitablauf') return ablaeufe[k] !== null && ablaeufe[k].erfuellt ? 1 : 0;
+      return daten.stelle[k] === null ? 0 : urteilVon(z, daten.stelle[k], ergebnis, anlage);
+    });
+  }
+
+  /** Ein Ablauf, der noch nicht nachgerechnet ist: Er zählt nicht als erfüllt. */
+  const OFFEN = { erfuellt: false, offen: true };
+
+  /**
+   * Rechnet die Abläufe nach, deren Betriebsmittel der Plan alle hat, auf Wunsch in Stücken: { ergebnisse (je Zeile das
+   * Ergebnis von ElektroZeitablauf, OFFEN oder null), fertig, weiter(halt) }. weiter rechnet mindestens ein Stück und
+   * dann, bis halt() wahr ist oder alles fertig; es liefert fertig. Ohne `rechnen` ist nichts zu tun.
+   */
+  function ablaeufeInStuecken(daten, anlage, rechnen) {
+    const ergebnisse = daten.zeilen.map((z) => (
+      rechnen && z.art === 'zeitablauf' && fehlendeBetriebsmittel(z, anlage).length === 0 ? OFFEN : null
+    ));
+    function* lauf() {
+      const leser = leserDerSlots(daten, anlage);
+      const optionen = ablaufOptionen(daten);
+      for (let k = 0; k < ergebnisse.length; k++) {
+        if (ergebnisse[k] !== OFFEN) continue;
+        const maschine = ablaufMaschine(daten, anlage, leser, () => {});
+        ergebnisse[k] = yield* zeitablaufKern().schritte(daten.zeilen[k].ablauf, maschine, optionen);
+      }
+    }
+    const offene = ergebnisse.indexOf(OFFEN) >= 0 ? lauf() : null;
+    const stand = {
+      ergebnisse: ergebnisse,
+      fertig: offene === null,
+      weiter(halt) {
+        while (!stand.fertig) {
+          stand.fertig = offene.next().done === true;
+          if (halt()) break;
+        }
+        return stand.fertig;
+      },
+    };
+    return stand;
+  }
+
+  /** Der Ablauf bis zur verletzten Erwartung in Worten, mit Zeitpunkten. */
+  function ablaufZeilen(ergebnis) {
+    const zeitText = (s) => 'Bei ' + String(s.bei).replace('.', ',') + ' s' +
+      (s.uhr === null ? '' : ' (' + kalenderKern().anzeige(s.uhr) + ')');
+    const zeilen = ergebnis.spur.map((s, i) => (i === 0 || s.text === ergebnis.grund ? s.text : zeitText(s) + ': ' + s.text));
+    if (!ergebnis.spur.some((s) => s.text === ergebnis.grund)) zeilen.push(ergebnis.grund);
+    return zeilen;
   }
 
   function anfName(zeile) {
@@ -2600,6 +3146,16 @@
     return ohne;
   }
 
+  /** Trägt in die Zeile ein, was dem Plan für sie fehlt, und gibt die Kennzeichen zurück. */
+  function merkeFehlende(r, zeile, anlage) {
+    const fehlt = fehlendeBetriebsmittel(zeile, anlage);
+    if (fehlt.length > 0) {
+      r.fehlt = fehlt;
+      r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
+    }
+    return fehlt;
+  }
+
   function verhaltensZeile(daten, k, urteil, ergebnis, anlage, m) {
     const zeile = daten.zeilen[k];
     const erfl = urteil.erfl;
@@ -2607,16 +3163,19 @@
     r.erfuellt = erfl[k] !== 0;
     const ohne = rechneAn(r, daten, k, urteil, erfl[k] === 1 ? zeile.punkte : 0);
     const spur = daten.stelle[k] === null ? null : ergebnis.pruefungen[daten.stelle[k].haupt].spur;
+    const ablauf = urteil.ablaeufe[k];
+    if (ablauf === OFFEN) {
+      r.offen = true;
+      r.grund = GRUND_OFFEN;
+    } else if (ablauf !== null && erfl[k] === 0) {
+      r.gegenbeispiel = ablaufZeilen(ablauf);
+    }
     if (zeile.art === 'immer' && erfl[k] === 0 && spur !== null) {
       const feste = festeGroessen(zeile.baum, daten.slots);
       if (feste !== null) r.gegenbeispiel = feste.map((slot) => kontaktSatz(anlage, slot));
       else mitGegenbeispiel(r, anlage, m, spur);
     }
-    const fehlt = fehlendeBetriebsmittel(zeile, anlage);
-    if (fehlt.length > 0) {
-      r.fehlt = fehlt;
-      r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
-    }
+    const fehlt = merkeFehlende(r, zeile, anlage);
     if (zeile.art === 'erreichbar' && !r.erfuellt && fehlt.length === 0) {
       const gruende = [grundAmMotor(zeile, daten, anlage, m), grundAmInneren(zeile, daten, anlage, m)].filter((g) => g !== null);
       if (gruende.length > 0) r.grund = gruende.join(' ');
@@ -2653,10 +3212,13 @@
   }
 
   /** Das Urteil über alle Zeilen; schwingt der Plan, ist nichts prüfbar und jede Verhaltenszeile gilt als erfüllt ohne Punkte. */
-  function gesamtUrteil(daten, anlage, ergebnis) {
+  function gesamtUrteil(daten, anlage, ergebnis, nachgerechnet) {
     const schwingt = ergebnis.status === 'schwingt' ? ergebnis.schwingt : null;
-    const erfl = schwingt === null ? urteile(daten, anlage, ergebnis) : daten.zeilen.map((z) => (z.art === 'form' ? 0 : 1));
-    return { schwingt: schwingt, erfl: erfl };
+    const ablaeufe = schwingt === null ? nachgerechnet : daten.zeilen.map(() => null);
+    const erfl = schwingt === null
+      ? urteile(daten, anlage, ergebnis, ablaeufe)
+      : daten.zeilen.map((z) => (z.art === 'form' ? 0 : 1));
+    return { schwingt: schwingt, erfl: erfl, ablaeufe: ablaeufe };
   }
 
   /**
@@ -2712,8 +3274,8 @@
     };
   }
 
-  function berichtAusErgebnis(daten, anlage, m, ergebnis, formen) {
-    const urteil = gesamtUrteil(daten, anlage, ergebnis);
+  function berichtAusErgebnis(daten, anlage, m, ergebnis, formen, ablaeufe) {
+    const urteil = gesamtUrteil(daten, anlage, ergebnis, ablaeufe);
     const stabil = stabilZeile(anlage, m, urteil.schwingt);
     urteil.grund = stabil.grund;
     const zeilen = daten.zeilen.map((z, k) => (
@@ -2738,6 +3300,36 @@
     return berichtUngueltig(daten, ['Prüfkern: ' + satz], zustaende, quellenDesBerichts(m.quellenListe));
   }
 
+  /**
+   * Der Bericht, solange die Zustandssuche läuft. Ob der Plan schwingt oder zu groß ist, steht noch aus, und dann zählte
+   * auch keine Formregel: Deshalb bringt keine Zeile Punkte. Verstöße gegen die Form und fehlende Betriebsmittel stehen
+   * schon fest.
+   */
+  function berichtOffen(daten, anlage, m, formen) {
+    const offen = (r, ist) => Object.assign(r, { erfuellt: false, erreicht: 0 }, ist ? { offen: true, grund: GRUND_OFFEN } : {});
+    const zeilen = daten.zeilen.map((zeile) => {
+      const r = basisZeile(zeile);
+      if (zeile.art === 'form') {
+        const f = formen[zeile.regel];
+        r.verstoesse = f.verstoesse;
+        return offen(r, f.beurteilt > 0 && f.verstoesse.length === 0);
+      }
+      return offen(r, merkeFehlende(r, zeile, anlage).length === 0);
+    });
+    return {
+      gueltig: true,
+      fehler: [],
+      punkte: 0,
+      hoechstpunkte: daten.hoechstpunkte,
+      schwingt: false,
+      zustaende: 0,
+      hinweise: [],
+      quellen: quellenDesBerichts(m.quellenListe),
+      fehlende: fehlendeDesBerichts(anlage),
+      ergebnisse: [offen(Object.assign({}, STABIL), true)].concat(zeilen),
+    };
+  }
+
   /** Der Satz zu einem einzelnen Schritt, der zu groß zum Durchrechnen ist. */
   const SCHRITT_ZU_GROSS = 'Bei einem einzigen Schritt schalten so viele Schütze und Relais zugleich, dass es mehr als ' +
     PlanSim.MAX_ZUSTAENDE + ' mögliche Zustände gibt. Das lässt sich nicht prüfen.';
@@ -2760,28 +3352,45 @@
       fertig: true,
       laufe: () => true,
       laufeSchritte: () => true,
+      vorlaeufig: () => bericht,
       bericht: bericht,
     };
   }
 
+  /** Erst die Zustandssuche, dann die Abläufe `zeitablauf`, beide in denselben Scheiben. */
   function laufendeSuche(daten, grenze, anlage, m, formen) {
     const s = ElektroErkundung.erkunde(m, daten.pruefungen, grenze);
+    let ablaeufe = null;
+    /** Die Abläufe zur fertigen Zustandssuche; schwingt der Plan oder ist er zu groß, werden keine gerechnet. */
+    const dieAblaeufe = () => {
+      if (ablaeufe === null) ablaeufe = ablaeufeInStuecken(daten, anlage, !m.zuGross() && s.ergebnis.status === 'fertig');
+      return ablaeufe;
+    };
+    const baueBericht = () => {
+      const ergebnis = s.ergebnis;
+      if (m.zuGross()) return berichtZuGrosse(daten, SCHRITT_ZU_GROSS, ergebnis.zustaende + PlanSim.MAX_ZUSTAENDE, m);
+      if (ergebnis.status === 'grenze') {
+        return berichtZuGrosse(daten, 'Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.', ergebnis.zustaende, m);
+      }
+      return berichtAusErgebnis(daten, anlage, m, ergebnis, formen, dieAblaeufe().ergebnisse);
+    };
     const suche = {
-      laufe: (bisMs, jetzt) => s.laufe(bisMs, jetzt),
-      laufeSchritte: (anzahl) => s.laufeSchritte(anzahl),
+      laufe(bisMs, jetzt) {
+        // Jede Scheibe kommt voran, auch wenn die Uhr grob ist oder die Zeit schon um ist.
+        s.laufeSchritte(1);
+        if (!s.laufe(bisMs, jetzt)) return false;
+        const befristet = typeof jetzt === 'function' && typeof bisMs === 'number';
+        return dieAblaeufe().weiter(() => befristet && jetzt() >= bisMs);
+      },
+      laufeSchritte: (anzahl) => s.laufeSchritte(anzahl) && dieAblaeufe().weiter(() => false),
+      vorlaeufig: () => (s.fertig ? baueBericht() : berichtOffen(daten, anlage, m, formen)),
     };
     let bericht = null;
-    Object.defineProperty(suche, 'fertig', { get: () => s.fertig });
+    Object.defineProperty(suche, 'fertig', { get: () => s.fertig && dieAblaeufe().fertig });
     Object.defineProperty(suche, 'bericht', {
       get: () => {
-        if (!s.fertig) return null;
-        if (bericht === null) {
-          const ergebnis = s.ergebnis;
-          if (m.zuGross()) bericht = berichtZuGrosse(daten, SCHRITT_ZU_GROSS, ergebnis.zustaende + PlanSim.MAX_ZUSTAENDE, m);
-          else if (ergebnis.status === 'grenze') {
-            bericht = berichtZuGrosse(daten, 'Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.', ergebnis.zustaende, m);
-          } else bericht = berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
-        }
+        if (!suche.fertig) return null;
+        if (bericht === null) bericht = baueBericht();
         return bericht;
       },
     });
@@ -2794,6 +3403,10 @@
     const grenze = optionen && Number.isInteger(optionen.grenze) ? optionen.grenze : GRENZE;
     const anlage = PlanSim.uebersetze(aufgabe, schaltung);
     if (anlage.fehler.length > 0) return fertigeSuche(berichtUngueltig(daten, anlage.fehler, 0, []));
+    // Ohne Freigabe sind die Zeitbausteine unbekannt, auch wenn die Zeitkerne geladen sind.
+    const gesperrt = daten.zeitbausteine ? [] : anlage.inneres.filter((c) => c.zeit === true)
+      .map((c) => c.bezeichnung + ': Das Programm enthält Zeitbausteine, die diese Aufgabe nicht anbietet.');
+    if (gesperrt.length > 0) return fertigeSuche(berichtUngueltig(daten, gesperrt, 0, []));
     const m = maschine(daten, anlage);
     if (m.quellenListe.length > MAX_QUELLEN) {
       return fertigeSuche(berichtUngueltig(daten, [meldungZuVieleQuellen(m.quellenListe)], 0, quellenDesBerichts(m.quellenListe)));
@@ -3147,7 +3760,8 @@
   function rueckmeldungsSaetze(b) {
     // Eine Zeile ohne Punkte, von der eine andere abhängt, kostet mittelbar Punkte und steht deshalb mit.
     const gebraucht = new Set(b.ergebnisse.map((r) => r.grund_id).filter((id) => id !== undefined));
-    const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && (r.punkte > 0 || gebraucht.has(r.id)));
+    const zaehlend = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && (r.punkte > 0 || gebraucht.has(r.id)));
+    const verletzt = zaehlend.filter((r) => !r.offen);
     const mitVerstoss = (r) => r.art === 'form' && r.verstoesse.length > 0;
     const verstoesseDer = (gehoertDazu) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && gehoertDazu(r.regel))
       .map((r) => r.verstoesse.map((v) => mitPunkt(v.text))));
@@ -3159,6 +3773,7 @@
     const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !unpruefbar(r))[0];
     const gruende = verletzt.filter((r) => r.art === 'erreichbar' && r.grund !== undefined).map((r) => r.grund);
     const saetze = [
+      { anfang: 'Noch nicht nachgerechnet, dafür gibt es noch keine Punkte: ', teile: genannt(zaehlend.filter((r) => r.offen)), trenner: ', ', ende: '.' },
       { anfang: 'Nicht prüfbar, weil dafür im Plan etwas fehlt: ', teile: genannt(verletzt.filter(unpruefbar)), trenner: ', ', ende: '.' },
       { anfang: 'Nicht erfüllt: ', teile: genannt(verletzt.filter((r) => !mitVerstoss(r) && !unpruefbar(r))), trenner: ', ', ende: '.' },
       { anfang: '', teile: gruende.filter((g, i) => gruende.indexOf(g) === i), trenner: ' ', ende: '' },
@@ -3202,15 +3817,47 @@
     );
   }
 
-  function auswerter(aufgabe, kennung, schluessel) {
+  function auswerter(aufgabe, kennung, schluessel, optionen) {
     const daten = aufgabeDaten(aufgabe);
     if (daten.fehler !== undefined) return { fehler: daten.fehler };
+    const o = optionen || {};
+    const budget = o.budgetMs !== undefined ? o.budgetMs : AM_STUECK_MS;
+    const stueck = o.stueckMs || 20;
+    // Die Uhr teilt nur die Scheiben ein; über Punkte entscheidet sie nie.
+    const jetzt = o.jetzt || (typeof performance !== 'undefined' && performance.now ? () => performance.now() : null);
+    const warte = o.warte || (typeof setTimeout === 'function' ? (f) => setTimeout(f, 0) : null);
+    let lauf = 0;
     return {
-      aendere(schaltung, schreibe) {
+      aendere(schaltung, schreibe, scheitere) {
         const abdruck = fingerabdruck(schaltung);
         if (!Array.isArray(abdruck)) return abdruck;
-        const b = bericht(aufgabe, schaltung, { daten: daten });
-        schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
+        const meins = ++lauf;
+        const befristet = jetzt !== null && warte !== null;
+        const bis = befristet ? jetzt() + budget : 0;
+        const suche = starteBewertung(aufgabe, schaltung, { daten: daten });
+        const gib = (b) => schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
+        if (!befristet) {
+          suche.laufe();
+          gib(suche.bericht);
+          return null;
+        }
+        if (suche.laufe(bis, jetzt)) {
+          gib(suche.bericht);
+          return null;
+        }
+        // Der Plan ist gespeichert, auch wenn jemand abgibt, bevor alles nachgerechnet ist.
+        gib(suche.vorlaeufig());
+        const weiter = () => {
+          if (meins !== lauf) return;
+          try {
+            if (suche.laufe(jetzt() + stueck, jetzt)) gib(suche.bericht);
+            else warte(weiter);
+          } catch (fehler) {
+            if (!scheitere) throw fehler;
+            scheitere(fehler);
+          }
+        };
+        warte(weiter);
         return null;
       },
     };
@@ -3411,6 +4058,53 @@
     return folge;
   }
 
+  /** Die Zeiten der Zeitrelais eines Plans als Text. */
+  function relaisZeiten(anlage) {
+    return ElektroErkundung.kanonisch(anlage.betriebsmittel
+      .filter((bm) => !bm.abwesend && ortDerArt(bm.art) === 'zeit')
+      .map((bm) => bm.name + '=' + relaisZeit(anlage, bm))
+      .sort());
+  }
+
+  /** Der Fingerabdruck ohne die Lage der Symbole und Leitungen: Verschoben ist ein Plan derselbe. */
+  function fingerabdruckOhneLage(schaltung) {
+    const ohne = (liste, felder) => liste.map((e) => {
+      const kopie = Object.assign({}, e);
+      felder.forEach((f) => delete kopie[f]);
+      return kopie;
+    });
+    return fingerabdruck({
+      bauteile: ohne(schaltung.bauteile, ['x', 'y', 'dreh', 'lage']),
+      leitungen: ohne(schaltung.leitungen, ['punkte']),
+    }).join();
+  }
+
+  /** Die Netze eines Plans als Text: welche Anschlüsse und Schienen zusammenhängen, ohne die Lage der Leitungen. */
+  function netzBild(schaltung) {
+    const n = PlanSim.netze(schaltung);
+    const netze = new Map();
+    const sammle = (art, feld) => Object.keys(feld).forEach((k) => {
+      if (!netze.has(feld[k])) netze.set(feld[k], []);
+      netze.get(feld[k]).push(art + k);
+    });
+    sammle('A', n.anschluss);
+    sammle('S', n.schiene);
+    return ElektroErkundung.kanonisch(Array.from(netze.values()).map((netz) => netz.sort()).sort());
+  }
+
+  /**
+   * Warum sich zwei Pläne nicht vergleichen lassen, weil es auf Dauern ankommt, sonst null: Die Produktsuche kennt keine
+   * Dauern, gleich hieße bei ihr nicht gleich.
+   */
+  function zeitHindernis(daten, aufgabe, schaltungA, schaltungB) {
+    const a = PlanSim.uebersetze(aufgabe, schaltungA);
+    const b = PlanSim.uebersetze(aufgabe, schaltungB);
+    if (hatInnereZeit(a) || hatInnereZeit(b)) return 'Mit Zeitbausteinen lässt sich das Verhalten zweier Pläne nicht vergleichen.';
+    const mitDauer = daten.zeitbausteine || daten.zeilen.some((z) => z.art === 'zeitablauf');
+    return mitDauer && relaisZeiten(a) !== relaisZeiten(b)
+      ? 'Die Zeitrelais haben verschiedene Zeiten, und der Vergleich rechnet keine Dauern.' : null;
+  }
+
   function vergleiche(aufgabe, schaltungA, schaltungB, optionen) {
     const gelesen = aufgabeDaten(aufgabe);
     if (gelesen.fehler !== undefined) return { fehler: gelesen.fehler };
@@ -3421,6 +4115,14 @@
     const fehlerB = PlanSim.uebersetze(aufgabe, schaltungB).fehler;
     if (fehlerA.length > 0) return unbestimmt('Der bisherige Plan ist ungültig: ' + fehlerA.join(' '));
     if (fehlerB.length > 0) return unbestimmt('Der neue Plan ist ungültig: ' + fehlerB.join(' '));
+    const hindernis = zeitHindernis(gelesen, aufgabe, schaltungA, schaltungB);
+    if (hindernis !== null) {
+      // Alles, was die Bewertung liest, ist gleich, auch die Netze, die die Wege der Leitungen bilden: Dann verhalten sie
+      // sich gleich.
+      const gleich = fingerabdruckOhneLage(schaltungA) === fingerabdruckOhneLage(schaltungB) &&
+        netzBild(schaltungA) === netzBild(schaltungB);
+      return gleich ? { ergebnis: 'gleich', zustaende: 0 } : unbestimmt(hindernis);
+    }
     const a = vergleichsSeite(daten, aufgabe, schaltungA);
     const b = vergleichsSeite(daten, aufgabe, schaltungB);
     // Zu den Startstellungen hinter der, die zu groß ist, gibt es keine Schar.
@@ -3483,9 +4185,17 @@
     };
   }
 
+  /** Für die Kerntests: alle Abläufe nachgerechnet, auch wenn die Zustandssuche den Plan schwingen sieht. */
+  function alleAblaeufe(aufgabe, schaltung) {
+    const stand = ablaeufeInStuecken(aufgabeDaten(aufgabe), PlanSim.uebersetze(aufgabe, schaltung), true);
+    stand.weiter(() => false);
+    return stand.ergebnisse.filter((x) => x !== null);
+  }
+
   return {
+    intern: { ablaeufe: alleAblaeufe },
     GRENZE, MAX_QUELLEN, pruefeAufgabe, offeneEntscheidungen, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln,
-    zuordnung, musterregeln, kombinierbareArten, fingerabdruck,
+    zuordnung, musterregeln, kombinierbareArten, fingerabdruck, zeitmutationen,
     fehlBefund, auswertungText, auswerter, vergleiche,
   };
 });

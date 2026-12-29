@@ -10,6 +10,10 @@
  *     offen()                     die Kennung des Bauteils, dessen Programm zu sehen ist, sonst null
  *     zeige()                     gleicht die Anzeige mit der Simulation ab (nach jedem Zeichnen des Plans): Signale, Lage; ohne
  *                                 Simulation verschwindet sie, mit der nächsten kommt sie wieder
+ *     takt()                      nur die Restzeiten der Zeitbausteine neu (ein Takt ohne Schritt)
+ *
+ * Die Anzeige rechnet nichts und hat weder Uhr noch Takt (ADR 0030): Signale und Restzeiten kommen von der Simulation
+ * des Plans.
  *
  * Die Option `programmAnzeige` des Editors wählt den Ort: 'feld' (Vorgabe) ist das Andockfeld unter der Fläche, 'symbol' der
  * Platz der Anzeige im Symbol der LOGO!. Der Inhalt ist an beiden Orten derselbe.
@@ -34,7 +38,8 @@
 
   /**
    * Die Anzeige des Programms von `b` in ihrem Halter. Sie passt es ein und bleibt eingepasst, wenn sich ihre Größe ändert, bis
-   * jemand selbst zoomt; `passeEin` stellt das wieder her. `setze(werte)` zeigt die Signale (null: das Programm läuft nicht).
+   * jemand selbst zoomt; `passeEin` stellt das wieder her. `setze(werte, reste)` zeigt die Signale (null: das Programm läuft nicht)
+   * und die Restzeiten { Baustein-Id: ms }.
    */
   function baueInhalt(k, b, beiEsc) {
     const programm = h('div', { class: 'sp-pa-programm' });
@@ -42,6 +47,7 @@
     let logik = null;
     let vonHand = false;
     let gezeigt = '';
+    let signale = null;
     let beobachter = null;
 
     const flaeche = () => programm.querySelector('.le-flaeche');
@@ -62,12 +68,18 @@
       beobachter.observe(halter);
     }
 
-    function setze(werte) {
-      const text = JSON.stringify(werte);
+    function setze(werte, reste) {
+      signale = werte;
+      const text = JSON.stringify([werte, reste]);
       if (text === gezeigt) return;
       gezeigt = text;
       halter.classList.toggle('sp-pa-aus', werte === null);
-      logik.setzeWerte(werte);
+      logik.setzeWerte(werte, reste);
+    }
+
+    /** Ein Takt ohne Schritt: Die Signale bleiben. */
+    function setzeReste(reste) {
+      if (signale !== null) setze(signale, reste);
     }
 
     function beende() {
@@ -94,7 +106,7 @@
       e.preventDefault();
     }
 
-    return { halter, starte, setze, beende, zoome, passeEin, beiTaste };
+    return { halter, starte, setze, setzeReste, beende, zoome, passeEin, beiTaste };
   }
 
   /** Der Ort im Andockfeld: Überschrift, Legende und die Knöpfe für den Zoom im Kopf des Feldes. */
@@ -184,6 +196,16 @@
       k.wurzel.classList.add('sp-mit-anzeige');
     }
 
+    /** Die Restzeiten der Zeitbausteine dieses Bauteils in ms, je Kennung des Bausteins. */
+    function reste(id) {
+      const innen = k.sim.steuerung.restzeiten().innen.filter((e) => e.id === id);
+      return Object.fromEntries(innen.map((e) => [e.kennung, Math.round(e.rest * 1000)]));
+    }
+
+    function takt() {
+      if (anzeige && k.sim) anzeige.inhalt.setzeReste(reste(anzeige.id));
+    }
+
     function zeige() {
       if (!k.sim) { baueAb(); return; }
       if (gewuenscht === null) return;
@@ -196,7 +218,7 @@
       }
       if (!anzeige) baueAuf(b);
       const werte = PlanSim.werteInneres(b, k.sim.letzte);
-      anzeige.inhalt.setze(werte);
+      anzeige.inhalt.setze(werte, werte === null ? {} : reste(b.id));
       const hinweis = !b.inneres || b.inneres.bloecke.length === 0 ? OHNE_PROGRAMM : werte === null ? SimAnzeige.OHNE_VERSORGUNG : '';
       anzeige.ort.sage(hinweis || LEGENDE, hinweis !== '');
       anzeige.ort.lege();
@@ -219,7 +241,7 @@
     }
 
     k.aufraeumer.push(baueAb);
-    return { beginne, schalte, offen: () => (anzeige ? anzeige.id : null), zeige };
+    return { beginne, schalte, offen: () => (anzeige ? anzeige.id : null), zeige, takt };
   }
 
   global.PlanProgrammAnzeige = { baue };

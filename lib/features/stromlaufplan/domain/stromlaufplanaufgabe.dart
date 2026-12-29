@@ -1,4 +1,5 @@
 import '../../../core/json/json_lesen.dart';
+import '../../logik/domain/zeitablauf.dart';
 import 'stromlaufplan.dart';
 
 // Alle Klassen dieser Datei behalten Felder, die diese Fassung nicht kennt
@@ -69,11 +70,13 @@ class Betriebsmittel {
 }
 
 /// Eine Anforderung an den Plan: eine Verhaltensanforderung (`immer`,
-/// `erreichbar`, mit [ausdruck]) oder eine Formregel (`form`, mit [regel]).
+/// `erreichbar`, mit [ausdruck], oder `zeitablauf`, dessen Felder in [weitere]
+/// stehen) oder eine Formregel (`form`, mit [regel]).
 class PlanAnforderung {
   final String id;
 
-  /// `immer`, `erreichbar` oder `form`; die Gültigkeit prüft der Prüfkern.
+  /// `immer`, `erreichbar`, `zeitablauf` oder `form`; die Gültigkeit prüft der
+  /// Prüfkern.
   final String art;
   final String? ausdruck;
   final String? regel;
@@ -112,17 +115,22 @@ class PlanAnforderung {
     'text',
   };
 
-  factory PlanAnforderung.ausJson(JsonObjekt j) => PlanAnforderung(
-    id: j.text('id'),
-    art: j.text('art'),
-    ausdruck: j.textOderNull('ausdruck'),
-    regel: j.textOderNull('regel'),
-    punkte: j.ganzzahl('punkte', vorgabe: 0),
-    kategorie: j.textOderNull('kategorie'),
-    setztVoraus: j.texte('setzt_voraus'),
-    text: j.textOderNull('text'),
-    weitere: Map.unmodifiable(j.ohne(_bekannt)),
-  );
+  factory PlanAnforderung.ausJson(JsonObjekt j) {
+    final id = j.text('id');
+    final art = j.text('art');
+    if (art == artZeitablauf) liesZeitablauf(j, id);
+    return PlanAnforderung(
+      id: id,
+      art: art,
+      ausdruck: j.textOderNull('ausdruck'),
+      regel: j.textOderNull('regel'),
+      punkte: j.ganzzahl('punkte', vorgabe: 0),
+      kategorie: j.textOderNull('kategorie'),
+      setztVoraus: j.texte('setzt_voraus'),
+      text: j.textOderNull('text'),
+      weitere: Map.unmodifiable(j.ohne(_bekannt)),
+    );
+  }
 
   Map<String, Object?> alsJson() => {
     'id': id,
@@ -264,6 +272,9 @@ class Stromlaufplanaufgabe {
 
   /// Ob die Vorgabe für Lernende gesperrt ist (nicht änderbar).
   final bool vorgabeGesperrt;
+
+  /// Ob die Aufgabe für die LOGO! die Zeitbausteine anbietet.
+  final bool zeitbausteine;
   final PlanAnzeige anzeige;
 
   /// Die Vorgabe, mit der Lernende beginnen.
@@ -279,6 +290,7 @@ class Stromlaufplanaufgabe {
     this.anforderungen = const [],
     this.beschriftung = const Beschriftung(),
     this.vorgabeGesperrt = false,
+    this.zeitbausteine = false,
     this.anzeige = const PlanAnzeige(),
     this.ausgangsstellung,
     this.musterloesung,
@@ -300,6 +312,7 @@ class Stromlaufplanaufgabe {
     'anforderungen',
     'beschriftung',
     'vorgabe_gesperrt',
+    'zeitbausteine',
     'anzeige',
     'ausgangsstellung',
     'musterloesung',
@@ -319,6 +332,7 @@ class Stromlaufplanaufgabe {
         j.objektOderNull('beschriftung', Beschriftung.ausJson) ??
         const Beschriftung(),
     vorgabeGesperrt: j.wahrheitswertOderNull('vorgabe_gesperrt') ?? false,
+    zeitbausteine: j.wahrheitswertOderNull('zeitbausteine') ?? false,
     anzeige:
         j.objektOderNull('anzeige', PlanAnzeige.ausJson) ?? const PlanAnzeige(),
     ausgangsstellung: j.objektOderNull(
@@ -339,6 +353,11 @@ class Stromlaufplanaufgabe {
     for (final g in gegenproben) g.schaltung,
   ].any((p) => p.bauteile.any((b) => b['typ'] == _logoTyp));
 
+  /// Ob eine Anforderung einen Ablauf mit Zeitpunkten beschreibt. Nur dann
+  /// tragen STACK-Frage und Element `zeitablauf.js`.
+  bool get enthaeltZeitablauf =>
+      anforderungen.any((a) => a.art == artZeitablauf);
+
   /// Der Bauteiltyp der LOGO! (`PlanLogo.TYP`).
   static const _logoTyp = 'logo';
 
@@ -349,6 +368,7 @@ class Stromlaufplanaufgabe {
     'anforderungen': [for (final a in anforderungen) a.alsJson()],
     'beschriftung': beschriftung.alsJson(),
     'vorgabe_gesperrt': vorgabeGesperrt,
+    if (zeitbausteine) 'zeitbausteine': true,
     'anzeige': anzeige.alsJson(),
     'ausgangsstellung': ?ausgangsstellung?.alsJson(),
     'musterloesung': ?musterloesung?.alsJson(),

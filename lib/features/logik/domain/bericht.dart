@@ -11,6 +11,66 @@ class Schritt {
   List<int> alsJson() => [eingang, wert];
 }
 
+/// Ein Schritt eines Gegenbeispiels einer Aufgabe mit Zeitbausteinen.
+class Zeitschritt {
+  /// Der Schritt in Worten.
+  final String text;
+
+  /// Sekunden seit dem Einschalten; `null` bei `immer`, das keine Zeiten
+  /// kennt.
+  final num? bei;
+
+  /// Kalenderzeit dazu in ms seit 2000-01-01T00:00:00.
+  final int? uhr;
+
+  /// Die Eingänge (Name oder Id), die hier betätigt bzw. losgelassen werden.
+  final List<String> ein;
+  final List<String> aus;
+
+  /// Die Kalenderzeit, auf die die Uhr hier gestellt wird.
+  final int? stellen;
+
+  /// Nur bei `immer`: die Maske der betätigten Eingänge und der Wert jedes
+  /// Bausteins nach dem Schritt.
+  final int? maske;
+  final Map<String, int>? werte;
+
+  const Zeitschritt({
+    required this.text,
+    this.bei,
+    this.uhr,
+    this.ein = const [],
+    this.aus = const [],
+    this.stellen,
+    this.maske,
+    this.werte,
+  });
+
+  factory Zeitschritt.ausJson(JsonObjekt j) => Zeitschritt(
+    text: j.text('text'),
+    bei: j.zahlOderNull('bei'),
+    uhr: j.ganzzahlOderNull('uhr'),
+    ein: j.texte('ein'),
+    aus: j.texte('aus'),
+    stellen: j.ganzzahlOderNull('stellen'),
+    maske: j.ganzzahlOderNull('maske'),
+    werte: j.objektOderNull('werte', (w) {
+      return {for (final k in w.ohne(const {}).keys) k: w.ganzzahl(k)};
+    }),
+  );
+
+  Map<String, Object?> alsJson() => {
+    'text': text,
+    'bei': ?bei,
+    'uhr': ?uhr,
+    'ein': ein,
+    'aus': aus,
+    'stellen': ?stellen,
+    'maske': ?maske,
+    'werte': ?werte,
+  };
+}
+
 /// Ergebnis einer Anforderung im Bericht. Das erste Ergebnis eines Berichts ist
 /// die eingebaute Anforderung „stabil“ (schwingt nicht, 0 Punkte).
 class Anforderungsergebnis {
@@ -25,6 +85,10 @@ class Anforderungsergebnis {
   final List<int>? start;
   final List<Schritt>? ablauf;
   final List<String>? gegenbeispiel;
+
+  /// Statt [start] und [ablauf] bei verletzter Anforderung einer Aufgabe mit
+  /// Zeitbausteinen.
+  final List<Zeitschritt>? spur;
 
   /// Nur bei „stabil“, wenn die Schaltung schwingt: Ids der schwingenden Bausteine.
   final List<String>? schwingend;
@@ -45,6 +109,7 @@ class Anforderungsergebnis {
     this.start,
     this.ablauf,
     this.gegenbeispiel,
+    this.spur,
     this.schwingend,
     this.nichtAngerechnet = false,
     this.grund,
@@ -65,6 +130,7 @@ class Anforderungsergebnis {
           ]
         : null,
     gegenbeispiel: j.hat('gegenbeispiel') ? j.texte('gegenbeispiel') : null,
+    spur: j.hat('spur') ? j.objekte('spur', Zeitschritt.ausJson) : null,
     schwingend: j.hat('schwingend') ? j.texte('schwingend') : null,
     nichtAngerechnet: j.wahrheitswertOderNull('nicht_angerechnet') ?? false,
     grund: j.textOderNull('grund'),
@@ -81,6 +147,7 @@ class Anforderungsergebnis {
     'start': ?start,
     if (ablauf != null) 'ablauf': [for (final s in ablauf!) s.alsJson()],
     'gegenbeispiel': ?gegenbeispiel,
+    if (spur != null) 'spur': [for (final s in spur!) s.alsJson()],
     'schwingend': ?schwingend,
     if (nichtAngerechnet) 'nicht_angerechnet': true,
     'grund': ?grund,

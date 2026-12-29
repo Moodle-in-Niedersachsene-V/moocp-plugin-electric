@@ -44,6 +44,8 @@
         'Zuordnungsliste: Der Knopf „Zuordnungsliste“ zeigt sie unter dem Plan. „Aus der Verdrahtung füllen“ trägt ein, was angeschlossen ist. In der Vorgabe lässt du leer, was Lernende selbst eintragen sollen.',
         'Simulation: Beim Start steht unter dem Plan das Programm mit den Signalen; wer es schließt, holt es mit einem Doppelklick auf die LOGO! zurück. Eine 1 an einer Klemme ist rot, der Kontakt eines Ausgangs schließt. Ohne L1 und N bleibt die Anzeige dunkel und nennt das.',
         'Verriegelung: Zwei Schütze nur im Programm zu verriegeln, gilt als unsicher; sie gehört auch in die Verdrahtung.',
+        'Zeitfunktionen: Der Haken „Zeitfunktionen“ oben gibt dem Programm Bausteine mit Zeit frei: Verzögerungen, Wochen- und Jahresschaltuhr, Komfortschalter, Impulsgeber, Zufallsgenerator und Treppenlichtschalter. Ein Doppelklick auf einen solchen Baustein öffnet seine Zeiten und Termine. Ausschalten lässt sich der Haken nur, solange keiner in einem Programm liegt.',
+        'Zeit simulieren: Unter den Bausteinen steht die Restzeit, über dem Plan stehen Datum und Uhrzeit; Zeitrelais im Plan laufen auf derselben Zeit. Mit „Uhr stellen“ springst du zum Beispiel kurz vor eine Schaltzeit. Laufende Verzögerungen bleiben dabei ungestört, „Zurücksetzen“ behält die gestellte Uhr, und ohne Versorgung verliert die LOGO! ihren Zustand.',
       ],
     },
     pruefen: {

@@ -5,8 +5,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File docs\images\quelle\bilder.ps1 [-Chrome <Pfad zur chrome.exe>]
 #
-# Die Daten (Aufgabe und Lösungen) stammen aus test/logik/beispiele/muehle-band und
-# test/stromlaufplan/beispiele/selbsthaltung; daraus entstehen build\bilder\daten.js und plan-daten.js
+# Die Daten (Aufgabe und Lösungen) stammen aus test/logik/beispiele/muehle-band, für die Szene „zeit“ aus treppenhaus, und
+# test/stromlaufplan/beispiele/selbsthaltung; daraus entstehen build\bilder\daten.js, zeit-daten.js und plan-daten.js
 # (im Bauordner, nicht im Repository).
 # Gespeichert als UTF-8 mit BOM, damit Windows PowerShell 5.1 die Umlaute richtig liest.
 param(
@@ -25,6 +25,9 @@ $loesungen = foreach ($name in 'richtig_selbsthaltung', 'gefaehrlich_notaus_fehl
 $daten = 'window.BILD_DATEN={aufgabe:' + (Lies (Join-Path $beispiel 'aufgabe.json')) + ',loesungen:{' + ($loesungen -join ',') + '}};'
 [IO.File]::WriteAllText((Join-Path $ausgabe 'daten.js'), $daten, (New-Object Text.UTF8Encoding $false))
 
+$zeitDaten = 'window.ZEIT_BILD_DATEN=' + (Lies (Join-Path $projekt 'test\logik\beispiele\treppenhaus\aufgabe.json')) + ';'
+[IO.File]::WriteAllText((Join-Path $ausgabe 'zeit-daten.js'), $zeitDaten, (New-Object Text.UTF8Encoding $false))
+
 $planBeispiel = Join-Path $projekt 'test\stromlaufplan\beispiele\selbsthaltung'
 $planLoesungen = foreach ($name in 'muster', 'beschriftung-falsch') {
     '"' + $name + '":' + (Lies (Join-Path $planBeispiel "loesungen\$name.json"))
@@ -39,5 +42,5 @@ function Foto([string]$html, [string]$szene, [string]$png) {
     & $Chrome --headless=new --hide-scrollbars --window-size=1400,850 --virtual-time-budget=5000 "--screenshot=$pfad" "$($seite.AbsoluteUri)?szene=$szene" | Out-Null
     Write-Host "Geschrieben: $pfad"
 }
-foreach ($szene in 'simulation', 'pruefen', 'erstellen', 'ausprobieren') { Foto 'szene.html' $szene "editor-$szene.png" }
+foreach ($szene in 'simulation', 'pruefen', 'erstellen', 'ausprobieren', 'zeit') { Foto 'szene.html' $szene "editor-$szene.png" }
 foreach ($szene in 'stromlaufplan-editor', 'stromlaufplan-simulation', 'stromlaufplan-pruefen', 'stromlaufplan-erstellen') { Foto 'plan-szene.html' $szene "$szene.png" }

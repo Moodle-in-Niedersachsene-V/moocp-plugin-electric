@@ -2,6 +2,12 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## Unveröffentlicht
+
+- Zeitfunktionen der LOGO! (sieben Zeitbausteine) in Logikaufgabe und Programm der LOGO!, mit Bewertung der Zeit (`immer` und die Anforderungsart `zeitablauf`) und Hinweisen auf unbemerkte Zeiten in der Aufgabenprüfung ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
+- Uhr in der Simulation, die man stellen kann, und eine Zeitbasis für Zeitrelais und Zeitbausteine ([ADR 0030](docs/adr/0030-eine-zeitbasis.md))
+- Behoben: Eine Betätigung kurz vor dem Ablauf eines Zeitrelais konnte sein Schalten in der Simulation verschlucken
+
 ## 0.9.4
 
 - Skills: Vor einer neuen Logik- oder Stromlaufplanaufgabe führt die KI die Lehrkraft von selbst durch alles, was noch offen ist, ein Thema je Nachricht mit Möglichkeiten, Folgen und Empfehlung, und baut erst nach ihrem Ja zur Zusammenfassung ([ADR 0028](docs/adr/0028-planungsgespraech-vor-dem-bauen.md))

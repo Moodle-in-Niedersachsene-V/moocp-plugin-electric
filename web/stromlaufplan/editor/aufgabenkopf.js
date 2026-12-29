@@ -7,6 +7,8 @@
  *   PlanAufgabenkopf.baue(k)   gibt zurück:
  *     rahmen     der Kopf
  *     zeige()    schreibt den Stand des Entwurfs in die Felder (nach einer Änderung der KI oder nach „Öffnen“ und „Neu“)
+ *     aktualisiere()  folgt den Plänen: Den Schalter „Zeitfunktionen“ gibt es, sobald die Aufgabe eine LOGO! anbietet, und
+ *                er sagt, warum er sich nicht ausschalten lässt
  *
  * Die Betriebsmittel (Kennzeichen und Art) legt die KI mit der Lehrkraft fest; hier trägt die Lehrkraft ihren Text ein, mit dem
  * Lernende sie in der Aufgabe wiederfinden, und wählt, welche anderen Arten ebenso richtig sind (nur die, die PlanPruef neben der
@@ -35,6 +37,8 @@
     ['zwischenablage', 'Zwischenablage',
       'Lernende bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'],
   ];
+
+  const ZEIT_ERKLAERUNG = 'Das Programm der LOGO! bekommt die Bausteine mit Zeit: Verzögerungen, Schaltuhren, Impulsgeber und weitere. Die Simulation des Plans zeigt dann eine Uhr zum Stellen. Ausschalten geht, solange keiner dieser Bausteine in einem Programm liegt.';
 
   const ARTEN_ERKLAERUNG = 'Zeichnen Lernende unter diesem Kennzeichen eines der angekreuzten Geräte, gilt es als ebenso richtig und gibt volle Punkte. '
     + 'Ohne Häkchen fehlt es; nur ein Schutzorgan, das vor demselben schützt wie das genannte, gilt trotzdem als vorhanden und kostet einen Punkt (Formregel „Geforderte Geräte“). Lernende erfahren es nur, wenn es im Aufgabentext steht.';
@@ -74,6 +78,10 @@
         schalterFelder[name] = feld;
         return h('div', { class: 'sp-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }), info(erklaerung));
       }));
+
+    const zeit = h('input', { type: 'checkbox', id: fid('zeit') });
+    const zeitZeile = h('div', { class: 'sp-ek-pruef' }, zeit, h('label', { for: fid('zeit'), text: 'Zeitfunktionen' }), info(ZEIT_ERKLAERUNG));
+    schalter.append(zeitZeile);
 
     const sperre = h('input', { type: 'checkbox', id: fid('sperre') });
     const sperreGruppe = h('div', { class: 'sp-ek-schalter', role: 'group', 'aria-labelledby': fid('vorgabe') },
@@ -164,6 +172,14 @@
         : [h('p', { class: 'sp-ek-leer', text: 'Noch keine Betriebsmittel: Die KI trägt sie aus dem Aufgabentext ein.' })]));
     }
 
+    function aktualisiere() {
+      zeitZeile.hidden = !entwurf.zeitbausteine && !entwurf.bietetLogo();
+      zeit.checked = entwurf.zeitbausteine;
+      const grund = entwurf.zeitGesperrtGrund();
+      zeit.setAttribute('aria-disabled', grund ? 'true' : 'false');
+      zeit.title = grund;
+    }
+
     /** Schreibt den Stand des Entwurfs in die Felder. */
     function zeige() {
       titel.value = entwurf.titel;
@@ -173,8 +189,22 @@
       const aktuell = Beschriftung.stufen(entwurf.beschriftung, false);
       GRUPPEN.forEach(([name]) => { stufenFelder[name].value = aktuell[name]; });
       zeigeBetriebsmittel();
+      aktualisiere();
     }
 
+    zeit.addEventListener('change', () => {
+      const grund = entwurf.zeitGesperrtGrund();
+      if (grund && !zeit.checked) {
+        zeit.checked = true;
+        k.zeigeMeldung(grund, true);
+        return;
+      }
+      // Uhr und Programm folgen der Freigabe; eine laufende Simulation endet, weil sie sich unter ihr ändert.
+      if (k.sim) k.simModus.beende();
+      entwurf.zeitbausteine = zeit.checked;
+      k.aktualisiereAnzeige();
+      k.rueckmeldung.nachAenderung();
+    });
     titel.addEventListener('input', () => { entwurf.titel = titel.value; k.aktualisiereAnzeige(); });
     text.addEventListener('input', () => { entwurf.aufgabentext = text.value; k.aktualisiereAnzeige(); });
     textMehr.addEventListener('click', () => {
@@ -199,7 +229,7 @@
       k.rueckmeldung.nachAenderung();
     }));
     zeige();
-    return { rahmen, zeige };
+    return { rahmen, zeige, aktualisiere };
   }
 
   global.PlanAufgabenkopf = { baue };

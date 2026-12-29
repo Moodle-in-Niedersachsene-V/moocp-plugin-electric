@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'logikaufgabe.dart';
 import 'schaltung.dart';
+import 'zeitablauf.dart';
 
 /// Wie weit eine Änderung an einer Logikaufgabe reicht, gemessen am Ausgangsstand
 /// (so, wie die Logikaufgabe in Moodle steht). Je höher die Stufe, desto mehr
@@ -29,7 +30,7 @@ final class NurForm extends Aenderung {
 }
 
 /// Musterlösung oder Ausgangsstellung (ohne Lage der Bausteine), die Sperre der
-/// Ausgangsstellung, Anlaufschutz, Anforderungen oder Gegenproben haben sich
+/// Ausgangsstellung, die Freigabe der Zeitbausteine, Anlaufschutz, Anforderungen oder Gegenproben haben sich
 /// geändert; Ein- und Ausgänge sind
 /// gleich. Die Prüfung gegen die Anforderungen entscheidet, ob es passt.
 final class SchaltungGeaendert extends Aenderung {
@@ -49,7 +50,7 @@ final class SchaltungGeaendert extends Aenderung {
 /// Nummer, Name oder Schaltverhalten eines Ein- oder Ausgangs hat sich
 /// geändert, oder einer ist weggefallen oder neu. [betroffeneAnforderungen]
 /// sprechen einen geänderten oder weggefallenen Ein- oder Ausgang an (über
-/// `ausdruck`, mit altem Namen oder alter Id); sie sind neu
+/// `ausdruck` oder den Zeitablauf, mit altem Namen oder alter Id); sie sind neu
 /// durchzusehen. Lässt sich das nicht sicher bestimmen, sind es alle.
 final class EinUndAusgaengeGeaendert extends Aenderung {
   const EinUndAusgaengeGeaendert(
@@ -89,6 +90,7 @@ Aenderung ordneAenderungEin(Logikaufgabe alt, Logikaufgabe neu) {
       musterloesung ||
       _ohneLage(alt.ausgangsstellung) != _ohneLage(neu.ausgangsstellung) ||
       alt.vorgabeGesperrt != neu.vorgabeGesperrt ||
+      alt.zeitbausteine != neu.zeitbausteine ||
       !_gleicherAnlaufschutz(alt, neu);
   if (schaltung || anforderungen || gegenproben) {
     return SchaltungGeaendert(
@@ -164,7 +166,11 @@ List<Anforderung> _betroffene(Logikaufgabe alt, Set<String> namen) {
   if (!namen.every(_nurWort.hasMatch)) return alt.anforderungen;
   return [
     for (final a in alt.anforderungen)
-      if (_wort.allMatches(a.ausdruck).any((m) => namen.contains(m[0]))) a,
+      if ([
+        a.ausdruck,
+        ...zeitablaufNennungen(a.zeitablauf),
+      ].any((t) => _wort.allMatches(t).any((m) => namen.contains(m[0]))))
+        a,
   ];
 }
 

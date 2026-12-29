@@ -18,6 +18,9 @@
  *   PlanProgramm.aufgabeMitNamen(bauteil)   die Klemmen, benannt nach der Zuordnungsliste (ohne DOM, siehe unten)
  *   PlanProgramm.druck(vorgabe)   Zuordnungsliste und Programm für die Papierfassung (ohne Browser, siehe unten)
  *
+ * Bietet die Aufgabe Zeitbausteine an (`zeitbausteine: true`), kennt der Editor sie auch. Seine eigene Simulation hat dann
+ * ihre eigene Uhr und endet mit der Ansicht.
+ *
  * Jede Änderung steht sofort im Plan (und damit in Stand, Antwort und Entwurf), damit nichts verloren geht, wenn die Seite
  * bei offenem Programm verlassen oder abgegeben wird. Zusammen sind sie ein Rückgängig-Schritt des Plans.
  */
@@ -129,19 +132,23 @@
       geraete: (da.length ? da : [{ typ: typ }]).map((b) => ({
         bezug: bezugFuer(b),
         zeilen: global.PlanZuordnung.druckZeilen(b),
-        programm: logik.druckVorlage(Object.assign(aufgabeMitNamen(b), { ausgangsstellung: b.inneres })),
+        // Zeitbausteine der Vorgabe erscheinen, wenn die Seite ihre Dateien trägt; ohne sie bleibt die Angabe ohne Wirkung.
+        programm: logik.druckVorlage(Object.assign(aufgabeMitNamen(b), { ausgangsstellung: b.inneres, zeitbausteine: true })),
       })),
     };
   }
 
-  /** Die Aufgabe, mit der der Programmeditor startet: die benannten Klemmen, ohne Datei-Menü, Prüfung und Musterlösung. */
-  function aufgabeFuer(b) {
-    return Object.assign(aufgabeMitNamen(b), { titel: titelFuer(b), anzeige: {} });
+  /**
+   * Die Aufgabe, mit der der Programmeditor startet: die benannten Klemmen, ohne Datei-Menü, Prüfung und Musterlösung, mit
+   * der Freigabe der Zeitbausteine aus der Aufgabe des Plans.
+   */
+  function aufgabeFuer(k, b) {
+    return Object.assign(aufgabeMitNamen(b), { titel: titelFuer(b), anzeige: {}, zeitbausteine: k.aufgabe.zeitbausteine === true });
   }
 
   /** Startet den Editor der Logikaufgabe im Behälter; nur hier entsteht er. Er passt den Zoom an, der Behälter muss sichtbar sein. */
   function starteProgrammeditor(k, behaelter, b, programm, zusatz) {
-    return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(b), Object.assign({ fuellen: true, stand: programm, version: k.optionen.version }, zusatz));
+    return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(k, b), Object.assign({ fuellen: true, stand: programm, version: k.optionen.version }, zusatz));
   }
 
   /** Das Band über dem Programmeditor: { element, melde(text, fehler), laden, fertig, abbrechen }; Knöpfe, die es nicht gibt, sind null. */
@@ -221,7 +228,8 @@
         melde(wer + ' enthält einen Stromlaufplan, kein Programm. Gebraucht wird eine Datei, die in einer Logikaufgabe gespeichert wurde.', true);
         return;
       }
-      const r = global[global.PlanLogo.EDITOR].standLesen(text, global.PlanLogo.aufgabe(), { andereAufgabe: true });
+      const aufgabe = Object.assign(global.PlanLogo.aufgabe(), { zeitbausteine: k.aufgabe.zeitbausteine === true });
+      const r = global[global.PlanLogo.EDITOR].standLesen(text, aufgabe, { andereAufgabe: true });
       if (r.fehler) { melde(wer + ' wurde nicht geladen: ' + r.fehler, true); return; }
       if (!PlanSim.umfangInneres({ typ: global.PlanLogo.TYP, inneres: r.schaltung }).lesbar) {
         melde(wer + ' wurde nicht geladen: Das Programm darin ist nicht lesbar.', true);

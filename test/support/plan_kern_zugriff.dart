@@ -15,7 +15,7 @@ class PlanKernZugriff extends JsZugriff {
   /// Die Kerndateien unter `web/`, dieselben und in derselben Reihenfolge wie im
   /// Prüfkern des Plugins.
   static final _dateien = [
-    for (final datei in PlanQuellen.dateien) p.split(datei),
+    for (final datei in PlanQuellen.alleDateien) p.split(datei),
   ];
 
   /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die

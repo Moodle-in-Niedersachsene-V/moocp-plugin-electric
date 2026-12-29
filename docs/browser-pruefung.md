@@ -31,3 +31,14 @@ Vollbild und Dateiauswahl brauchen eine echte Eingabe (Klick oder Taste von Hand
 - Knopf „Programm“: der Logikeditor erscheint im Plan-Editor; dort gelten Zoom, Rückgängig, Esc und die übrigen Bearbeitungstasten für ihn allein, zurück führt „Fertig“ oder „Abbrechen“.
 - Simulation: Die Programmanzeige zeigt die Zustände und lässt sich ein- und ausblenden.
 - Zwei Editoren auf einer Seite (`zwei-editoren.html`, `plan-und-logik.html`): Menü, Vollbild und Tasten wirken nur im Editor mit dem Fokus; der Zähler der Hörer ist nach dem Abbauen wieder 0.
+
+## Zeitfunktionen und Uhr
+
+Mit dem Häkchen „Zeitfunktionen“ im Erstellmodus oder einer Aufgabe mit Zeitbausteinen (`test/logik/beispiele/treppenhaus`); für den Plan eine Aufgabe mit LOGO! und Zeitbausteinen.
+
+- Häkchen: Die Gruppe „Zeitfunktionen“ erscheint in der Leiste; solange ein Zeitbaustein liegt, lässt sich das Häkchen nicht abschalten, und die Meldung nennt die Bausteine. Ein Entwurf mit Zeitbausteinen gibt sie beim Laden frei.
+- Eigenschaften (Doppelklick, Enter, Kontextmenü): Zeiten mit jeder Einheit, Wochentage, Schaltzeiten mit „aktiv“, Daten; ein Fehler steht am Feld; „Abbrechen“ und Esc ändern nichts, Rückgängig nimmt „OK“ zurück; die Beschriftung unter dem Baustein folgt.
+- Uhr: Sie läuft in der Simulation; „Uhr stellen“ (Enter bestätigt, Esc bricht ab, nur 2000 bis 2099) schaltet Schaltuhren sofort, laufende Verzögerungen behalten ihre Restzeit, „Zurücksetzen“ behält die gestellte Uhr. Ein Impuls kommt beim Erreichen und beim genauen Stellen, nicht beim Überspringen.
+- Restzeiten: Sie zählen in Echtzeit herunter, auch nach einem Wechsel des Tabs oder nach Minuten im Hintergrund stimmt der Stand.
+- Gegenbeispiel aus einem `zeitablauf` (Logikeditor, „Lösung prüfen“): Die Wiedergabe zeigt Zeitpunkte, Uhr und Zustände jedes Schritts; „Uhr stellen“ fehlt dabei.
+- Stromlaufplan mit LOGO! und Zeitbausteinen: Die Uhr steht im Band der Simulation, Relaiszeiten und Zeitbausteine laufen zusammen; das Programm lässt sich während der Simulation ansehen; die Simulation im Programmeditor hat ihre eigene Uhr.

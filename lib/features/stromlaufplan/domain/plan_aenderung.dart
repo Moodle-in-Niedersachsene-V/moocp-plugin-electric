@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/json/json_lesen.dart';
+import '../../logik/domain/zeitablauf.dart';
 import 'plan_pruefkern.dart';
 import 'stromlaufplan.dart';
 import 'stromlaufplanaufgabe.dart';
@@ -32,8 +33,8 @@ final class PlanNurForm extends PlanAenderung {
 
 /// Ausgangsstellung oder Musterlösung (ihr Fingerabdruck, also auch die
 /// Lage der Bauteile, soweit die Strompfade sie lesen), Anforderungen,
-/// Gegenproben, Beschriftungsstufen, die Sperre der Vorgabe, Anlaufschutz oder
-/// ein Feld, das dieses Plugin nicht kennt, haben sich geändert; die
+/// Gegenproben, Beschriftungsstufen, die Sperre der Vorgabe, die Freigabe der
+/// Zeitbausteine, Anlaufschutz oder ein Feld, das dieses Plugin nicht kennt, haben sich geändert; die
 /// Betriebsmittel sind gleich. Im Zweifel gehört eine Änderung hierher, nie zu
 /// [PlanNurForm].
 final class PlanSchaltungGeaendert extends PlanAenderung {
@@ -50,8 +51,8 @@ final class PlanSchaltungGeaendert extends PlanAenderung {
 
 /// Kennzeichen, Art oder Sollzeit eines Betriebsmittels hat sich geändert, oder
 /// eines ist weggefallen oder neu. [betroffeneAnforderungen] sprechen ein
-/// geändertes oder weggefallenes Betriebsmittel an (über `ausdruck`, mit dem
-/// alten Kennzeichen); sie sind neu durchzusehen. Lässt sich das nicht sicher
+/// geändertes oder weggefallenes Betriebsmittel an (über `ausdruck` oder den
+/// Zeitablauf, mit dem alten Kennzeichen); sie sind neu durchzusehen. Lässt sich das nicht sicher
 /// bestimmen, sind es alle.
 final class PlanBetriebsmittelGeaendert extends PlanAenderung {
   const PlanBetriebsmittelGeaendert(
@@ -106,6 +107,7 @@ PlanAenderung ordnePlanAenderungEin(
       _kanonisch(alt.beschriftung.alsJson()) !=
           _kanonisch(neu.beschriftung.alsJson()) ||
       alt.vorgabeGesperrt != neu.vorgabeGesperrt ||
+      alt.zeitbausteine != neu.zeitbausteine ||
       !_gleicherAnlaufschutz(alt, neu) ||
       _kanonisch(alt.anzeige.weitere) != _kanonisch(neu.anzeige.weitere) ||
       _kanonisch(alt.weitere) != _kanonisch(neu.weitere);
@@ -165,8 +167,10 @@ List<PlanAnforderung> _betroffene(Stromlaufplanaufgabe alt, Set<String> namen) {
   if (!namen.every(_nurWort.hasMatch)) return alt.anforderungen;
   return [
     for (final a in alt.anforderungen)
-      if (a.ausdruck != null &&
-          _wort.allMatches(a.ausdruck!).any((m) => namen.contains(m[0])))
+      if ([
+        ?a.ausdruck,
+        if (a.art == artZeitablauf) ...zeitablaufNennungen(a.weitere),
+      ].any((t) => _wort.allMatches(t).any((m) => namen.contains(m[0]))))
         a,
   ];
 }

@@ -159,6 +159,15 @@ void main() {
       },
     );
 
+    test('die Freigabe der Zeitfunktionen bleibt', () {
+      final text = js('''E.debugText([
+        ['Aufgabe', function () {
+          return E.debugAufgabe(Object.assign({}, aufgabe, { zeitbausteine: true, anzeige: {} }));
+        }],
+      ])''');
+      expect(text, contains('"zeitbausteine": true'));
+    });
+
     test('mit dem Schalter „Musterlösung“ bleibt die Aufgabe ganz', () {
       final text = js('''E.debugText([
         ['Aufgabe', function () {

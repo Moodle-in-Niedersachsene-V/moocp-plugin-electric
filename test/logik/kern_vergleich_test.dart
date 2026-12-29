@@ -100,7 +100,11 @@ List<_Beispiel> _beispielLoesungen() {
     );
   }
 
-  return [for (final name in namen) lade(name)];
+  // Maxima rechnet keine Zeit.
+  return [
+    for (final name in namen)
+      if (lade(name) case final b when b.aufgabe['zeitbausteine'] != true) b,
+  ];
 }
 
 // `r` ist ein Ergebnis von lk_bewerte: false oder

@@ -5,6 +5,8 @@
  *
  * Läuft unverändert in Node (require), in QuickJS und im Browser (window.PlanLogo; dort müssen
  * kern/plan-bibliothek.js, kern/plan-sim.js und logik/kern/logo-sim.js vorher geladen sein). Rein und deterministisch.
+ * Programme mit Zeitbausteinen rechnet LogoZeit; dafür müssen gemeinsam/kern/kalender.js und logik/kern/logo-zeit.js
+ * vor dieser Datei geladen sein. Ohne sie sind die Zeitbausteine unbekannt.
  * Das Laden der Datei trägt das Bauteil ein; ein zweites Mal in derselben Umgebung ist ein Programmierfehler.
  *
  *   TYP          der Bauteiltyp und der Name des Verhaltens
@@ -21,9 +23,10 @@
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = fabrik(require('./plan-bibliothek.js'), require('./plan-sim.js'), require('../../logik/kern/logo-sim.js'));
-  } else wurzel.PlanLogo = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.LogoSim);
-})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, LogoSim) {
+    module.exports = fabrik(require('./plan-bibliothek.js'), require('./plan-sim.js'), require('../../logik/kern/logo-sim.js'),
+      require('../../logik/kern/logo-zeit.js'));
+  } else wurzel.PlanLogo = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.LogoSim, wurzel.LogoZeit);
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, LogoSim, LogoZeit) {
   'use strict';
 
   if (!PlanBibliothek) throw new Error('PlanLogo: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
@@ -84,7 +87,9 @@
   // Verhalten
   // ------------------------------------------------------------------
   // Der Zustand ist { k, w }: das Programm als Text seiner Zahlenliste (LogoSim.antwortAusNetz) und die Werte seiner
-  // Bausteine. Der Kern kopiert Zustände in jedem Durchlauf mehrfach; den Auswerteplan mitzukopieren kostete mehr als die
+  // Bausteine. Bei einem Programm mit Zeitbausteinen hängen an der Zahlenliste die Kennungen der Bausteine (für die
+  // ausstehenden Abläufe), und seit dem Einschalten trägt der Zustand auch p und keim von LogoZeit.
+  // Der Kern kopiert Zustände in jedem Durchlauf mehrfach; den Auswerteplan mitzukopieren kostete mehr als die
   // Rechnung selbst. Er steht deshalb in einer Merktabelle. Sie ist nur ein Zwischenspeicher: Was fehlt, entsteht aus k
   // neu, und `schritt` hängt weiter allein von seinen Argumenten ab.
   const NETZE = new Map();
@@ -99,24 +104,35 @@
     return q < 0 ? { art: 'e', i: -q - 1 } : { art: 'b', i: q - 1 };
   }
 
-  /** Eine Zeile [Typcode, Quellen, Negationen] der Zahlenliste als Baustein für LogoSim.einschwingen. */
+  const istZeitTyp = (typ) => LogoZeit !== undefined && hat(LogoZeit.TYPEN, typ);
+  /** Die Schaltuhren sind die Zeitbausteine ohne Eingänge. */
+  const istUhr = (typ) => istZeitTyp(typ) && LogoZeit.TYPEN[typ].eingaenge === 0;
+
+  /** Eine Zeile [Typcode, Quellen, Negationen, Parameter] der Zahlenliste als Baustein für LogoSim und LogoZeit. */
   function bausteinAus(zeile) {
-    const quellen = zeile.slice(1, -1).map(quelle);
-    const neg = zeile[zeile.length - 1];
-    return {
-      typ: TYP_ZU_CODE.get(zeile[0]),
+    const typ = TYP_ZU_CODE.get(zeile[0]);
+    const pins = LogoSim.TYPEN[typ].eingaenge;
+    const quellen = zeile.slice(1, 1 + pins).map(quelle);
+    const neg = zeile[1 + pins];
+    const baustein = {
+      typ: typ,
       quellen: quellen,
       negEin: quellen.map((q, i) => (neg >> i) & 1),
       negAus: (neg >> quellen.length) & 1,
     };
+    if (istZeitTyp(typ)) baustein.par = LogoZeit.zahlenZuPar(typ, zeile.slice(2 + pins));
+    return baustein;
   }
 
-  /** Das Programm k als { plan, ausgaenge: Platz jedes Ausgangs im Plan }. */
+  /** Das Programm k als { plan, ausgaenge: Platz jedes Ausgangs im Plan, zeit: ob es Zeitbausteine hat }. */
   function netzZu(k) {
     let netz = NETZE.get(k);
     if (netz === undefined) {
       const liste = JSON.parse(k);
-      netz = { plan: liste[0].map(bausteinAus), ausgaenge: liste[1].map((j) => j - 1) };
+      const zeit = liste.length > 2;
+      const plan = liste[0].map(bausteinAus);
+      if (zeit) plan.forEach((b, j) => { b.id = liste[2][j]; });
+      netz = { plan: plan, ausgaenge: liste[1].map((j) => j - 1), zeit: zeit };
       if (NETZE.size >= MAX_NETZE) NETZE.clear();
       NETZE.set(k, netz);
     }
@@ -147,17 +163,72 @@
     if (programm === null) return { fehler: ['Das Programm ist nicht lesbar.'] };
     const netz = LogoSim.uebersetze(aufgabe(), programm, false);
     if (netz.fehler.length > 0) return { fehler: netz.fehler };
+    const zeit = netz.plan.some((b) => istZeitTyp(b.typ));
+    const liste = LogoSim.antwortAusNetz(netz);
     // Beim Einschalten sind alle Bausteine im Zustand 0; ein negierter Ausgang zeigt dann 1.
     return {
       fehler: [],
-      zustand: { k: JSON.stringify(LogoSim.antwortAusNetz(netz)), w: netz.plan.map((b) => b.negAus) },
+      zeit: zeit,
+      zustand: {
+        k: JSON.stringify(zeit ? liste.concat([netz.plan.map((b) => b.id)]) : liste),
+        w: netz.plan.map((b) => b.negAus),
+      },
     };
   }
 
-  function schritt(z, ein) {
+  function schritt(z, ein, umwelt) {
     const netz = netzZu(z.k);
-    const r = LogoSim.einschwingen(netz.plan, ein, z.w);
-    return { zustand: { k: z.k, w: r.werte }, aus: netz.ausgaenge.map((i) => r.werte[i]), stabil: r.stabil };
+    if (!netz.zeit) {
+      const r = LogoSim.einschwingen(netz.plan, ein, z.w);
+      return { zustand: { k: z.k, w: r.werte }, aus: netz.ausgaenge.map((i) => r.werte[i]), stabil: r.stabil };
+    }
+    // Ohne `p` ist das Programm noch nicht eingeschaltet. Der Zeitpunkt geht in den Keim ein, damit nach einer
+    // Wiederkehr der Versorgung nicht dieselben Zufallszeiten kommen.
+    const r = z.p === undefined
+      ? LogoZeit.einschalten(netz, ein, { zeit: umwelt.zeit, uhr: umwelt.uhr, keim: (umwelt.keim + umwelt.zeit) >>> 0 })
+      : LogoZeit.rechne(netz, { w: z.w, p: z.p, keim: z.keim }, ein, umwelt);
+    return {
+      zustand: { k: z.k, w: r.zustand.w, p: r.zustand.p, keim: r.zustand.keim },
+      aus: netz.ausgaenge.map((i) => r.werte[i]),
+      stabil: r.stabil,
+    };
+  }
+
+  function schluessel(z) {
+    return z.p === undefined ? z.w.join('') : LogoZeit.schluessel(netzZu(z.k), z);
+  }
+
+  function ereignisse(z) {
+    return z.p === undefined ? [] : LogoZeit.ausstehend(netzZu(z.k), z);
+  }
+
+  function laeuftAb(z, b) {
+    const r = LogoZeit.laeuftAb(netzZu(z.k), { w: z.w, p: z.p, keim: z.keim }, b);
+    return { zustand: { k: z.k, w: r.zustand.w, p: r.zustand.p, keim: r.zustand.keim } };
+  }
+
+  function uhren(z, kalenderMs) {
+    return LogoZeit.uhren(netzZu(z.k), kalenderMs);
+  }
+
+  function naechsterSchaltpunkt(z, kalenderMs) {
+    return LogoZeit.naechsterSchaltpunkt(netzZu(z.k), kalenderMs);
+  }
+
+  /** Die Schaltuhren aller LOGO! schalten gemeinsam: LogoZeit sieht sie wie die eines einzigen Programms. */
+  function uhrGraph(zustaende) {
+    const je = zustaende.map((z) => netzZu(z.k).plan.filter((b) => istUhr(b.typ)));
+    const g = LogoZeit.uhrGraph({ plan: je.reduce((alle, liste) => alle.concat(liste), []) });
+    const teile = (werte) => {
+      let ab = 0;
+      return je.map((liste) => werte.slice(ab, (ab += liste.length)));
+    };
+    const folgen = {};
+    g.starts.forEach((start) => {
+      folgen[teile(start).map((liste) => liste.join('')).join(',')] = g.folgen[start.join('')].map((x) => (
+        { werte: teile(x.werte), impuls: teile(x.impuls) }));
+    });
+    return { starts: g.starts.map(teile), folgen: folgen };
   }
 
   /**
@@ -204,13 +275,33 @@
     return aus;
   }
 
+  /** Siehe PlanSim.zeitAenderungenInneres; ein Programm, das nicht lesbar ist, hat keine Zeiten. */
+  function zeitAenderungen(daten) {
+    if (!istObjekt(daten) || !Array.isArray(daten.bloecke)) return [];
+    const liste = [];
+    daten.bloecke.forEach((block, j) => {
+      if (!istObjekt(block) || !istObjekt(block.par) || !istZeitTyp(block.typ)) return;
+      const mit = (par) => Object.assign({}, daten, { bloecke: daten.bloecke.map((y, i) => (i === j ? Object.assign({}, y, { par: par }) : y)) });
+      LogoZeit.zeitAenderungen(block.typ, block.par).forEach((x) => liste.push({
+        id: block.id, meldung: x.meldung, wo: x.wo,
+        varianten: x.varianten.map((v) => ({ inneres: mit(v.par), name: v.name })),
+      }));
+    });
+    return liste;
+  }
+
   PlanSim.registriereInneres(TYP, {
     erzeuge: erzeuge,
     schritt: schritt,
-    // Das Programm ändert sich in einem Lauf nie; verschieden sind nur die Werte.
-    schluessel: (z) => z.w.join(''),
-    ereignisse: () => [],
+    // Das Programm ändert sich in einem Lauf nie; verschieden sind nur die Werte und die Stände der Zeiten.
+    schluessel: schluessel,
+    ereignisse: ereignisse,
+    laeuftAb: laeuftAb,
+    uhren: uhren,
+    naechsterSchaltpunkt: naechsterSchaltpunkt,
+    uhrGraph: uhrGraph,
     pruefform: pruefform,
+    zeitAenderungen: zeitAenderungen,
     klemmen: klemmen,
     umfang: umfang,
     werte: werte,

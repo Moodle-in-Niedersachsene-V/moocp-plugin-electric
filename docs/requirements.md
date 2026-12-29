@@ -30,7 +30,7 @@ moocp um besondere Funktionen für Elektrotechnik und Mechatronik erweitern. Jed
 
 - Vor dem Einspielen prüft das Plugin die Logikaufgabe: Eine leere Abgabe und die unveränderte Ausgangsstellung bekommen 0 Punkte, die Musterlösung die volle Punktzahl, jede Gegenprobe genau ihr erwartetes Ergebnis, jeder Ausgang hat eine Anlauf-Regel oder ausdrücklich keine.
 - Eine Lösung lässt sich bewerten, mit Bericht und kürzestem Gegenbeispiel je verletzter Anforderung.
-- Punkte gibt es nur für das Verhalten der abgegebenen Schaltung. Hat eine Lösung genau einen Fehler (eine fehlende oder überzählige Negation, ein falscher Bausteintyp, ein falsch angeschlossener Eingang), nach dessen Behebung sie die volle Punktzahl erreicht, nennt die Rückmeldung die Stelle; die Punkte ändert das nicht. Teilpunkte dafür vergibt die Lehrkraft beim Nachbewerten ([ADR 0009](adr/0009-punkte-nur-nach-verhalten.md)).
+- Punkte gibt es nur für das Verhalten der abgegebenen Schaltung. Hat eine Lösung genau einen Fehler (eine fehlende oder überzählige Negation, ein falscher Bausteintyp, ein falsch angeschlossener Eingang), nach dessen Behebung sie die volle Punktzahl erreicht, nennt die Rückmeldung die Stelle; die Punkte ändert das nicht. Bietet die Aufgabe Zeitbausteine an, gibt es diese Suche nicht (Z3). Teilpunkte dafür vergibt die Lehrkraft beim Nachbewerten ([ADR 0009](adr/0009-punkte-nur-nach-verhalten.md)).
 - Die Prüfung der Logikaufgabe bewertet auch die leere Schaltung (bekommt sie Punkte, ist das eine Meldung) und je Ausgang die Musterlösung ohne diesen Ausgang (Teillösung); die Punkte der Teillösungen nennt sie als Tatsachen, ohne das Erzeugen zu sperren. Daran erkennt die KI Anforderungen, denen eine Voraussetzung fehlt ([ADR 0011](adr/0011-bewertung-ausprobieren-statt-beurteilen.md)).
 - Die KI legt der Lehrkraft das Schema als Tabelle in Worten vor, mit dem, was unfertige Lösungen bekommen, und fragt einmal nach der Gewichtung. Auf Wunsch probiert die Lehrkraft die Bewertung im Erstellmodus auf der Seite „Ausprobieren“ an eigenen Lösungen aus; sie sieht dort die Rückmeldung, die Lernende bekämen. Das ist freiwillig, und die Seite gehört nicht zur Aufgabe.
 - Auf dem Rechner der Lehrkraft ist dafür weder Node.js noch Maxima nötig.
@@ -103,7 +103,7 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 - Die LOGO! hat Versorgung, acht Eingänge und vier Relaisausgänge. Ihr Programm bearbeiten Lehrkraft und Lernende im Editor der Logikaufgabe, der an die Stelle des Plans tritt; jede Änderung steht sofort im Plan. Ohne Versorgung sind alle Ausgänge 0 und das Programm vergisst seinen Zustand ([ADR 0024](adr/0024-logo-als-bauteil-im-stromlaufplan.md)).
 - Zur LOGO! gehört eine Zuordnungsliste: je Ein- und Ausgang das Betriebsmittel, bei Eingängen sein Schaltverhalten, und ein Kommentar. Die Lehrkraft kann sie leer lassen, vorbelegen oder mit gesperrter Vorgabe vorgeben; ihre Namen stehen auch im Programm an den Ein- und Ausgängen.
 - Die Simulation zeigt von Beginn an das laufende Programm mit den Signalen des Plans, während der Plan bedienbar bleibt; wer es schließt, bekommt es in dieser Sitzung nicht wieder aufgedrängt. Fehlt der LOGO! die Versorgung, sagt die Simulation das.
-- Die Simulation zeigt, welche Leitungen welchen Leiter führen, welche Schütze angezogen sind, welche Leuchten leuchten, wie der Motor läuft (Drehrichtung, Stern, Dreieck), welches Schutzorgan ausgelöst hat und wo ein Kurzschluss ist, und nennt den Grund, wenn ein angeschlossener Verbraucher keine Spannung hat oder ein Motor trotz Spannung nicht läuft; jeder gefährliche Fall (Strom durch den stehenden Motor) ist deutlich hervorgehoben, und auch die Rückmeldung der Prüfung nennt den Grund. Taster gelten, solange sie gehalten werden; Schalter und Schutzorgane schalten mit einem Klick. Zeitrelais laufen in Echtzeit ab ([ADR 0015](adr/0015-elektrische-simulation-ohne-stroeme.md), [ADR 0016](adr/0016-zeit-als-ereignis.md)).
+- Die Simulation zeigt, welche Leitungen welchen Leiter führen, welche Schütze angezogen sind, welche Leuchten leuchten, wie der Motor läuft (Drehrichtung, Stern, Dreieck), welches Schutzorgan ausgelöst hat und wo ein Kurzschluss ist, und nennt den Grund, wenn ein angeschlossener Verbraucher keine Spannung hat oder ein Motor trotz Spannung nicht läuft; jeder gefährliche Fall (Strom durch den stehenden Motor) ist deutlich hervorgehoben, und auch die Rückmeldung der Prüfung nennt den Grund. Taster gelten, solange sie gehalten werden; Schalter und Schutzorgane schalten mit einem Klick. Zeitrelais laufen in Echtzeit ab, auf derselben Zeitbasis wie die Zeitbausteine eines Programms (Z2; [ADR 0015](adr/0015-elektrische-simulation-ohne-stroeme.md), [ADR 0030](adr/0030-eine-zeitbasis.md)).
 
 ### S3 Stromlaufplanaufgabe prüfen und bewerten
 
@@ -111,7 +111,7 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 - Plan und Programm der LOGO! werden zusammen bewertet. Anforderungen sprechen von den Betriebsmitteln, nicht von den Ausgängen der LOGO!; eine Verriegelung nur im Programm gilt als unsicher. Die Zuordnungsliste wird nur gegen Verdrahtung und Programm desselben Plans geprüft, nie gegen die Musterlösung; der Kommentar wird nie gelesen ([ADR 0025](adr/0025-zuordnungsliste-erklaert-die-eigene-loesung.md)). Die Rückmeldung nennt, was an den Klemmen der LOGO! geschieht und wo Programm und Verdrahtung nicht zusammenpassen.
 - Ob jeder Stromkreis gegen Kurzschluss und jeder Motor gegen Überlast geschützt ist, lässt sich unabhängig von Gerät und Kennzeichen bewerten, auch wenn der Aufgabentext keinen Schutz erwähnt.
 - Fordert die Aufgabe ein bestimmtes Schutzorgan, gilt ein anderes mit gemeinsamer Schutzfunktion (gegen Kurzschluss oder gegen Überlast) als vorhanden und wird nach seinem Verhalten beurteilt. Was es wert ist, entscheidet die Lehrkraft: gleich richtig oder mit Abzug; eine Aufgabe ohne diese Entscheidung weist die Prüfung ab ([ADR 0017](adr/0017-ein-kennzeichen-ein-betriebsmittel.md)).
-- Der Ablauf einer Zeit ist in der Bewertung ein Ereignis wie ein Tastendruck; die Sekunden prüft nur die Formregel Zeitrelais, wenn die Aufgabe einen Sollwert nennt.
+- Der Ablauf einer Zeit ist in `immer` und `erreichbar` ein Ereignis wie ein Tastendruck; die Sekunden prüfen die Formregel Zeitrelais, wenn die Aufgabe einen Sollwert nennt, und Anforderungen `zeitablauf` (Z3).
 - Ein Plan mit mehr als 10 Betätigungen, Schutzorganen der Aufgabe und Zeitrelais zusammen bekommt 0 Punkte mit einem Satz, was zu entfernen ist.
 - Vor dem Einspielen prüft das Plugin die Aufgabe: Der leere Plan, die unveränderte Vorgabe und die Musterlösung ohne Leitungen bekommen 0 Punkte, die Musterlösung die volle Punktzahl, jede Gegenprobe mit Soll-Punkten genau diese; jede Leuchte und jeder Motor hat eine Anlauf-Regel oder ausdrücklich keine. Als Tatsachen nennt sie die Punkte der Teillösungen (die Musterlösung ohne je ein Schütz, Zeitrelais, eine Leuchte oder einen Motor, dazu je LOGO! die Musterlösung mit leerem Programm) und ob eine Anforderung der Kategorie Sicherheit fehlt.
 - Eine Lösung lässt sich bewerten, mit kürzestem Gegenbeispiel je verletzter Verhaltensanforderung und den Verstößen am Bauteil je Formregel. Eine Suche nach dem Einzelfehler gibt es nicht.
@@ -127,6 +127,25 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 - Das Planungsgespräch (L7) gilt ebenso.
 - Welche Kategorien zählen (Funktion, Sicherheit, Absicherung, Motorschutz, Kennzeichen, Anschlüsse, Strompfade, bei Aufgaben mit LOGO! die Zuordnungsliste), fragt die KI ab, jede mit einer kurzen Erklärung; Sicherheit ist vorausgewählt. Ebenso die Stufen der Beschriftung.
 - Bei Aufgaben mit Verbrauchern oder Motoren spricht die KI den Schutz an: ob der Text ihn erwähnt oder das Drandenken zur Aufgabe gehört, ob sein Vorhandensein bewertet wird und was ein anderes Schutzorgan als das geforderte gilt. Die Entscheidung trifft die Lehrkraft.
+
+### Z1 LOGO!-Zeitbausteine
+
+- Eine Aufgabe beider Arten kann Zeitbausteine anbieten (Häkchen „Zeitfunktionen“, Feld `zeitbausteine`): Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter, mit dem Verhalten und den Parametern des Originals, soweit Handbuch und Hilfe es belegen ([ADR 0029](adr/0029-zeitbausteine-und-zeitablauf.md)). Ohne das Feld sind sie unbekannt; Aufgaben ohne Zeit ändern sich nicht.
+- Lehrkraft und Lernende bauen sie im Logikeditor und im Programm der LOGO! und stellen ihre Parameter ein; ein Fehler steht am Feld.
+- Nicht nachgebildet sind Remanenz und Parameterschutz. Das Verhalten ist nicht mit einer echten LOGO! verglichen.
+
+### Z2 Zeit in der Simulation
+
+- Alle Zeiten der Simulation (Zeitrelais, Zeitbausteine) laufen auf einer Zeitbasis in Echtzeit, mit angezeigter Restzeit ([ADR 0030](adr/0030-eine-zeitbasis.md)).
+- In Aufgaben mit Zeitfunktionen zeigt die Simulation eine Uhr mit Datum, Wochentag und Uhrzeit, die man stellen kann (im Stromlaufplan nur, wenn der Plan eine LOGO! hat); das Stellen verändert laufende Zeiten nicht.
+- Der Ablauf eines `zeitablauf`-Gegenbeispiels lässt sich im Logikeditor mit seinen Zeiten nachspielen; im Stromlaufplan steht er als Text.
+
+### Z3 Bewertung von Zeit
+
+- `immer` prüft jede Reihenfolge der Abläufe und jede Stellung der Schaltuhren ohne Sekunden; `erreichbar` gibt es in Aufgaben mit Zeitbausteinen nicht.
+- `zeitablauf` beschreibt einen Ablauf mit Zeitpunkten (Betätigungen, Uhr stellen) und Zeitfenster, in denen ein Ausdruck gelten muss, und rechnet ihn exakt nach, auch im Stromlaufplan mit Zeitrelais allein; ein Zufallsgenerator zählt nur, was sicher gilt (im Plan gar nicht).
+- Die Prüfung der Aufgabe meldet Zeitparameter und Relaiszeiten der Musterlösung, deren Änderung keine Anforderung `zeitablauf` mit Punkten bemerkt.
+- Eine Suche nach dem Einzelfehler gibt es mit Zeitbausteinen nicht.
 
 ## Nicht-funktionale Anforderungen
 

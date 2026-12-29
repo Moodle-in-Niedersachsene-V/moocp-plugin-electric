@@ -5,7 +5,8 @@
  * editor/sim-anzeige.js; hier ist nur die Oberfläche. Wird von editor/editor.js geladen und mit dem Kontext des Editors
  * gebaut (siehe dort); läuft nur im Browser.
  *
- *   PlanSimModus.band(zuruecksetzen)  das Band { element, kurz, info } mit Legende und dem Knopf „Zurücksetzen“
+ *   PlanSimModus.band(zuruecksetzen)  das Band { element, kurz, info, uhr } mit Legende, Platz für die Uhr und dem Knopf
+ *                               „Zurücksetzen“
  *   PlanSimModus.baue(k, band)        hängt die Hörer an und gibt zurück:
  *     starte()                   übersetzt den Plan der angezeigten Seite und beginnt die Simulation; gibt zurück, ob sie läuft
  *                                (sonst steht der Grund in der Statuszeile)
@@ -20,7 +21,12 @@
  *     taste(e)                   Leertaste und Enter bedienen das fokussierte Betriebsmittel, die Pfeiltasten wechseln es
  *
  * Die laufende Simulation steht in `k.sim`: { steuerung, anlage, eintrag, bedienbar, reihenfolge, halten, zaehler, fokus, hover,
- * ueber, scroll (Ausschnitt beim Beginn), hinweis, letzte, countdown, kurzschlussFrueher, kurzNetze } oder null im Bearbeitungsmodus.
+ * ueber, scroll (Ausschnitt beim Beginn), hinweis, letzte, countdown, kurzschlussFrueher, kurzNetze, uhr } oder null im
+ * Bearbeitungsmodus.
+ *
+ * `uhr` (EditorTeile.Uhr, sonst null) gibt es, wenn die Aufgabe Zeitbausteine anbietet (`zeitbausteine: true`) und der Plan
+ * eine LOGO! hat (ADR 0030); in einem reinen Relaisplan wirkt das Datum auf nichts. Sie zeigt die Kalenderzeit der
+ * SimSteuerung; die Programmansicht hat keine eigene.
  */
 (function (global) {
   'use strict';
@@ -42,6 +48,7 @@
     const eintrag = (klasse, text, titel) => h('span', { class: 'sp-legende-eintrag', title: titel }, h('span', { class: 'sp-legende-farbe ' + klasse }), text);
     const kurz = h('div', { class: 'sp-sim-kurz' });
     const info = h('div', { class: 'sp-sim-info' });
+    const uhr = h('span', { class: 'sp-sim-uhr' });
     const element = h('div', { class: 'sp-simband', hidden: true },
       h('div', { class: 'sp-sim-zeile' },
         h('strong', { text: 'Simulation' }),
@@ -51,9 +58,9 @@
           eintrag('sp-pot-pe', 'PE', 'Die Leitung führt den Schutzleiter PE'),
           eintrag('sp-pot-aus', 'ohne Spannung', 'Die Leitung ist mit keiner Schiene verbunden'),
           eintrag('sp-pot-kurz', 'Kurzschluss', 'Zwei verschiedene Leiter sind verbunden')),
-        h('span', { class: 'le-abstand' }), zuruecksetzen),
+        h('span', { class: 'le-abstand' }), uhr, zuruecksetzen),
       kurz, info);
-    return { element, kurz, info };
+    return { element, kurz, info, uhr };
   }
 
   const meldeFehlerFuer = (k) => (f) => { if (f) k.zeigeMeldung(f.fehler, true); };
@@ -167,14 +174,34 @@
   }
 
   /** Beginn und Ende der Simulation. */
-  function ablaufFuer(k, zeichnung) {
+  function ablaufFuer(k, zeichnung, bandTeile) {
     const { svg } = k;
     const { aktualisiereCountdown } = zeichnung;
+    const meldeFehler = meldeFehlerFuer(k);
 
+    /** Ein Takt ('takt') ändert nur Zahlen: den Plan neu zu zeichnen wäre zu teuer. */
     function beiAenderung(art) {
       if (!k.sim) return;
       if (art === 'schritt') k.zeichne();
-      else aktualisiereCountdown();
+      else {
+        aktualisiereCountdown();
+        k.programmAnzeige.takt();
+      }
+      if (k.sim.uhr) k.sim.uhr.zeichne();
+    }
+
+    /** Hängt die Uhr ins Band, wenn die Aufgabe Zeitbausteine anbietet und eine LOGO! im Plan ist. */
+    function baueUhr() {
+      const sim = k.sim;
+      if (!k.aufgabe || k.aufgabe.zeitbausteine !== true || !sim.anlage.inneres.length) return;
+      sim.uhr = new EditorTeile.Uhr({
+        dialog: k.dialoge,
+        kennung: k.kennung,
+        lies: () => sim.steuerung.kalender(),
+        // Das Fenster kann länger offen sein als die Simulation.
+        stelle: (kalenderMs) => { if (k.sim === sim) meldeFehler(sim.steuerung.stelleUhr(kalenderMs)); },
+      });
+      bandTeile.uhr.replaceChildren(sim.uhr.element);
     }
 
     function starte() {
@@ -202,8 +229,9 @@
         steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar,
         reihenfolge: Anzeige.reihenfolge(bedienbar, (id) => k.bauteilMitId(id) || { x: 0, y: 0 }),
         scroll: { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop },
-        halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
+        halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(), uhr: null,
       };
+      baueUhr();
       k.programmAnzeige.beginne();
       k.zeichne();
       return true;
@@ -215,6 +243,11 @@
       k.sim = null;
       alt.steuerung.stoppe();
       alt.halten.clear();
+      if (alt.uhr) {
+        // Auch das Fenster „Uhr stellen“ gehört zur Simulation.
+        k.dialoge.schliesse();
+        bandTeile.uhr.replaceChildren();
+      }
       svg.style.cursor = '';
       if (k.wurzel.contains(document.activeElement) && document.activeElement !== k.wurzel) k.wurzel.focus({ preventScroll: true });
     }
@@ -361,7 +394,7 @@
     const meldeFehler = meldeFehlerFuer(k);
     const zeichnung = zeichnungFuer(k);
     const { aktualisiereBand } = bandFuer(k, bandTeile);
-    const { starte, stoppe, beende } = ablaufFuer(k, zeichnung);
+    const { starte, stoppe, beende } = ablaufFuer(k, zeichnung, bandTeile);
     const { hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste } = bedienungFuer(k);
     const { beginneZeichnen } = zeichnung;
 

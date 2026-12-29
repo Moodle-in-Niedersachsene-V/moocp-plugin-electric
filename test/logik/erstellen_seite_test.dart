@@ -34,6 +34,11 @@ void main() {
       _hilfe,
       ...gemeinsameEditorDateien,
       abgabeDatei,
+      ...zeitEditorDateien,
+      'logik/kern/logo-zeit.js',
+      ...zeitPruefDateien,
+      'logik/kern/logo-zeitpruef.js',
+      for (final datei in logikZeitEditorDateien) 'logik/editor/$datei',
       _editor,
       logikErstellDatei,
       'gemeinsam/editor/erstellseite.js',
@@ -46,6 +51,7 @@ void main() {
     ];
     expect(stile, [
       ...gemeinsameEditorStile,
+      uhrStil,
       'logik/editor/editor.css',
       logikErstellStil,
       seitenStil,

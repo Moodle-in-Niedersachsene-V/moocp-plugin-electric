@@ -69,6 +69,41 @@
       ],
       zeitdiagramm_text: 'S setzt, der Ausgang hält danach von selbst. R setzt zurück. Liegen S und R gleichzeitig an, ist der Ausgang 0; ist R wieder weg und S noch da, wird wieder gesetzt.',
     },
+    EAV: {
+      titel: 'Ein-/Ausschaltverzögerung',
+      kurz: 'Bleibt Trg 1, wird der Ausgang nach der Zeit TH 1. Geht Trg auf 0 und bleibt dort, wird er nach der Zeit TL wieder 0. Wechselt Trg vor Ablauf einer Zeit zurück, bricht sie ab. Eine Zeit 0 wirkt sofort.',
+      anschluesse: [['Trg', 'Auslöser'], ['Ausgang', 'verzögert ein und verzögert aus']],
+    },
+    WOCHE: {
+      titel: 'Wochenschaltuhr',
+      kurz: 'Schaltet an gewählten Wochentagen zur Einschaltzeit ein und zur Ausschaltzeit aus. Es gibt drei Nocken mit eigenen Tagen und Zeiten. Überlappen sich Nocken, schaltet die erste Ausschaltzeit aus: Bei Montag 8 bis 12 Uhr und Montag 9 bis 10 Uhr ist der Ausgang ab 10 Uhr 0. In derselben Minute gilt Nocken 3 vor 2 und 2 vor 1; hat ein Nocken dieselbe Ein- und Ausschaltzeit, gilt Aus. Ein- und Ausschalten gelten nur an den gewählten Tagen: Bei Montag bis Freitag, ein 22:00, aus 06:00, bleibt der Ausgang von Freitagabend bis Montag 06:00 eingeschaltet, weil Samstag und Sonntag nicht gewählt sind. Mit „Impulsausgabe“ ist der Ausgang zur Einschaltzeit nur kurz 1.',
+      anschluesse: [['Ausgang', '1 zwischen Einschalt- und Ausschaltzeit']],
+    },
+    JAHR: {
+      titel: 'Jahresschaltuhr',
+      kurz: 'Schaltet um 00:00 Uhr am Ein-Datum ein und am Aus-Datum aus; am Aus-Datum ist der Ausgang schon aus. „jährlich“ wiederholt den Zeitraum in jedem Jahr von Ein- bis Aus-Jahr, „monatlich“ schaltet in jedem Monat des Zeitraums von Tag bis Tag. Mit „Impulsausgabe“ ist der Ausgang beim Einschalten nur kurz 1.',
+      anschluesse: [['Ausgang', '1 im Zeitraum']],
+    },
+    KOMFORT: {
+      titel: 'Komfortschalter',
+      kurz: 'Ein Tipp auf Trg schaltet ein, nach der Zeit T wieder aus; ein weiterer Tipp schaltet früher aus. Bleibt Trg beim Einschalten mindestens die Zeit TL auf 1, bleibt das Licht dauerhaft an. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende).',
+      anschluesse: [['Trg', 'Taster: ein, aus, Dauerlicht'], ['R', 'Rücksetzen: 1 schaltet aus, hat Vorrang'], ['Ausgang', 'Licht']],
+    },
+    TAKT: {
+      titel: 'Asynchroner Impulsgeber',
+      kurz: 'Solange En 1 ist, wechselt der Ausgang: TH lang 1, TL lang 0, und so fort, beginnend mit 1. Ist En 0, ist der Ausgang 0, und der Takt beginnt beim nächsten Mal von vorn. Inv kehrt den Takt um, solange En 1 ist.',
+      anschluesse: [['En', 'Freigabe'], ['Inv', 'kehrt den Ausgang um'], ['Ausgang', 'Takt']],
+    },
+    ZUFALL: {
+      titel: 'Zufallsgenerator',
+      kurz: 'Wie die Ein-/Ausschaltverzögerung, aber die Zeit wird jedes Mal zufällig gewählt: zwischen 0 und TH beim Einschalten, zwischen 0 und TL beim Ausschalten.',
+      anschluesse: [['En', 'Auslöser'], ['Ausgang', 'zufällig verzögert ein und aus']],
+    },
+    TREPPE: {
+      titel: 'Treppenlichtschalter',
+      kurz: 'Der Ausgang ist 1, sobald Trg 1 ist. Die Zeit T läuft ab dem Loslassen; danach geht das Licht aus. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende). Wird Trg während der Zeit erneut betätigt, beginnt sie beim Loslassen neu.',
+      anschluesse: [['Trg', 'Taster'], ['Ausgang', 'Treppenlicht']],
+    },
   };
   if (typeof module === 'object' && module.exports) module.exports = hilfe;
   else wurzel.LOGO_HILFE = hilfe;

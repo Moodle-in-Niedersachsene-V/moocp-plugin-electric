@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/stack/stack_text.dart';
+import '../../logik/domain/zeitablauf.dart';
 import '../domain/stromlaufplan.dart';
 import '../domain/stromlaufplanaufgabe.dart';
 import 'plan_stack_quellen.dart';
@@ -37,6 +38,10 @@ Map<String, Object?> _anforderung(PlanAnforderung x, {required bool mitText}) =>
       'kategorie': ?x.kategorie,
       if (x.setztVoraus.isNotEmpty) 'setzt_voraus': x.setztVoraus,
       if (mitText) 'text': ?x.text,
+      // Den Ablauf rechnet der Editor selbst nach, wie die Ausdrücke.
+      if (x.art == artZeitablauf)
+        for (final e in x.weitere.entries)
+          if (zeitablaufFelder.contains(e.key)) e.key: e.value,
     };
 
 Map<String, Object?> _beschriftung(Beschriftung b) => {
@@ -77,6 +82,7 @@ Map<String, Object?> planEditorAufgabe(Stromlaufplanaufgabe a) => {
   'betriebsmittel': [for (final b in a.betriebsmittel) _betriebsmittel(b)],
   'beschriftung': _beschriftung(a.beschriftung),
   'vorgabe_gesperrt': a.vorgabeGesperrt,
+  if (a.zeitbausteine) 'zeitbausteine': true,
   'anforderungen': [
     for (final x in a.anforderungen)
       _anforderung(x, mitText: a.anzeige.feedback == true),
@@ -103,13 +109,18 @@ String planEditorCode(
   required int schluessel,
 }) {
   final logo = aufgabe.enthaeltLogo;
+  final zeit = logo && aufgabe.zeitbausteine;
+  final ablauf = aufgabe.enthaeltZeitablauf;
   final teile = [
     quellen.kernGemeinsam,
+    if (zeit || ablauf) quellen.kalender,
+    if (ablauf) quellen.zeitablauf,
     quellen.sim,
-    if (logo) quellen.logoKern,
+    if (logo) zeit ? quellen.logoZeitKern : quellen.logoKern,
     quellen.pruef,
-    quellen.editor,
+    zeit || ablauf ? quellen.editorOhneKalender : quellen.editor,
     if (logo) quellen.logoEditor,
+    if (zeit) quellen.logoZeitEditor,
   ].map(ohneKommentareUndEinzug);
   final start = einsetzen(editorStart, {
     'CSS': jsonEncode(ohneKommentareUndEinzug(quellen.css(mitLogo: logo))),
@@ -138,12 +149,15 @@ String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
     throw const StackFrageFehler('Die Aufgabe hat keine Musterlösung.');
   }
   final logo = aufgabe.enthaeltLogo;
+  final zeit = logo && aufgabe.zeitbausteine;
   final teile = [
     if (logo) quellen.kernGemeinsam,
+    if (zeit) quellen.kalender,
     quellen.sim,
-    if (logo) quellen.logoKern,
-    quellen.editor,
+    if (logo) zeit ? quellen.logoZeitKern : quellen.logoKern,
+    zeit ? quellen.editorOhneKalender : quellen.editor,
     if (logo) quellen.logoEditorLesen,
+    if (zeit) quellen.logoZeitEditor,
   ].map(ohneKommentareUndEinzug);
   final klein = {
     'titel': ?aufgabe.titel,
@@ -151,6 +165,7 @@ String planMusterCode(PlanStackQuellen quellen, Stromlaufplanaufgabe aufgabe) {
       for (final b in aufgabe.betriebsmittel) _betriebsmittel(b),
     ],
     'beschriftung': _beschriftung(aufgabe.beschriftung),
+    if (aufgabe.zeitbausteine) 'zeitbausteine': true,
     'anzeige': {'feedback': false, 'musterloesung': false, 'export': false},
   };
   final start = einsetzen(musterStart, {

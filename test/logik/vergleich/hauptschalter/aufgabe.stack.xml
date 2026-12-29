@@ -127,6 +127,12 @@ RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
 Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
 M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
 };
+function ergaenzeTypen(typen) {
+for (const [name, typ] of Object.entries(typen)) {
+if (name in TYPEN || Object.values(TYPEN).some((t) => t.code === typ.code)) throw new Error(`LogoSim: Bausteintyp ${name} (Code ${typ.code}) gibt es schon.`);
+TYPEN[name] = typ;
+}
+}
 const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
 function kreiseOhneMerker(quellen, durchlass) {
 const m = quellen.length;
@@ -232,7 +238,12 @@ fehler.push(`${b.id}: Eingang ${k + 1} ist mit unbekanntem ${q} verbunden.`);
 quellen.push(null);
 }
 }
-return { id: b.id, typ: b.typ, quellen, negEin, negAus };
+const baustein = { id: b.id, typ: b.typ, quellen, negEin, negAus };
+if (typ.pruefePar) {
+for (const satz of typ.pruefePar(b.par)) fehler.push(`${b.id}: ${satz}`);
+baustein.par = b.par;
+}
+return baustein;
 });
 for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
 const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
@@ -242,7 +253,9 @@ function antwortAusNetz(netz) {
 const fremd = -(netz.eingaenge.length + 1);
 const bl = netz.plan.map((b) => {
 const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+const typ = TYPEN[b.typ];
+return [typ.code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg],
+typ.parZuZahlen ? typ.parZuZahlen(b.par) : []);
 });
 return [bl, netz.ausgaenge.map((a) => a.block + 1)];
 }
@@ -300,7 +313,7 @@ const setze = (n, v) => { if (n) namen.set(n, v); };
 return namen;
 }
 return {
-TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+TYPEN, ergaenzeTypen, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
 startMasken, namensraum, parse: ElektroAusdruck.parse, werte: ElektroAusdruck.werte,
 };
 });
@@ -414,7 +427,22 @@ lauf(b.x); lauf(b.l); lauf(b.r);
 })(baum);
 return [...k].sort((x, y) => x - y);
 }
+const mitZeit = (aufgabe) => aufgabe.zeitbausteine === true;
+function zeitKern() {
+if (!api.zeit) throw new Error('LogoPruef: Für Aufgaben mit Zeitbausteinen muss logik/kern/logo-zeitpruef.js geladen sein.');
+return api.zeit;
+}
+function uebersetze(aufgabe, schaltung, fremde) {
+const netz = LogoSim.uebersetze(aufgabe, schaltung, fremde);
+if (mitZeit(aufgabe)) return netz;
+for (const b of netz.plan) {
+if (!LogoSim.TYPEN[b.typ].pruefePar) continue;
+netz.fehler = netz.fehler.filter((satz) => !satz.startsWith(`${b.id}: `)).concat(`${b.id}: unbekannter Baustein „${b.typ}“.`);
+}
+return netz;
+}
 function aufgabeDaten(aufgabe) {
+if (mitZeit(aufgabe)) return zeitKern().aufgabeDaten(aufgabe);
 const namen = LogoSim.namensraum(aufgabe);
 const anf = aufgabe.anforderungen || [];
 const index = new Map(anf.map((a, k) => [a.id, k]));
@@ -429,6 +457,7 @@ const voraus = (a.setzt_voraus || []).map((v) => {
 if (!index.has(v)) throw new Error(`Anforderung ${a.id}: unbekannte Voraussetzung ${v}`);
 return index.get(v);
 });
+if (typeof a.ausdruck !== 'string') throw new Error(`Anforderung ${a.id}: ausdruck fehlt.`);
 const baum = LogoSim.parse(a.ausdruck, namen);
 const bed = typ === 1 && baum.op === '->' ? praedikat(baum.l) : null;
 return { typ, f: praedikat(baum), bed, punkte: a.punkte || 0, voraus, ausgaenge: ausgaengeIn(baum) };
@@ -453,7 +482,7 @@ return ohneKreis(bl);
 }
 function ohneKreis(bl) {
 const quellen = bl.map((b) => b.slice(1, 1 + NE[b[0] - 1]).filter((q) => q > 0).map((q) => q - 1));
-return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] >= 8)).length === 0;
+return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] === 8 || b[0] === 9)).length === 0;
 }
 function ein(p, n) {
 const l = [];
@@ -553,6 +582,7 @@ const setzeSignale = (p) => { for (let i = 0; i < n; i++) sig[i] = p[i] ^ oe[i];
 return { n, m, negA, ausIdx, ve, einschwingen, alle, sig, setzeSignale };
 }
 function bewerteListe(daten, antwort) {
+if (daten.zeit) return zeitKern().bewerteListe(daten, antwort);
 const { art, nAus, anf } = daten;
 const grenze = daten.grenze === undefined ? GRENZE : daten.grenze;
 if (!(Array.isArray(antwort) && antwort.length === 2)) return false;
@@ -774,6 +804,7 @@ return true;
 function sucher(daten, antwort, optionen) {
 const abkuerzen = !(optionen && optionen.ohneAbkuerzung);
 const fertig = { weiter: () => true, hinweis: () => null };
+if (daten.zeit) return fertig;
 const r0 = Array.isArray(antwort) ? bewerteListe(daten, antwort) : false;
 const [bl, aus] = Array.isArray(antwort) ? antwort : [];
 const hoechst = hoechstpunkte(daten);
@@ -876,14 +907,22 @@ if (netz.fehler.length) return leer;
 if (ergebnis === false) return { ...leer, fehler: ['Prüfkern: Schaltung ungültig oder zu groß.'], ms };
 const [punkte, liste, zustaende] = ergebnis;
 const schwingt = liste[0][0] === 0;
+const gegenbeispiel = (k) => {
+const [, , start, ablauf, zeit] = liste[k];
+if (zeit) return zeitKern().gegenbeispiel(aufgabe, netz, liste[k], k === 0 ? null : anf[k - 1]);
+return { start, ablauf, gegenbeispiel: gegenbeispielText(aufgabe, netz, start, ablauf) };
+};
 const ergebnisse = [STABIL].concat(anf.map((a) => ({ id: a.id, text: a.text, punkte: a.punkte || 0 }))).map((basis, k) => {
 const [erf, erreicht, start, ablauf] = liste[k];
 const r = { ...basis, erfuellt: erf !== 0, erreicht };
-if (erf === 0 && (k === 0 || anf[k - 1].art === 'immer')) {
-Object.assign(r, { start, ablauf, gegenbeispiel: gegenbeispielText(aufgabe, netz, start, ablauf) });
+if (erf === 0 && (k === 0 || anf[k - 1].art === 'immer' || liste[k][4])) {
+const g = gegenbeispiel(k);
+const schwinger = g.schwinger;
+delete g.schwinger;
+Object.assign(r, g);
 if (k === 0) {
-let z = LogoSim.einschalten(netz, start);
-for (const [i] of ablauf) if (z.stabil) z = LogoSim.schritt(netz, z, i);
+let z = schwinger ? { schwinger } : LogoSim.einschalten(netz, start);
+if (!schwinger) for (const [i] of ablauf) if (z.stabil) z = LogoSim.schritt(netz, z, i);
 r.schwingend = z.schwinger.filter((id, n, alle) => alle.indexOf(id) === n);
 r.text = 'Keine Bewertung möglich: Die Schaltung schwingt. ' + (r.schwingend.length
 ? `${r.schwingend.join(', ')} ${r.schwingend.length === 1 ? 'schaltet' : 'schalten'} ständig hin und her (Rückkopplung).`
@@ -923,7 +962,7 @@ baustein: netz.plan[hinweis[1] - 1].id,
 return bericht;
 }
 function bericht(aufgabe, schaltung, daten, vorgabe, fremde) {
-const netz = LogoSim.uebersetze(aufgabe, schaltung, fremde);
+const netz = uebersetze(aufgabe, schaltung, fremde);
 if (netz.fehler.length) return berichtAus(aufgabe, netz, null, 0);
 const d = daten || aufgabeDaten(aufgabe);
 const antwort = LogoSim.antwortAusNetz(netz);
@@ -933,6 +972,7 @@ const ergebnis = bewerteListe(d, antwort);
 return berichtAus(aufgabe, netz, ergebnis, Math.round(jetzt() - t0), hinweis);
 }
 function vergleiche(aufgabe, alt, neu) {
+if (mitZeit(aufgabe)) return { unbestimmt: 'Mit Zeitbausteinen lässt sich das Verhalten zweier Schaltungen nicht vergleichen.' };
 const netzAlt = LogoSim.uebersetze(aufgabe, alt);
 const netzNeu = LogoSim.uebersetze(aufgabe, neu);
 const fehler = netzAlt.fehler.concat(netzNeu.fehler);
@@ -1067,7 +1107,7 @@ let lauf = 0;
 return {
 aendere(schaltung, schreibe) {
 const meins = ++lauf;
-const netz = LogoSim.uebersetze(aufgabe, schaltung, true);
+const netz = uebersetze(aufgabe, schaltung, true);
 if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
 const antwort = LogoSim.antwortAusNetz(netz);
 const antwortText = JSON.stringify(antwort);
@@ -1088,8 +1128,9 @@ warte(weiter);
 },
 };
 }
-return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
-intern: { hoechstpunkte, alleHinweise, anwende } };
+const api = { GRENZE, uebersetze, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
+intern: { hoechstpunkte, alleHinweise, anwende, praedikat, ausgaengeIn, geraet, ausgabeText, schrittWort, jetzt } };
+return api;
 });
 ;
 (function (wurzel) {
@@ -1151,6 +1192,41 @@ zeitdiagramm: [
 ['Ausgang', [0, 1, 1, 1, 0, 0, 1, 0, 1, 1] ],
 ],
 zeitdiagramm_text: 'S setzt, der Ausgang hält danach von selbst. R setzt zurück. Liegen S und R gleichzeitig an, ist der Ausgang 0; ist R wieder weg und S noch da, wird wieder gesetzt.',
+},
+EAV: {
+titel: 'Ein-/Ausschaltverzögerung',
+kurz: 'Bleibt Trg 1, wird der Ausgang nach der Zeit TH 1. Geht Trg auf 0 und bleibt dort, wird er nach der Zeit TL wieder 0. Wechselt Trg vor Ablauf einer Zeit zurück, bricht sie ab. Eine Zeit 0 wirkt sofort.',
+anschluesse: [ ['Trg', 'Auslöser'], ['Ausgang', 'verzögert ein und verzögert aus'] ],
+},
+WOCHE: {
+titel: 'Wochenschaltuhr',
+kurz: 'Schaltet an gewählten Wochentagen zur Einschaltzeit ein und zur Ausschaltzeit aus. Es gibt drei Nocken mit eigenen Tagen und Zeiten. Überlappen sich Nocken, schaltet die erste Ausschaltzeit aus: Bei Montag 8 bis 12 Uhr und Montag 9 bis 10 Uhr ist der Ausgang ab 10 Uhr 0. In derselben Minute gilt Nocken 3 vor 2 und 2 vor 1; hat ein Nocken dieselbe Ein- und Ausschaltzeit, gilt Aus. Ein- und Ausschalten gelten nur an den gewählten Tagen: Bei Montag bis Freitag, ein 22:00, aus 06:00, bleibt der Ausgang von Freitagabend bis Montag 06:00 eingeschaltet, weil Samstag und Sonntag nicht gewählt sind. Mit „Impulsausgabe“ ist der Ausgang zur Einschaltzeit nur kurz 1.',
+anschluesse: [ ['Ausgang', '1 zwischen Einschalt- und Ausschaltzeit'] ],
+},
+JAHR: {
+titel: 'Jahresschaltuhr',
+kurz: 'Schaltet um 00:00 Uhr am Ein-Datum ein und am Aus-Datum aus; am Aus-Datum ist der Ausgang schon aus. „jährlich“ wiederholt den Zeitraum in jedem Jahr von Ein- bis Aus-Jahr, „monatlich“ schaltet in jedem Monat des Zeitraums von Tag bis Tag. Mit „Impulsausgabe“ ist der Ausgang beim Einschalten nur kurz 1.',
+anschluesse: [ ['Ausgang', '1 im Zeitraum'] ],
+},
+KOMFORT: {
+titel: 'Komfortschalter',
+kurz: 'Ein Tipp auf Trg schaltet ein, nach der Zeit T wieder aus; ein weiterer Tipp schaltet früher aus. Bleibt Trg beim Einschalten mindestens die Zeit TL auf 1, bleibt das Licht dauerhaft an. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende).',
+anschluesse: [ ['Trg', 'Taster: ein, aus, Dauerlicht'], ['R', 'Rücksetzen: 1 schaltet aus, hat Vorrang'], ['Ausgang', 'Licht'] ],
+},
+TAKT: {
+titel: 'Asynchroner Impulsgeber',
+kurz: 'Solange En 1 ist, wechselt der Ausgang: TH lang 1, TL lang 0, und so fort, beginnend mit 1. Ist En 0, ist der Ausgang 0, und der Takt beginnt beim nächsten Mal von vorn. Inv kehrt den Takt um, solange En 1 ist.',
+anschluesse: [ ['En', 'Freigabe'], ['Inv', 'kehrt den Ausgang um'], ['Ausgang', 'Takt'] ],
+},
+ZUFALL: {
+titel: 'Zufallsgenerator',
+kurz: 'Wie die Ein-/Ausschaltverzögerung, aber die Zeit wird jedes Mal zufällig gewählt: zwischen 0 und TH beim Einschalten, zwischen 0 und TL beim Ausschalten.',
+anschluesse: [ ['En', 'Auslöser'], ['Ausgang', 'zufällig verzögert ein und aus'] ],
+},
+TREPPE: {
+titel: 'Treppenlichtschalter',
+kurz: 'Der Ausgang ist 1, sobald Trg 1 ist. Die Zeit T läuft ab dem Loslassen; danach geht das Licht aus. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende). Wird Trg während der Zeit erneut betätigt, beginnt sie beim Loslassen neu.',
+anschluesse: [ ['Trg', 'Taster'], ['Ausgang', 'Treppenlicht'] ],
 },
 };
 if (typeof module === 'object' && module.exports) module.exports = hilfe;
@@ -4171,6 +4247,12 @@ RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
 Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
 M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
 };
+function ergaenzeTypen(typen) {
+for (const [name, typ] of Object.entries(typen)) {
+if (name in TYPEN || Object.values(TYPEN).some((t) => t.code === typ.code)) throw new Error(`LogoSim: Bausteintyp ${name} (Code ${typ.code}) gibt es schon.`);
+TYPEN[name] = typ;
+}
+}
 const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
 function kreiseOhneMerker(quellen, durchlass) {
 const m = quellen.length;
@@ -4276,7 +4358,12 @@ fehler.push(`${b.id}: Eingang ${k + 1} ist mit unbekanntem ${q} verbunden.`);
 quellen.push(null);
 }
 }
-return { id: b.id, typ: b.typ, quellen, negEin, negAus };
+const baustein = { id: b.id, typ: b.typ, quellen, negEin, negAus };
+if (typ.pruefePar) {
+for (const satz of typ.pruefePar(b.par)) fehler.push(`${b.id}: ${satz}`);
+baustein.par = b.par;
+}
+return baustein;
 });
 for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
 const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
@@ -4286,7 +4373,9 @@ function antwortAusNetz(netz) {
 const fremd = -(netz.eingaenge.length + 1);
 const bl = netz.plan.map((b) => {
 const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+const typ = TYPEN[b.typ];
+return [typ.code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg],
+typ.parZuZahlen ? typ.parZuZahlen(b.par) : []);
 });
 return [bl, netz.ausgaenge.map((a) => a.block + 1)];
 }
@@ -4344,7 +4433,7 @@ const setze = (n, v) => { if (n) namen.set(n, v); };
 return namen;
 }
 return {
-TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+TYPEN, ergaenzeTypen, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
 startMasken, namensraum, parse: ElektroAusdruck.parse, werte: ElektroAusdruck.werte,
 };
 });

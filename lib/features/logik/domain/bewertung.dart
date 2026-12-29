@@ -3,6 +3,7 @@ import 'logikaufgabe.dart';
 import 'pruefkern.dart';
 import 'schaltung.dart';
 import 'teilloesung.dart';
+import 'zeitablauf.dart';
 
 /// Größte Zahl Eingänge, für die die Prüfung in STACK noch schnell genug ist.
 const hoechstzahlEingaenge = 8;
@@ -26,8 +27,21 @@ class Bewertung {
   /// bekommen), unveränderte Ausgangsstellung (0 Punkte), Musterlösung (volle
   /// Punkte) und Gegenproben mit festgelegten Punkten. Leer = Aufgabe in
   /// Ordnung. Die Teillösungen der Schema-Prüfung sind keine Meldungen, sondern
-  /// Tatsachen: [teilloesungen].
-  List<String> pruefeAufgabe(Logikaufgabe aufgabe) {
+  /// Tatsachen: [teilloesungen]. Was die Prüfung der Zeiten meldet, ist ein
+  /// Hinweis und kein Mangel: [pruefeMitHinweisen].
+  List<String> pruefeAufgabe(Logikaufgabe aufgabe) => _pruefe(aufgabe, null);
+
+  /// [pruefeAufgabe] und dazu die Hinweise an die Lehrkraft
+  /// ([Pruefkern.zeitMeldungen]), die weder Frage noch Element verhindern.
+  ({List<String> maengel, List<String> hinweise}) pruefeMitHinweisen(
+    Logikaufgabe aufgabe,
+  ) {
+    final hinweise = <String>[];
+    return (maengel: _pruefe(aufgabe, hinweise), hinweise: hinweise);
+  }
+
+  /// Die Prüfung der Zeiten rechnet nur, wenn jemand die [hinweise] will.
+  List<String> _pruefe(Logikaufgabe aufgabe, List<String>? hinweise) {
     final meldungen = <String>[];
     final anforderungen = aufgabe.anforderungen;
     final ids = <String>{};
@@ -106,6 +120,13 @@ class Bewertung {
         meldungen.add('$name ungültig: ${fehler.join(' ')}');
       }
     }
+    if (!aufgabe.zeitbausteine &&
+        anforderungen.any((a) => a.art == artZeitablauf)) {
+      meldungen.add(
+        'Eine Anforderung der Art „zeitablauf“ braucht an der Aufgabe '
+        '"zeitbausteine": true.',
+      );
+    }
     final aufgabeFehler = _kern.aufgabeFehler(aufgabe);
     if (aufgabeFehler != null) meldungen.add(aufgabeFehler);
     if (meldungen.isNotEmpty) return meldungen;
@@ -145,6 +166,9 @@ class Bewertung {
       meldungen.add(
         'Musterlösung erreicht nur ${muster.punkte}/${muster.hoechstpunkte} (${_ids(verletzt)}).',
       );
+    }
+    if (muster.gueltig && muster.punkte == muster.hoechstpunkte) {
+      hinweise?.addAll(_kern.zeitMeldungen(aufgabe));
     }
     meldungen.addAll(_abweichendeGegenproben(aufgabe));
     return meldungen;
@@ -203,6 +227,15 @@ class Bewertung {
   static String _ids(Iterable<Anforderungsergebnis> ergebnisse) =>
       ergebnisse.map((r) => r.id).join(', ');
 }
+
+/// Die Hinweise der Aufgabenprüfung in Worten für die KI, eigene Überschrift
+/// und je Hinweis eine Zeile (leer, wenn es keine gibt).
+List<String> hinweisZeilen(List<String> hinweise) => [
+  if (hinweise.isNotEmpty) ...[
+    'Hinweise (keine Mängel, sie verhindern weder Frage noch Element):',
+    for (final h in hinweise) '- $h',
+  ],
+];
 
 /// Die Teillösungen in Worten für die KI (leer, wenn es keine gibt): je
 /// Teillösung Beschreibung, Punkte, Höchstpunkte und die angerechneten

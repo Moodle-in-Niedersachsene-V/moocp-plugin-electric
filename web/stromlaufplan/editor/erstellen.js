@@ -29,7 +29,7 @@
   // Entwurf (reine Logik, ohne DOM)
   // ==================================================================
   /** Felder, die der Erstellmodus selbst bearbeitet; alle anderen Felder einer geladenen Aufgabe gehen unverändert durch. */
-  const ENTWURF_FELDER = ['titel', 'aufgabentext', 'betriebsmittel', 'anzeige', 'beschriftung', 'vorgabe_gesperrt', 'ausgangsstellung', 'musterloesung'];
+  const ENTWURF_FELDER = ['titel', 'aufgabentext', 'betriebsmittel', 'anzeige', 'beschriftung', 'vorgabe_gesperrt', 'zeitbausteine', 'ausgangsstellung', 'musterloesung'];
 
   /** Die Seiten des Entwurfs mit ihrer Feldkennung in der Datei und ihrem Namen in Meldungen. */
   const ENTWURF_SEITEN = [
@@ -37,12 +37,25 @@
     { id: 'muster', feld: 'musterloesung', name: 'Musterlösung' },
   ];
 
+  /** Die LOGO! eines Plans (Schaltung wie in der Datei oder die Bauteile eines Modells). */
+  const logosIn = (bauteile) => (Array.isArray(bauteile) ? bauteile : []).filter((b) => istObjekt(b) && b.typ === 'logo');
+
+  /** Die Zeitbausteine im Programm der LOGO! `b`; ohne den Zeitkern (LogoZeit) gibt es keine. */
+  function zeitBausteineIn(b) {
+    const bloecke = istObjekt(b.inneres) && Array.isArray(b.inneres.bloecke) ? b.inneres.bloecke : [];
+    return bloecke.filter((x) => istObjekt(x) && !!global.LogoZeit && Object.prototype.hasOwnProperty.call(global.LogoZeit.TYPEN, x.typ));
+  }
+
+  const hatZeitbaustein = (plan) => istObjekt(plan) && logosIn(plan.bauteile).some((b) => zeitBausteineIn(b).length > 0);
+  const SEITE_BEI = { eigen: 'der Vorgabe', muster: 'der Musterlösung', probe: 'der Seite „Ausprobieren“' };
+
   /** Die Quelle eines Entwurfs lässt sich nicht laden (eine Seite wird vom Modell abgelehnt): ein Fehler der Datei, keiner des Programms. */
   class EntwurfFehler extends Error {}
 
   /**
    * Ein Entwurf der Lehrkraft: Titel, Aufgabentext, die Betriebsmittel, die Schalter für Lernende, die Stufen der
-   * Beschriftung (auch als `aufgabe.beschriftung`, soweit sie gesetzt ist), `vorgabe_gesperrt` und die zwei Seiten (Vorgabe = 'eigen', Musterlösung = 'muster'). Alle übrigen Felder
+   * Beschriftung (auch als `aufgabe.beschriftung`, soweit sie gesetzt ist), `vorgabe_gesperrt`, die Freigabe
+   * `zeitbausteine` (eine Quelle, die schon Zeitbausteine enthält, ist freigegeben) und die zwei Seiten (Vorgabe = 'eigen', Musterlösung = 'muster'). Alle übrigen Felder
    * der Quelle (anforderungen, gegenproben …) gehen unverändert durch (`rest`).
    */
   class Entwurf {
@@ -57,6 +70,7 @@
         anzeige: { enumerable: true, get: () => entwurf.anzeige },
         // Die Prüfung liest die Stufen der Beschriftung aus der Aufgabe; ohne Angabe gelten ihre Vorgaben.
         beschriftung: { enumerable: true, get: () => (entwurf.beschriftung === null ? undefined : entwurf.beschriftung) },
+        zeitbausteine: { enumerable: true, get: () => entwurf.zeitbausteine },
       });
       Object.assign(aufgabe, this.rest);
       this.aufgabe = aufgabe;
@@ -82,6 +96,7 @@
       if (typeof anz.vollbild === 'boolean') this.anzeige.vollbild = anz.vollbild;
       this.beschriftung = istObjekt(q.beschriftung) ? klon(q.beschriftung) : null;
       this.vorgabeGesperrt = typeof q.vorgabe_gesperrt === 'boolean' ? q.vorgabe_gesperrt : null;
+      this.zeitbausteine = q.zeitbausteine === true || hatZeitbaustein(q.ausgangsstellung) || hatZeitbaustein(q.musterloesung);
       this.rest = {};
       Object.keys(q).forEach((k) => {
         if (k !== 'entwurf' && ENTWURF_FELDER.indexOf(k) < 0) this.rest[k] = klon(q[k]);
@@ -139,9 +154,24 @@
       else bm.auch_zulaessig = arten.slice();
     }
 
+    /** Ob die Aufgabe eine LOGO! anbietet: auf einer Seite oder in einer Gegenprobe. Nur dann hat die Freigabe einen Sinn. */
+    bietetLogo() {
+      const gegenproben = Array.isArray(this.rest.gegenproben) ? this.rest.gegenproben : [];
+      return this.seiten.liste.some((s) => logosIn(s.modell.bauteile).length > 0)
+        || gegenproben.some((g) => istObjekt(g) && istObjekt(g.schaltung) && logosIn(g.schaltung.bauteile).length > 0);
+    }
+
+    /** Warum sich die Zeitfunktionen nicht abschalten lassen; leer, wenn es geht (oder sie aus sind). */
+    zeitGesperrtGrund() {
+      if (!this.zeitbausteine) return '';
+      const liegende = this.seiten.liste.flatMap((s) => logosIn(s.modell.bauteile).flatMap((logo) => zeitBausteineIn(logo).map((x) => (
+        x.id + ' in ' + (logo.bmk ? logo.bmk : 'der LOGO!') + ' auf ' + SEITE_BEI[s.id]))));
+      return liegende.length ? '„Zeitfunktionen“ lässt sich nicht ausschalten, solange ein Zeitbaustein in einem Programm liegt: ' + liegende.join(', ') + '.' : '';
+    }
+
     /** Alles außer den Plänen, was der Entwurf trägt (für den Vergleich vorher und nachher). */
     felder() {
-      return [this.titel, this.aufgabentext, this.betriebsmittel, this.anzeige, this.beschriftung, this.vorgabeGesperrt, this.rest];
+      return [this.titel, this.aufgabentext, this.betriebsmittel, this.anzeige, this.beschriftung, this.vorgabeGesperrt, this.zeitbausteine, this.rest];
     }
 
     /** Die Entwurfsdatei: eine aufgabe.json mit `entwurf: true`, die Pläne mit Positionen. */
@@ -151,6 +181,7 @@
       o.anzeige = klon(this.anzeige);
       if (this.beschriftung !== null) o.beschriftung = klon(this.beschriftung);
       if (this.vorgabeGesperrt !== null) o.vorgabe_gesperrt = this.vorgabeGesperrt;
+      if (this.zeitbausteine) o.zeitbausteine = true;
       o.ausgangsstellung = this.seiten.finde('eigen').modell.schaltung();
       o.musterloesung = this.seiten.finde('muster').modell.schaltung();
       return o;
@@ -282,6 +313,7 @@
         if (!k.satz.finde('probe')) k.oberflaeche(k.satz.fuegeHinzu('probe', 'Ausprobieren', klon(k.eigen.modell.schaltung())));
       },
       aktualisiere(simuliert) {
+        if (k.kopf) k.kopf.aktualisiere();
         k.wurzel.classList.toggle('sp-seite-vorgabe', k.seite.id === 'eigen');
         k.wurzel.classList.toggle('sp-seite-probe', k.seite.id === 'probe');
         if (k.knoepfe.pruefen) aktualisierePruefen(k);

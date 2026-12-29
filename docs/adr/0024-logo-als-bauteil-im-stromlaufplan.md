@@ -6,7 +6,7 @@ Schützsteuerungen werden auch mit einer Kleinsteuerung gebaut: Taster und Senso
 
 ## Entscheidung
 
-**Die LOGO! 230RCE ist ein Bauteil mit Innenleben.** Sie steht hinter der Naht aus [ADR 0020](0020-editoren-sind-komponenten.md): Versorgung an L1 und N, acht Eingänge, vier Relaisausgänge mit je zwei Klemmen. Ihr Programm ist eine Schaltung der Logikaufgabe und wird mit deren Simulation gerechnet. Jeder Eingang ist dort ein Schließer: 1, wenn an der Klemme Spannung liegt; ein Öffner im Plan kehrt das Signal durch die Verdrahtung um. Ohne Versorgung sind alle Ausgänge 0 und der Zustand des Programms ist verloren.
+**Die LOGO! 230RCE ist ein Bauteil mit Innenleben.** Sie steht hinter der Naht aus [ADR 0020](0020-editoren-sind-komponenten.md): Versorgung an L1 und N, acht Eingänge, vier Relaisausgänge mit je zwei Klemmen. Ihr Programm ist eine Schaltung der Logikaufgabe und wird mit deren Simulation gerechnet. Jeder Eingang ist dort ein Schließer: 1, wenn an der Klemme Spannung liegt; ein Öffner im Plan kehrt das Signal durch die Verdrahtung um. Ohne Versorgung sind alle Ausgänge 0 und der Zustand des Programms ist verloren. Das Programm kann Zeitbausteine enthalten, wenn die Aufgabe sie anbietet ([ADR 0029](0029-zeitbausteine-und-zeitablauf.md)); Plan und Programm laufen auf einer Zeitbasis ([ADR 0030](0030-eine-zeitbasis.md)).
 
 **Plan und Programm werden zusammen simuliert und gemeinsam nach Verhalten bewertet.** Es gibt keine eigenen Punkte für das Programm. Eine Anforderung spricht von den Betriebsmitteln der Anlage (Taster, Schütze, Leuchten, Motoren) und kann die Ausgänge der LOGO! nicht lesen; wer sie nennt, bekommt einen Fehler der Aufgabe. Unter `betriebsmittel` darf sie trotzdem stehen (Kennbuchstabe K oder A), denn so sagt die Aufgabe, wie sie heißen soll.
 
@@ -16,7 +16,7 @@ Schützsteuerungen werden auch mit einer Kleinsteuerung gebaut: Taster und Senso
 
 **In der Simulation zeigt der Plan das laufende Programm.** Derselbe Editor zeigt, nur zum Ansehen, das Programm mit den Signalen, die die Simulation des Plans rechnet (Option `fremdeWerte` des Logikeditors, ohne sie bleibt er unverändert). Er rechnet nichts selbst, damit Plan und Programm nie Verschiedenes zeigen. Der Plan bleibt dabei bedienbar.
 
-**Nur Aufgaben mit LOGO! tragen ihren Code.** STACK-Frage und Element bekommen die Dateien der LOGO! und den Editor der Logikaufgabe nur, wenn Vorgabe, Musterlösung oder eine Gegenprobe eine enthält. Eine solche Frage ist rund 1,5 MB groß, eine ohne wächst um nichts.
+**Nur Aufgaben mit LOGO! tragen ihren Code.** STACK-Frage und Element bekommen die Dateien der LOGO! und den Editor der Logikaufgabe nur, wenn Vorgabe, Musterlösung oder eine Gegenprobe eine enthält. Eine solche Frage ist rund 1,5 MB groß, eine ohne wächst um nichts. Ebenso bekommen Frage und Element den Zeitkern nur, wenn die Aufgabe Zeitbausteine anbietet.
 
 **Der Editor lässt eine LOGO! je Plan zu.** Der Kern rechnet auch mehrere; ein geladener Plan mit zweien bleibt, wie er ist. Gedreht wird sie nicht: Ihre Klemmen sind aufgedruckt. In einer gesperrten Vorgabe sind Lage und Beschriftung fest, das Programm nicht.
 
@@ -25,7 +25,7 @@ Schützsteuerungen werden auch mit einer Kleinsteuerung gebaut: Taster und Senso
 - Eine Steuerung aus Verdrahtung und Programm ist richtig, wenn die Anlage tut, was sie soll. Das lässt sich nur am Zusammenspiel feststellen, und so bleibt [ADR 0009](0009-punkte-nur-nach-verhalten.md) unverändert.
 - Liest eine Anforderung Ausgänge, schreibt sie Belegung und Aufbau des Programms vor: Eine richtige Lösung mit anders belegten Ausgängen verlöre Punkte.
 - Was das Modell als Überlappung findet, ist an einer wirklichen Anlage ein Kurzschluss, wenn das abfallende Schütz langsamer ist als das anziehende. Ein Programm, das sich allein darauf verlässt, ist nicht sicher.
-- Der vorhandene Editor ist den Lernenden aus Logikaufgaben vertraut und deckt Bearbeiten und Ausprobieren ab. Im Rahmen einer Testfrage gibt es kein Vollbild ([ADR 0005](0005-element-rahmen-rechte.md)), und nur an der Stelle des Plans bekommt er genug Platz: bei 800 Pixel Breite und 760 Pixel Höhe eine Zeichenfläche von 622 × 600 Pixel.
+- Der vorhandene Editor ist den Lernenden aus Logikaufgaben vertraut und deckt Bearbeiten und Ausprobieren ab. Im Rahmen einer Testfrage gibt es kein Vollbild ([ADR 0005](0005-einsatzorte.md)), und nur an der Stelle des Plans bekommt er genug Platz: bei 800 Pixel Breite und 760 Pixel Höhe eine Zeichenfläche von 622 × 600 Pixel.
 - Ein eigener Code je Aufgabe mit LOGO! hält die übrigen Fragen klein.
 
 ## Verworfen

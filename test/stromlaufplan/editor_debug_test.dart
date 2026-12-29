@@ -107,6 +107,40 @@ globalThis.kontext = function (aufgabe, mehr) {
       expect(text(a), isNot(contains('GEHEIM_MUSTER')));
     });
 
+    test(
+      'die Zeitfunktionen und der Ablauf einer Anforderung stehen dabei',
+      () {
+        final a = {
+          ..._mitGeheimem('selbsthaltung'),
+          'zeitbausteine': true,
+          'anforderungen': [
+            {
+              'id': 'nachlauf',
+              'art': 'zeitablauf',
+              'punkte': 1,
+              'beginn': '2026-03-02T12:00:00',
+              'ein': ['MARKE_EIN'],
+              'ablauf': [
+                {
+                  'bei': 1,
+                  'ein': ['MARKE_ABLAUF'],
+                },
+              ],
+              'erwartet': [
+                {'von': 0, 'bis': 1, 'gilt': 'MARKE_GILT'},
+              ],
+            },
+          ],
+        };
+        final t = text(a);
+        expect(t, contains('"zeitbausteine": true'));
+        expect(t, contains('2026-03-02T12:00:00'));
+        for (final marke in ['MARKE_EIN', 'MARKE_ABLAUF', 'MARKE_GILT']) {
+          expect(t, contains(marke));
+        }
+      },
+    );
+
     test('mit dem Schalter „Musterlösung“ bleibt die Aufgabe ganz', () {
       final t = text(_mitGeheimem('selbsthaltung', muster: true));
       expect(t, contains('GEHEIM_MUSTER'));

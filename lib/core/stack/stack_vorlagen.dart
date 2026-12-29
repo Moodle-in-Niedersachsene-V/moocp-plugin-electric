@@ -45,6 +45,9 @@ const startFehler = r'''
 /// Die Auswertung trägt immer die endgültigen Punkte; die Suche nach dem
 /// Einzelfehler kann bei großen Aufgaben in Stücken weiterlaufen und ergänzt
 /// danach nur die Zeile „Nur ein Fehler“.
+/// Beim Stromlaufplan mit sehr großem Plan steht zuerst eine vorläufige
+/// Auswertung mit höchstens den endgültigen Punkten im Feld, die endgültige
+/// folgt, solange noch nicht abgegeben ist.
 const _vorlageKopf = r'''
 
   var stil = document.createElement('style');
@@ -162,14 +165,14 @@ const _vorlageInDerFrage = r'''  // In der STACK-Frage
       var schaltung = ed.schaltung();
       try {
         // Schaltung und Auswertung gehen immer zusammen ins Antwortfeld: Wer jetzt abgibt, hat zu seiner Schaltung eine passende Auswertung.
-        @@ERGEBNIS@@auswerter.aendere(schaltung, function (antwort, auswertung) {
+        @@ERGEBNIS@@auswerter.aendere(schaltung, function (antwort, auswertung) {@@NOCHOFFEN@@
           e1.value = antwort;
           e2.value = JSON.stringify(schaltung);
           e3.value = auswertung;
           e1.dispatchEvent(new Event('change'));
           e2.dispatchEvent(new Event('change'));
           e3.dispatchEvent(new Event('change'));
-        });@@ABGELEHNT@@
+        }@@SPAETER@@);@@ABGELEHNT@@
       } catch (fehler) {
         if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);@@AUSNAHME@@
       }
@@ -223,6 +226,9 @@ const _meldefunktion = r'''
     var sageFehler = function (ed, satz) {
       if (window.console && window.console.error) window.console.error('Schaltungseditor:', satz);
       if (ed && typeof ed.meldung === 'function') ed.meldung(satz, true);
+    };
+    var meldeAusnahme = function (ed, fehler) {
+      sageFehler(ed, 'Die Auswertung ist fehlgeschlagen, dein letzter Stand bleibt gespeichert. Bitte gib deiner Lehrkraft Bescheid. Technische Angabe: ' + (fehler && fehler.message ? fehler.message : String(fehler)));
     };''';
 
 const _abgelehnt = r'''
@@ -230,9 +236,20 @@ const _abgelehnt = r'''
         // Ein Plan, den die Auswertung nicht lesen kann, schreibt nichts: Die Antwortfelder behalten den alten Stand.
         if (abgelehnt && abgelehnt.fehler) sageFehler(ed, 'Die Auswertung konnte deinen Plan nicht lesen, dein letzter Stand bleibt gespeichert: ' + abgelehnt.fehler);''';
 
+const _nochOffen = r'''
+
+          if (ed.nurLesen()) return;      // abgegeben, während noch gerechnet wurde''';
+
+const _spaeter = r'''
+
+        , function (fehler) {
+          if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+          meldeAusnahme(ed, fehler);
+        }''';
+
 const _ausnahme = r'''
 
-        sageFehler(ed, 'Die Auswertung ist fehlgeschlagen, dein letzter Stand bleibt gespeichert. Bitte gib deiner Lehrkraft Bescheid. Technische Angabe: ' + (fehler && fehler.message ? fehler.message : String(fehler)));''';
+        meldeAusnahme(ed, fehler);''';
 
 const _standMeldung = r'''
 
@@ -304,6 +321,8 @@ String editorStart({
         .replaceAll('@@MELDEFUNKTION@@', fehlerImEditor ? _meldefunktion : '')
         .replaceAll('@@ABGELEHNT@@', fehlerImEditor ? _abgelehnt : '')
         .replaceAll('@@AUSNAHME@@', fehlerImEditor ? _ausnahme : '')
+        .replaceAll('@@NOCHOFFEN@@', fehlerImEditor ? _nochOffen : '')
+        .replaceAll('@@SPAETER@@', fehlerImEditor ? _spaeter : '')
         .replaceAll('@@ERGEBNIS@@', fehlerImEditor ? 'var abgelehnt = ' : '')
         .replaceAll('@@STANDMELDUNG@@', fehlerImEditor ? _standMeldung : '')
         .replaceAll('@@STANDLEER@@', fehlerImEditor ? _standLeer : '')

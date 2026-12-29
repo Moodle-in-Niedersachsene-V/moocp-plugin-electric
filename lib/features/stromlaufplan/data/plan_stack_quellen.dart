@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/stack/abnahme_maxima.dart';
 import '../../../core/web/gemeinsame_quellen.dart';
+import '../../logik/data/stack_quellen.dart' show kalenderDatei;
 import '../domain/plan_pruefkern.dart';
 import 'plan_quellen.dart';
 
@@ -26,6 +27,20 @@ class PlanStackQuellen {
 
   /// `plan-pruef.js`: die Bewertung, die der Editor in der Frage rechnet.
   final String pruef;
+
+  /// Was nur eine Aufgabe mit Zeit zusätzlich trägt: der Kalender (vor den
+  /// beiden folgenden), `zeitablauf.js` für die Bewertung solcher Abläufe und
+  /// für eine LOGO! mit Zeitbausteinen ihr Kern (statt [logoKern]) und die
+  /// Editor-Dateien dazu (nach [logoEditor]).
+  final String kalender;
+  final String zeitablauf;
+  final String logoZeitKern;
+  final String logoZeitEditor;
+
+  /// [editor] und [editorMitAbgabe] ohne den Kalender, für Aufgaben, die ihn
+  /// schon bei den Kernen haben.
+  final String editorOhneKalender;
+  final String editorMitAbgabeOhneKalender;
 
   /// Die gemeinsamen Editor-Dateien und die des Plan-Editors bis `editor.js`
   /// ([planEditorDateien]).
@@ -69,6 +84,12 @@ class PlanStackQuellen {
     this.logoCss = '',
     this.editorMitAbgabe = '',
     this.abgabeCss = '',
+    this.kalender = '',
+    this.zeitablauf = '',
+    this.logoZeitKern = '',
+    this.logoZeitEditor = '',
+    this.editorOhneKalender = '',
+    this.editorMitAbgabeOhneKalender = '',
   });
 
   /// Die Stile der Seite; mit [mitLogo] auch die des Editors für das Programm.
@@ -92,17 +113,26 @@ class PlanStackQuellen {
     }
 
     String liesAlle(Iterable<String> dateien) => dateien.map(lies).join('\n');
+    final abgabeEditorDateien = [
+      ...gemeinsameEditorDateien,
+      abgabeDatei,
+      ...planEditorDateien.skip(gemeinsameEditorDateien.length),
+    ];
+    String ohneKalender(List<String> dateien) =>
+        liesAlle(dateien.where((d) => d != kalenderDatei));
 
     return PlanStackQuellen(
       kernGemeinsam: liesAlle([...gemeinsameKernDateien, erkundungDatei]),
       sim: liesAlle([planBibliothekDatei, planSimDatei]),
       pruef: lies(planPruefDatei),
       editor: liesAlle(planEditorDateien),
-      editorMitAbgabe: liesAlle([
-        ...gemeinsameEditorDateien,
-        abgabeDatei,
-        ...planEditorDateien.skip(gemeinsameEditorDateien.length),
-      ]),
+      editorMitAbgabe: liesAlle(abgabeEditorDateien),
+      editorOhneKalender: ohneKalender(planEditorDateien),
+      editorMitAbgabeOhneKalender: ohneKalender(abgabeEditorDateien),
+      kalender: lies(kalenderDatei),
+      zeitablauf: lies(planZeitablaufDatei),
+      logoZeitKern: liesAlle(planLogoZeitKernDateien),
+      logoZeitEditor: liesAlle(planLogoZeitEditorDateien),
       abgabeCss: lies(abgabeStil),
       editorCss: liesAlle(planEditorStile),
       abnahmeMac: lies('logik/kern/logo-abnahme.mac'),

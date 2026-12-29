@@ -161,6 +161,50 @@ void main() {
       expect(meldungen.single['text'], contains('nicht lesen'));
     });
 
+    /// Uhr und Zeitgeber, mit denen nach dem ersten Stück noch Rechnung offen ist;
+    /// `rechneZuEnde` führt die wartenden Stücke aus.
+    const langsam =
+        'var uhr = 0, kaputt = false, wartend = []; '
+        'var performance = { now: function () { '
+        "if (kaputt) throw new Error('Uhr kaputt'); "
+        'return uhr += 1000; } }; '
+        'var setTimeout = function (f) { wartend.push(f); }; '
+        'function rechneZuEnde() { while (wartend.length) wartend.shift()(); }';
+
+    /// Legt die Musterlösung in den Editor.
+    String lade() =>
+        'ladePlan(${jsonEncode(aufgabe.musterloesung!.alsJson())});';
+
+    test('die endgültige Auswertung ersetzt die vorläufige', () {
+      final vorher = start(langsam, lade());
+      final danach = start(langsam, '${lade()} rechneZuEnde();');
+      expect('${vorher['feld3']}', startsWith('0;'));
+      expect('${danach['feld3']}', isNot(startsWith('0;')));
+      expect(danach['meldungen'], isEmpty);
+    });
+
+    test('nach der Abgabe wird nichts mehr geschrieben', () {
+      final vorher = start(langsam, lade());
+      final danach = start(
+        langsam,
+        '${lade()} abgegeben = true; rechneZuEnde();',
+      );
+      expect(danach['feld3'], vorher['feld3']);
+    });
+
+    test('ein Fehler in einem späteren Stück wird im Editor gemeldet', () {
+      final vorher = start(langsam, lade());
+      final danach = start(langsam, '${lade()} kaputt = true; rechneZuEnde();');
+      expect(danach['feld3'], vorher['feld3']);
+      final meldungen = (danach['meldungen'] as List).cast<Map>();
+      expect(meldungen, hasLength(1));
+      expect(
+        meldungen.single['text'],
+        contains('Auswertung ist fehlgeschlagen'),
+      );
+      expect(meldungen.single['text'], contains('Uhr kaputt'));
+    });
+
     test('ein lesbarer Plan meldet nichts', () {
       final r = start('', 'ladePlan(plan);');
       expect(r['meldungen'], isEmpty);

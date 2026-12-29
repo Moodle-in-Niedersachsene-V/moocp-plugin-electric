@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/stack/abnahme_maxima.dart';
 import '../../../core/web/gemeinsame_quellen.dart';
+import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import 'web_ordner.dart';
 
@@ -12,6 +13,23 @@ import 'web_ordner.dart';
 /// und die Papierfassung betten es nicht ein.
 const logikErstellDatei = 'logik/editor/erstellen.js';
 const logikErstellStil = 'logik/editor/erstellen.css';
+
+/// Der Kalender unter `web/`, den die Zeitbausteine brauchen.
+const kalenderDatei = 'gemeinsam/kern/kalender.js';
+
+/// Die gemeinsamen Kerne unter `web/`, die nur die Bewertung mit Zeit braucht,
+/// vor `logo-zeitpruef.js`.
+const zeitPruefDateien = <String>[
+  'gemeinsam/kern/erkundung.js',
+  'gemeinsam/kern/zeitablauf.js',
+];
+
+/// Die Editor-Dateien der Zeitbausteine unter `web/logik/editor/`, nach
+/// [zeitEditorDateien] und vor `editor.js`.
+const logikZeitEditorDateien = <String>[
+  'zeit-steuerung.js',
+  'zeit-eigenschaften.js',
+];
 
 /// Die JavaScript-, CSS- und Maxima-Quellen, aus denen eine STACK-Frage ihre
 /// Blöcke baut. Sie sind austauschbar, damit sich eine Frage auch mit anderen
@@ -47,6 +65,16 @@ class StackQuellen {
   /// `logo-abnahme.mac` unverändert; [abnahmeMaxima] macht daraus den Text der Frage.
   final String abnahmeMac;
 
+  /// Was eine Aufgabe mit Zeitbausteinen zusätzlich trägt: `kalender.js` und
+  /// `logo-zeit.js` (nach [logoSim]), die Kerne aus [zeitPruefDateien] und
+  /// `logo-zeitpruef.js` (nach [logoPruef]), die Editoren mit den Dateien der
+  /// Uhr und der Zeitbausteine und `uhr.css`. Siehe [fuer].
+  final String zeitSim;
+  final String zeitPruef;
+  final String zeitEditor;
+  final String zeitEditorMitAbgabe;
+  final String zeitEditorCss;
+
   const StackQuellen({
     required this.logoSim,
     required this.logoPruef,
@@ -57,7 +85,28 @@ class StackQuellen {
     required this.abnahmeMac,
     this.editorMitAbgabe = '',
     this.abgabeCss = '',
+    this.zeitSim = '',
+    this.zeitPruef = '',
+    this.zeitEditor = '',
+    this.zeitEditorMitAbgabe = '',
+    this.zeitEditorCss = '',
   });
+
+  /// Die Quellen für [aufgabe]: Ohne Zeitbausteine diese, unverändert; mit
+  /// ihnen um deren Kerne, Editor-Dateien und Stil ergänzt.
+  StackQuellen fuer(Logikaufgabe aufgabe) => !aufgabe.zeitbausteine
+      ? this
+      : StackQuellen(
+          logoSim: [logoSim, zeitSim].join('\n'),
+          logoPruef: [logoPruef, zeitPruef].join('\n'),
+          hilfe: hilfe,
+          editor: zeitEditor,
+          editorMitAbgabe: zeitEditorMitAbgabe,
+          editorCss: zeitEditorCss,
+          kernMac: kernMac,
+          abnahmeMac: abnahmeMac,
+          abgabeCss: abgabeCss,
+        );
 
   /// Liest die Quellen aus `web/logik/` im Ordner [webOrdner]; ohne Angabe
   /// wird der Ordner neben dem Programm gesucht ([findeWebOrdner]). Wirft
@@ -86,7 +135,33 @@ class StackQuellen {
     ];
 
     final editor = lies('editor/editor.js');
+    final zeit = [
+      for (final datei in zeitEditorDateien)
+        if (datei != kalenderDatei) liesAus(web, datei),
+      for (final datei in logikZeitEditorDateien) lies('editor/$datei'),
+    ];
+    final editorCss = lies('editor/editor.css');
     return StackQuellen(
+      zeitSim: [
+        liesAus(web, kalenderDatei),
+        lies('kern/logo-zeit.js'),
+      ].join('\n'),
+      zeitPruef: [
+        for (final datei in zeitPruefDateien) liesAus(web, datei),
+        lies('kern/logo-zeitpruef.js'),
+      ].join('\n'),
+      zeitEditor: [...gemeinsam, ...zeit, editor].join('\n'),
+      zeitEditorMitAbgabe: [
+        ...gemeinsam,
+        liesAus(web, abgabeDatei),
+        ...zeit,
+        editor,
+      ].join('\n'),
+      zeitEditorCss: [
+        ...gemeinsamCss,
+        liesAus(web, uhrStil),
+        editorCss,
+      ].join('\n'),
       logoSim: [
         liesAus(web, ausdruckDatei),
         lies('kern/logo-sim.js'),
@@ -103,7 +178,7 @@ class StackQuellen {
         editor,
       ].join('\n'),
       abgabeCss: liesAus(web, abgabeStil),
-      editorCss: [...gemeinsamCss, lies('editor/editor.css')].join('\n'),
+      editorCss: [...gemeinsamCss, editorCss].join('\n'),
       kernMac: lies('kern/logo-kern.mac'),
       abnahmeMac: lies('kern/logo-abnahme.mac'),
     );

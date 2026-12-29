@@ -20,7 +20,7 @@
   const { klon, dateiname, formatiereJson, dom, ablage } = EditorTeile;
   const { h } = dom;
   const { seitenband } = EditorTeile.leiste;
-  const { Modell, Seiten, EINGANG_NUMMERN, AUSGANG_NUMMERN, MERKER_NUMMERN, ART_VORGABE } = LogoEditor._modell;
+  const { Modell, Seiten, EINGANG_NUMMERN, AUSGANG_NUMMERN, MERKER_NUMMERN, ART_VORGABE, zeitDa, istZeitTyp, ausdrueckeVon } = LogoEditor._modell;
 
   // ------------------------------------------------------------------
   // Erstellmodus (Modell)
@@ -34,8 +34,9 @@
 
   /** Die Seiten, die zur Aufgabe gehören; die Seite „Ausprobieren“ ('probe') gehört nicht dazu. */
   const AUFGABEN_SEITEN = ['eigen', 'muster'];
+  const ZEIT_ERKLAERUNG = 'Die Bausteine mit Zeit kommen in die Leiste: Verzögerungen, Schaltuhren, Impulsgeber und weitere; die Simulation bekommt eine Uhr zum Stellen. Ausschalten geht, solange keiner davon auf einer Seite liegt.';
   /** Felder, die der Erstellmodus selbst bearbeitet; alle anderen Felder einer geladenen Aufgabe gehen unverändert durch. */
-  const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'vorgabe_gesperrt', 'ausgangsstellung', 'musterloesung'];
+  const ENTWURF_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anzeige', 'vorgabe_gesperrt', 'zeitbausteine', 'ausgangsstellung', 'musterloesung'];
   const istArt = (art) => typeof art === 'string' && Object.prototype.hasOwnProperty.call(LogoSim.ARTEN, art);
 
   /**
@@ -89,6 +90,7 @@
         aufgabentext: { enumerable: true, get: () => entwurf.aufgabentext },
         eingaenge: { enumerable: true, get: () => entwurf.eingaengeListe() },
         ausgaenge: { enumerable: true, get: () => entwurf.ausgaengeListe() },
+        zeitbausteine: { enumerable: true, get: () => entwurf.zeitbausteine },
       });
       Object.assign(aufgabe, this.rest);
       this.aufgabe = aufgabe;
@@ -115,6 +117,7 @@
       // vollbild hat im Erstellmodus kein Häkchen (die KI schlägt es vor, die Lehrkraft entscheidet im Gespräch); es geht nur mit, wenn die Quelle es trägt.
       if (typeof anz.vollbild === 'boolean') this.anzeige.vollbild = anz.vollbild;
       this.vorgabeGesperrt = q.vorgabe_gesperrt === true;
+      this.zeitbausteine = q.zeitbausteine === true;
       this.rest = {};
       for (const k of Object.keys(q)) if (k !== 'entwurf' && !ENTWURF_FELDER.includes(k)) this.rest[k] = klon(q[k]);
       this.defs = { eingaenge: {}, ausgaenge: {} };
@@ -139,6 +142,12 @@
           for (const n of nummern) if (typeof n === 'string' && /^[IQM]\d+$/.test(n) && !gueltig.has(n)) unbekannt.add(n);
         }
       }
+      // Ein liegender Zeitbaustein ohne Freigabe ginge beim Laden verloren: Dann schaltet der Entwurf sie ein.
+      const mitZeitBaustein = [ausgang, muster].some((s) => s && Array.isArray(s.bloecke) && s.bloecke.some((b) => b && istZeitTyp(b.typ)));
+      if (mitZeitBaustein && !this.zeitbausteine) {
+        this.zeitbausteine = true;
+        this.ladeHinweise.push('„Zeitfunktionen“ ist jetzt freigegeben, weil die Aufgabe Zeitbausteine enthält.');
+      }
       if (unbekannt.size) this.ladeHinweise.push(`Nicht übernommen: ${[...unbekannt].join(', ')} (es gibt nur I1–I8, Q1–Q4 und M1–M7).`);
       return { ausgang, muster };
     }
@@ -160,7 +169,8 @@
         const fehler = q && typeof q === 'object' ? this.seiten.finde(id).modell.ladeFehler(q) : null;
         if (fehler) throw new Error(`${name}: ${fehler}`);
       }
-      const vorher = { titel: this.titel, aufgabentext: this.aufgabentext, schalter: JSON.stringify(this.anzeige) + this.vorgabeGesperrt,
+      const schalterStand = () => JSON.stringify(this.anzeige) + this.vorgabeGesperrt + this.zeitbausteine;
+      const vorher = { titel: this.titel, aufgabentext: this.aufgabentext, schalter: schalterStand(),
         ea: JSON.stringify(this.defs) + JSON.stringify(this.beschreibung), rest: JSON.stringify(this.rest) };
       const alteRest = Object.keys(this.rest);
       const { ausgang, muster } = this._liesFelder(quelle);
@@ -169,7 +179,7 @@
       const felder = [];
       if (vorher.titel !== this.titel) felder.push('titel');
       if (vorher.aufgabentext !== this.aufgabentext) felder.push('aufgabentext');
-      if (vorher.schalter !== JSON.stringify(this.anzeige) + this.vorgabeGesperrt) felder.push('schalter');
+      if (vorher.schalter !== schalterStand()) felder.push('schalter');
       if (vorher.ea !== JSON.stringify(this.defs) + JSON.stringify(this.beschreibung)) felder.push('ein- und ausgaenge');
       if (vorher.rest !== JSON.stringify(this.rest)) felder.push('rest');
 
@@ -193,6 +203,12 @@
         seiten[s.id] = { neu, geaendert, entfernt: [...alt.keys()].filter((id) => !jetzt.has(id)).length, ids };
       }
       return { seiten, felder, hinweise: this.ladeHinweise };
+    }
+
+    /** Die Zeitbausteine aller Seiten, auch der Seite „Ausprobieren“, je als „B001 auf der Musterlösung“. */
+    zeitBausteine() {
+      const namen = { eigen: 'der Ausgangsstellung', muster: 'der Musterlösung', probe: 'der Seite „Ausprobieren“' };
+      return this.seiten.liste.flatMap((s) => s.modell.bloecke.filter((b) => istZeitTyp(b.typ)).map((b) => `${b.id} auf ${namen[s.id]}`));
     }
 
     /** Ausgangsstellung und Musterlösung, ohne die Seite „Ausprobieren“. */
@@ -283,6 +299,7 @@
       o.anzeige = { feedback: this.anzeige.feedback, musterloesung: this.anzeige.musterloesung, export: this.anzeige.export, zwischenablage: this.anzeige.zwischenablage };
       if (typeof this.anzeige.vollbild === 'boolean') o.anzeige.vollbild = this.anzeige.vollbild;
       if (this.vorgabeGesperrt) o.vorgabe_gesperrt = true;
+      if (this.zeitbausteine) o.zeitbausteine = true;
       o.ausgangsstellung = seite('eigen');
       o.musterloesung = seite('muster');
       return o;
@@ -327,7 +344,9 @@
       if (Array.isArray(this.rest.anforderungen)) {
         const namensraum = LogoSim.namensraum(this.aufgabe);
         for (const x of this.rest.anforderungen) {
-          try { LogoSim.parse(x.ausdruck, namensraum); } catch (fehler) { h.push(`Die Anforderung „${x.id}“ passt nicht zu den Ein- und Ausgängen: ${fehler.message}`); }
+          try {
+            for (const ausdruck of ausdrueckeVon(x)) LogoSim.parse(ausdruck, namensraum);
+          } catch (fehler) { h.push(`Die Anforderung „${x.id}“ passt nicht zu den Ein- und Ausgängen: ${fehler.message}`); }
         }
       }
       return h;
@@ -443,6 +462,8 @@
       ek.export = schalterFeld('export');
       ek.zwischenablage = schalterFeld('zwischenablage');
       ek.sperre = schalterFeld('sperre');
+      // Die Freigabe der Zeitfunktionen gibt es nur, wo die Seite ihre Dateien lädt.
+      ek.zeit = zeitDa() ? schalterFeld('zeit') : null;
       // Erklärung beim Zeigen auf „?“ oder mit Tab darauf; ein title-Tooltip erschiene mit der Tastatur nicht.
       const schalterMit = (feld, name, beschriftung, erklaerung) =>
         h('div', { class: 'le-ek-pruef' }, feld, h('label', { for: fid(name), text: beschriftung }),
@@ -456,7 +477,8 @@
         schalterMit(ek.export, 'export', 'Speichern und Öffnen',
           'Schüler bekommen im Menü „Datei“ die Einträge „Speichern“ und „Öffnen …“: Sie speichern ihre Lösung als Datei und arbeiten später daran weiter. Auf einer Moodle-Seite (Element) laden die Schüler die Datei herunter; moocp fragt Sie dafür beim Schreiben der Seite in einer roten Codewarnung. Für bewertete Tests aus.'),
         schalterMit(ek.zwischenablage, 'zwischenablage', 'Zwischenablage',
-          'Schüler bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'));
+          'Schüler bekommen im Menü „Datei“ die Einträge „In Zwischenablage kopieren“ und „Aus Zwischenablage laden“. So sichern sie ihren Stand auch dort, wo Speichern als Datei nicht geht.'),
+        ek.zeit ? schalterMit(ek.zeit, 'zeit', 'Zeitfunktionen', ZEIT_ERKLAERUNG) : null);
       // Die Sperre ist kein Schalter für die Schüler, sondern eine Eigenschaft der Ausgangsstellung: eigene Gruppe.
       ek.sperrGruppe = h('div', { class: 'le-ek-schalter', role: 'group', 'aria-labelledby': fid('sperrtitel') },
         h('span', { class: 'le-ek-schalter-titel', id: fid('sperrtitel'), text: 'Sperre:' }),
@@ -513,11 +535,22 @@
           wahl.disabled = laeuft;
         }
       }
+      if (ek.zeit) {
+        const grund = zeitGesperrtGrund();
+        ek.zeit.setAttribute('aria-disabled', grund ? 'true' : 'false');
+        ek.zeit.title = grund;
+      }
       ek.stand.hidden = !veraendert();
       if (ek.fertig) ek.fertig.disabled = anKiLaeuft;
       ek.meldung.textContent = kopfMeldung;
       ek.meldung.hidden = !kopfMeldung;
       ek.meldung.classList.toggle('le-ek-fehler', kopfFehler);
+    }
+
+    /** Warum sich die Zeitfunktionen gerade nicht abschalten lassen; leer, wenn es geht (oder sie aus sind). */
+    function zeitGesperrtGrund() {
+      const liegende = entwurf.zeitbausteine ? entwurf.zeitBausteine() : [];
+      return liegende.length ? `„Zeitfunktionen“ lässt sich nicht ausschalten, solange ein Zeitbaustein liegt: ${liegende.join(', ')}.` : '';
     }
 
     /** Die Seite „Ausprobieren“ beginnt beim ersten Mal als Kopie der Ausgangsstellung. */
@@ -594,6 +627,7 @@
       ek.export.checked = entwurf.anzeige.export === true;
       ek.zwischenablage.checked = entwurf.anzeige.zwischenablage === true;
       ek.sperre.checked = entwurf.vorgabeGesperrt === true;
+      if (ek.zeit) ek.zeit.checked = entwurf.zeitbausteine;
     }
 
     /**
@@ -773,6 +807,19 @@
       schalter('musterloesung', ek.muster);
       schalter('export', ek.export);
       schalter('zwischenablage', ek.zwischenablage);
+      if (ek.zeit) ek.zeit.addEventListener('change', () => {
+        const grund = ek.zeit.checked ? '' : zeitGesperrtGrund();
+        if (grund) {
+          ek.zeit.checked = true;
+          setzeKopfMeldung(grund + ' Lösche ihn zuerst.', true);
+          return;
+        }
+        // Leiste und Uhr folgen der Freigabe; eine laufende Simulation endet, weil sie sich unter ihr ändert.
+        if (k.sim) setzeModus('bearbeiten');
+        entwurf.zeitbausteine = ek.zeit.checked;
+        kopfMeldung = ''; kopfFehler = false;
+        aktualisiereAnzeige();
+      });
       ek.sperre.addEventListener('change', () => {
         entwurf.vorgabeGesperrt = ek.sperre.checked;
         kopfMeldung = ''; kopfFehler = false;

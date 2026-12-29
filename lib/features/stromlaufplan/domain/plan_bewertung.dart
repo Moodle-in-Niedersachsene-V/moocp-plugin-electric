@@ -76,7 +76,23 @@ class PlanBewertung {
   /// Jede Suche untersucht höchstens [hoechstZustaendeDerPruefung] Zustände;
   /// eine Aufgabe, die mehr braucht, bekommt einen Satz, der sagt, was zu
   /// verkleinern ist.
-  List<String> pruefeAufgabe(Stromlaufplanaufgabe aufgabe) {
+  /// Was die Prüfung der Zeiten meldet, ist ein Hinweis und kein Mangel:
+  /// [pruefeMitHinweisen].
+  List<String> pruefeAufgabe(Stromlaufplanaufgabe aufgabe) =>
+      _pruefe(aufgabe, null);
+
+  /// [pruefeAufgabe] und dazu die Hinweise an die Lehrkraft
+  /// ([StromlaufplanPruefkern.zeitmutationen]), die weder Frage noch Element
+  /// verhindern.
+  ({List<String> maengel, List<String> hinweise}) pruefeMitHinweisen(
+    Stromlaufplanaufgabe aufgabe,
+  ) {
+    final hinweise = <String>[];
+    return (maengel: _pruefe(aufgabe, hinweise), hinweise: hinweise);
+  }
+
+  /// Die Prüfung der Zeiten rechnet nur, wenn jemand die [hinweise] will.
+  List<String> _pruefe(Stromlaufplanaufgabe aufgabe, List<String>? hinweise) {
     final meldungen = <String>[];
     if (aufgabe.anforderungen.any((a) => a.id == 'stabil')) {
       meldungen.add(
@@ -207,6 +223,8 @@ class PlanBewertung {
         'Musterlösung erreicht nur ${bericht.punkte}/${bericht.hoechstpunkte} '
         '(${_ids(verletzt)}).',
       );
+    } else {
+      hinweise?.addAll(_kern.zeitmutationen(aufgabe));
     }
     meldungen.addAll(_abweichendeGegenproben(aufgabe));
     return meldungen;

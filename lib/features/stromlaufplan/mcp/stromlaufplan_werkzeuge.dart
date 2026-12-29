@@ -27,6 +27,9 @@ import '../domain/plan_aenderung.dart';
 import '../domain/plan_bewertung.dart';
 import '../domain/plan_pruefkern.dart';
 import '../domain/stromlaufplan.dart';
+import '../../logik/domain/bewertung.dart' show hinweisZeilen;
+import '../../logik/domain/zeitablauf.dart';
+import '../../logik/mcp/zeit_beschreibung.dart';
 import '../domain/stromlaufplanaufgabe.dart';
 
 /// Das Format der Stromlaufplanaufgabe, wie jedes Werkzeug es in `aufgabe`
@@ -38,7 +41,10 @@ const _aufgabeBeschreibung =
     'betriebsmittel[{kennzeichen, art, auch_zulaessig?, text?, zeit?, '
     'anlaufschutz?}], '
     'anforderungen[{id, art, ausdruck?, regel?, punkte, kategorie?, '
-    'setzt_voraus?, text?}], beschriftung, vorgabe_gesperrt, anzeige{feedback, '
+    'setzt_voraus?, text?, beginn?, ein?, ablauf?, erwartet?}] (die letzten '
+    'vier nur bei art „zeitablauf“: beschriebener Ablauf mit Zeitpunkten; '
+    'Aufbau und Zeitbausteine bei elektro_stromlaufplan_pruefen), '
+    'zeitbausteine?, beschriftung, vorgabe_gesperrt, anzeige{feedback, '
     'musterloesung, export, zwischenablage, vollbild?}, ausgangsstellung '
     '{bauteile, leitungen}, musterloesung{bauteile, leitungen}, '
     'gegenproben[{name, schaltung, punkte?}].';
@@ -465,22 +471,30 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'elektro_stromlaufplan_editor_lesen (fertiger Stand) auf. Ohne '
         'aufgabe nimmt es die fertige Aufgabe aus dem Editor. Antwort: „in '
         'Ordnung“ mit der Höchstpunktzahl oder die Meldungen in Worten, danach '
-        'die Tatsachen; behebe die Meldungen, frage bei fachlichen '
-        'Entscheidungen die Lehrkraft und prüfe erneut. Ändert nichts.',
+        'gegebenenfalls „Hinweise“ (unbemerkte Zeiten; sie verhindern nichts, '
+        'leg sie der Lehrkraft vor) und die Tatsachen; behebe die Meldungen, '
+        'frage bei fachlichen Entscheidungen die Lehrkraft und prüfe erneut. '
+        'Ändert nichts.',
     wirkung: Wirkung.lesend,
     eingabe: JsonSchema.object(
       properties: {
         'aufgabe': JsonSchema.object(
           description:
               'Optional: die Stromlaufplanaufgabe. Ohne Angabe die fertige '
-              'Aufgabe aus dem Editor (nach „Fertig“). $_aufgabeBeschreibung',
+              'Aufgabe aus dem Editor (nach „Fertig“). $_aufgabeBeschreibung '
+              '$zeitBeschreibung Im Stromlaufplan gilt zeitablauf auch ohne '
+              'zeitbausteine für Zeitrelais (Zeit an der Spule oder am '
+              'Betriebsmittel; ohne beides unerfüllt), beginn ist dann '
+              'entbehrlich. Zeitbausteine stehen dort im Programm der LOGO! '
+              '(inneres); eine Zufallszeit lässt sich in zeitablauf nicht '
+              'nachrechnen.',
           additionalProperties: true,
         ),
       },
     ),
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = await _aufgabeOderFertige(aufruf);
-      final (meldungen, fakten) = await _pruefeMitSchema(aufgabe);
+      final (meldungen, hinweise, fakten) = await _pruefeMitSchema(aufgabe);
       if (meldungen.isEmpty) {
         final hoechst = aufgabe.anforderungen.fold(0, (s, a) => s + a.punkte);
         return Antwort.text(
@@ -488,6 +502,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
             'Die Stromlaufplanaufgabe „${aufgabe.titel ?? ''}“ ist in '
                 'Ordnung ($hoechst Punkte). Als Nächstes: der Lehrkraft die '
                 'Anforderungen in Worten mit ihren Punkten vorlegen.',
+            ...hinweisZeilen(hinweise),
             ...fakten,
           ].join('\n'),
         );
@@ -499,6 +514,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           for (final m in meldungen) '- $m',
           'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
               'erneut.',
+          ...hinweisZeilen(hinweise),
           ...fakten,
         ].join('\n'),
       );
@@ -896,16 +912,19 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     );
   }
 
-  /// Prüft [aufgabe] wie `elektro_stromlaufplan_pruefen`: die Meldungen und die
-  /// Tatsachen (auch die Punkte der Teillösungen), je Satz ein Eintrag.
-  Future<(List<String>, List<String>)> _pruefeMitSchema(
+  /// Prüft [aufgabe] wie `elektro_stromlaufplan_pruefen`: die Meldungen, die
+  /// Hinweise und die Tatsachen (auch die Punkte der Teillösungen), je Satz ein
+  /// Eintrag.
+  Future<(List<String>, List<String>, List<String>)> _pruefeMitSchema(
     Stromlaufplanaufgabe aufgabe,
   ) => _mitKern((kern) {
     final bewertung = PlanBewertung(kern);
     final tatsachen = bewertung.tatsachen(aufgabe);
     final teile = planTeilloesungenText(bewertung.teilloesungen(aufgabe));
+    final (:maengel, :hinweise) = bewertung.pruefeMitHinweisen(aufgabe);
     return (
-      bewertung.pruefeAufgabe(aufgabe),
+      maengel,
+      hinweise,
       [...tatsachen, teile]..removeWhere((t) => t.isEmpty),
     );
   });
@@ -928,10 +947,14 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     // Der Vergleich der Musterlösungen lohnt erst, wenn die Prüfung nichts
     // meldet: Sonst muss die KI ohnehin eingreifen. Mit anderen
     // Betriebsmitteln gibt es nichts zu vergleichen.
-    final (aenderung, meldungen, fakten, vergleich) = await _mitKern((kern) {
+    final (aenderung, meldungen, hinweise, fakten, vergleich) = await _mitKern((
+      kern,
+    ) {
       final aenderung = ordnePlanAenderungEin(kern, ausgangsstand, aufgabe);
       final bewertung = PlanBewertung(kern);
-      final meldungen = bewertung.pruefeAufgabe(aufgabe);
+      final (maengel: meldungen, :hinweise) = bewertung.pruefeMitHinweisen(
+        aufgabe,
+      );
       final tatsachen = bewertung.tatsachen(aufgabe);
       final teile = planTeilloesungenText(bewertung.teilloesungen(aufgabe));
       final alt = ausgangsstand.musterloesung;
@@ -949,6 +972,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       return (
         aenderung,
         meldungen,
+        hinweise,
         [...tatsachen, teile]..removeWhere((t) => t.isEmpty),
         vergleich,
       );
@@ -997,6 +1021,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               'elektro_stromlaufplan_frage oder elektro_stromlaufplan_element '
               'ohne „aufgabe“ (bei einer Frage aus der XML und einem Element '
               'aus dateien/ auch ohne „vorlage“ bzw. „ordner“).',
+          ...hinweisZeilen(hinweise),
           ...fakten,
         ].join('\n'),
       );
@@ -1012,7 +1037,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               'sie neu durch und lege sie der Lehrkraft vor:',
           if (aenderung.betroffeneAnforderungen.isEmpty) '- keine',
           for (final a in aenderung.betroffeneAnforderungen)
-            '- ${a.id}: ${a.ausdruck}',
+            '- ${a.id}: '
+                '${a.art == artZeitablauf ? 'Zeitablauf' : a.ausdruck}',
         ] else if (meldungen.isNotEmpty)
           'Der Plan oder die Anforderungen haben sich geändert, aber die '
               'Prüfung meldet etwas:',
@@ -1040,6 +1066,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               '${meldungen.length == 1 ? 'Mangel' : 'Mängel'}:',
           for (final m in meldungen) '- $m',
         ],
+        ...hinweisZeilen(hinweise),
         if (aenderung.gegenprobenGeaendert)
           'Die Gegenproben sind geändert: Bewerte sie neu mit '
               'elektro_stromlaufplan_bewerten.',

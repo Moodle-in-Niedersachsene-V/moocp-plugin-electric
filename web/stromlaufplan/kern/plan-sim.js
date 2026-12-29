@@ -57,6 +57,7 @@
  *       Funktion. Das Ergebnis wird je Anlage und Stellung gehalten und ist eingefroren.
  *   diagnosen(anlage, stellung) → [{ kennzeichen, text }] oder { fehler }
  *       Hinweise zu nicht erregten Verbrauchern, nur für die Anzeige und den Bericht.
+ *       `start` = { bet?, umwelt?: { zeit?, keim?, uhr? } }; `umwelt` zählt nur bei einem Innenleben mit Zeit (siehe unten).
  *   einschaltenAlle(anlage, start) → { endstaende, schwingen, zuGross } oder { fehler }
  *   schrittAlle(anlage, zustand, ereignis) → { endstaende, schwingen, zuGross } oder { fehler }
  *       Alles, worin das Einschalten oder ein Ereignis enden kann: Bei einem Wettlauf (docs/adr/0021-wettlauf.md) sind es
@@ -69,15 +70,30 @@
  *       mögliche ist. Bei `zuGross` gibt es keins: `zustand` ist dann der gleich nach dem Ereignis.
  *   bedingungText(bedingung) → Text
  *       Ein Eintrag aus `ordnung` als Nebensatz nach „wenn“; die Form steht an der Funktion.
- *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit }] oder { fehler }
- *       Die ausstehenden Zeitabläufe der Relais (docs/adr/0016-zeit-als-ereignis.md). `kennzeichen` ist der
- *       Name des Relais (`name` in der Anlage).
+ *   ereignisse(anlage, zustand) → [{ art: 'zeit', k, kennzeichen, verzoegerung, zeit } oder { art: 'innen', c, b, … }]
+ *       oder { fehler }
+ *       Die ausstehenden Zeitabläufe (docs/adr/0016-zeit-als-ereignis.md): erst die der Relais nach k, dann die der
+ *       Bauteile mit Innenleben nach ihrer Lage im Plan und dem Platz im Programm. Das ist die Reihenfolge, in der
+ *       gleichzeitig Fälliges läuft (docs/adr/0030-eine-zeitbasis.md). `kennzeichen` ist der Name des Relais (`name`
+ *       in der Anlage) oder die `bezeichnung` des Bauteils.
+ *   uhren(anlage, kalenderMs) → { '<bauteilId>': [0 oder 1 je Schaltuhr] } oder { fehler }
+ *       Die Pegel der Schaltuhren zur Kalenderzeit, wie `umwelt.uhr` sie trägt.
+ *   naechsterSchaltpunkt(anlage, kalenderMs) → { bei, werte, impuls }, null oder { fehler }
+ *       Der erste Zeitpunkt nach kalenderMs, an dem eine Schaltuhr des Plans umschaltet oder einen Impuls gibt; `werte`
+ *       und `impuls` wie bei `uhren` und im Ereignis `uhr`.
+ *   uhrGraph(anlage) → { starts: [werte], folgen: { '<uhrSchluessel>': [{ werte, impuls }] } } oder { fehler }
+ *       Die Übergänge aller Schaltuhren des Plans ohne Zeitpunkte, für die Suche der Bewertung.
+ *   uhrSchluessel(anlage, werte) → Text
+ *       Der Schlüssel zu `werte` in `uhrGraph(anlage).folgen`.
  *   anzeige(anlage, zustand) → was eine Anzeige braucht, oder { fehler }; alles darin sind Kopien
  *   zustandsSchluessel(anlage, zustand) → Text oder { fehler }
  *       Der Zustand als Schlüssel für die Suche der Bewertung (ohne `ks`); die Form steht an der Funktion.
  *   pruefformInneres(bauteil) → JSON-Wert
  *       Was am Innenleben eines Bauteils für sein Verhalten zählt, für den Fingerabdruck und den Vergleich zweier Fassungen
  *       eines Plans: das Ergebnis von `pruefform` des angemeldeten Verhaltens, ohne eines `bauteil.inneres` unverändert.
+ *   zeitAenderungenInneres(bauteil) → [{ id, wo, meldung, varianten: [{ inneres, name }] }]
+ *       Die Änderungen der Zeiten im Innenleben, an denen die Prüfung der Aufgabe misst, ob eine Anforderung sie
+ *       bemerkt: meldung ist der Anfang des Satzes; [] ohne Zeiten.
  *   pruefformZuordnung(bauteil) → JSON-Wert
  *       Was an der Zuordnungsliste eines Bauteils mit Innenleben zählt, für den Fingerabdruck und den Vergleich zweier
  *       Fassungen eines Plans: je Zeile mit Betriebsmittel [Adresse, Kennzeichen, Schaltverhalten oder null], sortiert. Die
@@ -96,13 +112,14 @@
  *       Die Signale im Innenleben eines Bauteils für eine Anzeige seines Programms: je Name eines Eingangs und je Baustein der
  *       Wert. `anzeige` ist die der laufenden Simulation (siehe `anzeige`), `bauteil` das des simulierten Plans. null, wenn das
  *       Bauteil nicht versorgt ist (dann läuft kein Programm) oder sein Verhalten keine Werte nennt.
- *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse, pruefform?, klemmen?, umfang?, werte? })
+ *   registriereInneres(name, { erzeuge, schritt, schluessel, ereignisse, pruefform?, klemmen?, umfang?, werte?,
+ *                              laeuftAb?, uhren?, naechsterSchaltpunkt?, uhrGraph? })
  *       Meldet das Verhalten eines Bauteils mit Innenleben an (docs/adr/0020-editoren-sind-komponenten.md); die
  *       Verträge stehen an der Funktion. Die Bibliothek erklärt zu einem Typ mit `inneres: '<name>'` die Klemmen
  *       (siehe plan-bibliothek.js).
  *
  * Der Zustand, den `einschalten` und `schritt` liefern und `ereignisse`, `anzeige` und `zustandsSchluessel` nehmen:
- *   zustand = { bet[], ausg[], an[], ks, inneres{} }
+ *   zustand = { bet[], ausg[], an[], ks, inneres{}, umwelt? }
  *     bet   je Hand- oder Sensorbetätigung der Anlage (Reihenfolge von `anlage.bet`) 1 = betätigt
  *     ausg  je Schutzorgan (`anlage.ausg`) 1 = ausgelöst
  *     an    je spulengetriebenes Betriebsmittel (`anlage.an`) 1 = angezogen
@@ -114,10 +131,15 @@
  *           der undurchsichtige JSON-Wert des Innenlebens, `aus` seine Ausgänge 0/1 in der Reihenfolge der
  *           Bibliothek. Ohne solche Bauteile ist es leer. Für jedes Bauteil mit Innenleben der Anlage muss es einen
  *           Eintrag geben.
+ *     umwelt  nur, wenn ein Bauteil der Anlage ein Innenleben mit Zeit hat: { zeit, keim, uhr }. `zeit` ist die
+ *           Laufzeit in ms, zu der der Zustand entstanden ist, `keim` der Keim des Zufalls, `uhr` je Bauteil mit Zeit
+ *           die Pegel seiner Schaltuhren { '<bauteilId>': [0 oder 1] }. `zeit` und `keim` gehören nicht zum Schlüssel,
+ *           `uhr` schon.
  *   bet, ausg, an und aus der Stellung bestehen nur aus 0 und 1 (kein Text, kein Wahrheitswert).
  *   Alle Spulen werden aus derselben Stellung beurteilt; eine Reihenfolge in Plan oder Kennungen gibt es nicht. Sie
  *   schalten gemeinsam, außer das Schalten der einen nimmt einer anderen den Grund: Dann kann es verschieden enden.
- *   Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`.
+ *   Verzögerte Relais brauchen keinen Zusatzzustand: Den Ablauf liefert `ereignisse`. Ihre Sekunden kennt nur der
+ *   Aufrufer; die Fristen eines Innenlebens mit Zeit stehen in seinem Zustand.
  *
  * Bauteile mit Innenleben (die Verträge stehen an `registriereInneres`):
  *   - `uebersetze` ruft `erzeuge` einmal je Bauteil auf; dessen Fehler und ein Name, den niemand angemeldet hat, sind
@@ -137,6 +159,10 @@
  *   - Ein Bauteil ohne Versorgung hat alle Ausgänge auf 0 und seinen Zustand wieder so, wie `erzeuge` ihn lieferte;
  *     kehrt die Versorgung zurück, beginnt es dort.
  *   - `einschalten` startet jedes Bauteil mit dem Zustand aus `erzeuge` und Ausgängen 0.
+ *   - Ein Innenleben mit Zeit (`erzeuge` meldet `zeit: true`) bekommt in `schritt` und `laeuftAb` die Umwelt
+ *     { zeit, keim, uhr: [0 oder 1] }. Der Kern liest nie selbst eine Uhr und zieht keinen Zufall: Alles kommt vom
+ *     Aufrufer (`start.umwelt`, `zeitpunkt` eines Ereignisses). Die Uhr läuft weiter, wenn das Bauteil keine Versorgung
+ *     hat.
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik(require('./plan-bibliothek.js'));
@@ -769,6 +795,7 @@
   // Bauteile mit Innenleben
   // ------------------------------------------------------------------
   const INNERES = new Map();
+  const FREIWILLIG = ['pruefform', 'zeitAenderungen', 'klemmen', 'umfang', 'werte', 'laeuftAb', 'uhren', 'naechsterSchaltpunkt', 'uhrGraph'];
 
   /** Innere Zustände sind JSON-Werte; eine Kopie hält sie von dem Wert fern, den die Komponente verändern darf. */
   function kopiereJson(wert) {
@@ -793,7 +820,9 @@
    *                          `fehler` (darf fehlen) werden Fehler des Plans; der Kern setzt den Namen des Bauteils
    *                          davor und liest `fehler` vor `zustand`. Ohne Fehler muss `zustand` da sein. Eine Ausnahme
    *                          ist ein Programmierfehler der Komponente und wird nicht abgefangen.
-   *   schritt(zustand, ein)  ein[i] = 0 oder 1: „Eingangsklemme i ist erregt“. → { zustand, aus: [0 oder 1 je
+   *                          Mit `zeit: true` im Ergebnis hat dieses Innenleben Zeit: Der Kern gibt `schritt` dann die Umwelt,
+   *                          fragt `ereignisse` ab und braucht `laeuftAb`.
+   *   schritt(zustand, ein, umwelt?)  ein[i] = 0 oder 1: „Eingangsklemme i ist erregt“. → { zustand, aus: [0 oder 1 je
    *                          Ausgang], stabil? }. Der Kern ruft es in jedem Durchlauf, solange das Bauteil versorgt ist,
    *                          auch wenn sich nichts geändert hat: Dieselben Eingänge im selben Zustand müssen
    *                          denselben Zustand und dieselben Ausgänge ergeben (was die Komponente sich merken muss,
@@ -805,9 +834,18 @@
    *                          der Schlüssel gleich, meldet er Schwingen. Ein Ergebnis ohne `zustand` oder mit einer
    *                          falschen Zahl von Ausgängen ist ein Programmierfehler.
    *   schluessel(zustand)    → Text; zwei Zustände mit gleichem Schlüssel sind für die Suche der Bewertung gleich.
-   *   ereignisse(zustand)    → Liste ausstehender Zeitereignisse, [] wenn es keine gibt. Der Kern ruft sie nicht auf und
-   *                          führt keine Zeitereignisse eines Bauteils mit Innenleben aus: `ereignisse` und `schritt` des
-   *                          Kerns kennen nur die Zeitabläufe der Relais.
+   *   ereignisse(zustand)    → Liste ausstehender Zeitereignisse [{ b, kennung, frist (Laufzeit in ms), art }] in der
+   *                          Reihenfolge der Bausteine, [] wenn es keine gibt. Der Kern ruft sie nur bei einem Innenleben
+   *                          mit Zeit auf.
+   *   laeuftAb(zustand, b, umwelt)   (nur mit Zeit) → { zustand }: das ausstehende Ereignis mit dem `b` läuft ab; was
+   *                          daraus folgt, rechnet der nächste `schritt`.
+   *   uhren(zustand, kalenderMs)     (darf fehlen) zustand ist der aus `erzeuge` → [0 oder 1 je Schaltuhr]; ohne diese
+   *                          Funktion hat das Innenleben keine Schaltuhr.
+   *   naechsterSchaltpunkt(zustand, kalenderMs)   (mit `uhren`) → { bei, werte, impuls } oder null.
+   *   uhrGraph(zustaende)    (mit `uhren`) zustaende sind die aus `erzeuge` aller Bauteile mit diesem Verhalten →
+   *                          { starts: [[Werte je Zustand]], folgen: { Schlüssel: [{ werte, impuls }] } }, alle wie
+   *                          `starts` je Zustand eine Liste; Schlüssel: die Listen je `join('')`, mit „,“ verbunden.
+   *   zeitAenderungen(daten) (darf fehlen) daten wie bei `erzeuge` → wie zeitAenderungenInneres
    *   pruefform(daten)       (darf fehlen) daten wie bei `erzeuge` → JSON-Wert, der für zwei Innenleben gleich ist, wenn
    *                          sie sich nur in etwas unterscheiden, was `erzeuge` nicht liest (die Lage eines Bausteins).
    *                          Muss auch zu Daten, die `erzeuge` ablehnt, einen Wert liefern; sie wirft nie.
@@ -831,7 +869,7 @@
         throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
       }
     });
-    ['pruefform', 'klemmen', 'umfang', 'werte'].forEach((f) => {
+    FREIWILLIG.forEach((f) => {
       if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
         throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
       }
@@ -842,10 +880,7 @@
       schritt: verhalten.schritt,
       schluessel: verhalten.schluessel,
       ereignisse: verhalten.ereignisse,
-      pruefform: verhalten.pruefform,
-      klemmen: verhalten.klemmen,
-      umfang: verhalten.umfang,
-      werte: verhalten.werte,
+      ...Object.fromEntries(FREIWILLIG.map((f) => [f, verhalten[f] ])),
     });
   }
 
@@ -870,6 +905,16 @@
   function pruefformInneres(bauteil) {
     const v = angemeldetesVerhalten(bauteil);
     return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
+  }
+
+  /**
+   * Die Änderungen der Zeiten im Innenleben, an denen die Prüfung der Aufgabe misst, ob eine Anforderung sie bemerkt:
+   * je { id, wo, meldung (Anfang des Satzes), varianten: [{ inneres (geändert), name }] } (siehe
+   * ElektroZeitablauf.unbemerktSatz); [] ohne Zeiten.
+   */
+  function zeitAenderungenInneres(bauteil) {
+    const v = angemeldetesVerhalten(bauteil);
+    return v === undefined || v.zeitAenderungen === undefined ? [] : v.zeitAenderungen(kopiereJson(bauteil.inneres));
   }
 
   function pruefformZuordnung(bauteil) {
@@ -1013,6 +1058,11 @@
         const r = erzeugeInneres(v, b, name, fehler);
         if (r === null) return;
         const c = innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans);
+        if (r.zeit === true) {
+          if (v.laeuftAb === undefined) throw new Error('PlanSim: Dem Innenleben „' + e.inneres + '“ mit Zeit fehlt „laeuftAb“.');
+          c.zeit = true;
+          c.lage = [b.x, b.y];
+        }
         beschreibeKlemmen(v, c, anlage);
         programmHinweise(c).forEach((s) => anlage.hinweise.push(s.text));
         anlage.inneres.push(c);
@@ -1339,7 +1389,7 @@
    *                 eingaenge [Netz je Eingang], ausgaenge [je Ausgang ein Paar Netz, Netz],
    *                 klemmen? (nur wenn das Verhalten sie beschreibt: { leer, eingaenge: [{ name, verwendet, angeschlossen }],
    *                 ausgaenge: [{ name, angesteuert, angeschlossen (0, 1 oder 2: wie viele Klemmen des Paars) }] }) };
-   *                 ein fehlendes Netz ist -1
+   *                 ein fehlendes Netz ist -1. Nur bei einem Innenleben mit Zeit außerdem zeit: true und lage [x, y]
    * }
    */
   function uebersetze(aufgabe, schaltung) {
@@ -1920,7 +1970,16 @@
       return !istObjekt(e) || e.zustand === undefined || !istNullEins(e.aus, c.ausgaenge.length);
     });
     if (fehlt) return 'Dem Zustand fehlt das Innenleben von ' + fehlt.bezeichnung + '.';
+    if (hatZeit(anlage) && !istUmwelt(z.umwelt)) return 'Dem Zustand fehlt das Feld umwelt mit zeit, keim und uhr.';
     return null;
+  }
+
+  function istUhrWerte(uhr) {
+    return istObjekt(uhr) && Object.keys(uhr).every((id) => Array.isArray(uhr[id]) && uhr[id].every((x) => x === 0 || x === 1));
+  }
+
+  function istUmwelt(u) {
+    return istObjekt(u) && Number.isInteger(u.zeit) && Number.isInteger(u.keim) && istUhrWerte(u.uhr);
   }
 
   /**
@@ -1994,9 +2053,35 @@
     return inneres;
   }
 
+  /** Ob ein Bauteil der Anlage ein Innenleben mit Zeit hat; nur dann tragen ihre Zustände `umwelt`. */
+  function hatZeit(anlage) {
+    return anlage.inneres.some((c) => c.zeit === true);
+  }
+
+  /** Die Schaltuhren { id: [0|1] } nur der Bauteile mit Zeit, kopiert; ohne Prototyp wegen der Kennungen. */
+  function kopiereUhr(anlage, uhr) {
+    const aus = ohnePrototyp();
+    anlage.inneres.forEach((c) => {
+      if (c.zeit === true) aus[c.id] = hat(uhr, c.id) ? uhr[c.id].slice() : [];
+    });
+    return aus;
+  }
+
   /** Eine Kopie, tief genug, dass kein Schritt den übergebenen Zustand berührt (innere Zustände sind JSON). */
   function kopiere(anlage, z) {
-    return { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: kopiereInneres(anlage, z) };
+    const kopie = { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: kopiereInneres(anlage, z) };
+    if (hatZeit(anlage)) kopie.umwelt = { zeit: z.umwelt.zeit, keim: z.umwelt.keim, uhr: kopiereUhr(anlage, z.umwelt.uhr) };
+    return kopie;
+  }
+
+  /** Die Umwelt für das Bauteil i mit Zeit; jedes bekommt seinen eigenen Keim. */
+  function umweltVon(anlage, z, i) {
+    const id = anlage.inneres[i].id;
+    return {
+      zeit: z.umwelt.zeit,
+      keim: (z.umwelt.keim + i) >>> 0,
+      uhr: hat(z.umwelt.uhr, id) ? z.umwelt.uhr[id].slice() : [],
+    };
   }
 
   /**
@@ -2025,7 +2110,9 @@
       let aus;
       let unruhig = false;
       if (info.versorgt === 1) {
-        const r = v.schritt(kopiereJson(alt.zustand), info.ein.slice());
+        const r = c.zeit === true
+          ? v.schritt(kopiereJson(alt.zustand), info.ein.slice(), umweltVon(anlage, z, i))
+          : v.schritt(kopiereJson(alt.zustand), info.ein.slice());
         pruefeSchrittErgebnis(c, r);
         zustand = r.zustand;
         aus = r.aus.map((x) => (x ? 1 : 0));
@@ -2575,7 +2662,7 @@
     const nummern = new Map();
     const nummerFuer = (zustand, tiefe) => {
       if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
-      const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
+      const schluessel = schrittSchluessel(anlage, zustand);
       if (nummern.has(schluessel)) return nummern.get(schluessel);
       nummern.set(schluessel, knoten.length);
       knoten.push({ zustand: zustand, tiefe: tiefe, offen: [], folgen: [] });
@@ -2914,6 +3001,7 @@
       });
     }
     const a = r.endstaende[0];
+    if (a.zwischen !== undefined) fest.zwischen = a.zwischen;
     const beteiligte = r.endstaende.length < 2 ? [] : a.weg.reduce((summe, x) => summe.concat(x.wettlauf === null ? [] : x.wettlauf.beteiligte), []);
     return Object.assign(fest, { zustand: a.zustand, stabil: true, durchlaeufe: a.durchlaeufe, wettlauf: einmalJeGeraet(beteiligte) });
   }
@@ -2941,9 +3029,18 @@
     anlage.inneres.forEach((c) => {
       inneres[c.id] = { zustand: kopiereJson(c.start), aus: nullen(c.ausgaenge.length) };
     });
-    return {
-      zustand: { bet: bet, ausg: anlage.ausg.map(() => 0), an: anlage.an.map(() => 0), ks: 0, inneres: inneres },
-    };
+    const zustand = { bet: bet, ausg: anlage.ausg.map(() => 0), an: anlage.an.map(() => 0), ks: 0, inneres: inneres };
+    if (hatZeit(anlage)) {
+      const u = start && start.umwelt !== undefined ? start.umwelt : {};
+      if (!istObjekt(u)) return { fehler: 'Die Umwelt des Starts muss ein Objekt sein.' };
+      // Ohne Angabe stehen alle Schaltuhren auf 0; gleiche Zustände haben so gleiche Schlüssel.
+      const aus = uhrenVon(anlage, 0);
+      Object.keys(aus).forEach((id) => { aus[id] = aus[id].map(() => 0); });
+      const umwelt = Object.assign({ zeit: 0, keim: 0, uhr: aus }, u);
+      if (!istUmwelt(umwelt)) return { fehler: 'Die Umwelt des Starts braucht ganze Zahlen bei zeit und keim und Pegel bei uhr.' };
+      zustand.umwelt = { zeit: umwelt.zeit, keim: umwelt.keim, uhr: kopiereUhr(anlage, umwelt.uhr) };
+    }
+    return { zustand: zustand };
   }
 
   /** Einschalten und einschwingen; Ergebnis wie bei `einschwingen`, bei einer Eingabe, die nicht passt, { fehler: 'Satz' }. */
@@ -3004,7 +3101,11 @@
    * angezogen, abfallverzögert, wenn nicht erregt und angezogen. „Erregt“ ist, was `auswerten` für den Zustand sagt.
    * Jeder Eintrag lässt sich unverändert an `schritt` geben:
    * { art: 'zeit', k (Platz in `an`), kennzeichen, verzoegerung ('anzug' oder 'abfall'), zeit (Sekunden aus dem Plan,
-   * sonst aus der Aufgabe, sonst null) }. Zeitereignisse von Bauteilen mit Innenleben gibt es nicht.
+   * sonst aus der Aufgabe, sonst null) }.
+   *
+   * Dahinter die Ereignisse der Bauteile mit Zeit, in der Reihenfolge ihres Ablaufs bei gleicher Frist:
+   * { art: 'innen', c (Platz in `inneres`), b (Platz im Programm), id (Kennung des Bauteils), kennzeichen, kennung
+   * (Baustein), frist (Laufzeit in ms), was (Art der Schwelle) }. Auch sie gehen unverändert an `schritt`.
    *
    * Bei einer fehlerhaften Anlage oder einem fehlerhaften Zustand kommt statt der Liste { fehler: 'Satz' }: Eine
    * Liste ist ein Array, der Fehlerwert nicht.
@@ -3012,7 +3113,100 @@
   function ereignisse(anlage, zustand) {
     const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
     if (f !== null) return { fehler: f };
-    return zeitEreignisse(anlage, zustand);
+    return zeitEreignisse(anlage, zustand).concat(innenEreignisse(anlage, zustand));
+  }
+
+  /** Die Ereignisse der Bauteile mit Zeit eines geprüften Zustands, siehe `ereignisse`. */
+  function innenEreignisse(anlage, zustand) {
+    const liste = [];
+    anlage.inneres.forEach((c, i) => {
+      if (c.zeit !== true) return;
+      verhaltenVon(c).ereignisse(kopiereJson(zustand.inneres[c.id].zustand)).forEach((e) => {
+        liste.push({
+          art: 'innen', c: i, b: e.b, id: c.id, kennzeichen: c.bezeichnung, kennung: e.kennung, frist: e.frist, was: e.art,
+        });
+      });
+    });
+    const lage = (e) => anlage.inneres[e.c].lage;
+    return liste.sort((x, y) => lage(x)[0] - lage(y)[0] || lage(x)[1] - lage(y)[1] || x.c - y.c || x.b - y.b);
+  }
+
+  // ------------------------------------------------------------------
+  // Schaltuhren
+  // ------------------------------------------------------------------
+  const istZeitpunkt = (ms) => Number.isInteger(ms);
+  const ZEITPUNKT_FEHLER = 'Die Kalenderzeit muss eine ganze Zahl von Millisekunden sein.';
+
+  /** Die Bauteile mit Schaltuhren. */
+  function mitUhren(anlage) {
+    return anlage.inneres.filter((c) => c.zeit === true && verhaltenVon(c).uhren !== undefined);
+  }
+
+  function uhrenVon(anlage, kalenderMs) {
+    const werte = ohnePrototyp();
+    anlage.inneres.forEach((c) => {
+      if (c.zeit !== true) return;
+      const v = verhaltenVon(c);
+      werte[c.id] = v.uhren === undefined ? [] : v.uhren(kopiereJson(c.start), kalenderMs);
+    });
+    return werte;
+  }
+
+  function uhren(anlage, kalenderMs) {
+    const f = anlageFehler(anlage) || (istZeitpunkt(kalenderMs) ? null : ZEITPUNKT_FEHLER);
+    return f !== null ? { fehler: f } : uhrenVon(anlage, kalenderMs);
+  }
+
+  function naechsterSchaltpunkt(anlage, kalenderMs) {
+    const f = anlageFehler(anlage) || (istZeitpunkt(kalenderMs) ? null : ZEITPUNKT_FEHLER);
+    if (f !== null) return { fehler: f };
+    const punkte = mitUhren(anlage)
+      .map((c) => ({ id: c.id, p: verhaltenVon(c).naechsterSchaltpunkt(kopiereJson(c.start), kalenderMs) }))
+      .filter((x) => x.p !== null);
+    if (punkte.length === 0) return null;
+    const bei = Math.min.apply(null, punkte.map((x) => x.p.bei));
+    const werte = uhrenVon(anlage, bei);
+    const impuls = ohnePrototyp();
+    Object.keys(werte).forEach((id) => { impuls[id] = werte[id].map(() => 0); });
+    punkte.filter((x) => x.p.bei === bei).forEach((x) => { impuls[x.id] = x.p.impuls.slice(); });
+    return { bei: bei, werte: werte, impuls: impuls };
+  }
+
+  function uhrSchluesselVon(anlage, werte) {
+    return anlage.inneres.filter((c) => c.zeit === true)
+      .map((c) => (hat(werte, c.id) ? werte[c.id].join('') : '')).join(',');
+  }
+
+  function uhrSchluessel(anlage, werte) {
+    const f = anlageFehler(anlage) || (istUhrWerte(werte) ? null : 'Die Werte der Schaltuhren sind nicht lesbar.');
+    return f !== null ? { fehler: f } : uhrSchluesselVon(anlage, werte);
+  }
+
+  function uhrGraph(anlage) {
+    const f = anlageFehler(anlage);
+    if (f !== null) return { fehler: f };
+    const dabei = mitUhren(anlage);
+    const alsWerte = (listen) => {
+      const werte = ohnePrototyp();
+      anlage.inneres.forEach((c) => { if (c.zeit === true) werte[c.id] = []; });
+      dabei.forEach((c, i) => { werte[c.id] = listen[i].slice(); });
+      return werte;
+    };
+    if (dabei.length === 0) {
+      const leer = alsWerte([]);
+      return { starts: [leer], folgen: { [uhrSchluesselVon(anlage, leer)]: [] } };
+    }
+    if (dabei.some((c) => c.verhalten !== dabei[0].verhalten)) {
+      throw new Error('PlanSim: Schaltuhren verschiedener Verhalten lassen sich nicht gemeinsam schalten.');
+    }
+    const g = verhaltenVon(dabei[0]).uhrGraph(dabei.map((c) => kopiereJson(c.start)));
+    const folgen = {};
+    g.starts.forEach((start) => {
+      const eigener = start.map((liste) => liste.join('')).join(',');
+      folgen[uhrSchluesselVon(anlage, alsWerte(start))] = g.folgen[eigener].map((x) => (
+        { werte: alsWerte(x.werte), impuls: alsWerte(x.impuls) }));
+    });
+    return { starts: g.starts.map(alsWerte), folgen: folgen };
   }
 
   /** Wendet ein Ereignis `eingang` an z an; liefert { fehler } bei einem unzulässigen Ereignis, sonst null. */
@@ -3043,6 +3237,69 @@
     return null;
   }
 
+  /** Wendet ein Ereignis `innen` an z an (`zustand` ist der Zustand vor dem Schritt); liefert { fehler } oder null. */
+  function wendeInnenAn(anlage, zustand, z, ereignis) {
+    const offen = innenEreignisse(anlage, zustand).find((e) => e.c === ereignis.c && e.b === ereignis.b);
+    if (!offen) return { fehler: 'Für diesen Baustein steht kein Zeitablauf aus.' };
+    const c = anlage.inneres[offen.c];
+    const r = verhaltenVon(c).laeuftAb(z.inneres[c.id].zustand, offen.b, umweltVon(anlage, z, offen.c));
+    z.inneres[c.id].zustand = r.zustand;
+    return null;
+  }
+
+  /**
+   * Wendet ein Ereignis `uhr` an z an; liefert { fehler } oder { dann }: Bei einem Impuls stehen die Pegel zunächst mit
+   * ihm da, und `dann` sind die Pegel, die nach dem Einschwingen gelten.
+   */
+  function wendeUhrAn(anlage, z, ereignis) {
+    const impuls = ereignis.impuls === undefined ? {} : ereignis.impuls;
+    if (!istUhrWerte(ereignis.werte) || !istUhrWerte(impuls)) return { fehler: 'Die Werte der Schaltuhren sind nicht lesbar.' };
+    const werte = kopiereUhr(anlage, ereignis.werte);
+    if (!Object.keys(impuls).some((id) => impuls[id].indexOf(1) >= 0)) {
+      z.umwelt.uhr = werte;
+      return { dann: null };
+    }
+    const mitImpuls = kopiereUhr(anlage, werte);
+    Object.keys(mitImpuls).forEach((id) => {
+      if (hat(impuls, id)) mitImpuls[id] = mitImpuls[id].map((w, k) => w | (impuls[id][k] || 0));
+    });
+    z.umwelt.uhr = mitImpuls;
+    return { dann: werte };
+  }
+
+  /**
+   * Der Impuls einer Schaltuhr: einschwingen, Impuls zurücknehmen, noch einmal einschwingen. Jeder Endstand trägt als
+   * `zwischen` den Zustand mit dem Impuls; ein Schwingen oder zu viele Zustände gelten für den ganzen Schritt.
+   */
+  function einschwingenMitImpuls(anlage, anfang, dann) {
+    const erst = einschwingen(anlage, anfang);
+    if (erst.zuGross || erst.schwingen !== null) return erst;
+    const zuGross = { endstaende: [], schwingen: null, zuGross: true };
+    const gesehen = new Set();
+    const endstaende = [];
+    for (const a of erst.endstaende) {
+      const z = kopiere(anlage, a.zustand);
+      z.umwelt.uhr = kopiereUhr(anlage, dann);
+      const zurueck = einschwingen(anlage, z);
+      if (zurueck.zuGross || zurueck.schwingen !== null) return zurueck;
+      for (const b of zurueck.endstaende) {
+        if (a.zustand.ks === 1) b.zustand.ks = 1;
+        const schluessel = schrittSchluessel(anlage, b.zustand);
+        if (gesehen.has(schluessel)) continue;
+        gesehen.add(schluessel);
+        endstaende.push({
+          zustand: b.zustand, durchlaeufe: a.durchlaeufe + b.durchlaeufe, weg: a.weg.concat(b.weg.slice(1)), zwischen: a.zustand,
+        });
+      }
+      if (endstaende.length > MAX_ZUSTAENDE) return zuGross;
+    }
+    return { endstaende: endstaende, schwingen: null, zuGross: false };
+  }
+
+  function einschwingenNachEreignis(anlage, zustand, dann) {
+    return dann === null ? einschwingen(anlage, zustand) : einschwingenMitImpuls(anlage, zustand, dann);
+  }
+
   /**
    * Genau ein Ereignis, dann einschwingen. Der übergebene Zustand bleibt unverändert.
    *
@@ -3050,6 +3307,13 @@
    *                 Schutzorgan aus beziehungsweise setzt es zurück; ein ausgelöstes bleibt es, bis es zurückgesetzt wird
    *   ereignis { art: 'zeit', k }   nur solange der Ablauf aussteht (siehe `ereignisse`): setzt an[k] auf 1
    *                 (anzugverzögert) oder 0 (abfallverzögert)
+   * Nur bei einer Anlage mit Zeit (siehe `hatZeit`):
+   *   ereignis { art: 'innen', c, b }   der ausstehende Ablauf eines Bausteins (siehe `ereignisse`)
+   *   ereignis { art: 'uhr', werte, impuls? }   die Schaltuhren stehen auf `werte` (Form wie bei `uhren`); wo `impuls` 1
+   *                 ist, war der Pegel dazwischen einen eingeschwungenen Schritt lang 1. Das Ergebnis trägt dann als
+   *                 `zwischen` den Zustand mit dem Impuls.
+   * Jedes Ereignis darf `zeitpunkt` (Laufzeit in ms) nennen: Zu ihm geschieht es, und Folgezeiten beginnen dort. Ohne
+   * ihn bleibt die Zeit des Zustands.
    *
    * Ergebnis wie bei `einschwingen` (Zustand siehe Dateikopf). Ein Schritt aus einem nicht eingeschwungenen Zustand, mit
    * einer fehlerhaften Anlage oder einem fehlerhaften Zustand oder mit einem unzulässigen Ereignis ist ein Eingabefehler
@@ -3057,15 +3321,19 @@
    */
   function schrittAlle(anlage, zustand, ereignis) {
     const s = nachEreignis(anlage, zustand, ereignis);
-    return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+    return s.fehler !== undefined ? s : einschwingenNachEreignis(anlage, s.zustand, s.dann);
   }
 
   function schritt(anlage, zustand, ereignis) {
     const s = nachEreignis(anlage, zustand, ereignis);
-    return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
+    if (s.fehler !== undefined) return s;
+    const r = einschwingenNachEreignis(anlage, kopiere(anlage, s.zustand), s.dann);
+    // Bei einem zu großen Schritt bleibt der Zustand nach dem Ereignis; dort gilt kein Impuls mehr.
+    if (s.dann !== null) s.zustand.umwelt.uhr = s.dann;
+    return einErgebnis(r, s.zustand);
   }
 
-  /** Der Zustand gleich nach dem Ereignis, noch nicht eingeschwungen: { zustand } oder { fehler }. */
+  /** Der Zustand gleich nach dem Ereignis, noch nicht eingeschwungen: { zustand, dann (siehe `wendeUhrAn`) } oder { fehler }. */
   function nachEreignis(anlage, zustand, ereignis) {
     const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
     if (f !== null) return { fehler: f };
@@ -3073,12 +3341,25 @@
       return { fehler: 'Der Zustand ist nicht eingeschwungen; ein Schritt geht nur von einem stabilen Zustand aus.' };
     }
     if (!istObjekt(ereignis)) return { fehler: 'Das Ereignis muss ein Objekt mit art sein.' };
+    const mitZeit = hatZeit(anlage);
     const z = kopiere(anlage, zustand);
+    if (mitZeit && ereignis.zeitpunkt !== undefined) {
+      if (!istZeitpunkt(ereignis.zeitpunkt)) return { fehler: 'Der Zeitpunkt muss eine ganze Zahl von Millisekunden sein.' };
+      z.umwelt.zeit = ereignis.zeitpunkt;
+    }
     let abgelehnt;
+    let dann = null;
     if (ereignis.art === 'eingang') abgelehnt = wendeEingangAn(z, ereignis);
     else if (ereignis.art === 'zeit') abgelehnt = wendeZeitAn(anlage, zustand, z, ereignis);
-    else abgelehnt = { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
-    return abgelehnt !== null ? abgelehnt : { zustand: z };
+    else if (mitZeit && ereignis.art === 'innen') abgelehnt = wendeInnenAn(anlage, zustand, z, ereignis);
+    else if (mitZeit && ereignis.art === 'uhr') {
+      const r = wendeUhrAn(anlage, z, ereignis);
+      abgelehnt = r.fehler !== undefined ? r : null;
+      if (abgelehnt === null) dann = r.dann;
+    } else {
+      abgelehnt = { fehler: 'Die Art des Ereignisses muss ' + (mitZeit ? '„eingang“, „zeit“, „innen“ oder „uhr“' : '„eingang“ oder „zeit“') + ' sein.' };
+    }
+    return abgelehnt !== null ? abgelehnt : { zustand: z, dann: dann };
   }
 
   /** Je Kontakt, Schutzorgan und Hilfskontakt { '<bauteilId>': [geschlossen je Pol] }, ohne Prototyp. */
@@ -3134,7 +3415,7 @@
    *   betriebsmittel   je Eintrag der Anlage: { name (wie in der Anlage), art, anwesend, betaetigt, ausgeloest,
    *                    angezogen, erregt, leuchtet (alles true/false), motor (null oder { laeuft, richtung, schaltung }) }
    *   ausgeloest       Namen der ausgelösten Schutzorgane, sortiert
-   *   ereignisse       die ausstehenden Zeitabläufe (siehe `ereignisse`)
+   *   ereignisse       die ausstehenden Zeitabläufe der Relais (siehe `ereignisse`; die der Bauteile mit Zeit nicht)
    *   ks               true: In diesem Schritt trat ein Kurzschluss auf oder er besteht (wie `zustand.ks`)
    *   kurzschlussBleibt  true: In der Stellung des Zustands besteht ein Kurzschluss
    *   ungeschuetzt     true: Er besteht und kein Schutzorgan löst aus
@@ -3175,7 +3456,20 @@
     anlage.inneres.forEach((c) => {
       teile.push(JSON.stringify(verhaltenVon(c).schluessel(kopiereJson(z.inneres[c.id].zustand))));
     });
+    // Die Pegel der Schaltuhren bestimmen die Zukunft, Zeitpunkte und Keim nicht.
+    if (hatZeit(anlage)) teile.push(uhrSchluesselVon(anlage, z.umwelt.uhr));
     return teile.join('|');
+  }
+
+  /**
+   * Der Schlüssel, unter dem Zustände innerhalb eines Schritts eins werden: dazu `ks` und die Fristen der Zeitbausteine.
+   * Zwei Verläufe eines Wettlaufs können eine Zeit verschieden neu gestartet haben; wer sie zusammenlegt, verliert einen.
+   * (Die Fristen der Zeitrelais sind kein Teil des Zustands: Eine Unterbrechung der Spule nur während des Schaltens startet
+   * ihre Zeit nicht neu, docs/adr/0030-eine-zeitbasis.md.)
+   */
+  function schrittSchluessel(anlage, z) {
+    const fristen = innenEreignisse(anlage, z).map((e) => e.c + '.' + e.b + ':' + e.frist);
+    return schluesselVon(anlage, z) + '|' + z.ks + '|' + fristen.join();
   }
 
   /**
@@ -3193,7 +3487,7 @@
   return {
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
-    ereignisse, anzeige, zustandsSchluessel,
-    registriereInneres, pruefformInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
+    ereignisse, anzeige, zustandsSchluessel, uhren, naechsterSchaltpunkt, uhrGraph, uhrSchluessel,
+    registriereInneres, pruefformInneres, zeitAenderungenInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
   };
 });

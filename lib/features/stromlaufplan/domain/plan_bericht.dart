@@ -55,7 +55,10 @@ class PlanQuelle {
   final String? bauteil;
   final String art;
 
-  /// `bet` (Betätigung), `ausg` (Schutzorgan) oder `zeit` (Zeitrelais).
+  /// `bet` (Betätigung), `ausg` (Schutzorgan) oder `zeit` (Zeitrelais); in
+  /// einem Plan mit Zeitbausteinen auch `innen` (ein Baustein, dessen Zeit
+  /// abläuft) und `uhr` (Schaltuhren; im Ablauf ist der Wert die Nummer des
+  /// Übergangs ab 1, 0 das Ende eines Impulses).
   final String ort;
   final bool fremd;
 
@@ -150,7 +153,8 @@ class PlanErgebnis {
   final String? text;
   final int punkte;
 
-  /// `immer`, `erreichbar` oder `form`; die Zeile „stabil“ hat keine Art.
+  /// `immer`, `erreichbar`, `zeitablauf` oder `form`; die Zeile „stabil“ hat
+  /// keine Art.
   final String? art;
   final String? kategorie;
 

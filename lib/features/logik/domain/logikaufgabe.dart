@@ -1,5 +1,6 @@
 import 'json_lesen.dart';
 import 'schaltung.dart';
+import 'zeitablauf.dart';
 
 /// Ein Eingang der Anlage (Taster oder Schalter).
 class Eingang {
@@ -70,9 +71,16 @@ String anforderungsName(String id, String? text) =>
 class Anforderung {
   final String id;
 
-  /// `immer` oder `erreichbar`; die Gültigkeit prüft der Prüfkern.
+  /// `immer`, `erreichbar` oder `zeitablauf`; die Gültigkeit prüft der
+  /// Prüfkern.
   final String art;
+
+  /// Leer bei `zeitablauf`, das statt eines Ausdrucks [zeitablauf] hat.
   final String ausdruck;
+
+  /// Die Felder `beginn`, `ein`, `ablauf` und `erwartet` einer Anforderung der
+  /// Art `zeitablauf`, wie gelesen; sonst leer.
+  final Map<String, Object?> zeitablauf;
   final int punkte;
   final List<String> setztVoraus;
 
@@ -83,25 +91,35 @@ class Anforderung {
   const Anforderung({
     required this.id,
     required this.art,
-    required this.ausdruck,
+    this.ausdruck = '',
+    this.zeitablauf = const {},
     this.punkte = 0,
     this.setztVoraus = const [],
     this.text,
   });
 
-  factory Anforderung.ausJson(JsonObjekt j) => Anforderung(
-    id: j.text('id'),
-    art: j.text('art'),
-    ausdruck: j.text('ausdruck'),
-    punkte: j.ganzzahl('punkte', vorgabe: 0),
-    setztVoraus: j.texte('setzt_voraus'),
-    text: j.textOderNull('text'),
-  );
+  factory Anforderung.ausJson(JsonObjekt j) {
+    final id = j.text('id');
+    final art = j.text('art');
+    final istAblauf = art == artZeitablauf;
+    return Anforderung(
+      id: id,
+      art: art,
+      ausdruck: istAblauf
+          ? j.textOderNull('ausdruck') ?? ''
+          : j.text('ausdruck'),
+      zeitablauf: istAblauf ? liesZeitablauf(j, id) : const {},
+      punkte: j.ganzzahl('punkte', vorgabe: 0),
+      setztVoraus: j.texte('setzt_voraus'),
+      text: j.textOderNull('text'),
+    );
+  }
 
   Map<String, Object?> alsJson() => {
     'id': id,
     'art': art,
-    'ausdruck': ausdruck,
+    if (art != artZeitablauf || ausdruck.isNotEmpty) 'ausdruck': ausdruck,
+    ...zeitablauf,
     'punkte': punkte,
     if (setztVoraus.isNotEmpty) 'setzt_voraus': setztVoraus,
     'text': ?text,
@@ -200,6 +218,10 @@ class Logikaufgabe {
   /// Schaltung steht nichts davon, und die Bewertung kennt die Option nicht.
   final bool vorgabeGesperrt;
 
+  /// Ob die Aufgabe die Zeitbausteine anbietet. Ohne das sind ihre Typen
+  /// unbekannt.
+  final bool zeitbausteine;
+
   const Logikaufgabe({
     this.titel,
     this.aufgabentext,
@@ -211,6 +233,7 @@ class Logikaufgabe {
     this.musterloesung,
     this.gegenproben = const [],
     this.vorgabeGesperrt = false,
+    this.zeitbausteine = false,
   });
 
   /// Liest eine Aufgabe aus dem Text einer `aufgabe.json`. Wirft
@@ -230,6 +253,7 @@ class Logikaufgabe {
     musterloesung: j.objektOderNull('musterloesung', Schaltung.ausJson),
     gegenproben: j.objekte('gegenproben', Gegenprobe.ausJson),
     vorgabeGesperrt: j.wahrheitswertOderNull('vorgabe_gesperrt') ?? false,
+    zeitbausteine: j.wahrheitswertOderNull('zeitbausteine') ?? false,
   );
 
   Map<String, Object?> alsJson() => {
@@ -242,6 +266,7 @@ class Logikaufgabe {
     // Nur eine gesetzte Option steht in der Datei: Ältere Aufgaben bleiben, wie
     // sie waren.
     if (vorgabeGesperrt) 'vorgabe_gesperrt': true,
+    if (zeitbausteine) 'zeitbausteine': true,
     'ausgangsstellung': ?ausgangsstellung?.alsJson(),
     'musterloesung': ?musterloesung?.alsJson(),
     if (gegenproben.isNotEmpty)
