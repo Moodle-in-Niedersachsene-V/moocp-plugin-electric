@@ -8,7 +8,7 @@ Nur, wenn zur Aufgabe eine Dauer, eine Uhrzeit oder ein Datum gehört: etwas lä
 
 Die LOGO!-Zeitbausteine sind Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter. Es gibt sie nur, wenn die Aufgabe `zeitbausteine: true` trägt (im Editor das Häkchen „Zeitfunktionen“), in einer Stromlaufplanaufgabe nur im Programm einer LOGO!. Die Zeitrelais im Stromlaufplan brauchen das Feld nicht.
 
-Nicht nachgebildet, und das sagst du der Lehrkraft, wenn es für ihre Aufgabe zählt: Das Verhalten ist nach Handbuch und Hilfe gebaut und **nicht an einer echten LOGO! verglichen**; **Remanenz** (Werte über einen Netzausfall) und der **Parameterschutz** werden nicht simuliert; der **Zufallsgenerator** ist nicht vorhersagbar, deshalb lässt sich nur prüfen, was unabhängig von der gezogenen Zeit gilt.
+Nicht nachgebildet, und das sagst du der Lehrkraft, wenn es für ihre Aufgabe zählt: Das Verhalten ist nach Handbuch und Hilfe gebaut, und am Original geprüft sind **nur einzelne Grenzfälle**; **Remanenz** (Werte über einen Netzausfall) und der **Parameterschutz** werden nicht simuliert; der **Zufallsgenerator** ist nicht vorhersagbar, deshalb lässt sich nur prüfen, was unabhängig von der gezogenen Zeit gilt.
 
 ## Bausteine
 

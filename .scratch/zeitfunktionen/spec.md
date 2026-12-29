@@ -12,7 +12,7 @@ Die Simulation der LOGO! kennt bisher keine Zeit. Sie bekommt sieben Zeitfunktio
 - Die Uhr ist ein Gleichteil beider Editoren. Zeitrelais im Plan und Zeitbausteine der LOGO! laufen auf einer einzigen Zeitbasis.
 - Schwierige Teile sind durch Tests abgesichert.
 
-Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler geliefert hat (unten „PDF“), und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4), für die Jahresschaltuhr die Beispiele der Ausgabe A5E01248535-AA, dazu Beobachtungen des Entwicklers am Original. Mit **Annahme** markierte Sätze belegt keine der beiden.
+Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler geliefert hat (unten „PDF“), und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4), für die Jahresschaltuhr die Beispiele der Ausgabe A5E01248535-AA, dazu Beobachtungen des Entwicklers am Original. Mit **Annahme** markierte Sätze belegt keine dieser Quellen.
 
 ## 1. Bausteine
 
@@ -20,7 +20,7 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 
 - Zeiten sind ganze Millisekunden im Raster 10 ms, höchstens 99 h 59 min.
 - Eine Rechenrunde: Zuerst schwingen die Verknüpfungen bei festgehaltenen Ausgängen der Zeitbausteine ein. Dann lesen alle Zeitbausteine gleichzeitig ihre Eingänge und erkennen Flanken. Das wiederholt sich bis zur Ruhe, sonst „schwingt“ die Schaltung. Zwischenwerte erzeugen so keine falschen Flanken.
-- Einschalten ist ein Schritt aus lauter Nullen: Ein Trg, der schon 1 ist, zählt als steigende Flanke (Annahme).
+- Einschalten ist ein Schritt aus lauter Nullen: Ein Trg, der schon 1 ist, zählt als steigende Flanke (am Original beobachtet).
 - Zeitbausteine brechen keine Rückführung; das tun weiter nur Q und M ([ADR 0010](../../docs/adr/0010-rueckfuehrung-nur-ueber-merker-oder-ausgang.md)).
 - Ein unbeschalteter Eingang eines Zeitbausteins gilt als 0.
 
@@ -46,11 +46,11 @@ Quellen für das Verhalten: die Auszüge aus der LOGO!-Hilfe, die der Entwickler
 
 **TREPPE.** Trg 0→1: Q=1, Ta wird angehalten und auf 0 gesetzt. Trg 1→0: Ta startet. Bei T−T! ist Q für T!L aus, dann wieder ein bis T, dann aus. Eine erneute Betätigung während der Zeit (auch in der Vorwarnung) setzt Q=1 und Ta zurück; die Zeit läuft ab der nächsten fallenden Flanke neu.
 
-**KOMFORT.** Bei Q=0 (und außerhalb einer laufenden Vorwarnung) schaltet Trg 0→1 ein, Ta startet an der steigenden Flanke. Bleibt Trg mindestens TL auf 1, gilt Dauerlicht: kein Ende, keine Vorwarnung. Sonst Vorwarnung wie beim Treppenlicht und Aus bei T. Trg 0→1 schaltet aus, solange der Baustein eingeschaltet ist (auch in der Vorwarnung, in der Q kurz 0 ist; Annahme). R=1 hat Vorrang und setzt Q und Ta zurück; danach schaltet erst eine neue Flanke wieder ein.
+**KOMFORT.** Bei Q=0 (und außerhalb einer laufenden Vorwarnung) schaltet Trg 0→1 ein, Ta startet an der steigenden Flanke. Bleibt Trg mindestens TL auf 1, gilt Dauerlicht: kein Ende, keine Vorwarnung. Sonst Vorwarnung wie beim Treppenlicht und Aus bei T. Trg 0→1 schaltet aus, solange der Baustein eingeschaltet ist (auch in der Vorwarnung, in der Q kurz 0 ist; am Original beobachtet). R=1 hat Vorrang und setzt Q und Ta zurück; danach schaltet erst eine neue Flanke wieder ein.
 
 **WOCHE.** Drei Nocken, je mit Wochentagen, Ein-Zeit und Aus-Zeit (Minuten genau); jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1; hat ein Nocken dieselbe Ein- und Aus-Zeit, gilt Aus. Folge: Mo–Fr 22:00 bis 06:00 schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das. Überlappen sich Nocken, schaltet die erste Aus-Zeit aus (Mo 8–12 und Mo 9–10: aus ab 10); auch das steht in der Hilfe.
 
-**JAHR.** Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Ohne Häkchen: einmal von Datum bis Datum. Jährlich: in jedem Jahr vom Ein- bis zum Aus-Jahr, auch über Neujahr; ein Zeitraum beginnt nur, wenn er noch im Aus-Jahr endet. Monatlich schließt jährlich ein, wie im Original, wo das Häkchen „jährlich“ dann gesetzt und gesperrt ist: von Tag bis Tag in jedem Monat vom Ein- bis zum Aus-Jahr; die Monate der beiden Daten zählen nicht (im Handbuch stehen dort Platzhalter). Liegt bei einmaligem Schalten das Aus-Datum nicht nach dem Ein-Datum, schaltet die Uhr nie; ebenso monatlich bei gleichem Tag. Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet er am 1. des Folgemonats (Annahme). Mit Impulsausgabe zählt vom Aus-Datum nur das Jahr. Bereich 2000 bis 2099.
+**JAHR.** Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Ohne Häkchen: einmal von Datum bis Datum. Jährlich: in jedem Jahr vom Ein- bis zum Aus-Jahr, auch über Neujahr; ein Zeitraum beginnt nur, wenn er noch im Aus-Jahr endet. Monatlich schließt jährlich ein, wie im Original, wo das Häkchen „jährlich“ dann gesetzt und gesperrt ist: von Tag bis Tag in jedem Monat vom Ein- bis zum Aus-Jahr; die Monate der beiden Daten zählen nicht (im Handbuch stehen dort Platzhalter). Liegt bei einmaligem Schalten das Aus-Datum nicht nach dem Ein-Datum, schaltet die Uhr nie; ebenso monatlich bei gleichem Tag. Fehlt der Einschalttag in einem Monat, entfällt das Einschalten (Annahme); fehlt der Ausschalttag, schaltet er am 1. des Folgemonats (am Original beobachtet). Mit Impulsausgabe zählt vom Aus-Datum nur das Jahr. Bereich 2000 bis 2099.
 
 **Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0; das entspricht dem einen Zyklus der LOGO!. Er kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen. Auch ein Einschalten genau zum Einschaltzeitpunkt (`beginn`) gibt den Impuls.
 
