@@ -7413,7 +7413,9 @@ lk_abnahme(schluessel, kennung, hoechst, ans1, ans3) := block([p1, p2, punkte, z
 lk_schluessel: 34849638;
 lk_kennung: 208736421;
 lk_hoechst: 7;
-lk_muster: [[[1,-1,-3,0,0,0],[6,1,0],[1,-2,1,0,0,0],[7,3,2,0],[8,4,0]],[5]];</text></questionvariables>
+lk_muster: [[[1,-1,-3,0,0,0],[6,1,0],[1,-2,1,0,0,0],[7,3,2,0],[8,4,0]],[5]];
+lk_engine: 1;
+lk_abgaben_ab: 1;</text></questionvariables>
     <specificfeedback format="html"><text><![CDATA[<p>[[feedback:prt1]]</p>]]></text></specificfeedback>
     <questionnote format="html"><text><![CDATA[]]></text></questionnote>
     <questiondescription format="html"><text><![CDATA[Logikaufgabe, erzeugt mit dem Plugin elektro.]]></text></questiondescription>

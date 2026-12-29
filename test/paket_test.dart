@@ -22,14 +22,21 @@ void main() {
   setUp(() => ordner = Directory.systemTemp.createTempSync('elektro-paket-'));
   tearDown(() => ordner.deleteSync(recursive: true));
 
-  test('das Skript legt Paket, Prüfsumme und plugin.json ab', () async {
-    final plugin = p.join(ordner.path, 'plugin');
-    final ausgabe = Directory(p.join(ordner.path, 'release'));
-    File(p.join(plugin, 'bin', 'elektro.exe')).createSync(recursive: true);
-    final beschreibung = File('plugin.json')
-        .copySync(p.join(plugin, 'plugin.json'));
-
-    final lauf = await Process.run('powershell', [
+  /// Startet das Skript mit Fingerabdrücken, deren letzte Engine
+  /// [freigegeben] ist oder nicht.
+  Future<ProcessResult> packe(
+    String plugin,
+    String ausgabe, {
+    required bool freigegeben,
+  }) {
+    final abdruecke = File(p.join(ordner.path, 'fingerabdruecke.json'))
+      ..writeAsStringSync(
+        jsonEncode([
+          {'engine': 1, 'sha256': '', 'freigegeben': true},
+          {'engine': 2, 'sha256': '', 'freigegeben': freigegeben},
+        ]),
+      );
+    return Process.run('powershell', [
       '-NoProfile',
       '-ExecutionPolicy',
       'Bypass',
@@ -38,8 +45,34 @@ void main() {
       '-Plugin',
       plugin,
       '-Ausgabe',
-      ausgabe.path,
+      ausgabe,
+      '-Fingerabdruecke',
+      abdruecke.path,
     ]);
+  }
+
+  test('ohne freigegebene Engine packt das Skript nicht', () async {
+    final ausgabe = p.join(ordner.path, 'release');
+
+    final lauf = await packe(
+      p.join(ordner.path, 'plugin'),
+      ausgabe,
+      freigegeben: false,
+    );
+
+    expect(lauf.exitCode, isNot(0));
+    expect('${lauf.stderr}', contains('freigegeben'));
+    expect(Directory(ausgabe).existsSync(), isFalse);
+  });
+
+  test('das Skript legt Paket, Prüfsumme und plugin.json ab', () async {
+    final plugin = p.join(ordner.path, 'plugin');
+    final ausgabe = Directory(p.join(ordner.path, 'release'));
+    File(p.join(plugin, 'bin', 'elektro.exe')).createSync(recursive: true);
+    final beschreibung = File('plugin.json')
+        .copySync(p.join(plugin, 'plugin.json'));
+
+    final lauf = await packe(plugin, ausgabe.path, freigegeben: true);
     expect(lauf.exitCode, 0, reason: '${lauf.stdout}\n${lauf.stderr}');
 
     final namen = [for (final e in ausgabe.listSync()) p.basename(e.path)];

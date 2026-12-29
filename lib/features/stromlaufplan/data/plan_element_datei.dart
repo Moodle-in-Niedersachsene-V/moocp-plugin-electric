@@ -1,3 +1,4 @@
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/json/json_lesen.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/moodle/element_datei.dart';
@@ -66,7 +67,8 @@ class PlanElementErzeuger {
   /// In der Papierfassung steht [aufgabentextHtml], ohne ihn das Feld
   /// `aufgabentext` in Absätzen. Mit [abgabe] ist das Element für die
   /// Beschreibung einer Aktivität Aufgabe: Lernende geben ihren Stand daraus ab
-  /// und finden ihn wieder (ADR 0026).
+  /// und finden ihn wieder (ADR 0026). [engineStand] sind die Zahlen der Engine;
+  /// ohne Angabe die einer Aufgabe ohne Vorgänger.
   ///
   /// Wirft [FormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse im
@@ -75,6 +77,7 @@ class PlanElementErzeuger {
     Stromlaufplanaufgabe aufgabe, {
     String? aufgabentextHtml,
     bool abgabe = false,
+    EngineStand? engineStand,
   }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
@@ -135,6 +138,7 @@ class PlanElementErzeuger {
       herunterladen: herunterladen,
       vollbild: vollbild,
       abgabe: abgabe,
+      engineStand: engineStand ?? neuerEngineStand(null),
       textSicher: true,
     );
   }

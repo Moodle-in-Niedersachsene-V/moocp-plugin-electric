@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:mcp_dart/mcp_dart.dart' show JsonSchema;
 import 'package:path/path.dart' as p;
 
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/element_ablegen.dart';
 import '../../../core/mcp/lebenszyklus.dart';
@@ -648,11 +649,17 @@ final class LogikWerkzeuge implements Lebenszyklus {
               altesFeld: () => aufgabeAusStackXml(vorlage).aufgabentext,
               neu: aufgabentext,
             );
+      final engineStand = neuerEngineStand(
+        vorgaenger == null
+            ? null
+            : vorgaengerStand(() => engineStandAusStackXml(vorlage)),
+      );
       final quellen = await StackQuellen.ausWebOrdner(await _web());
       final stackFrage = await _mitKern(
         (kern) => StackFrageErzeuger(kern, quellen).erzeuge(
           aufgabe,
           aufgabentextHtml: wahl == null ? aufgabentext : wahl.html,
+          engineStand: engineStand,
         ),
       );
       return legeStackFrageAb(
@@ -726,6 +733,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       final neu = textParameter(aufruf.argumente, 'aufgabentext');
       final mitAbgabe = wahrheitswertParameter(aufruf.argumente, 'mit_abgabe');
       Druckwahl? wahl;
+      var abgabenGefaehrdet = false;
       return legeElementAb(
         arbeitsordner: arbeitsordner,
         ordnerArgument: textParameter(aufruf.argumente, 'ordner'),
@@ -740,8 +748,15 @@ final class LogikWerkzeuge implements Lebenszyklus {
             feld: aufgabe.aufgabentext,
             neu: neu,
           );
+          final engine = waehleEngineStand(
+            ordner: ziel,
+            dateiname: '${dateinamenStammZu(aufgabe.titel)}.html',
+            bisherigerName: ausEditor ? _sitzung.elementName : null,
+          );
+          abgabenGefaehrdet = engine.abgabenGefaehrdet;
           return ElementErzeuger(quellen).erzeuge(
             aufgabe,
+            engineStand: engine.stand,
             aufgabentextHtml: wahl?.html,
             abgabe: waehleAbgabe(
               gewuenscht: mitAbgabe,
@@ -753,6 +768,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
         },
         zwischenablage: aufgabe.anzeige.weitere['zwischenablage'] == true,
         textHinweis: () => wahl?.hinweis,
+        abgabenGefaehrdet: () => abgabenGefaehrdet,
         lesbarHinweis:
             aufgabe.musterloesung != null || aufgabe.anforderungen.isNotEmpty
             ? 'Für die Lehrkraft: Lernende können die Datei lesen, auch '

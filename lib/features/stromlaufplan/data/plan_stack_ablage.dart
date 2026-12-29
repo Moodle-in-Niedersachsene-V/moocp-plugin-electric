@@ -1,3 +1,4 @@
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/json/json_lesen.dart';
 import '../../../core/stack/stack_xml.dart' as kern;
 import '../domain/plan_frage_daten.dart';
@@ -64,3 +65,15 @@ kern.Vorgaenger? vorgaengerAusStackXml(String xml) =>
 /// [kern.frageTextAusXml]).
 kern.FrageText? frageTextAusStackXml(String xml) =>
     kern.frageTextAusXml(_marke, xml);
+
+/// Die Zahlen der Engine der einzigen Frage dieses Plugins in [xml]. Wirft
+/// [FormatFehler] wie `aufgabeAusStackXml`, oder wenn die Zahlen nicht lesbar
+/// sind.
+EngineStand engineStandAusStackXml(String xml) =>
+    EngineStand.ausFragenvariablen(
+      kern.fragenvariablenAusStackXml(
+        _marke,
+        xml,
+        mehrzahl: 'Stromlaufplanaufgaben',
+      ),
+    );

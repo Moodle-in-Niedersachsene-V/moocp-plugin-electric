@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../engine/engine_liste.dart';
+import '../engine/engine_stand.dart';
 import '../moodle/element_datei.dart';
 import '../moodle/element_regeln.dart';
 import 'arbeitsordner.dart';
@@ -53,11 +55,43 @@ bool waehleAbgabe({
   required String? bisherigerName,
 }) {
   if (gewuenscht != null) return gewuenscht;
+  final alt = _bisherigesElement(ordner, dateiname, bisherigerName);
+  return alt != null && gibtStandAb(alt);
+}
+
+/// Der Inhalt des bisherigen Elements in `dateien/` von [ordner], zuerst unter
+/// [bisherigerName], dann unter [dateiname]; `null`, wenn es keines gibt.
+String? _bisherigesElement(
+  String ordner,
+  String dateiname,
+  String? bisherigerName,
+) {
   for (final name in {?bisherigerName, dateiname}) {
     final alt = File(p.join(ordner, 'dateien', name));
-    if (alt.existsSync()) return gibtStandAb(alt.readAsStringSync());
+    if (alt.existsSync()) return alt.readAsStringSync();
   }
-  return false;
+  return null;
+}
+
+/// Die Zahlen der Engine für das neue Element, weitergeführt vom bisherigen
+/// ([neuerEngineStand]), und ob Abgaben aus dessen Zeit sich damit eventuell
+/// nicht mehr öffnen lassen.
+({EngineStand stand, bool abgabenGefaehrdet}) waehleEngineStand({
+  required String ordner,
+  required String dateiname,
+  required String? bisherigerName,
+  List<EngineEintrag> liste = engineListe,
+}) {
+  final alt = _bisherigesElement(ordner, dateiname, bisherigerName);
+  final vorgaenger = alt == null
+      ? null
+      : vorgaengerStand(() => EngineStand.ausElement(alt));
+  return (
+    stand: neuerEngineStand(vorgaenger, liste: liste),
+    abgabenGefaehrdet:
+        vorgaenger != null &&
+        !oeffnetLoesungenAus(vorgaenger.abgabenAb, liste: liste),
+  );
 }
 
 String _abgabeHinweis({required bool zwischenablage}) => [
@@ -87,7 +121,9 @@ String _abgabeHinweis({required bool zwischenablage}) => [
 /// liegt; [textHinweis] liefert danach, was zum Text der Seite zu sagen ist.
 /// [zwischenablage] sagt, ob die Aufgabe sie Lernenden freigibt.
 /// [lesbarHinweis] sagt der Lehrkraft, was Lernende in der Datei lesen können;
-/// `null`, wenn es nichts zu sagen gibt.
+/// `null`, wenn es nichts zu sagen gibt. [abgabenGefaehrdet] sagt nach
+/// [erzeuge], ob die neue Engine vorhandene Abgaben eventuell nicht mehr öffnet
+/// ([waehleEngineStand]).
 Future<Antwort> legeElementAb({
   required Arbeitsordner arbeitsordner,
   required String? ordnerArgument,
@@ -96,6 +132,7 @@ Future<Antwort> legeElementAb({
   required ElementDatei Function(String ziel) erzeuge,
   required bool zwischenablage,
   String? Function()? textHinweis,
+  bool Function()? abgabenGefaehrdet,
   required String? lesbarHinweis,
 }) async {
   final String? ordner;
@@ -145,6 +182,9 @@ Future<Antwort> legeElementAb({
             '„${arbeitsordner.fuerAntwort(ziel)}“ als Ordner mit dateien/ an.',
       if (erzeugt.brauchtCodeausnahme) codeausnahmeHinweis(erzeugt),
       if (erzeugt.abgabe) _abgabeHinweis(zwischenablage: zwischenablage),
+      if (erzeugt.abgabe && (abgabenGefaehrdet?.call() ?? false))
+        'Warne die Lehrkraft, bevor du das Element nach Moodle schreibst: '
+            '„$warnungAbgaben“',
       ?textHinweis?.call(),
       ?lesbarHinweis,
     ].join('\n'),

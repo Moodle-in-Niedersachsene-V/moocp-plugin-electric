@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_text.dart' show fuerStackText;
@@ -54,10 +55,17 @@ class StackFrageErzeuger {
   /// steht dort das Feld `aufgabentext` in Absätzen ([aufgabentextAlsHtml]). Die Punkte der Testfälle (Musterlösung, leere
   /// Abgabe, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
+  /// [engineStand] sind die Zahlen der Engine, die hinter den Fragenvariablen
+  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger.
+  ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
   /// [LogikFormatFehler], wenn die Aufgabe unvollständig ist oder eine
   /// Schaltung nicht zu ihr passt.
-  StackFrage erzeuge(Logikaufgabe aufgabe, {String? aufgabentextHtml}) {
+  StackFrage erzeuge(
+    Logikaufgabe aufgabe, {
+    String? aufgabentextHtml,
+    EngineStand? engineStand,
+  }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
       throw const LogikFormatFehler('titel fehlt.');
@@ -93,6 +101,7 @@ class StackFrageErzeuger {
       'lk_kennung: $kennung;',
       'lk_hoechst: $hoechst;',
       'lk_muster: ${uebersetzung.antwortZuMaxima(aufgabe, muster)};',
+      (engineStand ?? neuerEngineStand(null)).fragenvariablen,
     ].join('\n');
 
     final faelle = [

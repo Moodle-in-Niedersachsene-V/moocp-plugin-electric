@@ -3,7 +3,7 @@
 // Editors in `vergleich/editor-alt.js` und `editor-alt.css` und festen Zufallszahlen
 // für Kennung und Schlüssel muss die XML zeichengleich sein. Die Vergleichsdaten
 // stammten ursprünglich vom Generator des Baukastens; seit der Bewertung im
-// Browser (Ticket 19: Auswertung im Antwortfeld, Abnahme in Maxima) sind sie die
+// Browser (Issue #54: Auswertung im Antwortfeld, Abnahme in Maxima) sind sie die
 // Ausgabe dieses Generators und fangen unbeabsichtigte Änderungen der Frage ab.
 // Dazu die Regeln, was der Fragetext Lernenden zeigt, und der Hin- und Rückweg
 // der Ablage. Kein Maxima nötig.

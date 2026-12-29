@@ -770,6 +770,28 @@ void main() {
       expect(aufgabeAusStackXml(xml).titel, 'Neuer Titel');
     });
 
+    test('neue Version einer Frage ohne Engine-Nummer: Abgaben ab 0', () async {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final erste = await frage({
+        'aufgabe': aufgabe,
+        'vorlage': vorlage().path,
+      });
+      final wurzel = Directory(arbeit).resolveSymbolicLinksSync();
+      final export = File(p.join(wurzel, erste.text.split('\n')[1]))
+          .readAsStringSync()
+          .replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n')
+          .replaceFirst('\nlk_engine: 1;\nlk_abgaben_ab: 1;', '');
+      final a = await frage({
+        'aufgabe': aufgabe,
+        'vorlage': vorlage(export).path,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(
+        File(p.join(wurzel, a.text.split('\n')[1])).readAsStringSync(),
+        contains('lk_engine: 1;\nlk_abgaben_ab: 0;'),
+      );
+    });
+
     test('weist eine Vorlage außerhalb ab und schreibt nichts', () async {
       final fremd = File(p.join(temp.path, 'fremd.xml'))
         ..writeAsStringSync(vorlageText);

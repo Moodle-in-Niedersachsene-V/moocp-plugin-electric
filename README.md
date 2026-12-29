@@ -342,6 +342,21 @@ powershell -ExecutionPolicy Bypass -File erstelle_archiv.ps1
 
 baut das Plugin mit `bauen.ps1` neu nach `build\elektro` und legt in `release\` die drei Dateien eines Releases an: `elektro_windows_x64_<Version>.moocp` (ein Zip mit `plugin.json` an der Wurzel), die Prüfsumme `elektro_windows_x64_<Version>.moocp.sha256` und `plugin.json` einzeln. Alle drei gehören in das Release; die Version steht in `plugin.json`, das Release trägt sie als Tag `v<Version>`. Ein Paket gibt es nur für Windows x64. Ein eigener Installer wird nicht gebaut ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md)).
 
+## Engine-Nummer
+
+Jede erzeugte Aufgabe trägt die Nummer ihrer Engine, also des Codes, der in ihr nach Moodle geht, und „Abgaben ab“; warum, steht in [ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md). Die Liste der Engines ist `lib/core/engine/engine_liste.dart`. `test/engine/engine_fingerabdruck_test.dart` bildet eine Prüfsumme über alles, was nach Moodle geht (Quellen ohne Kommentare und die fertigen Ausgaben für die Aufgaben unter `test/engine/beispiele/`), und vergleicht sie mit dem Eintrag der aktuellen Engine in `test/engine/fingerabdruecke.json`. Weicht sie ab, nennt der Test den neuen Wert:
+
+- Die Engine ist noch in keinem Release (`freigegeben: false`): den neuen Wert eintragen, die Nummer bleibt.
+- Die Engine ist freigegeben (`freigegeben: true`): Eine neue Engine entsteht.
+
+Eine neue Engine:
+
+1. In `lib/core/engine/engine_liste.dart` den Eintrag mit der nächsten Nummer anhängen: ob die Aufgabendaten unverträglich sind (im Zweifel ja), ab welcher Engine sie gespeicherte Lösungen öffnet und was je Aufgabenart neu ist. Ob die Unterstützung alter Lösungen wegfallen darf, entscheidet der Entwickler; ohne ausdrückliches Ja bleibt sie. Alte Stände werden beim Laden umgewandelt, nie mit einer alten Simulation geöffnet.
+2. In `test/engine/fingerabdruecke.json` den Eintrag mit `freigegeben: false` anhängen und den Wert aus dem Test eintragen. Alle Einträge davor sind freigegeben.
+3. Musterlösungen der neuen Engine unter `test/engine/loesungen/<nummer>/logik/` und `.../stromlaufplan/` anlegen: `aufgabe.json`, `stand.json` (die Musterlösung als Stand des Editors) und `abgabe.txt` (derselbe Stand als Text einer Abgabe, `MOOCP-STAND:1:…`). `test/engine/loesungen_test.dart` verlangt einen Ordner für jede Nummer, deren Lösungen die aktuelle Engine öffnet, und bewertet jeden mit voller Punktzahl. Die Ordner freigegebener Engines ändert niemand.
+
+Beim Release wird bei der letzten Engine `freigegeben: true` eingetragen, wenn `dart test` grün ist. Vorher bricht `erstelle_archiv.ps1` ab, damit keine Engine ausgeliefert wird, die sich danach noch ohne neue Nummer ändern ließe.
+
 ## Fremder Code
 
 QuickJS-ng ist als Quelltext unter `third_party/quickjs/` eingebettet und steht unter der MIT-Lizenz ([third_party/quickjs/LICENSE](third_party/quickjs/LICENSE)). Die Dart-Abhängigkeiten stehen unter BSD-3-Clause bzw. MIT (siehe Kommentar in `pubspec.yaml`). [LIZENZEN.txt](LIZENZEN.txt) nennt beides für Anwender und wird mit `LICENSE.md` in den Plugin-Ordner und damit in das Paket kopiert; wer eine Abhängigkeit oder QuickJS ändert, pflegt sie dort mit.

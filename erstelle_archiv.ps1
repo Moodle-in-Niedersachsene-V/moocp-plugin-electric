@@ -13,6 +13,11 @@
 #
 #   powershell -ExecutionPolicy Bypass -File erstelle_archiv.ps1 [-Plugin <Plugin-Ordner>] [-Ausgabe <Ausgabeordner>]
 #
+# Es bricht ab, solange die aktuelle Engine nicht freigegeben ist (README,
+# „Engine-Nummer“): Ausgeliefert würde sonst eine Engine, die sich danach noch
+# ohne neue Nummer ändern ließe. -Fingerabdruecke nennt eine andere Datei, für
+# Tests.
+#
 # Ohne -Plugin baut das Skript den Plugin-Ordner mit bauen.ps1 neu nach
 # build\elektro und leert ihn davor: bauen.ps1 lässt in einem bestehenden
 # Ordner stehen, was es nicht selbst hinlegt, und das Paket nimmt alles mit,
@@ -38,10 +43,20 @@ param(
     # Ein fertiger Plugin-Ordner; ohne Angabe baut das Skript ihn selbst.
     [string]$Plugin,
     # Der Ordner für Paket, Prüfsumme und plugin.json.
-    [string]$Ausgabe = (Join-Path $PSScriptRoot 'release')
+    [string]$Ausgabe = (Join-Path $PSScriptRoot 'release'),
+    # Die Fingerabdrücke je Engine-Nummer.
+    [string]$Fingerabdruecke = (Join-Path $PSScriptRoot 'test\engine\fingerabdruecke.json')
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Die Klammern um ConvertFrom-Json: Windows PowerShell 5.1 gibt ein JSON-Feld
+# sonst als ein einziges Objekt weiter.
+$eintraege = @((Get-Content -LiteralPath $Fingerabdruecke -Raw -Encoding UTF8 | ConvertFrom-Json))
+$letzter = $eintraege[$eintraege.Count - 1]
+if ($letzter.freigegeben -ne $true) {
+    Write-Error "Engine $($letzter.engine) ist nicht freigegeben: In test\engine\fingerabdruecke.json bei ihr `"freigegeben`": true eintragen (README, `"Engine-Nummer`"), sobald dart test grün ist."
+}
 
 if (-not $Plugin) {
     $Plugin = Join-Path $PSScriptRoot 'build\elektro'

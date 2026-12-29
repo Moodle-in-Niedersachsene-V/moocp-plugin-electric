@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
@@ -1678,6 +1679,38 @@ void main() {
       final a = await rufe(werkzeuge.editorLesen, {});
       expect(a.text, contains('sieh sie neu durch'));
       expect(a.text, contains(_marke));
+    });
+
+    test('eine neue Version und ein neues Element führen den Stand eines '
+        'Vorgängers ohne Engine-Nummer weiter', () async {
+      final aufgabe = await normiert();
+      const zahlen = 'lk_engine: 1;\nlk_abgaben_ab: 1;';
+      final frage = File(await frageXml(aufgabe));
+      frage.writeAsStringSync(
+        frage.readAsStringSync().replaceFirst('\n$zahlen', ''),
+      );
+      final a = await rufe(werkzeuge.frage, {
+        'aufgabe': aufgabe,
+        'vorlage': frage.path,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(
+        File(p.join(arbeit, a.text.split('\n')[1])).readAsStringSync(),
+        contains('lk_engine: 1;\nlk_abgaben_ab: 0;'),
+      );
+
+      final element = File(await elementDatei(aufgabe));
+      element.writeAsStringSync(
+        element.readAsStringSync().replaceFirst(
+          '${const EngineStand(1, 1).elementBlock}\n',
+          '',
+        ),
+      );
+      final neu = File(await elementDatei(aufgabe));
+      expect(
+        EngineStand.ausElement(neu.readAsStringSync()),
+        const EngineStand(1, 0),
+      );
     });
 
     test('frage ohne aufgabe und vorlage: neue Version der Frage', () async {

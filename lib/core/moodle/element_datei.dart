@@ -1,3 +1,4 @@
+import '../engine/engine_stand.dart';
 import '../stack/stack_text.dart';
 import 'druck_fassung.dart';
 import 'element_rahmen.dart';
@@ -72,6 +73,7 @@ class ElementDatei {
 /// Wirft [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer
 /// Adresse im Aufgabentext) oder wenn sie mit einem Rahmen, der mehr Rechte
 /// trägt, abgeben soll.
+/// [engineStand] kommt als eigener Block neben den der Aufgabe.
 ElementDatei baueElement({
   required String titel,
   required String behaelterId,
@@ -82,6 +84,7 @@ ElementDatei baueElement({
   required DruckFassung Function(String stamm) papier,
   required bool herunterladen,
   required bool vollbild,
+  required EngineStand engineStand,
   bool abgabe = false,
   bool textSicher = false,
 }) {
@@ -119,6 +122,7 @@ body { margin: 0; padding: .5rem; background: transparent; }
 <body>
 <div id="$behaelterId"></div>
 ${jsonBlockElement(blockId, blockJson, textSicher: textSicher)}
+${engineStand.elementBlock}
 <script>
 $code
 </script>

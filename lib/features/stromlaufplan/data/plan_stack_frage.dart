@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/json/json_lesen.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
@@ -50,10 +51,17 @@ class PlanStackFrageErzeuger {
   /// steht dort das Feld `aufgabentext` in Absätzen ([aufgabentextAlsHtml]). Die Punkte der Testfälle (Musterlösung, leerer
   /// Plan, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
+  /// [engineStand] sind die Zahlen der Engine, die hinter den Fragenvariablen
+  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger.
+  ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
   /// [FormatFehler], wenn die Aufgabe unvollständig ist oder ein Plan nicht zu
   /// ihr passt.
-  StackFrage erzeuge(Stromlaufplanaufgabe aufgabe, {String? aufgabentextHtml}) {
+  StackFrage erzeuge(
+    Stromlaufplanaufgabe aufgabe, {
+    String? aufgabentextHtml,
+    EngineStand? engineStand,
+  }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
       throw const FormatFehler('titel fehlt.');
@@ -88,6 +96,7 @@ class PlanStackFrageErzeuger {
       'lk_kennung: $kennung;',
       'lk_hoechst: $hoechst;',
       'lk_muster: ${_antwortZuMaxima(muster)};',
+      (engineStand ?? neuerEngineStand(null)).fragenvariablen,
     ].join('\n');
 
     final faelle = [
