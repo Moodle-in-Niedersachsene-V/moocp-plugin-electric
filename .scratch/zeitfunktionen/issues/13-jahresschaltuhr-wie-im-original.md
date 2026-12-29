@@ -6,4 +6,5 @@ Status: resolved
 
 ## Comments
 
-- Offen, nur am Original zu klären: Was geschieht am 31., wenn der Monat ihn nicht hat? Bis dahin gilt die Annahme im ADR.
+- Am Original beobachtet, alles wie umgesetzt: Am Aus-Datum ist der Ausgang ab 00:00 aus; fehlt der Ausschalttag 31, schaltet sie am 1. des Folgemonats aus; monatlich vom 20. bis 10. beginnt im Dezember des Aus-Jahres nichts mehr.
+- Offen: Fehlt der Einschalttag in einem Monat, entfällt bei uns das Einschalten (Annahme im ADR).

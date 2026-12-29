@@ -2,7 +2,7 @@
 
 Status: gilt.
 
-Die LOGO! der Simulation bekommt Zeitfunktionen: Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter. Sie verhalten sich wie das Original, und Simulation und Bewertung berücksichtigen ihr Zeitverhalten. Quellen für das Verhalten sind die Auszüge aus der LOGO!-Hilfe (PDF) und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4), für die Jahresschaltuhr die Beispiele der Ausgabe A5E01248535-AA, dazu Beobachtungen des Entwicklers am Original. Mit **Annahme** markierte Sätze belegt keine der beiden; sie lassen sich an einer LOGO! klären.
+Die LOGO! der Simulation bekommt Zeitfunktionen: Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter. Sie verhalten sich wie das Original, und Simulation und Bewertung berücksichtigen ihr Zeitverhalten. Quellen für das Verhalten sind die Auszüge aus der LOGO!-Hilfe (PDF) und das LOGO!-Handbuch von Siemens (A5E00119092-01, Abschnitt 4.4), für die Jahresschaltuhr die Beispiele der Ausgabe A5E01248535-AA, dazu Beobachtungen des Entwicklers am Original. Mit **Annahme** markierte Sätze belegt keine dieser Quellen; sie lassen sich an einer LOGO! klären.
 
 Worauf die Zeiten laufen, regelt [ADR 0030](0030-eine-zeitbasis.md).
 
@@ -12,7 +12,7 @@ Worauf die Zeiten laufen, regelt [ADR 0030](0030-eine-zeitbasis.md).
 
 - Zeiten sind ganze Millisekunden im Raster 10 ms, höchstens 99 h 59 min. Die Einheit ist nur Anzeige. Dass das Original für T, T! und T!L dieselbe Zeitbasis verlangt, liegt an seiner Zahlendarstellung; die Einschränkung entfällt.
 - Eine Rechenrunde: Zuerst schwingen die Verknüpfungen bei festgehaltenen Ausgängen der Zeitbausteine ein, dann lesen alle Zeitbausteine gleichzeitig ihre Eingänge und erkennen Flanken. Das wiederholt sich bis zur Ruhe, sonst „schwingt“ die Schaltung. Zwischenwerte erzeugen so keine falschen Flanken.
-- Einschalten ist ein Schritt aus lauter Nullen: Ein Trg, der schon 1 ist, zählt als steigende Flanke (Annahme).
+- Einschalten ist ein Schritt aus lauter Nullen: Ein Trg, der schon 1 ist, zählt als steigende Flanke (am Original beobachtet).
 - Zeitbausteine brechen keine Rückführung; das tun weiter nur Q und M ([ADR 0010](0010-rueckfuehrung-nur-ueber-merker-oder-ausgang.md)).
 - Ein unbeschalteter Eingang eines Zeitbausteins gilt als 0.
 
@@ -26,13 +26,13 @@ Worauf die Zeiten laufen, regelt [ADR 0030](0030-eine-zeitbasis.md).
 
 **Treppenlichtschalter** (Trg; T, Vorwarnzeit T!, Vorwarndauer T!L). Trg 0→1: Q=1, Ta wird angehalten und auf 0 gesetzt. Trg 1→0: Ta startet. Bei T−T! ist Q für T!L aus, dann wieder ein bis T, dann aus. Eine erneute Betätigung während der Zeit (auch in der Vorwarnung) setzt Q=1 und Ta zurück; die Zeit läuft ab der nächsten fallenden Flanke neu.
 
-**Komfortschalter** (Trg, R; T, TL, T!, T!L). Bei Q=0 und außerhalb einer laufenden Vorwarnung schaltet Trg 0→1 ein, Ta startet an der steigenden Flanke. Bleibt Trg mindestens TL auf 1, gilt Dauerlicht: kein Ende, keine Vorwarnung. Sonst Vorwarnung wie beim Treppenlicht und Aus bei T. Trg 0→1 schaltet aus, solange der Baustein eingeschaltet ist (auch in der Vorwarnung, in der Q kurz 0 ist; Annahme). R=1 hat Vorrang und setzt Q und Ta zurück; danach schaltet erst eine neue Flanke wieder ein.
+**Komfortschalter** (Trg, R; T, TL, T!, T!L). Bei Q=0 und außerhalb einer laufenden Vorwarnung schaltet Trg 0→1 ein, Ta startet an der steigenden Flanke. Bleibt Trg mindestens TL auf 1, gilt Dauerlicht: kein Ende, keine Vorwarnung. Sonst Vorwarnung wie beim Treppenlicht und Aus bei T. Trg 0→1 schaltet aus, solange der Baustein eingeschaltet ist (auch in der Vorwarnung, in der Q kurz 0 ist; am Original beobachtet). R=1 hat Vorrang und setzt Q und Ta zurück; danach schaltet erst eine neue Flanke wieder ein.
 
 Für beide Schalter gilt: T mindestens 100 ms, T!L ≤ T! ≤ T; T! = 0 oder T!L = 0 heißt keine Vorwarnung; beim Komfortschalter ist TL < T. Die Vorgabe der Vorwarnung richtet sich nach der Einheit von T (Tabelle im PDF): Sekunden 990 ms und 500 ms, Minuten 15 s und 1 s, Stunden 15 min und 1 min.
 
 **Wochenschaltuhr** (keine Eingänge; drei Nocken, Impulsausgabe). Jeder Nocken hat Wochentage, Ein-Zeit und Aus-Zeit auf die Minute genau; jede Zeit darf inaktiv sein. Zur Ein-Zeit schaltet Q an den gewählten Tagen ein, zur Aus-Zeit aus. Es gilt das letzte Schaltereignis der vergangenen sieben Tage, ohne Ereignis ist Q=0. In derselben Minute gilt Nocken 3 vor 2 vor 1. Folge: „Montag bis Freitag, 22:00 bis 06:00“ schaltet am Samstag nicht aus, weil Samstag kein gewählter Tag ist; die Hilfe zum Baustein sagt das. Überlappen sich Nocken, schaltet die erste Aus-Zeit aus.
 
-**Jahresschaltuhr** (keine Eingänge; Ein-Datum, Aus-Datum, jährlich, monatlich, Impulsausgabe; 2000 bis 2099). Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Ohne Häkchen: einmal von Datum bis Datum. Jährlich: in jedem Jahr vom Ein- bis zum Aus-Jahr, auch über Neujahr; ein Zeitraum beginnt nur, wenn er noch im Aus-Jahr endet. Monatlich schließt jährlich ein, wie im Original, wo das Häkchen „jährlich“ dann gesetzt und gesperrt ist: von Tag bis Tag in jedem Monat vom Ein- bis zum Aus-Jahr; die Monate der beiden Daten zählen nicht (im Handbuch stehen dort Platzhalter). Fehlt der Einschalttag in einem Monat, entfällt das Einschalten; fehlt der Ausschalttag, schaltet sie am 1. des Folgemonats aus (Annahme). Mit Impulsausgabe zählt vom Aus-Datum nur das Jahr.
+**Jahresschaltuhr** (keine Eingänge; Ein-Datum, Aus-Datum, jährlich, monatlich, Impulsausgabe; 2000 bis 2099). Geschaltet wird um 00:00; der Aus-Tag gehört nicht mehr dazu. Ohne Häkchen: einmal von Datum bis Datum. Jährlich: in jedem Jahr vom Ein- bis zum Aus-Jahr, auch über Neujahr; ein Zeitraum beginnt nur, wenn er noch im Aus-Jahr endet. Monatlich schließt jährlich ein, wie im Original, wo das Häkchen „jährlich“ dann gesetzt und gesperrt ist: von Tag bis Tag in jedem Monat vom Ein- bis zum Aus-Jahr; die Monate der beiden Daten zählen nicht (im Handbuch stehen dort Platzhalter). Fehlt der Einschalttag in einem Monat, entfällt das Einschalten (Annahme); fehlt der Ausschalttag, schaltet sie am 1. des Folgemonats aus (am Original beobachtet). Mit Impulsausgabe zählt vom Aus-Datum nur das Jahr.
 
 **Impulsausgabe** beider Uhren: Q ist einen eingeschwungenen Schritt lang 1 und zur selben Uhrzeit wieder 0; das entspricht dem einen Zyklus der LOGO!. Der Impuls kommt, wenn der Einschaltzeitpunkt durch laufende Zeit erreicht oder genau eingestellt wird, nicht beim Überspringen.
 
