@@ -208,11 +208,12 @@ extension type const Schreibtext(String text) {
 ///
 /// Wo ein Pfad mit Leerzeichen endet, ist nicht zu erkennen. Er reicht deshalb
 /// bis zum nächsten Zeichen, das in keinem steht: Lieber fehlt der Satz dahinter
-/// als dass ein Name stehen bleibt.
+/// als dass ein Name stehen bleibt. Adressen in Moodle nennen keinen Benutzer und
+/// bleiben.
 final _pfad = RegExp(
   r'(?:file:[\\/]|(?<![A-Za-z])[A-Za-z]:[\\/]|%\w+%[\\/]|\$[\w:]+[\\/]|'
   r'~[^\s\\/]*[\\/]|\\\\|(?<![\w:])//(?=[^\s/])|'
-  r'(?<![\wäöüÄÖÜß.<\\/])[\\/](?=[^\s\\/]))'
+  r'(?<![\wäöüÄÖÜß.<\\/])(?!/(?:course|mod|question)/)[\\/](?=[^\s\\/]))'
   r'[^\n"„“”<>|]*',
 );
 

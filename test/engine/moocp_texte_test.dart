@@ -54,6 +54,13 @@ void main() {
     expect(kurz(r'Weg: C:\Users\max\moocp-alt\x'), 'Weg: (Pfad)');
   });
 
+  test('eine Adresse in Moodle bleibt samt dem Satz dahinter', () {
+    const text =
+        'Moodle antwortet mit 404 auf /course/modedit.php?update=5. '
+        'Der Ausgang ist unklar.';
+    expect(kurz(text), text);
+  });
+
   test('andere Schrägstriche bleiben', () {
     const text =
         'Und/oder 3 / 4 am 1/2, HTTP/1.1, siehe mod/quiz und '
