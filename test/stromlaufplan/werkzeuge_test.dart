@@ -1411,6 +1411,35 @@ void main() {
       return rufe(werkzeuge.editorLesen);
     }
 
+    test('ohne Engine-Nummer nennen lesen und Editor es', () async {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final frage = File(p.join(wurzel(), await frageDatei(aufgabe)));
+      final element = File(await elementDatei(aufgabe));
+      for (final datei in [frage, element]) {
+        final aktuell = await lesen({'datei': datei.path});
+        expect(aktuell.text, isNot(contains('elektro_engine_pruefen')));
+        final alt = datei.readAsStringSync().replaceFirst(
+          RegExp(
+            r'lk_engine: \d+;\s*lk_abgaben_ab: \d+;|'
+            r'<script type="application/json" id="elektro-engine">.*?</script>',
+            dotAll: true,
+          ),
+          '',
+        );
+        expect(alt, isNot(datei.readAsStringSync()));
+        datei.writeAsStringSync(alt);
+
+        final gelesen = await lesen({'datei': datei.path});
+        expect(gelesen.text, contains('(ohne Nummer)'));
+        expect(gelesen.text, contains('elektro_engine_pruefen'));
+      }
+
+      seite.offenLassen = true;
+      final offen = await rufe(werkzeuge.editor, {'datei': element.path}, true);
+      expect(offen.text, contains('elektro_engine_pruefen'));
+      await seite.geoeffnet.future;
+    });
+
     test('liest die Aufgabe aus der Frage und aus dem Element', () async {
       final aufgabe = _aufgabe('selbsthaltung');
       final normiert = Stromlaufplanaufgabe.ausJson(

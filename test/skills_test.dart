@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elektro/core/mcp/werkzeug.dart';
+import 'package:elektro/features/engine/mcp/engine_werkzeuge.dart';
 import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
 import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
 import 'package:test/test.dart';
@@ -65,6 +66,14 @@ void main() {
     }
   });
 
+  test('die gemeinsame Anleitung zum Aktualisieren nennt beide Werkzeuge', () {
+    final genannt = RegExp('elektro_engine_[a-z]+')
+        .allMatches(File('skills/gemeinsam/engine.md').readAsStringSync())
+        .map((m) => m.group(0)!)
+        .toSet();
+    expect(genannt, {for (final w in EngineWerkzeuge(const []).alle) w.name});
+  });
+
   for (final skill in skills) {
     group('Skill $skill', () {
       final kopf = RegExp(r'^---\nname: (.+)\ndescription: "(.+)"\n---\n')
@@ -103,6 +112,16 @@ void main() {
           File('skills/$skill/SKILL.md').readAsStringSync(),
           contains('references/planungsgespraech.md'),
         );
+      });
+
+      test('das Aktualisieren gehört zum Skill', () {
+        final text = File('skills/$skill/SKILL.md').readAsStringSync();
+        expect(text, contains('references/engine.md'));
+        final vorhanden = {
+          for (final w in EngineWerkzeuge(const []).alle) w.name,
+        };
+        final genannt = _genannt(skill, 'elektro_engine_');
+        expect(genannt, vorhanden);
       });
 
       test('genannte Werkzeuge elektro_… gibt es', () {

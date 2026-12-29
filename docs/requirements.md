@@ -148,6 +148,17 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 - Die Prüfung der Aufgabe meldet Zeitparameter und Relaiszeiten der Musterlösung, deren Änderung keine Anforderung `zeitablauf` mit Punkten bemerkt.
 - Eine Suche nach dem Einzelfehler gibt es mit Zeitbausteinen nicht.
 
+### A1 Vorhandene Aufgaben auf den neuen Stand bringen
+
+Jede Aufgabe in Moodle enthält die Engine, mit der sie erzeugt wurde (Editor, Simulation, Prüfkern, Papierfassung), und trägt deren Nummer. Gilt für beide Aufgabenarten zugleich ([ADR 0031](adr/0031-engine-nummer-und-austausch.md)).
+
+- **Prüfen und Aktualisieren:** Die Lehrkraft lässt einen ganzen Kurs, eine Aktivität (Textseite, Textfeld, Aufgabe, Test) oder eine Fragensammlung (auch eine einzelne Frage) prüfen oder aktualisieren. Prüfen schreibt nichts nach Moodle. Aktualisiert wird nur auf ihren Auftrag, dann ohne weitere Rückfrage; es gelten die Freigaben von moocp. Von sich aus darf die KI es anbieten, etwa wenn sie beim Lesen eine ältere Engine sieht, und wartet dann auf ein Ja.
+- **Was gleich bleibt:** Nur die Engine wird ersetzt. Anforderungen, Punkte, Musterlösung, Anzeige-Schalter, der Text in Moodle und Einstellungen der Lehrkraft bleiben. Vorher rechnet das Plugin die Aufgabe mit der neuen Engine nach; ändern sich Punkte oder ist die Stelle nicht sicher erkannt, schreibt es nicht.
+- **Bericht:** Je Aufgabe nennt er eine Gruppe mit Grund: aktualisiert bzw. lässt sich aktualisieren, schon aktuell, braucht die KI (Inhalt nur nach Absprache ändern), wartet wegen Abgaben, nicht möglich; dazu, was neu ist, und was nicht geprüft werden konnte.
+- **Abgaben:** Ein Element, das abgibt und dessen vorhandene Abgaben sich mit der neuen Engine eventuell nicht mehr öffnen, wird nicht von selbst getauscht. Die Lehrkraft wird gewarnt und kann den Austausch für diese Aktivität einzeln anordnen. Eine neue Engine öffnet die Lösungen älterer, solange der Entwickler nichts anderes entscheidet.
+- **Kein Eingriff außerhalb:** Geändert wird nur, was im Umfang liegt und eine Aufgabe dieses Plugins ist. STACK-Fragen in Tests, die in keiner gelesenen Sammlung des Kurses liegen (fremder Kurs oder feste ältere Version), nennt der Bericht und ändert sie nie. Ungespeicherte Arbeit im Arbeitsordner wird nicht überschrieben.
+- **Keine Daten von Lernenden:** Auch dabei liest das Plugin keine Abgaben, Versuche oder Teilnehmenden ([ADR 0006](adr/0006-kein-eigener-moodle-zugang.md)).
+
 ## Nicht-funktionale Anforderungen
 
 - **Plattform:** Windows; Linux und macOS, soweit Dart und moocp es ohne Mehraufwand tragen.

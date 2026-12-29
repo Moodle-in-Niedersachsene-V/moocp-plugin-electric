@@ -2,6 +2,13 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## Unveröffentlicht
+
+- Jede erzeugte Aufgabe trägt die Nummer ihrer Engine; mit dieser Version beginnt Engine 1 ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md))
+- Neu: Zwei Werkzeuge prüfen und aktualisieren die Engine vorhandener Aufgaben in einem Kurs, einer Aktivität oder einer Fragensammlung (`elektro_engine_pruefen`, `elektro_engine_aktualisieren`)
+- Lösungen aus Aufgaben ohne Engine-Nummer öffnen sich weiter
+- Behoben: Den Text und die Druckfassung einer Seite, die moocp gelesen hat, findet das Plugin jetzt
+
 ## 0.10.0
 
 - Zeitfunktionen der LOGO! (sieben Zeitbausteine) in Logikaufgabe und Programm der LOGO!, mit Bewertung der Zeit (`immer` und die Anforderungsart `zeitablauf`) und Hinweisen auf unbemerkte Zeiten in der Aufgabenprüfung ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))

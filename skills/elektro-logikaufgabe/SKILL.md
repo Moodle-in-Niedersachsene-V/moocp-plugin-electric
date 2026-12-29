@@ -1,6 +1,6 @@
 ---
 name: elektro-logikaufgabe
-description: "Steuerungstechnik-Aufgaben für Elektrotechnik und Mechatronik, in denen Lernende eine Verknüpfungssteuerung im Stil von LOGO!Soft Comfort selbst bauen und simulieren (Logikaufgaben), anbieten, entwerfen, ändern (auch eine Logikaufgabe unter einer Moodle-URL ändern) und nach Moodle bringen: als Testfrage mit Bewertung, als Übung auf Textseite, Textfeld oder in einer Aufgabe. Diesen Skill von dir aus verwenden, sobald im Gespräch SPS, LOGO!, Verknüpfungssteuerung, Funktionsplan oder FUP, Selbsthaltung, Schütz, Schützsteuerung, Not-Aus, Verriegelung, Grundverknüpfungen (UND, ODER, NICHT, RS-Flipflop), das Lernfeld Steuerungstechnik oder eine Lernsituation dazu vorkommt, auch ohne dass die Lehrkraft Logikaufgaben kennt, ebenso bei Elementen (elektro_logik_…). Soll ein Stromlaufplan gezeichnet werden, der Skill elektro-stromlaufplanaufgabe. Nicht für Lernsituationen allgemein (Skill lernsituation), für Testergebnisse oder Abgaben."
+description: "Steuerungstechnik-Aufgaben für Elektrotechnik und Mechatronik, in denen Lernende eine Verknüpfungssteuerung im Stil von LOGO!Soft Comfort selbst bauen und simulieren (Logikaufgaben), anbieten, entwerfen, ändern (auch eine Logikaufgabe unter einer Moodle-URL ändern), auf den neuen Stand bringen und nach Moodle bringen: als Testfrage mit Bewertung, als Übung auf Textseite, Textfeld oder in einer Aufgabe. Diesen Skill von dir aus verwenden, sobald im Gespräch SPS, LOGO!, Verknüpfungssteuerung, Funktionsplan oder FUP, Selbsthaltung, Schütz, Schützsteuerung, Not-Aus, Verriegelung, Grundverknüpfungen (UND, ODER, NICHT, RS-Flipflop), das Lernfeld Steuerungstechnik oder eine Lernsituation dazu vorkommt, auch ohne dass die Lehrkraft Logikaufgaben kennt, ebenso bei Elementen (elektro_logik_…). Soll ein Stromlaufplan gezeichnet werden, der Skill elektro-stromlaufplanaufgabe. Nicht für Lernsituationen allgemein (Skill lernsituation), für Testergebnisse oder Abgaben."
 ---
 
 # Logikaufgaben: Verknüpfungssteuerung bauen lassen
@@ -16,6 +16,7 @@ Für alles an Moodle gelten die Skills `moodle` und `moodle-fragen`: Plan und Ja
 | `references/format.md` | bevor du eine Logikaufgabe, einen Entwurf oder eine Schaltung als JSON schreibst |
 | `references/zeit.md` | sobald eine Dauer, Uhrzeit oder ein Datum zur Aufgabe gehört, vor dem Planungsgespräch darüber und vor jedem Zeitbaustein und `zeitablauf` |
 | `references/einsatzort.md` | bevor du eine Frage oder ein Element erzeugst und einspielst, und beim Thema Zweck und Ort des Planungsgesprächs (Testeinstellungen, „Aufgabe“) |
+| `references/engine.md` | wenn vorhandene Aufgaben geprüft oder aktualisiert werden sollen oder ein Werkzeug beim Lesen eine ältere Engine nennt |
 
 ## Anbieten
 
@@ -115,6 +116,10 @@ Eine Frage, die vor der Umstellung auf Bewertung nach Verhalten erzeugt wurde, b
 ### Nur die Freigaben für Schüler ändern
 
 Will die Lehrkraft nur Häkchen ändern („Schalte Lösung prüfen frei“), gehst du den kurzen Weg und liest dafür nichts weiter, weder Anforderungen noch Logikaufgabe: lesen mit moocp (Schritt 1 oben), `elektro_logik_editor` mit `datei`, die Lehrkraft setzt die Häkchen unter „Für Schüler freigeben“ und drückt „Fertig – an die KI geben“, `elektro_logik_editor_lesen` meldet kurz „nur Form“. Dann erzeugen ohne `aufgabe` (Schritt 3, erster Fall) und nach einem Satz mit Ja einspielen. Kein `elektro_logik_pruefen`, keine Gegenproben, keine Tabelle der Anforderungen.
+
+## Aufgaben auf den neuen Stand bringen
+
+Aufgaben in Moodle behalten den Stand, mit dem sie erzeugt wurden. Will die Lehrkraft sie aktualisieren oder prüfen, oder nennt ein Werkzeug beim Lesen eine ältere Engine, lies zuerst `references/engine.md`. Bittet sie um das Aktualisieren, rufst du `elektro_engine_aktualisieren` ohne Rückfrage auf, bittet sie um das Prüfen, `elektro_engine_pruefen`; was du selbst vorschlägst, wartet auf ihr Ja.
 
 ## Wenn eine Logikaufgabe nicht mehr geht
 

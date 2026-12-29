@@ -1606,6 +1606,35 @@ void main() {
       return p.join(ordner.path, 'dateien', 'muehle-mit-zufuehrband.html');
     }
 
+    test('datei ohne Engine-Nummer: lesen und Editor nennen es', () async {
+      final aufgabe = await normiert();
+      final frage = File(await frageXml(aufgabe));
+      final element = File(await elementDatei(aufgabe));
+      for (final datei in [frage, element]) {
+        final aktuell = await rufe(werkzeuge.lesen, {'datei': datei.path});
+        expect(aktuell.text, isNot(contains('elektro_engine_pruefen')));
+        final alt = datei.readAsStringSync().replaceFirst(
+          RegExp(
+            r'lk_engine: \d+;\s*lk_abgaben_ab: \d+;|'
+            r'<script type="application/json" id="elektro-engine">.*?</script>',
+            dotAll: true,
+          ),
+          '',
+        );
+        expect(alt, isNot(datei.readAsStringSync()));
+        datei.writeAsStringSync(alt);
+
+        final gelesen = await rufe(werkzeuge.lesen, {'datei': datei.path});
+        expect(gelesen.text, contains('(ohne Nummer)'));
+        expect(gelesen.text, contains('elektro_engine_pruefen'));
+      }
+
+      seite.offenLassen = true;
+      final offen = await rufe(werkzeuge.editor, {'datei': element.path});
+      expect(offen.text, contains('elektro_engine_pruefen'));
+      await seite.geoeffnet.future;
+    });
+
     test('datei: der Editor öffnet sich mit der Frage, ohne JSON', () async {
       final aufgabe = await normiert();
       final datei = await frageXml(aufgabe);

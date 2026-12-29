@@ -162,7 +162,7 @@ Lernende sehen nur Moodle, nie das Plugin. Der Editor hat links die Bausteinleis
 
 Jede Logikaufgabe trägt eine Papierfassung. Lehrkräfte drucken die Moodle-Seite (Element) oder die Testvorschau (STACK-Frage) mit Strg+P oder dem Druck-Icon; auf dem Blatt steht statt des Editors der Aufgabentext, eine Zeile mit den Bausteinen und ihren Namen, eine Tabelle der Ein- und Ausgänge (Nummer, Kennzeichen, Bedeutung, Schaltverhalten), die Vorgabe (die Ausgangsstellung, falls die Aufgabe eine hat) und Platz zum Zeichnen von Hand. Die Lösung steht nie darauf. Die Papierfassung setzt die Druckaufbereitung „Aufgabenblatt-Druck“ voraus; ohne sie erscheint sie in Moodles einfachem Druck. Am Bildschirm sieht man sie nicht.
 
-Fragen und Elemente tragen Editor und Prüfkern in sich: Eine Aufgabe, die schon in Moodle steht, kennt Merker und die Rückführungsregel erst, wenn die KI sie neu erzeugt und einspielt. Hat ihre Ausgangsstellung oder Musterlösung eine Rückführung ohne Merker, meldet das Plugin sie beim erneuten Prüfen als ungültig; eine solche Aufgabe (auch mit einer solchen Gegenprobe) öffnet es nicht im Editor, sondern sagt der KI, welche Bausteine betroffen sind, und die KI setzt einen Merker dazwischen.
+Fragen und Elemente tragen Editor und Prüfkern in sich: Eine Aufgabe, die schon in Moodle steht, kennt Merker und die Rückführungsregel erst, wenn sie [auf den neuen Stand gebracht](#aufgaben-auf-den-neuen-stand-bringen) oder von der KI neu erzeugt und eingespielt ist. Hat ihre Ausgangsstellung oder Musterlösung eine Rückführung ohne Merker, meldet das Plugin sie beim erneuten Prüfen als ungültig; eine solche Aufgabe (auch mit einer solchen Gegenprobe) öffnet es nicht im Editor, sondern sagt der KI, welche Bausteine betroffen sind, und die KI setzt einen Merker dazwischen.
 
 #### Wofür die Punkte taugen und wofür nicht
 
@@ -287,11 +287,31 @@ Beide Aufgabenarten können die Zeitfunktionen der LOGO! anbieten: Ein-/Ausschal
 - **Bewertung:** Anforderungen können beschreiben, was wann betätigt wird und in welchen Zeitfenstern was gelten muss („leuchtet nach dem Loslassen noch 60 Sekunden“). Alle anderen Anforderungen prüfen jede Reihenfolge, in der Zeiten ablaufen können, ohne die Dauern zu kennen. Die KI formuliert beides mit Ihnen; bei der Prüfung der Aufgabe meldet das Plugin Zeiten der Musterlösung, die keine Anforderung bemerkt. Das Gegenbeispiel zu einer verletzten Zeitanforderung lässt sich im Logikeditor nachspielen; der Stromlaufplan zeigt es als Liste.
 - **Was fehlt:** Das Verhalten ist nach Handbuch und Hilfe nachgebaut; am Original geprüft sind **nur einzelne Grenzfälle**. **Remanenz** und **Parameterschutz** werden nicht simuliert, und der **Zufallsgenerator** ist nicht vorhersagbar. Bei Aufgaben mit Zeitfunktionen nennt die Rückmeldung keinen „einzigen Fehler“.
 
+### Aufgaben auf den neuen Stand bringen
+
+Jede Aufgabe in Moodle bringt Editor, Simulation und Bewertung selbst mit, und zwar so, wie sie beim Erzeugen waren. Ein neueres Plugin ändert daran zunächst nichts. Gilt für Logik- und Stromlaufplanaufgaben.
+
+Sagen Sie der KI zum Beispiel:
+
+- „Prüfe in meinem Kurs, welche Aufgaben veraltet sind.“ Dabei wird in Moodle nichts geändert.
+- „Bring die Aufgaben im Kurs auf den neuen Stand.“ Die KI fängt ohne Rückfrage an. moocp fragt Sie nach den Freigaben (bei Seiten etwa eine je Abschnitt, bei Fragen eine je Kategorie); lehnen Sie eine ab, wird nichts Weiteres mehr zur Freigabe vorgelegt. Bei Elementen mit Herunterladen oder Vollbild erscheint die rote Codewarnung, neue Rechte kommen nicht dazu.
+
+Statt eines Kurses geht auch eine einzelne Aktivität (Textseite, Textfeld, Aufgabe, Test) oder eine Fragensammlung. Die KI schlägt das auch selbst vor, wenn sie beim Lesen eine ältere Aufgabe sieht, und wartet dann auf Ihr Ja.
+
+Ausgetauscht wird nur, was zum Plugin gehört. Anforderungen, Punkte, Musterlösung, Freigaben für Schüler, Ihr Text und Ihre Einstellungen bleiben. Vorher rechnet das Plugin jede Aufgabe mit dem neuen Stand nach; Fragen bekommen eine neue Version, begonnene Versuche behalten die alte. Der Bericht sagt je Aufgabe, was geschehen ist:
+
+- **aktualisiert** (beim Prüfen: lässt sich aktualisieren) oder **schon aktuell**
+- **braucht die KI:** etwa weil jemand sie in Moodle stark verändert hat oder sie mit dem neuen Stand andere Punkte gäbe. Die KI fragt Sie, ob sie sie umschreiben soll.
+- **wartet wegen Abgaben:** Ein Element, in das Lernende schon abgegeben haben könnten, deren Lösungen sich danach eventuell nicht mehr öffnen. Besser erst nach Kursende; ordnen Sie es trotzdem an, geschieht es je Aktivität.
+- **nicht möglich:** mit Grund, zum Beispiel weil eine Frage keine Sachnummer hat.
+
+STACK-Fragen in Tests, die nicht aus diesem Kurs stammen oder deren Platz eine feste ältere Version hält, werden genannt und nie geändert. Fragen lassen sich nur mit dem Moodle-Plugin „Import question as new version“ aktualisieren. Ein großer Kurs dauert viele Minuten; reicht die Zeit eines Aufrufs nicht, sagt der Bericht es, und ein zweiter macht weiter. Das Nachrechnen kennt nur Musterlösung, Gegenproben und Testfälle: Eine andere Lösung eines Schülers kann mit dem neuen Stand andere Punkte bekommen.
+
 # Entwicklerhandbuch
 
 ## Datenschutz und Datenwege
 
-- **Keine eigenen Server.** Das Plugin erreicht keinen Rechner im Netz. Es spricht nur mit moocp auf demselben Rechner (um seinen Unterordner im Arbeitsordner zu erfahren) und öffnet den Editor für die Lehrkraft auf einer Adresse des eigenen Rechners (`localhost`). Es hat keine Zusatzadressen und liest und schreibt Moodle nicht selbst; nach Moodle bringt alles die KI mit den Werkzeugen von moocp, mit dessen Freigaben.
+- **Keine eigenen Server.** Das Plugin erreicht keinen Rechner im Netz. Es spricht nur mit moocp auf demselben Rechner (um seinen Unterordner im Arbeitsordner zu erfahren) und öffnet den Editor für die Lehrkraft auf einer Adresse des eigenen Rechners (`localhost`). Es hat keine Zusatzadressen und keinen eigenen Zugang zu Moodle: Alles läuft über die Werkzeuge von moocp, mit dessen Freigaben. Meist ruft die KI sie auf; nur beim Prüfen und Aktualisieren vorhandener Aufgaben ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md)) ruft das Plugin selbst Werkzeuge von moocp auf: Kursübersicht, Aktivitäten, Fragensammlungen, Fragen und Tests lesen, Aktivitäten ändern und neue Frageversionen einspielen ([ADR 0006](docs/adr/0006-kein-eigener-moodle-zugang.md)).
 - **Keine Daten von Lernenden.** Das Plugin verarbeitet Aufgaben, Musterlösungen und die Lösungen, die die Lehrkraft selbst zum Ausprobieren baut. Abgaben, Versuche, Bewertungen und Namen von Lernenden liest es nicht und bekommt es nicht.
 - **Im Browser der Lernenden.** Editor, Simulation und Rückmeldung laufen ganz im Browser; der eingebettete Code stellt keine Netzanfragen. Was Lernende bauen, bleibt dort, bis sie es abgeben: in einem Test als Antwort der Frage, in einer Aufgabe mit „Abgeben“ als Text ihrer Abgabe, beides in Moodle und nirgends sonst. Speichern Lernende ihren Stand als Datei, liegt sie auf ihrem Gerät.
 - **An die KI** gehen Aufgabe, Musterlösung und die Prüfergebnisse dazu, die die Lehrkraft mit ihr erarbeitet; nichts über Lernende.

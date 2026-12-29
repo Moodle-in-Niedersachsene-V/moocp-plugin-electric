@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/engine/engine_stand.dart';
 import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/element_ablegen.dart';
+import '../../../core/mcp/engine_hinweis.dart';
 import '../../../core/mcp/lebenszyklus.dart';
 import '../../../core/mcp/moodle_text.dart';
 import '../../../core/mcp/stack_frage_ablegen.dart';
@@ -194,7 +195,9 @@ final class LogikWerkzeuge implements Lebenszyklus {
         ausgangsstand = gelesen;
         quelle = gelesen.alsJson();
         sitzung = _Sitzung.ausDatei(pfad, art);
-        moodleText = '\n${_textHinweis(pfad, art, gelesen)}';
+        moodleText =
+            '\n${_textHinweis(pfad, art, gelesen)}'
+            '${_engineZeilen(pfad, art)}';
         herkunft =
             ' mit der Logikaufgabe „${gelesen.titel ?? ''}“ aus dem '
             'Einsatzort ${art.bezeichnung}';
@@ -809,7 +812,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
       return Antwort.text(
         'Die Logikaufgabe „${aufgabe.titel ?? ''}“ ist aus dem Einsatzort '
         '${art.bezeichnung} gelesen.\n'
-        '${_textHinweis(pfad, art, aufgabe)}\n'
+        '${_textHinweis(pfad, art, aufgabe)}'
+        '${_engineZeilen(pfad, art)}\n'
         'Logikaufgabe (JSON):\n${jsonEncode(aufgabe.alsJson())}',
       );
     }),
@@ -1098,6 +1102,20 @@ enum _Einsatzort {
       'eine HTML-Datei (Element).',
     ),
   };
+}
+
+/// Der Hinweis zur Engine der Aufgabe in der Datei [pfad], als eigener Absatz
+/// hinter dem zum Text; leer, wenn es nichts zu sagen gibt.
+String _engineZeilen(String pfad, _Einsatzort art) {
+  final inhalt = File(pfad).readAsStringSync();
+  final hinweis = engineHinweis(
+    () => switch (art) {
+      _Einsatzort.frage => engineStandAusStackXml(inhalt),
+      _Einsatzort.element => EngineStand.ausElement(inhalt),
+    },
+    neu: (e) => e.neuLogik,
+  );
+  return hinweis == null ? '' : '\n$hinweis';
 }
 
 /// Was zum Text über dem Editor in Moodle zu sagen ist, wenn [aufgabe] aus der
