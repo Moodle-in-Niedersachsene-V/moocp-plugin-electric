@@ -4,6 +4,13 @@
 
 - **Funktion:** ein in sich geschlossener Teil des Plugins mit eigenen Werkzeugen und Skills, z. B. die Logikaufgaben und die Stromlaufplanaufgaben.
 - **Element:** interaktive HTML-Datei im Dateibereich eines Moodle-Textfelds, im abgeschotteten Rahmen eingebunden (Begriff aus moocp).
+- **Engine:** der Code des Plugins, der in einer Aufgabe in Moodle steckt: Editor, Simulation, Prüfkern und Papierfassung. Nicht dazu gehören die Aufgabendaten, der Text in Moodle und der Teil des Plugins, der auf dem Rechner der Lehrkraft läuft.
+- **Engine-Nummer:** fortlaufende ganze Zahl der Engine, gemeinsam für alle Aufgabenarten und unabhängig von der Version des Plugins; Aufgaben ohne Nummer haben die Engine 0 ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md)).
+- **Engine-Liste:** die gepflegte Liste im Plugin mit einem Eintrag je Engine-Nummer: ob die Aufgabendaten unverträglich sind, ab welcher Engine sie Lösungen öffnet, was neu ist.
+- **Engine-Austausch:** das Ersetzen der Engine einer Aufgabe in Moodle, ohne Aufgabe und Text zu ändern. In den Werkzeugen und gegenüber der Lehrkraft heißt es „aktualisieren“.
+- **Trockenlauf:** das Nachrechnen einer Aufgabe mit der neuen Engine vor dem Austausch: gültig, Musterlösung mit voller Punktzahl, alle bekannten früheren Punkte gleich.
+- **Abgaben ab:** die älteste Engine-Nummer, aus der zu einer Aufgabe noch Abgaben stammen können (`abgaben_ab`); sie bleibt beim Austausch stehen.
+- **Fingerabdruck der Engine:** Prüfsumme über alles, was die Engine nach Moodle bringt; ein Test verlangt eine neue Nummer, wenn er sich nach der Freigabe ändert. Nicht zu verwechseln mit dem Fingerabdruck eines Plans in `ans1`.
 
 ## Logikaufgaben
 

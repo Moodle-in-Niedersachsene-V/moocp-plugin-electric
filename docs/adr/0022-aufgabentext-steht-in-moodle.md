@@ -12,6 +12,8 @@ Eine Aufgabe trägt in ihren Daten das Feld `aufgabentext`. Über dem Editor ste
 
 **Beim Ändern einer Aufgabe aus Moodle vergleicht das Plugin beide.** Entspricht der Text in Moodle dem, was das bisherige Feld erzeugt, schreibt das Plugin ihn aus dem Feld neu. Weicht er ab, bleibt er unverändert stehen, das Werkzeug meldet es und zeigt beide Texte, und die KI klärt mit der Lehrkraft, was gilt. Ersetzt wird ein abweichender Text nur durch den Parameter.
 
+**Beim Austausch der Engine bleibt der Text in Moodle immer stehen** ([ADR 0031](0031-engine-nummer-und-austausch.md)), auch wenn er dem Feld entspricht: An der Aufgabe ändert sich dabei nichts, also gibt es nichts neu zu schreiben.
+
 Grund: Ein Bild oder eine Tabelle trägt das Feld nicht, also kann es nie die einzige Stelle sein; und ein in Moodle bearbeiteter Text darf beim nächsten Ändern nicht still verloren gehen.
 
 ## Verworfen
