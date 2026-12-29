@@ -5,10 +5,12 @@ import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_text.dart' show fuerStackText;
 import '../../../core/stack/stack_xml.dart';
+import '../../engine/domain/testfaelle_zuordnen.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
+import '../domain/trockenlauf.dart';
 import 'druck_fassung.dart';
 import 'maxima_uebersetzung.dart';
 import 'stack_ablage.dart';
@@ -106,11 +108,7 @@ class StackFrageErzeuger {
       (engineStand ?? neuerEngineStand(null)).fragenvariablen,
     ].join('\n');
 
-    final faelle = [
-      Gegenprobe('Musterlösung', muster),
-      const Gegenprobe('leere Abgabe', Schaltung.leer),
-      ...aufgabe.gegenproben,
-    ];
+    final faelle = testfallLoesungen(aufgabe);
     final berichte = _kern.bewerte(aufgabe, [
       for (final f in faelle) f.schaltung,
     ]);
@@ -118,8 +116,7 @@ class StackFrageErzeuger {
       for (final (i, f) in faelle.indexed)
         _testfall(
           f,
-          // Festgelegte Punkte der Lehrkraft gelten, sonst das Ergebnis des Kerns.
-          f.punkte ?? (berichte[i].gueltig ? berichte[i].punkte : 0),
+          testfallPunkte(f, berichte[i]),
           hoechst,
           uebersetzung.antwortZuMaxima(aufgabe, f.schaltung),
           // Die Auswertung, die der Editor zu dieser Schaltung schreiben würde.
@@ -136,10 +133,7 @@ class StackFrageErzeuger {
         ),
       // Eine Auswertung, die nicht zur abgegebenen Schaltung gehört, zählt nicht.
       _testfall(
-        const Gegenprobe(
-          'Auswertung gehört nicht zur Schaltung',
-          Schaltung.leer,
-        ),
+        const Gegenprobe(testfallFremdeAuswertung, Schaltung.leer),
         0,
         hoechst,
         uebersetzung.antwortZuMaxima(aufgabe, Schaltung.leer),

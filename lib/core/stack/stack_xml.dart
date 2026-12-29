@@ -43,6 +43,17 @@ class StackTestfall {
   });
 }
 
+/// Die Beschreibung eines Testfalls. Über sie ordnet der Austausch der Engine
+/// einen gespeicherten Testfall seiner Lösung zu.
+String testfallBeschreibung(
+  String name,
+  int erreicht,
+  int hoechst, {
+  bool einzelfehler = false,
+}) =>
+    '$name: $erreicht von $hoechst Punkten'
+    '${einzelfehler ? ' (Einzelfehler)' : ''}';
+
 /// Der Testfall zu einer Abgabe mit der Auswertung, die der Editor zu ihr
 /// schreibt: [ans1] ist die Antwortliste (Maxima-Schreibweise), [auswertung] die
 /// Zeichenkette `punkte;z;text` mit höchstens [testEingabeHoechstlaenge] - 2
@@ -64,9 +75,12 @@ StackTestfall abnahmeTestfall({
   final anteil = erreicht / hoechst;
   final voll = anteil == 1;
   return StackTestfall(
-    beschreibung:
-        '$name: $erreicht von $hoechst Punkten'
-        '${einzelfehler ? ' (Einzelfehler)' : ''}',
+    beschreibung: testfallBeschreibung(
+      name,
+      erreicht,
+      hoechst,
+      einzelfehler: einzelfehler,
+    ),
     eingaben: {'ans1': ans1, 'ans2': '"{}"', 'ans3': '"$auswertung"'},
     punkte: (anteil * 10000).round() / 10000,
     abzug: voll ? 0 : abzug,

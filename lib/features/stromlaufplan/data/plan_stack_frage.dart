@@ -6,7 +6,9 @@ import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_text.dart';
 import '../../../core/stack/stack_xml.dart';
+import '../../engine/domain/testfaelle_zuordnen.dart';
 import '../domain/plan_pruefkern.dart';
+import '../domain/plan_trockenlauf.dart';
 import '../domain/stromlaufplan.dart';
 import '../domain/stromlaufplanaufgabe.dart';
 import 'plan_druck_fassung.dart';
@@ -101,11 +103,7 @@ class PlanStackFrageErzeuger {
       (engineStand ?? neuerEngineStand(null)).fragenvariablen,
     ].join('\n');
 
-    final faelle = [
-      PlanGegenprobe('Musterlösung', muster),
-      PlanGegenprobe('leere Abgabe', Stromlaufplan.leer),
-      ...aufgabe.gegenproben,
-    ];
+    final faelle = planTestfallLoesungen(aufgabe);
     final berichte = _kern.bewerte(aufgabe, [
       for (final f in faelle) f.schaltung,
     ]);
@@ -123,8 +121,7 @@ class PlanStackFrageErzeuger {
       for (final (i, f) in faelle.indexed)
         _testfall(
           f.name,
-          // Festgelegte Punkte der Lehrkraft gelten, sonst das Ergebnis des Kerns.
-          f.punkte ?? (berichte[i].gueltig ? berichte[i].punkte : 0),
+          planTestfallPunkte(f, berichte[i]),
           hoechst,
           auswertungen[i],
           kennung: kennung,
@@ -134,7 +131,7 @@ class PlanStackFrageErzeuger {
       // Eine Auswertung, die nicht zum abgegebenen Plan gehört, zählt nicht:
       // der leere Plan mit der Auswertung der Musterlösung.
       _testfall(
-        'Auswertung gehört nicht zur Schaltung',
+        testfallFremdeAuswertung,
         0,
         hoechst,
         (
