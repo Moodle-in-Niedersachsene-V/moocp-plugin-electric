@@ -28,6 +28,7 @@ import '../domain/plan_bewertung.dart';
 import '../domain/plan_pruefkern.dart';
 import '../domain/stromlaufplan.dart';
 import '../../logik/domain/zeitablauf.dart';
+import '../../logik/mcp/zeit_beschreibung.dart';
 import '../domain/stromlaufplanaufgabe.dart';
 
 /// Das Format der Stromlaufplanaufgabe, wie jedes Werkzeug es in `aufgabe`
@@ -40,7 +41,8 @@ const _aufgabeBeschreibung =
     'anlaufschutz?}], '
     'anforderungen[{id, art, ausdruck?, regel?, punkte, kategorie?, '
     'setzt_voraus?, text?, beginn?, ein?, ablauf?, erwartet?}] (die letzten '
-    'vier nur bei art „zeitablauf“: beschriebener Ablauf mit Zeitpunkten), '
+    'vier nur bei art „zeitablauf“: beschriebener Ablauf mit Zeitpunkten; '
+    'Aufbau und Zeitbausteine bei elektro_stromlaufplan_pruefen), '
     'zeitbausteine?, beschriftung, vorgabe_gesperrt, anzeige{feedback, '
     'musterloesung, export, zwischenablage, vollbild?}, ausgangsstellung '
     '{bauteile, leitungen}, musterloesung{bauteile, leitungen}, '
@@ -476,7 +478,13 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'aufgabe': JsonSchema.object(
           description:
               'Optional: die Stromlaufplanaufgabe. Ohne Angabe die fertige '
-              'Aufgabe aus dem Editor (nach „Fertig“). $_aufgabeBeschreibung',
+              'Aufgabe aus dem Editor (nach „Fertig“). $_aufgabeBeschreibung '
+              '$zeitBeschreibung Im Stromlaufplan gilt zeitablauf auch ohne '
+              'zeitbausteine für Zeitrelais (Zeit an der Spule oder am '
+              'Betriebsmittel; ohne beides unerfüllt), beginn ist dann '
+              'entbehrlich. Zeitbausteine stehen dort im Programm der LOGO! '
+              '(inneres); eine Zufallszeit lässt sich in zeitablauf nicht '
+              'nachrechnen.',
           additionalProperties: true,
         ),
       },

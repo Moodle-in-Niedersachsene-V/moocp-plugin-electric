@@ -24,7 +24,7 @@ Jede Anforderung zählt für sich. Sicherheit (Not-Aus, Verriegelung, Anlauf-Reg
 
 ## Ein einzelner Fehler
 
-Punkte gibt es für das Verhalten der abgegebenen Schaltung. Ein einzelner Fehler kann deshalb viele oder alle Punkte kosten: Fehlt am Rücksetz-Eingang des Flipflops die Negation für den Aus-Taster (Öffner), läuft die Anlage nie an, und Einschalten, Halten und Ausschalten scheitern zusammen, obwohl der Weg vom Ein-Taster richtig ist. Erreicht die Lösung nach einer einzigen Änderung (Negation umschalten, Bausteintyp tauschen, Quelle eines Eingangs ändern) die volle Punktzahl, nennt die Rückmeldung die Stelle unter „Nur ein Fehler“. Die Punkte ändert das nicht.
+Punkte gibt es für das Verhalten der abgegebenen Schaltung. Ein einzelner Fehler kann deshalb viele oder alle Punkte kosten: Fehlt am Rücksetz-Eingang des Flipflops die Negation für den Aus-Taster (Öffner), läuft die Anlage nie an, und Einschalten, Halten und Ausschalten scheitern zusammen, obwohl der Weg vom Ein-Taster richtig ist. Erreicht die Lösung nach einer einzigen Änderung (Negation umschalten, Bausteintyp tauschen, Quelle eines Eingangs ändern) die volle Punktzahl, nennt die Rückmeldung die Stelle unter „Nur ein Fehler“. Die Punkte ändert das nicht. Bei Aufgaben mit Zeitbausteinen sucht die Bewertung keinen Einzelfehler.
 
 In einer Übung beheben Lernende den Fehler und bekommen die Punkte. In einer Prüfung sieht die Lehrkraft den Fehler beim Nachbewerten und trägt Teilpunkte selbst ein. Anforderungen und `setzt_voraus` beschreiben Verhalten; wie schwer ein Fehler wiegt, urteilt die Lehrkraft.
 
@@ -36,7 +36,7 @@ Jeder Ausgang braucht eine `immer`-Anforderung der Form `steigt(Ausgang) -> Befe
 
 `setzt_voraus` nennt Anforderungen, die erfüllt sein müssen, damit die Punkte zählen; Kreise sind erlaubt. Ist eine Anforderung erfüllt, aber nicht angerechnet, nennt der Bericht die Voraussetzung, an der es scheitert. Ohne diese Kopplungen bekommt eine untätige Schaltung Punkte, und `elektro_logik_pruefen` meldet es.
 
-1. **Sicherheitsanforderungen setzen nur eine Hilfsanforderung voraus**, nicht die volle Funktion: „Antrieb läuft überhaupt einmal“, Art `erreichbar`, 0 Punkte (`{ "id": "band_laeuft", "art": "erreichbar", "ausdruck": "M2", "punkte": 0, "text": "Das Band läuft überhaupt einmal (Hilfsanforderung)." }`). Sonst gilt „Not-Aus schaltet ab“ auch, wenn nie etwas läuft; setzt sie dagegen die volle Funktion voraus, kosten Punktverluste der Funktion auch richtige Sicherheitspunkte (Kaskade).
+1. **Sicherheitsanforderungen setzen nur eine Hilfsanforderung voraus**, nicht die volle Funktion: „Antrieb läuft überhaupt einmal“, Art `erreichbar`, 0 Punkte (`{ "id": "band_laeuft", "art": "erreichbar", "ausdruck": "M2", "punkte": 0, "text": "Das Band läuft überhaupt einmal (Hilfsanforderung)." }`). Mit Zeitbausteinen gibt es `erreichbar` nicht; dann ist die Hilfsanforderung ein `zeitablauf` mit 0 Punkten (`zeit.md`). Sonst gilt „Not-Aus schaltet ab“ auch, wenn nie etwas läuft; setzt sie dagegen die volle Funktion voraus, kosten Punktverluste der Funktion auch richtige Sicherheitspunkte (Kaskade).
 2. **Funktionsanforderungen „X schaltet Y ein“ setzen „Y läuft nur mit X an“ voraus** (`steigt(Y) -> X`). Sonst bekommt eine Schaltung, in der Y immer läuft, Punkte für „X schaltet Y ein“. Gekoppelt wird nur innerhalb desselben Antriebs: „S2 schaltet das Band ein“ setzt „Band läuft nur mit S2 an“ voraus, nicht „S1 schaltet die Mühle ein“.
 
 Die Id `stabil` ist für die eingebaute Anforderung reserviert (Schwingen).

@@ -27,6 +27,7 @@ import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
 import '../domain/teilloesung.dart';
 import '../domain/zeitablauf.dart';
+import 'zeit_beschreibung.dart';
 
 /// Das Format der Logikaufgabe, wie jedes Werkzeug es in `aufgabe` erwartet und
 /// zurückgibt.
@@ -35,10 +36,12 @@ const _aufgabeBeschreibung =
     'Plugins sie zurückgegeben hat (nichts weglassen, auch Positionen x und y '
     'der Bausteine nicht). Aufbau: titel, aufgabentext, eingaenge[{id, name, '
     'art, text}], ausgaenge[{id, name, text, anlaufschutz?}], '
-    'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, text?}], '
+    'anforderungen[{id, art, ausdruck, punkte, setzt_voraus?, text?}] (art '
+    'immer, erreichbar oder zeitablauf; zeitablauf hat statt ausdruck '
+    'beginn, ein, ablauf, erwartet), zeitbausteine?, '
     'anzeige{feedback, musterloesung, export, zwischenablage, vollbild?}, '
     'vorgabe_gesperrt?, ausgangsstellung{bloecke}, musterloesung{bloecke}, gegenproben[{name, '
-    'schaltung}].';
+    'schaltung}]. Zeitbausteine und zeitablauf: bei elektro_logik_pruefen.';
 
 /// Die Werkzeuge der Logikaufgaben (`elektro_logik_…`). Die Logikaufgabe geht
 /// als JSON-Objekt in `aufgabe` hinein und als JSON-Text heraus, weil die KI in
@@ -459,7 +462,9 @@ final class LogikWerkzeuge implements Lebenszyklus {
     eingabe: JsonSchema.object(
       properties: {
         'aufgabe': JsonSchema.object(
-          description: _aufgabeBeschreibung,
+          description:
+              '$_aufgabeBeschreibung $zeitBeschreibung In der Logikaufgabe gibt '
+              'es auch zeitablauf nur mit zeitbausteine.',
           additionalProperties: true,
         ),
       },
@@ -503,7 +508,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'Antwort: Punkte und je Anforderung erfüllt oder nicht, bei einer '
         'verletzten mit kürzestem Gegenbeispiel (Eingänge, Ablauf in Worten), '
         'dazu ein Einzelfehler, wenn die Schaltung nach einer einzigen '
-        'Änderung die volle Punktzahl erreicht. Eine Schaltung, die nicht '
+        'Änderung die volle Punktzahl erreicht (nicht bei Aufgaben mit '
+        'Zeitbausteinen). Eine Schaltung, die nicht '
         'zur Aufgabe passt, wird mit dem Grund gemeldet. Ändert nichts und '
         'liest nichts aus Moodle.',
     wirkung: Wirkung.lesend,
@@ -517,7 +523,9 @@ final class LogikWerkzeuge implements Lebenszyklus {
           description:
               'Die Schaltung: {bloecke: [{id, typ, eingang?, ein, neg_ein?, '
               'neg_aus?}]}; typ ist AND, NAND, OR, NOR, XOR, NOT, RS, Q, M '
-              '(Merker M1–M7) oder I. Jede Rückführung läuft über Q oder M.',
+              '(Merker M1–M7) oder I, mit zeitbausteine auch EAV, ZUFALL, TAKT, '
+              'TREPPE, KOMFORT, WOCHE, JAHR mit par (bei '
+              'elektro_logik_pruefen). Jede Rückführung läuft über Q oder M.',
           additionalProperties: true,
         ),
         'abgabe': JsonSchema.boolean(

@@ -16,7 +16,7 @@ Namen sind die Kennzeichen der Betriebsmittel der Aufgabe (`S1`, `Q1`, `1Q1`). W
 - `spannung(M1)`: an mindestens einer Klemme des Motors liegt ein Außenleiter. Damit fällt ein überbrückter Pol an einem abgefallenen Schütz auf.
 - `oeffner(S0)`, `schliesser(S0)` (nur Taster, Schalter, Not-Halt, Sensoren): Das Betriebsmittel ist im Plan angeschlossen und als Öffner bzw. Schließer gezeichnet. Das ist eine Frage der Zeichnung, die kein Verhalten zeigt; der Bericht nennt dafür keinen Ablauf, sondern einen Satz („S0 ist im Plan als Schließer gezeichnet.“).
 - `kurzschluss`: In diesem Schritt trat ein Kurzschluss auf oder er besteht.
-- `art`: `immer` (gilt beim Einschalten und nach jedem Schritt) oder `erreichbar` (mindestens ein erreichbarer Zustand erfüllt den Ausdruck).
+- `art`: `immer` (gilt beim Einschalten und nach jedem Schritt), `erreichbar` (mindestens ein erreichbarer Zustand erfüllt den Ausdruck) oder `zeitablauf` (beschriebener Ablauf mit Zeitpunkten, `zeit.md`). `erreichbar` gibt es mit `zeitbausteine` nicht.
 
 Beispiele, wie ein Satz als Ausdruck aussieht. Sie zeigen nur die Schreibweise; welche Anforderungen eine Aufgabe hat, ergibt ihr Text:
 
@@ -94,7 +94,7 @@ Eine `immer`-Anforderung der Form `A -> B` zählt nur, wenn `A` im Plan irgendwa
 
 ## Zeitrelais
 
-Der Ablauf einer Verzögerung ist ein Ereignis; `steigt(K1)` ist der Augenblick, in dem ein anzugverzögertes Relais umschaltet, `faellt(K1)` der, in dem ein abfallverzögertes abfällt. **Anforderungen dürfen nicht davon abhängen, welches von zwei gleichzeitig gestarteten Zeitrelais zuerst abläuft**: Die Bewertung lässt sie in beiden Reihenfolgen ablaufen, auch wenn K1 3 s und K2 5 s hat. Ein Plan, der nur richtig ist, weil 3 s vor 5 s ablaufen, verliert Punkte, auch die Musterlösung; dann meldet die Prüfung, dass sie nicht die volle Punktzahl erreicht. Formuliere solche Abläufe so, dass jede Reihenfolge stimmt, oder lass die Zeitfolge nach einem Zeitrelais eine Folge von Schützen auslösen. Die Sekunden prüft nur die Formregel `zeitrelais`, wenn die Aufgabe `zeit` nennt.
+Der Ablauf einer Verzögerung ist ein Ereignis; `steigt(K1)` ist der Augenblick, in dem ein anzugverzögertes Relais umschaltet, `faellt(K1)` der, in dem ein abfallverzögertes abfällt. **Anforderungen dürfen nicht davon abhängen, welches von zwei gleichzeitig gestarteten Zeitrelais zuerst abläuft**: Die Bewertung lässt sie in beiden Reihenfolgen ablaufen, auch wenn K1 3 s und K2 5 s hat. Ein Plan, der nur richtig ist, weil 3 s vor 5 s ablaufen, verliert Punkte, auch die Musterlösung; dann meldet die Prüfung, dass sie nicht die volle Punktzahl erreicht. Formuliere solche Abläufe so, dass jede Reihenfolge stimmt, oder lass die Zeitfolge nach einem Zeitrelais eine Folge von Schützen auslösen. Die Sekunden prüfen die Formregel `zeitrelais`, wenn die Aufgabe `zeit` nennt, und `zeitablauf` (`zeit.md`). Bewertet die Aufgabe beides für dasselbe Relais, kann eine falsche Zeit an der Spule beide Punkte kosten, die der Formregel und die des Ablaufs; sag das der Lehrkraft.
 
 ## Wettlauf
 

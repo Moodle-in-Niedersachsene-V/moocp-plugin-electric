@@ -31,7 +31,8 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
 - `vorgabe_gesperrt` (freiwillig, `true` oder `false`, ohne Angabe `false`): Lernende können die Teile der Ausgangsstellung nicht ändern (Bausteine, Eingänge und Ausgänge nicht verschieben, löschen, negieren oder umbeschriften, ihre Leitungen nicht trennen oder umhängen); eigene Bausteine und Leitungen an freie Anschlüsse bleiben möglich. Es ändert weder die Schaltung noch die Bewertung: Der Editor leitet das Gesperrte aus der Ausgangsstellung ab. Setz es nur, wenn die Lehrkraft es will (Häkchen „Ausgangsstellung sperren“ im Editor); ohne Angabe schreibt das Plugin das Feld nicht. Ein Stand, der die Ausgangsstellung verändert, lässt sich bei gesetztem Feld nicht laden.
 - `musterloesung`: eine richtige Schaltung; sie muss die volle Punktzahl erreichen.
 - `gegenproben`: je `name`, `schaltung` und optional `punkte` (ganze Zahl, die Soll-Punkte der Lehrkraft); siehe `anforderungen.md`. Der Editor bearbeitet sie nicht; sie bleiben aus deiner Eingabe erhalten.
-- `anforderungen`: siehe `anforderungen.md`. Je Anforderung `id`, `art`, `ausdruck`, `punkte`, `text` und optional `setzt_voraus` (Ids).
+- `zeitbausteine` (freiwillig, `true` oder `false`, ohne Angabe `false`): die Aufgabe bietet die Zeitbausteine und die Anforderungsart `zeitablauf` an (`zeit.md`).
+- `anforderungen`: siehe `anforderungen.md`. Je Anforderung `id`, `art`, `ausdruck`, `punkte`, `text` und optional `setzt_voraus` (Ids); `zeitablauf` hat statt `ausdruck` die Felder aus `zeit.md`.
 
 ## Schaltung
 
@@ -43,7 +44,7 @@ Jedes Werkzeug `elektro_logik_…` nimmt die Logikaufgabe als JSON-Objekt im Par
 ] }
 ```
 
-- `typ`: AND, NAND, OR, NOR (je bis 4 Eingänge), XOR (2), NOT (1), RS (`ein` = `[Setzen, Rücksetzen]`; Rücksetzen hat Vorrang), Q (Ausgang, 1 Quelle), M (Merker, 1 Quelle, `id` M1–M7, jede höchstens einmal; reicht das Signal durch, ist aber kein Ausgang der Aufgabe) und I (Eingangsbaustein). Mehr Bausteine gibt es nicht: keine Zeitglieder, keine Sondermerker.
+- `typ`: AND, NAND, OR, NOR (je bis 4 Eingänge), XOR (2), NOT (1), RS (`ein` = `[Setzen, Rücksetzen]`; Rücksetzen hat Vorrang), Q (Ausgang, 1 Quelle), M (Merker, 1 Quelle, `id` M1–M7, jede höchstens einmal; reicht das Signal durch, ist aber kein Ausgang der Aufgabe) und I (Eingangsbaustein). Dazu mit `zeitbausteine: true` (in der Aufgabe, nicht in der Schaltung) die Zeitbausteine EAV, WOCHE, JAHR, KOMFORT, TAKT, ZUFALL und TREPPE mit `par` (`zeit.md`). Sondermerker gibt es nicht.
 - `ein` nennt die Quellen je Pin: einen Eingang der Aufgabe (`I1`), einen Baustein (`B004`) einen Ausgang (`Q1`) oder einen Merker (`M1`). Jede Rückführung (Schleife) muss wie bei LOGO! über einen Ausgang oder Merker laufen; ein Baustein, der direkt oder über andere Gatter seinen eigenen Ausgang liest, macht die Schaltung ungültig, und Editor und Werkzeuge weisen sie ab. `null` oder fehlend heißt unbeschaltet; ein unbeschalteter Pin wirkt wie bei LOGO! nicht mit (er zählt mit dem neutralen Wert: AND/NAND 1, OR/NOR/XOR 0).
 - Ein Eingangsbaustein `{ "id": "E1", "typ": "I", "eingang": "I1" }` steht für einen Eingang der Aufgabe. Er darf in deinen Dateien mehrfach vorkommen (im Editor liegt jede Nummer nur einmal), und eine Quelle darf ihn oder direkt die Eingangs-Id nennen. Nennt er einen Eingang, den die Aufgabe nicht hat, ist das in deinen Schaltungen ein Fehler; Lernende dürfen solche Ein- und Ausgänge legen, die Bewertung betätigt sie nie bzw. beachtet sie nicht.
 - Jeder Ausgang kommt höchstens einmal vor, mit der `id` des Ausgangs (`Q1`). Ein Ausgang der Aufgabe, der in der Schaltung fehlt, bleibt 0.
@@ -70,4 +71,4 @@ Das Modell bestimmt, was eine Anforderung aussagen kann.
 - **Einschalten** zählt als Schritt aus „Anlage aus“ (alle Ausgänge 0). Läuft ein Antrieb beim Einschalten an, ist das ein `steigt(…)`. Taster stehen dabei in Ruhestellung, Schalter in jeder möglichen Stellung.
 - Die Erkundung durchläuft **jeden erreichbaren Zustand** und meldet je Verletzung einen kürzesten Ablauf. Deshalb findet sie auch ein Flipflop, das nur nach einem bestimmten Ablauf gesetzt bleibt.
 - **Schwingt** eine Schaltung (kommt nicht zur Ruhe), endet die Erkundung dort: 0 Punkte, der Bericht nennt die schwingenden Bausteine.
-- `art` einer Anforderung: `immer` (gilt beim Einschalten und nach jedem Schritt) oder `erreichbar` (mindestens ein erreichbarer Zustand erfüllt den Ausdruck).
+- `art` einer Anforderung: `immer` (gilt beim Einschalten und nach jedem Schritt), `erreichbar` (mindestens ein erreichbarer Zustand erfüllt den Ausdruck) oder `zeitablauf`. Mit Zeitbausteinen ist auch der Ablauf einer Zeit und jedes Schalten einer Uhr ein Schritt, ohne Sekunden, und `erreichbar` gibt es nicht (`zeit.md`).

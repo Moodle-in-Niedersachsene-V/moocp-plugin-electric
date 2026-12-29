@@ -4,9 +4,9 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Unveröffentlicht
 
-- Stromlaufplanaufgaben mit LOGO! und Zeitrelais: Die Bewertung rechnet die Zeit mit: „immer“ über jede Reihenfolge der Abläufe und die Schaltuhren, „zeitablauf“ mit genauen Zeitpunkten; die Aufgabenprüfung meldet Zeiten der Musterlösung, die keine Anforderung bemerkt ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
-
-- Logikaufgaben: Die Bewertung rechnet die Zeitfunktionen mit: „immer“ über jede Reihenfolge der Abläufe, „zeitablauf“ mit genauen Zeitpunkten; die Aufgabenprüfung meldet Zeiten der Musterlösung, die keine Anforderung bemerkt ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
+- Zeitfunktionen der LOGO! (sieben Zeitbausteine) in Logikaufgabe und Programm der LOGO!, mit Bewertung der Zeit (`immer` und die Anforderungsart `zeitablauf`) und Meldung unbemerkter Zeiten in der Aufgabenprüfung ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
+- Uhr in der Simulation, die man stellen kann, und eine Zeitbasis für Zeitrelais und Zeitbausteine ([ADR 0030](docs/adr/0030-eine-zeitbasis.md))
+- Behoben: Eine Betätigung kurz vor dem Ablauf eines Zeitrelais konnte sein Schalten in der Simulation verschlucken
 
 ## 0.9.4
 
