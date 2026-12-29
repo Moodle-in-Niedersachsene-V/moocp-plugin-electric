@@ -13,7 +13,7 @@ import 'stromlaufplanaufgabe.dart';
 ///
 /// Die Bewertung und die Werkzeuge rufen `bewerte`, `bewerteBegrenzt`,
 /// `teilloesungsplaene`, `schaltungsfehler`, `editorLadefehler`, `aufgabeFehler`,
-/// `offeneEntscheidungen`, `vorgabeUnterschiede`, `steigende` und
+/// `offeneEntscheidungen`, `zeitmutationen`, `vorgabeUnterschiede`, `steigende` und
 /// `formverstoesse`; `fingerabdruck`, `auswertung`, `kuerzeAuswertung`,
 /// `kennzeichen`, `netzliste` und `zuordnung` sind die Schnittstelle für die
 /// STACK-Frage (Testfälle und Abnahme in Dart) und das Zurücklesen.
@@ -72,6 +72,13 @@ abstract interface class StromlaufplanPruefkern {
   /// Sinn von [aufgabeFehler]: Die Aufgabe ist lesbar, und [bewerte] rechnet
   /// sie; dann gilt ein solches Gerät ohne Abzug als vorhanden.
   List<String> offeneEntscheidungen(Stromlaufplanaufgabe aufgabe);
+
+  /// Sätze zu Zeiten der Musterlösung (Zeitrelais, Parameter der
+  /// Zeitbausteine), die keine Anforderung `zeitablauf` mit Punkten bemerkt:
+  /// Die Prüfung ändert jede und rechnet die Abläufe neu. Leer bei Aufgaben
+  /// ohne Zeitbausteine und ohne `zeitablauf`. Setzt eine Musterlösung mit
+  /// voller Punktzahl voraus.
+  List<String> zeitmutationen(Stromlaufplanaufgabe aufgabe);
 
   /// Was an den gesperrten Teilen der Vorgabe von [aufgabe] in [schaltung]
   /// fehlt oder anders ist, als Aufzählung mit den Namen der Teile; `null`, wenn

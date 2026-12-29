@@ -5,7 +5,8 @@
  * von Hand weiterstellen. Bauteile mit Innenleben haben keine eigenen Zeitgeber: Ihre ausstehenden Ereignisse kommen über
  * dieselbe Schnittstelle (PlanSim.ereignisse) und laufen auf derselben Uhr. Gleichzeitig Fälliges läuft nacheinander:
  * Schaltpunkte der Schaltuhren, Relais, Zeitbausteine. Vor jeder Bedienung, jedem Zurücksetzen und jedem Stellen der Uhr
- * läuft alles bis dahin Fällige ab; das Ergebnis hängt so nie vom Takt ab. Fristen sind ganze Millisekunden.
+ * läuft alles bis dahin Fällige ab; das Ergebnis hängt so nie vom Takt ab. Dabei steht die Zeit: Das Fällige und die
+ * Bedienung gelten zum selben Zeitpunkt. Fristen sind ganze Millisekunden.
  *
  * Abhängigkeit: kern/plan-sim.js (und damit plan-bibliothek.js) und gemeinsam/editor/zeitbasis.js müssen vorher geladen sein.
  *
@@ -15,7 +16,8 @@
  *     beginn         Kalenderzeit beim Start (ElektroKalender), Vorgabe: die Ortszeit des Rechners
  *     keim           Keim des Zufallsgenerators, Vorgabe: zufällig
  *     beiAenderung   Funktion (art) nach jeder Änderung: 'schritt' (der Zustand hat sich geändert) oder 'takt' (nur die
- *                    Restzeiten haben sich geändert)
+ *                    Restzeiten haben sich geändert). 'takt' kommt, solange eine Zeit läuft, und mit einer LOGO! in jedem
+ *                    Takt, auch wenn die Anlage steht: Die Uhr der Simulation läuft weiter
  *   steuerung.zustand()              der Zustand (nach PlanSim.einschalten), nie verändern
  *   steuerung.anzeige()              PlanSim.anzeige des Zustands, dazu `restzeiten` { k: Sekunden }, `ohneZeit` ([k] der
  *                                    Relais, deren Zeit der Plan nicht nennt; sie laufen mit SimSteuerung.STANDARD_ZEIT),
@@ -72,6 +74,9 @@
       // Je ausstehendem Ablauf (Schlüssel k aus PlanSim.ereignisse): { verzoegerung, frist (ms), ohneZeit }
       this._fristen = new Map();
       this._gestoppt = false;
+      this._quelle = typeof o.jetzt === 'function' ? o.jetzt : () => Date.now();
+      // Während einer Bedienung steht die Zeit auf diesem Wert, sonst null.
+      this._fest = null;
       this._zustand = null;
       this._schwingend = false;
       this._schwingendNamen = [];
@@ -98,19 +103,30 @@
         if (p !== null && Object.keys(p.impuls).some((id) => p.impuls[id].indexOf(1) >= 0)) this._gibUhr(p.werte, p.impuls, 0);
       }
       this._basis = new Zeitbasis({
-        jetzt: o.jetzt,
+        jetzt: () => (this._fest === null ? this._quelle() : this._fest),
         takt: o.takt,
         beginn: beginn,
         naechstes: () => this._naechstes(),
         fuehreAus: (ereignis, frist) => this._laufeAb(ereignis, frist),
-        // Ohne laufende Zeit ändert ein Takt nichts an der Anzeige.
-        melde: (art) => { if (art === 'schritt' || this._fristen.size || this._mitZeit) this._melde(art); },
+        // Ohne laufende Zeit und ohne LOGO! (deren Uhr in der Anzeige steht) ändert ein Takt nichts an der Anzeige.
+        melde: (art) => { if (art === 'schritt' || this._fristen.size || anlage.inneres.length) this._melde(art); },
       });
     }
 
     _start(zeit, kalenderMs) {
       if (!this._mitZeit) return null;
       return { umwelt: { zeit: zeit, keim: this._keim, uhr: this._pruefe(this._sim.uhren(this._anlage, kalenderMs)) } };
+    }
+
+    /** Führt `tu` zu einem einzigen Zeitpunkt aus: Sonst liefe die Uhr zwischen dem Fälligen und der Bedienung weiter. */
+    _zuEinemZeitpunkt(tu) {
+      if (this._fest !== null) return tu();
+      this._fest = this._quelle();
+      try {
+        return tu();
+      } finally {
+        this._fest = null;
+      }
     }
 
     _pruefe(wert) {
@@ -265,6 +281,10 @@
     }
 
     stelleUhr(kalenderMs) {
+      return this._zuEinemZeitpunkt(() => this._stelleUhr(kalenderMs));
+    }
+
+    _stelleUhr(kalenderMs) {
       if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
       const kalender = global.ElektroKalender;
       if (!Number.isInteger(kalenderMs) || (kalender && (kalenderMs < kalender.MIN || kalenderMs > kalender.MAX))) {
@@ -340,15 +360,19 @@
     }
 
     kippe(liste, i) {
-      this._holeNach();
-      return this._fuehreAus({ art: 'eingang', liste: liste, i: i });
+      return this._zuEinemZeitpunkt(() => {
+        this._holeNach();
+        return this._fuehreAus({ art: 'eingang', liste: liste, i: i });
+      });
     }
 
     setze(liste, i, wert) {
-      this._holeNach();
-      const feld = this._zustand && this._zustand[liste];
-      if (!Array.isArray(feld) || i < 0 || i >= feld.length) return this.kippe(liste, i);
-      return (feld[i] ? 1 : 0) === (wert ? 1 : 0) ? null : this.kippe(liste, i);
+      return this._zuEinemZeitpunkt(() => {
+        this._holeNach();
+        const feld = this._zustand && this._zustand[liste];
+        if (!Array.isArray(feld) || i < 0 || i >= feld.length) return this.kippe(liste, i);
+        return (feld[i] ? 1 : 0) === (wert ? 1 : 0) ? null : this.kippe(liste, i);
+      });
     }
 
     tick() {
@@ -356,6 +380,10 @@
     }
 
     zuruecksetze() {
+      return this._zuEinemZeitpunkt(() => this._zuruecksetze());
+    }
+
+    _zuruecksetze() {
       if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
       this._holeNach();
       const zeitpunkt = this._basis.laufzeit();

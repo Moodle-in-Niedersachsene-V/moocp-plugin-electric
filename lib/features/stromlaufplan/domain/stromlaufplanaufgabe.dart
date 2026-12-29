@@ -353,6 +353,11 @@ class Stromlaufplanaufgabe {
     for (final g in gegenproben) g.schaltung,
   ].any((p) => p.bauteile.any((b) => b['typ'] == _logoTyp));
 
+  /// Ob eine Anforderung einen Ablauf mit Zeitpunkten beschreibt. Nur dann
+  /// tragen STACK-Frage und Element `zeitablauf.js`.
+  bool get enthaeltZeitablauf =>
+      anforderungen.any((a) => a.art == artZeitablauf);
+
   /// Der Bauteiltyp der LOGO! (`PlanLogo.TYP`).
   static const _logoTyp = 'logo';
 

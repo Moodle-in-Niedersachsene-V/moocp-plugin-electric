@@ -4,6 +4,8 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/web/gemeinsame_quellen.dart';
 import '../../../core/web/web_ordner.dart';
+import '../../logik/data/stack_quellen.dart'
+    show kalenderDatei, logikZeitEditorDateien, zeitPruefDateien;
 import '../domain/plan_pruefkern.dart';
 
 /// Der gemeinsame Kern mit der Erkundung der Zustände unter `web/`; nur der
@@ -27,10 +29,29 @@ const planLogoKernDateien = <String>[
 ];
 
 /// Der Zeitkern der LOGO!, den nur eine Aufgabe mit Zeitbausteinen trägt. Er
-/// gehört vor `plan-logo.js`, das die Zeitbausteine sonst nicht kennt.
-const planZeitKernDateien = <String>[
-  'gemeinsam/kern/kalender.js',
-  'logik/kern/logo-zeit.js',
+/// gehört vor `plan-logo.js`, das die Zeitbausteine sonst nicht kennt, und
+/// `logo-zeit.js` zwischen `logo-sim.js` und dieses.
+const planZeitKernDateien = <String>[kalenderDatei, planLogoZeitDatei];
+const planLogoZeitDatei = 'logik/kern/logo-zeit.js';
+
+/// [planLogoKernDateien] mit dem Zeitbaustein-Kern dazwischen; der Kalender
+/// steht vor ihnen.
+final planLogoZeitKernDateien = <String>[
+  planLogoKernDateien.first,
+  planLogoZeitDatei,
+  ...planLogoKernDateien.skip(1),
+];
+
+/// Was die Bewertung eines `zeitablauf` rechnet, nach [kalenderDatei] und vor
+/// `plan-pruef.js`.
+final planZeitablaufDatei = zeitPruefDateien.singleWhere(
+  (d) => d.endsWith('/zeitablauf.js'),
+);
+
+/// Die Editor-Dateien der Zeitbausteine, nach [planLogoEditorDateien]: nur für
+/// eine Aufgabe mit LOGO! und Zeitbausteinen.
+final planLogoZeitEditorDateien = <String>[
+  for (final datei in logikZeitEditorDateien) 'logik/editor/$datei',
 ];
 
 /// Die Hilfetexte zu den Bausteinen der Logikaufgabe. Ihr Editor zeigt sie nur
@@ -83,7 +104,9 @@ Future<Directory> findePlanWebOrdner() async {
 /// in der sie geladen werden: erst die gemeinsamen Kerne (`web/gemeinsam/kern/`),
 /// dann die des Stromlaufplans (`web/stromlaufplan/kern/`).
 class PlanQuellen {
-  /// Pfade unter `web/`, in Ladereihenfolge.
+  /// Die Kerne, die jede Aufgabe braucht, Pfade unter `web/` in
+  /// Ladereihenfolge (die der LOGO! nur eine Aufgabe mit LOGO!); was eine
+  /// Aufgabe mit Zeit zusätzlich trägt, siehe [planZeitKernDateien].
   static final dateien = [
     for (final datei in gemeinsameKernDateien) p.normalize(datei),
     p.normalize(erkundungDatei),
@@ -93,7 +116,20 @@ class PlanQuellen {
     p.normalize(planPruefDatei),
   ];
 
-  /// Der Text der Dateien aus [dateien], in derselben Reihenfolge.
+  /// [dateien] samt den Zeitkernen: Was der Prüfkern im Plugin lädt und
+  /// `erstellen.html` nennt, weil beide jede Aufgabe bekommen können.
+  static final alleDateien = [
+    for (final datei in gemeinsameKernDateien) p.normalize(datei),
+    p.normalize(erkundungDatei),
+    p.normalize(kalenderDatei),
+    p.normalize(planZeitablaufDatei),
+    p.normalize(planBibliothekDatei),
+    p.normalize(planSimDatei),
+    for (final datei in planLogoZeitKernDateien) p.normalize(datei),
+    p.normalize(planPruefDatei),
+  ];
+
+  /// Der Text der Dateien aus [alleDateien], in derselben Reihenfolge.
   final List<String> kern;
 
   /// Der Text der Dateien aus [planModellDateien], in derselben Reihenfolge.
@@ -107,7 +143,7 @@ class PlanQuellen {
   static Future<PlanQuellen> ausWebOrdner([Directory? webOrdner]) async {
     final web = webOrdner ?? await findePlanWebOrdner();
     return PlanQuellen(
-      [for (final datei in dateien) _lesen(p.join(web.path, datei))],
+      [for (final datei in alleDateien) _lesen(p.join(web.path, datei))],
       [
         for (final datei in planModellDateien)
           _lesen(p.join(web.path, p.normalize(datei))),

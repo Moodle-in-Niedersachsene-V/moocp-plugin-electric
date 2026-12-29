@@ -27,6 +27,7 @@ import '../domain/plan_aenderung.dart';
 import '../domain/plan_bewertung.dart';
 import '../domain/plan_pruefkern.dart';
 import '../domain/stromlaufplan.dart';
+import '../../logik/domain/zeitablauf.dart';
 import '../domain/stromlaufplanaufgabe.dart';
 
 /// Das Format der Stromlaufplanaufgabe, wie jedes Werkzeug es in `aufgabe`
@@ -38,7 +39,9 @@ const _aufgabeBeschreibung =
     'betriebsmittel[{kennzeichen, art, auch_zulaessig?, text?, zeit?, '
     'anlaufschutz?}], '
     'anforderungen[{id, art, ausdruck?, regel?, punkte, kategorie?, '
-    'setzt_voraus?, text?}], beschriftung, vorgabe_gesperrt, anzeige{feedback, '
+    'setzt_voraus?, text?, beginn?, ein?, ablauf?, erwartet?}] (die letzten '
+    'vier nur bei art „zeitablauf“: beschriebener Ablauf mit Zeitpunkten), '
+    'zeitbausteine?, beschriftung, vorgabe_gesperrt, anzeige{feedback, '
     'musterloesung, export, zwischenablage, vollbild?}, ausgangsstellung '
     '{bauteile, leitungen}, musterloesung{bauteile, leitungen}, '
     'gegenproben[{name, schaltung, punkte?}].';
@@ -1012,7 +1015,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               'sie neu durch und lege sie der Lehrkraft vor:',
           if (aenderung.betroffeneAnforderungen.isEmpty) '- keine',
           for (final a in aenderung.betroffeneAnforderungen)
-            '- ${a.id}: ${a.ausdruck}',
+            '- ${a.id}: '
+                '${a.art == artZeitablauf ? 'Zeitablauf' : a.ausdruck}',
         ] else if (meldungen.isNotEmpty)
           'Der Plan oder die Anforderungen haben sich geändert, aber die '
               'Prüfung meldet etwas:',

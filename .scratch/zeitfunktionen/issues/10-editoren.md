@@ -1,6 +1,6 @@
 # 10 Beide Editoren
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02, 03, 04, 05
 
 Grundlage: [Spezifikation](../spec.md)

@@ -1,6 +1,6 @@
 # 09 Bewertung der Stromlaufplanaufgabe
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 05, 06, 07
 Merkmale: riskant
 

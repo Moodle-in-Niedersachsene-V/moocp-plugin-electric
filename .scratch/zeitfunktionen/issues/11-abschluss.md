@@ -20,3 +20,4 @@ Alles, was das Verhalten beschreibt, passt zum neuen Stand.
 - Formatbeschreibungen in beiden Werkzeugdateien (`logik_werkzeuge.dart`, `stromlaufplan_werkzeuge.dart`) ergänzen.
 
 - Aus Ticket 08/10: Der Editor einer Stromlaufplanaufgabe spielt Gegenbeispiele nicht ab (nur Textliste), das bleibt so. `web/gemeinsam/editor/debug-abschnitte.js` (Schlüssel der Anforderungen) kennt `beginn`, `ablauf`, `erwartet` noch nicht: prüfen, ob die Debug-Ansicht sie zeigen muss. Der CHANGELOG-Eintrag aus Ticket 08 wird mit den übrigen Zeilen zu einer Überschrift je nennenswerter Änderung zusammengefasst.
+- Aus Ticket 09: Die Regeln der Zeitänderungen (Faktoren, Nocken ±60 min, Datum ±7 Tage) stehen doppelt in `web/stromlaufplan/kern/plan-logo.js` und `web/logik/kern/logo-zeitpruef.js`; sie gehören an eine Stelle (`logo-zeit.js`). Vor dem Erneuern der Vergleichsdaten den Unterschied ansehen: Es darf sich nur der eingebettete Code ändern.

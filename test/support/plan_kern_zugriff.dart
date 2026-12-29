@@ -15,27 +15,13 @@ class PlanKernZugriff extends JsZugriff {
   /// Die Kerndateien unter `web/`, dieselben und in derselben Reihenfolge wie im
   /// Prüfkern des Plugins.
   static final _dateien = [
-    for (final datei in PlanQuellen.dateien) p.split(datei),
+    for (final datei in PlanQuellen.alleDateien) p.split(datei),
   ];
 
   /// Lädt die Kerndateien; [zusatz] ist JavaScript, das danach läuft (etwa die
-  /// Anmeldung einer Testattrappe für ein Bauteil mit Innenleben). Mit
-  /// [zeitkern] kommt vor `plan-logo.js` der Zeitkern der LOGO! dazu.
-  static Future<PlanKernZugriff> laden({
-    String? zusatz,
-    bool zeitkern = false,
-  }) async {
-    final dateien = [..._dateien];
-    if (zeitkern) {
-      dateien.insertAll(
-        dateien.indexWhere((t) => t.last == 'plan-logo.js'),
-        planZeitKernDateien.map(p.url.split),
-      );
-    }
-    return PlanKernZugriff._(
-      await JsZugriff.ladeEngine(dateien, zusatz: zusatz),
-    );
-  }
+  /// Anmeldung einer Testattrappe für ein Bauteil mit Innenleben).
+  static Future<PlanKernZugriff> laden({String? zusatz}) async =>
+      PlanKernZugriff._(await JsZugriff.ladeEngine(_dateien, zusatz: zusatz));
 
   /// `PlanSim.lies`: Fehler, normalisierte Bauteile, Leitungen und Strompfade.
   Map<String, Object?> lies(Object? schaltung) =>

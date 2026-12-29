@@ -151,6 +151,28 @@ globalThis.neu = function (aufgabe, plan, optionen) {
     });
   });
 
+  test('eine Bedienung gilt zu dem Zeitpunkt, bis zu dem vorher alles '
+      'Fällige lief, auch wenn die Uhr dabei weiterläuft', () {
+    final plan = zeitrelais('anzug').plan;
+    (plan['bauteile'] as List).cast<Map<String, Object?>>().firstWhere(
+      (b) => b['id'] == 'A',
+    )['zeit'] = 3;
+    starte(plan);
+    // Jeder Blick auf die Uhr findet sie 1 ms weiter.
+    js.ausfuehren('''
+var vorgerueckt = 1000, schritt = 1;
+st = new SimSteuerung(anlage, {
+  jetzt: function () { const t = vorgerueckt; vorgerueckt += schritt; return t; }, takt: null,
+});
+vorgerueckt = 2000;
+kippe('S1');
+schritt = 0;
+vorgerueckt = 3001;
+''');
+    // Der Druck gilt zur Laufzeit 999; bei 2000 fehlen noch 1999 ms.
+    expect(rest('K1'), 1.999);
+  });
+
   group('Verwerfen', () {
     test('ein Ablauf, der nicht mehr aussteht, verfällt', () {
       starte(zeitrelais('anzug').plan, zeiten: {'A': 3});

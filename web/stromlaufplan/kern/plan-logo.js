@@ -24,9 +24,9 @@
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) {
     module.exports = fabrik(require('./plan-bibliothek.js'), require('./plan-sim.js'), require('../../logik/kern/logo-sim.js'),
-      require('../../logik/kern/logo-zeit.js'));
-  } else wurzel.PlanLogo = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.LogoSim, wurzel.LogoZeit);
-})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, LogoSim, LogoZeit) {
+      require('../../logik/kern/logo-zeit.js'), require('../../gemeinsam/kern/kalender.js'));
+  } else wurzel.PlanLogo = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.LogoSim, wurzel.LogoZeit, wurzel.ElektroKalender);
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, LogoSim, LogoZeit, ElektroKalender) {
   'use strict';
 
   if (!PlanBibliothek) throw new Error('PlanLogo: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
@@ -275,6 +275,74 @@
     return aus;
   }
 
+  // Dieselben Änderungen wie bei der Logikaufgabe (mutationen in logik/kern/logo-zeitpruef.js).
+  const ZEITFELDER = { EAV: ['th', 'tl'], TAKT: ['th', 'tl'], ZUFALL: ['th', 'tl'], TREPPE: ['t', 'tv', 'tvl'], KOMFORT: ['t', 'tl', 'tv', 'tvl'] };
+  const FELDNAME = { th: 'TH', tl: 'TL', t: 'T', tv: 'T!', tvl: 'T!L' };
+  const NOCKE_MINUTEN = 60;
+  const DATUM_TAGE = 7;
+  const ANDERE_ZEIT = 'Keine Anforderung bemerkt eine andere Zeit bei';
+
+  const zweistellig = (x) => String(x).padStart(2, '0');
+
+  function nockeVerschoben(par, i, feld, minuten) {
+    const teile = par.nocken[i][feld].split(':').map(Number);
+    const neu = (teile[0] * 60 + teile[1] + minuten + 1440) % 1440;
+    const uhrzeit = zweistellig(Math.floor(neu / 60)) + ':' + zweistellig(neu % 60);
+    const nocken = par.nocken.map((n, k) => (k === i ? Object.assign({}, n, { [feld]: uhrzeit }) : n));
+    return Object.assign({}, par, { nocken: nocken });
+  }
+
+  function datumVerschoben(par, feld, tage) {
+    const kalender = ElektroKalender;
+    const ms = kalender.ausText(par[feld] + 'T00:00:00') + tage * 86400000;
+    return ms < kalender.MIN || ms > kalender.MAX ? par : Object.assign({}, par, { [feld]: kalender.alsText(ms).slice(0, 10) });
+  }
+
+  /** Die Änderungen eines Zeitbausteins: je { meldung (Anfang des Satzes), wo, pars: geänderte Parameter }. */
+  function aenderungenDerZeit(typ, par) {
+    const liste = [];
+    if (hat(ZEITFELDER, typ)) {
+      // Ein kürzeres TH oder TL des Zufallsgenerators ist in jedem Lauf möglich: Bemerkbar ist nur ein längeres.
+      const faktoren = typ === 'ZUFALL' ? [1.2] : [1.2, 0.8];
+      ZEITFELDER[typ].forEach((feld) => liste.push({
+        meldung: ANDERE_ZEIT, wo: FELDNAME[feld],
+        pars: faktoren.map((f) => Object.assign({}, par, { [feld]: Math.round(par[feld] * f / 10) * 10 })),
+      }));
+      if (ZEITFELDER[typ][0] === 'th') {
+        liste.push({ meldung: 'Keine Anforderung bemerkt vertauschte Zeiten bei', wo: 'TH, TL',
+          pars: [Object.assign({}, par, { th: par.tl, tl: par.th })] });
+      }
+    } else if (typ === 'WOCHE') {
+      par.nocken.forEach((n, i) => {
+        if (n === null || n.tage.length === 0) return;
+        ['ein', 'aus'].forEach((feld) => {
+          if (n[feld] === null) return;
+          liste.push({ meldung: ANDERE_ZEIT, wo: 'Nocke ' + (i + 1) + (feld === 'ein' ? ' Ein' : ' Aus'),
+            pars: [NOCKE_MINUTEN, -NOCKE_MINUTEN].map((d) => nockeVerschoben(par, i, feld, d)) });
+        });
+      });
+    } else if (typ === 'JAHR') {
+      ['ein', 'aus'].forEach((feld) => liste.push({ meldung: ANDERE_ZEIT, wo: feld === 'ein' ? 'Ein-Datum' : 'Aus-Datum',
+        pars: [DATUM_TAGE, -DATUM_TAGE].map((d) => datumVerschoben(par, feld, d)) }));
+    }
+    return liste;
+  }
+
+  /** Siehe PlanSim.zeitAenderungenInneres; ein Programm, das nicht lesbar ist, hat keine Zeiten. */
+  function zeitAenderungen(daten) {
+    if (!istObjekt(daten) || !Array.isArray(daten.bloecke)) return [];
+    const liste = [];
+    daten.bloecke.forEach((block, j) => {
+      if (!istObjekt(block) || !istObjekt(block.par)) return;
+      const mit = (par) => Object.assign({}, daten, { bloecke: daten.bloecke.map((y, i) => (i === j ? Object.assign({}, y, { par: par }) : y)) });
+      aenderungenDerZeit(block.typ, block.par).forEach((x) => liste.push({
+        id: block.id, meldung: x.meldung, wo: x.wo,
+        varianten: x.pars.filter((par) => JSON.stringify(par) !== JSON.stringify(block.par)).map(mit),
+      }));
+    });
+    return liste;
+  }
+
   PlanSim.registriereInneres(TYP, {
     erzeuge: erzeuge,
     schritt: schritt,
@@ -286,6 +354,7 @@
     naechsterSchaltpunkt: naechsterSchaltpunkt,
     uhrGraph: uhrGraph,
     pruefform: pruefform,
+    zeitAenderungen: zeitAenderungen,
     klemmen: klemmen,
     umfang: umfang,
     werte: werte,

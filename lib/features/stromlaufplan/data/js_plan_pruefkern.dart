@@ -154,6 +154,10 @@ class JsStromlaufplanPruefkern implements StromlaufplanPruefkern {
       _texte(_rufe('offeneEntscheidungen', [aufgabe.alsJson()]));
 
   @override
+  List<String> zeitmutationen(Stromlaufplanaufgabe aufgabe) =>
+      _texte(_rufe('zeitmutationen', [aufgabe.alsJson()]));
+
+  @override
   ({int belegt, int hoechstens}) quellenZahl(Stromlaufplanaufgabe aufgabe) {
     final antwort = _rufe('quellenZahl', [aufgabe.alsJson()]);
     if (antwort case {'belegt': final int belegt, 'hoechstens': final int h}) {

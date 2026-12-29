@@ -207,6 +207,8 @@ class PlanBewertung {
         'Musterlösung erreicht nur ${bericht.punkte}/${bericht.hoechstpunkte} '
         '(${_ids(verletzt)}).',
       );
+    } else {
+      meldungen.addAll(_kern.zeitmutationen(aufgabe));
     }
     meldungen.addAll(_abweichendeGegenproben(aufgabe));
     return meldungen;

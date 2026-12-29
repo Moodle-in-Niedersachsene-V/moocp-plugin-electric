@@ -91,6 +91,9 @@
  *   pruefformInneres(bauteil) → JSON-Wert
  *       Was am Innenleben eines Bauteils für sein Verhalten zählt, für den Fingerabdruck und den Vergleich zweier Fassungen
  *       eines Plans: das Ergebnis von `pruefform` des angemeldeten Verhaltens, ohne eines `bauteil.inneres` unverändert.
+ *   zeitAenderungenInneres(bauteil) → [{ id, wo, meldung, varianten: [inneres] }]
+ *       Die Änderungen der Zeiten im Innenleben, an denen die Prüfung der Aufgabe misst, ob eine Anforderung sie
+ *       bemerkt: meldung ist der Anfang des Satzes; [] ohne Zeiten.
  *   pruefformZuordnung(bauteil) → JSON-Wert
  *       Was an der Zuordnungsliste eines Bauteils mit Innenleben zählt, für den Fingerabdruck und den Vergleich zweier
  *       Fassungen eines Plans: je Zeile mit Betriebsmittel [Adresse, Kennzeichen, Schaltverhalten oder null], sortiert. Die
@@ -792,7 +795,7 @@
   // Bauteile mit Innenleben
   // ------------------------------------------------------------------
   const INNERES = new Map();
-  const FREIWILLIG = ['pruefform', 'klemmen', 'umfang', 'werte', 'laeuftAb', 'uhren', 'naechsterSchaltpunkt', 'uhrGraph'];
+  const FREIWILLIG = ['pruefform', 'zeitAenderungen', 'klemmen', 'umfang', 'werte', 'laeuftAb', 'uhren', 'naechsterSchaltpunkt', 'uhrGraph'];
 
   /** Innere Zustände sind JSON-Werte; eine Kopie hält sie von dem Wert fern, den die Komponente verändern darf. */
   function kopiereJson(wert) {
@@ -842,6 +845,7 @@
    *   uhrGraph(zustaende)    (mit `uhren`) zustaende sind die aus `erzeuge` aller Bauteile mit diesem Verhalten →
    *                          { starts: [[Werte je Zustand]], folgen: { Schlüssel: [{ werte, impuls }] } }, alle wie
    *                          `starts` je Zustand eine Liste; Schlüssel: die Listen je `join('')`, mit „,“ verbunden.
+   *   zeitAenderungen(daten) (darf fehlen) daten wie bei `erzeuge` → wie zeitAenderungenInneres
    *   pruefform(daten)       (darf fehlen) daten wie bei `erzeuge` → JSON-Wert, der für zwei Innenleben gleich ist, wenn
    *                          sie sich nur in etwas unterscheiden, was `erzeuge` nicht liest (die Lage eines Bausteins).
    *                          Muss auch zu Daten, die `erzeuge` ablehnt, einen Wert liefern; sie wirft nie.
@@ -901,6 +905,15 @@
   function pruefformInneres(bauteil) {
     const v = angemeldetesVerhalten(bauteil);
     return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
+  }
+
+  /**
+   * Die Änderungen der Zeiten im Innenleben, an denen die Prüfung der Aufgabe misst, ob eine Anforderung sie bemerkt:
+   * je { id, wo, meldung (Anfang des Satzes), varianten: [geändertes `inneres`] }; [] ohne Zeiten.
+   */
+  function zeitAenderungenInneres(bauteil) {
+    const v = angemeldetesVerhalten(bauteil);
+    return v === undefined || v.zeitAenderungen === undefined ? [] : v.zeitAenderungen(kopiereJson(bauteil.inneres));
   }
 
   function pruefformZuordnung(bauteil) {
@@ -3463,6 +3476,6 @@
     PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
     lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
     ereignisse, anzeige, zustandsSchluessel, uhren, naechsterSchaltpunkt, uhrGraph, uhrSchluessel,
-    registriereInneres, pruefformInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
+    registriereInneres, pruefformInneres, zeitAenderungenInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
   };
 });

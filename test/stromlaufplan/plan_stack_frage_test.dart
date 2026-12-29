@@ -347,13 +347,15 @@ void main() {
       ];
       // `erstellseite.js` lädt nur die Seite des Erstellmodus, und `abgabe.js`
       // steht in keiner Frage: Die Seite liest damit abgegebene Stände.
+      // Die Seite bekommt jede Aufgabe und nennt deshalb auch die Zeitkerne.
       expect(seite, [
-        ..._kernDateien,
+        for (final d in PlanQuellen.alleDateien) d.replaceAll(r'\', '/'),
         ...gemeinsameEditorDateien,
         abgabeDatei,
         ...planEditorDateien.skip(gemeinsameEditorDateien.length),
         ...planErstellDateien,
         ...planLogoEditorDateien,
+        ...planLogoZeitEditorDateien,
         'gemeinsam/editor/erstellseite.js',
       ]);
       final stile = [
