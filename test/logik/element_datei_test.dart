@@ -99,14 +99,15 @@ void main() {
       final datei = erzeuger.erzeuge(a);
       expect(aufgabeAusElement(datei.html).alsJson(), a.alsJson());
       expect(aufgabeAusElement(_mitKopf(datei.html)).alsJson(), a.alsJson());
-      // Genau zwei Skriptelemente (Block und Code), nichts vorzeitig beendet.
+      // Genau drei Skriptelemente (Block, Engine-Block und Code), nichts
+      // vorzeitig beendet.
       expect(
         RegExp('</script', caseSensitive: false).allMatches(datei.html),
-        hasLength(2),
+        hasLength(3),
       );
       expect(
         RegExp('<script', caseSensitive: false).allMatches(datei.html),
-        hasLength(2),
+        hasLength(3),
       );
       expect(elementFehler(datei.html), isEmpty);
       expect(datei.rahmen, isNot(contains('<script')));

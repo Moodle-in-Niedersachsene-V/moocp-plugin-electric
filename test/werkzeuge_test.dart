@@ -71,6 +71,20 @@ void main() {
     },
   );
 
+  test('nur die Werkzeuge der Engine nennen eine Zeitgrenze', () async {
+    final werkzeuge = await verbindung.werkzeuge();
+    expect(
+      {
+        for (final w in werkzeuge)
+          if (w.meta != null) w.name: w.meta,
+      },
+      {
+        'elektro_engine_pruefen': {'moocp/zeitgrenze': 3600},
+        'elektro_engine_aktualisieren': {'moocp/zeitgrenze': 3600},
+      },
+    );
+  });
+
   test(
     'das Ende von Profil und App trifft den Editor jeder Funktion',
     () async {

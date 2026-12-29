@@ -80,6 +80,10 @@ final class PluginServer {
   /// der Schlüssel: Er geht nur an die Adresse der App und nirgends sonst hin.
   static const metaAufruf = 'moocp/aufruf';
 
+  /// Die Angabe in `_meta` eines Werkzeugs, wie viele Sekunden moocp darauf
+  /// wartet (moocp, `docs/plugins/schnittstelle-v2.md`; höchstens 3600).
+  static const metaZeitgrenze = 'moocp/zeitgrenze';
+
   late final StreamableMcpServer _http = StreamableMcpServer(
     serverFactory: (_) => _mcpServer(),
     host: '127.0.0.1',
@@ -143,6 +147,10 @@ final class PluginServer {
           // Die Werkzeuge reden nur mit moocp und dem eigenen Speicher.
           openWorldHint: false,
         ),
+        meta: switch (werkzeug.zeitgrenze) {
+          null => null,
+          final grenze => {metaZeitgrenze: grenze.inSeconds},
+        },
         callback: (argumente, extra) async {
           final profil = extra.meta?[metaProfil];
           final token = extra.meta?[metaAufruf];
@@ -164,6 +172,7 @@ final class PluginServer {
                     adresse: adresse,
                     schluessel: _schluessel,
                     aufrufToken: token,
+                    abbruch: abbruch.future,
                   )
                 : null,
             abbruch: abbruch.future,

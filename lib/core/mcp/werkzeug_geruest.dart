@@ -42,6 +42,15 @@ bool? wahrheitswertParameter(Map<String, dynamic> argumente, String name) {
   throw Anleitung('„$name“ muss true oder false sein, nicht ${_art(wert)}.');
 }
 
+/// Der Parameter [name] als Nummer aus Moodle, eine ganze Zahl ab 1; `null`,
+/// wenn er fehlt. Alles andere ist eine [Anleitung] (siehe [objektParameter]).
+int? nummerParameter(Map<String, dynamic> argumente, String name) {
+  final wert = argumente[name];
+  if (wert == null) return null;
+  if (wert is int && wert > 0) return wert;
+  throw Anleitung('„$name“ muss eine ganze Zahl ab 1 sein.');
+}
+
 String _art(Object wert) => switch (wert) {
   String() => 'ein Text',
   num() => 'eine Zahl',

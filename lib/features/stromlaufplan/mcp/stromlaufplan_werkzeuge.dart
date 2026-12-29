@@ -6,8 +6,10 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/json/json_lesen.dart';
 import '../../../core/moodle/druck_fassung.dart' show DruckFassungFehler;
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/mcp/arbeitsordner.dart';
 import '../../../core/mcp/element_ablegen.dart';
+import '../../../core/mcp/engine_hinweis.dart';
 import '../../../core/mcp/lebenszyklus.dart';
 import '../../../core/mcp/moodle_text.dart';
 import '../../../core/mcp/stack_frage_ablegen.dart';
@@ -209,7 +211,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         ausgangsstand = gelesen;
         quelle = gelesen.alsJson();
         sitzung = _Sitzung.ausDatei(pfad, art);
-        moodleText = '\n${_textHinweis(pfad, art, gelesen)}';
+        moodleText =
+            '\n${_textHinweis(pfad, art, gelesen)}'
+            '${_engineZeilen(pfad, art)}';
         herkunft =
             ' mit der Aufgabe „${gelesen.titel ?? ''}“ aus dem Einsatzort '
             '${art.bezeichnung}';
@@ -659,11 +663,17 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
               altesFeld: () => aufgabeAusStackXml(vorlage).aufgabentext,
               neu: aufgabentext,
             );
+      final engineStand = neuerEngineStand(
+        vorgaenger == null
+            ? null
+            : vorgaengerStand(() => engineStandAusStackXml(vorlage)),
+      );
       final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       final stackFrage = await _mitKern(
         (kern) => PlanStackFrageErzeuger(kern, quellen).erzeuge(
           aufgabe,
           aufgabentextHtml: wahl == null ? aufgabentext : wahl.html,
+          engineStand: engineStand,
         ),
       );
       return legeStackFrageAb(
@@ -741,6 +751,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       final neu = textParameter(aufruf.argumente, 'aufgabentext');
       final mitAbgabe = wahrheitswertParameter(aufruf.argumente, 'mit_abgabe');
       Druckwahl? wahl;
+      var abgabenGefaehrdet = false;
       return legeElementAb(
         arbeitsordner: arbeitsordner,
         ordnerArgument: textParameter(aufruf.argumente, 'ordner'),
@@ -755,8 +766,15 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
             feld: aufgabe.aufgabentext,
             neu: neu,
           );
+          final engine = waehleEngineStand(
+            ordner: ziel,
+            dateiname: '${dateinamenStammZu(aufgabe.titel)}.html',
+            bisherigerName: ausEditor ? _sitzung.elementName : null,
+          );
+          abgabenGefaehrdet = engine.abgabenGefaehrdet;
           return PlanElementErzeuger(quellen).erzeuge(
             aufgabe,
+            engineStand: engine.stand,
             aufgabentextHtml: wahl?.html,
             abgabe: waehleAbgabe(
               gewuenscht: mitAbgabe,
@@ -768,6 +786,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         },
         zwischenablage: aufgabe.anzeige.zwischenablage == true,
         textHinweis: () => wahl?.hinweis,
+        abgabenGefaehrdet: () => abgabenGefaehrdet,
         lesbarHinweis:
             'Für die Lehrkraft: Lernende können die Datei lesen, auch '
             'Musterlösung, Anforderungen und Gegenproben.',
@@ -808,7 +827,8 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       return Antwort.text(
         'Die Stromlaufplanaufgabe „${aufgabe.titel ?? ''}“ ist aus dem '
         'Einsatzort ${art.bezeichnung} gelesen.\n'
-        '${_textHinweis(pfad, art, aufgabe)}\n'
+        '${_textHinweis(pfad, art, aufgabe)}'
+        '${_engineZeilen(pfad, art)}\n'
         'Stromlaufplanaufgabe (JSON):\n${jsonEncode(aufgabe.alsJson())}',
       );
     }),
@@ -1136,6 +1156,20 @@ enum _Einsatzort {
       'HTML-Datei (Element).',
     ),
   };
+}
+
+/// Der Hinweis zur Engine der Aufgabe in der Datei [pfad], als eigener Absatz
+/// hinter dem zum Text; leer, wenn es nichts zu sagen gibt.
+String _engineZeilen(String pfad, _Einsatzort art) {
+  final inhalt = File(pfad).readAsStringSync();
+  final hinweis = engineHinweis(
+    () => switch (art) {
+      _Einsatzort.frage => engineStandAusStackXml(inhalt),
+      _Einsatzort.element => EngineStand.ausElement(inhalt),
+    },
+    neu: (e) => e.neuStromlaufplan,
+  );
+  return hinweis == null ? '' : '\n$hinweis';
 }
 
 /// Was zum Text über dem Editor in Moodle zu sagen ist, wenn [aufgabe] aus der

@@ -31,9 +31,13 @@ bool auswertungBestaetigt(
     auswertung.kennzeichen ==
         kennzeichenVon(auswertung.punkte, auswertung.text);
 
-/// Kennung und Schlüssel einer neuen Frage: Sie stehen in den Fragenvariablen
-/// und im Code des Editors; eine neue Version bekommt neue.
-({int kennung, int schluessel}) neueKennung(Random zufall) {
+/// Kennung und Schlüssel einer Frage. Sie stehen in den Fragenvariablen und im
+/// Code des Editors und gehen in das Kennzeichen jeder Auswertung ein: Nur mit
+/// denselben Zahlen nimmt eine Frage eine gespeicherte Antwort an.
+typedef Fragenkennung = ({int kennung, int schluessel});
+
+/// Die Zahlen einer neu erzeugten Frage.
+Fragenkennung neueKennung(Random zufall) {
   final kennung = 1 + zufall.nextInt(2147483000);
   final schluessel = 1 + zufall.nextInt(2147483000);
   return (kennung: kennung, schluessel: schluessel);

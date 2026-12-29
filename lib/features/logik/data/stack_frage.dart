@@ -1,13 +1,16 @@
 import 'dart:math';
 
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_text.dart' show fuerStackText;
 import '../../../core/stack/stack_xml.dart';
+import '../../engine/domain/testfaelle_zuordnen.dart';
 import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
+import '../domain/trockenlauf.dart';
 import 'druck_fassung.dart';
 import 'maxima_uebersetzung.dart';
 import 'stack_ablage.dart';
@@ -54,10 +57,22 @@ class StackFrageErzeuger {
   /// steht dort das Feld `aufgabentext` in Absätzen ([aufgabentextAlsHtml]). Die Punkte der Testfälle (Musterlösung, leere
   /// Abgabe, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
+  /// [engineStand] sind die Zahlen der Engine, die hinter den Fragenvariablen
+  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger. [abzug] ist der Abzug
+  /// je weiterem Versuch, den auch die Testfälle erwarten. [fragenkennung] sind
+  /// Kennung und Schlüssel einer Frage, deren gespeicherte Antworten auch diese
+  /// annehmen soll; ohne Angabe bekommt sie neue.
+  ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
   /// [LogikFormatFehler], wenn die Aufgabe unvollständig ist oder eine
   /// Schaltung nicht zu ihr passt.
-  StackFrage erzeuge(Logikaufgabe aufgabe, {String? aufgabentextHtml}) {
+  StackFrage erzeuge(
+    Logikaufgabe aufgabe, {
+    String? aufgabentextHtml,
+    EngineStand? engineStand,
+    Fragenkennung? fragenkennung,
+    double abzug = standardAbzug,
+  }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
       throw const LogikFormatFehler('titel fehlt.');
@@ -72,9 +87,7 @@ class StackFrageErzeuger {
         'Die Anforderungen geben zusammen keine Punkte.',
       );
     }
-    // Kennung und Schlüssel gehören dieser Frage und stehen in ihren
-    // Fragenvariablen und im Code des Editors; eine neue Version bekommt neue.
-    final (:kennung, :schluessel) = neueKennung(_zufall);
+    final (:kennung, :schluessel) = fragenkennung ?? neueKennung(_zufall);
     final code = editorCode(
       _quellen,
       aufgabe,
@@ -93,13 +106,10 @@ class StackFrageErzeuger {
       'lk_kennung: $kennung;',
       'lk_hoechst: $hoechst;',
       'lk_muster: ${uebersetzung.antwortZuMaxima(aufgabe, muster)};',
+      (engineStand ?? neuerEngineStand(null)).fragenvariablen,
     ].join('\n');
 
-    final faelle = [
-      Gegenprobe('Musterlösung', muster),
-      const Gegenprobe('leere Abgabe', Schaltung.leer),
-      ...aufgabe.gegenproben,
-    ];
+    final faelle = testfallLoesungen(aufgabe);
     final berichte = _kern.bewerte(aufgabe, [
       for (final f in faelle) f.schaltung,
     ]);
@@ -107,8 +117,7 @@ class StackFrageErzeuger {
       for (final (i, f) in faelle.indexed)
         _testfall(
           f,
-          // Festgelegte Punkte der Lehrkraft gelten, sonst das Ergebnis des Kerns.
-          f.punkte ?? (berichte[i].gueltig ? berichte[i].punkte : 0),
+          testfallPunkte(f, berichte[i]),
           hoechst,
           uebersetzung.antwortZuMaxima(aufgabe, f.schaltung),
           // Die Auswertung, die der Editor zu dieser Schaltung schreiben würde.
@@ -120,14 +129,12 @@ class StackFrageErzeuger {
           ),
           kennung: kennung,
           schluessel: schluessel,
+          abzug: abzug,
           einzelfehler: berichte[i].korrektur != null,
         ),
       // Eine Auswertung, die nicht zur abgegebenen Schaltung gehört, zählt nicht.
       _testfall(
-        const Gegenprobe(
-          'Auswertung gehört nicht zur Schaltung',
-          Schaltung.leer,
-        ),
+        const Gegenprobe(testfallFremdeAuswertung, Schaltung.leer),
         0,
         hoechst,
         uebersetzung.antwortZuMaxima(aufgabe, Schaltung.leer),
@@ -139,6 +146,7 @@ class StackFrageErzeuger {
         ),
         kennung: kennung,
         schluessel: schluessel,
+        abzug: abzug,
         einzelfehler: false,
       ),
     ];
@@ -157,6 +165,7 @@ class StackFrageErzeuger {
       name: titel,
       idnummer: idnummerZu(titel),
       punkte: hoechst,
+      abzug: abzug,
       beschreibung: 'Logikaufgabe, erzeugt mit dem Plugin elektro.',
       variablen: variablen,
       // Die Papierfassung steht zwischen Aufgabentext und Editor; der Editor
@@ -189,6 +198,7 @@ class StackFrageErzeuger {
     ({String antwort, String auswertung}) auswertung, {
     required int kennung,
     required int schluessel,
+    required double abzug,
     required bool einzelfehler,
   }) => abnahmeTestfall(
     name: f.name,
@@ -203,5 +213,6 @@ class StackFrageErzeuger {
       maxBytes: testEingabeHoechstlaenge - 2,
     ),
     einzelfehler: einzelfehler,
+    abzug: abzug,
   );
 }

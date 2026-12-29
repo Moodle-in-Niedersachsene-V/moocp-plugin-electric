@@ -1,11 +1,14 @@
 import 'dart:math';
 
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/json/json_lesen.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
 import '../../../core/stack/stack_text.dart';
 import '../../../core/stack/stack_xml.dart';
+import '../../engine/domain/testfaelle_zuordnen.dart';
 import '../domain/plan_pruefkern.dart';
+import '../domain/plan_trockenlauf.dart';
 import '../domain/stromlaufplan.dart';
 import '../domain/stromlaufplanaufgabe.dart';
 import 'plan_druck_fassung.dart';
@@ -50,10 +53,22 @@ class PlanStackFrageErzeuger {
   /// steht dort das Feld `aufgabentext` in Absätzen ([aufgabentextAlsHtml]). Die Punkte der Testfälle (Musterlösung, leerer
   /// Plan, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
+  /// [engineStand] sind die Zahlen der Engine, die hinter den Fragenvariablen
+  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger. [abzug] ist der Abzug
+  /// je weiterem Versuch, den auch die Testfälle erwarten. [fragenkennung] sind
+  /// Kennung und Schlüssel einer Frage, deren gespeicherte Antworten auch diese
+  /// annehmen soll; ohne Angabe bekommt sie neue.
+  ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
   /// [FormatFehler], wenn die Aufgabe unvollständig ist oder ein Plan nicht zu
   /// ihr passt.
-  StackFrage erzeuge(Stromlaufplanaufgabe aufgabe, {String? aufgabentextHtml}) {
+  StackFrage erzeuge(
+    Stromlaufplanaufgabe aufgabe, {
+    String? aufgabentextHtml,
+    EngineStand? engineStand,
+    Fragenkennung? fragenkennung,
+    double abzug = standardAbzug,
+  }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
       throw const FormatFehler('titel fehlt.');
@@ -68,9 +83,7 @@ class PlanStackFrageErzeuger {
         'Die Anforderungen geben zusammen keine Punkte.',
       );
     }
-    // Kennung und Schlüssel gehören dieser Frage und stehen in ihren
-    // Fragenvariablen und im Code des Editors; eine neue Version bekommt neue.
-    final (:kennung, :schluessel) = neueKennung(_zufall);
+    final (:kennung, :schluessel) = fragenkennung ?? neueKennung(_zufall);
     final code = planEditorCode(
       _quellen,
       aufgabe,
@@ -88,13 +101,10 @@ class PlanStackFrageErzeuger {
       'lk_kennung: $kennung;',
       'lk_hoechst: $hoechst;',
       'lk_muster: ${_antwortZuMaxima(muster)};',
+      (engineStand ?? neuerEngineStand(null)).fragenvariablen,
     ].join('\n');
 
-    final faelle = [
-      PlanGegenprobe('Musterlösung', muster),
-      PlanGegenprobe('leere Abgabe', Stromlaufplan.leer),
-      ...aufgabe.gegenproben,
-    ];
+    final faelle = planTestfallLoesungen(aufgabe);
     final berichte = _kern.bewerte(aufgabe, [
       for (final f in faelle) f.schaltung,
     ]);
@@ -112,17 +122,17 @@ class PlanStackFrageErzeuger {
       for (final (i, f) in faelle.indexed)
         _testfall(
           f.name,
-          // Festgelegte Punkte der Lehrkraft gelten, sonst das Ergebnis des Kerns.
-          f.punkte ?? (berichte[i].gueltig ? berichte[i].punkte : 0),
+          planTestfallPunkte(f, berichte[i]),
           hoechst,
           auswertungen[i],
           kennung: kennung,
           schluessel: schluessel,
+          abzug: abzug,
         ),
       // Eine Auswertung, die nicht zum abgegebenen Plan gehört, zählt nicht:
       // der leere Plan mit der Auswertung der Musterlösung.
       _testfall(
-        'Auswertung gehört nicht zur Schaltung',
+        testfallFremdeAuswertung,
         0,
         hoechst,
         (
@@ -131,6 +141,7 @@ class PlanStackFrageErzeuger {
         ),
         kennung: kennung,
         schluessel: schluessel,
+        abzug: abzug,
         auswertungVon: auswertungen[0].antwort,
       ),
     ];
@@ -145,6 +156,7 @@ class PlanStackFrageErzeuger {
       name: titel,
       idnummer: planIdnummerZu(titel),
       punkte: hoechst,
+      abzug: abzug,
       beschreibung: 'Stromlaufplanaufgabe, erzeugt mit dem Plugin elektro.',
       variablen: variablen,
       // Die Papierfassung steht zwischen Aufgabentext und Editor; der Editor
@@ -182,6 +194,7 @@ class PlanStackFrageErzeuger {
     ({String antwort, String auswertung}) auswertung, {
     required int kennung,
     required int schluessel,
+    required double abzug,
     String? auswertungVon,
   }) => abnahmeTestfall(
     name: name,
@@ -195,5 +208,6 @@ class PlanStackFrageErzeuger {
       schluessel: schluessel,
       maxBytes: testEingabeHoechstlaenge - 2,
     ),
+    abzug: abzug,
   );
 }

@@ -43,6 +43,12 @@ class _Zugang implements AppZugang {
 
   @override
   Future<String> arbeitsunterordner() async => pfad;
+
+  @override
+  Future<Werkzeugantwort> werkzeug(
+    String name,
+    Map<String, Object?> argumente,
+  ) => throw UnsupportedError('Kein Werkzeug von moocp erwartet: $name');
 }
 
 /// Spielt die Seite des Editors nach. Der Stand der Seite ist der Entwurf, den
@@ -770,6 +776,28 @@ void main() {
       expect(aufgabeAusStackXml(xml).titel, 'Neuer Titel');
     });
 
+    test('neue Version einer Frage ohne Engine-Nummer: Abgaben ab 0', () async {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final erste = await frage({
+        'aufgabe': aufgabe,
+        'vorlage': vorlage().path,
+      });
+      final wurzel = Directory(arbeit).resolveSymbolicLinksSync();
+      final export = File(p.join(wurzel, erste.text.split('\n')[1]))
+          .readAsStringSync()
+          .replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n')
+          .replaceFirst('\nlk_engine: 1;\nlk_abgaben_ab: 1;', '');
+      final a = await frage({
+        'aufgabe': aufgabe,
+        'vorlage': vorlage(export).path,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(
+        File(p.join(wurzel, a.text.split('\n')[1])).readAsStringSync(),
+        contains('lk_engine: 1;\nlk_abgaben_ab: 0;'),
+      );
+    });
+
     test('weist eine Vorlage außerhalb ab und schreibt nichts', () async {
       final fremd = File(p.join(temp.path, 'fremd.xml'))
         ..writeAsStringSync(vorlageText);
@@ -1265,6 +1293,29 @@ void main() {
       expect(a.text, contains('<p>Ein anderer zweiter Satz.</p>'));
     });
 
+    test('Element: Text der Seite mit Adressen im Entwurfsbereich', () async {
+      final ordner = await legeSeite('<p>Zeichne den Plan.</p>');
+      // So liest moocp eine Seite aus dem Formular von Moodle.
+      final page = File(p.join(ordner, 'page.html'));
+      page.writeAsStringSync(
+        page.readAsStringSync().replaceAll(
+          '@@PLUGINFILE@@/',
+          'https://moodle.example/draftfile.php/5/user/draft/123/',
+        ),
+      );
+      final gelesen = await rufe(werkzeuge.lesen, {
+        'datei': elementIn(ordner),
+      }, true);
+      expect(gelesen.text, isNot(contains('sehe ich nicht')));
+      expect(gelesen.text, contains('Zeichne den Plan.'));
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': mitText(geaendert),
+        'ordner': ordner,
+      }, true);
+      expect(a.text, isNot(contains('sehe ich nicht')));
+      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+    });
+
     test('Element: geänderte Druckfassung bleibt, Parameter ersetzt', () async {
       final ordner = await legeSeite(aufgabentextAlsHtml(bisher));
       final datei = File(p.join(ordner, 'page.html'));
@@ -1359,6 +1410,35 @@ void main() {
       await seite.beendet.future;
       return rufe(werkzeuge.editorLesen);
     }
+
+    test('ohne Engine-Nummer nennen lesen und Editor es', () async {
+      final aufgabe = _aufgabe('selbsthaltung');
+      final frage = File(p.join(wurzel(), await frageDatei(aufgabe)));
+      final element = File(await elementDatei(aufgabe));
+      for (final datei in [frage, element]) {
+        final aktuell = await lesen({'datei': datei.path});
+        expect(aktuell.text, isNot(contains('elektro_engine_pruefen')));
+        final alt = datei.readAsStringSync().replaceFirst(
+          RegExp(
+            r'lk_engine: \d+;\s*lk_abgaben_ab: \d+;|'
+            r'<script type="application/json" id="elektro-engine">.*?</script>',
+            dotAll: true,
+          ),
+          '',
+        );
+        expect(alt, isNot(datei.readAsStringSync()));
+        datei.writeAsStringSync(alt);
+
+        final gelesen = await lesen({'datei': datei.path});
+        expect(gelesen.text, contains('(ohne Nummer)'));
+        expect(gelesen.text, contains('elektro_engine_pruefen'));
+      }
+
+      seite.offenLassen = true;
+      final offen = await rufe(werkzeuge.editor, {'datei': element.path}, true);
+      expect(offen.text, contains('elektro_engine_pruefen'));
+      await seite.geoeffnet.future;
+    });
 
     test('liest die Aufgabe aus der Frage und aus dem Element', () async {
       final aufgabe = _aufgabe('selbsthaltung');

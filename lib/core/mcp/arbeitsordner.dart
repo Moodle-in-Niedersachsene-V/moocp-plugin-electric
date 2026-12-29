@@ -19,13 +19,16 @@ final class PfadFehler implements Exception {
 /// Werkzeug rührt nur Pfade an, die dieser Ordner geprüft hat: Die KI nennt
 /// Pfade, und was sie nennt, ist nicht vertrauenswürdig.
 final class Arbeitsordner {
-  Arbeitsordner._(this.wurzel, this.eigener);
+  Arbeitsordner._(this.wurzel, this.eigener, this.genannt);
 
   /// Der Arbeitsordner, mit aufgelösten Verknüpfungen.
   final String wurzel;
 
   /// Der Unterordner des Plugins darin.
   final String eigener;
+
+  /// Der Arbeitsordner, wie moocp ihn nennt: So steht er in seinen Meldungen.
+  final String genannt;
 
   /// Fragt moocp nach dem Unterordner des Plugins; der Arbeitsordner ist sein
   /// Elternordner (moocp E35: `plugin-<Kurzname>` direkt darunter). Ohne
@@ -54,7 +57,11 @@ final class Arbeitsordner {
     try {
       eigener.createSync(recursive: true);
       final aufgeloest = eigener.resolveSymbolicLinksSync();
-      return Arbeitsordner._(p.dirname(aufgeloest), aufgeloest);
+      return Arbeitsordner._(
+        p.dirname(aufgeloest),
+        aufgeloest,
+        p.dirname(unterordner),
+      );
     } on FileSystemException {
       throw const PfadFehler(
         'Der Ordner des Plugins im Arbeitsordner von moocp lässt sich nicht '

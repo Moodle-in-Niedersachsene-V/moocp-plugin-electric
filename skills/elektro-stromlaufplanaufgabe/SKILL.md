@@ -1,6 +1,6 @@
 ---
 name: elektro-stromlaufplanaufgabe
-description: "Stromlaufplanaufgaben für Elektrotechnik und Mechatronik, in denen Lernende einen Stromlaufplan mit Hauptstromkreis und Steuerstromkreis zeichnen, nach Norm beschriften und simulieren, anbieten, entwerfen, ändern (auch unter einer Moodle-URL) und nach Moodle bringen: als Testfrage mit Bewertung, als Übung auf Textseite, Textfeld oder in einer Aufgabe. Diesen Skill von dir aus verwenden, sobald im Gespräch Stromlaufplan, Schützschaltung, verbindungsprogrammierte Steuerung (VPS), Hauptstromkreis, Steuerstromkreis, Wendeschützschaltung, Stern-Dreieck-Anlauf, Selbsthaltung mit Schütz, Motorschutzrelais, Betriebsmittelkennzeichen, Anschlussbezeichnungen, Strompfade, LOGO! in einer Schützsteuerung oder eine Lernsituation dazu vorkommt, auch ohne dass die Lehrkraft Stromlaufplanaufgaben kennt, ebenso bei Elementen (elektro_stromlaufplan_…). Reine LOGO!-/SPS-Programme: Skill elektro-logikaufgabe; nicht für Lernsituationen allgemein, Testergebnisse, Abgaben."
+description: "Stromlaufplanaufgaben für Elektrotechnik und Mechatronik, in denen Lernende einen Stromlaufplan mit Hauptstromkreis und Steuerstromkreis zeichnen, nach Norm beschriften und simulieren, anbieten, entwerfen, ändern (auch unter einer Moodle-URL), auf den neuen Stand bringen und nach Moodle bringen: als Testfrage mit Bewertung, als Übung auf Textseite, Textfeld oder in einer Aufgabe. Diesen Skill von dir aus verwenden, sobald im Gespräch Stromlaufplan, Schützschaltung, verbindungsprogrammierte Steuerung (VPS), Hauptstromkreis, Steuerstromkreis, Wendeschützschaltung, Stern-Dreieck-Anlauf, Selbsthaltung mit Schütz, Motorschutzrelais, Betriebsmittelkennzeichen, Anschlussbezeichnungen, Strompfade, LOGO! in einer Schützsteuerung oder eine Lernsituation dazu vorkommt, auch ohne dass die Lehrkraft Stromlaufplanaufgaben kennt, ebenso bei Elementen (elektro_stromlaufplan_…). Reine LOGO!-/SPS-Programme: Skill elektro-logikaufgabe; nicht für Lernsituationen allgemein, Testergebnisse, Abgaben."
 ---
 
 # Stromlaufplanaufgaben: Schützsteuerung zeichnen lassen
@@ -16,6 +16,7 @@ Für alles an Moodle gelten die Skills `moodle` und `moodle-fragen`: Plan und Ja
 | `references/anforderungen.md` | bevor du Anforderungen, Formregeln, Punkte oder Gegenproben schreibst |
 | `references/zeit.md` | sobald ein Zeitrelais, eine Dauer, Uhrzeit oder ein Datum zur Aufgabe gehört: vor `zeitablauf` und vor Zeitbausteinen im Programm einer LOGO! |
 | `references/einsatzort.md` | bevor du eine Frage oder ein Element erzeugst und einspielst, und beim Thema Zweck und Ort des Planungsgesprächs (Testeinstellungen, „Aufgabe“, Papier) |
+| `references/engine.md` | wenn vorhandene Aufgaben geprüft oder aktualisiert werden sollen oder ein Werkzeug beim Lesen eine ältere Engine nennt |
 
 ## Anbieten
 
@@ -174,6 +175,10 @@ Die Bewertung ist ein Algorithmus, der für jede Aufgabe gleich arbeitet: Sie z�
 - Die Formregel Zuordnungsliste prüft nur, ob die Liste zum eigenen Plan passt, nicht, ob die Belegung sinnvoll ist, und liest keinen Kommentar. Ein falsch genanntes Gerät kostet zwei Punkte, wenn dadurch zugleich das angeschlossene fehlt.
 
 Will die Lehrkraft für einen Plan mehr Punkte, als die Bewertung gibt („er hat doch nur die Leuchte falsch beschriftet“), oder eine Regel, die einen bestimmten Plan anders behandelt, ändere dafür kein Schema und erfinde keine Sonderregel. Sag ihr früh und deutlich, dass das eine Grenze der Bewertung ist: Sie wertet nach Verhalten und allgemeinen Normregeln, damit jede Aufgabe gleich und nachvollziehbar bewertet wird; eine Ausnahme für diesen Plan gäbe dem nächsten, anderen Plan zu viele Punkte, und zu viele Punkte bemerkt niemand. Strenger als ein Mensch ist hingenommen, großzügiger nicht. Der Ausweg: In der Übung zeigt die Rückmeldung den Fehler, und mit dem berichtigten Plan gibt es die Punkte; in der Prüfung trägt die Lehrkraft beim Nachbewerten des Versuchs Teilpunkte selbst ein („Bewertung überschreiben“). Will sie weniger Punkte, andere Gewichte, Voraussetzungen, Kategorien oder Anforderungen, schlägst du die Änderung am Schema in Worten vor und wartest auf ihr Ja.
+
+## Aufgaben auf den neuen Stand bringen
+
+Aufgaben in Moodle behalten den Stand, mit dem sie erzeugt wurden. Will die Lehrkraft sie aktualisieren oder prüfen, oder nennt ein Werkzeug beim Lesen eine ältere Engine, lies zuerst `references/engine.md`. Bittet sie um das Aktualisieren, rufst du `elektro_engine_aktualisieren` ohne Rückfrage auf, bittet sie um das Prüfen, `elektro_engine_pruefen`; was du selbst vorschlägst, wartet auf ihr Ja.
 
 ## Wenn eine Stromlaufplanaufgabe nicht mehr geht
 

@@ -10,7 +10,7 @@ Projektregeln: `.claude/rules/`. Für Menschen: README.md. Anforderungen: docs/r
 
 ### Issue tracker
 
-Issues and specs are local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+Issues and specs are GitHub issues of this repo (public); use the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

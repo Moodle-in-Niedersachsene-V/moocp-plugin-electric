@@ -1,4 +1,4 @@
-/// Die Aufgabe aus Ticket 19: S3 schaltet M ein, der Öffner S4 schaltet aus.
+/// Die Aufgabe aus Issue #54: S3 schaltet M ein, der Öffner S4 schaltet aus.
 /// Fehlt am R-Eingang des Flipflops die Negation für den Öffner, läuft M nur
 /// an, solange S4 gedrückt ist: Das Einschalten (S3) ist richtig, Halten und
 /// Ausschalten (S4) sind es nicht. Die Punkte zählen nur dieses Verhalten; die

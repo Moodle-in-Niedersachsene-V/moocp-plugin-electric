@@ -1,3 +1,4 @@
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/stack/stack_xml.dart' as kern;
 import '../domain/frage_daten.dart';
 import '../domain/logikaufgabe.dart';
@@ -58,3 +59,16 @@ kern.Vorgaenger? vorgaengerAusStackXml(String xml) =>
 /// [kern.frageTextAusXml]).
 kern.FrageText? frageTextAusStackXml(String xml) =>
     kern.frageTextAusXml(_marke, xml);
+
+/// Die Zahlen der Engine der einzigen Frage dieses Plugins in [xml]. Wirft
+/// [LogikFormatFehler] wie `aufgabeAusStackXml`, oder wenn die Zahlen nicht lesbar
+/// sind.
+EngineStand engineStandAusStackXml(String xml) =>
+    EngineStand.ausFragenvariablen(
+      kern.fragenvariablenAusStackXml(_marke, xml, mehrzahl: 'Logikaufgaben'),
+    );
+
+/// Alle Logikaufgaben in [xml], dem Export einer Frage oder einer ganzen
+/// Kategorie. Wirft [LogikFormatFehler], wenn die XML nicht lesbar ist.
+List<kern.StackFrageExport> logikFragenAusStackXml(String xml) =>
+    kern.eigeneFragenAusXml(_marke, xml);

@@ -162,7 +162,7 @@ Lernende sehen nur Moodle, nie das Plugin. Der Editor hat links die Bausteinleis
 
 Jede Logikaufgabe trägt eine Papierfassung. Lehrkräfte drucken die Moodle-Seite (Element) oder die Testvorschau (STACK-Frage) mit Strg+P oder dem Druck-Icon; auf dem Blatt steht statt des Editors der Aufgabentext, eine Zeile mit den Bausteinen und ihren Namen, eine Tabelle der Ein- und Ausgänge (Nummer, Kennzeichen, Bedeutung, Schaltverhalten), die Vorgabe (die Ausgangsstellung, falls die Aufgabe eine hat) und Platz zum Zeichnen von Hand. Die Lösung steht nie darauf. Die Papierfassung setzt die Druckaufbereitung „Aufgabenblatt-Druck“ voraus; ohne sie erscheint sie in Moodles einfachem Druck. Am Bildschirm sieht man sie nicht.
 
-Fragen und Elemente tragen Editor und Prüfkern in sich: Eine Aufgabe, die schon in Moodle steht, kennt Merker und die Rückführungsregel erst, wenn die KI sie neu erzeugt und einspielt. Hat ihre Ausgangsstellung oder Musterlösung eine Rückführung ohne Merker, meldet das Plugin sie beim erneuten Prüfen als ungültig; eine solche Aufgabe (auch mit einer solchen Gegenprobe) öffnet es nicht im Editor, sondern sagt der KI, welche Bausteine betroffen sind, und die KI setzt einen Merker dazwischen.
+Fragen und Elemente tragen Editor und Prüfkern in sich: Eine Aufgabe, die schon in Moodle steht, kennt Merker und die Rückführungsregel erst, wenn sie [auf den neuen Stand gebracht](#aufgaben-auf-den-neuen-stand-bringen) oder von der KI neu erzeugt und eingespielt ist. Hat ihre Ausgangsstellung oder Musterlösung eine Rückführung ohne Merker, meldet das Plugin sie beim erneuten Prüfen als ungültig; eine solche Aufgabe (auch mit einer solchen Gegenprobe) öffnet es nicht im Editor, sondern sagt der KI, welche Bausteine betroffen sind, und die KI setzt einen Merker dazwischen.
 
 #### Wofür die Punkte taugen und wofür nicht
 
@@ -287,11 +287,31 @@ Beide Aufgabenarten können die Zeitfunktionen der LOGO! anbieten: Ein-/Ausschal
 - **Bewertung:** Anforderungen können beschreiben, was wann betätigt wird und in welchen Zeitfenstern was gelten muss („leuchtet nach dem Loslassen noch 60 Sekunden“). Alle anderen Anforderungen prüfen jede Reihenfolge, in der Zeiten ablaufen können, ohne die Dauern zu kennen. Die KI formuliert beides mit Ihnen; bei der Prüfung der Aufgabe meldet das Plugin Zeiten der Musterlösung, die keine Anforderung bemerkt. Das Gegenbeispiel zu einer verletzten Zeitanforderung lässt sich im Logikeditor nachspielen; der Stromlaufplan zeigt es als Liste.
 - **Was fehlt:** Das Verhalten ist nach Handbuch und Hilfe nachgebaut; am Original geprüft sind **nur einzelne Grenzfälle**. **Remanenz** und **Parameterschutz** werden nicht simuliert, und der **Zufallsgenerator** ist nicht vorhersagbar. Bei Aufgaben mit Zeitfunktionen nennt die Rückmeldung keinen „einzigen Fehler“.
 
+### Aufgaben auf den neuen Stand bringen
+
+Jede Aufgabe in Moodle bringt Editor, Simulation und Bewertung selbst mit, und zwar so, wie sie beim Erzeugen waren. Ein neueres Plugin ändert daran zunächst nichts. Gilt für Logik- und Stromlaufplanaufgaben.
+
+Sagen Sie der KI zum Beispiel:
+
+- „Prüfe in meinem Kurs, welche Aufgaben veraltet sind.“ Dabei wird in Moodle nichts geändert.
+- „Bring die Aufgaben im Kurs auf den neuen Stand.“ Die KI fängt ohne Rückfrage an. moocp fragt Sie nach den Freigaben (bei Seiten etwa eine je Abschnitt, bei Fragen eine je Kategorie); lehnen Sie eine ab, wird nichts Weiteres mehr zur Freigabe vorgelegt. Bei Elementen mit Herunterladen oder Vollbild erscheint die rote Codewarnung, neue Rechte kommen nicht dazu.
+
+Statt eines Kurses geht auch eine einzelne Aktivität (Textseite, Textfeld, Aufgabe, Test) oder eine Fragensammlung. Die KI schlägt das auch selbst vor, wenn sie beim Lesen eine ältere Aufgabe sieht, und wartet dann auf Ihr Ja.
+
+Ausgetauscht wird nur, was zum Plugin gehört. Anforderungen, Punkte, Musterlösung, Freigaben für Schüler, Ihr Text und Ihre Einstellungen bleiben. Eine Ausnahme sind Einstellungen von STACK, mit denen das Plugin rechnet (etwa das Dezimaltrennzeichen): Haben Sie sie in einer Frage geändert, setzt der Austausch sie zurück, und der Bericht nennt sie. Vorher rechnet das Plugin jede Aufgabe mit dem neuen Stand nach; Fragen bekommen eine neue Version, begonnene Versuche behalten die alte. Bewerten Sie einen Test in Moodle neu, nimmt Moodle auch für alte Versuche die neueste Version, außer am Platz im Test ist eine feste eingestellt; die Punkte bleiben dabei, weil die neue Version die gespeicherten Auswertungen der alten annimmt. Der Bericht sagt je Aufgabe, was geschehen ist:
+
+- **aktualisiert** (beim Prüfen: lässt sich aktualisieren) oder **schon aktuell**
+- **braucht die KI:** etwa weil jemand sie in Moodle stark verändert hat oder sie mit dem neuen Stand andere Punkte gäbe. Die KI fragt Sie, ob sie sie umschreiben soll. Bewerten Sie einen Test nach dem Umschreiben einer Frage nicht neu, solange er alte Versuche enthält: Sie bekämen 0 Punkte, weil die umgeschriebene Version ihre Auswertungen nicht annimmt. Wer neu bewerten muss, stellt vorher am Platz im Test die bisherige Version fest ein.
+- **wartet wegen Abgaben:** Ein Element, in das Lernende schon abgegeben haben könnten, deren Lösungen sich danach eventuell nicht mehr öffnen. Besser erst nach Kursende; ordnen Sie es trotzdem an, geschieht es je Aktivität.
+- **nicht möglich:** mit Grund, zum Beispiel weil eine Frage keine Sachnummer hat.
+
+STACK-Fragen in Tests, die nicht aus diesem Kurs stammen oder deren Platz eine feste ältere Version hält, werden genannt und nie geändert. Fragen lassen sich nur mit dem Moodle-Plugin „Import question as new version“ aktualisieren. Ein großer Kurs dauert viele Minuten; reicht die Zeit eines Aufrufs nicht, sagt der Bericht es, und ein zweiter macht weiter. Das Nachrechnen kennt nur Musterlösung, Gegenproben und Testfälle: Eine andere Lösung eines Schülers kann mit dem neuen Stand andere Punkte bekommen.
+
 # Entwicklerhandbuch
 
 ## Datenschutz und Datenwege
 
-- **Keine eigenen Server.** Das Plugin erreicht keinen Rechner im Netz. Es spricht nur mit moocp auf demselben Rechner (um seinen Unterordner im Arbeitsordner zu erfahren) und öffnet den Editor für die Lehrkraft auf einer Adresse des eigenen Rechners (`localhost`). Es hat keine Zusatzadressen und liest und schreibt Moodle nicht selbst; nach Moodle bringt alles die KI mit den Werkzeugen von moocp, mit dessen Freigaben.
+- **Keine eigenen Server.** Das Plugin erreicht keinen Rechner im Netz. Es spricht nur mit moocp auf demselben Rechner (um seinen Unterordner im Arbeitsordner zu erfahren) und öffnet den Editor für die Lehrkraft auf einer Adresse des eigenen Rechners (`localhost`). Es hat keine Zusatzadressen und keinen eigenen Zugang zu Moodle: Alles läuft über die Werkzeuge von moocp, mit dessen Freigaben. Meist ruft die KI sie auf; nur beim Prüfen und Aktualisieren vorhandener Aufgaben ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md)) ruft das Plugin selbst Werkzeuge von moocp auf: Kursübersicht, Aktivitäten, Fragensammlungen, Fragen und Tests lesen, Aktivitäten ändern und neue Frageversionen einspielen ([ADR 0006](docs/adr/0006-kein-eigener-moodle-zugang.md)).
 - **Keine Daten von Lernenden.** Das Plugin verarbeitet Aufgaben, Musterlösungen und die Lösungen, die die Lehrkraft selbst zum Ausprobieren baut. Abgaben, Versuche, Bewertungen und Namen von Lernenden liest es nicht und bekommt es nicht.
 - **Im Browser der Lernenden.** Editor, Simulation und Rückmeldung laufen ganz im Browser; der eingebettete Code stellt keine Netzanfragen. Was Lernende bauen, bleibt dort, bis sie es abgeben: in einem Test als Antwort der Frage, in einer Aufgabe mit „Abgeben“ als Text ihrer Abgabe, beides in Moodle und nirgends sonst. Speichern Lernende ihren Stand als Datei, liegt sie auf ihrem Gerät.
 - **An die KI** gehen Aufgabe, Musterlösung und die Prüfergebnisse dazu, die die Lehrkraft mit ihr erarbeitet; nichts über Lernende.
@@ -341,6 +361,22 @@ powershell -ExecutionPolicy Bypass -File erstelle_archiv.ps1
 ```
 
 baut das Plugin mit `bauen.ps1` neu nach `build\elektro` und legt in `release\` die drei Dateien eines Releases an: `elektro_windows_x64_<Version>.moocp` (ein Zip mit `plugin.json` an der Wurzel), die Prüfsumme `elektro_windows_x64_<Version>.moocp.sha256` und `plugin.json` einzeln. Alle drei gehören in das Release; die Version steht in `plugin.json`, das Release trägt sie als Tag `v<Version>`. Ein Paket gibt es nur für Windows x64. Ein eigener Installer wird nicht gebaut ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md)).
+
+## Engine-Nummer
+
+Jede erzeugte Aufgabe trägt die Nummer ihrer Engine, also des Codes, der in ihr nach Moodle geht, und „Abgaben ab“; warum, steht in [ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md). Die Liste der Engines ist `lib/core/engine/engine_liste.dart`. `test/engine/engine_fingerabdruck_test.dart` bildet eine Prüfsumme über alles, was nach Moodle geht (Quellen ohne Kommentare und die fertigen Ausgaben für die Aufgaben unter `test/engine/beispiele/`), und vergleicht sie mit dem Eintrag der aktuellen Engine in `test/engine/fingerabdruecke.json`. Weicht sie ab, nennt der Test den neuen Wert:
+
+- Die Engine ist noch in keinem Release (`freigegeben: false`): den neuen Wert eintragen, die Nummer bleibt.
+- Die Engine ist freigegeben (`freigegeben: true`): Eine neue Engine entsteht.
+
+Eine neue Engine:
+
+1. In `lib/core/engine/engine_liste.dart` den Eintrag mit der nächsten Nummer anhängen: ob die Aufgabendaten unverträglich sind (im Zweifel ja), ab welcher Engine sie gespeicherte Lösungen öffnet und was je Aufgabenart neu ist. Ob die Unterstützung alter Lösungen wegfallen darf, entscheidet der Entwickler; ohne ausdrückliches Ja bleibt sie. Alte Stände werden beim Laden umgewandelt, nie mit einer alten Simulation geöffnet.
+2. Prüfen, ob die neue Engine gespeicherte Antworten von STACK-Fragen noch annimmt: Beim Neubewerten eines Tests misst Moodle sie an der neuesten Version ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md), Grenzen). Haben sich das Format von `ans1` oder `ans3`, die Prüfsumme (`kennzeichen`, `lk_summe`) oder `lk_abnahme` geändert, bekämen alte Versuche 0 Punkte; dann zuerst klären, wie die Abnahme auch die alte Form annimmt oder wovor der Bericht warnt.
+3. In `test/engine/fingerabdruecke.json` den Eintrag mit `freigegeben: false` anhängen und den Wert aus dem Test eintragen. Alle Einträge davor sind freigegeben.
+4. Musterlösungen der neuen Engine unter `test/engine/loesungen/<nummer>/logik/<name>/` und `.../stromlaufplan/<name>/` anlegen: `aufgabe.json`, `stand.json` (die Musterlösung als Stand des Editors) und `abgabe.txt` (derselbe Stand als Text einer Abgabe, `MOOCP-STAND:1:…`). Jede Engine hat mindestens die Namen der vorigen, darunter je Aufgabenart eine Lösung mit Zeit (`treppenhaus`, `zeitrelais-logo-zeit`); kommt ein Format dazu (ein neues Bauteil, ein neuer Baustein mit eigenen Daten), kommt ein Name dazu. `test/engine/loesungen_test.dart` verlangt das für jede Nummer, deren Lösungen die aktuelle Engine öffnet, und bewertet jede Lösung mit voller Punktzahl. Die Ordner freigegebener Engines ändert niemand.
+
+Beim Release wird bei der letzten Engine `freigegeben: true` eingetragen, wenn `dart test` grün ist. Vorher bricht `erstelle_archiv.ps1` ab, damit keine Engine ausgeliefert wird, die sich danach noch ohne neue Nummer ändern ließe.
 
 ## Fremder Code
 

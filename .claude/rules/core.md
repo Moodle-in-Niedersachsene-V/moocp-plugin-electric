@@ -25,7 +25,7 @@ Each piece of information has exactly one home; other places link to it instead 
 | docs/adr/ | Design decisions, including rejected options, each with its reasons |
 | GLOSSARY.md | Domain language |
 | docs/agents/ | How agent skills use the issue tracker, triage labels and domain docs |
-| .scratch/ | Open items: specs and tickets |
+| GitHub issues | Open items: specs and tickets; finished ones stay as closed issues |
 | CHANGELOG.md | One headline per notable change, grouped by version; no details |
 | Code comments | Implementation details: why the code is the way it is, non-obvious constraints |
 | CLAUDE.md | Only what an agent needs beyond the above |

@@ -30,11 +30,23 @@ String svgMitNamensraum(String svg) =>
 /// Raum zum Zeichnen: so viele Karofelder von 2 cm (12 cm).
 const _loesungsplatz = 6;
 
+/// Anfang der Klasse eines Karofelds (dahinter die Höhe eines Felds).
+const zeichenplatzKlasse = 'ab-loesungsplatz';
+
 /// Karofelder zum Zeichnen; [druckBlock] setzt sie an das Ende.
 final zeichenplatz = List.filled(
   _loesungsplatz,
-  '<div class="ab-loesungsplatz-2"></div>',
+  '<div class="$zeichenplatzKlasse-2"></div>',
 ).join('\n');
+
+/// Ob [name] eine SVG-Datei der Papierfassung zum Dateinamenstamm [stamm] ist.
+/// Die Endungen stehen fest, damit `muehle` nicht die Bilder von `muehle-2`
+/// bekommt.
+bool istPapierDatei(String stamm, String? name) =>
+    name != null &&
+    name.startsWith('$stamm-') &&
+    RegExp(r'^(bausteine|bauteile|vorlage|programm(-\d+)?)\.svg$')
+        .hasMatch(name.substring(stamm.length + 1));
 
 /// Der Rahmen der Papierfassung um [inhalt]: der Aufgabentext (HTML, wenn es
 /// einen gibt) vorweg, der Raum zum Zeichnen am Ende.

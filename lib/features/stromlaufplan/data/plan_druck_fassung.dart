@@ -48,7 +48,7 @@ class PlanDruckFassungErzeuger {
     // kein Seitenumbruch die beiden.
     String bild(String datei, String alt, {String? titel}) =>
         '<p>${titel == null ? '' : '<strong>${htmlMaskiert(titel)}</strong><br>'}'
-        '<img src="@@PLUGINFILE@@/${htmlMaskiert(datei)}" '
+        '<img src="${dateiAdresse(datei)}" '
         'alt="${htmlMaskiert(alt)}" class="img-fluid" style="$_bildStil"></p>';
     final html = druckBlock([
       '<p><strong>Bauteile</strong></p>',

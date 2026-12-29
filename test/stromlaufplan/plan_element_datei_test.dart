@@ -211,14 +211,15 @@ void main() {
       expect(aufgabeAusElement(datei.html).alsJson(), erwartet);
       expect(aufgabeAusElement(_mitKopf(datei.html)).alsJson(), erwartet);
       expect(aufgabeAusElement(datei.html).titel, 'Titel $sonder');
-      // Genau zwei Skriptelemente (Block und Code), nichts vorzeitig beendet.
+      // Genau drei Skriptelemente (Block, Engine-Block und Code), nichts
+      // vorzeitig beendet.
       expect(
         RegExp('</script', caseSensitive: false).allMatches(datei.html),
-        hasLength(2),
+        hasLength(3),
       );
       expect(
         RegExp('<script', caseSensitive: false).allMatches(datei.html),
-        hasLength(2),
+        hasLength(3),
       );
       expect(elementFehler(datei.html), isEmpty);
       expect(datei.rahmen, isNot(contains('<script')));
@@ -271,8 +272,8 @@ void main() {
             '<script type="application/json" id="elektro-stromlaufplanaufgabe">',
           ),
         );
-        // Block und Code, mehr nicht.
-        expect(RegExp('<script').allMatches(html), hasLength(2));
+        // Block, Engine-Block und Code, mehr nicht.
+        expect(RegExp('<script').allMatches(html), hasLength(3));
       });
     }
 

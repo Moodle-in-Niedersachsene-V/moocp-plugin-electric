@@ -212,11 +212,13 @@ void main() {
         matches(RegExp(r'^lk_kennung: \d+;$')),
         matches(RegExp(r'^lk_hoechst: 30;$')),
         matches(RegExp(r'^lk_muster: \[2,\d+,\d+,\d+,\d+\];$')),
+        'lk_engine: 1;',
+        'lk_abgaben_ab: 1;',
       ]);
       final muster = kern.fingerabdruck(
         _aufgabe('wendeschuetz').musterloesung!,
       );
-      expect(nach.last, 'lk_muster: ${jsonEncode(muster)};');
+      expect(nach[3], 'lk_muster: ${jsonEncode(muster)};');
     });
 
     test(

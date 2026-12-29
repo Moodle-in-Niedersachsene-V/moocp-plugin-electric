@@ -1,3 +1,4 @@
+import '../../../core/engine/engine_stand.dart';
 import '../../../core/json/json_lesen.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/moodle/element_datei.dart';
@@ -12,7 +13,7 @@ export '../../../core/moodle/element_datei.dart'
 export '../../../core/moodle/element_regeln.dart' show elementFehler;
 
 /// Kennung des Blocks mit der Stromlaufplanaufgabe in der Element-Datei.
-const _blockId = 'elektro-stromlaufplanaufgabe';
+const planElementBlock = 'elektro-stromlaufplanaufgabe';
 
 /// Kennung des Behälters, in dem der Editor steht.
 const _behaelterId = 'plan-editor';
@@ -32,7 +33,7 @@ String _start({required bool vollbild, required bool abgabe}) =>
 
   var kasten = document.getElementById('$_behaelterId');
   try {
-    var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
+    var AUFGABE = JSON.parse(document.getElementById('$planElementBlock').textContent);
     window.${abgabe ? 'EditorTeile.abgabe.starte(window.PlanEditor, ' : 'PlanEditor.starte('}kasten, AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });
   } catch (fehler) {
     // Statt eines leeren Rahmens sagt das Element, was nicht geht; die Konsole bekommt die Ausnahme auch.
@@ -66,7 +67,11 @@ class PlanElementErzeuger {
   /// In der Papierfassung steht [aufgabentextHtml], ohne ihn das Feld
   /// `aufgabentext` in Absätzen. Mit [abgabe] ist das Element für die
   /// Beschreibung einer Aktivität Aufgabe: Lernende geben ihren Stand daraus ab
-  /// und finden ihn wieder (ADR 0026).
+  /// und finden ihn wieder (ADR 0026). [engineStand] sind die Zahlen der Engine;
+  /// ohne Angabe die einer Aufgabe ohne Vorgänger. [stamm] ist der Dateiname
+  /// ohne Endung, ohne Angabe aus dem Titel. [jsonAusMoodle] ist das JSON eines
+  /// vorhandenen Elements, aus dem [aufgabe] gelesen ist; es bleibt erhalten
+  /// ([baueElement]).
   ///
   /// Wirft [FormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse im
@@ -75,6 +80,9 @@ class PlanElementErzeuger {
     Stromlaufplanaufgabe aufgabe, {
     String? aufgabentextHtml,
     bool abgabe = false,
+    EngineStand? engineStand,
+    String? stamm,
+    Object? jsonAusMoodle,
   }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
@@ -120,7 +128,7 @@ class PlanElementErzeuger {
     return baueElement(
       titel: titel,
       behaelterId: _behaelterId,
-      blockId: _blockId,
+      blockId: planElementBlock,
       blockJson: aufgabe.alsJson(),
       code: "(function () {\n  'use strict';\n${teile.join('\n;\n')}\n})();",
       css: ohneKommentareUndEinzug(
@@ -135,6 +143,9 @@ class PlanElementErzeuger {
       herunterladen: herunterladen,
       vollbild: vollbild,
       abgabe: abgabe,
+      engineStand: engineStand ?? neuerEngineStand(null),
+      stamm: stamm,
+      blockAusMoodle: jsonAusMoodle,
       textSicher: true,
     );
   }
@@ -145,10 +156,10 @@ class PlanElementErzeuger {
 /// Felder). Wirft [FormatFehler], wenn der Block fehlt oder kein gültiges JSON
 /// enthält.
 Stromlaufplanaufgabe aufgabeAusElement(String html) {
-  final inhalt = jsonBlockInhalt(html, _blockId);
+  final inhalt = jsonBlockInhalt(html, planElementBlock);
   if (inhalt == null) {
     throw const FormatFehler(
-      'Die Datei enthält keinen Block „$_blockId“: Sie stammt nicht von '
+      'Die Datei enthält keinen Block „$planElementBlock“: Sie stammt nicht von '
       'diesem Plugin.',
     );
   }

@@ -103,6 +103,7 @@ final class Werkzeug {
     required this.wirkung,
     required this.aufruf,
     this.eingabe = const JsonObject(),
+    this.zeitgrenze,
   });
 
   final String name;
@@ -112,6 +113,10 @@ final class Werkzeug {
 
   /// Das Schema der Parameter; ohne Angabe hat das Werkzeug keine.
   final ToolInputSchema eingabe;
+
+  /// Wie lange moocp auf dieses Werkzeug wartet; ohne Angabe gilt seine übliche
+  /// Grenze.
+  final Duration? zeitgrenze;
 
   final Future<Antwort> Function(Werkzeugaufruf aufruf) aufruf;
 }

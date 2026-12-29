@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
@@ -55,6 +56,12 @@ class _Zugang implements AppZugang {
 
   @override
   Future<String> arbeitsunterordner() async => pfad;
+
+  @override
+  Future<Werkzeugantwort> werkzeug(
+    String name,
+    Map<String, Object?> argumente,
+  ) => throw UnsupportedError('Kein Werkzeug von moocp erwartet: $name');
 }
 
 /// Spielt die Seite des Editors nach: holt den Entwurf, lässt die echte
@@ -889,6 +896,33 @@ void main() {
       expect(_ausAntwort(gelesen), _norm(aufgabe));
     });
 
+    test('der Text einer von moocp gelesenen Seite wird gefunden', () async {
+      final ordner = Directory(p.join(arbeit, 'cm-1'))..createSync();
+      final aufgabe = _aufgabe('hauptschalter');
+      final neu = await rufe(werkzeuge.element, {
+        'aufgabe': aufgabe,
+        'ordner': ordner.path,
+      });
+      final ausschnitt = neu.text.substring(
+        neu.text.indexOf('<iframe'),
+        neu.text.indexOf('\nDer Rahmen im Text'),
+      );
+      File(p.join(ordner.path, 'page.html')).writeAsStringSync(
+        '<p>Baue die Steuerung.</p>\n'
+        '${ausschnitt.replaceAll('@@PLUGINFILE@@/', 'https://moodle.example/draftfile.php/5/user/draft/123/')}',
+      );
+      final gelesen = await rufe(werkzeuge.lesen, {
+        'datei': p.join(ordner.path, 'dateien', 'pumpe-mit-hauptschalter.html'),
+      });
+      expect(gelesen.text, contains('Baue die Steuerung.'));
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': aufgabe,
+        'ordner': ordner.path,
+      });
+      expect(a.text, contains('Baue die Steuerung.'));
+      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+    });
+
     test('element ohne Ordner schreibt in den eigenen Ordner', () async {
       final a = await rufe(werkzeuge.element, {
         'aufgabe': _aufgabe('hauptschalter'),
@@ -1572,6 +1606,35 @@ void main() {
       return p.join(ordner.path, 'dateien', 'muehle-mit-zufuehrband.html');
     }
 
+    test('datei ohne Engine-Nummer: lesen und Editor nennen es', () async {
+      final aufgabe = await normiert();
+      final frage = File(await frageXml(aufgabe));
+      final element = File(await elementDatei(aufgabe));
+      for (final datei in [frage, element]) {
+        final aktuell = await rufe(werkzeuge.lesen, {'datei': datei.path});
+        expect(aktuell.text, isNot(contains('elektro_engine_pruefen')));
+        final alt = datei.readAsStringSync().replaceFirst(
+          RegExp(
+            r'lk_engine: \d+;\s*lk_abgaben_ab: \d+;|'
+            r'<script type="application/json" id="elektro-engine">.*?</script>',
+            dotAll: true,
+          ),
+          '',
+        );
+        expect(alt, isNot(datei.readAsStringSync()));
+        datei.writeAsStringSync(alt);
+
+        final gelesen = await rufe(werkzeuge.lesen, {'datei': datei.path});
+        expect(gelesen.text, contains('(ohne Nummer)'));
+        expect(gelesen.text, contains('elektro_engine_pruefen'));
+      }
+
+      seite.offenLassen = true;
+      final offen = await rufe(werkzeuge.editor, {'datei': element.path});
+      expect(offen.text, contains('elektro_engine_pruefen'));
+      await seite.geoeffnet.future;
+    });
+
     test('datei: der Editor öffnet sich mit der Frage, ohne JSON', () async {
       final aufgabe = await normiert();
       final datei = await frageXml(aufgabe);
@@ -1678,6 +1741,38 @@ void main() {
       final a = await rufe(werkzeuge.editorLesen, {});
       expect(a.text, contains('sieh sie neu durch'));
       expect(a.text, contains(_marke));
+    });
+
+    test('eine neue Version und ein neues Element führen den Stand eines '
+        'Vorgängers ohne Engine-Nummer weiter', () async {
+      final aufgabe = await normiert();
+      const zahlen = 'lk_engine: 1;\nlk_abgaben_ab: 1;';
+      final frage = File(await frageXml(aufgabe));
+      frage.writeAsStringSync(
+        frage.readAsStringSync().replaceFirst('\n$zahlen', ''),
+      );
+      final a = await rufe(werkzeuge.frage, {
+        'aufgabe': aufgabe,
+        'vorlage': frage.path,
+      });
+      expect(a.fehler, isFalse, reason: a.text);
+      expect(
+        File(p.join(arbeit, a.text.split('\n')[1])).readAsStringSync(),
+        contains('lk_engine: 1;\nlk_abgaben_ab: 0;'),
+      );
+
+      final element = File(await elementDatei(aufgabe));
+      element.writeAsStringSync(
+        element.readAsStringSync().replaceFirst(
+          '${const EngineStand(1, 1).elementBlock}\n',
+          '',
+        ),
+      );
+      final neu = File(await elementDatei(aufgabe));
+      expect(
+        EngineStand.ausElement(neu.readAsStringSync()),
+        const EngineStand(1, 0),
+      );
     });
 
     test('frage ohne aufgabe und vorlage: neue Version der Frage', () async {

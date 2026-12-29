@@ -38,4 +38,5 @@ In einer Aktivität Aufgabe sollen Lernende den Stand des Editors direkt abgeben
 - Ein Stand hat höchstens 64 KiB. Größere gibt der Editor nicht ab und nennt den Weg über die Zwischenablage.
 - In der Moodle-App läuft der Baustein nicht.
 - Ein Stand der Logikaufgabe gehört zu Titel, Ein- und Ausgängen; ändert die Lehrkraft sie nach der ersten Abgabe, lädt er nicht mehr. Bei beiden Aufgabenarten gilt das für eine geänderte gesperrte Vorgabe.
+- Nach einem Austausch der Engine öffnet das Element ältere Abgaben nur, soweit die neue Engine ihr Format noch liest; das Plugin prüft es vorher und warnt ([ADR 0031](0031-engine-nummer-und-austausch.md)).
 - Musterlösung und Anforderungen stehen lesbar in der Datei ([ADR 0004](0004-alles-am-einsatzort.md)); für Klassenarbeiten bleibt der Test.

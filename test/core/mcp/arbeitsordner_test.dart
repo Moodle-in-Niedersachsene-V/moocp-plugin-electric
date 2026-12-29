@@ -13,6 +13,12 @@ class _Zugang implements AppZugang {
 
   @override
   Future<String> arbeitsunterordner() async => pfad;
+
+  @override
+  Future<Werkzeugantwort> werkzeug(
+    String name,
+    Map<String, Object?> argumente,
+  ) => throw UnsupportedError('Kein Werkzeug von moocp erwartet: $name');
 }
 
 Matcher _pfadFehler(String teil) => throwsA(

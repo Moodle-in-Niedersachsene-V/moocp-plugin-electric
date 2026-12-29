@@ -9,6 +9,8 @@ Eine Logikaufgabe (ebenso eine Stromlaufplanaufgabe) steckt vollständig dort, w
 - **STACK-Frage:** Die vollständige Logikaufgabe steht als JSON in einem Kommentar `/* … */` in den Fragenvariablen. Damit kein `*/` im JSON den Kommentar beendet, schreibt das Plugin jedes `/` in Zeichenketten als `\/` und das `*` nach einem solchen `\/` als `\u002a` (beides gültiges JSON); Maxima verschachtelt Kommentare, ein `/*` im Text öffnete sonst einen zweiten. Der Fragetext, den der Browser der Lernenden bekommt, enthält Musterlösung und Anforderungen nur, wenn `anzeige.musterloesung` bzw. `anzeige.feedback` sie freigeben. Die Musterlösung im allgemeinen Feedback zeigt Moodle nach den Überprüfungsoptionen.
 - **Element:** Die vollständige Logikaufgabe steht als JSON in der HTML-Datei des Elements. Lernende können sie lesen, auch die Musterlösung bei ausgeschaltetem Knopf; Dateien im Dateibereich lassen sich auch ohne Verweis laden. Für Übungen ist das hingenommen. Der Skill sagt es der Lehrkraft und empfiehlt für Bewertungen den Test.
 
+Daneben trägt jede Aufgabe die Nummer ihrer Engine und „Abgaben ab“, getrennt vom JSON der Aufgabe ([ADR 0031](0031-engine-nummer-und-austausch.md)).
+
 Gründe: Was zusammengehört, bleibt zusammen; niemand muss später zusammensuchen, welche Teile zu welcher Seite gehören. Moodle sichert und versioniert den Einsatzort ohnehin.
 
 Gründe für den Kommentar in den Fragenvariablen (gemessen): Er übersteht Import, Export, neue Version und Kurssicherung zeichengleich, und moocp liefert ihn beim Lesen der Frage. Fragenvariablen rechnet STACK nur auf dem Server, sie erreichen den Browser nicht. Maxima überliest den Kommentar, er kostet also keine Rechenzeit, und er wird nicht zu jedem Versuch gespeichert.

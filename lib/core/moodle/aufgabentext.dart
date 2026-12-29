@@ -47,7 +47,9 @@ String _kanonisch(String html) {
   final aus = StringBuffer();
   var ab = 0;
   void text(int bis) => aus.write(
-    _zeichen(ohne.substring(ab, bis)).replaceAll(RegExp(r'\s+'), ' ').trim(),
+    zeichenAufgeloest(ohne.substring(ab, bis))
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim(),
   );
   for (final m in _marke.allMatches(ohne)) {
     text(m.start);
@@ -99,7 +101,7 @@ const _namen = {
 };
 
 /// Löst Zeichenreferenzen auf; ein geschütztes Leerzeichen wird zum Leerzeichen.
-String _zeichen(String s) => s
+String zeichenAufgeloest(String s) => s
     .replaceAllMapped(RegExp(r'&(#[xX][0-9a-fA-F]+|#\d+|\w+);'), (m) {
       final n = m[1]!;
       if (!n.startsWith('#')) return _namen[n] ?? m[0]!;
@@ -136,7 +138,7 @@ String htmlAlsLesetext(String html, {int hoechstens = 1500}) {
             ? '\n'
             : '';
       });
-  final text = _zeichen(roh)
+  final text = zeichenAufgeloest(roh)
       .split('\n')
       .map((z) => z.replaceAll(RegExp(r' {2,}'), ' ').trim())
       .where((z) => z.isNotEmpty)

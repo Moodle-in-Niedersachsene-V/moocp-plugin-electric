@@ -34148,7 +34148,9 @@ lk_abnahme(schluessel, kennung, hoechst, ans1, ans3) := block([p1, p2, punkte, z
 lk_schluessel: 34849638;
 lk_kennung: 208736421;
 lk_hoechst: 30;
-lk_muster: [2,19,37,7395039,1414631249];</text></questionvariables>
+lk_muster: [2,19,37,7395039,1414631249];
+lk_engine: 1;
+lk_abgaben_ab: 1;</text></questionvariables>
     <specificfeedback format="html"><text><![CDATA[<p>[[feedback:prt1]]</p>]]></text></specificfeedback>
     <questionnote format="html"><text><![CDATA[]]></text></questionnote>
     <questiondescription format="html"><text><![CDATA[Stromlaufplanaufgabe, erzeugt mit dem Plugin elektro.]]></text></questiondescription>
