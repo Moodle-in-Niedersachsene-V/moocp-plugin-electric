@@ -26,6 +26,7 @@ import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
 import '../domain/teilloesung.dart';
+import '../domain/zeitablauf.dart';
 
 /// Das Format der Logikaufgabe, wie jedes Werkzeug es in `aufgabe` erwartet und
 /// zurückgibt.
@@ -918,7 +919,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
               'ansprechen, sieh sie neu durch und lege sie der Lehrkraft vor:',
           if (aenderung.betroffeneAnforderungen.isEmpty) '- keine',
           for (final a in aenderung.betroffeneAnforderungen)
-            '- ${a.id}: ${a.ausdruck}',
+            '- ${a.id}: '
+                '${a.art == artZeitablauf ? 'Zeitablauf' : a.ausdruck}',
         ] else if (meldungen.isNotEmpty)
           'Die Schaltung oder die Anforderungen haben sich geändert, aber die '
               'Prüfung meldet etwas:',

@@ -21,6 +21,12 @@ abstract interface class Pruefkern {
     bool abgabe = false,
   });
 
+  /// Sätze zu Zeitparametern der Musterlösung, die keine Anforderung bemerkt
+  /// („Keine Anforderung bemerkt eine andere Zeit bei B003 (TH)“); leer bei
+  /// Aufgaben ohne Zeitbausteine. Setzt eine Musterlösung mit voller Punktzahl
+  /// voraus.
+  List<String> zeitMeldungen(Logikaufgabe aufgabe);
+
   /// Fehler beim Übersetzen von [schaltung] in ein Netz (leer = in Ordnung).
   List<String> uebersetzungsfehler(Logikaufgabe aufgabe, Schaltung schaltung);
 

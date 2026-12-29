@@ -41,11 +41,17 @@ void main() {
   });
   tearDownAll(() => kern.freigeben());
 
+  // Aufgaben mit Zeitbausteinen lehnt die Übersetzung ab (zeit_bewertung_test).
   final beispiele =
       Directory(_beispiele)
           .listSync()
           .whereType<Directory>()
           .map((d) => p.basename(d.path))
+          .where(
+            (name) => !Logikaufgabe.ausJsonText(
+              _lies(p.join(_beispiele, name, 'aufgabe.json')),
+            ).zeitbausteine,
+          )
           .toList()
         ..sort();
 

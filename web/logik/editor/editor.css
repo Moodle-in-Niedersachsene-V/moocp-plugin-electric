@@ -2,7 +2,7 @@
  * Aussehen des LOGO-Editors (editor.js). Alle Klassen beginnen mit „le-“. Die gemeinsamen Stile (Wurzel mit den
  * Farbvariablen, Werkzeugleiste, Knöpfe, Statuszeile, Menüs, Fenster) stehen in gemeinsam/editor/teile.css und werden vor
  * dieser Datei geladen. Hier stehen die Bänder (Musterlösung, Ablaufwiedergabe), die Zeichnung, die Rückmeldung rechts und
- * die Fenster der Hilfe und der Eigenschaften. Die Regeln des Erstellmodus stehen in erstellen.css, das nur dessen Seite
+ * die Fenster der Hilfe und der Eigenschaften, samt dem, was zu den Zeitfunktionen gehört. Die Regeln des Erstellmodus stehen in erstellen.css, das nur dessen Seite
  * lädt, die der umgebenden Seiten in gemeinsam/editor/seite.css.
  */
 
@@ -116,6 +116,29 @@
 .le-kontakt line { stroke: #222; stroke-width: 2; fill: none; stroke-linecap: round; }
 .le-kontakt .le-hebel { stroke-width: 2.6; }
 .le-pol, .le-knauf { fill: #222; }
+
+/* --- Zeitfunktionen: Palette, Parameter unter und Restzeit über dem Baustein, Eigenschaften --- */
+.le-zeitgruppe { display: contents; }
+.le-par { font-size: 10px; }
+.le-wurzel svg text.le-restzeit { font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+/* Ein Raster je Zeile: Alle Eingabefelder beginnen an derselben Kante, auch wenn eine Beschriftung umbricht. */
+.le-zeitform .le-formzeile { display: grid; grid-template-columns: 170px minmax(0, 1fr) 64px; }
+.le-zeitform .le-formzeile label { overflow-wrap: anywhere; }
+.le-zeitform .le-formzeile input { width: 100%; }
+.le-zeitform .le-formzeile input[type="date"] { grid-column: 2 / -1; }
+/* In einem niedrigen Rahmen (Moodle-Frage) rollt das Fenster; OK und Abbrechen bleiben dabei unten stehen. */
+.le-zeitform .le-form-knoepfe { position: sticky; bottom: -16px; padding: 8px 0; background: #fff; }
+.le-zeitform input, .le-zeitform select { scroll-margin-bottom: 60px; }
+.le-feld-fehler { margin: -4px 0 8px; font-size: 12px; color: #B00020; }
+.le-feld[aria-invalid="true"] { border-color: #B00020; }
+.le-haken { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; cursor: pointer; }
+.le-zeitform > .le-haken { display: flex; margin-bottom: 8px; }
+.le-nocke { margin: 0 0 10px; padding: 6px 8px; border: 1px solid #C8CCD2; border-radius: 4px; }
+.le-tage { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.le-tage .le-haken { gap: 2px; margin: 0; }
+.le-tage input { margin: 0; }
+.le-uhrzeit { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.le-uhrzeit .le-haken { flex: 0 0 13em; }
 
 
 /* --- Rückmeldung (rechts, schmälert die Fläche) --- */

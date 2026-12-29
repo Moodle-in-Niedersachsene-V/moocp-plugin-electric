@@ -1,0 +1,105 @@
+{
+  "beschreibung": "Ausschaltverzögerung statt Treppenlichtschalter, zwei Nocken, zwei Verzögerungen für den Lüfter",
+  "erwartet": {
+    "punkte": 14,
+    "verletzt": []
+  },
+  "bloecke": [
+    {
+      "id": "B001",
+      "typ": "EAV",
+      "ein": [
+        "I1"
+      ],
+      "par": {
+        "th": 0,
+        "tl": 60000
+      },
+      "x": 200,
+      "y": 40
+    },
+    {
+      "id": "B002",
+      "typ": "WOCHE",
+      "ein": [],
+      "par": {
+        "nocken": [
+          {
+            "tage": [
+              1,
+              2,
+              3
+            ],
+            "ein": "18:00",
+            "aus": "22:00"
+          },
+          {
+            "tage": [
+              4,
+              5
+            ],
+            "ein": "18:00",
+            "aus": "22:00"
+          },
+          null
+        ],
+        "impuls": false
+      },
+      "x": 200,
+      "y": 140
+    },
+    {
+      "id": "B004",
+      "typ": "EAV",
+      "ein": [
+        "I2"
+      ],
+      "par": {
+        "th": 10000,
+        "tl": 0
+      },
+      "x": 120,
+      "y": 240
+    },
+    {
+      "id": "B003",
+      "typ": "EAV",
+      "ein": [
+        "B004"
+      ],
+      "par": {
+        "th": 0,
+        "tl": 30000
+      },
+      "x": 300,
+      "y": 240
+    },
+    {
+      "id": "Q1",
+      "typ": "Q",
+      "ein": [
+        "B001"
+      ],
+      "x": 480,
+      "y": 40
+    },
+    {
+      "id": "Q2",
+      "typ": "Q",
+      "ein": [
+        "B002"
+      ],
+      "x": 480,
+      "y": 140
+    },
+    {
+      "id": "Q3",
+      "typ": "Q",
+      "ein": [
+        "B003"
+      ],
+      "x": 480,
+      "y": 240
+    }
+  ]
+}

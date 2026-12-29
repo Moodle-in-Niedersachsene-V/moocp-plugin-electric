@@ -1,0 +1,319 @@
+{
+  "titel": "Treppenhaus",
+  "aufgabentext": "Der Taster S1 schaltet das Flurlicht E1 sofort ein; nach dem Loslassen leuchtet es noch 60 Sekunden, erneutes Drücken beginnt die Zeit neu.\n\nDie Außenleuchte E2 brennt montags bis freitags von 18:00 bis 22:00 Uhr.\n\nDer Lüfter M1 läuft 10 Sekunden nach dem Einschalten von S2 an und nach dem Ausschalten noch 30 Sekunden nach.",
+  "zeitbausteine": true,
+  "eingaenge": [
+    {
+      "id": "I1",
+      "name": "S1",
+      "art": "taster_schliesser",
+      "text": "Taster im Flur"
+    },
+    {
+      "id": "I2",
+      "name": "S2",
+      "art": "schalter",
+      "text": "Schalter Lüftung"
+    }
+  ],
+  "ausgaenge": [
+    {
+      "id": "Q1",
+      "name": "E1",
+      "text": "Flurlicht"
+    },
+    {
+      "id": "Q2",
+      "name": "E2",
+      "text": "Außenleuchte",
+      "anlaufschutz": false
+    },
+    {
+      "id": "Q3",
+      "name": "M1",
+      "text": "Lüfter"
+    }
+  ],
+  "anforderungen": [
+    {
+      "id": "taster",
+      "art": "immer",
+      "ausdruck": "S1 -> E1",
+      "punkte": 1,
+      "text": "Solange S1 gedrückt ist, brennt das Flurlicht."
+    },
+    {
+      "id": "nur_taster",
+      "art": "immer",
+      "ausdruck": "steigt(E1) -> S1",
+      "punkte": 1,
+      "text": "Das Flurlicht geht nur durch S1 an."
+    },
+    {
+      "id": "nur_schalter",
+      "art": "immer",
+      "ausdruck": "steigt(M1) -> S2",
+      "punkte": 1,
+      "text": "Der Lüfter läuft nur bei eingeschaltetem S2 an."
+    },
+    {
+      "id": "nachlauf",
+      "art": "zeitablauf",
+      "punkte": 3,
+      "text": "Nach dem Loslassen leuchtet das Flurlicht 60 Sekunden.",
+      "beginn": "2026-03-02T12:00:00",
+      "ablauf": [
+        {
+          "bei": 1,
+          "ein": [
+            "S1"
+          ]
+        },
+        {
+          "bei": 2,
+          "aus": [
+            "S1"
+          ]
+        }
+      ],
+      "erwartet": [
+        {
+          "von": 0,
+          "bis": 1,
+          "gilt": "nicht E1"
+        },
+        {
+          "von": 1,
+          "bis": 61.5,
+          "gilt": "E1"
+        },
+        {
+          "von": 62.5,
+          "bis": 70,
+          "gilt": "nicht E1"
+        }
+      ]
+    },
+    {
+      "id": "neustart",
+      "art": "zeitablauf",
+      "punkte": 2,
+      "text": "Erneutes Drücken beginnt die Zeit neu.",
+      "beginn": "2026-03-02T12:00:00",
+      "setzt_voraus": [
+        "nachlauf"
+      ],
+      "ablauf": [
+        {
+          "bei": 1,
+          "ein": [
+            "S1"
+          ]
+        },
+        {
+          "bei": 2,
+          "aus": [
+            "S1"
+          ]
+        },
+        {
+          "bei": 30,
+          "ein": [
+            "S1"
+          ]
+        },
+        {
+          "bei": 31,
+          "aus": [
+            "S1"
+          ]
+        }
+      ],
+      "erwartet": [
+        {
+          "von": 62,
+          "bis": 90.5,
+          "gilt": "E1"
+        },
+        {
+          "von": 91.5,
+          "bis": 100,
+          "gilt": "nicht E1"
+        }
+      ]
+    },
+    {
+      "id": "aussen",
+      "art": "zeitablauf",
+      "punkte": 3,
+      "text": "Die Außenleuchte brennt werktags von 18 bis 22 Uhr.",
+      "beginn": "2026-03-02T17:59:50",
+      "ablauf": [
+        {
+          "bei": 20,
+          "uhr": "2026-03-02T21:59:50"
+        },
+        {
+          "bei": 40,
+          "uhr": "2026-03-07T19:00:00"
+        }
+      ],
+      "erwartet": [
+        {
+          "von": 0,
+          "bis": 9.5,
+          "gilt": "nicht E2"
+        },
+        {
+          "von": 10.5,
+          "bis": 20,
+          "gilt": "E2"
+        },
+        {
+          "von": 20,
+          "bis": 29.5,
+          "gilt": "E2"
+        },
+        {
+          "von": 30.5,
+          "bis": 40,
+          "gilt": "nicht E2"
+        },
+        {
+          "von": 40,
+          "bis": 45,
+          "gilt": "nicht E2"
+        }
+      ]
+    },
+    {
+      "id": "luefter",
+      "art": "zeitablauf",
+      "punkte": 3,
+      "text": "Der Lüfter läuft 10 Sekunden später an und 30 Sekunden nach.",
+      "beginn": "2026-03-02T12:00:00",
+      "ablauf": [
+        {
+          "bei": 1,
+          "ein": [
+            "S2"
+          ]
+        },
+        {
+          "bei": 50,
+          "aus": [
+            "S2"
+          ]
+        }
+      ],
+      "erwartet": [
+        {
+          "von": 0,
+          "bis": 10.5,
+          "gilt": "nicht M1"
+        },
+        {
+          "von": 11.5,
+          "bis": 79.5,
+          "gilt": "M1"
+        },
+        {
+          "von": 80.5,
+          "bis": 90,
+          "gilt": "nicht M1"
+        }
+      ]
+    }
+  ],
+  "anzeige": {
+    "feedback": true,
+    "musterloesung": true,
+    "export": false
+  },
+  "ausgangsstellung": {
+    "bloecke": []
+  },
+  "musterloesung": {
+    "bloecke": [
+      {
+        "id": "B001",
+        "typ": "TREPPE",
+        "ein": [
+          "I1"
+        ],
+        "par": {
+          "t": 60000,
+          "tv": 0,
+          "tvl": 0
+        },
+        "x": 200,
+        "y": 40
+      },
+      {
+        "id": "B002",
+        "typ": "WOCHE",
+        "ein": [],
+        "par": {
+          "nocken": [
+            {
+              "tage": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "ein": "18:00",
+              "aus": "22:00"
+            },
+            null,
+            null
+          ],
+          "impuls": false
+        },
+        "x": 200,
+        "y": 140
+      },
+      {
+        "id": "B003",
+        "typ": "EAV",
+        "ein": [
+          "I2"
+        ],
+        "par": {
+          "th": 10000,
+          "tl": 30000
+        },
+        "x": 200,
+        "y": 240
+      },
+      {
+        "id": "Q1",
+        "typ": "Q",
+        "ein": [
+          "B001"
+        ],
+        "x": 480,
+        "y": 40
+      },
+      {
+        "id": "Q2",
+        "typ": "Q",
+        "ein": [
+          "B002"
+        ],
+        "x": 480,
+        "y": 140
+      },
+      {
+        "id": "Q3",
+        "typ": "Q",
+        "ein": [
+          "B003"
+        ],
+        "x": 480,
+        "y": 240
+      }
+    ]
+  }
+}

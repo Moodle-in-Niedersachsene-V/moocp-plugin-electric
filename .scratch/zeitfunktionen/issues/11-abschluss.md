@@ -18,3 +18,5 @@ Alles, was das Verhalten beschreibt, passt zum neuen Stand.
 ## Comments
 - Der Skill sagt der Lehrkraft: Eine Formregel zum Zeitwert und ein `zeitablauf` zum selben Relais können beide Punkte kosten.
 - Formatbeschreibungen in beiden Werkzeugdateien (`logik_werkzeuge.dart`, `stromlaufplan_werkzeuge.dart`) ergänzen.
+
+- Aus Ticket 08/10: Der Editor einer Stromlaufplanaufgabe spielt Gegenbeispiele nicht ab (nur Textliste), das bleibt so. `web/gemeinsam/editor/debug-abschnitte.js` (Schlüssel der Anforderungen) kennt `beginn`, `ablauf`, `erwartet` noch nicht: prüfen, ob die Debug-Ansicht sie zeigen muss. Der CHANGELOG-Eintrag aus Ticket 08 wird mit den übrigen Zeilen zu einer Überschrift je nennenswerter Änderung zusammengefasst.

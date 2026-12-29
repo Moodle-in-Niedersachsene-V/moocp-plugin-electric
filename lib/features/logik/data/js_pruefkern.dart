@@ -13,10 +13,12 @@ import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
 import '../domain/teilloesung.dart';
 import 'kern_klebstoff.dart';
+import 'stack_quellen.dart' show kalenderDatei, zeitPruefDateien;
 import 'web_ordner.dart';
 
-/// Der Prüfkern des Baukastens (`ausdruck.js`, `auswertung.js`, `logo-sim.js`, `logo-pruef.js`, `logo-teil.js`),
-/// ausgeführt in einer eigenen [JsEngine].
+/// Der Prüfkern des Baukastens (`ausdruck.js`, `auswertung.js`, `logo-sim.js`, `logo-pruef.js`, `logo-teil.js` und für
+/// Aufgaben mit Zeit `kalender.js`, `logo-zeit.js`, `erkundung.js`, `zeitablauf.js`, `logo-zeitpruef.js`), ausgeführt
+/// in einer eigenen [JsEngine].
 ///
 /// Eine Instanz besitzt ihre Engine; wer sie anlegt, ruft [freigeben]. Die
 /// Engine ist nicht für nebenläufigen Zugriff gedacht, die Aufrufe laufen
@@ -37,15 +39,27 @@ class JsPruefkern implements Pruefkern {
     try {
       // Erst lesen, dann auswerten: Fehlt der ganze Ordner, nennt die Meldung
       // die Datei des Prüfkerns und nicht die gemeinsame.
-      final kern = [
-        for (final datei in ['logo-sim.js', 'logo-pruef.js', 'logo-teil.js'])
-          _dateiLesen(p.join(web.path, 'logik', 'kern', datei)),
-      ];
+      String kernDatei(String datei) =>
+          _dateiLesen(p.join(web.path, 'logik', 'kern', datei));
+      String gemeinsameDatei(String datei) =>
+          _dateiLesen(p.normalize(p.join(web.path, datei)));
+      final sim = kernDatei('logo-sim.js');
+      final pruefung = [kernDatei('logo-pruef.js'), kernDatei('logo-teil.js')];
       final gemeinsam = [
-        for (final datei in gemeinsameKernDateien)
-          _dateiLesen(p.normalize(p.join(web.path, datei))),
+        for (final datei in gemeinsameKernDateien) gemeinsameDatei(datei),
       ];
-      for (final code in [...gemeinsam, ...kern]) {
+      final zeit = [gemeinsameDatei(kalenderDatei), kernDatei('logo-zeit.js')];
+      final zeitPruefung = [
+        for (final datei in zeitPruefDateien) gemeinsameDatei(datei),
+        kernDatei('logo-zeitpruef.js'),
+      ];
+      for (final code in [
+        ...gemeinsam,
+        sim,
+        ...zeit,
+        ...pruefung,
+        ...zeitPruefung,
+      ]) {
         _auswerten(engine, code);
       }
       _auswerten(engine, kernKlebstoff);
@@ -75,6 +89,10 @@ class JsPruefkern implements Pruefkern {
         _alsAntwort(() => Bericht.ausJson(JsonObjekt.von(b, 'Bericht $i'))),
     ];
   }
+
+  @override
+  List<String> zeitMeldungen(Logikaufgabe aufgabe) =>
+      _texte(_rufe('zeitMeldungen', [aufgabe.alsJson()]));
 
   @override
   List<String> uebersetzungsfehler(Logikaufgabe aufgabe, Schaltung schaltung) =>

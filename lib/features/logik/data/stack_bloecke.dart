@@ -39,6 +39,7 @@ Map<String, Object?> editorAufgabe(Logikaufgabe a) => {
   'aufgabentext': ?a.aufgabentext,
   'eingaenge': [for (final e in a.eingaenge) e.alsJson()],
   'ausgaenge': _ausgaenge(a),
+  if (a.zeitbausteine) 'zeitbausteine': true,
   'anforderungen': [
     for (final x in a.anforderungen)
       a.anzeige.feedback == true ? x.alsJson() : (x.alsJson()..remove('text')),
@@ -66,14 +67,15 @@ String editorCode(
   required int kennung,
   required int schluessel,
 }) {
+  final q = quellen.fuer(aufgabe);
   final teile = [
-    quellen.logoSim,
-    quellen.logoPruef,
-    quellen.hilfe,
-    quellen.editor,
+    q.logoSim,
+    q.logoPruef,
+    q.hilfe,
+    q.editor,
   ].map(ohneKommentareUndEinzug);
   final start = einsetzen(editorStart, {
-    'CSS': jsonEncode(ohneKommentareUndEinzug(quellen.editorCss)),
+    'CSS': jsonEncode(ohneKommentareUndEinzug(q.editorCss)),
     'AUFGABE': jsonEncode(editorAufgabe(aufgabe)),
     'DIAGNOSE': 'false',
     'DATEINAME': jsonEncode(dateinameZu(aufgabe.titel)),
@@ -96,15 +98,17 @@ String musterCode(StackQuellen quellen, Logikaufgabe aufgabe) {
   if (muster == null) {
     throw const StackFrageFehler('Die Aufgabe hat keine Musterlösung.');
   }
-  final teile = [quellen.logoSim, quellen.editor].map(ohneKommentareUndEinzug);
+  final q = quellen.fuer(aufgabe);
+  final teile = [q.logoSim, q.editor].map(ohneKommentareUndEinzug);
   final klein = {
     'titel': ?aufgabe.titel,
     'eingaenge': [for (final e in aufgabe.eingaenge) e.alsJson()],
     'ausgaenge': _ausgaenge(aufgabe),
+    if (aufgabe.zeitbausteine) 'zeitbausteine': true,
     'anzeige': {'feedback': false, 'musterloesung': false, 'export': false},
   };
   final start = einsetzen(musterStart, {
-    'CSS': jsonEncode(ohneKommentareUndEinzug(quellen.editorCss)),
+    'CSS': jsonEncode(ohneKommentareUndEinzug(q.editorCss)),
     'AUFGABE': jsonEncode(klein),
     'MUSTER': jsonEncode(muster.alsJson()),
     'STARTFEHLER': startFehler,

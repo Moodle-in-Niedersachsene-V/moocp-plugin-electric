@@ -5,6 +5,7 @@ import '../domain/json_lesen.dart';
 import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
+import '../domain/zeitablauf.dart';
 
 /// Übersetzt Logikaufgabe und Antwort in Maxima-Daten für `lk_bewerte`
 /// (`web/logik/kern/logo-kern.mac`), ohne Maxima zu starten. STACK bekommt
@@ -30,6 +31,13 @@ class MaximaUebersetzung {
   /// [LogikFormatFehler] bei unbekannter Art, unbekannter Voraussetzung oder
   /// ungültigem Ausdruck.
   String aufgabeZuMaxima(Logikaufgabe aufgabe) {
+    if (aufgabe.zeitbausteine ||
+        aufgabe.anforderungen.any((a) => a.art == artZeitablauf)) {
+      throw const LogikFormatFehler(
+        'Der Maxima-Kern rechnet keine Zeit; Aufgaben mit Zeitbausteinen '
+        'bewertet nur der JS-Kern.',
+      );
+    }
     final anforderungen = aufgabe.anforderungen;
     final index = {for (final (k, a) in anforderungen.indexed) a.id: k + 1};
     final arten = [

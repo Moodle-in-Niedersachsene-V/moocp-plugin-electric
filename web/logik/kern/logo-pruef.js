@@ -12,6 +12,11 @@
  * Läuft unverändert in Node (require) und im Browser (window.LogoPruef; dort
  * müssen gemeinsam/kern/auswertung.js und kern/logo-sim.js vorher geladen sein).
  *
+ * Aufgaben mit Zeitbausteinen (`aufgabe.zeitbausteine`) rechnet kern/logo-zeitpruef.js: Die Funktionen hier reichen sie
+ * an LogoPruef.zeit weiter, das diese Datei beim Laden setzt. Aufgaben ohne sie laden weder diese noch die Zeitkerne,
+ * und Maxima rechnet keine Zeit; die Übereinstimmung mit Maxima gilt für Aufgaben ohne Zeit (ADR 0029).
+ *
+ *   uebersetze(aufgabe, schaltung[, fremde]) → Netz wie LogoSim.uebersetze; ohne Freigabe sind Zeitbausteine unbekannt
  *   aufgabeDaten(aufgabe) → daten       Gegenstück zum ersten Argument von lk_bewerte
  *   bewerteListe(daten, antwort)        Port von lk_bewerte; antwort = [bl, aus] (Zahlenliste wie
  *                                       LogoSim.antwortListe sie liefert), Ergebnis false oder
@@ -26,7 +31,7 @@
  *   gegenbeispielText(aufgabe, netz, start, ablauf) → Zeilen des nachgespielten Gegenbeispiels
  *   Die Teillösungen der Schema-Prüfung stehen in kern/logo-teil.js, das LogoPruef erweitert.
  *
- * daten = { art, nAus, anf, grenze }
+ * daten = { art, nAus, anf, grenze } (mit Zeit zusätzlich zeit: true und die Namen, siehe logo-zeitpruef.js)
  *   art      je Eingang 0 Taster Schließer, 1 Taster Öffner, 2 Schalter
  *   nAus     Zahl der Ausgänge der Aufgabe
  *   anf      je Anforderung { typ (1 immer, 2 erreichbar), f, bed, punkte, voraus, ausgaenge }
@@ -117,8 +122,33 @@
     return [...k].sort((x, y) => x - y);
   }
 
+  // ------------------------------------------------------------------
+  // Weiche zu den Aufgaben mit Zeitbausteinen
+  // ------------------------------------------------------------------
+  const mitZeit = (aufgabe) => aufgabe.zeitbausteine === true;
+
+  function zeitKern() {
+    if (!api.zeit) throw new Error('LogoPruef: Für Aufgaben mit Zeitbausteinen muss logik/kern/logo-zeitpruef.js geladen sein.');
+    return api.zeit;
+  }
+
+  /**
+   * LogoSim.uebersetze mit der Freigabe der Aufgabe: Ohne `zeitbausteine` sind die Zeitbausteine unbekannt, auch wenn
+   * die Zeitkerne geladen sind. Ein Typ mit Parametern ist ein Zeitbaustein.
+   */
+  function uebersetze(aufgabe, schaltung, fremde) {
+    const netz = LogoSim.uebersetze(aufgabe, schaltung, fremde);
+    if (mitZeit(aufgabe)) return netz;
+    for (const b of netz.plan) {
+      if (!LogoSim.TYPEN[b.typ].pruefePar) continue;
+      netz.fehler = netz.fehler.filter((satz) => !satz.startsWith(`${b.id}: `)).concat(`${b.id}: unbekannter Baustein „${b.typ}“.`);
+    }
+    return netz;
+  }
+
   /** Aufgabe → daten (siehe Kopf); wirft bei unbekannter Art oder Voraussetzung wie aufgabeZuMaxima. */
   function aufgabeDaten(aufgabe) {
+    if (mitZeit(aufgabe)) return zeitKern().aufgabeDaten(aufgabe);
     const namen = LogoSim.namensraum(aufgabe);
     const anf = aufgabe.anforderungen || [];
     const index = new Map(anf.map((a, k) => [a.id, k]));
@@ -174,7 +204,7 @@
    */
   function ohneKreis(bl) {
     const quellen = bl.map((b) => b.slice(1, 1 + NE[b[0] - 1]).filter((q) => q > 0).map((q) => q - 1));
-    return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] >= 8)).length === 0;
+    return LogoSim.kreiseOhneMerker(quellen, bl.map((b) => b[0] === 8 || b[0] === 9)).length === 0;
   }
 
   /** Eingänge (ab 1), die in der Stellung p auf 1 stehen (lk_ein). */
@@ -309,6 +339,7 @@
    * Schaltung. Innen zählt alles ab 0 (Eingänge, Bausteine); nach außen (start, ablauf) ab 1 wie in Maxima.
    */
   function bewerteListe(daten, antwort) {
+    if (daten.zeit) return zeitKern().bewerteListe(daten, antwort);
     const { art, nAus, anf } = daten;
     const grenze = daten.grenze === undefined ? GRENZE : daten.grenze;
     if (!(Array.isArray(antwort) && antwort.length === 2)) return false;
@@ -600,6 +631,8 @@
   function sucher(daten, antwort, optionen) {
     const abkuerzen = !(optionen && optionen.ohneAbkuerzung);
     const fertig = { weiter: () => true, hinweis: () => null };
+    // Mit Zeit gibt es keine Suche nach dem Einzelfehler (ADR 0029).
+    if (daten.zeit) return fertig;
     const r0 = Array.isArray(antwort) ? bewerteListe(daten, antwort) : false;
     const [bl, aus] = Array.isArray(antwort) ? antwort : [];
     const hoechst = hoechstpunkte(daten);
@@ -740,17 +773,26 @@
     if (ergebnis === false) return { ...leer, fehler: ['Prüfkern: Schaltung ungültig oder zu groß.'], ms };
     const [punkte, liste, zustaende] = ergebnis;
     const schwingt = liste[0][0] === 0;
+    const gegenbeispiel = (k) => {
+      const [, , start, ablauf, zeit] = liste[k];
+      // Ein fünftes Element gibt es nur mit Zeit: Dann beschreibt die Spur den Ablauf, nicht Eingangswechsel allein.
+      if (zeit) return zeitKern().gegenbeispiel(aufgabe, netz, liste[k], k === 0 ? null : anf[k - 1]);
+      return { start, ablauf, gegenbeispiel: gegenbeispielText(aufgabe, netz, start, ablauf) };
+    };
     const ergebnisse = [STABIL].concat(anf.map((a) => ({ id: a.id, text: a.text, punkte: a.punkte || 0 }))).map((basis, k) => {
       const [erf, erreicht, start, ablauf] = liste[k];
       // erf 2: nicht verletzt, aber die Bedingung tritt nie ein; kein Gegenbeispiel, zählt nicht.
       const r = { ...basis, erfuellt: erf !== 0, erreicht };
-      if (erf === 0 && (k === 0 || anf[k - 1].art === 'immer')) {
-        Object.assign(r, { start, ablauf, gegenbeispiel: gegenbeispielText(aufgabe, netz, start, ablauf) });
+      if (erf === 0 && (k === 0 || anf[k - 1].art === 'immer' || liste[k][4])) {
+        const g = gegenbeispiel(k);
+        const schwinger = g.schwinger;
+        delete g.schwinger;
+        Object.assign(r, g);
         if (k === 0) {
           // Schwingen: den Ablauf nachspielen und die Bausteine nennen, die
           // ständig hin- und herschalten (Ids, im Editor markierbar).
-          let z = LogoSim.einschalten(netz, start);
-          for (const [i] of ablauf) if (z.stabil) z = LogoSim.schritt(netz, z, i);
+          let z = schwinger ? { schwinger } : LogoSim.einschalten(netz, start);
+          if (!schwinger) for (const [i] of ablauf) if (z.stabil) z = LogoSim.schritt(netz, z, i);
           r.schwingend = z.schwinger.filter((id, n, alle) => alle.indexOf(id) === n);
           r.text = 'Keine Bewertung möglich: Die Schaltung schwingt. ' + (r.schwingend.length
             ? `${r.schwingend.join(', ')} ${r.schwingend.length === 1 ? 'schaltet' : 'schalten'} ständig hin und her (Rückkopplung).`
@@ -802,7 +844,7 @@
    * LogoSim.uebersetze); die Anforderungen sehen sie nie.
    */
   function bericht(aufgabe, schaltung, daten, vorgabe, fremde) {
-    const netz = LogoSim.uebersetze(aufgabe, schaltung, fremde);
+    const netz = uebersetze(aufgabe, schaltung, fremde);
     if (netz.fehler.length) return berichtAus(aufgabe, netz, null, 0);
     const d = daten || aufgabeDaten(aufgabe);
     const antwort = LogoSim.antwortAusNetz(netz);
@@ -828,6 +870,8 @@
    * beider Schaltungen nach der Folge | { unbestimmt: text } (zu groß oder eine Schaltung ungültig).
    */
   function vergleiche(aufgabe, alt, neu) {
+    // Die Suche kennt Zeit nur als Ereignis: Zwei Schaltungen mit verschiedenen Zeiten sähen gleich aus.
+    if (mitZeit(aufgabe)) return { unbestimmt: 'Mit Zeitbausteinen lässt sich das Verhalten zweier Schaltungen nicht vergleichen.' };
     const netzAlt = LogoSim.uebersetze(aufgabe, alt);
     const netzNeu = LogoSim.uebersetze(aufgabe, neu);
     const fehler = netzAlt.fehler.concat(netzNeu.fehler);
@@ -996,7 +1040,7 @@
     return {
       aendere(schaltung, schreibe) {
         const meins = ++lauf;
-        const netz = LogoSim.uebersetze(aufgabe, schaltung, true);
+        const netz = uebersetze(aufgabe, schaltung, true);
         if (netz.fehler.length) throw new Error('Schaltung ungültig: ' + netz.fehler.join(' '));
         const antwort = LogoSim.antwortAusNetz(netz);
         const antwortText = JSON.stringify(antwort);
@@ -1018,7 +1062,8 @@
     };
   }
 
-  return { GRENZE, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
-    // für kern/logo-teil.js und die Kerntests
-    intern: { hoechstpunkte, alleHinweise, anwende } };
+  const api = { GRENZE, uebersetze, aufgabeDaten, vergleiche, bewerteListe, sucher, sucheKorrektur, kennzeichen, bereinigeText, auswertungText, auswerter, bericht, berichtAus, gegenbeispielText, korrekturText, STABIL,
+    // für kern/logo-teil.js, kern/logo-zeitpruef.js und die Kerntests
+    intern: { hoechstpunkte, alleHinweise, anwende, praedikat, ausgaengeIn, geraet, ausgabeText, schrittWort, jetzt } };
+  return api;
 });

@@ -282,17 +282,41 @@ void main() {
 
   group('Aufgabe', () {
     test('die Beispiele ohne Zeit schreiben kein neues Feld', () {
+      final ohneZeit = <String>{};
       for (final ordner in Directory(
         'test/logik/beispiele',
       ).listSync().whereType<Directory>()) {
         final datei = File('${ordner.path}/aufgabe.json');
         if (!datei.existsSync()) continue;
-        final text = jsonEncode(
-          Logikaufgabe.ausJsonText(datei.readAsStringSync()).alsJson(),
-        );
+        final aufgabe = Logikaufgabe.ausJsonText(datei.readAsStringSync());
+        if (aufgabe.zeitbausteine) continue;
+        ohneZeit.add(ordner.uri.pathSegments.lastWhere((s) => s.isNotEmpty));
+        final text = jsonEncode(aufgabe.alsJson());
         expect(text, isNot(contains('zeitbausteine')));
         expect(text, isNot(contains('"par"')));
       }
+      expect(ohneZeit, {'hauptschalter', 'muehle-band', 'steinmuehle'});
+    });
+
+    test('das Beispiel mit Zeit übersteht Lesen und Schreiben', () {
+      final text = File('test/logik/beispiele/treppenhaus/aufgabe.json')
+          .readAsStringSync();
+      final geschrieben = Logikaufgabe.ausJsonText(text).alsJson();
+      expect(geschrieben['zeitbausteine'], true);
+      expect(
+        jsonDecode(
+          jsonEncode(
+            Logikaufgabe.ausJson(
+              JsonObjekt.von(jsonDecode(jsonEncode(geschrieben)), ''),
+            ).alsJson(),
+          ),
+        ),
+        jsonDecode(jsonEncode(geschrieben)),
+      );
+      expect(
+        jsonEncode(geschrieben['musterloesung']),
+        jsonEncode((jsonDecode(text) as Map)['musterloesung']),
+      );
     });
 
     test('Freigabe und geänderter Ablauf sind mehr als Form', () {

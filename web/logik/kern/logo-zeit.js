@@ -17,6 +17,13 @@
  * Eingang, b = Planindex, kennung = Bezeichnung des Bausteins, frist = Laufzeit in ms,
  * umwelt = { zeit, uhr: [0|1 je Schaltuhr in Planreihenfolge], keim }.
  * zustand = { w: [Werte aller Bausteine], p: [je Zeitbaustein in Planreihenfolge { phase, start, trg, r, d? }], keim }:
+ *
+ * Mit umwelt.unbestimmt = true (nur für `zeitablauf`) rechnet rechne dreiwertig: 0, 1 und 2 (unbestimmt). Der
+ * Zufallsgenerator zieht dann nicht; seine Ausgabe ist von der Flanke bis zum vollen TH oder TL unbestimmt. Ein
+ * Zeitbaustein, der einen unbestimmten Eingang liest, bleibt unbestimmt (phase 'unbestimmt'). So ist ein Wert 0 oder 1
+ * bei jedem Keim derselbe. Ob eine Schaltung nur bei manchen Zeiten schwingt, sagt diese Rechnung nicht; das findet
+ * die Suche der Bewertung, die jede Reihenfolge der Abläufe geht.
+ *
  * trg und r sind die zuletzt gelesenen Eingänge 1 und 2 (Flankenerkennung), start der Sollzeitpunkt, ab dem die
  * Schwellen zählen, d die gezogene Zeit des Zufallsgenerators.
  *
@@ -33,6 +40,9 @@
   if (!ElektroKalender) throw new Error('LogoZeit: ElektroKalender (gemeinsam/kern/kalender.js) muss vorher geladen sein.');
 
   const RASTER = 10;
+  /** Der dritte Wert: 0 oder 1, je nach Zufall. */
+  const UNBESTIMMT = 2;
+  const negiert = (v, neg) => (v === UNBESTIMMT ? v : v ^ neg);
   const HOECHSTZEIT = (99 * 60 + 59) * 60000;
   const MINUTE = 60000;
   const TAG = 1440 * MINUTE;
@@ -152,20 +162,32 @@
 
   const stoppe = (p, phase) => starte(p, phase, null);
 
-  /** Ein-/Ausschaltverzögerung; mit `zufall` wird die Zeit an der Flanke aus 0 bis TH oder TL gezogen. */
+  /**
+   * Ein-/Ausschaltverzögerung; mit `zufall` wird die Zeit an der Flanke aus 0 bis TH oder TL gezogen. Ohne `ziehe`
+   * (dreiwertig) ist unbekannt, wann er schaltet: Er wartet die volle Zeit ab und ist bis dahin unbestimmt (p.offen).
+   * Eine Flanke vor deren Ende lässt offen, ob er schon geschaltet hatte, also beginnt wieder eine unbestimmte Zeit.
+   */
   function verzoegerung(zufall) {
     const laufe = (p, phase, max, zeit, ziehe) => {
       starte(p, phase, zeit);
-      if (zufall) p.d = ziehe(max);
+      if (!zufall) return;
+      if (ziehe) p.d = ziehe(max);
+      else {
+        p.d = max;
+        p.offen = 1;
+      }
     };
     return {
       lies(p, [trg], par, zeit, ziehe) {
+        const offen = zufall && !ziehe;
         if (trg && !p.trg) {
-          if (p.phase === 'tl') stoppe(p, 'an');
-          else if (p.phase !== 'an') laufe(p, 'th', par.th, zeit, ziehe);
+          if (p.phase === 'tl') {
+            if (offen) laufe(p, 'th', par.th, zeit, ziehe);
+            else stoppe(p, 'an');
+          } else if (p.phase !== 'an') laufe(p, 'th', par.th, zeit, ziehe);
         } else if (!trg && p.trg) {
-          if (p.phase === 'th') stoppe(p, 'aus');
-          else if (p.phase === 'an') laufe(p, 'tl', par.tl, zeit, ziehe);
+          if (p.phase === 'th' && !offen) stoppe(p, 'aus');
+          else if (p.phase === 'th' || p.phase === 'an') laufe(p, 'tl', par.tl, zeit, ziehe);
         }
       },
       naechst(p, par) {
@@ -174,7 +196,7 @@
         const ein = p.phase === 'th';
         return { nach: zufall ? p.d : max, phase: ein ? 'an' : 'aus', art: ein ? 'ein' : 'aus', sofort: max === 0 };
       },
-      ausgang: (p) => (p.phase === 'an' || p.phase === 'tl' ? 1 : 0),
+      ausgang: (p) => (p.offen && (p.phase === 'th' || p.phase === 'tl') ? UNBESTIMMT : p.phase === 'an' || p.phase === 'tl' ? 1 : 0),
     };
   }
 
@@ -274,7 +296,7 @@
       kombi[j] = { id: plan[j].id, typ: 'Q', quellen: [{ art: 'e', i: signale + n }], negEin: [0], negAus: 0 };
     });
     const uhren = zeit.filter((j) => istUhr(plan[j].typ)).map((j) => schaltplan(plan[j].typ, plan[j].par));
-    daten = { zeit, signale, kombi, uhren };
+    daten = { zeit, signale, kombi, uhren, zufall: plan.some((b) => b.typ === 'ZUFALL') };
     NETZE.set(netz.plan, daten);
     return daten;
   }
@@ -293,6 +315,51 @@
   // ------------------------------------------------------------------
   // Rechnen
   // ------------------------------------------------------------------
+  /** Ein unbestimmter Zeitbaustein hat keine Schwelle mehr. */
+  const naechsteSchwelle = (typ, p, par) => (p.phase === 'unbestimmt' ? null : typ.naechst(p, par));
+  const ausgangVon = (typ, p) => (p.phase === 'unbestimmt' ? UNBESTIMMT : typ.ausgang(p));
+
+  /**
+   * Ein Baustein dreiwertig: über alle Belegungen der unbestimmten Eingänge (und eines unbestimmten Speichers) dasselbe
+   * Ergebnis, sonst unbestimmt. So gilt für jeden Typ die Funktion aus LogoSim.
+   */
+  function wertDrei(typ, e, alt) {
+    const offen = [];
+    e.forEach((x, k) => { if (x === UNBESTIMMT) offen.push(k); });
+    const speicher = typ.speichernd && alt === UNBESTIMMT ? 1 : 0;
+    let ergebnis = null;
+    for (let m = 0; m < 1 << (offen.length + speicher); m++) {
+      const b = e.slice();
+      offen.forEach((k, i) => { b[k] = (m >> i) & 1; });
+      const a = speicher ? (m >> offen.length) & 1 : alt;
+      const r = typ.speichernd ? (b[1] === 1 ? 0 : b[0] === 1 ? 1 : a) : typ.f(b) ? 1 : 0;
+      if (ergebnis !== null && r !== ergebnis) return UNBESTIMMT;
+      ergebnis = r;
+    }
+    return ergebnis;
+  }
+
+  /** LogoSim.einschwingen mit drei Werten (dieselbe Reihenfolge und Grenze). */
+  function einschwingenDrei(plan, sig, werteAlt) {
+    const w = werteAlt.slice();
+    const grenze = 2 * plan.length + 4;
+    let zuletzt = [];
+    for (let zyklus = 0; zyklus < grenze; zyklus++) {
+      zuletzt = [];
+      plan.forEach((b, j) => {
+        const typ = LogoSim.TYPEN[b.typ];
+        const e = b.quellen.map((q, k) => (q === null ? typ.offen : negiert(q.art === 'e' ? sig[q.i] : q.art === 'x' ? 0 : w[q.i], b.negEin[k])));
+        const neu = negiert(wertDrei(typ, e, negiert(w[j], b.negAus)), b.negAus);
+        if (neu !== w[j]) {
+          w[j] = neu;
+          zuletzt.push(b.id);
+        }
+      });
+      if (!zuletzt.length) return { werte: w, stabil: true };
+    }
+    return { werte: w, stabil: false, schwinger: zuletzt };
+  }
+
   function uebernimm(p, n) {
     if (n.neu) p.start += n.nach;
     p.phase = n.phase;
@@ -306,7 +373,10 @@
    * gleichzeitig ihre Eingänge; bis sich kein Zeitausgang mehr ändert. So erzeugen Zwischenwerte keine Flanken.
    */
   function rechne(netz, zustand, ein, umwelt) {
-    const { zeit, signale, kombi } = netzDaten(netz);
+    const { zeit, signale, kombi, zufall } = netzDaten(netz);
+    const drei = umwelt.unbestimmt === true;
+    // Unbestimmtes entsteht nur an einem Zufallsgenerator; ohne ihn ist die zweiwertige Rechnung dieselbe.
+    const schwinge = drei && zufall ? einschwingenDrei : LogoSim.einschwingen;
     const plan = netz.plan;
     const p = kopie(zustand.p);
     let keim = zustand.keim;
@@ -319,8 +389,8 @@
       let uhr = 0;
       return zeit.map((j, n) => {
         const b = plan[j];
-        const q = istUhr(b.typ) ? (umwelt.uhr && umwelt.uhr[uhr++]) || 0 : TYPEN[b.typ].ausgang(p[n]);
-        return q ^ b.negAus;
+        const q = istUhr(b.typ) ? (umwelt.uhr && umwelt.uhr[uhr++]) || 0 : ausgangVon(TYPEN[b.typ], p[n]);
+        return negiert(q, b.negAus);
       });
     };
     const ergebnis = (w, stabil, schwinger) => ({ zustand: { w, p, keim }, werte: w, stabil, schwinger: schwinger || [] });
@@ -333,7 +403,7 @@
       const vorher = w.slice();
       zeit.forEach((j, n) => { w[j] = halte[n]; });
       const sig = Array.from({ length: signale }, (x, i) => ein[i] || 0).concat(halte);
-      const r = LogoSim.einschwingen(kombi, sig, w);
+      const r = schwinge(kombi, sig, w);
       w = r.werte;
       if (!r.stabil) return ergebnis(w, false, r.schwinger);
 
@@ -341,10 +411,15 @@
         const b = plan[j];
         if (istUhr(b.typ)) return;
         const typ = TYPEN[b.typ];
-        const e = b.quellen.map((q, k) => (q === null ? 0 : (q.art === 'e' ? ein[q.i] || 0 : q.art === 'x' ? 0 : w[q.i]) ^ b.negEin[k]));
-        typ.lies(p[n], e, b.par, umwelt.zeit, ziehe);
+        const e = b.quellen.map((q, k) => (q === null ? 0 : negiert(q.art === 'e' ? ein[q.i] || 0 : q.art === 'x' ? 0 : w[q.i], b.negEin[k])));
+        if (p[n].phase === 'unbestimmt') return;
+        if (e.includes(UNBESTIMMT)) {
+          p[n] = { phase: 'unbestimmt', start: null, trg: 0, r: 0 };
+          return;
+        }
+        typ.lies(p[n], e, b.par, umwelt.zeit, drei ? null : ziehe);
         p[n].trg = e[0];
-        for (let s = typ.naechst(p[n], b.par); s !== null && s.sofort; s = typ.naechst(p[n], b.par)) uebernimm(p[n], s);
+        for (let s = naechsteSchwelle(typ, p[n], b.par); s !== null && s.sofort; s = naechsteSchwelle(typ, p[n], b.par)) uebernimm(p[n], s);
       });
       if (ausgaenge().every((q, n) => q === w[zeit[n] ])) return ergebnis(w, true);
       schwinger = plan.filter((b, j) => w[j] !== vorher[j]).map((b) => b.id);
@@ -367,7 +442,7 @@
     const liste = [];
     netzDaten(netz).zeit.forEach((j, n) => {
       const b = netz.plan[j];
-      const s = istUhr(b.typ) ? null : TYPEN[b.typ].naechst(zustand.p[n], b.par);
+      const s = istUhr(b.typ) ? null : naechsteSchwelle(TYPEN[b.typ], zustand.p[n], b.par);
       if (s !== null) liste.push({ b: j, kennung: b.id, frist: zustand.p[n].start + s.nach, art: s.art });
     });
     return liste;
@@ -378,7 +453,7 @@
     const n = netzDaten(netz).zeit.indexOf(b);
     const p = kopie(zustand.p);
     if (n >= 0 && !istUhr(netz.plan[b].typ)) {
-      const s = TYPEN[netz.plan[b].typ].naechst(p[n], netz.plan[b].par);
+      const s = naechsteSchwelle(TYPEN[netz.plan[b].typ], p[n], netz.plan[b].par);
       if (s !== null) uebernimm(p[n], s);
     }
     return { zustand: { w: zustand.w.slice(), p, keim: zustand.keim } };

@@ -64,11 +64,12 @@ class ElementErzeuger {
         'anzeige.musterloesung ist true, aber musterloesung fehlt.',
       );
     }
+    final q = _quellen.fuer(aufgabe);
     final teile = [
-      _quellen.logoSim,
-      if (aufgabe.anzeige.feedback == true) _quellen.logoPruef,
-      _quellen.hilfe,
-      abgabe ? _quellen.editorMitAbgabe : _quellen.editor,
+      q.logoSim,
+      if (aufgabe.anzeige.feedback == true) q.logoPruef,
+      q.hilfe,
+      abgabe ? q.editorMitAbgabe : q.editor,
     ].map(ohneKommentareUndEinzug);
     final herunterladen = aufgabe.anzeige.export == true;
     final vollbild = aufgabe.anzeige.vollbild == true;
@@ -89,7 +90,7 @@ class ElementErzeuger {
       code:
           "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
       css: ohneKommentareUndEinzug(
-        [_quellen.editorCss, if (abgabe) _quellen.abgabeCss].join('\n'),
+        [q.editorCss, if (abgabe) q.abgabeCss].join('\n'),
       ),
       papier: (stamm) =>
           DruckFassungErzeuger(_quellen)

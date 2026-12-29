@@ -1,6 +1,6 @@
 # 08 Bewertung der Logikaufgabe
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02, 06, 07
 Merkmale: riskant
 

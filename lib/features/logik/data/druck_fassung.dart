@@ -84,10 +84,11 @@ class DruckFassungErzeuger {
   }
 
   ({String bausteine, String? vorlage}) _zeichne(Logikaufgabe aufgabe) {
+    final quellen = _quellen.fuer(aufgabe);
     final engine = JsEngine();
     try {
       final r = engine.auswerten(
-        '${_quellen.logoSim}\n${_quellen.editor}\n;'
+        '${quellen.logoSim}\n${quellen.editor}\n;'
         'JSON.stringify({bausteine: LogoEditor.druckBausteine(), '
         'vorlage: LogoEditor.druckVorlage(${jsonEncode(aufgabe.alsJson())})})',
       );

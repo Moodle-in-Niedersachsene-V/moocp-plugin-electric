@@ -14,6 +14,10 @@
  * Der Erstellmodus (Option modus 'erstellen') steht in editor/erstellen.js und erstellen.css, die nur dessen Seite lädt:
  * STACK-Frage, Element und Papierfassung sollen ohne ihn kleiner bleiben. Ohne die Datei wirft `starte` in diesem Modus.
  *
+ * Zeitfunktionen (ADR 0029, 0030): Hat die Aufgabe `zeitbausteine: true` und sind kern/logo-zeit.js, editor/zeit-steuerung.js,
+ * editor/zeit-eigenschaften.js, gemeinsam/editor/zeitbasis.js und uhr.js geladen (mit kern/kalender.js und uhr.css), bietet
+ * die Leiste sie an; ein Baustein trägt dann `par`, und die Simulation läuft mit Zeit und Uhr. Sonst sind ihre Typen unbekannt.
+ *
  * Schnittstelle:
  *   const editor = LogoEditor.starte(container, aufgabe, { beiAenderung(editor, seite) { … } });
  *   editor.schaltung()  Schaltungsformat (skills/logikaufgabe/references/format.md) der eigenen Lösung mit Positionen: bloecke[{id, typ, …, x, y}]
@@ -52,6 +56,11 @@
  *                       einpassen() bleiben, der Zoom reicht weiter hinunter. Nur dann gibt es
  *                       editor.setzeWerte(werte): zeichnet die Signale { 'I1': 1, 'B1': 0, 'Q1': 1, … }, je Nummer eines Eingangs
  *                       und je Id eines anderen Bausteins 0 oder 1; was fehlt, bleibt ohne Signal, null zeigt gar keine
+ *                       Mit Zeitfunktionen rechnet der Host auch die Zeit: Der Editor hat dann weder Uhr noch Takt, und
+ *                       editor.setzeWerte(werte, reste) zeigt die Restzeiten { Baustein-Id: ms } unter den Bausteinen
+ *   keim, beginn, jetzt, takt   nur Simulation mit Zeit: Keim des Zufallsgenerators (sonst je Einschalten ein neuer),
+ *                       Kalenderzeit beim Start (sonst die Ortszeit des Rechners), Zeitgeber und Takt wie bei
+ *                       EditorTeile.Zeitbasis. Tests geben sie vor
  *   fuellen             true: der Editor füllt die Höhe seines Behälters (sonst 62 % der Fensterhöhe)
  *   dateiErzeugen       Funktion (stand) → { name, text, mime } für „Speichern“ im Menü „Datei“ (nur mit anzeige.export); fehlt
  *                       sie, speichert der Editor den Stand als JSON; null: Speichern geht hier nicht, der Menüpunkt fehlt.
@@ -80,7 +89,7 @@
  *
  * Bedienung (Bearbeitungsmodus): Bausteine, Eingänge und Ausgänge aus der Leiste ziehen; Leitung vom Ausgang
  * zum Eingang ziehen (oder umgekehrt); ein Leitungsende an einem belegten Eingang aufnehmen und umhängen oder
- * ins Leere ziehen (löscht); Doppelklick auf einen Pin eines Bausteins negiert ihn; Rahmen aufziehen, Umschalt+Klick
+ * ins Leere ziehen (löscht); Doppelklick auf einen Pin eines Bausteins negiert ihn, auf eine Zeitfunktion öffnet er ihre Eigenschaften; Rahmen aufziehen, Umschalt+Klick
  * oder Strg+A wählt mehrere Teile; Pfeiltasten verschieben, Enter öffnet die Eigenschaften, Entf löscht; Rechtsklick öffnet
  * das Menü (Eigenschaften, Hilfe, Löschen); Strg+Mausrad zoomt. Die Tasten stehen in gemeinsam/editor/tasten.js.
  *
@@ -143,7 +152,38 @@
   const KOPF_MAX = 16;
 
   /** Kasten eines Knotens: Baustein, Eingang I oder Ausgang Q. */
-  const kastenVon = (typ) => FORMEN[typ] || (typ === 'I' ? EINGANG : AUSGANG);
+  // Die Zeitfunktionen bringen Seiten mit, die kern/logo-zeit.js, editor/zeit-steuerung.js und editor/zeit-eigenschaften.js
+  // laden (in beliebiger Reihenfolge zu dieser Datei); sie melden sich global an und werden erst beim Gebrauch gelesen.
+  const zeitDa = () => !!(global.LogoZeit && global.LogoZeitSteuerung && global.LogoZeitEigenschaften
+    && EditorTeile.Zeitbasis && EditorTeile.Uhr);
+  const istZeitTyp = (typ) => zeitDa() && global.LogoZeitEigenschaften.TYPEN.includes(typ);
+  const formVon = (typ) => FORMEN[typ] || (istZeitTyp(typ) ? global.LogoZeitEigenschaften.FORMEN[typ] : null);
+  const kastenVon = (typ) => formVon(typ) || (typ === 'I' ? EINGANG : AUSGANG);
+
+  /** Zeilenhöhe der Parameter unter einem Zeitbaustein. */
+  const PAR_ZEILE = 12;
+  /** Die Parameterzeilen unter dem Baustein `b`; leer, wenn er keine Zeitfunktion ist. */
+  function parZeilenVon(b) {
+    if (!istZeitTyp(b.typ)) return [];
+    return global.LogoZeit.pruefePar(b.typ, b.par).length ? ['Parameter fehlerhaft'] : global.LogoZeitEigenschaften.parZeilen(b.typ, b.par);
+  }
+  /** Zeilen, die unter dem Kasten frei bleiben (für die Parameter). */
+  const zeilenUnter = (b) => parZeilenVon(b).length;
+  const parKnoten = (b) => parZeilenVon(b).map((text, i) => {
+    const f = formVon(b.typ);
+    return s('text', { class: 'le-par', x: f.w / 2, y: f.h + 11 + i * PAR_ZEILE, 'text-anchor': 'middle', 'font-size': 10, text });
+  });
+  // Die Restzeit steht in der Zeile der Bausteinnummer: Unter dem Baustein verdeckte sie den nächsten.
+  const nummerMitRest = (id, ms) => `${id} · ${global.LogoZeitEigenschaften.restText(ms)}`;
+
+  /** Zwei Parameter sind gleich, wenn der Prüfkern dieselben Zahlen bekäme (die Reihenfolge der Wochentage zählt nicht). */
+  function parSchluessel(b) {
+    if (!istZeitTyp(b.typ) || global.LogoZeit.pruefePar(b.typ, b.par).length) return JSON.stringify(b.par || null);
+    return JSON.stringify(global.LogoZeit.TYPEN[b.typ].parZuZahlen(b.par));
+  }
+
+  /** Die Ausdrücke einer Anforderung: ihr `ausdruck`, bei der Art `zeitablauf` die Erwartungen. */
+  const ausdrueckeVon = (anf) => (anf.art === 'zeitablauf' ? (anf.erwartet || []).map((e) => e.gilt) : [anf.ausdruck]);
 
   // Pinzahl der Formen muss zur Simulation passen.
   Object.keys(FORMEN).forEach((typ) => {
@@ -159,6 +199,7 @@
     { name: 'Sonderfunktionen', typen: ['RS'] },
   ];
   const TYPNAMEN = { I: 'Eingang (I)', Q: 'Ausgang (Q)', M: 'Merker (M)', AND: 'AND', OR: 'OR', NOT: 'NOT', NAND: 'NAND', NOR: 'NOR', XOR: 'XOR', RS: 'RS-Flipflop' };
+  const typName = (typ) => TYPNAMEN[typ] || (istZeitTyp(typ) ? global.LogoZeitEigenschaften.NAMEN[typ] : typ);
   const TYPINFO = {
     I: 'Eingang: Taster oder Schalter der Anlage',
     Q: 'Ausgang: Gerät der Anlage, zum Beispiel ein Motorschütz',
@@ -488,7 +529,7 @@
       if (b.typ === 'I') return 'Eingang ' + b.eingang;
       if (b.typ === 'Q') return 'Ausgang ' + b.id;
       if (b.typ === 'M') return 'Merker ' + b.id;
-      return `Baustein ${b.id} (${TYPNAMEN[b.typ] || b.typ})`;
+      return `Baustein ${b.id} (${typName(b.typ)})`;
     }
 
     /**
@@ -533,6 +574,7 @@
         if (!g) { fehlt.push(this.knotenName(v)); continue; }
         const gleich = g.typ === v.typ && g.eingang === v.eingang
           && JSON.stringify(g.negEin || null) === JSON.stringify(v.negEin || null) && !!g.negAus === !!v.negAus
+          && parSchluessel(g) === parSchluessel(v)
           && v.ein.every((q, i) => q === null || g.ein[i] === q);
         if (!gleich) anders.push(this.knotenName(v));
       }
@@ -581,6 +623,26 @@
         const id = praefix === 'E' ? 'E' + (++this.zaehlerE) : 'B' + String(++this.zaehler).padStart(3, '0');
         if (!this.knoten(id) && !this.daten.has(id)) return id;
       }
+    }
+
+    /** Bietet die Aufgabe Zeitbausteine an (und ist geladen, was sie brauchen)? Sonst sind ihre Typen unbekannt. */
+    hatZeit() {
+      return zeitDa() && this.aufgabe.zeitbausteine === true;
+    }
+
+    /** Die Form eines Bausteintyps, den man in dieser Aufgabe legen und laden kann, sonst null. */
+    _formVon(typ) {
+      return FORMEN[typ] || (istZeitTyp(typ) && this.hatZeit() ? formVon(typ) : null);
+    }
+
+    /** Neue Parameter eines Zeitbausteins; gibt zurück, ob sich etwas geändert hat. */
+    setzeParameter(id, par) {
+      if (this.nurLesen || this.istFest(id)) return false;
+      const b = this.knoten(id);
+      if (!b || !istZeitTyp(b.typ)) return false;
+      const vorher = this.merke();
+      b.par = klon(par);
+      return this.verbuche(vorher);
     }
 
     /** Nummern der Eingänge, die auf der Fläche liegen. */
@@ -644,11 +706,12 @@
         if (!nr) return null;
         return this.buche(() => { this.bloecke.push({ id: nr, typ: 'M', ein: [null], ...pos }); return nr; });
       }
-      const form = FORMEN[typ];
+      const form = this._formVon(typ);
       if (!form) return null;
       return this.buche(() => {
         const id = this.neueId('B');
-        this.bloecke.push({ id, typ, ein: form.ein.map(() => null), negEin: form.ein.map(() => 0), negAus: false, ...pos });
+        const par = istZeitTyp(typ) ? { par: global.LogoZeitEigenschaften.vorgabePar(typ) } : null;
+        this.bloecke.push({ id, typ, ein: form.ein.map(() => null), negEin: form.ein.map(() => 0), negAus: false, ...par, ...pos });
         return id;
       });
     }
@@ -742,7 +805,7 @@
     negiere(id, art, pin) {
       if (this.nurLesen) return false;
       const b = this.bloecke.find((o) => o.id === id);
-      if (!b || !FORMEN[b.typ] || this.istFest(id)) return false;
+      if (!b || !formVon(b.typ) || this.istFest(id)) return false;
       if (art === 'aus') return this.buche(() => { b.negAus = !b.negAus; return true; });
       if (art !== 'ein' || !Number.isInteger(pin) || pin < 0 || pin >= b.ein.length) return false;
       return this.buche(() => { b.negEin[pin] = b.negEin[pin] ? 0 : 1; return true; });
@@ -977,7 +1040,7 @@
           ],
         };
       }
-      const f = FORMEN[b.typ];
+      const f = formVon(b.typ);
       const doppelt = f.negiert && b.negAus;
       const mitte = b.x + f.w / 2;
       const sperr = [
@@ -985,11 +1048,17 @@
         { x0: mitte - 14, y0: b.y - 16, x1: mitte + 14, y1: b.y - 3 },           // Nummer über dem Baustein
       ];
       if (doppelt) sperr.push({ x0: b.x + f.w, y0: b.y + f.aus, x1: b.x + f.w + PIN, y1: b.y + f.aus });
+      let unten = b.y + f.h;
+      if (istZeitTyp(b.typ)) {
+        const breite = Math.max(...parZeilenVon(b).map((text) => textBreite(text, 10)));
+        unten += zeilenUnter(b) * PAR_ZEILE + 3;
+        sperr.push({ x0: mitte - breite / 2, y0: b.y + f.h + 3, x1: mitte + breite / 2, y1: unten });
+      }
       return {
         art: 'B', id, typ: b.typ, x: b.x, y: b.y, w: f.w, h: f.h,
         ein: f.ein.map((dy) => ({ x: b.x - PIN, y: b.y + dy })),
         aus: { x: b.x + f.w + PIN + (doppelt ? PIN : 0), y: b.y + f.aus },
-        unten: b.y + f.h, sperr,
+        unten, sperr,
       };
     }
 
@@ -1111,6 +1180,7 @@
         b.negEin.forEach((n, k) => { if (n) neg.push(k + 1); });
         if (neg.length) o.neg_ein = neg;
         if (b.negAus) o.neg_aus = true;
+        if (b.par !== undefined) o.par = klon(b.par);
         o.x = b.x; o.y = b.y;
         return o;
       });
@@ -1215,11 +1285,14 @@
         } else if (b.typ === 'M') {
           if (!MERKER_NUMMERN.includes(b.id)) continue;
           k = { id: b.id, typ: 'M', ein: [null], x: 0, y: 0 };
-        } else if (FORMEN[b.typ] && !ausg.has(b.id) && !MERKER_NUMMERN.includes(b.id)) {
+        } else if (this._formVon(b.typ) && !ausg.has(b.id) && !MERKER_NUMMERN.includes(b.id)) {
           const negIn = Array.isArray(b.neg_ein) ? b.neg_ein : [];
+          const pins = this._formVon(b.typ).ein;
           k = {
-            id: b.id, typ: b.typ, ein: FORMEN[b.typ].ein.map(() => null),
-            negEin: FORMEN[b.typ].ein.map((_, i) => (negIn.includes(i + 1) ? 1 : 0)), negAus: !!b.neg_aus, x: 0, y: 0,
+            id: b.id, typ: b.typ, ein: pins.map(() => null),
+            negEin: pins.map((_, i) => (negIn.includes(i + 1) ? 1 : 0)), negAus: !!b.neg_aus,
+            // Fehlerhafte Parameter bleiben stehen: Die Simulation und die Prüfung nennen, was daran nicht stimmt.
+            ...(istZeitTyp(b.typ) ? { par: b.par && typeof b.par === 'object' ? klon(b.par) : {} } : null), x: 0, y: 0,
           };
         } else continue;
         ids.add(b.id);
@@ -1266,7 +1339,7 @@
     _kasten(o, p) {
       const f = kastenVon(o.typ);
       return {
-        x0: p.x - PIN - RASTER, y0: p.y - 2 * RASTER - 4, x1: p.x + f.w + PIN + RASTER, y1: p.y + f.h + RASTER,
+        x0: p.x - PIN - RASTER, y0: p.y - 2 * RASTER - 4, x1: p.x + f.w + PIN + RASTER, y1: p.y + f.h + zeilenUnter(o) * PAR_ZEILE + RASTER,
         ueberlappt(k) { return this.x0 < k.x1 && k.x0 < this.x1 && this.y0 < k.y1 && k.y0 < this.y1; },
       };
     }
@@ -1304,7 +1377,7 @@
       eingaenge.forEach((b, i) => { pos[b.id] = { x: L.eingangX, y: L.startY + i * L.eingangAbstand }; });
 
       // Merker stehen wie Bausteine in den Spalten: Sie sitzen meist mitten in einer Rückführung.
-      const gatter = new Map(this.bloecke.filter((b) => FORMEN[b.typ] || b.typ === 'M').map((b) => [b.id, b]));
+      const gatter = new Map(this.bloecke.filter((b) => formVon(b.typ) || b.typ === 'M').map((b) => [b.id, b]));
       // Höhe des Ausgangspins; bei Bausteinen die Mitte, deshalb laufen Leitungen zwischen einzeln stehenden Bausteinen gerade
       const ausHoeheVon = (id) => {
         const b = this.knoten(id);
@@ -1343,7 +1416,7 @@
           const h = kastenVon(b.typ).h;
           const y = wunsch === null ? cursor : Math.max(cursor, raster(wunsch - h / 2));
           pos[b.id] = { x, y };
-          cursor = y + h + L.zeilenLuecke;
+          cursor = y + h + zeilenUnter(b) * PAR_ZEILE + L.zeilenLuecke;
         }
       });
 
@@ -1568,11 +1641,12 @@
    * Ist ein solcher Ausgang zusätzlich negiert, folgt ein zweiter, ausgefüllter Kreis weiter außen.
    */
   function bausteinFigur(typ, o) {
-    const f = FORMEN[typ];
+    const f = formVon(typ);
     const negEin = o.negEin || [];
     const g = s('g', { class: 'le-figur' });
     g.append(s('rect', { class: 'le-koerper', x: 0, y: 0, width: f.w, height: f.h, rx: 2 }));
-    g.append(s('text', { class: 'le-symbol le-symbol-' + typ.toLowerCase(), x: f.w / 2, y: f.h / 2, dy: '0.35em', text: f.symbol }));
+    if (f.symbol) g.append(s('text', { class: 'le-symbol le-symbol-' + typ.toLowerCase(), x: f.w / 2, y: f.h / 2, dy: '0.35em', text: f.symbol }));
+    else g.append(...global.LogoZeitEigenschaften.zeichen(typ));
     if (o.nummer) g.append(s('text', { class: 'le-nummer', x: f.w / 2, y: -6, text: o.nummer }));
     f.ein.forEach((y, k) => {
       const klasse = 'le-stub ' + ((o.ein && o.ein[k]) || '');
@@ -1708,7 +1782,8 @@
     if (typ === 'I') return { figur: eingangKoerper('taster_schliesser', false), box: [-4, -4, EINGANG.w + PIN + 8, EINGANG.h + 8] };
     if (typ === 'Q') return { figur: ausgangKoerper(), box: [-PIN - 4, -4, AUSGANG.w + 2 * PIN + 8, AUSGANG.h + 8] };
     if (typ === 'M') return { figur: ausgangKoerper(null, null, null, true), box: [-PIN - 4, -4, AUSGANG.w + 2 * PIN + 8, AUSGANG.h + 8] };
-    return { figur: bausteinFigur(typ, {}), box: [-12, -4, 84, FORMEN[typ].h + 8] };
+    const f = formVon(typ);
+    return { figur: bausteinFigur(typ, {}), box: [-12, -4, f.w + 24, f.h + 8] };
   }
 
   // ------------------------------------------------------------------
@@ -1786,7 +1861,7 @@
           inhalt.push(merkerFigur(b, { nummer: b.id }));
         } else {
           inhalt.push(s('g', { class: 'le-knoten le-baustein', transform: `translate(${b.x} ${b.y})` },
-            bausteinFigur(b.typ, { nummer: b.id, negEin: b.negEin, negAus: b.negAus })));
+            bausteinFigur(b.typ, { nummer: b.id, negEin: b.negEin, negAus: b.negAus }), ...parKnoten(b)));
         }
       }
       return druckSvg('Vorgegebene Schaltung', Math.ceil(groesse.x), Math.ceil(groesse.y), inhalt);
@@ -1886,6 +1961,10 @@
     const mitVollbild = !erstellen && optionen.vollbild === true && typeof document !== 'undefined' && document.fullscreenEnabled === true;
     const fremd = !erstellen && optionen.fremdeWerte === true;
     let fremdeWerte = null;      // was setzeWerte zuletzt bekam: Map(Eingangsnummer oder Baustein-Id → 0 | 1) oder null
+    let fremdeReste = {};        // und die Restzeiten dazu: { Baustein-Id: ms }
+    // Palette und Uhr der Zeitfunktionen; im Erstellmodus kann die Lehrkraft sie jederzeit freigeben.
+    const mitZeit = zeitDa() && (erstellen || aufgabe.zeitbausteine === true);
+    let restKnoten = new Map();  // Baustein-Id → Textknoten seiner Nummer mit Restzeit, für den Takt
     let lesen = !erstellen && (fremd || optionen.nurLesen === true);   // Lesemodus; editor.sperre() schaltet später dorthin um
     if (!erstellen && mitFeedback && !(global.LogoPruef && global.LogoPruef.bericht)) {
       throw new Error('LogoEditor: Für anzeige.feedback muss LogoPruef (kern/logo-pruef.js) vorher geladen sein.');
@@ -1967,6 +2046,24 @@
       weiter: h('button', { type: 'button', class: 'le-knopf', text: 'Weiter' }),
       beenden: h('button', { type: 'button', class: 'le-knopf', title: 'Zurück in den Bearbeitungsmodus', text: 'Beenden' }),
     };
+    // Die Uhr der Simulation; das Fenster (dialoge) entsteht erst weiter unten, gebraucht wird es erst beim Klick.
+    const uhr = mitZeit && !fremd ? new EditorTeile.Uhr({
+      dialog: { oeffne: (...argumente) => dialoge.oeffne(...argumente), schliesse: () => dialoge.schliesse() },
+      kennung,
+      lies: () => uhrzeit() || 0,
+      stelle: (ms) => {
+        if (!sim || !sim.zeit) return;
+        sim.zeit.stelleUhr(ms);
+        sim.zustand = sim.zeit.zustand();
+        zeichne();
+      },
+    }) : null;
+    /** Die Zeit, die die Uhr zeigt: die der Simulation, beim Nachspielen die des Schritts; sonst null (keine Uhr). */
+    function uhrzeit() {
+      if (!sim) return null;
+      if (sim.zeit) return sim.zeit.kalender();
+      return sim.zustand.uhr === undefined ? null : sim.zustand.uhr;
+    }
     const schwingtHinweis = h('span', {
       class: 'le-schwingt-hinweis', role: 'alert', hidden: true,
       title: 'Die Simulation ist angehalten, bis ein Eingang wieder wechselt.', text: 'Die Schaltung schwingt',
@@ -1984,7 +2081,7 @@
       (knoepfe.pruefen || knoepfe.muster) ? gruppe('Prüfen', knoepfe.pruefen, knoepfe.muster) : null,
       erstellt ? erstellt.pruefHinweis : null,
       h('span', { class: 'le-abstand' }),
-      schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation);
+      schwingtHinweis, uhr ? uhr.element : null, knoepfe.zuruecksetzen, knoepfe.simulation);
 
     // Band unter der Werkzeugleiste: auf der Musterlösung die deutliche Kennzeichnung samt Zurücksetzen
     const musterText = h('span', { class: 'le-seitenband-text' });
@@ -2003,15 +2100,24 @@
     const leiste = h('div', { class: 'le-bausteine-innen' });
     const leisteRahmen = h('div', { class: 'le-bausteine' }, leiste);
     const leistenEintraege = new Map();
-    for (const gruppe of GRUPPEN) {
-      leiste.append(h('div', { class: 'le-gruppe', text: gruppe.name }));
-      for (const typ of gruppe.typen) {
+    // In der Leiste trennen die langen Namen der Zeitfunktionen an Silbengrenzen.
+    const leistenName = (typ) => (istZeitTyp(typ) && global.LogoZeitEigenschaften.LEISTENNAMEN[typ]) || typName(typ);
+    const baueGruppe = (ziel, name, typen) => {
+      ziel.append(h('div', { class: 'le-gruppe', text: name }));
+      for (const typ of typen) {
         const v = vorlage(typ);
         const mini = s('svg', { class: 'le-mini', viewBox: v.box.join(' '), width: 42, height: Math.round(42 * v.box[3] / v.box[2]) }, v.figur);
-        const eintrag = EditorTeile.leistenzug.eintragsKnopf({ daten: { 'data-typ': typ }, titel: TYPINFO[typ], name: TYPNAMEN[typ], bild: mini });
+        const titel = TYPINFO[typ] || global.LogoZeitEigenschaften.INFO[typ];
+        const eintrag = EditorTeile.leistenzug.eintragsKnopf({ daten: { 'data-typ': typ }, titel, name: leistenName(typ), bild: mini });
         leistenEintraege.set(typ, eintrag);
-        leiste.append(eintrag);
+        ziel.append(eintrag);
       }
+    };
+    for (const gruppe of GRUPPEN) baueGruppe(leiste, gruppe.name, gruppe.typen);
+    const zeitGruppe = mitZeit ? h('div', { class: 'le-zeitgruppe' }) : null;
+    if (zeitGruppe) {
+      baueGruppe(zeitGruppe, 'Zeitfunktionen', global.LogoZeitEigenschaften.TYPEN);
+      leiste.append(zeitGruppe);
     }
 
     const rasterId = `le-raster-${kennung}`;
@@ -2137,6 +2243,8 @@
       const schwinger = schwingendeIds();
       const wd = sim && sim.replay;
       const letzterSchritt = !!wd && wd.schritt === wd.zustaende.length - 1;
+      const reste = restzeiten();
+      restKnoten = new Map();
       const knoten = [];
       for (const b of modell.bloecke) {
         const sig = signal(b.id);
@@ -2171,10 +2279,16 @@
             'data-art': 'knoten', 'data-id': b.id, transform: `translate(${b.x} ${b.y})`,
           });
           if (gewaehlt) {
-            const f = FORMEN[b.typ];
+            const f = formVon(b.typ);
             g.append(s('rect', { class: 'le-halo', x: -4, y: -4, width: f.w + 8, height: f.h + 8 }));
           }
-          g.append(fig);
+          g.append(fig, ...parKnoten(b));
+          if (istZeitTyp(b.typ) && reste[b.id] !== undefined) {
+            const nummer = fig.querySelector('.le-nummer');
+            nummer.classList.add('le-restzeit');
+            nummer.textContent = nummerMitRest(b.id, reste[b.id]);
+            restKnoten.set(b.id, nummer);
+          }
           knoten.push(g);
         }
       }
@@ -2187,13 +2301,30 @@
           const kasten = kastenVon(modell.knoten(id).typ);
           g.classList.add('le-schwingend');
           g.prepend(s('rect', { class: 'le-schwingmarke', x: -7, y: -7, width: kasten.w + 14, height: kasten.h + 14, rx: 5 }));
-          g.append(s('text', { class: 'le-schwingtext', x: kasten.w / 2, y: kasten.h + 22, 'text-anchor': 'middle', text: 'schwingt' }));
+          const unter = zeilenUnter(modell.knoten(id)) * PAR_ZEILE;
+          g.append(s('text', { class: 'le-schwingtext', x: kasten.w / 2, y: kasten.h + 22 + unter, 'text-anchor': 'middle', text: 'schwingt' }));
         }
       }
       knotenEbene.replaceChildren(...knoten);
 
       zeichneVorschau();
       aktualisiereAnzeige();
+    }
+
+    /** Die Restzeiten { Baustein-Id: ms }: vom Host, aus der laufenden Simulation oder aus dem Schritt der Wiedergabe. */
+    function restzeiten() {
+      if (fremd) return fremdeReste;
+      if (!sim) return {};
+      return sim.zeit ? sim.zeit.restzeiten() : sim.zustand.rest || {};
+    }
+
+    /** Ein Takt ohne Schritt: Nur Uhr und Restzeiten ändern sich. */
+    function zeichneZeit() {
+      const reste = restzeiten();
+      for (const [id, knoten] of restKnoten) {
+        if (reste[id] !== undefined) knoten.textContent = nummerMitRest(id, reste[id]);
+      }
+      if (uhr) uhr.zeichne();
     }
 
     /** Vorschaulinie beim Verbinden, Auswahlrahmen und hervorgehobener Zielpin (billig, ohne alles neu zu zeichnen). */
@@ -2243,6 +2374,13 @@
       knoepfe.simulation.textContent = laeuft ? 'Simulation beenden' : 'Simulation starten';
       knoepfe.simulation.classList.toggle('le-laeuft', laeuft);
       knoepfe.zuruecksetzen.hidden = !laeuft || !!wd;
+      if (zeitGruppe) zeitGruppe.hidden = !modell.hatZeit();
+      if (istZeitTyp(platzTyp) && !modell.hatZeit()) platzTyp = null;      // die Freigabe wurde zurückgenommen
+      if (uhr) {
+        uhr.element.hidden = uhrzeit() === null;
+        uhr.element.querySelector('.le-uhr-knopf').hidden = !!wd;      // beim Nachspielen steht die Uhr
+        if (!uhr.element.hidden) uhr.zeichne();
+      }
       if (knoepfe.pruefen) knoepfe.pruefen.disabled = laeuft;
       wurzel.classList.toggle('le-lesen', lesen);
       lesenBand.hidden = !lesen;
@@ -2302,7 +2440,7 @@
       } else if (lesen) {
         text = 'Nur Ansicht: Die Schaltung lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert die Schaltung aus.';
       } else if (platzTyp) {
-        text = `${TYPNAMEN[platzTyp]} platzieren: auf die Arbeitsfläche klicken (Esc bricht ab).`;
+        text = `${typName(platzTyp)} platzieren: auf die Arbeitsfläche klicken (Esc bricht ab).`;
       } else if (aufgabenSeite()) {
         text = erstellt.statusText();
       } else {
@@ -2310,6 +2448,7 @@
           + 'Ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn. '
           // Nur im Erstellmodus (Seite „Ausprobieren“): Lernende öffnen die Eigenschaften nicht per Doppelklick.
           + (erstellen ? 'Doppelklick auf einen Ein- oder Ausgang öffnet Nummer, Name, Beschreibung und Schaltverhalten. ' : '')
+          + (modell.hatZeit() ? 'Doppelklick auf eine Zeitfunktion (oder Enter) öffnet ihre Zeiten. ' : '')
           + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Entf löscht, Strg+Mausrad zoomt.';
       }
       statusZeile.textContent = text;
@@ -2361,7 +2500,7 @@
           waehleKnoten([knotenId]);
           const typ = modell.knoten(knotenId).typ;
           eintraege = [['Hilfe', () => zeigeHilfe(typ)], ['Löschen', loescheAuswahl]];
-          if (typ === 'I' || typ === 'Q' || typ === 'M') eintraege.unshift(['Eigenschaften', () => oeffneEigenschaften(knotenId)]);
+          if (hatEigenschaften(typ)) eintraege.unshift(['Eigenschaften', () => oeffneEigenschaften(knotenId)]);
         }
       } else {
         const ziel = e.target.closest ? e.target.closest('[data-art="leitung"]') : null;
@@ -2375,6 +2514,8 @@
     }
 
     // ---------------- Fenster (Hilfe, Eigenschaften) ----------------
+    const hatEigenschaften = (typ) => typ === 'I' || typ === 'Q' || typ === 'M' || istZeitTyp(typ);
+
     /** Hilfe zu einem Baustein, Eingang oder Ausgang aus window.LOGO_HILFE (editor/hilfe.js). */
     function zeigeHilfe(typ) {
       const hilfe = (global.LOGO_HILFE || {})[typ];
@@ -2404,8 +2545,9 @@
      */
     function oeffneEigenschaften(id) {
       const b = modell.knoten(id);
-      if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M')) return;
-      if (modell.istFest(id)) { meldeFest(modell.festSatz([id], 'umbeschriften')); return; }
+      if (!b || !hatEigenschaften(b.typ)) return;
+      if (modell.istFest(id)) { meldeFest(modell.festSatz([id], istZeitTyp(b.typ) ? 'ändern' : 'umbeschriften')); return; }
+      if (istZeitTyp(b.typ)) { oeffneZeiten(b); return; }
       const istEingang = b.typ === 'I';
       // Ein Merker hat nur die Nummer: dieselbe Auswahl wie bei Ein- und Ausgängen, ohne Name und Beschreibung.
       const istMerker = b.typ === 'M';
@@ -2491,6 +2633,22 @@
       if (istMerker) { wahlNummer.focus({ preventScroll: true }); return; }
       feldName.focus({ preventScroll: true });
       feldName.select();
+    }
+
+    /** Eigenschaften einer Zeitfunktion (editor/zeit-eigenschaften.js): Zeiten, Schaltzeiten oder Daten. */
+    function oeffneZeiten(b) {
+      const eigenschaften = global.LogoZeitEigenschaften;
+      const par = global.LogoZeit.pruefePar(b.typ, b.par).length ? eigenschaften.vorgabePar(b.typ) : b.par;
+      const { form, fokus } = eigenschaften.formular(b.typ, par, kennung, {
+        abbrechen: schliesseDialog,
+        uebernimm: (neu) => {
+          const anders = modell.setzeParameter(b.id, neu);
+          schliesseDialog();
+          if (anders) geaendert();
+        },
+      });
+      oeffneDialog(`Eigenschaften – ${typName(b.typ)} ${b.id}`, form, false);
+      fokus.focus({ preventScroll: true });
     }
 
     // ---------------- Rückmeldung (Lösung prüfen) ----------------
@@ -2591,7 +2749,7 @@
           liste.append(spalte.zeile({
             k, art, text, grund: art === 'offen' ? grund : null, grundK,
             klassen: [rm.aktiv === k && !rm.veraltet ? 'aktiv' : null, rm.veraltet ? 'alt' : null].filter(Boolean),
-            anhang: art === 'falsch' && klickbar ? [h('span', { class: 'le-fb-grund', text: r.ablauf ? 'Klicken zeigt Fehler und Ablauf' : 'Klicken zeigt die beteiligten Teile' })] : [],
+            anhang: art === 'falsch' && klickbar ? [h('span', { class: 'le-fb-grund', text: r.ablauf || r.spur ? 'Klicken zeigt Fehler und Ablauf' : 'Klicken zeigt die beteiligten Teile' })] : [],
             punkte: r.punkte > 0 ? `${r.erreicht}/${r.punkte}` : null,
             tag: klickbar ? 'button' : 'div',
             attribute: Object.assign(klickbar ? { type: 'button', 'data-zeile': k } : { role: 'group' }, { 'aria-label': `${status}: ${text}` }),
@@ -2612,10 +2770,21 @@
       if (!r || r.erfuellt) return;
       const anf = k === 0 ? null : aufgabe.anforderungen[k - 1];
       let beteiligte = [];
-      try { beteiligte = anf ? modell.beteiligte(anf.ausdruck) : []; } catch (_) { /* fehlerhafter Ausdruck: dann nichts hervorheben */ }
+      try {
+        beteiligte = anf ? [...new Set(ausdrueckeVon(anf).flatMap((ausdruck) => modell.beteiligte(ausdruck)))] : [];
+      } catch (_) { /* fehlerhafter Ausdruck: dann nichts hervorheben */ }
       rm.aktiv = k;
       rm.markiert = beteiligte;
-      if (r.ablauf) {
+      // Aufgaben mit Zeit liefern statt `ablauf` eine `spur` je Schritt (LogoZeitpruef.gegenbeispiel).
+      if (Array.isArray(r.spur) && r.spur.length && zeitDa()) {
+        const zeilen = r.gegenbeispiel || r.spur.map((e) => e.text);
+        const letzter = r.spur.length - 1;
+        starteWiedergabe({
+          zeile: k, text: r.text, spur: r.spur, schwinger: r.schwingend,
+          // Der Grund kann eine Zeile mehr sein, als die Spur Schritte hat: Er gehört zum letzten.
+          gegenbeispiel: zeilen.slice(0, letzter).concat(zeilen.slice(letzter).join(' ')),
+        });
+      } else if (r.ablauf) {
         starteWiedergabe({
           zeile: k, text: r.text, start: r.start, ablauf: r.ablauf, gegenbeispiel: r.gegenbeispiel || [],
         });
@@ -2667,6 +2836,7 @@
     let abgebaut = false;
     /** Baut den Editor ab (alle Hörer an Dokument und Fenster, offenes Menü und Fenster); nötig, bevor ein neuer startet. */
     function beende() {
+      haltZeit();
       if (erstellt) erstellt.beende();
       abgebaut = true;
       aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
@@ -2886,14 +3056,13 @@
     }
 
     function knotenGedrueckt(e, p, id) {
-      // Erstellmodus: Zweiter Druck auf denselben Ein- oder Ausgang kurz nach dem ersten (Doppelklick) öffnet seine
-      // Eigenschaften, wie in LOGO!Soft. Das Ereignis „dblclick“ fehlt hier, weil das Zeichnen den gedrückten Knoten ersetzt.
-      if (erstellen && !e.shiftKey) {
+      // Zweiter Druck auf denselben Knoten kurz nach dem ersten (Doppelklick) öffnet seine Eigenschaften, wie in LOGO!Soft:
+      // bei Zeitfunktionen immer, bei Ein- und Ausgängen nur im Erstellmodus. Das Ereignis „dblclick“ fehlt hier, weil das Zeichnen den gedrückten Knoten ersetzt.
+      const art = modell.knoten(id) && modell.knoten(id).typ;
+      if ((erstellen ? hatEigenschaften(art) : istZeitTyp(art)) && !e.shiftKey) {
         const l = letzterKnotenKlick;
-        const k = modell.knoten(id);
         letzterKnotenKlick = { id, zeit: e.timeStamp, cx: e.clientX, cy: e.clientY };
-        if (l && l.id === id && e.timeStamp - l.zeit <= DOPPELKLICK_MS && Math.hypot(e.clientX - l.cx, e.clientY - l.cy) <= 8
-          && k && (k.typ === 'I' || k.typ === 'Q' || k.typ === 'M')) {
+        if (l && l.id === id && e.timeStamp - l.zeit <= DOPPELKLICK_MS && Math.hypot(e.clientX - l.cx, e.clientY - l.cy) <= 8) {
           letzterKnotenKlick = null;
           waehleKnoten([id]);
           zeichne();
@@ -3086,7 +3255,7 @@
         eigenschaften: () => {
           const ids = auswahl.ids();
           const b = ids.length === 1 ? modell.knoten(ids[0]) : null;
-          return b && (b.typ === 'I' || b.typ === 'Q' || b.typ === 'M') ? () => oeffneEigenschaften(b.id) : null;
+          return b && hatEigenschaften(b.typ) ? () => oeffneEigenschaften(b.id) : null;
         },
         esc: () => {
           if (platzTyp) platzTyp = null; else auswahl.leere();
@@ -3117,12 +3286,15 @@
       eIndex = new Map(netz.eingaenge.map((e, i) => [e.id, i]));
       // Taster in Ruhe; Schalter so, wie sie beim Beenden der letzten Simulation auf dieser Seite standen (anfangs alle aus).
       // Die Wiedergabe nutzt den Start aus dem Gegenbeispiel und berührt das Gedächtnis nicht.
-      let zustand = LogoSim.einschalten(netz, replay ? [] : satz.schalterStart(seite.id, netz));
+      let zustand = null, steuerung = null;
       if (replay) {
-        replay.zustaende = spieleAblauf(netz, replay.start, replay.ablauf);
+        replay.zustaende = wiedergabeZustaende(netz, replay);
         replay.schritt = 0;
         zustand = replay.zustaende[0];
-      }
+      } else if (modell.hatZeit()) {
+        steuerung = baueSteuerung(netz, satz.schalterStart(seite.id, netz));
+        zustand = steuerung.zustand();
+      } else zustand = LogoSim.einschalten(netz, satz.schalterStart(seite.id, netz));
       sim = {
         netz,
         planIndex: new Map(netz.plan.map((b, j) => [b.id, j])),
@@ -3130,12 +3302,51 @@
         gehalten: new Map(),
         halteZahl: netz.eingaenge.map(() => 0),
         replay: replay || null,
+        zeit: steuerung,
       };
       return true;
     }
 
+    /** Die Simulation mit Zeit; der Takt der Zeitbasis meldet Schritte (neu zeichnen) oder nur, dass Zeit verging. */
+    function baueSteuerung(netz, schalter) {
+      const steuerung = new global.LogoZeitSteuerung(netz, {
+        maske: schalter.reduce((maske, i) => maske | (1 << (i - 1)), 0),
+        // Beim Start wird einmal die Ortszeit des Rechners übernommen (ADR 0030).
+        beginn: typeof optionen.beginn === 'number' ? optionen.beginn : global.ElektroKalender.vonOrtszeit(new Date()),
+        keim: optionen.keim, jetzt: optionen.jetzt, takt: optionen.takt,
+        melde: (art) => {
+          if (!sim || sim.zeit !== steuerung) return;
+          if (art === 'schritt') { sim.zustand = steuerung.zustand(); zeichne(); } else zeichneZeit();
+        },
+      });
+      return steuerung;
+    }
+
+    /**
+     * Die Zustände der Wiedergabe: Schritt für Schritt (`start`, `ablauf`) oder aus der `spur`. Eine Spur mit Zeitpunkten
+     * (`bei`, Art zeitablauf) wird nachgerechnet; die der Suche nennt je Schritt Maske und Werte selbst.
+     */
+    function wiedergabeZustaende(netz, replay) {
+      const spur = replay.spur;
+      if (!spur) return spieleAblauf(netz, replay.start, replay.ablauf);
+      if (spur[0].bei !== undefined) return global.LogoZeitSteuerung.spiele(netz, spur, LogoSim.namensraum(aufgabe));
+      return spur.map((e, i) => {
+        const werte = netz.plan.map((b) => e.werte[b.id]);
+        const schwingt = !!replay.schwinger && i === spur.length - 1;
+        return { maske: e.maske, werte, aus: netz.ausgaenge.map((a) => werte[a.block]), stabil: !schwingt, schwinger: schwingt ? replay.schwinger : [] };
+      });
+    }
+
+    /** Hält den Takt einer laufenden Zeitsimulation an. */
+    function haltZeit() {
+      if (sim && sim.zeit) sim.zeit.stoppe();
+    }
+
     function wechsle(i) {
-      sim.zustand = LogoSim.schritt(sim.netz, sim.zustand, i + 1);
+      if (sim.zeit) {
+        sim.zeit.kippe(i);
+        sim.zustand = sim.zeit.zustand();
+      } else sim.zustand = LogoSim.schritt(sim.netz, sim.zustand, i + 1);
       zeichne();
     }
 
@@ -3170,10 +3381,13 @@
         zug.aktion = null; platzTyp = null; auswahl.leere(); status.meldung = '';
         svg.style.cursor = ''; pinMarke.setAttribute('display', 'none');
         if (replay && sim && !sim.replay) satz.merkeSchalter(seite.id, sim.netz, sim.zustand.maske);   // läuft schon eine Simulation, wird sie ersetzt
+        const vorher = sim;
         if (!simStarten(replay)) return;
+        if (vorher && vorher.zeit) vorher.zeit.stoppe();
       } else {
         // Beim Beenden merkt sich die Seite die Schalterstellungen (nicht nach einer Wiedergabe: dort stammt der Zustand aus dem Gegenbeispiel).
         if (sim && !sim.replay) satz.merkeSchalter(seite.id, sim.netz, sim.zustand.maske);
+        haltZeit();
         sim = null;
       }
       modusName = neu;
@@ -3200,7 +3414,10 @@
     knoepfe.weiter.addEventListener('click', () => geheZuSchritt(sim.replay.schritt + 1));
     knoepfe.zuruecksetzen.addEventListener('click', () => {
       if (!sim || sim.replay) return;
-      sim.zustand = LogoSim.einschalten(sim.netz, []);
+      if (sim.zeit) {
+        sim.zeit.zuruecksetzen();
+        sim.zustand = sim.zeit.zustand();
+      } else sim.zustand = LogoSim.einschalten(sim.netz, []);
       satz.vergissSchalter(seite.id);
       sim.gehalten.clear();                         // später losgelassene Taster dürfen nichts mehr bewirken
       sim.halteZahl.fill(0);
@@ -3243,13 +3460,14 @@
         seite: seite.id,
         maske: z.maske,
         eingaenge: sim.netz.eingaenge.map((e, i) => ({ id: e.id, art: e.art, betaetigt: (z.maske >> i) & 1, signal: signale[i] })),
-        bausteine: sim.netz.plan.map((b, j) => ({ id: b.id, typ: b.typ, quellen: b.quellen.map(quelleText), negEin: b.negEin, negAus: b.negAus, wert: z.werte[j] })),
+        bausteine: sim.netz.plan.map((b, j) => ({ id: b.id, typ: b.typ, quellen: b.quellen.map(quelleText), negEin: b.negEin, negAus: b.negAus, par: b.par, wert: z.werte[j] })),
+        uhr: uhrzeit(), restzeiten: restzeiten(),
         ausgaenge: sim.netz.ausgaenge.map((a) => ({ id: a.id, wert: z.werte[a.block] })),
         schwingt: !z.stabil,
         schwinger: z.schwinger,
         ablaufwiedergabe: sim.replay ? {
           zeile: sim.replay.zeile, text: sim.replay.text, schritt: sim.replay.schritt, start: sim.replay.start,
-          ablauf: sim.replay.ablauf, gegenbeispiel: sim.replay.gegenbeispiel,
+          ablauf: sim.replay.ablauf, spur: sim.replay.spur, gegenbeispiel: sim.replay.gegenbeispiel,
         } : null,
       };
     }
@@ -3356,8 +3574,10 @@
       beende,
     };
     if (fremd) {
-      editor.setzeWerte = (werte) => {
+      /** `werte` { Eingangsnummer oder Baustein-Id: 0|1 } oder null; `reste` (freiwillig) { Baustein-Id: Restzeit in ms }. */
+      editor.setzeWerte = (werte, reste) => {
         fremdeWerte = werte ? new Map(Object.entries(werte)) : null;
+        fremdeReste = werte && reste ? { ...reste } : {};
         zeichne();
       };
     }
@@ -3385,9 +3605,9 @@
     // Nur für Tests ohne Browser
     _modell: {
       Modell, neu: (aufgabe) => new Modell(aufgabe), FORMEN, wegBerechnen, routeLeitungen, verzweigungen, raster, LAYOUT,
-      Seiten, ausdruckGroessen, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
+      Seiten, ausdruckGroessen, ausdrueckeVon, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
       // Für editor/erstellen.js, das ErstellModell, ProbeModell und Entwurf dazuhängt
-      dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN, MERKER_NUMMERN, ART_VORGABE,
+      dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN, MERKER_NUMMERN, ART_VORGABE, zeitDa, istZeitTyp,
     },
   };
   global.LogoEditor = LogoEditor;

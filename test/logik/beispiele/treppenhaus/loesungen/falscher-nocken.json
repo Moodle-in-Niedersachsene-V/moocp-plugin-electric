@@ -1,0 +1,90 @@
+{
+  "beschreibung": "Aus-Zeit der Außenleuchte 23:00 statt 22:00",
+  "erwartet": {
+    "punkte": 11,
+    "verletzt": [
+      "aussen"
+    ]
+  },
+  "bloecke": [
+    {
+      "id": "B001",
+      "typ": "TREPPE",
+      "ein": [
+        "I1"
+      ],
+      "par": {
+        "t": 60000,
+        "tv": 0,
+        "tvl": 0
+      },
+      "x": 200,
+      "y": 40
+    },
+    {
+      "id": "B002",
+      "typ": "WOCHE",
+      "ein": [],
+      "par": {
+        "nocken": [
+          {
+            "tage": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "ein": "18:00",
+            "aus": "23:00"
+          },
+          null,
+          null
+        ],
+        "impuls": false
+      },
+      "x": 200,
+      "y": 140
+    },
+    {
+      "id": "B003",
+      "typ": "EAV",
+      "ein": [
+        "I2"
+      ],
+      "par": {
+        "th": 10000,
+        "tl": 30000
+      },
+      "x": 200,
+      "y": 240
+    },
+    {
+      "id": "Q1",
+      "typ": "Q",
+      "ein": [
+        "B001"
+      ],
+      "x": 480,
+      "y": 40
+    },
+    {
+      "id": "Q2",
+      "typ": "Q",
+      "ein": [
+        "B002"
+      ],
+      "x": 480,
+      "y": 140
+    },
+    {
+      "id": "Q3",
+      "typ": "Q",
+      "ein": [
+        "B003"
+      ],
+      "x": 480,
+      "y": 240
+    }
+  ]
+}

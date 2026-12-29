@@ -2,6 +2,12 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## Unveröffentlicht
+
+- Stromlaufplanaufgaben mit LOGO! und Zeitrelais: Die Bewertung rechnet die Zeit mit: „immer“ über jede Reihenfolge der Abläufe und die Schaltuhren, „zeitablauf“ mit genauen Zeitpunkten; die Aufgabenprüfung meldet Zeiten der Musterlösung, die keine Anforderung bemerkt ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
+
+- Logikaufgaben: Die Bewertung rechnet die Zeitfunktionen mit: „immer“ über jede Reihenfolge der Abläufe, „zeitablauf“ mit genauen Zeitpunkten; die Aufgabenprüfung meldet Zeiten der Musterlösung, die keine Anforderung bemerkt ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
+
 ## 0.9.4
 
 - Skills: Vor einer neuen Logik- oder Stromlaufplanaufgabe führt die KI die Lehrkraft von selbst durch alles, was noch offen ist, ein Thema je Nachricht mit Möglichkeiten, Folgen und Empfehlung, und baut erst nach ihrem Ja zur Zusammenfassung ([ADR 0028](docs/adr/0028-planungsgespraech-vor-dem-bauen.md))

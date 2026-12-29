@@ -3,6 +3,7 @@ import 'logikaufgabe.dart';
 import 'pruefkern.dart';
 import 'schaltung.dart';
 import 'teilloesung.dart';
+import 'zeitablauf.dart';
 
 /// Größte Zahl Eingänge, für die die Prüfung in STACK noch schnell genug ist.
 const hoechstzahlEingaenge = 8;
@@ -106,6 +107,13 @@ class Bewertung {
         meldungen.add('$name ungültig: ${fehler.join(' ')}');
       }
     }
+    if (!aufgabe.zeitbausteine &&
+        anforderungen.any((a) => a.art == artZeitablauf)) {
+      meldungen.add(
+        'Eine Anforderung der Art „zeitablauf“ braucht an der Aufgabe '
+        '"zeitbausteine": true.',
+      );
+    }
     final aufgabeFehler = _kern.aufgabeFehler(aufgabe);
     if (aufgabeFehler != null) meldungen.add(aufgabeFehler);
     if (meldungen.isNotEmpty) return meldungen;
@@ -145,6 +153,9 @@ class Bewertung {
       meldungen.add(
         'Musterlösung erreicht nur ${muster.punkte}/${muster.hoechstpunkte} (${_ids(verletzt)}).',
       );
+    }
+    if (muster.gueltig && muster.punkte == muster.hoechstpunkte) {
+      meldungen.addAll(_kern.zeitMeldungen(aufgabe));
     }
     meldungen.addAll(_abweichendeGegenproben(aufgabe));
     return meldungen;
