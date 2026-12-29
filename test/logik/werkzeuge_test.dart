@@ -336,6 +336,28 @@ void main() {
       },
     );
 
+    test('unbemerkte Zeiten stehen als Hinweise in einer Aufgabe, die in '
+        'Ordnung ist', () async {
+      final aufgabe = (jsonDecode(
+        File('test/logik/beispiele/treppenhaus/aufgabe.json')
+            .readAsStringSync(),
+      ) as Map).cast<String, Object?>();
+      (aufgabe['anforderungen'] as List).removeWhere(
+        (a) => (a as Map)['id'] == 'luefter',
+      );
+      final a = await rufe(werkzeuge.pruefen, {'aufgabe': aufgabe});
+      final zeilen = a.text.split('\n');
+      expect(zeilen.first, contains('in Ordnung'));
+      expect(a.text, isNot(contains('Die Prüfung meldet')));
+      expect(
+        zeilen,
+        containsAllInOrder([
+          startsWith('Hinweise'),
+          '- Keine Anforderung bemerkt eine andere Zeit bei B003 (TH)',
+        ]),
+      );
+    });
+
     group('Schema-Prüfung an der Steinmühle', () {
       test('nennt die Teillösung ohne Förderband mit ihren Punkten und meldet '
           'nichts zur leeren Schaltung', () async {

@@ -12,6 +12,8 @@
  *   einschalten(netz, ein, umwelt), rechne(netz, zustand, ein, umwelt) → { zustand, werte, stabil, schwinger }
  *   laeuftAb(netz, zustand, b, umwelt) → { zustand }   die ausstehende Schwelle des Bausteins b läuft ab; danach rechne
  *   ausstehend(netz, zustand) → [{ b, kennung, frist, art }]
+ *   zeitAenderungen(typ, par) → [{ meldung, wo, varianten: [{ par, name }] }]   für die Prüfung der Aufgabe: womit sie
+ *       misst, ob eine Anforderung einen Parameter bemerkt (Satz dazu: ElektroZeitablauf.unbemerktSatz)
  *
  * netz wie von LogoSim.uebersetze (gebraucht wird nur netz.plan mit `par` an den Zeitbausteinen), ein = Signale je
  * Eingang, b = Planindex, kennung = Bezeichnung des Bausteins, frist = Laufzeit in ms,
@@ -470,12 +472,12 @@
   // Ein Schaltplan hat impuls, wert(ms) (Pegel ohne Impulsausgabe), naechster(ms) (nächster Zeitpunkt nach ms, an dem
   // die Uhr etwas tut: Pegelwechsel oder Impuls), pulsBei(ms) und zeitpunkte (für uhrGraph).
 
-  /** Schaltereignisse einer Woche als [{t (ms ab Montag), w}]; in derselben Minute gilt die höhere Nocke, Aus vor Ein. */
+  /** Schaltereignisse einer Woche als [{t (ms ab Montag), w}]; in derselben Minute gilt der höhere Nocken, Aus vor Ein. */
   function wochenplan(par) {
     const minuten = new Map();
     for (const n of par.nocken) {
       if (n === null) continue;
-      // Erst Ein, dann Aus: In derselben Minute derselben Nocke bleibt Aus.
+      // Erst Ein, dann Aus: In derselben Minute desselben Nockens bleibt Aus.
       for (const w of [1, 0]) {
         const text = w ? n.ein : n.aus;
         if (text === null) continue;
@@ -659,9 +661,86 @@
     return { starts, folgen };
   }
 
+  // ------------------------------------------------------------------
+  // Änderungen der Parameter für die Prüfung der Aufgabe
+  // ------------------------------------------------------------------
+  const ZEITFELDER = { EAV: ['th', 'tl'], TAKT: ['th', 'tl'], ZUFALL: ['th', 'tl'], TREPPE: ['t', 'tv', 'tvl'], KOMFORT: ['t', 'tl', 'tv', 'tvl'] };
+  const FELDNAME = { th: 'TH', tl: 'TL', t: 'T', tv: 'T!', tvl: 'T!L' };
+  const SCHALTERNAME = { jaehrlich: 'jährlich', monatlich: 'monatlich', impuls: 'Impulsausgabe' };
+  const TAGNAMEN = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  const NOCKE_MINUTEN = 60;
+  const DATUM_TAGE = 7;
+  const ANDERE_ZEIT = 'Keine Anforderung bemerkt eine andere Zeit bei';
+  const ANDERE_EINSTELLUNG = 'Keine Anforderung bemerkt eine andere Einstellung bei';
+
+  const mitNocke = (par, i, aenderung) =>
+    Object.assign({}, par, { nocken: par.nocken.map((n, k) => (k === i ? Object.assign({}, n, aenderung) : n)) });
+
+  function datumVerschoben(par, feld, tage) {
+    const ms = datumMs(par[feld]) + tage * TAG;
+    return ms < ElektroKalender.MIN || ms > ElektroKalender.MAX ? par
+      : Object.assign({}, par, { [feld]: ElektroKalender.alsText(ms).slice(0, 10) });
+  }
+
+  /**
+   * Die Änderungen der Parameter eines Zeitbausteins, jede ein gültiger, anderer Parametersatz. `name` ist null, wenn
+   * die Meldung schon mit einer unbemerkten Variante gilt; sonst nennt sie die Namen aller unbemerkten.
+   */
+  function zeitAenderungen(typ, par) {
+    const liste = [];
+    const jetzt = JSON.stringify(parZuZahlen(typ, par));
+    const neu = (meldung, wo, varianten) => {
+      const gueltig = varianten.filter((v) => pruefePar(typ, v.par).length === 0 && JSON.stringify(parZuZahlen(typ, v.par)) !== jetzt);
+      if (gueltig.length) liste.push({ meldung, wo, varianten: gueltig });
+    };
+    const eine = (p) => ({ par: p, name: null });
+    const schalter = (s) => neu(ANDERE_EINSTELLUNG, SCHALTERNAME[s], [eine(Object.assign({}, par, { [s]: !par[s] }))]);
+
+    if (Object.prototype.hasOwnProperty.call(ZEITFELDER, typ)) {
+      // Ein kürzeres TH oder TL des Zufallsgenerators ist in jedem Lauf möglich: Bemerkbar ist nur ein längeres.
+      const faktoren = typ === 'ZUFALL' ? [1.2] : [1.2, 0.8];
+      // Ohne Vorwarnung (T! oder T!L ist 0) wirkt eine Änderung des anderen der beiden nicht.
+      const ohneVorwarnung = par.tv === 0 || par.tvl === 0;
+      for (const feld of ZEITFELDER[typ]) {
+        if (ohneVorwarnung && (feld === 'tv' || feld === 'tvl')) continue;
+        neu(ANDERE_ZEIT, FELDNAME[feld],
+          faktoren.map((f) => eine(Object.assign({}, par, { [feld]: Math.round(par[feld] * f / RASTER) * RASTER }))));
+      }
+      if (ZEITFELDER[typ][0] === 'th') {
+        neu('Keine Anforderung bemerkt vertauschte Zeiten bei', 'TH, TL', [eine(Object.assign({}, par, { th: par.tl, tl: par.th }))]);
+      }
+    } else if (typ === 'WOCHE') {
+      par.nocken.forEach((n, i) => {
+        if (n === null || (n.ein === null && n.aus === null)) return;
+        const nocken = 'Nocken ' + (i + 1);
+        if (n.tage.length) {
+          for (const feld of ['ein', 'aus']) {
+            if (n[feld] === null) continue;
+            neu(ANDERE_ZEIT, nocken + (feld === 'ein' ? ' Ein' : ' Aus'), [NOCKE_MINUTEN, -NOCKE_MINUTEN]
+              .map((d) => eine(mitNocke(par, i, { [feld]: uhrzeitAus(rest(minuteAus(n[feld]) + d, 1440)) }))));
+          }
+        }
+        neu('Keine Anforderung bemerkt andere Wochentage bei', 'Nocken ' + (i + 1), TAGNAMEN.map((name, k) => {
+          const tag = k + 1;
+          const tage = n.tage.includes(tag) ? n.tage.filter((t) => t !== tag) : n.tage.concat(tag).sort();
+          return { par: mitNocke(par, i, { tage }), name };
+        }));
+      });
+      schalter('impuls');
+    } else if (typ === 'JAHR') {
+      for (const feld of ['ein', 'aus']) {
+        neu(ANDERE_ZEIT, feld === 'ein' ? 'Ein-Datum' : 'Aus-Datum',
+          [DATUM_TAGE, -DATUM_TAGE].map((d) => eine(datumVerschoben(par, feld, d))));
+      }
+      JAHR_SCHALTER.forEach(schalter);
+    }
+    return liste;
+  }
+
   LogoSim.ergaenzeTypen(TYPEN);
 
   return {
     TYPEN, pruefePar, parZuZahlen, zahlenZuPar, einschalten, rechne, laeuftAb, ausstehend, schluessel, uhren, naechsterSchaltpunkt, uhrGraph,
+    zeitAenderungen,
   };
 });

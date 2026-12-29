@@ -48,6 +48,7 @@ Der Ablauf einer Zeit ist wie in [ADR 0016](0016-zeit-als-ereignis.md) ein Ereig
 
 - Je Zeitbaustein steht höchstens ein Ablauf aus, seine nächste Schwelle. Die Reihenfolge innerhalb eines Bausteins liegt fest, zwischen Bausteinen wird jede untersucht.
 - Alle Wochenschaltuhren zusammen und alle Jahresschaltuhren zusammen sind je ein Vektor, dessen Übergänge aus den echten Schaltpunkten kommen (dazu gemeinsame Übergänge um 00:00). Gestartet wird in jedem Vektor.
+- **Bekannte Grenze:** Das Stellen der Uhr ist in `immer` kein Ereignis. Die Uhren beginnen in jeder Stellung, springen aber nicht; was nach dem Stellen gelten muss, ist ein `zeitablauf`.
 - Das ist strenger als die Wirklichkeit und damit zulässig ([ADR 0009](0009-punkte-nur-nach-verhalten.md), Leitsatz).
 - `erreichbar` lehnt die Aufgabenprüfung in Aufgaben mit Zeitbausteinen ab und verweist auf `zeitablauf`: Ein Zeuge aus einer zeitlich unmöglichen Reihenfolge gäbe Punkte zu Unrecht.
 - **Bekannte Grenze:** Bei „wenn A dann B“ kann A allein in einer zeitlich unmöglichen Reihenfolge eintreten und zählt dann als eingetreten. Das gilt ebenso für Zeitrelais.
@@ -61,10 +62,11 @@ Eine Anforderung der Art `zeitablauf` beschreibt, was wann betätigt, losgelasse
 - Was zum selben Zeitpunkt fällig ist, wird in jeder Reihenfolge verfolgt, wie ein Wettlauf, und jeder Zweig muss jede Erwartung erfüllen. Sonst hingen Punkte vom Platz eines Bausteins ab.
 - Mit `einmal` genügt ein Zustand im Fenster, auch ein Zwischenzustand, in jedem Zweig ein eigener. Nur so sind Impulse prüfbar. Was am Beginn des Fensters nur noch vom alten Zustand übrig ist, zählt nicht.
 - Die Toleranz bestimmt die Lehrkraft durch die Lücke zwischen zwei Fenstern. `vorher`, `steigt` und `faellt` sind in Erwartungen nicht erlaubt.
-- Grenzen: 10 000 Zeitpunkte mit Ereignissen je Zweig, 50 000 ausgeführte Ereignisse, 1000 Zweige, höchstens 100 Jahre. Darüber ist die Anforderung nicht erfüllt, mit einem Satz dazu; geraten wird nie.
+- Grenzen: 10 000 Zeitpunkte mit Ereignissen je Zweig, 50 000 ausgeführte Ereignisse, 1000 Zweige, höchstens 100 Jahre. Darüber ist die Anforderung nicht erfüllt, mit einem Satz dazu; geraten wird nie. Auch ein Baustein, dessen Ausgang nirgends angeschlossen ist, läuft und zählt bei den Ereignissen mit.
+- In der Stromlaufplanaufgabe rechnet der Browser der Lernenden. Dort haben alle `zeitablauf` eines Berichts zusammen 12 000 Ereignisse, jede Anforderung gleich viele (nie mehr als 50 000), und sie werden in den Scheiben der Suche nachgerechnet; bei acht Anforderungen reicht das für einen Impulsgeber mit 1 s über 1200 s. Die Grenze zählt Ereignisse, nicht Zeit, so hängen Punkte nie vom Rechner oder von der Reihenfolge ab. Ist die Rechnung in der STACK-Frage nach dem Zeitbudget noch nicht fertig, wird der Plan sofort mit den Punkten ohne die offenen Abläufe gespeichert und die Auswertung danach ersetzt: Wer früher abgibt, bekommt zu wenig, nie zu viel.
 - Im Plan mit Wettlauf ([ADR 0021](0021-wettlauf.md)) werden alle Endstände verfolgt, und jeder muss die Erwartung erfüllen. Ein Zeitrelais, für das weder Plan noch Aufgabe einen Zeitwert nennen, macht die Anforderung unerfüllt, mit Satz.
 - Das Gegenbeispiel ist der Ablauf mit Zeitpunkten und ein Satz wie „Bei 63,5 s (Mo 02.03.2026 21:59:58): Q1 ist 1, erwartet war 0“. Steht im Ablauf kein Kalender, fehlt die Klammer.
-- **Bekannte Grenze:** Geprüft werden nur die beschriebenen Abläufe. Dagegen verändert die Aufgabenprüfung jeden Zeitparameter der Musterlösung und meldet, was keine Anforderung bemerkt.
+- **Bekannte Grenze:** Geprüft werden nur die beschriebenen Abläufe. Dagegen verändert die Aufgabenprüfung jeden Zeitparameter der Musterlösung (auch Wochentage und die Schalter der Uhren) und meldet, was keine Anforderung bemerkt, als Hinweis an die Lehrkraft, nicht als Mangel.
 
 ### Zufallsgenerator in der Bewertung
 

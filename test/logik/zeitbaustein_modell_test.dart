@@ -178,7 +178,7 @@ void main() {
       );
       expect(
         netzliste(_schaltung('WOCHE', _woche)),
-        contains('B003 = WOCHE(Nocke 1 Mo–Fr 08:00–17:00)'),
+        contains('B003 = WOCHE(Nocken 1 Mo–Fr 08:00–17:00)'),
       );
       expect(
         netzliste(_schaltung('JAHR', _jahr)),

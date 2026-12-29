@@ -525,7 +525,7 @@ void main() {
       );
     });
 
-    test('pruefeAufgabe meldet sie nach voller Punktzahl', () async {
+    test('die Aufgabenprüfung nennt sie als Hinweis', () async {
       final dart = PlanBewertung(await JsStromlaufplanPruefkern.laden());
       final aufgabe = _aufgabeDart(
         [
@@ -539,10 +539,11 @@ void main() {
         ],
         zeitbausteine: false,
       );
-      expect(
-        dart.pruefeAufgabe(aufgabe),
-        contains('Keine Anforderung bemerkt eine andere Zeit bei K1 (Zeit)'),
-      );
+      const satz = 'Keine Anforderung bemerkt eine andere Zeit bei K1 (Zeit)';
+      final (:maengel, :hinweise) = dart.pruefeMitHinweisen(aufgabe);
+      expect(hinweise, contains(satz));
+      expect(maengel, isNot(contains(satz)));
+      expect(dart.pruefeAufgabe(aufgabe), maengel);
     });
   });
 

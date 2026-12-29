@@ -163,6 +163,7 @@
         if (!index.has(v)) throw new Error(`Anforderung ${a.id}: unbekannte Voraussetzung ${v}`);
         return index.get(v);
       });
+      if (typeof a.ausdruck !== 'string') throw new Error(`Anforderung ${a.id}: ausdruck fehlt.`);
       const baum = LogoSim.parse(a.ausdruck, namen);
       // Eine Implikation auf oberster Ebene zählt nur, wenn ihre Bedingung in der Schaltung eintreten kann.
       const bed = typ === 1 && baum.op === '->' ? praedikat(baum.l) : null;

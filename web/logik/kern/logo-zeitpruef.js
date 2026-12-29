@@ -70,6 +70,7 @@
         throw new Error(`Anforderung ${a.id}: „erreichbar“ gibt es in Aufgaben mit Zeitbausteinen nicht; dafür ist „zeitablauf“ da.`);
       }
       if (a.art !== 'immer') throw new Error(`Anforderung ${a.id}: unbekannte Art ${a.art}`);
+      if (typeof a.ausdruck !== 'string') throw new Error(`Anforderung ${a.id}: ausdruck fehlt.`);
       const baum = LogoSim.parse(a.ausdruck, namen);
       const bed = baum.op === '->' ? praedikat(baum.l) : null;
       return { ...gemeinsam, typ: 1, f: praedikat(baum), bed, ausgaenge: ausgaengeIn(baum) };
@@ -152,18 +153,23 @@
     return starts;
   }
 
-  function immerMaschine(netz, art, nAus) {
+  /** Mit grenze baut sie höchstens grenze + 1 Startzustände: Mehr heißt ohnehin, dass die Suche zu groß ist. */
+  function immerMaschine(netz, art, nAus, grenze = Infinity) {
     const graph = LogoZeit.uhrGraph(netz);
     const umwelt = (uhr) => ({ zeit: 0, uhr, keim: 0 });
     const ausgaenge = (z) => netz.ausgaenge.slice(0, nAus).map((a) => z.s.w[a.block]);
 
     const schalter = [];
     art.forEach((a, i) => { if (a === 2) schalter.push(i); });
+    const uhrAnfaenge = uhrStarts(graph);
     const starts = [];
-    for (let k = 0; k < 2 ** schalter.length; k++) {
+    for (let k = 0; k < 2 ** schalter.length && starts.length <= grenze; k++) {
       const p = art.map(() => 0);
       schalter.forEach((pos, j) => { p[pos] = Math.floor(k / 2 ** j) % 2; });
-      for (const u of uhrStarts(graph)) starts.push({ p, uhr: u.uhr, puls: u.puls });
+      for (const u of uhrAnfaenge) {
+        if (starts.length > grenze) break;
+        starts.push({ p, uhr: u.uhr, puls: u.puls });
+      }
     }
 
     /** { z, stabil, schwinger } */
@@ -338,9 +344,12 @@
     const { art, nAus, anf } = daten;
     const netz = netzAus(art, nAus, antwort);
     if (netz === null) return false;
-    const m = immerMaschine(netz, art, nAus);
+    const grenze = daten.grenze === undefined ? LogoPruef.GRENZE : daten.grenze;
+    const m = immerMaschine(netz, art, nAus, grenze);
+    // Jeder Startzustand ist ein anderer Zustand: Sind es mehr als die Grenze, wird keiner davon berechnet.
+    if (m.startWerte.length > grenze) return false;
     const { pruefungen, plaetze } = pruefungenZu(anf, art.length);
-    const suche = ElektroErkundung.erkunde(m, pruefungen, daten.grenze === undefined ? LogoPruef.GRENZE : daten.grenze);
+    const suche = ElektroErkundung.erkunde(m, pruefungen, grenze);
     suche.laufe();
     const r = suche.ergebnis;
     if (r.status === 'grenze') return false;
@@ -461,55 +470,6 @@
   // ------------------------------------------------------------------
   // Prüfung der Aufgabe: Bemerkt eine Anforderung eine andere Zeit?
   // ------------------------------------------------------------------
-  const FELDER = { EAV: ['th', 'tl'], TAKT: ['th', 'tl'], ZUFALL: ['th', 'tl'], TREPPE: ['t', 'tv', 'tvl'], KOMFORT: ['t', 'tl', 'tv', 'tvl'] };
-  const FELDNAME = { th: 'TH', tl: 'TL', t: 'T', tv: 'T!', tvl: 'T!L' };
-  const NOCKE_MINUTEN = 60;
-  const DATUM_TAGE = 7;
-
-  function nockeVerschoben(par, i, feld, minuten) {
-    const [h, m] = par.nocken[i][feld].split(':').map(Number);
-    const neu = (h * 60 + m + minuten + 1440) % 1440;
-    const zwei = (x) => String(x).padStart(2, '0');
-    const nocken = par.nocken.map((n, k) => (k === i ? { ...n, [feld]: `${zwei(Math.floor(neu / 60))}:${zwei(neu % 60)}` } : n));
-    return { ...par, nocken };
-  }
-
-  function datumVerschoben(par, feld, tage) {
-    const ms = ElektroKalender.ausText(par[feld] + 'T00:00:00') + tage * 86400000;
-    return ms < ElektroKalender.MIN || ms > ElektroKalender.MAX ? par : { ...par, [feld]: ElektroKalender.alsText(ms).slice(0, 10) };
-  }
-
-  /** Die Änderungen eines Zeitbausteins: je { meldung (Anfang des Satzes), wo, pars: geänderte Parameter }. */
-  function aenderungen(typ, par) {
-    const andere = 'Keine Anforderung bemerkt eine andere Zeit bei';
-    const liste = [];
-    if (FELDER[typ]) {
-      // Ein kürzeres TH oder TL des Zufallsgenerators ist in jedem Lauf möglich: Bemerkbar ist nur ein längeres.
-      const faktoren = typ === 'ZUFALL' ? [1.2] : [1.2, 0.8];
-      for (const feld of FELDER[typ]) {
-        liste.push({ meldung: andere, wo: FELDNAME[feld], pars: faktoren.map((f) => ({ ...par, [feld]: Math.round(par[feld] * f / 10) * 10 })) });
-      }
-      if (FELDER[typ][0] === 'th') {
-        liste.push({ meldung: 'Keine Anforderung bemerkt vertauschte Zeiten bei', wo: 'TH, TL', pars: [{ ...par, th: par.tl, tl: par.th }] });
-      }
-    } else if (typ === 'WOCHE') {
-      par.nocken.forEach((n, i) => {
-        if (n === null || !n.tage.length) return;
-        for (const feld of ['ein', 'aus']) {
-          if (n[feld] === null) continue;
-          liste.push({ meldung: andere, wo: `Nocke ${i + 1} ${feld === 'ein' ? 'Ein' : 'Aus'}`,
-            pars: [NOCKE_MINUTEN, -NOCKE_MINUTEN].map((d) => nockeVerschoben(par, i, feld, d)) });
-        }
-      });
-    } else {
-      for (const feld of ['ein', 'aus']) {
-        liste.push({ meldung: andere, wo: feld === 'ein' ? 'Ein-Datum' : 'Aus-Datum',
-          pars: [DATUM_TAGE, -DATUM_TAGE].map((d) => datumVerschoben(par, feld, d)) });
-      }
-    }
-    return liste;
-  }
-
   /**
    * Ändert jeden Zeitparameter der Musterlösung und prüft, ob eine Anforderung `zeitablauf`, die Punkte bringt oder
    * voraussetzt, dann nicht mehr erfüllt ist. `immer` kennt keine Dauer. Setzt eine Musterlösung mit voller Punktzahl
@@ -531,20 +491,25 @@
       if (--rest < 0) throw { satz: 'Grenze der Prüfung' };
     };
     const saetze = [];
+    /** Ob alle Abläufe mit dem geänderten Netz erfüllt bleiben. */
+    const unbemerkt = (geaendert) => {
+      const k = relevant.findIndex((a) => !ElektroZeitablauf.pruefe(a.anforderung, ablaufMaschine(geaendert, daten.art, daten, zaehle)).erfuellt);
+      // Die Anforderung, die eine Änderung bemerkt, bemerkt oft auch die nächste: Sie kommt zuerst, das spart Läufe.
+      if (k > 0) relevant.unshift(relevant.splice(k, 1)[0]);
+      return k < 0;
+    };
     for (const [j, b] of netz.plan.entries()) {
       if (b.par === undefined) continue;
-      for (const { meldung, wo, pars } of aenderungen(b.typ, b.par)) {
-        const unbemerkt = pars.some((par) => {
-          if (JSON.stringify(LogoZeit.parZuZahlen(b.typ, par)) === JSON.stringify(LogoZeit.parZuZahlen(b.typ, b.par))) return false;
-          if (LogoZeit.pruefePar(b.typ, par).length) return false;
+      for (const aenderung of LogoZeit.zeitAenderungen(b.typ, b.par)) {
+        const satz = ElektroZeitablauf.unbemerktSatz(aenderung, b.id, ({ par }) => {
           // Ein neuer Plan: LogoZeit merkt sich die Schaltzeiten je Plan.
           const geaendert = { ...netz, plan: netz.plan.map((x, i) => (i === j ? { ...x, par } : x)) };
-          return relevant.every((a) => ElektroZeitablauf.pruefe(a.anforderung, ablaufMaschine(geaendert, daten.art, daten, zaehle)).erfuellt);
+          return unbemerkt(geaendert);
         });
         if (rest < 0) {
           return saetze.concat(`Die Zeitparameter ließen sich nicht vollständig prüfen (ab ${b.id}): Die Abläufe haben zu viele Ereignisse.`);
         }
-        if (unbemerkt) saetze.push(`${meldung} ${b.id} (${wo})`);
+        if (satz !== null) saetze.push(satz);
       }
     }
     return saetze;

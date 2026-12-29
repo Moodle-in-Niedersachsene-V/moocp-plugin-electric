@@ -1924,7 +1924,7 @@
   const debugText = (abschnitte) => debug.debugText(DEBUG_KOPF, abschnitte);
 
   /** Felder der Aufgabe, die eine Seite für Lernende ohnehin zeigt (Anforderungen: ADR 0008). */
-  const DEBUG_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anforderungen', 'anzeige', 'ausgangsstellung'];
+  const DEBUG_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anforderungen', 'anzeige', 'ausgangsstellung', 'zeitbausteine'];
   const debugAufgabe = (aufgabe) => debug.nurErlaubte(aufgabe, DEBUG_FELDER);
 
   // ==================================================================

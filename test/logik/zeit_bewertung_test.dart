@@ -322,7 +322,11 @@ void main() {
 
   group('Beispiel Treppenhaus', () {
     test('die Aufgabenprüfung hat nichts auszusetzen', () {
-      expect(bewertung.pruefeAufgabe(lies(_treppenhaus())), isEmpty);
+      final (:maengel, :hinweise) = bewertung.pruefeMitHinweisen(
+        lies(_treppenhaus()),
+      );
+      expect(maengel, isEmpty);
+      expect(hinweise, isEmpty);
     });
 
     test('zwei richtige Lösungen mit anderem Aufbau: volle Punkte', () {
@@ -414,10 +418,78 @@ void main() {
       (aufgabe['anforderungen'] as List).removeWhere(
         (a) => (a as Map)['id'] == 'luefter',
       );
-      expect(bewertung.pruefeAufgabe(lies(aufgabe)), [
+      final (:maengel, :hinweise) = bewertung.pruefeMitHinweisen(lies(aufgabe));
+      expect(maengel, isEmpty);
+      expect(bewertung.pruefeAufgabe(lies(aufgabe)), isEmpty);
+      expect(hinweise, [
         'Keine Anforderung bemerkt eine andere Zeit bei B003 (TH)',
         'Keine Anforderung bemerkt eine andere Zeit bei B003 (TL)',
         'Keine Anforderung bemerkt vertauschte Zeiten bei B003 (TH, TL)',
+      ]);
+    });
+  });
+
+  group('Änderungen der Prüfung', () {
+    /// Je Änderung „wo“, mit den Namen der Varianten, wenn sie welche haben.
+    List<String> aenderungen(String typ, _Json par) => (js.wert(
+      '''LogoZeit.zeitAenderungen('$typ', ${jsonEncode(par)}).map(function (a) {
+          var namen = a.varianten.filter(function (v) { return v.name !== null; }).map(function (v) { return v.name; });
+          var gueltig = a.varianten.every(function (v) { return LogoZeit.pruefePar('$typ', v.par).length === 0; });
+          return (gueltig ? '' : 'UNGUELTIG ') + a.wo + (namen.length ? ': ' + namen.join(' ') : '');
+        })''',
+    ) as List).cast();
+
+    test('ohne Vorwarnung bleiben T! und T!L unverändert', () {
+      expect(aenderungen('TREPPE', {'t': 60000, 'tv': 990, 'tvl': 0}), ['T']);
+      expect(aenderungen('TREPPE', {'t': 60000, 'tv': 0, 'tvl': 0}), ['T']);
+      expect(aenderungen('TREPPE', {'t': 60000, 'tv': 990, 'tvl': 500}), [
+        'T',
+        'T!',
+        'T!L',
+      ]);
+    });
+
+    test('jeder Nocken: jeder Wochentag einzeln dazu oder weg', () {
+      expect(
+        aenderungen('WOCHE', {
+          'nocken': [
+            {
+              'tage': [1],
+              'ein': '08:00',
+              'aus': null,
+            },
+            null,
+            {'tage': <int>[], 'ein': null, 'aus': null},
+          ],
+          'impuls': false,
+        }),
+        ['Nocken 1 Ein', 'Nocken 1: Mo Di Mi Do Fr Sa So', 'Impulsausgabe'],
+      );
+    });
+
+    test('Jahresschaltuhr: jeder Schalter einmal um', () {
+      expect(
+        aenderungen('JAHR', {
+          'ein': '2026-10-01',
+          'aus': '2027-04-01',
+          'jaehrlich': true,
+          'monatlich': false,
+          'impuls': false,
+        }),
+        ['Ein-Datum', 'Aus-Datum', 'jährlich', 'monatlich', 'Impulsausgabe'],
+      );
+    });
+
+    test('unbemerkte Wochentage stehen in einer Meldung je Nocken', () {
+      final aufgabe = _treppenhaus();
+      final aussen = (aufgabe['anforderungen'] as List)
+          .cast<_Json>()
+          .singleWhere((a) => a['id'] == 'aussen');
+      aussen['ablauf'] = (aussen['ablauf'] as List).sublist(0, 2);
+      aussen['erwartet'] = (aussen['erwartet'] as List).sublist(0, 5);
+      expect(kern.zeitMeldungen(lies(aufgabe)), [
+        'Keine Anforderung bemerkt andere Wochentage bei B002 '
+            '(Nocken 1: Di, Mi, Do, Fr, So)',
       ]);
     });
   });
@@ -583,6 +655,85 @@ void main() {
       );
       expect(b.ergebnisse.last.erfuellt, isTrue);
     });
+  });
+
+  // Genau bei `von` zählt ein Zwischenzustand nur, wenn der Ausdruck davor
+  // sicher 0 war: Beim Zufall ist ein unbestimmter Wert kein Zeuge dafür.
+  test('einmal: was bei von nur noch vom unbestimmten Zustand übrig ist, '
+      'zählt nicht', () {
+    for (final (typ, th) in [('ZUFALL', 1000), ('EAV', 500)]) {
+      final b = bewerte(
+        _zeitAufgabe([
+          {
+            ..._ablauf(
+              'a',
+              [_erwartet(1, 2, 'M1', einmal: true)],
+              ablauf: const [
+                {
+                  'bei': 1,
+                  'aus': ['S1'],
+                },
+              ],
+            ),
+            'ein': ['S1'],
+          },
+        ]),
+        _schaltung([
+          _block('B001', typ, ['I1'], {'th': th, 'tl': 0}),
+        ], 'B001'),
+      );
+      expect(b.ergebnisse.last.erfuellt, isFalse, reason: typ);
+    }
+  });
+
+  // Zu viele Startzustände (Schalter mal Stellungen der Uhren) rechnet die
+  // Suche gar nicht erst aus.
+  test('über der Grenze wird kein Startzustand berechnet', () {
+    final aufgabe = _zeitAufgabe([_immer('a', 'M1 -> S1')], eingaenge: 8);
+    final schaltung = _schaltung([
+      _block('B001', 'WOCHE', [], {
+        'nocken': [
+          {
+            'tage': [1],
+            'ein': '18:00',
+            'aus': '19:00',
+          },
+          null,
+          null,
+        ],
+        'impuls': false,
+      }),
+    ], 'B001');
+    expect(
+      js.wert('''(function () {
+        var aufgabe = ${jsonEncode(aufgabe)};
+        var daten = LogoPruef.aufgabeDaten(aufgabe);
+        daten.grenze = 100;
+        var zaehler = 0, alt = LogoZeit.einschalten;
+        LogoZeit.einschalten = function () { zaehler++; return alt.apply(this, arguments); };
+        try {
+          var antwort = LogoSim.antwortListe(aufgabe, ${jsonEncode(schaltung)});
+          return [LogoPruef.zeit.bewerteListe(daten, antwort), zaehler];
+        } finally { LogoZeit.einschalten = alt; }
+      })()'''),
+      [false, 0],
+    );
+  });
+
+  test('immer ohne ausdruck: ein Satz mit der Kennung', () {
+    for (final zeit in [true, false]) {
+      final aufgabe = _zeitAufgabe([
+        {'id': 'a', 'art': 'immer', 'punkte': 1},
+      ]);
+      if (!zeit) aufgabe.remove('zeitbausteine');
+      expect(
+        js.wert('''(function () {
+          try { LogoPruef.aufgabeDaten(${jsonEncode(aufgabe)}); return null; }
+          catch (e) { return e.message; }
+        })()'''),
+        'Anforderung a: ausdruck fehlt.',
+      );
+    }
   });
 
   test('die Reihenfolge der Bausteine ändert keine Punkte', () {

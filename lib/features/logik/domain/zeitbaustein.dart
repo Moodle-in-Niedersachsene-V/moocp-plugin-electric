@@ -27,7 +27,7 @@ class Zeitangabe {
   final String wert;
 
   /// Wie die Angabe in der Netzliste steht; `null`, wenn sie dort nichts sagt
-  /// (inaktive Nocke, abgeschaltete Option).
+  /// (inaktiver Nocken, abgeschaltete Option).
   final String? kurz;
 }
 
@@ -204,7 +204,7 @@ class _Pruefer {
       return;
     }
     for (final (i, n) in liste.indexed) {
-      final name = 'Nocke ${i + 1}';
+      final name = 'Nocken ${i + 1}';
       final stelle = 'par.nocken[$i]';
       if (n == null) {
         angaben.add(Zeitangabe(name, 'inaktiv', null));

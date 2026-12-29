@@ -143,7 +143,7 @@ void main() {
       );
     });
 
-    test('Ein in einer Nocke, Aus in einer anderen', () {
+    test('Ein in einem Nocken, Aus in einem anderen', () {
       final par = _woche(
         _nocke([1], '10:00', null),
         _nocke([2], null, '10:00'),
@@ -177,7 +177,7 @@ void main() {
       }
     });
 
-    test('gleiche Minute in zwei Nocken: die höhere Nocke gilt', () {
+    test('gleiche Minute in zwei Nocken: der höhere Nocken gilt', () {
       final einGewinnt = _woche(
         _nocke([1], null, '08:00'),
         _nocke([1], '08:00', null),

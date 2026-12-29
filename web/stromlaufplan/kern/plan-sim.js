@@ -91,7 +91,7 @@
  *   pruefformInneres(bauteil) → JSON-Wert
  *       Was am Innenleben eines Bauteils für sein Verhalten zählt, für den Fingerabdruck und den Vergleich zweier Fassungen
  *       eines Plans: das Ergebnis von `pruefform` des angemeldeten Verhaltens, ohne eines `bauteil.inneres` unverändert.
- *   zeitAenderungenInneres(bauteil) → [{ id, wo, meldung, varianten: [inneres] }]
+ *   zeitAenderungenInneres(bauteil) → [{ id, wo, meldung, varianten: [{ inneres, name }] }]
  *       Die Änderungen der Zeiten im Innenleben, an denen die Prüfung der Aufgabe misst, ob eine Anforderung sie
  *       bemerkt: meldung ist der Anfang des Satzes; [] ohne Zeiten.
  *   pruefformZuordnung(bauteil) → JSON-Wert
@@ -909,7 +909,8 @@
 
   /**
    * Die Änderungen der Zeiten im Innenleben, an denen die Prüfung der Aufgabe misst, ob eine Anforderung sie bemerkt:
-   * je { id, wo, meldung (Anfang des Satzes), varianten: [geändertes `inneres`] }; [] ohne Zeiten.
+   * je { id, wo, meldung (Anfang des Satzes), varianten: [{ inneres (geändert), name }] } (siehe
+   * ElektroZeitablauf.unbemerktSatz); [] ohne Zeiten.
    */
   function zeitAenderungenInneres(bauteil) {
     const v = angemeldetesVerhalten(bauteil);
@@ -2661,7 +2662,7 @@
     const nummern = new Map();
     const nummerFuer = (zustand, tiefe) => {
       if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
-      const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
+      const schluessel = schrittSchluessel(anlage, zustand);
       if (nummern.has(schluessel)) return nummern.get(schluessel);
       nummern.set(schluessel, knoten.length);
       knoten.push({ zustand: zustand, tiefe: tiefe, offen: [], folgen: [] });
@@ -3283,7 +3284,7 @@
       if (zurueck.zuGross || zurueck.schwingen !== null) return zurueck;
       for (const b of zurueck.endstaende) {
         if (a.zustand.ks === 1) b.zustand.ks = 1;
-        const schluessel = schluesselVon(anlage, b.zustand) + '|' + b.zustand.ks;
+        const schluessel = schrittSchluessel(anlage, b.zustand);
         if (gesehen.has(schluessel)) continue;
         gesehen.add(schluessel);
         endstaende.push({
@@ -3458,6 +3459,17 @@
     // Die Pegel der Schaltuhren bestimmen die Zukunft, Zeitpunkte und Keim nicht.
     if (hatZeit(anlage)) teile.push(uhrSchluesselVon(anlage, z.umwelt.uhr));
     return teile.join('|');
+  }
+
+  /**
+   * Der Schlüssel, unter dem Zustände innerhalb eines Schritts eins werden: dazu `ks` und die Fristen der Zeitbausteine.
+   * Zwei Verläufe eines Wettlaufs können eine Zeit verschieden neu gestartet haben; wer sie zusammenlegt, verliert einen.
+   * (Die Fristen der Zeitrelais sind kein Teil des Zustands: Eine Unterbrechung der Spule nur während des Schaltens startet
+   * ihre Zeit nicht neu, docs/adr/0030-eine-zeitbasis.md.)
+   */
+  function schrittSchluessel(anlage, z) {
+    const fristen = innenEreignisse(anlage, z).map((e) => e.c + '.' + e.b + ':' + e.frist);
+    return schluesselVon(anlage, z) + '|' + z.ks + '|' + fristen.join();
   }
 
   /**

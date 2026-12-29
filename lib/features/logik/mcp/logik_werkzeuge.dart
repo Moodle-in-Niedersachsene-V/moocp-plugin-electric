@@ -455,9 +455,11 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'ihm führen) und nennt ihre Punkte als Tatsache. Ruf es nach '
         'elektro_logik_editor_lesen (fertiger Stand) und vor '
         'elektro_logik_frage oder elektro_logik_element auf. Antwort: „in '
-        'Ordnung“ oder die Meldungen in Worten, danach die Teillösungen; behebe '
-        'die Meldungen, frage bei fachlichen Entscheidungen die Lehrkraft und '
-        'prüfe erneut. Ändert nichts.',
+        'Ordnung“ oder die Meldungen in Worten, danach gegebenenfalls '
+        '„Hinweise“ (unbemerkte Zeiten; sie verhindern nichts, leg sie der '
+        'Lehrkraft vor) und die Teillösungen; behebe die Meldungen, frage bei '
+        'fachlichen Entscheidungen die Lehrkraft und prüfe erneut. Ändert '
+        'nichts.',
     wirkung: Wirkung.lesend,
     eingabe: JsonSchema.object(
       properties: {
@@ -472,7 +474,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
     ),
     aufruf: (aufruf) => _melde(() async {
       final aufgabe = _aufgabe(aufruf);
-      final (meldungen, teile) = await _pruefeMitSchema(aufgabe);
+      final (meldungen, hinweise, teile) = await _pruefeMitSchema(aufgabe);
       final teilText = teilloesungenText(teile);
       if (meldungen.isEmpty) {
         final hoechst = aufgabe.anforderungen.fold(0, (s, a) => s + a.punkte);
@@ -482,6 +484,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
                 '($hoechst Punkte). Als Nächstes: das Schema der Lehrkraft '
                 'vorlegen (siehe Skill), dann elektro_logik_frage für einen '
                 'Test oder elektro_logik_element für eine Seite.',
+            ...hinweisZeilen(hinweise),
             if (teilText.isNotEmpty) teilText,
           ].join('\n'),
         );
@@ -493,6 +496,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
           for (final m in meldungen) '- $m',
           'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
               'erneut.',
+          ...hinweisZeilen(hinweise),
           if (teilText.isNotEmpty) teilText,
         ].join('\n'),
       );
@@ -825,13 +829,14 @@ final class LogikWerkzeuge implements Lebenszyklus {
     });
   }
 
-  /// Prüft [aufgabe] wie `elektro_logik_pruefen`: die Meldungen und die
-  /// Teillösungen der Schema-Prüfung.
-  Future<(List<String>, List<Teilloesung>)> _pruefeMitSchema(
+  /// Prüft [aufgabe] wie `elektro_logik_pruefen`: die Meldungen, die Hinweise
+  /// und die Teillösungen der Schema-Prüfung.
+  Future<(List<String>, List<String>, List<Teilloesung>)> _pruefeMitSchema(
     Logikaufgabe aufgabe,
   ) => _mitKern((kern) {
     final bewertung = Bewertung(kern);
-    return (bewertung.pruefeAufgabe(aufgabe), bewertung.teilloesungen(aufgabe));
+    final (:maengel, :hinweise) = bewertung.pruefeMitHinweisen(aufgabe);
+    return (maengel, hinweise, bewertung.teilloesungen(aufgabe));
   });
 
   /// Die Antwort von `elektro_logik_editor_lesen` nach „Fertig“, wenn der Editor
@@ -850,9 +855,11 @@ final class LogikWerkzeuge implements Lebenszyklus {
     // Der Vergleich der Musterlösungen lohnt erst, wenn die Prüfung nichts
     // meldet: Sonst muss die KI ohnehin eingreifen. Mit anderen Ein- oder
     // Ausgängen gibt es nichts zu vergleichen.
-    final (meldungen, teile, vergleich) = await _mitKern((kern) {
+    final (meldungen, hinweise, teile, vergleich) = await _mitKern((kern) {
       final bewertung = Bewertung(kern);
-      final meldungen = bewertung.pruefeAufgabe(aufgabe);
+      final (maengel: meldungen, :hinweise) = bewertung.pruefeMitHinweisen(
+        aufgabe,
+      );
       final teile = bewertung.teilloesungen(aufgabe);
       final alt = ausgangsstand.musterloesung;
       final neu = aufgabe.musterloesung;
@@ -866,7 +873,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
                   )
                 : kern.vergleiche(aufgabe, alt, neu)
           : null;
-      return (meldungen, teile, vergleich);
+      return (meldungen, hinweise, teile, vergleich);
     });
     final teilText = teilloesungenText(teile);
     const kopf = 'Die Lehrkraft hat den Editor mit „Fertig“ geschlossen.';
@@ -912,6 +919,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
               'elektro_logik_frage oder elektro_logik_element ohne „aufgabe“'
               ' (bei einer Frage aus der XML und einem Element aus '
               'dateien/ auch ohne „vorlage“ bzw. „ordner“).',
+          ...hinweisZeilen(hinweise),
           if (teilText.isNotEmpty) teilText,
         ].join('\n'),
       );
@@ -954,6 +962,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
               '${meldungen.length == 1 ? 'Punkt' : 'Punkte'}:',
           for (final m in meldungen) '- $m',
         ],
+        ...hinweisZeilen(hinweise),
         if (aenderung.gegenprobenGeaendert)
           'Die Gegenproben sind geändert: Bewerte sie neu mit '
               'elektro_logik_bewerten.',
