@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/moodle/druck_fassung.dart' show istPapierDatei;
+import 'package:elektro/core/moodle/element_rahmen.dart' show jsonBlockInhalt;
 import 'package:elektro/features/logik/data/element_datei.dart' as logik;
 import 'package:elektro/features/logik/data/element_tausch.dart'
     show logikElementTausch;
@@ -91,6 +92,35 @@ void main() {
     expect(
       page.readAsStringSync(),
       'A\n${logo.ausschnitt}\nB\n${plan.ausschnitt}\nC',
+    );
+  });
+
+  test('unbekannte Felder der Aufgabe bleiben, auch verschachtelte', () {
+    final element = erzeuger.erzeuge(aufgabe('selbsthaltung'), stamm: 'plan');
+    File(p.join(ordner.path, 'page.html')).writeAsStringSync(lege(element));
+    final datei = File(p.join(ordner.path, 'dateien', 'plan.html'));
+    String block(String html) => jsonBlockInhalt(html, planElementBlock)!;
+    final j = (jsonDecode(block(element.html)) as Map).cast<String, Object?>();
+    j['notiz'] = 'https://example.org';
+    j['anforderungen'] = [
+      for (final a in j['anforderungen'] as List)
+        {
+          'notiz': [1, null],
+          ...a as Map,
+        },
+    ];
+    (j['musterloesung'] as Map)['quelle'] = {'seite': 3};
+    datei.writeAsStringSync(
+      element.html.replaceFirst(block(element.html), '\n${jsonEncode(j)}\n'),
+    );
+
+    expect(
+      tausch.tausche(ordner.path, 'plan.html', schreiben: true),
+      isA<Getauscht>(),
+    );
+    expect(
+      jsonEncode(jsonDecode(block(datei.readAsStringSync()))),
+      jsonEncode(j),
     );
   });
 

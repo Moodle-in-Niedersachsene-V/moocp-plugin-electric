@@ -3,13 +3,13 @@
 Gilt für Logikaufgaben und für Stromlaufplanaufgaben. Jede Aufgabe in Moodle enthält den Editor und die Bewertung, mit denen sie erzeugt wurde (ihre **Engine**); ein neueres Plugin erreicht sie nicht von selbst. Zwei Werkzeuge kümmern sich darum, immer für beide Aufgabenarten zugleich:
 
 - `elektro_engine_pruefen` sucht die Aufgaben und ordnet jede ein, ohne etwas in Moodle zu schreiben.
-- `elektro_engine_aktualisieren` tut dasselbe und tauscht die Engine, wo das ohne inhaltliche Änderung geht. Anforderungen, Punkte, Musterlösung, Freigaben, der Text in Moodle und die Einstellungen der Lehrkraft bleiben.
+- `elektro_engine_aktualisieren` tut dasselbe und tauscht die Engine, wo das ohne inhaltliche Änderung geht. Anforderungen, Punkte, Musterlösung, Freigaben, der Text in Moodle und die Einstellungen der Lehrkraft bleiben. Ausnahme: Einstellungen von STACK, mit denen das Plugin rechnet, setzt der Austausch einer Frage zurück; hatte sie jemand geändert, nennt der Bericht sie.
 
 Gegenüber der Lehrkraft heißt das „aktualisieren“; das Wort Engine und die Werkzeugnamen braucht sie nicht.
 
 ## Wann und welches Werkzeug
 
-- **Sie bittet um das Aktualisieren** („Bring meine Aufgaben auf den neuen Stand“): Ruf direkt `elektro_engine_aktualisieren` auf, ohne vorher zu prüfen und ohne weitere Rückfrage. Ihr Auftrag ist das Ja; einen Plan legst du dafür nicht vor, auch wenn das sonst vor dem Schreiben gilt. Versuche in einem Test sind kein Grund zur Rückfrage, denn ein begonnener Versuch behält seine Frageversion. Es gelten nur die Freigaben von moocp.
+- **Sie bittet um das Aktualisieren** („Bring meine Aufgaben auf den neuen Stand“): Ruf direkt `elektro_engine_aktualisieren` auf, ohne vorher zu prüfen und ohne weitere Rückfrage. Ihr Auftrag ist das Ja; einen Plan legst du dafür nicht vor, auch wenn das sonst vor dem Schreiben gilt. Versuche in einem Test sind kein Grund zur Rückfrage, denn ein begonnener Versuch behält seine Frageversion. Bewertet sie den Test später in Moodle neu, nimmt Moodle zwar die neueste Version, außer am Platz im Test ist eine feste eingestellt; die Punkte bleiben aber, weil die neue Version die gespeicherten Auswertungen der alten annimmt. Es gelten nur die Freigaben von moocp.
 - **Sie bittet um das Prüfen** („Welche Aufgaben sind veraltet?“): Ruf nur `elektro_engine_pruefen` auf und nenne das Ergebnis in Worten.
 - **Du schlägst es selbst vor**, weil dir beim Lesen eine ältere Engine genannt wird oder das Gespräch auf Verbesserungen des Plugins oder alte Aufgaben kommt: Biete es an und **warte auf ihr Ja**, bevor du eines der beiden Werkzeuge aufrufst.
 

@@ -16,14 +16,20 @@ FrageTausch tauschePlanFrage(
   try {
     return tauscheFrage(
       alt,
-      erzeuge: (json, {required engineStand, required abzug}) =>
-          erzeuger.erzeuge(
+      erzeuge:
+          (
+            json, {
+            required engineStand,
+            required fragenkennung,
+            required abzug,
+          }) => erzeuger.erzeuge(
             Stromlaufplanaufgabe.ausJsonText(json),
             engineStand: engineStand,
+            fragenkennung: fragenkennung,
             abzug: abzug,
           ),
     );
   } on PlanPruefkernFehler catch (e) {
-    return FrageNichtTauschbar(e.meldung);
+    return FrageNichtTauschbar.wegen(e.meldung);
   }
 }

@@ -7,6 +7,7 @@ library;
 
 import 'package:path/path.dart' as p;
 
+import '../text/zitat.dart';
 import 'aufgabentext.dart';
 import 'druck_fassung.dart';
 import 'element_datei.dart';
@@ -142,18 +143,20 @@ final class SeitenStelle {
   /// stehen.
   final String feld;
 
-  final String _html;
+  final Map<String, String> _felder;
   final String _dateiname;
   final _Marke _rahmen;
   final PapierStelle _papier;
 
   SeitenStelle._(
     this.feld,
-    this._html,
+    this._felder,
     this._dateiname,
     this._rahmen,
     this._papier,
   );
+
+  String get _html => _felder[feld]!;
 
   /// Sucht die Stelle des Elements [dateiname] in den [felder]n (Name zu
   /// Quelltext) einer Aktivität. [herunterladen] und [vollbild] sind die Rechte,
@@ -219,7 +222,7 @@ final class SeitenStelle {
         'Der Rahmen des Elements steht in seiner Papierfassung.',
       );
     }
-    return SeitenStelle._(feld, html, dateiname, marke, stelle);
+    return SeitenStelle._(feld, felder, dateiname, marke, stelle);
   }
 
   static void _pruefeRahmen(
@@ -269,6 +272,44 @@ final class SeitenStelle {
         'In der Papierfassung des Elements stehen Bilder, Verweise oder Rahmen, '
         'die nicht von ihm stammen.',
       );
+    }
+  }
+
+  /// Wirft [StelleUnklar], wenn eine der [neuen] Dateien des Elements eine
+  /// andere überschriebe, die schon in der Aktivität steht. Zum Element gehört
+  /// nur, was sein Rahmen und seine alte Papierfassung zeigen. [vorhanden] sind
+  /// die Dateien, die moocp mit der Aktivität gelesen hat.
+  ///
+  /// Verglichen wird ohne Groß- und Kleinschreibung, denn im Ordner unter
+  /// Windows wären es dieselben Dateien, und über alle Felder: Im Ordner liegen
+  /// die Dateien aller Felder zusammen, nur am Namen zu unterscheiden.
+  void pruefeDateien(Iterable<String> neuen, Iterable<String> vorhanden) {
+    final eigene = {
+      _dateiname.toLowerCase(): _rahmen.dateiort('src'),
+      for (final m in _papier._innen)
+        if (m.start >= _papier._abBildern!)
+          if (m.eigeneDatei('src') case final name?)
+            name.toLowerCase(): m.dateiort('src'),
+    };
+    for (final name in neuen) {
+      final klein = name.toLowerCase();
+      final ort = eigene[klein];
+      final fremd = [
+        for (final MapEntry(key: feld, value: html) in _felder.entries)
+          for (final m in _marken(html))
+            for (final a in _adressen)
+              if (m.datei(a) case final n? when n.toLowerCase() == klein)
+                if (feld != this.feld || m.dateiort(a) != ort) n,
+        for (final n in vorhanden)
+          if (n.toLowerCase() == klein && (ort == null || n != name)) n,
+      ].firstOrNull;
+      if (fremd != null) {
+        throw StelleUnklar(
+          'In der Aktivität gibt es schon eine Datei ${zitat(fremd)}, die nicht sicher '
+          'zu diesem Element gehört. Die neue Fassung bringt eine Datei mit '
+          'demselben Namen mit und würde sie überschreiben.',
+        );
+      }
     }
   }
 
@@ -404,14 +445,18 @@ final class _Marke {
   String? datei(String attribut) {
     final adresse = wert(attribut)?.trim();
     if (adresse == null || !_dateiadresse.hasMatch(adresse)) return null;
-    final name = adresse.split(RegExp('[?#]')).first.split('/').last;
-    try {
-      return Uri.decodeComponent(name);
-    } on ArgumentError {
-      return name;
-    } on FormatException {
-      return name;
-    }
+    return _dekodiert(adresse.split(RegExp('[?#]')).first.split('/').last);
+  }
+
+  /// Wo die Datei liegt, auf die das Attribut zeigt: gleich nur für dieselbe
+  /// Datei, nicht für eine gleichnamige in einem anderen Bereich oder Ordner.
+  String? dateiort(String attribut) {
+    final adresse = wert(attribut)?.trim().split(RegExp('[?#]')).first;
+    if (adresse == null) return null;
+    final eigene = _eigeneAdresse.firstMatch(adresse);
+    return _dekodiert(
+      eigene == null ? adresse : adresse.substring(eigene.start),
+    );
   }
 
   /// Wie [datei], aber nur für eine Datei des Felds selbst. Eine Adresse unter
@@ -420,6 +465,16 @@ final class _Marke {
       _eigeneAdresse.hasMatch(wert(attribut)?.trim() ?? '')
       ? datei(attribut)
       : null;
+}
+
+String _dekodiert(String adresse) {
+  try {
+    return Uri.decodeComponent(adresse);
+  } on ArgumentError {
+    return adresse;
+  } on FormatException {
+    return adresse;
+  }
 }
 
 // Im Quelltext aus dem Formular von Moodle stehen Dateien des Felds als Adresse

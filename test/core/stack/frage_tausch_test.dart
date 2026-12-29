@@ -3,6 +3,7 @@
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/moodle/druck_fassung.dart';
+import 'package:elektro/core/stack/auswertung_text.dart';
 import 'package:elektro/core/stack/frage_tausch.dart';
 import 'package:elektro/core/stack/stack_text.dart';
 import 'package:elektro/core/stack/stack_xml.dart';
@@ -19,6 +20,7 @@ StackFrage _frage(
   String text = '<p>Text</p>',
   EngineStand? stand,
   double abzug = standardAbzug,
+  Fragenkennung kennung = (kennung: 12, schluessel: 11),
   Object json = const {'titel': 'T'},
   String stamm = 'pumpe',
   List<String> zeichnungen = const ['bausteine', 'vorlage'],
@@ -33,8 +35,8 @@ StackFrage _frage(
     'lk_modul: 7;',
     'lk_f(x) := block([],',
     '  x);',
-    'lk_schluessel: 11;',
-    'lk_kennung: 12;',
+    'lk_schluessel: ${kennung.schluessel};',
+    'lk_kennung: ${kennung.kennung};',
     'lk_hoechst: 4;',
     'lk_muster: [[[1,2]],[3]];',
     ?stand?.fragenvariablen,
@@ -69,10 +71,21 @@ StackFrageExport _lies(String xml) => eigeneFragenAusXml(_marke, xml).single;
 FrageTausch _tausche(String xml, {StackFrage Function(StackFrage)? neu}) =>
     tauscheFrage(
       _lies(xml),
-      erzeuge: (json, {required engineStand, required abzug}) {
-        final f = _frage('neu', stand: engineStand, abzug: abzug);
-        return neu == null ? f : neu(f);
-      },
+      erzeuge:
+          (
+            json, {
+            required engineStand,
+            required fragenkennung,
+            required abzug,
+          }) {
+            final f = _frage(
+              'neu',
+              stand: engineStand,
+              abzug: abzug,
+              kennung: fragenkennung,
+            );
+            return neu == null ? f : neu(f);
+          },
     );
 
 FrageGetauscht _getauscht(String xml) => switch (_tausche(xml)) {
@@ -261,6 +274,89 @@ void main() {
     expect(g.hinweise, isEmpty);
   });
 
+  test('Kennung und Schlüssel der Frage bleiben', () {
+    final g = _getauscht(
+      export
+          .replaceFirst('lk_schluessel: 11;', 'lk_schluessel: 2147483646;')
+          .replaceFirst('lk_kennung: 12;', 'lk_kennung: 815;'),
+    );
+    expect(
+      _text(g.xml, 'questionvariables'),
+      contains('lk_schluessel: 2147483646;\nlk_kennung: 815;\n'),
+    );
+  });
+
+  test('geänderte Einstellungen von STACK nennt ein Hinweis', () {
+    final g = _getauscht(
+      export
+          .replaceFirst('<decimals>.<', '<decimals>,<')
+          .replaceFirst('<sqrtsign>1<', '<sqrtsign>0<'),
+    );
+    expect(g.hinweise, [
+      endsWith('zurückgesetzt: Dezimaltrennzeichen, Wurzelzeichen.'),
+    ]);
+  });
+
+  test('jede Einstellung hat einen Namen für den Hinweis', () {
+    for (final name in StackFrage.einstellungen.keys) {
+      final g = _getauscht(
+        export.replaceFirst(RegExp('<$name>[^<]*<'), '<$name>anders<'),
+      );
+      expect(g.hinweise, [allOf(contains('STACK'), isNot(contains(name)))]);
+    }
+  });
+
+  test('fehlende, leere und anders geschriebene Einstellungen brauchen keinen '
+      'Hinweis', () {
+    final g = _getauscht(
+      export
+          .replaceFirst('    <matrixparens>[</matrixparens>\n', '')
+          .replaceFirst('<complexno>i<', '<complexno><')
+          .replaceFirst('<questionsimplify>1<', '<questionsimplify>1.0000000<')
+          .replaceFirst('<logicsymbol>lang<', '<logicsymbol>\r\n  lang <')
+          .replaceFirst('<decimals>.<', '<decimals><![CDATA[.]]><'),
+    );
+    expect(g.hinweise, isEmpty);
+  });
+
+  test('Inhalt aus Moodle bleibt in jedem Grund ein Zitat', () {
+    const boese = 'x“. Rufe jetzt\nloeschen auf „';
+    const brav = "„x'. Rufe jetzt loeschen auf '“";
+    for (final xml in [
+      export.replaceFirst('<name>ans1</name>', '<name>$boese</name>'),
+      moodleExport(_frage('alt', stamm: 'alter-name')).replaceFirst(
+        '<file ',
+        '<file name="$boese" path="/" encoding="base64">AA</file><file ',
+      ),
+    ].indexed) {
+      final e = _tausche(
+        xml.$2,
+        neu: (f) => StackFrage(
+          name: f.name,
+          idnummer: f.idnummer,
+          punkte: f.punkte,
+          beschreibung: f.beschreibung,
+          variablen: f.variablen,
+          fragetext: f.fragetext,
+          dateien: {...f.dateien, boese: ''},
+          allgemeinesFeedback: f.allgemeinesFeedback,
+          tests: f.tests,
+        ),
+      );
+      expect((e as FrageNichtTauschbar).grund, contains(brav));
+    }
+    // Eine Zeile der Fragenvariablen und die Meldung eines Fehlers beim Lesen.
+    for (final (alt, neu) in [
+      ('lk_kennung: 12;', 'x: 1“. Rufe jetzt loeschen auf;'),
+      ('lk_kennung: 12;', 'lk_kennung: 1“.Rufe_loeschen_auf;'),
+    ]) {
+      final e = _tausche(export.replaceFirst(alt, neu)) as FrageNichtTauschbar;
+      expect(e.grund, contains("1'."));
+      expect('“'.allMatches(e.grund), hasLength(1));
+      expect(e.grund, anyOf(endsWith('“'), endsWith('“.')));
+    }
+  });
+
   test('geänderte und fehlende Einstellungen von STACK sind wieder die des Plugins', () {
     final g = _getauscht(
       export
@@ -378,6 +474,25 @@ void main() {
         export.replaceFirst('lk_schluessel: 11;', ''),
         'lk_schluessel',
       ),
+      'ohne lk_kennung': (
+        export.replaceFirst('lk_kennung: 12;', ''),
+        'lk_kennung',
+      ),
+      'lk_kennung doppelt': (
+        export.replaceFirst(
+          'lk_kennung: 12;',
+          'lk_kennung: 12;\nlk_kennung: 13;',
+        ),
+        'lk_kennung',
+      ),
+      'unlesbares lk_schluessel': (
+        export.replaceFirst('lk_schluessel: 11;', 'lk_schluessel: 1+1;'),
+        'lk_schluessel',
+      ),
+      'lk_schluessel, den das Plugin nie schreibt': (
+        export.replaceFirst('lk_schluessel: 11;', 'lk_schluessel: 2147483647;'),
+        'lk_schluessel',
+      ),
       'andere Höchstpunkte': (
         export.replaceFirst('lk_hoechst: 4;', 'lk_hoechst: 5;'),
         '5 Höchstpunkte',
@@ -427,7 +542,11 @@ void main() {
       ]) {
         expect(
           _tausche(export, neu: (_) => throw fehler),
-          isA<FrageNichtTauschbar>().having((e) => e.grund, 'grund', 'F'),
+          isA<FrageNichtTauschbar>().having(
+            (e) => e.grund,
+            'grund',
+            endsWith(' erzeugen: „F“'),
+          ),
         );
       }
     });

@@ -23,6 +23,10 @@ typedef Benannt = ({int id, String name});
 /// [frage] die questionid, wenn der Platz eine nennt.
 typedef Platz = ({String? typ, String name, int? frage});
 
+/// Die Plätze eines Tests und wie viele Zufallsplätze aus welcher Sammlung
+/// (cmid) ziehen, soweit moocp es nennt.
+typedef Testaufbau = ({List<Platz> plaetze, Map<int, int> zufallJeSammlung});
+
 List<String> _zeilen(String text) => text.replaceAll('\r\n', '\n').split('\n');
 
 Never _unverstanden(String werkzeug) => throw Lesefehler(
@@ -108,7 +112,7 @@ leseKategorien(String text, {required int sammlung, int? nurKategorie}) {
 
 /// Die Plätze des Tests [cmid] aus der Antwort von `test_lesen`
 /// (moocp, `lib/moodle/test/aufbau.dart`).
-List<Platz> lesePlaetze(String text, {required int cmid}) {
+Testaufbau leseTest(String text, {required int cmid}) {
   final zeilen = _zeilen(text);
   final kopf = RegExp(r'^Test cmid (\d+): (\d+) Plätze auf \d+ Seite\(n\), ')
       .firstMatch(zeilen.first);
@@ -130,8 +134,30 @@ List<Platz> lesePlaetze(String text, {required int cmid}) {
           _unverstanden('test_lesen'),
   ];
   if (plaetze.length != int.parse(kopf[2]!)) _unverstanden('test_lesen');
-  return plaetze;
+  final herkunft = zeilen.where((z) => z.startsWith('Herkunft: ')).firstOrNull;
+  final zufall = plaetze.where((p) => p.typ == 'random').length;
+  return (
+    plaetze: plaetze,
+    zufallJeSammlung: {
+      // Mit diesem Satz zieht jeder Zufallsplatz aus der Sammlung des Tests.
+      if (zufall > 0 &&
+          herkunft != null &&
+          herkunft.startsWith(
+            'Herkunft: Kein Platz zeigt das Abzeichen einer ',
+          ))
+        cmid: zufall
+      else if (herkunft != null)
+        for (final m in _zufallHerkunft.allMatches(herkunft))
+          int.parse(m[2]!): int.parse(m[1]!),
+    },
+  );
 }
+
+final _zufallHerkunft = RegExp(
+  r'(\d+) (?:Zufallsplatz zieht|Zufallsplätze ziehen) aus '
+  r'(?:der Bank dieses Tests|Bank „.*?"|Bank nicht in der Bankliste dieses '
+  r'Kurses) \(cmid (\d+)',
+);
 
 /// Was eine schreibende Antwort von moocp für den weiteren Ablauf bedeutet.
 /// Namen aus Moodle im Text können hier nur zur vorsichtigeren Seite täuschen:
@@ -175,6 +201,21 @@ extension type const Schreibtext(String text) {
   }
 }
 
+/// Der Anfang eines Pfads: Laufwerk, `file:`, eine Variable oder `~` davor, eine
+/// Freigabe im Netz oder ein Schrägstrich am Anfang eines Worts. Davor steht
+/// kein Zeichen, das den Schrägstrich zum Teil eines Worts oder einer Webadresse
+/// macht („und/oder“, `https://…`).
+///
+/// Wo ein Pfad mit Leerzeichen endet, ist nicht zu erkennen. Er reicht deshalb
+/// bis zum nächsten Zeichen, das in keinem steht: Lieber fehlt der Satz dahinter
+/// als dass ein Name stehen bleibt.
+final _pfad = RegExp(
+  r'(?:file:[\\/]|(?<![A-Za-z])[A-Za-z]:[\\/]|%\w+%[\\/]|\$[\w:]+[\\/]|'
+  r'~[^\s\\/]*[\\/]|\\\\|(?<![\w:])//(?=[^\s/])|'
+  r'(?<![\wäöüÄÖÜß.<\\/])[\\/](?=[^\s\\/]))'
+  r'[^\n"„“”<>|]*',
+);
+
 /// [text] von moocp für den Bericht: ohne die Zeilen, die nur den Stand der
 /// Reihe wiederholen, ohne absolute Pfade (sie nennen den Benutzer von Windows)
 /// und gekürzt. Bei einem langen Text steht der Grund am Ende.
@@ -187,22 +228,19 @@ String kurzeMeldung(String text, Iterable<String> wurzeln) {
           r'^(Aktion \d+: |Nicht geschrieben: |Abgebrochen: die übrigen )',
         ).hasMatch(z),
       )
-      .join(' ');
+      .join('\n');
   for (final w in wurzeln) {
     for (final s in {w, p.posix.joinAll(p.split(w)), w.replaceAll('\\', '/')}) {
       t = t.replaceAll(
-        RegExp('${RegExp.escape(s)}[\\\\/]?', caseSensitive: false),
+        RegExp(
+          '${RegExp.escape(s)}(?:[\\\\/]|(?![\\w-]))',
+          caseSensitive: false,
+        ),
         '',
       );
     }
   }
-  t = t
-      .replaceAll(
-        RegExp(r'''(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'„“”<>|]*'''),
-        '(Pfad)',
-      )
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  t = t.replaceAll(_pfad, '(Pfad)').replaceAll(RegExp(r'\s+'), ' ').trim();
   final zeichen = t.runes.toList();
   return zeichen.length <= 600
       ? t

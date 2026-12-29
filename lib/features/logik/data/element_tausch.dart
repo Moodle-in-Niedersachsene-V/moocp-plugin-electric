@@ -18,9 +18,16 @@ ElementTausch<Logikaufgabe> logikElementTausch(
     herunterladen: a.anzeige.export == true,
     vollbild: a.anzeige.vollbild == true,
   ),
-  erzeuge: (a, {required stamm, required abgabe, required engineStand}) =>
-      erzeuger.erzeuge(
+  erzeuge:
+      (
+        a, {
+        required json,
+        required stamm,
+        required abgabe,
+        required engineStand,
+      }) => erzeuger.erzeuge(
         a,
+        jsonAusMoodle: json,
         stamm: stamm,
         abgabe: abgabe,
         engineStand: engineStand,

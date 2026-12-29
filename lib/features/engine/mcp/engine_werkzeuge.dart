@@ -35,7 +35,9 @@ final class EngineWerkzeuge {
   static const zeitgrenze = Duration(hours: 1);
 
   /// Danach beginnt kein weiterer Aufruf: Nach Ablauf der [zeitgrenze] ginge der
-  /// Bericht verloren.
+  /// Bericht verloren. Die eigene Uhr sieht die Freigaben nicht und zählt das
+  /// Warten auf sie mit; der Lauf endet dann früher als nötig, aber mit Bericht,
+  /// und ein neuer Aufruf macht weiter.
   static const _genug = Duration(minutes: 50);
 
   List<Werkzeug> get alle => [pruefen, aktualisieren];
@@ -175,6 +177,7 @@ final class EngineWerkzeuge {
           final schreiber = Schreiber(moocp, ordner, arten);
           await schreiber.seiten(gang.seiten);
           await schreiber.kategorien(gang.kategorien);
+          await gang.pruefeTestplaetze();
           bericht.ende = schreiber.ende;
           moocp.pruefe(nachlesen: true);
         }

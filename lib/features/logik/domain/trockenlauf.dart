@@ -4,6 +4,7 @@
 library;
 
 import '../../../core/stack/stack_xml.dart' show GespeicherterTestfall;
+import '../../../core/text/zitat.dart';
 import '../../engine/domain/maengel_gruende.dart';
 import '../../engine/domain/testfaelle_zuordnen.dart';
 import 'bericht.dart';
@@ -71,10 +72,13 @@ List<String> _rechne(List<String> Function() lauf) {
   try {
     return lauf();
   } on LogikFormatFehler catch (e) {
-    return ['Die Aufgabe ist nicht lesbar: ${e.meldung}'];
+    return [
+      'Die Aufgabe ist nicht lesbar: ${zitat(e.meldung, hoechstens: 400)}',
+    ];
   } on PruefkernFehler catch (e) {
     return [
-      'Die Aufgabe lässt sich mit der neuen Engine nicht prüfen: ${e.meldung}',
+      'Die Aufgabe lässt sich mit der neuen Engine nicht prüfen: '
+          '${zitat(e.meldung, hoechstens: 400)}',
     ];
   }
 }

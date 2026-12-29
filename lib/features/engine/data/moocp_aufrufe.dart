@@ -1,5 +1,5 @@
 import '../../../core/mcp/app_zugang.dart';
-import '../domain/bericht.dart';
+import '../../../core/text/zitat.dart';
 import 'moocp_texte.dart';
 
 /// Der Lauf ist zu Ende, bevor alles erledigt ist; [grund] steht im Bericht.

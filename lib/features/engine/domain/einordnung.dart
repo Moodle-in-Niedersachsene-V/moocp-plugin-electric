@@ -17,7 +17,8 @@ enum Gruppe {
   nichtMoeglich,
 }
 
-/// Die Gruppe und warum; bei [Gruppe.aktualisierbar] und [Gruppe.schonAktuell]
+/// Die Gruppe und warum. Die Gründe sind Sätze des Plugins, Inhalt aus Moodle
+/// steht darin nur als Zitat; bei [Gruppe.aktualisierbar] und [Gruppe.schonAktuell]
 /// ohne Gründe.
 final class Einordnung {
   final Gruppe gruppe;

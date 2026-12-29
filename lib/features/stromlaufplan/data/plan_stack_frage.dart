@@ -55,7 +55,9 @@ class PlanStackFrageErzeuger {
   ///
   /// [engineStand] sind die Zahlen der Engine, die hinter den Fragenvariablen
   /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger. [abzug] ist der Abzug
-  /// je weiterem Versuch, den auch die Testfälle erwarten.
+  /// je weiterem Versuch, den auch die Testfälle erwarten. [fragenkennung] sind
+  /// Kennung und Schlüssel einer Frage, deren gespeicherte Antworten auch diese
+  /// annehmen soll; ohne Angabe bekommt sie neue.
   ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
   /// [FormatFehler], wenn die Aufgabe unvollständig ist oder ein Plan nicht zu
@@ -64,6 +66,7 @@ class PlanStackFrageErzeuger {
     Stromlaufplanaufgabe aufgabe, {
     String? aufgabentextHtml,
     EngineStand? engineStand,
+    Fragenkennung? fragenkennung,
     double abzug = standardAbzug,
   }) {
     final titel = aufgabe.titel;
@@ -80,9 +83,7 @@ class PlanStackFrageErzeuger {
         'Die Anforderungen geben zusammen keine Punkte.',
       );
     }
-    // Kennung und Schlüssel gehören dieser Frage und stehen in ihren
-    // Fragenvariablen und im Code des Editors; eine neue Version bekommt neue.
-    final (:kennung, :schluessel) = neueKennung(_zufall);
+    final (:kennung, :schluessel) = fragenkennung ?? neueKennung(_zufall);
     final code = planEditorCode(
       _quellen,
       aufgabe,

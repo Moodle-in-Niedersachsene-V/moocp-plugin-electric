@@ -69,7 +69,9 @@ class PlanElementErzeuger {
   /// Beschreibung einer Aktivität Aufgabe: Lernende geben ihren Stand daraus ab
   /// und finden ihn wieder (ADR 0026). [engineStand] sind die Zahlen der Engine;
   /// ohne Angabe die einer Aufgabe ohne Vorgänger. [stamm] ist der Dateiname
-  /// ohne Endung, ohne Angabe aus dem Titel.
+  /// ohne Endung, ohne Angabe aus dem Titel. [jsonAusMoodle] ist das JSON eines
+  /// vorhandenen Elements, aus dem [aufgabe] gelesen ist; es bleibt erhalten
+  /// ([baueElement]).
   ///
   /// Wirft [FormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse im
@@ -80,6 +82,7 @@ class PlanElementErzeuger {
     bool abgabe = false,
     EngineStand? engineStand,
     String? stamm,
+    Object? jsonAusMoodle,
   }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
@@ -142,6 +145,7 @@ class PlanElementErzeuger {
       abgabe: abgabe,
       engineStand: engineStand ?? neuerEngineStand(null),
       stamm: stamm,
+      blockAusMoodle: jsonAusMoodle,
       textSicher: true,
     );
   }

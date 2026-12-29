@@ -1,16 +1,22 @@
 // Der Austausch der Engine einer Logikaufgabe mit dem echten Erzeuger. Was im Einzelnen
 // bleibt und wann die KI ran muss, prüft `test/core/stack/frage_tausch_test.dart`.
 // Kein Maxima nötig.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:elektro/core/engine/engine_stand.dart';
+import 'package:elektro/core/stack/auswertung_text.dart';
 import 'package:elektro/core/stack/stack_xml.dart';
 import 'package:elektro/core/stack/xml_teile.dart';
+import 'package:elektro/features/engine/domain/testfaelle_zuordnen.dart';
 import 'package:elektro/features/logik/data/frage_tausch.dart';
 import 'package:elektro/features/logik/data/js_pruefkern.dart';
 import 'package:elektro/features/logik/data/stack_frage.dart';
+import 'package:elektro/features/logik/domain/abnahme.dart';
+import 'package:elektro/features/logik/domain/frage_daten.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
+import 'package:elektro/features/logik/domain/schaltung.dart';
 import 'package:test/test.dart';
 
 import '../support/moodle_export.dart';
@@ -21,11 +27,13 @@ Logikaufgabe _aufgabe(String name) => Logikaufgabe.ausJsonText(
   File('test/engine/beispiele/$name.json').readAsStringSync(),
 );
 
-/// Ohne das, was von Kennung und Schlüssel der Frage abhängt.
-String _ohneKennung(String xml) => xml
-    .replaceAll(RegExp(r'lk_(kennung|schluessel): \d+;'), '')
-    .replaceAll(RegExp(r'FRAGE_(NR|ZAHL) = \d+;'), '')
-    .replaceAll(RegExp(r'<name>ans3</name><value>[^<]*</value>'), '');
+FrageDaten _daten(String xml) =>
+    frageDatenAusFragenvariablen(logikFragenAusStackXml(xml).single.variablen);
+
+String _ans1(JsPruefkern kern, Logikaufgabe aufgabe, Schaltung loesung) {
+  final a = kern.antwortliste(aufgabe, loesung, abgabe: true);
+  return jsonEncode([a.bloecke, a.ausgaenge]);
+}
 
 void main() {
   late JsPruefkern kern;
@@ -55,9 +63,81 @@ void main() {
     test('$name: eine eben erzeugte Frage bleibt, wie sie ist', () {
       final export = moodleExport(erzeuger(7).erzeuge(_aufgabe(name)));
       expect(tausche(export) == export, isTrue);
-      final andere = tausche(export, zufall: 8);
-      expect(andere == export, isFalse);
-      expect(_ohneKennung(andere) == _ohneKennung(export), isTrue);
+      // Auch Kennung und Schlüssel sind die der vorhandenen Frage.
+      expect(tausche(export, zufall: 8) == export, isTrue);
+    });
+
+    // Moodle bewertet einen Versuch mit der neuesten Version neu, wenn der Platz
+    // im Test keine feste hält.
+    test('$name: gespeicherte Antworten zählen nach dem Austausch gleich', () {
+      final aufgabe = _aufgabe(name);
+      final alt = moodleExport(erzeuger(7).erzeuge(aufgabe));
+      final neu = tausche(alt, zufall: 8);
+      final vorher = _daten(alt), nachher = _daten(neu);
+      final punkte = <int>[];
+      for (final loesung in [
+        aufgabe.musterloesung!,
+        kern.teilloesungen(aufgabe).first.schaltung,
+      ]) {
+        final ans1 = _ans1(kern, aufgabe, loesung);
+        final ans2 = jsonEncode(loesung.alsJson());
+        final ans3 = kern
+            .auswertung(
+              aufgabe,
+              loesung,
+              kennung: vorher.kennung,
+              schluessel: vorher.schluessel,
+            )
+            .auswertung;
+        final abnahmen = [
+          for (final frage in [vorher, nachher])
+            rechneAbnahmeNach(kern, frage, ans1: ans1, ans2: ans2, ans3: ans3)
+                as AbnahmeGerechnet,
+        ];
+        expect(abnahmen.map((a) => a.bestaetigt), [true, true]);
+        expect(abnahmen.map((a) => a.antwortPasst), [true, true]);
+        expect(nachher.hoechst, vorher.hoechst);
+        punkte.add(abnahmen.last.auswertung!.punkte);
+      }
+      expect(punkte.first, vorher.hoechst);
+      expect(punkte.last, inExclusiveRange(0, vorher.hoechst));
+    });
+
+    test('$name: die Testfälle passen zu Kennung und Schlüssel der Frage', () {
+      final neu = tausche(
+        moodleExport(erzeuger(7).erzeuge(_aufgabe(name))),
+        zufall: 8,
+      );
+      final daten = _daten(neu);
+      final faelle = logikFragenAusStackXml(neu).single.frage.elemente('qtest');
+      expect(faelle, isNotEmpty);
+      for (final fall in faelle) {
+        final eingaben = {
+          for (final e in fall.elemente('testinput'))
+            e.element('name')!.text: e.element('value')!.text,
+        };
+        final beschreibung = fall.element('description')!.text;
+        final auswertung = auswertungAusText(eingaben['ans3']!);
+        final bestaetigt = auswertungBestaetigt(
+          auswertung,
+          hoechst: daten.hoechst,
+          kennzeichenVon: (punkte, text) => kern.kennzeichen(
+            schluessel: daten.schluessel,
+            kennung: daten.kennung,
+            zahlen: [
+              for (final z in RegExp(r'-?\d+').allMatches(eingaben['ans1']!))
+                int.parse(z[0]!),
+            ],
+            punkte: punkte,
+            text: text,
+          ),
+        );
+        expect(
+          bestaetigt,
+          !beschreibung.startsWith(testfallFremdeAuswertung),
+          reason: beschreibung,
+        );
+      }
     });
   }
 

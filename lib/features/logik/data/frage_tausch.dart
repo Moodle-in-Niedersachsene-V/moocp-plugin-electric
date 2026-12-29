@@ -16,14 +16,20 @@ FrageTausch tauscheLogikFrage(
   try {
     return tauscheFrage(
       alt,
-      erzeuge: (json, {required engineStand, required abzug}) =>
-          erzeuger.erzeuge(
+      erzeuge:
+          (
+            json, {
+            required engineStand,
+            required fragenkennung,
+            required abzug,
+          }) => erzeuger.erzeuge(
             Logikaufgabe.ausJsonText(json),
             engineStand: engineStand,
+            fragenkennung: fragenkennung,
             abzug: abzug,
           ),
     );
   } on PruefkernFehler catch (e) {
-    return FrageNichtTauschbar(e.meldung);
+    return FrageNichtTauschbar.wegen(e.meldung);
   }
 }

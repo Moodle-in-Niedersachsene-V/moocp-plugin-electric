@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/json/json_lesen.dart';
 import '../../../core/stack/stack_xml.dart';
+import '../../../core/text/zitat.dart';
 import '../domain/aufgabenart.dart';
 import '../domain/bericht.dart';
 import '../domain/einordnung.dart';
@@ -32,8 +33,14 @@ final class Frage {
   FrageFund fund;
   final Eintrag eintrag;
 
-  Frage(this.fund, this.eintrag);
+  /// Die questionid vor dem Schreiben; jede Version hat eine eigene.
+  final int? alteId;
+
+  Frage(this.fund, this.eintrag) : alteId = fund.frageId;
 }
+
+/// Ein gelesener Test; [ort] nennt ihn im Bericht.
+typedef _Test = ({int cmid, String ort, Testaufbau aufbau});
 
 /// Die Fragen einer Kategorie, die sich aktualisieren lassen.
 final class Fragenkategorie {
@@ -61,6 +68,12 @@ final class Kursgang {
 
   /// questionid aller Fragen, die in einer gelesenen Kategorie stehen.
   final Set<int> _gesehen = {};
+
+  /// Die Sammlungen, von denen jede Aufgabe im Bericht steht oder die Stelle,
+  /// die nicht lesbar war.
+  final Set<int> _ganzGelesen = {};
+
+  final List<_Test> _tests = [];
 
   /// Die Arten von Aktivitäten, auf deren Seite ein Element stehen kann.
   static const _seitenarten = {
@@ -101,7 +114,38 @@ final class Kursgang {
     for (final a in aktivitaeten ?? const <Kursaktivitaet>[]) {
       if (a.modul != 'quiz') continue;
       final ort = _testort(a.name, a.cmid);
-      await _versuche(ort, () async => _fremde(ort, await _plaetze(a.cmid)));
+      await _versuche(
+        ort,
+        () async => _beurteile(await _liesTest(a.cmid, ort)),
+      );
+    }
+  }
+
+  /// Nennt nach dem Schreiben die Testplätze, die noch auf eine alte Version
+  /// einer aktualisierten Frage zeigen. moocp sagt nicht, ob ein Platz eine
+  /// feste Version hält; das zeigt erst seine questionid danach. Wirft nicht.
+  Future<void> pruefeTestplaetze() async {
+    final alte = {
+      for (final k in kategorien)
+        for (final f in k.fragen)
+          if (f.fund.traegtNeueEngine) ?f.alteId,
+    };
+    if (alte.isEmpty) return;
+    _bericht.andereTestsOffen = _bericht.umfang is! KursUmfang;
+    bool alt(Platz p) => alte.contains(p.frage);
+    for (final t in _tests.where((t) => t.aufbau.plaetze.any(alt))) {
+      try {
+        final fest = [
+          for (final p in (await _leseAufbau(t.cmid)).plaetze)
+            if (alt(p)) zitat(p.name),
+        ];
+        if (fest.isNotEmpty) {
+          _bericht.festeVersion.add((test: t.ort, plaetze: fest));
+        }
+      } on Object {
+        // Alles ist geschrieben; der Bericht darüber darf nicht verloren gehen.
+        _bericht.nichtNachgelesen.add(t.ort);
+      }
     }
   }
 
@@ -133,9 +177,9 @@ final class Kursgang {
     if (kurs == null) {
       throw const Lesefehler('Der Kurs dieses Tests ist nicht zu erkennen.');
     }
-    final plaetze = await _plaetze(cmid);
+    final test = await _liesTest(cmid, _testort(name, cmid));
     final gesucht = {
-      for (final platz in plaetze)
+      for (final platz in test.aufbau.plaetze)
         if (platz.typ == 'stack') ?platz.frage,
     };
     final sammlungen = await _sammlungen(kurs);
@@ -146,7 +190,7 @@ final class Kursgang {
       if (_gesehen.containsAll(gesucht)) break;
       await _sammlung(s, nimm: gesucht.contains);
     }
-    _fremde(_testort(name, cmid), plaetze);
+    _beurteile(test);
   }
 
   Future<void> _sammlungAllein(int sammlung, int? frage) async {
@@ -247,12 +291,19 @@ final class Kursgang {
       ) ??
       const [];
 
-  Future<List<Platz>> _plaetze(int cmid) async =>
-      lesePlaetze(await _moocp.lies('test_lesen', {'cmid': cmid}), cmid: cmid);
+  Future<Testaufbau> _leseAufbau(int cmid) async =>
+      leseTest(await _moocp.lies('test_lesen', {'cmid': cmid}), cmid: cmid);
+
+  Future<_Test> _liesTest(int cmid, String ort) async {
+    final test = (cmid: cmid, ort: ort, aufbau: await _leseAufbau(cmid));
+    _tests.add(test);
+    return test;
+  }
 
   /// Liest alle Kategorien der Sammlung [s] und ordnet ihre Aufgaben ein, mit
   /// [nimm] nur die, deren questionid es annimmt.
   Future<void> _sammlung(Benannt s, {bool Function(int? id)? nimm}) async {
+    if (nimm == null) _ganzGelesen.add(s.id);
     final ort = [
       'Fragensammlung',
       if (s.name.isNotEmpty) zitat(s.name),
@@ -343,15 +394,29 @@ final class Kursgang {
     return eintrag;
   }
 
-  void _fremde(String test, List<Platz> plaetze) {
+  /// Was an den Plätzen von [test] nicht geprüft ist.
+  void _beurteile(_Test test) {
+    final (cmid: _, :ort, :aufbau) = test;
     final fremd = [
-      for (final platz in plaetze)
+      for (final platz in aufbau.plaetze)
         if (platz.typ == null)
           '${zitat(platz.name)} (Fragetyp nicht erkennbar)'
         else if (platz.typ == 'stack' && !_gesehen.contains(platz.frage))
           '${zitat(platz.name)} (questionid ${platz.frage ?? 'nicht genannt'})',
     ];
-    if (fremd.isNotEmpty) _bericht.fremde.add((test: test, plaetze: fremd));
+    if (fremd.isNotEmpty) _bericht.fremde.add((test: ort, plaetze: fremd));
+    final zufall = aufbau.plaetze.where((p) => p.typ == 'random').length;
+    final genannt = aufbau.zufallJeSammlung;
+    final offen = zufall - genannt.values.fold(0, (s, n) => s + n);
+    final ungeprueft = [
+      for (final MapEntry(key: sammlung, value: zahl) in genannt.entries)
+        if (!_ganzGelesen.contains(sammlung))
+          '$zahl aus der Sammlung cmid $sammlung',
+      if (offen > 0) '$offen aus einer Sammlung, die moocp nicht nennt',
+    ];
+    if (ungeprueft.isNotEmpty) {
+      _bericht.zufall.add((test: ort, plaetze: ungeprueft));
+    }
   }
 
   static String _seitenort(String modul, String name, int cmid) =>
@@ -392,7 +457,8 @@ final class Kursgang {
     );
   } on FormatFehler catch (f) {
     throw Lesefehler(
-      'Die Datei zu dieser Kategorie ist nicht lesbar: ${f.meldung}',
+      'Die Datei zu dieser Kategorie ist nicht lesbar: '
+      '${zitat(f.meldung, hoechstens: 400)}',
     );
   }
 }

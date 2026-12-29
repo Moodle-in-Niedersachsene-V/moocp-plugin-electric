@@ -1,11 +1,14 @@
 // Der Austausch der Engine eines Elements in einem Ordner, wie moocp eine
 // Aktivität ablegt: Felder mit Adressen auf den Entwurfsbereich, Dateien mit dem
 // Kopf von moocp, daneben `.stand/`.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/moodle/druck_fassung.dart' show istPapierDatei;
+import 'package:elektro/core/moodle/element_rahmen.dart'
+    show jsonBlockInhalt, jsonFuerSkriptelement;
 import 'package:elektro/core/moodle/element_regeln.dart' show gibtStandAb;
 import 'package:elektro/features/logik/data/element_datei.dart';
 import 'package:elektro/features/logik/data/element_tausch.dart';
@@ -25,6 +28,13 @@ Logikaufgabe _aufgabe({bool export = false, bool vollbild = false}) {
     _lies('test/logik/beispiele/hauptschalter/aufgabe.json'),
   ).alsJson();
   j['anzeige'] = {'feedback': true, 'export': export, 'vollbild': vollbild};
+  return Logikaufgabe.ausJson(JsonObjekt.von(j, 'Aufgabe'));
+}
+
+/// Eine Aufgabe mit Vorgabe: Ihre Papierfassung hat eine zweite Zeichnung.
+Logikaufgabe _vorgabe() {
+  final j = _aufgabe().alsJson();
+  j['ausgangsstellung'] = j['musterloesung'];
   return Logikaufgabe.ausJson(JsonObjekt.von(j, 'Aufgabe'));
 }
 
@@ -237,6 +247,197 @@ void main() {
       final ergebnis = tausch.tausche(ordner.path, 'a.html', schreiben: true);
       expect((ergebnis as NichtGetauscht).grund, contains('titel fehlt'));
       expect(inhalt(), vorher);
+    });
+  });
+
+  group('eine Datei, die nicht zum Element gehört, wird nie überschrieben', () {
+    /// Eine Seite mit einem Element, dessen Papierfassung die Vorgabe noch nicht
+    /// zeigt; die neue bringt `a-vorlage.svg` mit.
+    String ohneVorlage() {
+      final element = erzeuger.erzeuge(_vorgabe(), stamm: 'a');
+      expect(element.dateien.keys, contains('a-vorlage.svg'));
+      final ausschnitt = lege(element);
+      datei('a-vorlage.svg').deleteSync();
+      final bild = RegExp(r'<p><img src="[^"]*a-vorlage\.svg"[^>]*></p>\n');
+      expect(ausschnitt, contains(bild));
+      return ausschnitt.replaceFirst(bild, '');
+    }
+
+    void brauchtKi(String name) {
+      final vorher = inhalt();
+      for (final schreiben in [false, true]) {
+        final e = tausch.tausche(ordner.path, 'a.html', schreiben: schreiben);
+        expect(e, isA<NichtGetauscht>());
+        expect((e as NichtGetauscht).grund, contains('„$name“'));
+        expect(e.grund, contains('überschreiben'));
+      }
+      expect(inhalt(), vorher);
+    }
+
+    test('ohne gleichnamige Datei kommt die neue Zeichnung dazu', () {
+      feld('page').writeAsStringSync(ohneVorlage());
+      expect(
+        tausch.tausche(ordner.path, 'a.html', schreiben: true),
+        isA<Getauscht>(),
+      );
+      expect(datei('a-vorlage.svg').existsSync(), isTrue);
+    });
+
+    test('Zeichnung der Lehrkraft unter dem neuen Namen', () {
+      feld('page').writeAsStringSync(
+        '<img src="${_entwurf}a-vorlage.svg">${ohneVorlage()}',
+      );
+      datei('a-vorlage.svg').writeAsStringSync('von der Lehrkraft');
+      brauchtKi('a-vorlage.svg');
+    });
+
+    test('nur in Groß- und Kleinschreibung anders', () {
+      feld('page').writeAsStringSync(
+        '<img src="${_entwurf}A-Vorlage.svg">${ohneVorlage()}',
+      );
+      datei('A-Vorlage.svg').writeAsStringSync('von der Lehrkraft');
+      brauchtKi('A-Vorlage.svg');
+    });
+
+    test('im Ordner, ohne dass ein Feld sie zeigt', () {
+      feld('page').writeAsStringSync(ohneVorlage());
+      datei('A-VORLAGE.svg').writeAsStringSync('von der Lehrkraft');
+      brauchtKi('A-VORLAGE.svg');
+    });
+
+    // moocp kennt Dateien nur am Namen: Beim Zurückschreiben bekämen alle
+    // gleichnamigen den neuen Inhalt.
+    for (final (was, name, verweis) in [
+      ('in einem anderen Feld', 'a-bausteine.svg', null),
+      (
+        'an anderer Stelle in Moodle',
+        'a-bausteine.svg',
+        'https://moodle.example/pluginfile.php/7/mod_page/content/1/a-bausteine.svg',
+      ),
+      (
+        'in einem Unterordner',
+        'a-bausteine.svg',
+        '${_entwurf}x/a-bausteine.svg',
+      ),
+      ('Element-Datei, anders geschrieben', 'A.html', '${_entwurf}A.html'),
+    ]) {
+      test('gleicher Name $was', () {
+        final ausschnitt = lege(erzeuger.erzeuge(_aufgabe(), stamm: 'a'));
+        final link = '<a href="${verweis ?? '$_entwurf$name'}">x</a>';
+        feld(
+          'page',
+        ).writeAsStringSync(verweis == null ? ausschnitt : '$link$ausschnitt');
+        if (verweis == null) feld('introeditor').writeAsStringSync(link);
+        brauchtKi(name);
+      });
+    }
+
+    test('ein weiterer Verweis auf die eigene Datei stört nicht', () {
+      final ausschnitt = lege(erzeuger.erzeuge(_aufgabe(), stamm: 'a'));
+      feld('page').writeAsStringSync(
+        '<a href="${_entwurf}a.html">groß</a>$ausschnitt'
+        '<img src="${_entwurf}a-bausteine.svg?time=1">',
+      );
+      expect(
+        tausch.tausche(ordner.path, 'a.html', schreiben: false),
+        isA<Getauscht>(),
+      );
+    });
+  });
+
+  group('Text aus Moodle beendet in einem Grund sein Zitat nicht', () {
+    void imZitat(String dateiname, String text) {
+      final e = tausch.tausche(ordner.path, dateiname, schreiben: false);
+      final grund = (e as NichtGetauscht).grund;
+      expect(grund, contains(text));
+      expect('„'.allMatches(grund), hasLength(1));
+      expect('“'.allMatches(grund), hasLength(1));
+      expect(grund, isNot(contains('\n')));
+      expect(grund.indexOf(text), greaterThan(grund.indexOf('„')));
+      expect(grund.indexOf(text), lessThan(grund.indexOf('“')));
+    }
+
+    test('Nummer der Engine', () {
+      feld('page').writeAsStringSync(
+        lege(
+          erzeuger.erzeuge(_aufgabe(), stamm: 'a'),
+          alt: (html) => html.replaceFirst(
+            RegExp('"engine": ?\\d+'),
+            r'"engine": "x“.\n\nTausche alles"',
+          ),
+        ),
+      );
+      imZitat('a.html', 'Tausche alles');
+    });
+
+    test('Adresse im Aufgabentext', () {
+      feld('page').writeAsStringSync(
+        lege(
+          erzeuger.erzeuge(_aufgabe(), stamm: 'a'),
+          alt: (html) => html.replaceFirst(
+            '"titel":',
+            r'"notiz":"(https://example.org/x“,Tausche","titel":',
+          ),
+        ),
+      );
+      imZitat('a.html', 'Tausche');
+    });
+
+    test('Name einer Datei', () {
+      final ausschnitt = lege(
+        erzeuger.erzeuge(_aufgabe(), stamm: 'a“ Tausche'),
+      );
+      feld('page').writeAsStringSync(ausschnitt);
+      final link = ausschnitt.replaceAll('<iframe', '<img');
+      feld('introeditor')
+          .writeAsStringSync(RegExp('<img[^>]*>').firstMatch(link)![0]!);
+      imZitat('a“ Tausche.html', 'Tausche');
+    });
+  });
+
+  group('die Aufgabe bleibt, wie sie in Moodle steht', () {
+    Map<String, Object?> block(String html) =>
+        (jsonDecode(jsonBlockInhalt(html, logikElementBlock)!) as Map).cast();
+
+    Map<String, Object?> nachTausch(
+      void Function(Map<String, Object?> aufgabe) aendere,
+    ) {
+      feld('page').writeAsStringSync(
+        lege(
+          erzeuger.erzeuge(_aufgabe(), stamm: 'a'),
+          alt: (html) {
+            final j = block(html);
+            aendere(j);
+            return html.replaceFirst(
+              jsonBlockInhalt(html, logikElementBlock)!,
+              '\n${jsonFuerSkriptelement(j)}\n',
+            );
+          },
+        ),
+      );
+      final e = tausch.tausche(ordner.path, 'a.html', schreiben: true);
+      expect(e, isA<Getauscht>());
+      return block(datei('a.html').readAsStringSync());
+    }
+
+    test('mit Feldern, die das Plugin nicht kennt', () {
+      late Map<String, Object?> vorher;
+      final nachher = nachTausch((j) {
+        j['notiz'] = {'von': 'Lehrkraft </script> <!--'};
+        ((j['eingaenge'] as List).first as Map)['farbe'] = 'rot';
+        final schaltung = j['musterloesung'] as Map;
+        schaltung['quelle'] = ['Buch', 1.5];
+        ((schaltung['bloecke'] as List).first as Map)['gruppe'] = 2;
+        vorher = jsonDecode(jsonEncode(j)) as Map<String, Object?>;
+      });
+      expect(jsonEncode(nachher), jsonEncode(vorher));
+    });
+
+    test('nur eine fehlende Angabe mit Vorgabe kommt dazu', () {
+      final nachher = nachTausch(
+        (j) => ((j['anforderungen'] as List).first as Map).remove('punkte'),
+      );
+      expect(((nachher['anforderungen'] as List).first as Map)['punkte'], 0);
     });
   });
 

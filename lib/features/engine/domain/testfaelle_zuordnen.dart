@@ -11,6 +11,7 @@ import 'dart:math';
 
 import '../../../core/stack/stack_xml.dart'
     show GespeicherterTestfall, testfallBeschreibung;
+import '../../../core/text/zitat.dart';
 
 const testfallMusterloesung = 'Musterlösung';
 const testfallLeereAbgabe = 'leere Abgabe';
@@ -48,7 +49,7 @@ List<String> ordneTestfaelleZu(
     final produkt = t.anteil == null ? null : t.anteil! * hoechst;
     if (produkt == null || (produkt - produkt.round()).abs() > _toleranz) {
       gruende.add(
-        'Der Testfall „${_kurz(t.beschreibung)}“ erwartet keine ganze '
+        'Der Testfall ${zitat(t.beschreibung, hoechstens: 80)} erwartet keine ganze '
         'Punktzahl. Er wurde in Moodle von Hand geändert.',
       );
     } else {
@@ -78,13 +79,13 @@ List<String> ordneTestfaelleZu(
     final t = ganze[i];
     if (j == null) {
       gruende.add(
-        'Den Testfall „${_kurz(t.beschreibung)}“ erklärt keine Lösung der '
+        'Den Testfall ${zitat(t.beschreibung, hoechstens: 80)} erklärt keine Lösung der '
         'Aufgabe. Er wurde in Moodle von Hand angelegt oder geändert und ginge '
         'verloren.',
       );
     } else if (soll[j].punkte != t.punkte) {
       gruende.add(
-        'Der Testfall „${_kurz(soll[j].name)}“ bekam bisher ${t.punkte} von '
+        'Der Testfall ${zitat(soll[j].name, hoechstens: 80)} bekam bisher ${t.punkte} von '
         '$hoechst Punkten, jetzt ${soll[j].punkte}.',
       );
     }
@@ -121,6 +122,3 @@ List<int?> _zuordnung(int n, int m, int Function(int i, int j) gewicht) {
   }
   return aus;
 }
-
-String _kurz(String text) =>
-    text.length > 80 ? '${text.substring(0, 80)}…' : text;

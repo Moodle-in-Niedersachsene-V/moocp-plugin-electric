@@ -5,6 +5,7 @@ import '../../../core/moodle/element_tausch.dart';
 import '../../../core/moodle/seiten_stelle.dart' show TauschHinweis;
 import '../../../core/stack/frage_tausch.dart';
 import '../../../core/stack/stack_xml.dart';
+import '../../../core/text/zitat.dart';
 import '../domain/aufgabenart.dart';
 import '../domain/einordnung.dart' as einordnung;
 
@@ -115,7 +116,10 @@ final class AufgabenartAusTausch<A> implements Aufgabenart {
               try {
                 return _trockenlaufFrage(frage);
               } on FormatFehler catch (f) {
-                return [f.meldung];
+                return [
+                  'Die Frage ist nicht lesbar: '
+                      '${zitat(f.meldung, hoechstens: 400)}',
+                ];
               }
             },
             frageOhneSachnummer: frage.idnummer == null,

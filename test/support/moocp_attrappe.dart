@@ -85,6 +85,14 @@ final class MoocpAttrappe implements AppZugang {
   /// Zeilen der Plätze je Test, ohne „S.…“ davor.
   final Map<int, List<String>> plaetze = {};
 
+  /// Die Plätze mit fester Version, je als Zeile aus [plaetze]; die übrigen
+  /// zeigen immer die neueste.
+  final Set<String> festeVersion = {};
+
+  /// Die Zeile „Herkunft“ je Test; ohne sie fehlt die Zeile wie bei moocp, wenn
+  /// sich die Banken des Kurses nicht lesen ließen.
+  final Map<int, String> herkunft = {};
+
   final List<Aufruf> aufrufe = [];
 
   /// Störungen je cmid oder Sachnummer.
@@ -257,6 +265,7 @@ final class MoocpAttrappe implements AppZugang {
           '${zeilen.length}, Beste Bewertung 10',
       'Zeilen: Seite · slotid · Typ · „Name" · Punkte · questionid',
       for (final (i, z) in zeilen.indexed) '  S.1 · ${70 + i} · $z',
+      if (herkunft[cmid] case final h?) 'Herkunft: $h',
       'Fragen mischen: aus (Testabschnitt 5)',
       '',
     ].join('\n');
@@ -367,9 +376,19 @@ final class MoocpAttrappe implements AppZugang {
       if (alt.id != f.frageId) throw StateError('Falsche Ausgangsversion.');
       final stoerung = stoerungen[f.idnummer];
       if (stoerung == null || stoerung == Stoerung.probeFaelltDurch) {
+        final bisher = alt.id;
         alt
           ..id += 1000
           ..xml = f.frage.roh;
+        for (final zeilen in plaetze.values) {
+          for (final (i, z) in zeilen.indexed) {
+            if (festeVersion.contains(z)) continue;
+            zeilen[i] = z.replaceFirst(
+              RegExp(' P\\. · $bisher(?!\\d)'),
+              ' P. · ${alt.id}',
+            );
+          }
+        }
       }
       final kopf = '„${f.name}" (Sachnummer ${f.idnummer})';
       if (stoerung == null) {

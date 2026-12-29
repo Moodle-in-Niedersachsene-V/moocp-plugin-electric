@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../engine/engine_liste.dart';
 import '../engine/engine_stand.dart';
 import '../json/json_lesen.dart';
+import '../text/zitat.dart';
 import 'druck_fassung.dart';
 import 'element_datei.dart';
 import 'element_rahmen.dart';
@@ -106,9 +107,11 @@ class ElementTausch<A> {
 
   final ElementAngaben Function(A aufgabe) angaben;
 
-  /// Erzeugt das Element mit der Engine dieses Plugins.
+  /// Erzeugt das Element mit der Engine dieses Plugins; `json` ist der Block der
+  /// Aufgabe aus Moodle und bleibt erhalten.
   final ElementDatei Function(
     A aufgabe, {
+    required Object? json,
     required String stamm,
     required bool abgabe,
     required EngineStand engineStand,
@@ -158,7 +161,7 @@ class ElementTausch<A> {
         'des Plugins ein.',
       );
     }
-    final (:element, :stelle) = gelesen;
+    final (:element, :stelle, :json) = gelesen;
     final grund = element.grund;
     if (grund != null) return NichtGetauscht(grund);
     final aufgabe = element.aufgabe as A;
@@ -167,10 +170,20 @@ class ElementTausch<A> {
     try {
       neu = erzeuge(
         aufgabe,
+        json: json,
         stamm: p.basenameWithoutExtension(dateiname),
         abgabe: element.mitAbgabe,
         engineStand: stand,
       );
+      stelle!.pruefeDateien(
+        [neu.dateiname, ...neu.dateien.keys],
+        [
+          for (final f in Directory(p.join(ordner, 'dateien')).listSync())
+            p.basename(f.path),
+        ],
+      );
+    } on StelleUnklar catch (f) {
+      return NichtGetauscht(f.grund);
     } on FormatFehler catch (f) {
       return NichtGetauscht(_nichtErzeugt(f.meldung));
     } on ElementFehler catch (f) {
@@ -178,7 +191,7 @@ class ElementTausch<A> {
     } on DruckFassungFehler catch (f) {
       return NichtGetauscht(_nichtErzeugt(f.meldung));
     }
-    final (:html, :hinweise) = stelle!.ersetze(
+    final (:html, :hinweise) = stelle.ersetze(
       neu,
       feldText: angaben(aufgabe).aufgabentext,
     );
@@ -197,7 +210,7 @@ class ElementTausch<A> {
 
   /// `null`, wenn die Datei fehlt, keine Aufgabe dieser Art trägt oder kein Feld
   /// auf sie verweist. Ohne Grund am Element ist die Stelle bekannt.
-  ({GelesenesElement<A> element, SeitenStelle? stelle})? _lies(
+  ({GelesenesElement<A> element, SeitenStelle? stelle, Object? json})? _lies(
     String ordner,
     String dateiname,
     Map<String, String> felder,
@@ -206,11 +219,10 @@ class ElementTausch<A> {
     if (!datei.existsSync()) return null;
     final bytes = datei.readAsBytesSync();
     final html = utf8.decode(bytes, allowMalformed: true);
-    if (jsonBlockInhalt(html, blockId) == null ||
-        !verweistAuf(felder, dateiname)) {
-      return null;
-    }
+    final block = jsonBlockInhalt(html, blockId);
+    if (block == null || !verweistAuf(felder, dateiname)) return null;
     A? aufgabe;
+    Object? json;
     ElementAngaben? a;
     EngineStand? stand;
     SeitenStelle? stelle;
@@ -220,10 +232,11 @@ class ElementTausch<A> {
     try {
       stand = EngineStand.ausElement(html);
     } on FormatFehler catch (f) {
-      grund = 'Die Nummer der Engine ist nicht lesbar: ${f.meldung}';
+      grund = 'Die Nummer der Engine ist nicht lesbar: ${_zitiert(f.meldung)}';
     }
     try {
       aufgabe = lies(html);
+      json = jsonDecodeOderFehler(block);
       a = angaben(aufgabe as A);
       if (!_istUtf8(bytes)) {
         throw const StelleUnklar('Die Datei des Elements ist beschädigt.');
@@ -240,7 +253,7 @@ class ElementTausch<A> {
         vollbild: a.vollbild,
       );
     } on FormatFehler catch (f) {
-      grund ??= 'Die Aufgabe ist nicht lesbar: ${f.meldung}';
+      grund ??= 'Die Aufgabe ist nicht lesbar: ${_zitiert(f.meldung)}';
     } on StelleUnklar catch (f) {
       grund ??= f.grund;
     }
@@ -255,11 +268,16 @@ class ElementTausch<A> {
         grund: grund,
       ),
       stelle: stelle,
+      json: json,
     );
   }
 
   static String _nichtErzeugt(String meldung) =>
-      'Mit der neuen Engine lässt sich das Element nicht erzeugen: $meldung';
+      'Mit der neuen Engine lässt sich das Element nicht erzeugen: '
+      '${_zitiert(meldung)}';
+
+  /// Eine Meldung kann Text aus der Aufgabe enthalten.
+  static String _zitiert(String meldung) => zitat(meldung, hoechstens: 400);
 
   static bool _istUtf8(List<int> bytes) {
     try {

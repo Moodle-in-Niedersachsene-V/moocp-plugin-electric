@@ -5,26 +5,10 @@ library;
 import '../../../core/engine/engine_liste.dart';
 import '../../../core/engine/engine_stand.dart';
 import '../../../core/moodle/seiten_stelle.dart' show TauschHinweis;
+import '../../../core/text/zitat.dart';
 import 'aufgabenart.dart';
 import 'einordnung.dart';
 import 'umfang.dart';
-
-/// [text] aus Moodle oder von moocp als Zitat in einer Zeile. Anführungszeichen
-/// darin werden einfache, damit das Zitat nicht vorzeitig endet.
-String zitat(String text, {int hoechstens = 120}) {
-  final zeile = text
-      .replaceAll(RegExp(r'[„“”"»«]'), "'")
-      .replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ')
-      .trim();
-  return '„${_gekuerzt(zeile, hoechstens)}“';
-}
-
-String _gekuerzt(String text, int hoechstens) {
-  final zeichen = text.runes.toList();
-  return zeichen.length <= hoechstens
-      ? text
-      : '${String.fromCharCodes(zeichen.take(hoechstens - 1))}…';
-}
 
 /// Eine Aufgabe im Bericht. Gruppe und Gründe ändern sich beim Schreiben.
 final class Eintrag {
@@ -64,8 +48,8 @@ final class Eintrag {
 /// Eine Stelle, deren Aufgaben das Plugin nicht sehen konnte.
 typedef UnlesbareStelle = ({String ort, String grund});
 
-/// STACK-Plätze eines Tests, deren Fragen in keiner gelesenen Sammlung liegen.
-typedef FremdeFragen = ({String test, List<String> plaetze});
+/// Plätze eines Tests, zu denen der Bericht etwas sagt.
+typedef Testplaetze = ({String test, List<String> plaetze});
 
 final class Bericht {
   final Umfang umfang;
@@ -77,7 +61,24 @@ final class Bericht {
 
   final List<Eintrag> eintraege = [];
   final List<UnlesbareStelle> unlesbar = [];
-  final List<FremdeFragen> fremde = [];
+
+  /// STACK-Plätze, deren Fragen in keiner gelesenen Sammlung liegen.
+  final List<Testplaetze> fremde = [];
+
+  /// Zufallsplätze, je mit der Sammlung, die nicht ganz gelesen ist.
+  final List<Testplaetze> zufall = [];
+
+  /// Plätze, die nach dem Schreiben noch die alte Fassung einer aktualisierten
+  /// Frage zeigen.
+  final List<Testplaetze> festeVersion = [];
+
+  /// Tests mit einer aktualisierten Frage, die sich danach nicht noch einmal
+  /// lesen ließen.
+  final List<String> nichtNachgelesen = [];
+
+  /// Nach dem Schreiben gibt es neue Fragen, und der Umfang enthält nicht alle
+  /// Tests des Kurses.
+  bool andereTestsOffen = false;
 
   /// Dateien, die moocp nicht lesen konnte, je Ort.
   final List<({String ort, List<String> dateien})> nichtGelesen = [];
@@ -140,6 +141,27 @@ final class Bericht {
               'Version. Ob es Aufgaben dieses Plugins sind, ist nicht zu sehen.',
           for (final f in fremde) '- ${f.test}: ${f.plaetze.join(', ')}',
         ].join('\n'),
+      if (zufall.isNotEmpty)
+        [
+          'Zufallsplätze in Tests ziehen aus Fragensammlungen, die hier nicht '
+              'oder nicht ganz geprüft sind. Aufgaben mit einer alten Engine '
+              'darin stehen nicht in diesem Bericht:',
+          for (final z in zufall) '- ${z.test}: ${z.plaetze.join(', ')}',
+        ].join('\n'),
+      if (festeVersion.isNotEmpty || nichtNachgelesen.isNotEmpty)
+        [
+          'Testplätze, die weiter eine alte Fassung zeigen: Am Platz ist eine '
+              'feste Version eingestellt, die neue Fassung kommt dort erst an, '
+              'wenn die Lehrkraft sie in Moodle auswählt.',
+          for (final f in festeVersion) '- ${f.test}: ${f.plaetze.join(', ')}',
+          for (final t in nichtNachgelesen)
+            '- $t: nicht noch einmal gelesen; ob dort ein Platz mit fester '
+                'Version ist, ist offen.',
+        ].join('\n'),
+      if (andereTestsOffen)
+        'Tests außerhalb des Umfangs sind nicht gelesen: Ihre Plätze können '
+            'weiter eine alte Fassung zeigen, wenn dort eine feste Version '
+            'eingestellt ist.',
       if (nichtGelesen.isNotEmpty)
         [
           'Dateien, die moocp nicht gelesen hat (eine Aufgabe des Plugins '
@@ -205,7 +227,7 @@ final class Bericht {
       '- ${e.art.einzahl} ${e.titel == null ? 'ohne lesbaren Titel' : zitat(e.titel!)}, '
           '${e.ort}; $alt$neu',
       for (final g in e.gruende)
-        '  ${_gekuerzt(g.replaceAll(RegExp(r'\s+'), ' '), 900)}',
+        '  ${gekuerzt(g.replaceAll(RegExp(r'\s+'), ' '), 900)}',
       if (e.gruppe case Gruppe.aktualisierbar || Gruppe.aktualisiert)
         for (final (:satz, :ausMoodle) in e.hinweise)
           '  Hinweis: $satz'

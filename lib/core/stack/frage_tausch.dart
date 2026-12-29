@@ -10,6 +10,8 @@ import '../engine/engine_stand.dart';
 import '../json/json_lesen.dart';
 import '../moodle/aufgabentext.dart';
 import '../moodle/druck_fassung.dart';
+import '../text/zitat.dart';
+import 'auswertung_text.dart';
 import 'stack_text.dart';
 import 'stack_xml.dart';
 import 'xml_teile.dart';
@@ -31,18 +33,35 @@ final class FrageGetauscht extends FrageTausch {
   const FrageGetauscht(this.xml, this.hinweise);
 }
 
-/// Die Frage lässt sich nicht ohne die KI tauschen; [grund] sagt, warum.
+/// Die Frage lässt sich nicht ohne die KI tauschen; [grund] sagt, warum. Inhalt
+/// aus Moodle steht darin nur als [zitat].
 final class FrageNichtTauschbar extends FrageTausch {
   final String grund;
 
   const FrageNichtTauschbar(this.grund);
+
+  /// Mit der Meldung eines Fehlers beim Lesen oder Erzeugen. Sie kann Inhalt aus
+  /// Moodle an beliebiger Stelle enthalten und ist deshalb als Ganzes ein Zitat.
+  FrageNichtTauschbar.wegen(String meldung)
+    : grund =
+          'Die neue Fassung lässt sich nicht erzeugen: '
+          '${zitat(meldung, hoechstens: 400)}';
+}
+
+/// Eine Stelle der Frage ist nicht eindeutig; [grund] wie bei
+/// [FrageNichtTauschbar].
+final class _Unklar implements Exception {
+  final String grund;
+
+  const _Unklar(this.grund);
 }
 
 /// Erzeugt die Frage zu [aufgabeJson], dem JSON der bisherigen Frage, mit der
-/// neuen Engine.
+/// neuen Engine und der [fragenkennung] der bisherigen Frage.
 typedef FrageErzeugen = StackFrage Function(
   String aufgabeJson, {
   required EngineStand engineStand,
+  required Fragenkennung fragenkennung,
   required double abzug,
 });
 
@@ -58,19 +77,21 @@ FrageTausch tauscheFrage(
 }) {
   try {
     return _tausche(alt, erzeuge);
+  } on _Unklar catch (e) {
+    return FrageNichtTauschbar(e.grund);
   } on FormatFehler catch (e) {
-    return FrageNichtTauschbar(e.meldung);
+    return FrageNichtTauschbar.wegen(e.meldung);
   } on StackFrageFehler catch (e) {
-    return FrageNichtTauschbar(e.meldung);
+    return FrageNichtTauschbar.wegen(e.meldung);
   } on DruckFassungFehler catch (e) {
-    return FrageNichtTauschbar(e.meldung);
+    return FrageNichtTauschbar.wegen(e.meldung);
   }
 }
 
 FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   final frage = alt.frage;
   if (frage.attribut('type') != 'stack') {
-    throw const FormatFehler('Die Frage ist keine STACK-Frage.');
+    throw const _Unklar('Die Frage ist keine STACK-Frage.');
   }
   final kommentar = zerlegeKommentar(alt.marke, alt.variablen);
   _pruefeVariablen(kommentar.rest);
@@ -86,17 +107,18 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   final alterBlock = _musterBlock(feedbackText.text);
   final abzug = double.tryParse(_einzig(frage, 'penalty').text.trim());
   if (abzug == null) {
-    throw const FormatFehler('Der Abzug (penalty) der Frage ist keine Zahl.');
+    throw const _Unklar('Der Abzug (penalty) der Frage ist keine Zahl.');
   }
 
   final neu = erzeuge(
     kommentar.json,
     engineStand: neuerEngineStand(stand),
+    fragenkennung: _fragenkennung(kommentar.rest),
     abzug: abzug,
   );
   final hoechst = frageZahl(kommentar.rest, 'hoechst');
   if (hoechst != neu.punkte) {
-    throw FormatFehler(
+    throw _Unklar(
       'Die Fragenvariablen nennen $hoechst Höchstpunkte (lk_hoechst), die '
       'Anforderungen der Aufgabe geben zusammen ${neu.punkte}.',
     );
@@ -152,14 +174,26 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   );
 
   final fehlende = <String>[];
+  final geaendert = <String>[];
   for (final MapEntry(key: name, value: wert)
       in StackFrage.einstellungen.entries) {
     final vorhanden = frage.elemente(name);
     if (vorhanden.isEmpty) {
       fehlende.add('<$name>$wert</$name>');
     } else {
-      aenderungen.inhalt(_einzig(frage, name), wert);
+      final teil = _einzig(frage, name);
+      final alt = _norm(teil.text);
+      if (alt.isNotEmpty && alt != _norm(wert)) {
+        geaendert.add(_einstellungsnamen[name]!);
+      }
+      aenderungen.inhalt(teil, wert);
     }
+  }
+  if (geaendert.isNotEmpty) {
+    hinweise.add(
+      'Einstellungen von STACK in dieser Frage wichen von denen ab, mit denen '
+      'das Plugin rechnet, und sind zurückgesetzt: ${geaendert.join(', ')}.',
+    );
   }
   if (fehlende.isNotEmpty) {
     aenderungen.davor(eingaben.values.first, fehlende);
@@ -169,7 +203,8 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
     final felder = _abweichungen(teil, xmlTeile(xml).single);
     if (felder.isNotEmpty) {
       hinweise.add(
-        '$was wich von dem ab, was das Plugin schreibt (${felder.join(', ')}), '
+        '$was wich von dem ab, was das Plugin schreibt '
+        '(${felder.map(zitat).join(', ')}), '
         'und ist ersetzt.',
       );
     }
@@ -191,12 +226,46 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   return FrageGetauscht(aenderungen.anwenden(), hinweise);
 }
 
+/// Wie die [StackFrage.einstellungen] im Bericht heißen.
+const _einstellungsnamen = {
+  'questionsimplify': 'Vereinfachen',
+  'assumepositive': 'Variablen als positiv annehmen',
+  'assumereal': 'Variablen als reell annehmen',
+  'decimals': 'Dezimaltrennzeichen',
+  'scientificnotation': 'Exponentialschreibweise',
+  'multiplicationsign': 'Multiplikationszeichen',
+  'sqrtsign': 'Wurzelzeichen',
+  'complexno': 'Zeichen der imaginären Einheit',
+  'inversetrig': 'Schreibweise der Umkehrfunktionen',
+  'logicsymbol': 'logische Symbole',
+  'matrixparens': 'Klammern von Matrizen',
+};
+
+/// Kennung und Schlüssel der bisherigen Frage. Sie bleiben, weil Moodle beim
+/// Neubewerten eine gespeicherte Antwort an der neuesten Version misst: Mit
+/// anderen Zahlen wiese `lk_abnahme` sie ab, und der Versuch bekäme 0 Punkte.
+Fragenkennung _fragenkennung(String rest) {
+  int zahl(String name) {
+    final wert = frageZahl(rest, name);
+    // In diesem Bereich rechnen Editor und Maxima dasselbe Kennzeichen.
+    if (wert < 1 || wert >= 2147483647) {
+      throw _Unklar(
+        'lk_$name in den Fragenvariablen ist keine Zahl, die das Plugin '
+        'schreibt.',
+      );
+    }
+    return wert;
+  }
+
+  return (kennung: zahl('kennung'), schluessel: zahl('schluessel'));
+}
+
 /// Das einzige Element [name] in [in_]; wirft, wenn es fehlt oder mehrfach
 /// vorkommt.
 XmlTeil _einzig(XmlTeil in_, String name) {
   final treffer = in_.elemente(name);
   if (treffer.length == 1) return treffer.single;
-  throw FormatFehler(
+  throw _Unklar(
     treffer.isEmpty
         ? 'In <${in_.name}> der Frage fehlt <$name>.'
         : 'In <${in_.name}> der Frage steht <$name> mehrfach.',
@@ -210,16 +279,16 @@ void _pruefeVariablen(String rest) {
   final zeilen = const LineSplitter().convert(rest);
   final anfang = zeilen.indexWhere((z) => z.startsWith('lk_schluessel:'));
   if (anfang < 0) {
-    throw const FormatFehler(
+    throw const _Unklar(
       'Die Fragenvariablen enthalten keine Zeile „lk_schluessel: …;“: Die '
       'Frage stammt aus einer sehr alten Fassung oder wurde bearbeitet.',
     );
   }
   Never unbekannt(String zeile) {
     final z = zeile.trim();
-    throw FormatFehler(
+    throw _Unklar(
       'Die Fragenvariablen enthalten eine Zeile, die nicht vom Plugin stammt: '
-      '„${z.length > 80 ? '${z.substring(0, 80)}…' : z}“.',
+      '${zitat(z, hoechstens: 80)}.',
     );
   }
 
@@ -242,9 +311,9 @@ Map<String, XmlTeil> _eingaben(XmlTeil frage) {
     for (final e in eingaben) e.element('name')?.text.trim() ?? '',
   ];
   if (([...namen]..sort()).join(',') != 'ans1,ans2,ans3') {
-    throw FormatFehler(
+    throw _Unklar(
       'Die Frage hat andere Eingaben als ans1, ans2 und ans3: '
-      '${namen.isEmpty ? 'keine' : namen.join(', ')}.',
+      '${namen.isEmpty ? 'keine' : namen.map(zitat).join(', ')}.',
     );
   }
   return {for (final (i, n) in namen.indexed) n: eingaben[i]};
@@ -253,19 +322,19 @@ Map<String, XmlTeil> _eingaben(XmlTeil frage) {
 XmlTeil _rueckmeldebaum(XmlTeil frage) {
   final baeume = frage.elemente('prt');
   if (baeume.length != 1) {
-    throw FormatFehler(
+    throw _Unklar(
       'Die Frage hat ${baeume.isEmpty ? 'keinen Rückmeldebaum' : '${baeume.length} Rückmeldebäume'}, '
       'das Plugin schreibt genau einen.',
     );
   }
   final knoten = baeume.single.elemente('node').length;
   if (knoten != 1) {
-    throw FormatFehler(
+    throw _Unklar(
       'Der Rückmeldebaum hat $knoten Knoten, das Plugin schreibt genau einen.',
     );
   }
   if (baeume.single.element('name')?.text.trim() != 'prt1') {
-    throw const FormatFehler('Der Rückmeldebaum heißt nicht prt1.');
+    throw const _Unklar('Der Rückmeldebaum heißt nicht prt1.');
   }
   return baeume.single;
 }
@@ -273,7 +342,7 @@ XmlTeil _rueckmeldebaum(XmlTeil frage) {
 void _pruefeRueckmeldung(XmlTeil frage) {
   final text = _einzig(_einzig(frage, 'specificfeedback'), 'text').text;
   if (!text.contains('[[feedback:prt1]]')) {
-    throw const FormatFehler(
+    throw const _Unklar(
       'In der spezifischen Rückmeldung fehlt [[feedback:prt1]].',
     );
   }
@@ -314,13 +383,13 @@ List<_Block>? _bloecke(String text) {
 _Block _musterBlock(String text) {
   final bloecke = _bloecke(text);
   if (bloecke == null || bloecke.length != 1) {
-    throw const FormatFehler(
+    throw const _Unklar(
       'Im allgemeinen Feedback steht nicht genau ein Block [[jsxgraph]] mit '
       'der Musterlösung.',
     );
   }
   if (!bloecke.single.code.contains('var MUSTER =')) {
-    throw const FormatFehler(
+    throw const _Unklar(
       'Der Block [[jsxgraph]] im allgemeinen Feedback ist nicht die '
       'Musterlösung des Plugins.',
     );
@@ -345,7 +414,7 @@ final _papierBild = RegExp(
       ?.where((b) => b.attribute.contains('input-ref-ans1'))
       .toList();
   if (editoren == null || editoren.length != 1) {
-    throw const FormatFehler(
+    throw const _Unklar(
       'Der Block des Editors ist im Fragetext nicht eindeutig zu erkennen.',
     );
   }
@@ -360,19 +429,19 @@ final _papierBild = RegExp(
     }
   }
   if (papiere.length != 1) {
-    throw FormatFehler(
+    throw _Unklar(
       'Die Papierfassung ${papiere.isEmpty ? 'fehlt über dem Editor' : 'steht mehrfach über dem Editor'}.',
     );
   }
   final papier = papiere.single;
   if (_platzhalter.hasMatch(text.substring(0, editor.start))) {
-    throw const FormatFehler('Eine Eingabe steht über dem Editor.');
+    throw const _Unklar('Eine Eingabe steht über dem Editor.');
   }
   final huelle =
       text.substring(papier.ende, editor.start) +
       text.substring(editor.ende).replaceAll(_platzhalter, '');
   if (!_nurHuelle(huelle)) {
-    throw const FormatFehler(
+    throw const _Unklar(
       'Zwischen Papierfassung und Editor oder hinter dem Editor steht etwas, '
       'das nicht vom Plugin stammt.',
     );
@@ -440,8 +509,8 @@ void _tauscheDateien(
     final name = datei.attribut('name') ?? '';
     if (!alte.contains(name)) {
       if (neu.containsKey(name)) {
-        throw FormatFehler(
-          'Die Datei „$name“ im Fragetext heißt wie eine Zeichnung der neuen '
+        throw _Unklar(
+          'Die Datei ${zitat(name)} im Fragetext heißt wie eine Zeichnung der neuen '
           'Papierfassung, gehört aber nicht zur alten.',
         );
       }

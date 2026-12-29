@@ -125,7 +125,8 @@ final class Schreiber {
       if (!sauber)
         if (gescheitert != null)
           bereit[gescheitert]
-        else if (aktionen != null || alt.isEmpty)
+        else
+          // Nicht zu erkennen, wen der Mangel betrifft: Er steht bei allen.
           ...bereit,
     };
     for (final e in neu) {

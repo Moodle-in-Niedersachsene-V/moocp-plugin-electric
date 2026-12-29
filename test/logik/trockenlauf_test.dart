@@ -186,7 +186,7 @@ void main() {
     final aufgabe = muehle((j) => j.remove('anzeige'));
     expect(
       trockenlaufElement(kern, aufgabe).first,
-      startsWith('Die Aufgabe besteht die Prüfung nicht: anzeige.feedback'),
+      startsWith('Die Aufgabe besteht die Prüfung nicht: „anzeige.feedback'),
     );
   });
 }
