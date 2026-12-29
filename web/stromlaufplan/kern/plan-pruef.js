@@ -78,9 +78,8 @@
  *       Dieselbe Bewertung als Suche, die sich in Scheiben rechnen lässt: suche.laufe(bisMs, jetzt),
  *       suche.laufeSchritte(anzahl) (beide wie bei ElektroErkundung, sie liefern true, wenn die Suche fertig ist),
  *       suche.fertig und suche.bericht (null, bis die Suche fertig ist). Fertig ist sie, wenn auch die Abläufe
- *       `zeitablauf` nachgerechnet sind. suche.laufeOhneAblaeufe() rechnet nur die Zustandssuche zu Ende;
- *       danach liefert suche.vorlaeufig() den Bericht zum bisherigen Stand, in dem die noch offenen Abläufe nicht
- *       erfüllt sind (Zeile mit `offen`).
+ *       `zeitablauf` nachgerechnet sind. suche.vorlaeufig() liefert den Bericht zum bisherigen Stand: Offene Zeilen
+ *       (mit `offen`) sind nicht erfüllt; solange die Zustandssuche läuft, bringt keine Zeile Punkte.
  *       optionen: { daten (aus aufgabeDaten), grenze (größte Zahl verschiedener Zustände, Standard GRENZE) }.
  *   teilloesungen(aufgabe) → [{ kennzeichen, art, bauteile: [Kennungen], schaltung, ohneInneres? }]
  *       Je Betriebsmittel der Aufgabe von der Art schuetz, zeitrelais_anzug, zeitrelais_abfall, leuchte, motor3 oder motor6, dessen Hauptsymbol (das Bauteil, dessen
@@ -128,14 +127,15 @@
  *       Editors: namen (Kennzeichen, die Zeilen nennen), fehltTeile („Schütz Q1“), fehlt (der Satz darüber oder null),
  *       hinweise [{ text, bauteile }] (die Sätze zu `abweichung`, dann die Vermutungen aus `kandidaten`), ursachen (je Zeile
  *       von ergebnisse „Nicht prüfbar, …“ oder null), sperre (Satz, dass weitere Zeilen erst danach zählen, oder null).
- *   auswerter(aufgabe, kennung, schluessel, optionen) → { fehler } oder { aendere(schaltung, schreibe) }
+ *   auswerter(aufgabe, kennung, schluessel, optionen) → { fehler } oder { aendere(schaltung, schreibe, scheitere) }
  *       Bewertet jede Änderung des Plans und ruft schreibe(antwort, auswertung) mit dem Fingerabdruck als Text
  *       („[2,16,…]“, das Antwortfeld ans1, wie bei der Logikaufgabe) und dem Text der Auswertung; bei einem
- *       Eingabefehler liefert aendere { fehler } und schreibt nichts, sonst null. Die Zustandssuche läuft in einem Zug,
- *       die Abläufe höchstens budgetMs lang (150): Sind sie dann nicht fertig, geht sofort die vorläufige Auswertung
+ *       Eingabefehler liefert aendere { fehler } und schreibt nichts, sonst null. Zustandssuche und Abläufe laufen
+ *       zusammen höchstens budgetMs am Stück (500): Sind sie dann nicht fertig, geht sofort die vorläufige Auswertung
  *       hinaus (nie mehr Punkte als die endgültige), damit der Plan gespeichert ist, und nach dem Rest in Stücken von
- *       stueckMs (20) die endgültige. Eine neue Änderung verwirft die laufende Rechnung. optionen auch: jetzt() (ms) und
- *       warte(fn); ohne Uhr oder Zeitgeber (QuickJS) wird in einem Zug gerechnet.
+ *       stueckMs (20) die endgültige. Eine neue Änderung verwirft die laufende Rechnung. Eine Ausnahme in einem
+ *       späteren Stück bekommt scheitere(fehler). optionen auch: jetzt() (ms) und warte(fn); ohne Uhr oder Zeitgeber
+ *       (QuickJS) wird in einem Zug gerechnet.
  *
  * Beobachtungsgrößen: der Name einer Größe ist das Kennzeichen des Betriebsmittels der Aufgabe.
  *   taster, schalter, not_halt, grenztaster, naeherungsschalter   betätigt; oeffner(X), schliesser(X)
@@ -183,7 +183,7 @@
  *              start, ablauf, gegenbeispiel,              // nur bei verletzter „immer“-Anforderung
  *              start_endstand,                            // nur wenn das Einschalten mehrere Endstände hat
  *              fehlt, fehlt_arten,                        // nur wenn die Zeile ein Betriebsmittel nennt, das der Plan nicht hat
- *              offen,                                     // nur im vorläufigen Bericht: der Ablauf ist noch nicht nachgerechnet
+ *              offen,                                     // nur im vorläufigen Bericht: die Zeile ist noch nicht nachgerechnet
  *              verstoesse }] }                            // nur bei Formregeln: [{ bauteile, text }]
  *   Eine verletzte „immer“-Anforderung, deren Ausdruck nur oeffner/schliesser liest, hat keinen Ablauf, nur gegenbeispiel mit
  *   einem Satz je Größe („S0 ist im Plan als Schließer gezeichnet.“).
@@ -261,7 +261,12 @@
    * Zeit: Die Punkte sind auf jedem Rechner dieselben.
    */
   const EREIGNISSE_JE_BERICHT = 12000;
-  const GRUND_OFFEN = 'Dieser Ablauf wird noch nachgerechnet.';
+  const GRUND_OFFEN = 'Das wird noch nachgerechnet.';
+  /**
+   * So lange rechnet `auswerter` höchstens am Stück. Wer abgibt, solange noch gerechnet wird, bekommt die niedrigere
+   * vorläufige Bewertung; das soll nur bei wirklich großen Plänen vorkommen können.
+   */
+  const AM_STUECK_MS = 500;
   /** Namen in Anforderungen: Buchstabe mit Ziffern, davor darf eine Anlagenziffer stehen (`Q1`, `1Q1`). */
   const NAMENMUSTER = '[0-9]*[A-Za-z][A-Za-z0-9_]*';
   /**
@@ -3141,6 +3146,16 @@
     return ohne;
   }
 
+  /** Trägt in die Zeile ein, was dem Plan für sie fehlt, und gibt die Kennzeichen zurück. */
+  function merkeFehlende(r, zeile, anlage) {
+    const fehlt = fehlendeBetriebsmittel(zeile, anlage);
+    if (fehlt.length > 0) {
+      r.fehlt = fehlt;
+      r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
+    }
+    return fehlt;
+  }
+
   function verhaltensZeile(daten, k, urteil, ergebnis, anlage, m) {
     const zeile = daten.zeilen[k];
     const erfl = urteil.erfl;
@@ -3160,11 +3175,7 @@
       if (feste !== null) r.gegenbeispiel = feste.map((slot) => kontaktSatz(anlage, slot));
       else mitGegenbeispiel(r, anlage, m, spur);
     }
-    const fehlt = fehlendeBetriebsmittel(zeile, anlage);
-    if (fehlt.length > 0) {
-      r.fehlt = fehlt;
-      r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
-    }
+    const fehlt = merkeFehlende(r, zeile, anlage);
     if (zeile.art === 'erreichbar' && !r.erfuellt && fehlt.length === 0) {
       const gruende = [grundAmMotor(zeile, daten, anlage, m), grundAmInneren(zeile, daten, anlage, m)].filter((g) => g !== null);
       if (gruende.length > 0) r.grund = gruende.join(' ');
@@ -3289,6 +3300,36 @@
     return berichtUngueltig(daten, ['Prüfkern: ' + satz], zustaende, quellenDesBerichts(m.quellenListe));
   }
 
+  /**
+   * Der Bericht, solange die Zustandssuche läuft. Ob der Plan schwingt oder zu groß ist, steht noch aus, und dann zählte
+   * auch keine Formregel: Deshalb bringt keine Zeile Punkte. Verstöße gegen die Form und fehlende Betriebsmittel stehen
+   * schon fest.
+   */
+  function berichtOffen(daten, anlage, m, formen) {
+    const offen = (r, ist) => Object.assign(r, { erfuellt: false, erreicht: 0 }, ist ? { offen: true, grund: GRUND_OFFEN } : {});
+    const zeilen = daten.zeilen.map((zeile) => {
+      const r = basisZeile(zeile);
+      if (zeile.art === 'form') {
+        const f = formen[zeile.regel];
+        r.verstoesse = f.verstoesse;
+        return offen(r, f.beurteilt > 0 && f.verstoesse.length === 0);
+      }
+      return offen(r, merkeFehlende(r, zeile, anlage).length === 0);
+    });
+    return {
+      gueltig: true,
+      fehler: [],
+      punkte: 0,
+      hoechstpunkte: daten.hoechstpunkte,
+      schwingt: false,
+      zustaende: 0,
+      hinweise: [],
+      quellen: quellenDesBerichts(m.quellenListe),
+      fehlende: fehlendeDesBerichts(anlage),
+      ergebnisse: [offen(Object.assign({}, STABIL), true)].concat(zeilen),
+    };
+  }
+
   /** Der Satz zu einem einzelnen Schritt, der zu groß zum Durchrechnen ist. */
   const SCHRITT_ZU_GROSS = 'Bei einem einzigen Schritt schalten so viele Schütze und Relais zugleich, dass es mehr als ' +
     PlanSim.MAX_ZUSTAENDE + ' mögliche Zustände gibt. Das lässt sich nicht prüfen.';
@@ -3311,7 +3352,6 @@
       fertig: true,
       laufe: () => true,
       laufeSchritte: () => true,
-      laufeOhneAblaeufe: () => {},
       vorlaeufig: () => bericht,
       bericht: bericht,
     };
@@ -3336,13 +3376,14 @@
     };
     const suche = {
       laufe(bisMs, jetzt) {
+        // Jede Scheibe kommt voran, auch wenn die Uhr grob ist oder die Zeit schon um ist.
+        s.laufeSchritte(1);
         if (!s.laufe(bisMs, jetzt)) return false;
         const befristet = typeof jetzt === 'function' && typeof bisMs === 'number';
         return dieAblaeufe().weiter(() => befristet && jetzt() >= bisMs);
       },
       laufeSchritte: (anzahl) => s.laufeSchritte(anzahl) && dieAblaeufe().weiter(() => false),
-      laufeOhneAblaeufe: () => { s.laufe(); },
-      vorlaeufig: () => baueBericht(),
+      vorlaeufig: () => (s.fertig ? baueBericht() : berichtOffen(daten, anlage, m, formen)),
     };
     let bericht = null;
     Object.defineProperty(suche, 'fertig', { get: () => s.fertig && dieAblaeufe().fertig });
@@ -3776,32 +3817,31 @@
     );
   }
 
-  /** Die Uhr des Browsers zum Einteilen der Scheiben, null ohne; über Punkte entscheidet sie nie. */
-  const browserUhr = typeof performance !== 'undefined' && performance.now ? () => performance.now() : null;
-
   function auswerter(aufgabe, kennung, schluessel, optionen) {
     const daten = aufgabeDaten(aufgabe);
     if (daten.fehler !== undefined) return { fehler: daten.fehler };
     const o = optionen || {};
-    const budget = o.budgetMs !== undefined ? o.budgetMs : 150;
+    const budget = o.budgetMs !== undefined ? o.budgetMs : AM_STUECK_MS;
     const stueck = o.stueckMs || 20;
-    const jetzt = o.jetzt || browserUhr;
+    // Die Uhr teilt nur die Scheiben ein; über Punkte entscheidet sie nie.
+    const jetzt = o.jetzt || (typeof performance !== 'undefined' && performance.now ? () => performance.now() : null);
     const warte = o.warte || (typeof setTimeout === 'function' ? (f) => setTimeout(f, 0) : null);
     let lauf = 0;
     return {
-      aendere(schaltung, schreibe) {
+      aendere(schaltung, schreibe, scheitere) {
         const abdruck = fingerabdruck(schaltung);
         if (!Array.isArray(abdruck)) return abdruck;
         const meins = ++lauf;
+        const befristet = jetzt !== null && warte !== null;
+        const bis = befristet ? jetzt() + budget : 0;
         const suche = starteBewertung(aufgabe, schaltung, { daten: daten });
         const gib = (b) => schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
-        if (jetzt === null || warte === null) {
+        if (!befristet) {
           suche.laufe();
           gib(suche.bericht);
           return null;
         }
-        suche.laufeOhneAblaeufe();
-        if (suche.laufe(jetzt() + budget, jetzt)) {
+        if (suche.laufe(bis, jetzt)) {
           gib(suche.bericht);
           return null;
         }
@@ -3809,8 +3849,13 @@
         gib(suche.vorlaeufig());
         const weiter = () => {
           if (meins !== lauf) return;
-          if (suche.laufe(jetzt() + stueck, jetzt)) gib(suche.bericht);
-          else warte(weiter);
+          try {
+            if (suche.laufe(jetzt() + stueck, jetzt)) gib(suche.bericht);
+            else warte(weiter);
+          } catch (fehler) {
+            if (!scheitere) throw fehler;
+            scheitere(fehler);
+          }
         };
         warte(weiter);
         return null;

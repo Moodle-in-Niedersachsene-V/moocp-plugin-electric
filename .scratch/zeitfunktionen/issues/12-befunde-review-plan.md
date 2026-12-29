@@ -16,3 +16,6 @@ Grundlage: [Spezifikation](../spec.md). Zeilennummern gelten für Commit b4734a9
 
 ## Abnahme
 - Je Befund ein Test, der vorher rot war. Bestehende Bewertungen unverändert. Das Beispiel mit neun Impulsgebern braucht in Node höchstens 3 s für den Zeitteil, und zwischen zwei Scheiben liegen höchstens 100 ms.
+
+## Comments
+- Nachprüfung bestanden. Dabei aufgefallen und behoben: Auch die Zustandssuche läuft jetzt in Scheiben, zusammen mit den Abläufen höchstens 500 ms am Stück; bis zum Ende gilt eine vorläufige Bewertung ohne Punkte.

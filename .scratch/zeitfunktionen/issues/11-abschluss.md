@@ -1,6 +1,6 @@
 # 11 Werkzeuge, Doku, Vergleichsdaten
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01 bis 10
 
 Grundlage: [Spezifikation](../spec.md)

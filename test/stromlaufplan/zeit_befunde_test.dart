@@ -19,10 +19,31 @@ var Befunde = {
     while (!s.laufe(Befunde.jetzt() + ms, Befunde.jetzt)) n++;
     return { scheiben: n, bericht: s.bericht };
   },
-  auswerter: function (aufgabe, plan, aenderungen) {
+  // Die Uhr steht beim ersten Ablesen auf 0, danach auf `dauer`.
+  nachDauer: function (aufgabe, plan, dauer) {
+    var erst = true, geschrieben = [];
+    var a = PlanPruef.auswerter(aufgabe, 1, 2, {
+      jetzt: function () { var t = erst ? 0 : dauer; erst = false; return t; }, warte: function () {},
+    });
+    a.aendere(plan, function (antwort, text) { geschrieben.push(text); });
+    return geschrieben.length === 1 && geschrieben[0].indexOf('Noch nicht') < 0;
+  },
+  // Die Uhr fällt nach der vorläufigen Auswertung aus.
+  scheitert: function (aufgabe, plan) {
+    var wartend = [], geschrieben = [], fehler = [], kaputt = false;
+    var a = PlanPruef.auswerter(aufgabe, 1, 2, {
+      budgetMs: 0, warte: function (f) { wartend.push(f); },
+      jetzt: function () { if (kaputt) throw new Error('Uhr kaputt'); return Befunde.uhr++; },
+    });
+    a.aendere(plan, function (antwort, text) { geschrieben.push(text); }, function (f) { fehler.push(f.message); });
+    kaputt = true;
+    while (wartend.length > 0) wartend.shift()();
+    return { geschrieben: geschrieben.length, fehler: fehler };
+  },
+  auswerter: function (aufgabe, plan, aenderungen, budget) {
     var wartend = [], geschrieben = [];
     var a = PlanPruef.auswerter(aufgabe, 1, 2, {
-      budgetMs: 3, stueckMs: 3, jetzt: Befunde.jetzt, warte: function (f) { wartend.push(f); },
+      budgetMs: budget === undefined ? 3 : budget, stueckMs: 3, jetzt: Befunde.jetzt, warte: function (f) { wartend.push(f); },
     });
     var schreibe = function (antwort, text) { geschrieben.push([antwort, text]); };
     for (var i = 0; i < aenderungen; i++) a.aendere(plan, schreibe);
@@ -190,7 +211,9 @@ void main() {
     });
 
     test('die Auswertung der Frage wird geschrieben', () {
-      final r = kern.rufe('Befunde.auswerter', [aufgabe, plan, 1]) as Map;
+      // Mit so viel Budget wird in einem Zug gerechnet.
+      final r =
+          kern.rufe('Befunde.auswerter', [aufgabe, plan, 1, 1000000]) as Map;
       expect(r['geschrieben'], hasLength(1));
     });
   });
@@ -251,6 +274,54 @@ void main() {
       expect('${geschrieben.first[1]}', isNot(contains('Nicht erfüllt')));
       expect(geschrieben.first[0], geschrieben.last[0]);
       expect(geschrieben.last, r['sofort']);
+    });
+
+    test('ist auch die Zustandssuche offen, zählt vorläufig nichts', () {
+      final aufgabe = {
+        ...kurz,
+        'anforderungen': [
+          ...kurz['anforderungen']! as List,
+          _immer('i', 'P1 oder nicht P1'),
+          {'id': 'f', 'art': 'form', 'regel': 'kennzeichen', 'punkte': 2},
+        ],
+      };
+      final r = kern.rufe('Befunde.auswerter', [aufgabe, plan, 1, 0]) as Map;
+      final geschrieben = (r['geschrieben'] as List).cast<List>();
+      expect(geschrieben, hasLength(2));
+      expect('${geschrieben.first[1]}', startsWith('0;'));
+      expect('${geschrieben.first[1]}', contains('Noch nicht nachgerechnet'));
+      expect('${geschrieben.first[1]}', isNot(contains('Nicht erfüllt')));
+      expect(geschrieben.last, r['sofort']);
+      expect('${geschrieben.last[1]}', isNot(startsWith('0;')));
+    });
+
+    test('bis 500 ms wird in einem Zug gerechnet', () {
+      expect(kern.rufe('Befunde.nachDauer', [kurz, plan, 499]), isTrue);
+      expect(kern.rufe('Befunde.nachDauer', [kurz, plan, 500]), isFalse);
+    });
+
+    test('ein fehlendes Betriebsmittel steht schon vorläufig fest', () {
+      final ohne = _logoPlan(_takt());
+      final aufgabe = {
+        ...kurz,
+        'betriebsmittel': [
+          ...kurz['betriebsmittel']! as List,
+          {'kennzeichen': 'Q9', 'art': 'schuetz'},
+        ],
+        'anforderungen': [
+          ...kurz['anforderungen']! as List,
+          _immer('q', 'nicht Q9'),
+        ],
+      };
+      final r = kern.rufe('Befunde.auswerter', [aufgabe, ohne, 1, 0]) as Map;
+      final geschrieben = (r['geschrieben'] as List).cast<List>();
+      expect('${geschrieben.first[1]}', contains('Im Plan fehlt'));
+    });
+
+    test('ein Fehler in einer späteren Scheibe geht an den Aufrufer', () {
+      final r = kern.rufe('Befunde.scheitert', [kurz, plan]) as Map;
+      expect(r['geschrieben'], 1);
+      expect(r['fehler'], ['Uhr kaputt']);
     });
 
     test('eine neue Änderung verwirft die laufende Rechnung', () {

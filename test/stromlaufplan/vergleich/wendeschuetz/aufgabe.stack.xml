@@ -3240,7 +3240,8 @@ const KURZSCHLUSS = 'kurzschluss';
 const ZWEIGE_BEIM_BETAETIGEN = 1000;
 const SCHALTEND = ['schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'];
 const EREIGNISSE_JE_BERICHT = 12000;
-const GRUND_OFFEN = 'Dieser Ablauf wird noch nachgerechnet.';
+const GRUND_OFFEN = 'Das wird noch nachgerechnet.';
+const AM_STUECK_MS = 500;
 const NAMENMUSTER = '[0-9]*[A-Za-z][A-Za-z0-9_]*';
 const MAX_DIAGNOSESTELLUNGEN = 200;
 const MELDUNG_ZU_VIELE_QUELLEN = 'Mehr als ' + MAX_QUELLEN + ' Betätigungen und Schutzorgane: Die Prüfung wird zu langsam.';
@@ -5473,6 +5474,14 @@ const huelleErfuellt = huelle(k, daten.zeilen.map((z) => z.voraus)).every((v) =>
 r.erreicht = huelleErfuellt ? ohne : 0;
 return ohne;
 }
+function merkeFehlende(r, zeile, anlage) {
+const fehlt = fehlendeBetriebsmittel(zeile, anlage);
+if (fehlt.length > 0) {
+r.fehlt = fehlt;
+r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
+}
+return fehlt;
+}
 function verhaltensZeile(daten, k, urteil, ergebnis, anlage, m) {
 const zeile = daten.zeilen[k];
 const erfl = urteil.erfl;
@@ -5492,11 +5501,7 @@ const feste = festeGroessen(zeile.baum, daten.slots);
 if (feste !== null) r.gegenbeispiel = feste.map((slot) => kontaktSatz(anlage, slot));
 else mitGegenbeispiel(r, anlage, m, spur);
 }
-const fehlt = fehlendeBetriebsmittel(zeile, anlage);
-if (fehlt.length > 0) {
-r.fehlt = fehlt;
-r.fehlt_arten = fehlt.map((name) => artenOhneArtikel(anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)]));
-}
+const fehlt = merkeFehlende(r, zeile, anlage);
 if (zeile.art === 'erreichbar' && !r.erfuellt && fehlt.length === 0) {
 const gruende = [grundAmMotor(zeile, daten, anlage, m), grundAmInneren(zeile, daten, anlage, m)].filter((g) => g !== null);
 if (gruende.length > 0) r.grund = gruende.join(' ');
@@ -5601,6 +5606,30 @@ ergebnisse: ergebnisse,
 function berichtZuGrosse(daten, satz, zustaende, m) {
 return berichtUngueltig(daten, ['Prüfkern: ' + satz], zustaende, quellenDesBerichts(m.quellenListe));
 }
+function berichtOffen(daten, anlage, m, formen) {
+const offen = (r, ist) => Object.assign(r, { erfuellt: false, erreicht: 0 }, ist ? { offen: true, grund: GRUND_OFFEN } : {});
+const zeilen = daten.zeilen.map((zeile) => {
+const r = basisZeile(zeile);
+if (zeile.art === 'form') {
+const f = formen[zeile.regel];
+r.verstoesse = f.verstoesse;
+return offen(r, f.beurteilt > 0 && f.verstoesse.length === 0);
+}
+return offen(r, merkeFehlende(r, zeile, anlage).length === 0);
+});
+return {
+gueltig: true,
+fehler: [],
+punkte: 0,
+hoechstpunkte: daten.hoechstpunkte,
+schwingt: false,
+zustaende: 0,
+hinweise: [],
+quellen: quellenDesBerichts(m.quellenListe),
+fehlende: fehlendeDesBerichts(anlage),
+ergebnisse: [offen(Object.assign({}, STABIL), true)].concat(zeilen),
+};
+}
 const SCHRITT_ZU_GROSS = 'Bei einem einzigen Schritt schalten so viele Schütze und Relais zugleich, dass es mehr als ' +
 PlanSim.MAX_ZUSTAENDE + ' mögliche Zustände gibt. Das lässt sich nicht prüfen.';
 function meldungZuVieleQuellen(quellen) {
@@ -5615,7 +5644,6 @@ return {
 fertig: true,
 laufe: () => true,
 laufeSchritte: () => true,
-laufeOhneAblaeufe: () => {},
 vorlaeufig: () => bericht,
 bericht: bericht,
 };
@@ -5637,13 +5665,13 @@ return berichtAusErgebnis(daten, anlage, m, ergebnis, formen, dieAblaeufe().erge
 };
 const suche = {
 laufe(bisMs, jetzt) {
+s.laufeSchritte(1);
 if (!s.laufe(bisMs, jetzt)) return false;
 const befristet = typeof jetzt === 'function' && typeof bisMs === 'number';
 return dieAblaeufe().weiter(() => befristet && jetzt() >= bisMs);
 },
 laufeSchritte: (anzahl) => s.laufeSchritte(anzahl) && dieAblaeufe().weiter(() => false),
-laufeOhneAblaeufe: () => { s.laufe(); },
-vorlaeufig: () => baueBericht(),
+vorlaeufig: () => (s.fertig ? baueBericht() : berichtOffen(daten, anlage, m, formen)),
 };
 let bericht = null;
 Object.defineProperty(suche, 'fertig', { get: () => s.fertig && dieAblaeufe().fertig });
@@ -5982,38 +6010,43 @@ return ElektroAuswertung.formatiere(
 punkte, ElektroAuswertung.kennzeichen(schluessel, kennung, fingerabdruck, punkte, text), text
 );
 }
-const browserUhr = typeof performance !== 'undefined' && performance.now ? () => performance.now() : null;
 function auswerter(aufgabe, kennung, schluessel, optionen) {
 const daten = aufgabeDaten(aufgabe);
 if (daten.fehler !== undefined) return { fehler: daten.fehler };
 const o = optionen || {};
-const budget = o.budgetMs !== undefined ? o.budgetMs : 150;
+const budget = o.budgetMs !== undefined ? o.budgetMs : AM_STUECK_MS;
 const stueck = o.stueckMs || 20;
-const jetzt = o.jetzt || browserUhr;
+const jetzt = o.jetzt || (typeof performance !== 'undefined' && performance.now ? () => performance.now() : null);
 const warte = o.warte || (typeof setTimeout === 'function' ? (f) => setTimeout(f, 0) : null);
 let lauf = 0;
 return {
-aendere(schaltung, schreibe) {
+aendere(schaltung, schreibe, scheitere) {
 const abdruck = fingerabdruck(schaltung);
 if (!Array.isArray(abdruck)) return abdruck;
 const meins = ++lauf;
+const befristet = jetzt !== null && warte !== null;
+const bis = befristet ? jetzt() + budget : 0;
 const suche = starteBewertung(aufgabe, schaltung, { daten: daten });
 const gib = (b) => schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
-if (jetzt === null || warte === null) {
+if (!befristet) {
 suche.laufe();
 gib(suche.bericht);
 return null;
 }
-suche.laufeOhneAblaeufe();
-if (suche.laufe(jetzt() + budget, jetzt)) {
+if (suche.laufe(bis, jetzt)) {
 gib(suche.bericht);
 return null;
 }
 gib(suche.vorlaeufig());
 const weiter = () => {
 if (meins !== lauf) return;
+try {
 if (suche.laufe(jetzt() + stueck, jetzt)) gib(suche.bericht);
 else warte(weiter);
+} catch (fehler) {
+if (!scheitere) throw fehler;
+scheitere(fehler);
+}
 };
 warte(weiter);
 return null;
@@ -14424,22 +14457,30 @@ var sageFehler = function (ed, satz) {
 if (window.console && window.console.error) window.console.error('Schaltungseditor:', satz);
 if (ed && typeof ed.meldung === 'function') ed.meldung(satz, true);
 };
+var meldeAusnahme = function (ed, fehler) {
+sageFehler(ed, 'Die Auswertung ist fehlgeschlagen, dein letzter Stand bleibt gespeichert. Bitte gib deiner Lehrkraft Bescheid. Technische Angabe: ' + (fehler && fehler.message ? fehler.message : String(fehler)));
+};
 var schreibe = function (ed) {
 if (ed.nurLesen()) return;          // abgegeben: nichts mehr in ans1/ans2/ans3 schreiben
 var schaltung = ed.schaltung();
 try {
 var abgelehnt = auswerter.aendere(schaltung, function (antwort, auswertung) {
+if (ed.nurLesen()) return;      // abgegeben, während noch gerechnet wurde
 e1.value = antwort;
 e2.value = JSON.stringify(schaltung);
 e3.value = auswertung;
 e1.dispatchEvent(new Event('change'));
 e2.dispatchEvent(new Event('change'));
 e3.dispatchEvent(new Event('change'));
+}
+, function (fehler) {
+if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+meldeAusnahme(ed, fehler);
 });
 if (abgelehnt && abgelehnt.fehler) sageFehler(ed, 'Die Auswertung konnte deinen Plan nicht lesen, dein letzter Stand bleibt gespeichert: ' + abgelehnt.fehler);
 } catch (fehler) {
 if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
-sageFehler(ed, 'Die Auswertung ist fehlgeschlagen, dein letzter Stand bleibt gespeichert. Bitte gib deiner Lehrkraft Bescheid. Technische Angabe: ' + (fehler && fehler.message ? fehler.message : String(fehler)));
+meldeAusnahme(ed, fehler);
 }
 };
 var o2 = exportOptionen();

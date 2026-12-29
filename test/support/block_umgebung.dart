@@ -6,7 +6,7 @@
 ///
 /// Steuerung aus dem Test: `starteWirft` (der Editor lehnt einen gespeicherten
 /// Stand ab), `auswertungWirft` (die Auswertung wirft), `editorWirft` (jeder
-/// Start wirft). Der Ersatz merkt sich `meldungen` und die `optionen` des
+/// Start wirft), `abgegeben` (der Editor ist im Lesemodus). Der Ersatz merkt sich `meldungen` und die `optionen` des
 /// letzten Starts.
 const blockUmgebung = r'''
 var self = globalThis, window = globalThis;
@@ -48,10 +48,10 @@ function sofort(wert, fehler) {
 var Promise = { resolve: function (w) { return sofort(w); }, all: function (a) { return sofort(a); } };
 var plan = { bauteile: [], leitungen: [] };
 var optionen = null, meldungen = [], starts = 0;
-var starteWirft = false, auswertungWirft = false, editorWirft = false;
+var starteWirft = false, auswertungWirft = false, editorWirft = false, abgegeben = false;
 var editorErsatz = {
   schaltung: function () { return plan; },
-  nurLesen: function () { return false; },
+  nurLesen: function () { return abgegeben; },
   sperre: function () {},
   meldung: function (text, fehler) { meldungen.push({ text: text, fehler: fehler }); },
 };
@@ -71,9 +71,9 @@ Object.defineProperty(globalThis, 'PlanPruef', {
   get: function () {
     return Object.assign({}, echterAuswerter, { auswerter: function (a, k, s) {
       var echt = echterAuswerter.auswerter(a, k, s);
-      return { aendere: function (schaltung, schreibe) {
+      return { aendere: function (schaltung, schreibe, scheitere) {
         if (auswertungWirft) throw new Error('Auswertung kaputt');
-        return echt.aendere(schaltung, schreibe);
+        return echt.aendere(schaltung, schreibe, scheitere);
       } };
     } });
   },
