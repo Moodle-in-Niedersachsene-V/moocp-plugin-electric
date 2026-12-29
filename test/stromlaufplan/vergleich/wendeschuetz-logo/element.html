@@ -559,7 +559,8 @@ background: #fff;
 .le-verboten-text { fill: var(--le-sig1); font-size: 12px; font-weight: 700; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .le-kontakt line { stroke: #222; stroke-width: 2; fill: none; stroke-linecap: round; }
 .le-kontakt .le-hebel { stroke-width: 2.6; }
-.le-pol, .le-knauf { fill: #222; }
+.le-kontakt .le-betaetigung { stroke-width: 1.6; }
+.le-kontakt .le-wirklinie { stroke-width: 1.4; stroke-dasharray: 3 2; stroke-linecap: butt; }
 .le-zeitgruppe { display: contents; }
 .le-par { font-size: 10px; }
 .le-wurzel svg text.le-restzeit { font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
@@ -591,19 +592,26 @@ background: #fff;
 .le-feedback .le-fb-text { flex: 1 1 100%; }
 .le-feedback .le-fb-grund { flex: 1 1 100%; }
 .le-feedback .le-fb-blitz .le-fb-zeile { box-shadow: 0 0 0 3px var(--le-markiert); background: #FFF3D6; }
-.le-hilfe-kurz { margin: 0 0 10px; }
+.le-hilfe-kurz { margin: 0 0 8px; line-height: 1.5; }
+.le-hilfe-klein { margin: 0 0 8px; font-size: 13px; color: #444; }
+.le-hilfe-rahmen { padding: 4px; border: 1px solid #C8CCD2; background: #FAFAFA; }
+.le-hilfe-bild { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.le-hilfe-pin { font-size: 13px; font-weight: 700; }
+.le-hilfe-stichwort { font-size: 12px; }
+.le-hilfe-klammer { fill: none; stroke: #777; stroke-width: 1.2; }
+.le-hilfe-klappe { padding: 12px 14px 0; }
+.le-hilfe-klappe summary { margin-bottom: 6px; color: #0D47A1; font-weight: 600; cursor: pointer; }
 .le-hilfe-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
 .le-hilfe-tabelle th, .le-hilfe-tabelle td { padding: 4px 8px; border: 1px solid #C8CCD2; text-align: left; vertical-align: top; }
 .le-hilfe-tabelle th { background: #EEF0F2; }
-.le-hilfe-unter { margin: 12px 0 6px; font-size: 14px; }
+.le-hilfe-unter { margin: 14px 0 6px; font-size: 15px; }
 .le-zd-rahmen { overflow-x: auto; padding: 4px; border: 1px solid #C8CCD2; background: #FAFAFA; }
-.le-zeitdiagramm { display: block; }
+.le-zeitdiagramm { display: block; max-width: 100%; height: auto; }
 .le-zd-raster { stroke: #D8D8D8; stroke-width: 1; stroke-dasharray: 2 3; }
 .le-zd-grund { stroke: #E6E6E6; stroke-width: 1; }
 .le-zd-linie { fill: none; stroke: var(--le-sig0); stroke-width: 2; stroke-linejoin: miter; }
 .le-zd-name { font-size: 13px; font-weight: 700; }
 .le-zd-marke { font-size: 10px; fill: #777; }
-.le-hilfe-zd-text { margin: 8px 0 0; font-size: 13px; color: #333; }
 .le-formzeile { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .le-formzeile label { flex: 0 0 110px; font-weight: 600; }
 .le-radiogruppe { margin: 0 0 10px; padding: 0; border: 0; }
@@ -16234,98 +16242,253 @@ global.PlanProgrammAnzeige = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel) {
 'use strict';
-const offen = () => 'Ein nicht angeschlossener Eingang wirkt nicht mit, auch wenn er negiert ist.';
+const OFFEN = 'Ein Eingang ohne Leitung zählt nicht mit.';
+const WARNUNG = 'Die Warnung heißt: Das Licht geht kurz aus und dann wieder an. So weißt du: Gleich geht das Licht ganz aus.';
+const KEINE_WARNUNG = 'Steht T! oder T!L auf 0, gibt es keine Warnung.';
+const VORWARNZEIT = ['T! (Vorwarnzeit)', 'So lange vor dem Ende kommt die Warnung.'];
+const VORWARNDAUER = ['T!L (Vorwarndauer)', 'So lange ist das Licht bei der Warnung aus.'];
+const IMPULS = ['Impulsausgabe', 'Der Ausgang geht beim Einschalten nur ganz kurz an. An einer Lampe siehst du das nicht. Ein RS-Flipflop kann es sich merken.'];
 const hilfe = {
 I: {
 titel: 'Eingang (I)',
-kurz: 'Ein Eingang bringt das Signal eines Tasters oder Schalters in die Schaltung. Ein Schließer liefert 1, solange er betätigt ist. Ein Öffner liefert 1, solange er nicht betätigt ist.',
-anschluesse: [['Ausgang', 'Signal des Tasters oder Schalters']],
+wofuer: 'Ein Eingang bringt das Signal von einem Taster oder Schalter in die Schaltung.',
+kurz: [
+'Taster Schließer: Gedrückt gibt er 1. Losgelassen gibt er 0.',
+'Taster Öffner: Gedrückt gibt er 0. Losgelassen gibt er 1.',
+'Schalter: Eingeschaltet gibt er 1. Ausgeschaltet gibt er 0.',
+'Der Unterschied: Ein Taster springt beim Loslassen zurück. Ein Schalter bleibt stehen, bis du ihn wieder umschaltest.',
+],
+anschluesse: [['Ausgang', 'das Signal vom Taster oder Schalter', 'Signal']],
 },
 Q: {
 titel: 'Ausgang (Q)',
-kurz: 'Ein Ausgang schaltet ein Gerät an der Anlage, zum Beispiel ein Schütz für einen Motor. Liegt am Eingang 1, ist das Gerät eingeschaltet.',
-anschluesse: [['Eingang', 'Signal, das den Ausgang schaltet']],
+wofuer: 'Ein Ausgang schaltet ein Gerät. Das kann eine Lampe sein oder ein Schütz für einen Motor.',
+kurz: ['Kommt eine 1 an, ist das Gerät an.', 'Kommt eine 0 an, ist das Gerät aus.'],
+anschluesse: [['Eingang', 'schaltet das Gerät an oder aus', 'schaltet']],
 },
 M: {
 titel: 'Merker (M)',
-kurz: 'Ein Merker gibt das Signal an seinem Eingang unverändert weiter, wie ein Ausgang, der kein Gerät schaltet. Man braucht ihn für eine Rückführung: Soll ein Baustein sein eigenes Ergebnis wieder lesen (zum Beispiel eine Selbsthaltung mit ODER und UND), muss die Leitung wie bei LOGO! über einen Merker oder einen Ausgang laufen. Eine direkte Rückführung lässt der Editor nicht zu. Es gibt die Merker M1 bis M7.',
-anschluesse: [['Eingang', 'Signal, das der Merker weitergibt'], ['Ausgang', 'dasselbe Signal, für andere Bausteine']],
+wofuer: 'Ein Merker hilft, wenn ein Baustein sein eigenes Ergebnis wieder lesen soll. Das nennt man Rückführung. Du brauchst sie zum Beispiel für eine Selbsthaltung mit ODER und UND.',
+kurz: [
+'Der Merker gibt sein Signal einfach weiter. Er schaltet kein Gerät.',
+'Die Leitung zurück muss über einen Merker oder einen Ausgang gehen. Ohne ihn erlaubt der Editor die Leitung nicht. Das ist bei der LOGO! auch so.',
+],
+anschluesse: [['Eingang', 'dieses Signal gibt der Merker weiter', 'Signal'], ['Ausgang', 'das gleiche Signal für andere Bausteine', 'gleiches Signal']],
+wissen: ['Es gibt die Merker M1 bis M7.'],
 },
 AND: {
 titel: 'UND (AND)',
-kurz: `Der Ausgang ist 1, wenn alle Eingänge 1 sind. Sobald ein Eingang 0 ist, ist der Ausgang 0. ${offen()}`,
-anschluesse: [['Eingänge 1–4', 'Bedingungen, die alle erfüllt sein müssen'], ['Ausgang', '1, wenn alle Eingänge 1 sind']],
+wofuer: 'Für alles, was mehrere Bedingungen gleichzeitig braucht. Beispiel: Die Maschine läuft nur, wenn die Tür zu ist und du den Taster drückst.',
+kurz: ['Sind alle Eingänge 1, ist der Ausgang 1.', 'Ist nur einer davon 0, ist der Ausgang 0.'],
+anschluesse: [['Eingänge 1–4', 'die Bedingungen', 'alle nötig'], ['Ausgang', '1, wenn alle Eingänge 1 sind']],
+wissen: [OFFEN],
 },
 NAND: {
 titel: 'UND-NICHT (NAND)',
-kurz: `Wie UND, aber mit umgekehrtem Ausgang: Der Ausgang ist 0, wenn alle Eingänge 1 sind, sonst 1. ${offen()}`,
-anschluesse: [['Eingänge 1–4', 'Bedingungen'], ['Ausgang', '0, wenn alle Eingänge 1 sind, sonst 1']],
+wofuer: 'Das ist ein UND mit umgedrehtem Ausgang. Beispiel: Eine Warnlampe leuchtet, sobald eine von mehreren Türen offen ist.',
+kurz: ['Sind alle Eingänge 1, ist der Ausgang 0.', 'Ist nur einer davon 0, ist der Ausgang 1.'],
+anschluesse: [['Eingänge 1–4', 'die Bedingungen'], ['Ausgang', '0, wenn alle Eingänge 1 sind']],
+wissen: [OFFEN],
 },
 OR: {
 titel: 'ODER (OR)',
-kurz: `Der Ausgang ist 1, wenn mindestens ein Eingang 1 ist. Nur wenn alle Eingänge 0 sind, ist der Ausgang 0. ${offen()}`,
-anschluesse: [['Eingänge 1–4', 'Bedingungen, von denen eine genügt'], ['Ausgang', '1, wenn mindestens ein Eingang 1 ist']],
+wofuer: 'Für alles, was man von mehreren Stellen schalten kann. Beispiel: Die Klingel läutet, wenn jemand vorne oder hinten drückt.',
+kurz: ['Ist mindestens ein Eingang 1, ist der Ausgang 1.', 'Sind alle Eingänge 0, ist der Ausgang 0.'],
+anschluesse: [['Eingänge 1–4', 'die Bedingungen', 'einer genügt'], ['Ausgang', '1, wenn mindestens ein Eingang 1 ist']],
+wissen: [OFFEN],
 },
 NOR: {
 titel: 'ODER-NICHT (NOR)',
-kurz: `Wie ODER, aber mit umgekehrtem Ausgang: Der Ausgang ist 1 nur dann, wenn alle Eingänge 0 sind. ${offen()}`,
-anschluesse: [['Eingänge 1–4', 'Bedingungen'], ['Ausgang', '1, wenn alle Eingänge 0 sind']],
+wofuer: 'Das ist ein ODER mit umgedrehtem Ausgang. Beispiel: Eine Lampe zeigt an, dass kein Motor läuft.',
+kurz: ['Sind alle Eingänge 0, ist der Ausgang 1.', 'Ist mindestens ein Eingang 1, ist der Ausgang 0.'],
+anschluesse: [['Eingänge 1–4', 'die Bedingungen'], ['Ausgang', '1, wenn alle Eingänge 0 sind']],
+wissen: [OFFEN],
 },
 XOR: {
 titel: 'Exklusiv-ODER (XOR)',
-kurz: `Der Ausgang ist 1, wenn die beiden Eingänge verschieden sind. Sind beide gleich, ist der Ausgang 0. ${offen()}`,
+wofuer: 'Für „entweder das eine oder das andere“. Beispiel: Zwei Schalter schalten dieselbe Lampe. Jeder kann sie an- und ausschalten.',
+kurz: ['Sind die beiden Eingänge verschieden, ist der Ausgang 1.', 'Sind die beiden Eingänge gleich, ist der Ausgang 0.'],
 anschluesse: [['Eingang 1', 'erstes Signal'], ['Eingang 2', 'zweites Signal'], ['Ausgang', '1, wenn die Eingänge verschieden sind']],
+wissen: [OFFEN],
 },
 NOT: {
 titel: 'NICHT (NOT)',
-kurz: 'Der Ausgang ist immer das Gegenteil des Eingangs. Man nennt das auch Negation. Statt eines NICHT-Bausteins kann man auch einen Ein- oder Ausgang eines anderen Bausteins per Doppelklick negieren.',
-anschluesse: [['Eingang', 'Signal'], ['Ausgang', 'umgekehrtes Signal']],
+wofuer: 'Dreht ein Signal um. Das nennt man auch negieren. Beispiel: Eine Lampe leuchtet, wenn der Motor nicht läuft.',
+kurz: ['Ist der Eingang 1, ist der Ausgang 0.', 'Ist der Eingang 0, ist der Ausgang 1.'],
+anschluesse: [['Eingang', 'das Signal', 'Signal'], ['Ausgang', 'das umgedrehte Signal', 'umgedreht']],
+wissen: ['Es geht auch ohne diesen Baustein: Mach einen Doppelklick auf einen Anschluss an einem anderen Baustein. Der Punkt dort heißt: Das Signal wird umgedreht.'],
 },
 RS: {
 titel: 'Selbsthalterelais (RS-Flipflop)',
-kurz: 'Das RS-Flipflop speichert. Eine 1 an S (Setzen) schaltet den Ausgang ein, und er bleibt eingeschaltet, auch wenn S wieder 0 wird. Eine 1 an R (Rücksetzen) schaltet ihn aus. Liegt an S und R gleichzeitig 1, gewinnt R: Der Ausgang ist 0. Beim Einschalten der Anlage ist der Ausgang 0.',
-anschluesse: [['S', 'Setzen: 1 schaltet den Ausgang ein'], ['R', 'Rücksetzen: 1 schaltet den Ausgang aus, hat Vorrang vor S'], ['Ausgang', 'gespeicherter Zustand']],
-zeitdiagramm: [
+wofuer: 'Dieser Baustein merkt sich etwas. Beispiel: Du drückst kurz auf „Ein“ und der Motor läuft weiter, bis jemand „Aus“ drückt.',
+kurz: [
+'Kommt an S eine 1, geht der Ausgang an. Er bleibt an, auch wenn S wieder 0 ist.',
+'Kommt an R eine 1, geht der Ausgang aus.',
+'Sind S und R beide 1, gewinnt R. Der Ausgang ist dann aus.',
+],
+anschluesse: [['S', 'Setzen: Eine 1 schaltet den Ausgang an.', 'Setzen'], ['R', 'Rücksetzen: Eine 1 schaltet den Ausgang aus.', 'Rücksetzen'], ['Ausgang', 'bleibt an, bis R kommt', 'bleibt an']],
+diagramme: [{
+zeilen: [
 ['S', [0, 1, 0, 0, 0, 0, 1, 1, 1, 0]],
 ['R', [0, 0, 0, 0, 1, 0, 0, 1, 0, 0]],
 ['Ausgang', [0, 1, 1, 1, 0, 0, 1, 0, 1, 1]],
 ],
-zeitdiagramm_text: 'S setzt, der Ausgang hält danach von selbst. R setzt zurück. Liegen S und R gleichzeitig an, ist der Ausgang 0; ist R wieder weg und S noch da, wird wieder gesetzt.',
+text: 'S schaltet an. R schaltet aus. Rechts sind S und R kurz gleichzeitig 1: Der Ausgang geht aus. Danach ist nur noch S da: Der Ausgang geht wieder an.',
+}],
+wissen: ['Wenn die Anlage eingeschaltet wird, ist der Ausgang aus.'],
 },
 EAV: {
 titel: 'Ein-/Ausschaltverzögerung',
-kurz: 'Bleibt Trg 1, wird der Ausgang nach der Zeit TH 1. Geht Trg auf 0 und bleibt dort, wird er nach der Zeit TL wieder 0. Wechselt Trg vor Ablauf einer Zeit zurück, bricht sie ab. Eine Zeit 0 wirkt sofort.',
-anschluesse: [['Trg', 'Auslöser'], ['Ausgang', 'verzögert ein und verzögert aus']],
+wofuer: 'Für Geräte, die später angehen oder länger laufen sollen. Beispiel: Der Lüfter im Bad läuft weiter, wenn das Licht schon aus ist.',
+kurz: [
+'Trg wird 1: Die Zeit TH läuft. Danach geht der Ausgang an.',
+'Trg wird 0: Die Zeit TL läuft. Danach geht der Ausgang aus.',
+'Trg ändert sich, bevor die Zeit um ist: Die Zeit bricht ab. Der Ausgang bleibt, wie er ist.',
+],
+anschluesse: [['Trg', 'Trigger, auf Deutsch: Auslöser. Er startet die Zeiten.', 'Auslöser'], ['Ausgang', 'geht später an und später aus']],
+einstellungen: [['TH (Einschaltzeit)', 'So lange dauert es, bis der Ausgang angeht.'], ['TL (Ausschaltzeit)', 'So lange dauert es, bis der Ausgang ausgeht.']],
+diagramme: [{
+par: { th: 2000, tl: 3000 },
+zeilen: [
+['Trg', [0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0]],
+['Ausgang', [0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]],
+],
+text: 'Hier ist TH 2 Sekunden und TL 3 Sekunden. Rechts ist Trg nur 1 Sekunde lang 1. Das ist zu kurz: Der Ausgang geht nicht an.',
+}],
+wissen: ['Steht eine Zeit auf 0, schaltet der Ausgang sofort.'],
 },
 WOCHE: {
 titel: 'Wochenschaltuhr',
-kurz: 'Schaltet an gewählten Wochentagen zur Einschaltzeit ein und zur Ausschaltzeit aus. Es gibt drei Nocken mit eigenen Tagen und Zeiten. Überlappen sich Nocken, schaltet die erste Ausschaltzeit aus: Bei Montag 8 bis 12 Uhr und Montag 9 bis 10 Uhr ist der Ausgang ab 10 Uhr 0. In derselben Minute gilt Nocken 3 vor 2 und 2 vor 1; hat ein Nocken dieselbe Ein- und Ausschaltzeit, gilt Aus. Ein- und Ausschalten gelten nur an den gewählten Tagen: Bei Montag bis Freitag, ein 22:00, aus 06:00, bleibt der Ausgang von Freitagabend bis Montag 06:00 eingeschaltet, weil Samstag und Sonntag nicht gewählt sind. Mit „Impulsausgabe“ ist der Ausgang zur Einschaltzeit nur kurz 1.',
-anschluesse: [['Ausgang', '1 zwischen Einschalt- und Ausschaltzeit']],
+wofuer: 'Schaltet an bestimmten Wochentagen zu bestimmten Uhrzeiten. Beispiel: Die Schulglocke oder das Licht im Schaufenster.',
+kurz: [
+'Du wählst Wochentage, eine Einschaltzeit und eine Ausschaltzeit.',
+'Zur Einschaltzeit geht der Ausgang an. Zur Ausschaltzeit geht er aus.',
+'So eine Schaltzeit heißt Nocken. Es gibt drei Nocken. So kannst du drei verschiedene Zeiten einstellen.',
+],
+anschluesse: [['Ausgang', 'an von der Einschaltzeit bis zur Ausschaltzeit']],
+einstellungen: [
+['Mo bis So', 'An diesen Tagen schaltet die Uhr.'],
+['Einschaltzeit', 'Um diese Uhrzeit geht der Ausgang an.'],
+['Ausschaltzeit', 'Um diese Uhrzeit geht der Ausgang aus.'],
+['aktiv', 'Ohne diesen Haken gilt die Zeit nicht.'],
+IMPULS,
+],
+wissen: [
+'Vorsicht über Nacht: Die Uhr schaltet auch das Ausschalten nur an den gewählten Tagen. Beispiel: Montag bis Freitag, an um 22:00, aus um 06:00. Am Samstag geht der Ausgang nicht aus. Er bleibt bis Montag um 06:00 an.',
+'Überschneiden sich zwei Nocken, schaltet die erste Ausschaltzeit aus. Beispiel: Nocken 1 geht von 8 bis 12 Uhr. Nocken 2 geht von 9 bis 10 Uhr. Dann ist der Ausgang ab 10 Uhr aus.',
+'Schalten zwei Nocken in derselben Minute, gilt der Nocken mit der höheren Nummer.',
+'Sind Einschaltzeit und Ausschaltzeit in einem Nocken gleich, gilt Aus.',
+],
 },
 JAHR: {
 titel: 'Jahresschaltuhr',
-kurz: 'Schaltet um 00:00 Uhr am Ein-Datum ein und am Aus-Datum aus; am Aus-Datum ist der Ausgang schon aus. „jährlich“ wiederholt den Zeitraum in jedem Jahr vom Ein- bis zum Aus-Jahr; über Neujahr beginnt er zuletzt im Jahr davor. „monatlich“ schaltet in jedem Monat dieser Jahre von Tag bis Tag, die Monate der Daten zählen dann nicht. Mit „Impulsausgabe“ ist der Ausgang beim Einschalten nur kurz 1.',
-anschluesse: [['Ausgang', '1 im Zeitraum']],
+wofuer: 'Schaltet an bestimmten Tagen im Jahr. Beispiel: Die Heizung im Schwimmbad ist nur im Sommer an.',
+kurz: [
+'Am Ein-Datum geht der Ausgang um 00:00 Uhr an.',
+'Am Aus-Datum geht der Ausgang um 00:00 Uhr aus. An diesem Tag ist er also schon aus.',
+'Ohne Haken passiert das nur ein einziges Mal.',
+],
+anschluesse: [['Ausgang', 'an vom Ein-Datum bis zum Aus-Datum']],
+einstellungen: [
+['Ein-Datum', 'An diesem Tag geht der Ausgang an.'],
+['Aus-Datum', 'An diesem Tag geht der Ausgang aus.'],
+['jährlich', 'Die Uhr schaltet jedes Jahr. Sie beginnt im Jahr vom Ein-Datum. Sie endet im Jahr vom Aus-Datum.'],
+['monatlich', 'Die Uhr schaltet jeden Monat. Vom Datum zählen dann nur der Tag und das Jahr. Der Monat zählt nicht.'],
+IMPULS,
+],
+wissen: [
+'Beispiel für „monatlich“: Ein 10.01.2026, Aus 20.01.2026. Der Ausgang geht im Jahr 2026 in jedem Monat am 10. an und am 20. aus.',
+'Die Zeit darf über Neujahr gehen. Beispiel für „jährlich“: Ein 01.11.2026, Aus 01.03.2028. Der Ausgang geht im November 2026 und im November 2027 an. Im November 2028 geht er nicht mehr an.',
+],
 },
 KOMFORT: {
 titel: 'Komfortschalter',
-kurz: 'Ein Tipp auf Trg schaltet ein, nach der Zeit T wieder aus; ein weiterer Tipp schaltet früher aus. Bleibt Trg beim Einschalten mindestens die Zeit TL auf 1, bleibt das Licht dauerhaft an. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende).',
-anschluesse: [['Trg', 'Taster: ein, aus, Dauerlicht'], ['R', 'Rücksetzen: 1 schaltet aus, hat Vorrang'], ['Ausgang', 'Licht']],
+wofuer: 'Für Licht mit einem Taster. Der Taster kann zwei Dinge: Licht für kurze Zeit und Licht auf Dauer. Beispiel: Das Licht im Flur.',
+kurz: [
+'Kurz drücken: Das Licht geht an. Nach der Zeit T geht es von selbst aus.',
+'Noch einmal drücken: Das Licht geht sofort aus.',
+'Lange drücken: Das Licht bleibt an, bis du wieder drückst. Das heißt Dauerlicht.',
+],
+anschluesse: [['Trg', 'Trigger, auf Deutsch: Auslöser. Hier kommt der Taster dran.', 'Taster'], ['R', 'Rücksetzen: Eine 1 schaltet das Licht immer aus.', 'Licht aus'], ['Ausgang', 'das Licht', 'Licht']],
+einstellungen: [
+['T (Ausschaltverzögerung)', 'So lange bleibt das Licht an. Die Zeit beginnt beim Drücken.'],
+['TL (Dauerlicht)', 'So lange musst du für Dauerlicht drücken.'],
+VORWARNZEIT,
+VORWARNDAUER,
+],
+diagramme: [
+{
+titel: 'Kurz drücken',
+par: { t: 6000, tl: 2000, tv: 2000, tvl: 1000 },
+zeilen: [['Trg', [0, 1, 0, 0, 0, 0, 0, 0, 0]], ['Ausgang', [0, 1, 1, 1, 1, 0, 1, 0, 0]]],
+text: 'Hier ist T 6 Sekunden. 2 Sekunden vor dem Ende kommt die Warnung. Sie dauert 1 Sekunde.',
+},
+{
+titel: 'Noch einmal drücken',
+par: { t: 6000, tl: 2000, tv: 2000, tvl: 1000 },
+zeilen: [['Trg', [0, 1, 0, 0, 1, 0, 0, 0, 0]], ['Ausgang', [0, 1, 1, 1, 0, 0, 0, 0, 0]]],
+text: 'Beim zweiten Drücken geht das Licht sofort aus.',
+},
+{
+titel: 'Lange drücken',
+par: { t: 6000, tl: 2000, tv: 2000, tvl: 1000 },
+zeilen: [['Trg', [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0]], ['Ausgang', [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]]],
+text: 'Hier ist TL 2 Sekunden. Du drückst 3 Sekunden lang. Das Licht bleibt an, bis du wieder drückst.',
+},
+],
+wissen: [WARNUNG, KEINE_WARNUNG, 'Drückst du während der Warnung, geht das Licht ganz aus.'],
 },
 TAKT: {
 titel: 'Asynchroner Impulsgeber',
-kurz: 'Solange En 1 ist, wechselt der Ausgang: TH lang 1, TL lang 0, und so fort, beginnend mit 1. Ist En 0, ist der Ausgang 0, und der Takt beginnt beim nächsten Mal von vorn. Inv kehrt den Takt um, solange En 1 ist.',
-anschluesse: [['En', 'Freigabe'], ['Inv', 'kehrt den Ausgang um'], ['Ausgang', 'Takt']],
+wofuer: 'Für alles, was blinken soll. Beispiel: Eine Warnlampe.',
+kurz: [
+'En ist 1: Der Ausgang geht immer wieder an und aus.',
+'En ist 0: Der Ausgang ist aus.',
+'Wird En wieder 1, fängt der Takt von vorne an. Er beginnt immer mit „an“.',
+],
+anschluesse: [['En', 'Enable, auf Deutsch: Freigabe. Eine 1 startet das Blinken.', 'Start'], ['Inv', 'Invertieren, auf Deutsch: umdrehen. Bei einer 1 ist alles umgekehrt: An wird aus. Aus wird an.', 'umdrehen'], ['Ausgang', 'blinkt', 'blinkt']],
+einstellungen: [['TH (Impulsdauer)', 'So lange ist der Ausgang an.'], ['TL (Pausendauer)', 'So lange ist der Ausgang aus.']],
+diagramme: [{
+par: { th: 2000, tl: 1000 },
+zeilen: [['En', [0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]], ['Ausgang', [0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0]]],
+text: 'Hier ist TH 2 Sekunden und TL 1 Sekunde.',
+}],
+wissen: ['Inv wirkt nur, solange En 1 ist.'],
 },
 ZUFALL: {
 titel: 'Zufallsgenerator',
-kurz: 'Wie die Ein-/Ausschaltverzögerung, aber die Zeit wird jedes Mal zufällig gewählt: zwischen 0 und TH beim Einschalten, zwischen 0 und TL beim Ausschalten.',
-anschluesse: [['En', 'Auslöser'], ['Ausgang', 'zufällig verzögert ein und aus']],
+wofuer: 'Schaltet nach einer zufälligen Zeit. Beispiel: Im Urlaub geht das Licht im Haus an und aus. So sieht es aus, als wäre jemand da.',
+kurz: [
+'En wird 1: Der Ausgang geht nach einer zufälligen Zeit an.',
+'En wird 0: Der Ausgang geht nach einer zufälligen Zeit aus.',
+'En ändert sich, bevor die Zeit um ist: Die Zeit bricht ab. Der Ausgang bleibt, wie er ist.',
+],
+anschluesse: [['En', 'Enable, auf Deutsch: Freigabe. En startet die Zeiten.', 'Start'], ['Ausgang', 'geht nach einer zufälligen Zeit an oder aus']],
+einstellungen: [['TH (höchstens)', 'So lange dauert es höchstens, bis der Ausgang angeht.'], ['TL (höchstens)', 'So lange dauert es höchstens, bis der Ausgang ausgeht.']],
+diagramme: [{
+par: { th: 4000, tl: 4000 },
+gezogen: { th: 2000, tl: 3000 },
+zeilen: [['En', [0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]], ['Ausgang', [0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0]]],
+text: 'Das ist nur ein Beispiel. TH und TL sind hier 4 Sekunden. Es dauert 2 Sekunden bis „an“ und 3 Sekunden bis „aus“. Beim nächsten Mal sind es andere Zeiten.',
+}],
 },
 TREPPE: {
 titel: 'Treppenlichtschalter',
-kurz: 'Der Ausgang ist 1, sobald Trg 1 ist. Die Zeit T läuft ab dem Loslassen; danach geht das Licht aus. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende). Wird Trg während der Zeit erneut betätigt, beginnt sie beim Loslassen neu.',
-anschluesse: [['Trg', 'Taster'], ['Ausgang', 'Treppenlicht']],
+wofuer: 'Für Licht, das von selbst wieder ausgeht. Beispiel: Das Licht im Treppenhaus.',
+kurz: [
+'Du drückst den Taster: Das Licht geht sofort an.',
+'Du lässt den Taster los: Jetzt läuft die Zeit T.',
+'Die Zeit ist um: Das Licht geht aus.',
+'Du drückst vorher noch einmal: Die Zeit beginnt nach dem Loslassen von vorne.',
+],
+anschluesse: [['Trg', 'Trigger, auf Deutsch: Auslöser. Hier kommt der Taster dran.', 'Taster'], ['Ausgang', 'das Licht', 'Licht']],
+einstellungen: [['T (Ausschaltverzögerung)', 'So lange bleibt das Licht nach dem Loslassen an.'], VORWARNZEIT, VORWARNDAUER],
+diagramme: [{
+par: { t: 6000, tv: 2000, tvl: 1000 },
+zeilen: [['Trg', [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]], ['Ausgang', [0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0]]],
+text: 'Hier ist T 6 Sekunden. 2 Sekunden vor dem Ende kommt die Warnung. Sie dauert 1 Sekunde.',
+}],
+wissen: [WARNUNG, KEINE_WARNUNG],
 },
 };
 if (typeof module === 'object' && module.exports) module.exports = hilfe;
@@ -17474,19 +17637,27 @@ return g;
 }
 function kontaktSymbol(art, an) {
 const g = s('g', { class: 'le-kontakt', transform: 'translate(24 0)' });
-const B = 40, P1 = 10, P2 = 34;                                    // Grundlinie, linker und rechter Pol
-let spitze;
-if (art === 'taster_oeffner') spitze = an ? { x: 26, y: 10 } : { x: P2, y: 22 };
-else spitze = an ? { x: P2, y: B } : { x: 30, y: 14 };
-g.append(s('line', { x1: 0, y1: B, x2: P1, y2: B }), s('line', { x1: P2, y1: B, x2: EINGANG.w - 24, y2: B }));   // reicht bis zum Kastenrand und geht in die Pin-Linie über
-if (art === 'taster_oeffner') g.append(s('line', { x1: P2, y1: B, x2: P2, y2: 22 }));   // Haken, an dem der Hebel anliegt
-g.append(s('line', { class: 'le-hebel', x1: P1, y1: B, x2: spitze.x, y2: spitze.y }));
-g.append(s('circle', { class: 'le-pol', cx: P1, cy: B, r: 3 }), s('circle', { class: 'le-pol', cx: P2, cy: B, r: 3 }));
-if (art === 'schalter') {
-g.append(s('circle', { class: 'le-knauf', cx: spitze.x, cy: spitze.y, r: 4 }));
-} else {
-const mx = (P1 + spitze.x) / 2, my = (B + spitze.y) / 2, oben = an ? my - 5 : my - 12;
-g.append(s('line', { x1: mx, y1: my, x2: mx, y2: oben }), s('line', { x1: mx - 6, y1: oben, x2: mx + 6, y2: oben }));
+const B = 40, P1 = 10, P2 = 34, X = 21;                            // Grundlinie, linkes und rechtes Kontaktende, Wirklinie
+const oeffner = art === 'taster_oeffner';
+const [ruhe, betaetigt] = oeffner ? [{ x: 37, y: 51.25 }, { x: 30, y: 57 }] : [{ x: 32, y: 22 }, { x: P2, y: B }];
+const spitze = an ? betaetigt : ruhe;
+const hebelBei = (e) => B + (e.y - B) * (X - P1) / (e.x - P1);     // Höhe, in der die Wirklinie den Hebel trifft
+const kopf = 7 + hebelBei(spitze) - hebelBei(ruhe);
+const linie = (x1, y1, x2, y2, klasse) => g.append(s('line', { class: klasse, x1, y1, x2, y2 }));
+linie(0, B, P1, B);
+linie(P2, B, EINGANG.w - 24, B);                                   // reicht bis zum Kastenrand und geht in die Pin-Linie über
+if (oeffner) linie(P2, B, P2, 50);                                 // Haken, an dem der Hebel in Ruhe anliegt
+linie(P1, B, spitze.x, spitze.y, 'le-hebel');
+linie(X - 6, kopf, X + 6, kopf, 'le-betaetigung');
+if (art === 'schalter') {                                          // Handbetätigung mit Raste: Das V unterbricht die Wirklinie
+linie(X, kopf, X, kopf + 5, 'le-wirklinie');
+linie(X, kopf + 11, X, hebelBei(spitze), 'le-wirklinie');
+linie(X, kopf + 5, X + 5, kopf + 8, 'le-betaetigung');
+linie(X + 5, kopf + 8, X, kopf + 11, 'le-betaetigung');
+} else {                                                           // Betätigung durch Drücken, ohne Raste
+linie(X, kopf, X, hebelBei(spitze), 'le-wirklinie');
+linie(X - 6, kopf, X - 6, kopf + 5, 'le-betaetigung');
+linie(X + 6, kopf, X + 6, kopf + 5, 'le-betaetigung');
 }
 return g;
 }
@@ -17566,7 +17737,8 @@ const DRUCK_STIL = [
 '.le-punkt { fill: #000; stroke: none; }',
 '.le-kontakt line { stroke: #000; stroke-width: 2; fill: none; stroke-linecap: round; }',
 '.le-kontakt .le-hebel { stroke-width: 2.6; }',
-'.le-pol, .le-knauf { fill: #000; }',
+'.le-kontakt .le-betaetigung { stroke-width: 1.6; }',
+'.le-kontakt .le-wirklinie { stroke-width: 1.4; stroke-dasharray: 3 2; stroke-linecap: butt; }',
 ].join('\n');
 const druckSvg = (titel, breite, hoehe, inhalt) => dom.druckSvg(DRUCK_STIL, titel, breite, hoehe, inhalt);
 function druckBausteine() {
@@ -17617,28 +17789,29 @@ bausteinFigur(b.typ, { nummer: b.id, negEin: b.negEin, negAus: b.negAus }), ...p
 return druckSvg('Vorgegebene Schaltung', Math.ceil(groesse.x), Math.ceil(groesse.y), inhalt);
 });
 }
-const ZD = { beschriftung: 74, schritt: 34, zeile: 44, hoch: 12, tief: 32, rand: 8 };
+const ZD = { beschriftung: 74, schritt: 34, breite: 514, zeile: 44, hoch: 12, tief: 32, rand: 8 };
 function zeitdiagramm(zeilen) {
 const n = Math.max(0, ...zeilen.map((z) => z[1].length));
+const schritt = n ? Math.min(ZD.schritt, Math.floor((ZD.breite - ZD.beschriftung - ZD.rand) / n)) : ZD.schritt;
 const aus = zeilen.map(([name, werte], r) => {
 const y0 = ZD.rand + r * ZD.zeile;
 const yv = (w) => y0 + (w ? ZD.hoch : ZD.tief);
 const punkte = [];
 werte.forEach((w, k) => {
-const x0 = ZD.beschriftung + k * ZD.schritt, x1 = x0 + ZD.schritt;
+const x0 = ZD.beschriftung + k * schritt, x1 = x0 + schritt;
 if (k === 0 || werte[k - 1] !== w) punkte.push({ x: x0, y: yv(w) });
 punkte.push({ x: x1, y: yv(w) });
 });
 const eck = punkte.filter((p, i) => !(i > 0 && i < punkte.length - 1 && punkte[i - 1].y === p.y && punkte[i + 1].y === p.y));
 return { name, y: y0, hochY: yv(1), tiefY: yv(0), werte: werte.slice(), punkte: eck, d: pfad(eck) };
 });
-return { breite: ZD.beschriftung + n * ZD.schritt + ZD.rand, hoehe: 2 * ZD.rand + zeilen.length * ZD.zeile, schritte: n, zeilen: aus };
+return { breite: ZD.beschriftung + n * schritt + ZD.rand, schritt, hoehe: 2 * ZD.rand + zeilen.length * ZD.zeile, schritte: n, zeilen: aus };
 }
 function zeitdiagrammSvg(zeilen) {
 const z = zeitdiagramm(zeilen);
 const svg = s('svg', { class: 'le-zeitdiagramm', viewBox: `0 0 ${z.breite} ${z.hoehe}`, width: z.breite, height: z.hoehe, role: 'img' });
 for (let k = 0; k <= z.schritte; k++) {
-const x = ZD.beschriftung + k * ZD.schritt;
+const x = ZD.beschriftung + k * z.schritt;
 svg.append(s('line', { class: 'le-zd-raster', x1: x, y1: ZD.rand, x2: x, y2: z.hoehe - ZD.rand }));
 }
 for (const r of z.zeilen) {
@@ -17649,6 +17822,61 @@ svg.append(s('text', { class: 'le-zd-marke', x: ZD.beschriftung - 8, y: r.y + ZD
 svg.append(s('path', { class: 'le-zd-linie', d: r.d }));
 }
 return svg;
+}
+const HB = { faktor: 1.6, faktorKlein: 1.2, spalte: 128, rand: 10, zeile: 14 };
+function hilfeBild(typ, anschluesse) {
+const kasten = kastenVon(typ);
+const pins = typ === 'I' ? [] : typeof kasten.ein === 'number' ? [kasten.ein] : kasten.ein;
+const links = anschluesse.filter((a) => a[0] !== 'Ausgang'), rechts = anschluesse.find((a) => a[0] === 'Ausgang');
+const figuren = typ === 'I'
+? Object.keys(ARTTEXT).map((art) => ({ figur: eingangKoerper(art, false), name: ARTTEXT[art] }))
+: [{ figur: vorlage(typ).figur }];
+const f = typ === 'I' ? HB.faktorKlein : HB.faktor, bild = kasten.h * f;
+const x0 = HB.spalte + PIN * f, x1 = x0 + (kasten.w + PIN) * f;
+const breite = x1 + HB.spalte, hoehe = figuren.length * (bild + HB.rand) + HB.rand;
+const svg = s('svg', { class: 'le-hilfe-bild', viewBox: `0 0 ${breite} ${hoehe}`, width: breite, height: hoehe, role: 'img' });
+const marke = (x, y, anker, [name, , stichwort]) => {
+const oben = stichwort ? y - HB.zeile / 2 : y;
+svg.append(s('text', { class: 'le-hilfe-pin', x, y: oben, dy: '0.35em', 'text-anchor': anker, text: name }));
+if (stichwort) svg.append(s('text', { class: 'le-hilfe-stichwort', x, y: oben + HB.zeile, dy: '0.35em', 'text-anchor': anker, text: stichwort }));
+};
+figuren.forEach(({ figur, name }, i) => {
+const y0 = HB.rand + i * (bild + HB.rand);
+svg.append(s('g', { transform: `translate(${x0} ${y0}) scale(${f})` }, figur));
+if (name) marke(HB.spalte - 6, y0 + bild / 2, 'end', [name]);
+if (links.length === pins.length) {
+links.forEach((a, k) => marke(HB.spalte - 6, y0 + pins[k] * f, 'end', a));
+} else if (links.length) {
+const oben = y0 + pins[0] * f, unten = y0 + pins[pins.length - 1] * f;
+svg.append(s('path', { class: 'le-hilfe-klammer', d: `M${HB.spalte - 4} ${oben}h-6V${unten}h6` }));
+marke(HB.spalte - 16, (oben + unten) / 2, 'end', links[0]);
+}
+if (rechts) marke(x1 + 6, y0 + kasten.aus * f, 'start', rechts);
+});
+return svg;
+}
+function hilfeInhalt(typ) {
+const hilfe = (global.LOGO_HILFE || {})[typ];
+if (!hilfe) return [h('p', { text: 'Für diesen Baustein gibt es keinen Hilfetext.' })];
+const absatz = (text) => h('p', { class: 'le-hilfe-kurz', text });
+const titel = (text) => h('h3', { class: 'le-hilfe-unter', text });
+const tabelle = (kopf, zeilen) => h('table', { class: 'le-hilfe-tabelle' },
+h('thead', null, h('tr', null, h('th', { text: kopf }), h('th', { text: 'Bedeutung' }))),
+h('tbody', null, ...zeilen.map(([a, b]) => h('tr', null, h('td', { text: a }), h('td', { text: b })))));
+const teile = [
+h('div', { class: 'le-hilfe-rahmen' }, hilfeBild(typ, hilfe.anschluesse)),
+titel('Wofür?'), absatz(hilfe.wofuer),
+titel('So geht es'), ...hilfe.kurz.map(absatz), h('p', { class: 'le-hilfe-klein', text: '1 heißt: an. 0 heißt: aus.' }),
+];
+for (const d of hilfe.diagramme || []) {
+teile.push(titel(d.titel ? 'Beispiel: ' + d.titel : 'Beispiel'), h('div', { class: 'le-zd-rahmen' }, zeitdiagrammSvg(d.zeilen)));
+if (d.par) teile.push(h('p', { class: 'le-hilfe-klein', text: 'Ein Kästchen ist 1 Sekunde.' }));
+teile.push(absatz(d.text));
+}
+teile.push(titel('Anschlüsse'), tabelle('Anschluss', hilfe.anschluesse));
+if (hilfe.einstellungen) teile.push(titel('Einstellungen'), tabelle('Einstellung', hilfe.einstellungen));
+if (hilfe.wissen) teile.push(titel('Gut zu wissen'), ...hilfe.wissen.map(absatz));
+return teile;
 }
 const DEBUG_KOPF = ['# Debug-Informationen LOGO-Editor', 'Jeder Abschnitt ist JSON. Schaltungen stehen im Dateiformat des Editors (neg_ein, neg_aus, Lage x/y); „antwort“ ist die Zahlenliste [bl, aus], die an den Prüfkern geht.'];
 const debugText = (abschnitte) => debug.debugText(DEBUG_KOPF, abschnitte);
@@ -18075,7 +18303,7 @@ text = wd
 } else if (wd) {
 text = 'Mit „Zurück“ und „Weiter“ durch den Ablauf gehen. Rote Rahmen und Leitungen haben Signal 1; die gelb-orange markierten Ein- und Ausgänge kommen in der Anforderung vor.';
 } else if (laeuft) {
-text = 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter anklicken. Rote Rahmen und Leitungen haben Signal 1.';
+text = 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie zurück), Schalter anklicken. Rote Rahmen und Leitungen haben Signal 1. Rechtsklick auf einen Baustein zeigt seine Hilfe.';
 } else if (lesen) {
 text = 'Nur Ansicht: Die Schaltung lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert die Schaltung aus.';
 } else if (platzTyp) {
@@ -18087,7 +18315,7 @@ text = 'Bausteine, Ein- und Ausgänge aus der Leiste auf die Fläche ziehen. Ver
 + 'Ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn. '
 + (erstellen ? 'Doppelklick auf einen Ein- oder Ausgang öffnet Nummer, Name, Beschreibung und Schaltverhalten. ' : '')
 + (modell.hatZeit() ? 'Doppelklick auf eine Zeitfunktion (oder Enter) öffnet ihre Zeiten. ' : '')
-+ 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Entf löscht, Strg+Mausrad zoomt.';
++ 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen), in der Leiste die Hilfe. Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Entf löscht, Strg+Mausrad zoomt.';
 }
 statusZeile.textContent = text;
 }
@@ -18117,10 +18345,15 @@ try { optionen.beiAenderung(editor, seite.id); } catch (fehler) { console.error(
 function kontextmenue(e) {
 e.preventDefault();                      // auf der Fläche nie das Menü des Browsers
 schliesseMenue();
-if (lesen || sim || zug.aktion || dialoge.offen) return;
-status.meldung = '';
+if (lesen || zug.aktion || dialoge.offen) return;
 const p = punkt(e);
 const knotenId = modell.knotenBei(p.x, p.y);
+if (sim) {
+const typ = knotenId && modell.knoten(knotenId).typ;
+if (typ && typ !== 'I') oeffneMenue(e, [['Hilfe', () => zeigeHilfe(typ)]]);
+return;
+}
+status.meldung = '';
 let eintraege = null;
 if (knotenId) {
 const ids = auswahlIds();
@@ -18145,22 +18378,7 @@ if (eintraege) oeffneMenue(e, eintraege);
 const hatEigenschaften = (typ) => typ === 'I' || typ === 'Q' || typ === 'M' || istZeitTyp(typ);
 function zeigeHilfe(typ) {
 const hilfe = (global.LOGO_HILFE || {})[typ];
-const inhalt = h('div', { class: 'le-dialog-inhalt' });
-if (!hilfe) {
-inhalt.append(h('p', { text: 'Für diesen Baustein gibt es keinen Hilfetext.' }));
-} else {
-inhalt.append(h('p', { class: 'le-hilfe-kurz', text: hilfe.kurz }));
-if (hilfe.anschluesse && hilfe.anschluesse.length) {
-inhalt.append(h('table', { class: 'le-hilfe-tabelle' },
-h('thead', null, h('tr', null, h('th', { text: 'Anschluss' }), h('th', { text: 'Bedeutung' }))),
-h('tbody', null, ...hilfe.anschluesse.map(([a, b]) => h('tr', null, h('td', { text: a }), h('td', { text: b }))))));
-}
-if (hilfe.zeitdiagramm) {
-inhalt.append(h('h3', { class: 'le-hilfe-unter', text: 'Zeitdiagramm' }), h('div', { class: 'le-zd-rahmen' }, zeitdiagrammSvg(hilfe.zeitdiagramm)));
-if (hilfe.zeitdiagramm_text) inhalt.append(h('p', { class: 'le-hilfe-zd-text', text: hilfe.zeitdiagramm_text }));
-}
-}
-oeffneDialog(hilfe ? hilfe.titel : 'Hilfe', inhalt, true).focus({ preventScroll: true });
+oeffneDialog(hilfe ? hilfe.titel : 'Hilfe', h('div', { class: 'le-dialog-inhalt' }, ...hilfeInhalt(typ)), true).focus({ preventScroll: true });
 }
 function oeffneEigenschaften(id) {
 const b = modell.knoten(id);
@@ -18256,7 +18474,8 @@ schliesseDialog();
 if (anders) geaendert();
 },
 });
-oeffneDialog(`Eigenschaften – ${typName(b.typ)} ${b.id}`, form, false);
+const klappe = h('details', { class: 'le-hilfe-klappe' }, h('summary', { text: 'Hilfe: Was bedeuten die Einstellungen?' }), ...hilfeInhalt(b.typ));
+oeffneDialog(`Eigenschaften – ${typName(b.typ)} ${b.id}`, h('div', null, klappe, form), false);
 fokus.focus({ preventScroll: true });
 }
 function pruefeLoesung() {
@@ -18776,6 +18995,12 @@ knoepfe.rueckgaengig.addEventListener('click', zurueck);
 knoepfe.wiederholen.addEventListener('click', wieder);
 knoepfe.loeschen.addEventListener('click', loescheAuswahl);
 svg.addEventListener('contextmenu', kontextmenue);
+leiste.addEventListener('contextmenu', (e) => {
+const eintrag = e.target.closest && e.target.closest('[data-typ]');
+if (!eintrag || lesen || dialoge.offen || leistenZug.zieht()) return;
+e.preventDefault();
+oeffneMenue(e, [['Hilfe', () => zeigeHilfe(eintrag.getAttribute('data-typ'))]]);
+});
 wurzel.addEventListener('contextmenu', (e) => { if (lesen) e.preventDefault(); });
 function simStarten(replay) {
 const netz = LogoSim.uebersetze(replay ? aufgabe : modell.aufgabeFuerSimulation(), modell.schaltung(), true);

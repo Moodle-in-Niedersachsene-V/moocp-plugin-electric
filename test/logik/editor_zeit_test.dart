@@ -304,6 +304,65 @@ void main() {
     });
   });
 
+  group('Hilfe', () {
+    // Rechtsklick auf `ziel`; liefert die Einträge des Menüs.
+    const rechtsklick = r'''
+      function rechtsklick(ziel, x, y) {
+        ausloesen(ziel, 'contextmenu', { clientX: x || 0, clientY: y || 0 });
+        return alle(document.body, (e) => e.classList.contains('le-menue-eintrag'));
+      }
+      function aufKnoten(id) {
+        const b = editor.schaltung().bloecke.find((k) => k.id === id);
+        return rechtsklick(klasse('le-svg'), b.x + 10, b.y + 10);
+      }
+      const texte = (liste) => liste.map((e) => e.textContent);
+    ''';
+    const titel = "klasse('le-dialog-titel').textContent";
+
+    test('Rechtsklick in der Leiste zeigt die Hilfe mit Bild', () {
+      js.ausfuehren('''
+        $rechtsklick
+        baue(aufgabe());
+        var eintrag = alle(container, (e) => e.getAttribute('data-typ') === 'TREPPE')[0];
+        var menue = rechtsklick(eintrag);
+        var namen = texte(menue);
+        ausloesen(menue[0], 'click');
+      ''');
+      expect(js.wert('namen'), ['Hilfe']);
+      expect(js.wert(titel), 'Treppenlichtschalter');
+      expect(js.wert("!!klasse('le-hilfe-bild')"), true);
+      expect(js.wert("!!klasse('le-zeitdiagramm')"), true);
+    });
+
+    test('in der Simulation gibt es die Hilfe am Baustein, aber kein Menü am '
+        'Eingang', () {
+      js.ausfuehren('''
+        $rechtsklick
+        starte(eav(5000, 0));
+        var amEingang = texte(aufKnoten('E1'));
+        var menue = aufKnoten('B001');
+        var amBaustein = texte(menue);
+        ausloesen(menue[0], 'click');
+      ''');
+      expect(js.wert('amEingang'), isEmpty);
+      expect(js.wert('amBaustein'), ['Hilfe']);
+      expect(js.wert(titel), 'Ein-/Ausschaltverzögerung');
+    });
+
+    test('das Fenster der Eigenschaften enthält die Hilfe zugeklappt', () {
+      js.ausfuehren('''
+        $rechtsklick
+        baue(aufgabe({ ausgangsstellung: eav(5000, 0) }));
+        var menue = aufKnoten('B001');
+        ausloesen(menue.find((e) => e.textContent === 'Eigenschaften'), 'click');
+        var klappe = klasse('le-hilfe-klappe');
+      ''');
+      expect(js.wert("klappe.getAttribute('open')"), isNull);
+      expect(js.wert("!!klappe.querySelector('.le-hilfe-bild')"), true);
+      expect(js.wert("!!klasse('le-zeitform')"), true);
+    });
+  });
+
   group('am Editor', () {
     test('Enter öffnet die Eigenschaften, „OK“ übernimmt sie, Strg+Z nimmt '
         'sie zurück', () {
