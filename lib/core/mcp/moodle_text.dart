@@ -9,6 +9,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../moodle/aufgabentext.dart';
+import '../moodle/element_tausch.dart' show leseFelder;
+import '../moodle/seiten_stelle.dart';
 import '../stack/stack_xml.dart';
 import 'werkzeug_geruest.dart';
 
@@ -133,8 +135,8 @@ typedef Seitentext = ({
   /// Alles vor dem Rahmen.
   String vorEditor,
 
-  /// Der Aufgabentext in der Papierfassung hinter dem Rahmen; leer, wenn keiner
-  /// darin steht, `null`, wenn sich die Papierfassung nicht finden lässt.
+  /// Der Aufgabentext in der Papierfassung des Elements; leer, wenn keiner
+  /// darin steht, `null`, wenn sie sich nicht eindeutig finden lässt.
   String? druck,
 });
 
@@ -143,44 +145,17 @@ typedef Seitentext = ({
 /// keines ihn einbindet: Dann ist der Text der Seite für das Plugin nicht zu
 /// sehen.
 Seitentext? seitentext(String ordner, String dateiname) {
-  final verzeichnis = Directory(ordner);
-  if (!verzeichnis.existsSync()) return null;
-  final dateien =
-      verzeichnis
-          .listSync()
-          .whereType<File>()
-          .where((f) => p.extension(f.path).toLowerCase() == '.html')
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-  for (final datei in dateien) {
-    final html = datei.readAsStringSync();
-    final rahmen = RegExp(
-      '<iframe\\b[^>]*@@PLUGINFILE@@/${RegExp.escape(dateiname)}"[^>]*>',
-    ).firstMatch(html);
+  for (final html in leseFelder(ordner).values) {
+    final rahmen = rahmenZu(html, dateiname).firstOrNull;
     if (rahmen == null) continue;
+    final papier = papierZu(html, p.basenameWithoutExtension(dateiname));
     return (
       vorEditor: html.substring(0, rahmen.start).trim(),
-      druck: _drucktext(html.substring(rahmen.end)),
+      druck: papier.length == 1 ? papier.single.drucktext(html) : null,
     );
   }
   return null;
 }
-
-/// Der Aufgabentext der Papierfassung: alles vor ihrer ersten Überschrift
-/// („Bausteine“ bzw. „Bauteile“).
-String? _drucktext(String html) {
-  final block = divMitKlasse('ab-nur-drucken').firstMatch(html);
-  if (block == null) return null;
-  final ueberschrift = RegExp(
-    r'<p\b[^>]*>\s*<(strong|b)\b[^>]*>\s*(Bausteine|Bauteile)\s*</\1>\s*</p>',
-  ).firstMatch(html.substring(block.end));
-  if (ueberschrift == null) return null;
-  return html.substring(block.end, block.end + ueberschrift.start).trim();
-}
-
-bool _druckErzeugt(String druck, String? feld) =>
-    (druck.isEmpty && (feld == null || feld.isEmpty)) ||
-    (druck.isNotEmpty && entsprichtFeld(druck, feld));
 
 const _nichtZuSehen =
     'Den Text, der in Moodle über dem Editor steht, sehe ich nicht: Neben '
@@ -206,7 +181,7 @@ String elementLeseHinweis(String datei, String? feld) {
           'Passen beide nicht mehr zusammen, kläre mit der Lehrkraft, was gilt, '
           'und ändere Feld und Seite im selben Schritt.\n${_feld(feld)}\n'
           '${seite.vorEditor.isEmpty ? 'Über dem Rahmen steht kein Text.' : _inMoodle(seite.vorEditor)}',
-    if (druck != null && !_druckErzeugt(druck, feld))
+    if (druck != null && !druckAusFeld(druck, feld))
       'Der Aufgabentext in der Druckfassung der Seite weicht vom Feld ab; ohne '
           'den Parameter aufgabentext bleibt er beim Erzeugen unverändert.\n'
           '${druck.isEmpty ? 'Dort steht keiner.' : _inMoodle(druck)}',
@@ -247,7 +222,7 @@ Druckwahl waehleDrucktext({
     final druck = seite.druck;
     final erzeugt =
         druck != null &&
-        ((bekannt && _druckErzeugt(druck, alt)) || _druckErzeugt(druck, feld));
+        ((bekannt && druckAusFeld(druck, alt)) || druckAusFeld(druck, feld));
     final behalten = neu == null && druck != null && !erzeugt;
     final text = seite.vorEditor;
     return (

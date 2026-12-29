@@ -890,6 +890,33 @@ void main() {
       expect(_ausAntwort(gelesen), _norm(aufgabe));
     });
 
+    test('der Text einer von moocp gelesenen Seite wird gefunden', () async {
+      final ordner = Directory(p.join(arbeit, 'cm-1'))..createSync();
+      final aufgabe = _aufgabe('hauptschalter');
+      final neu = await rufe(werkzeuge.element, {
+        'aufgabe': aufgabe,
+        'ordner': ordner.path,
+      });
+      final ausschnitt = neu.text.substring(
+        neu.text.indexOf('<iframe'),
+        neu.text.indexOf('\nDer Rahmen im Text'),
+      );
+      File(p.join(ordner.path, 'page.html')).writeAsStringSync(
+        '<p>Baue die Steuerung.</p>\n'
+        '${ausschnitt.replaceAll('@@PLUGINFILE@@/', 'https://moodle.example/draftfile.php/5/user/draft/123/')}',
+      );
+      final gelesen = await rufe(werkzeuge.lesen, {
+        'datei': p.join(ordner.path, 'dateien', 'pumpe-mit-hauptschalter.html'),
+      });
+      expect(gelesen.text, contains('Baue die Steuerung.'));
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': aufgabe,
+        'ordner': ordner.path,
+      });
+      expect(a.text, contains('Baue die Steuerung.'));
+      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+    });
+
     test('element ohne Ordner schreibt in den eigenen Ordner', () async {
       final a = await rufe(werkzeuge.element, {
         'aufgabe': _aufgabe('hauptschalter'),

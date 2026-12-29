@@ -14,7 +14,7 @@ export '../../../core/moodle/element_rahmen.dart' show hoeheElement, rahmenFuer;
 export 'element_regeln.dart' show elementFehler;
 
 /// Kennung des Blocks mit der Logikaufgabe in der Element-Datei.
-const _blockId = 'elektro-logikaufgabe';
+const logikElementBlock = 'elektro-logikaufgabe';
 
 /// Start des Editors in der Element-Datei: Die Aufgabe kommt aus dem JSON-Block
 /// der Datei, damit sie nur einmal darin steht. „Öffnen …“ und „Speichern“
@@ -29,7 +29,7 @@ const _blockId = 'elektro-logikaufgabe';
 String _start({required bool vollbild, required bool abgabe}) =>
     '''
 
-  var AUFGABE = JSON.parse(document.getElementById('$_blockId').textContent);
+  var AUFGABE = JSON.parse(document.getElementById('$logikElementBlock').textContent);
   window.${abgabe ? 'EditorTeile.abgabe.starte(window.LogoEditor, ' : 'LogoEditor.starte('}document.getElementById('logo-editor'), AUFGABE, { fuellen: true${vollbild ? ', vollbild: true' : ''} });''';
 
 /// Erzeugt aus einer Logikaufgabe die Element-Datei (ADR 0004): ein
@@ -46,7 +46,8 @@ class ElementErzeuger {
   /// `aufgabentext` in Absätzen. Mit [abgabe] ist das Element für die
   /// Beschreibung einer Aktivität Aufgabe: Lernende geben ihren Stand daraus ab
   /// und finden ihn wieder (ADR 0026). [engineStand] sind die Zahlen der Engine;
-  /// ohne Angabe die einer Aufgabe ohne Vorgänger.
+  /// ohne Angabe die einer Aufgabe ohne Vorgänger. [stamm] ist der Dateiname
+  /// ohne Endung, ohne Angabe aus dem Titel.
   ///
   /// Wirft [LogikFormatFehler], wenn die Aufgabe unvollständig ist, und
   /// [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer Adresse
@@ -56,6 +57,7 @@ class ElementErzeuger {
     String? aufgabentextHtml,
     bool abgabe = false,
     EngineStand? engineStand,
+    String? stamm,
   }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
@@ -88,7 +90,7 @@ class ElementErzeuger {
     return baueElement(
       titel: titel,
       behaelterId: 'logo-editor',
-      blockId: _blockId,
+      blockId: logikElementBlock,
       blockJson: aufgabe.alsJson(),
       code:
           "(function () {\n  'use strict';\n${[...teile, start].join('\n;\n')}\n})();",
@@ -102,6 +104,7 @@ class ElementErzeuger {
       vollbild: vollbild,
       abgabe: abgabe,
       engineStand: engineStand ?? neuerEngineStand(null),
+      stamm: stamm,
     );
   }
 }
@@ -116,10 +119,10 @@ String aufgabeAlsJsonBlock(Logikaufgabe aufgabe) =>
 /// Kopf von moocp. Wirft [LogikFormatFehler], wenn der Block fehlt oder kein
 /// gültiges JSON enthält.
 Logikaufgabe aufgabeAusElement(String html) {
-  final inhalt = jsonBlockInhalt(html, _blockId);
+  final inhalt = jsonBlockInhalt(html, logikElementBlock);
   if (inhalt == null) {
     throw const LogikFormatFehler(
-      'Die Datei enthält keinen Block „$_blockId“: Sie stammt nicht von '
+      'Die Datei enthält keinen Block „$logikElementBlock“: Sie stammt nicht von '
       'diesem Plugin.',
     );
   }

@@ -1287,6 +1287,29 @@ void main() {
       expect(a.text, contains('<p>Ein anderer zweiter Satz.</p>'));
     });
 
+    test('Element: Text der Seite mit Adressen im Entwurfsbereich', () async {
+      final ordner = await legeSeite('<p>Zeichne den Plan.</p>');
+      // So liest moocp eine Seite aus dem Formular von Moodle.
+      final page = File(p.join(ordner, 'page.html'));
+      page.writeAsStringSync(
+        page.readAsStringSync().replaceAll(
+          '@@PLUGINFILE@@/',
+          'https://moodle.example/draftfile.php/5/user/draft/123/',
+        ),
+      );
+      final gelesen = await rufe(werkzeuge.lesen, {
+        'datei': elementIn(ordner),
+      }, true);
+      expect(gelesen.text, isNot(contains('sehe ich nicht')));
+      expect(gelesen.text, contains('Zeichne den Plan.'));
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': mitText(geaendert),
+        'ordner': ordner,
+      }, true);
+      expect(a.text, isNot(contains('sehe ich nicht')));
+      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+    });
+
     test('Element: geänderte Druckfassung bleibt, Parameter ersetzt', () async {
       final ordner = await legeSeite(aufgabentextAlsHtml(bisher));
       final datei = File(p.join(ordner, 'page.html'));

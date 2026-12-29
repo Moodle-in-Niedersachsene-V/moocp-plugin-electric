@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/js/js_engine.dart';
 import '../../../core/moodle/druck_fassung.dart';
+import '../../../core/moodle/element_rahmen.dart' show dateiAdresse;
 import '../domain/logikaufgabe.dart';
 import 'stack_quellen.dart';
 
@@ -39,7 +40,7 @@ class DruckFassungErzeuger {
     final vorlageDatei = '$stamm-vorlage.svg';
     final vorlage = svg.vorlage;
     String bild(String datei, String alt) =>
-        '<p><img src="@@PLUGINFILE@@/${_html(datei)}" alt="${_html(alt)}" '
+        '<p><img src="${dateiAdresse(datei)}" alt="${_html(alt)}" '
         'class="img-fluid"></p>';
     final html = druckBlock([
       '<p><strong>Bausteine</strong></p>',

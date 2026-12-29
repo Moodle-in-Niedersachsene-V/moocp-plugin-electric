@@ -11,6 +11,13 @@ const hoeheElement = 900;
 String htmlMaskiert(String s) =>
     const HtmlEscape(HtmlEscapeMode.attribute).convert(s);
 
+/// Die Adresse der Datei [name] im Dateibereich des Felds, für ein Attribut.
+/// Kodiert ist sie, weil der Stamm eines vorhandenen Namens Leerzeichen,
+/// Umlaute oder Zeichen wie `#` haben kann; an den Namen, die das Plugin selbst
+/// bildet, ändert das nichts.
+String dateiAdresse(String name) =>
+    '@@PLUGINFILE@@/${Uri.encodeComponent(name).replaceAll("'", '%27')}';
+
 /// Der Rahmen für eine Element-Datei nach den Regeln von moocp: standardmäßig
 /// nur `allow-scripts`, ein `title` für Screenreader, feste Höhe.
 /// `ab-nicht-drucken` nimmt ihn aus dem Druck; dort steht die Papierfassung.
@@ -25,7 +32,7 @@ String rahmenFuer(
 }) =>
     '<iframe sandbox="allow-scripts${herunterladen ? ' allow-downloads' : ''}" '
     '${vollbild ? 'allowfullscreen ' : ''}'
-    'src="@@PLUGINFILE@@/${htmlMaskiert(dateiname)}" '
+    'src="${dateiAdresse(dateiname)}" '
     'title="${htmlMaskiert(titel)}" class="w-100 border-0 ab-nicht-drucken" height="$hoeheElement">'
     '</iframe>';
 

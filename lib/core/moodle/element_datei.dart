@@ -73,7 +73,9 @@ class ElementDatei {
 /// Wirft [ElementFehler], wenn moocp die Datei abwiese (etwa wegen einer
 /// Adresse im Aufgabentext) oder wenn sie mit einem Rahmen, der mehr Rechte
 /// trägt, abgeben soll.
-/// [engineStand] kommt als eigener Block neben den der Aufgabe.
+/// [engineStand] kommt als eigener Block neben den der Aufgabe. [stamm] ist der
+/// Dateiname ohne Endung, ohne Angabe aus [titel] gebildet; ein vorhandenes
+/// Element behält so seinen Namen.
 ElementDatei baueElement({
   required String titel,
   required String behaelterId,
@@ -85,6 +87,7 @@ ElementDatei baueElement({
   required bool herunterladen,
   required bool vollbild,
   required EngineStand engineStand,
+  String? stamm,
   bool abgabe = false,
   bool textSicher = false,
 }) {
@@ -106,7 +109,8 @@ ElementDatei baueElement({
       throw ElementFehler('Im $was steht „</$was“ oder „<!--“.');
     }
   }
-  final dateiname = '${dateinamenStammZu(titel)}.html';
+  final name = stamm ?? dateinamenStammZu(titel);
+  final dateiname = '$name.html';
   final html =
       '''<!DOCTYPE html>
 <html lang="de">
@@ -135,7 +139,7 @@ $code
       'moocp würde das Element abweisen:\n${fehler.map((f) => '  - $f').join('\n')}',
     );
   }
-  final druck = papier(dateinamenStammZu(titel));
+  final druck = papier(name);
   return ElementDatei(
     dateiname: dateiname,
     html: html,
