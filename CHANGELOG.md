@@ -2,7 +2,7 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
-## Unveröffentlicht
+## 0.10.2
 
 - Jede erzeugte Aufgabe trägt die Nummer ihrer Engine; mit dieser Version beginnt Engine 1 ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md))
 - Neu: Zwei Werkzeuge prüfen und aktualisieren die Engine vorhandener Aufgaben in einem Kurs, einer Aktivität oder einer Fragensammlung (`elektro_engine_pruefen`, `elektro_engine_aktualisieren`)
