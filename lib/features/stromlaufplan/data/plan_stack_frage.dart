@@ -52,7 +52,8 @@ class PlanStackFrageErzeuger {
   /// Plan, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
   /// [engineStand] sind die Zahlen der Engine, die hinter den Fragenvariablen
-  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger.
+  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger. [abzug] ist der Abzug
+  /// je weiterem Versuch, den auch die Testfälle erwarten.
   ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
   /// [FormatFehler], wenn die Aufgabe unvollständig ist oder ein Plan nicht zu
@@ -61,6 +62,7 @@ class PlanStackFrageErzeuger {
     Stromlaufplanaufgabe aufgabe, {
     String? aufgabentextHtml,
     EngineStand? engineStand,
+    double abzug = standardAbzug,
   }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
@@ -127,6 +129,7 @@ class PlanStackFrageErzeuger {
           auswertungen[i],
           kennung: kennung,
           schluessel: schluessel,
+          abzug: abzug,
         ),
       // Eine Auswertung, die nicht zum abgegebenen Plan gehört, zählt nicht:
       // der leere Plan mit der Auswertung der Musterlösung.
@@ -140,6 +143,7 @@ class PlanStackFrageErzeuger {
         ),
         kennung: kennung,
         schluessel: schluessel,
+        abzug: abzug,
         auswertungVon: auswertungen[0].antwort,
       ),
     ];
@@ -154,6 +158,7 @@ class PlanStackFrageErzeuger {
       name: titel,
       idnummer: planIdnummerZu(titel),
       punkte: hoechst,
+      abzug: abzug,
       beschreibung: 'Stromlaufplanaufgabe, erzeugt mit dem Plugin elektro.',
       variablen: variablen,
       // Die Papierfassung steht zwischen Aufgabentext und Editor; der Editor
@@ -191,6 +196,7 @@ class PlanStackFrageErzeuger {
     ({String antwort, String auswertung}) auswertung, {
     required int kennung,
     required int schluessel,
+    required double abzug,
     String? auswertungVon,
   }) => abnahmeTestfall(
     name: name,
@@ -204,5 +210,6 @@ class PlanStackFrageErzeuger {
       schluessel: schluessel,
       maxBytes: testEingabeHoechstlaenge - 2,
     ),
+    abzug: abzug,
   );
 }

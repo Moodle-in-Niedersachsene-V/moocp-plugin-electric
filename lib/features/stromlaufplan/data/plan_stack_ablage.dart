@@ -77,3 +77,8 @@ EngineStand engineStandAusStackXml(String xml) =>
         mehrzahl: 'Stromlaufplanaufgaben',
       ),
     );
+
+/// Alle Stromlaufplanaufgaben in [xml], dem Export einer Frage oder einer ganzen
+/// Kategorie. Wirft [FormatFehler], wenn die XML nicht lesbar ist.
+List<kern.StackFrageExport> planFragenAusStackXml(String xml) =>
+    kern.eigeneFragenAusXml(_marke, xml);

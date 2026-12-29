@@ -56,7 +56,8 @@ class StackFrageErzeuger {
   /// Abgabe, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.
   ///
   /// [engineStand] sind die Zahlen der Engine, die hinter den Fragenvariablen
-  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger.
+  /// stehen; ohne Angabe die einer Aufgabe ohne Vorgänger. [abzug] ist der Abzug
+  /// je weiterem Versuch, den auch die Testfälle erwarten.
   ///
   /// Wirft [StackFrageFehler] bei Verbotenem im Code der Blöcke und
   /// [LogikFormatFehler], wenn die Aufgabe unvollständig ist oder eine
@@ -65,6 +66,7 @@ class StackFrageErzeuger {
     Logikaufgabe aufgabe, {
     String? aufgabentextHtml,
     EngineStand? engineStand,
+    double abzug = standardAbzug,
   }) {
     final titel = aufgabe.titel;
     if (titel == null || titel.trim().isEmpty) {
@@ -129,6 +131,7 @@ class StackFrageErzeuger {
           ),
           kennung: kennung,
           schluessel: schluessel,
+          abzug: abzug,
           einzelfehler: berichte[i].korrektur != null,
         ),
       // Eine Auswertung, die nicht zur abgegebenen Schaltung gehört, zählt nicht.
@@ -148,6 +151,7 @@ class StackFrageErzeuger {
         ),
         kennung: kennung,
         schluessel: schluessel,
+        abzug: abzug,
         einzelfehler: false,
       ),
     ];
@@ -166,6 +170,7 @@ class StackFrageErzeuger {
       name: titel,
       idnummer: idnummerZu(titel),
       punkte: hoechst,
+      abzug: abzug,
       beschreibung: 'Logikaufgabe, erzeugt mit dem Plugin elektro.',
       variablen: variablen,
       // Die Papierfassung steht zwischen Aufgabentext und Editor; der Editor
@@ -198,6 +203,7 @@ class StackFrageErzeuger {
     ({String antwort, String auswertung}) auswertung, {
     required int kennung,
     required int schluessel,
+    required double abzug,
     required bool einzelfehler,
   }) => abnahmeTestfall(
     name: f.name,
@@ -212,5 +218,6 @@ class StackFrageErzeuger {
       maxBytes: testEingabeHoechstlaenge - 2,
     ),
     einzelfehler: einzelfehler,
+    abzug: abzug,
   );
 }

@@ -67,3 +67,8 @@ EngineStand engineStandAusStackXml(String xml) =>
     EngineStand.ausFragenvariablen(
       kern.fragenvariablenAusStackXml(_marke, xml, mehrzahl: 'Logikaufgaben'),
     );
+
+/// Alle Logikaufgaben in [xml], dem Export einer Frage oder einer ganzen
+/// Kategorie. Wirft [LogikFormatFehler], wenn die XML nicht lesbar ist.
+List<kern.StackFrageExport> logikFragenAusStackXml(String xml) =>
+    kern.eigeneFragenAusXml(_marke, xml);

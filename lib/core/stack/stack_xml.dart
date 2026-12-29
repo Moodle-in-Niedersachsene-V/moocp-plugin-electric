@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../json/json_lesen.dart';
 import '../moodle/aufgabentext.dart';
 import 'stack_text.dart';
+import 'xml_teile.dart';
 
 /// Höchstzahl Zeichen einer Eingabe eines Testfalls. STACK legt die Eingaben
 /// der Testfälle in einer Spalte mit 255 Zeichen ab; eine längere macht den
@@ -11,6 +12,9 @@ import 'stack_text.dart';
 /// bleibt jede Eingabe auch in UTF-8-Bytes darunter (Zeichen sind nie länger
 /// als ihre Bytes).
 const testEingabeHoechstlaenge = 255;
+
+/// Der Abzug je weiterem Versuch, den eine neue Frage bekommt.
+const standardAbzug = 0.1;
 
 /// Länge der Eingabe [wert] in UTF-8-Bytes, so wie sie als Wert in der XML
 /// steht (ohne deren Maskierung von `&`, `<`, `>`).
@@ -46,7 +50,8 @@ class StackTestfall {
 /// `"{}"`, weil die Frage nur `ans1` und `ans3` abnimmt. Der Text enthält kein
 /// `&`, `<`, `>` (Bereinigung im Kern), die XML maskiert also nichts.
 /// Die erwartete Bewertung ist [erreicht] von [hoechst] Punkten; bei weniger
-/// als allen gilt der Abzug eines weiteren Versuchs.
+/// als allen gilt der [abzug] eines weiteren Versuchs, wie ihn die Frage
+/// festlegt.
 StackTestfall abnahmeTestfall({
   required String name,
   required int erreicht,
@@ -54,6 +59,7 @@ StackTestfall abnahmeTestfall({
   required String ans1,
   required String auswertung,
   bool einzelfehler = false,
+  double abzug = standardAbzug,
 }) {
   final anteil = erreicht / hoechst;
   final voll = anteil == 1;
@@ -63,7 +69,7 @@ StackTestfall abnahmeTestfall({
         '${einzelfehler ? ' (Einzelfehler)' : ''}',
     eingaben: {'ans1': ans1, 'ans2': '"{}"', 'ans3': '"$auswertung"'},
     punkte: (anteil * 10000).round() / 10000,
-    abzug: voll ? 0 : 0.1,
+    abzug: voll ? 0 : abzug,
     hinweis: voll ? 'prt1-1-T' : 'prt1-1-F',
   );
 }
@@ -73,6 +79,9 @@ class StackFrage {
   final String name;
   final String idnummer;
   final int punkte;
+
+  /// Abzug je weiterem Versuch.
+  final double abzug;
   final String beschreibung;
   final String variablen;
   final String fragetext;
@@ -99,6 +108,7 @@ class StackFrage {
     required this.fragetext,
     required this.allgemeinesFeedback,
     required this.tests,
+    this.abzug = standardAbzug,
     this.ausgelasseneTests = 0,
     this.dateien = const {},
     this.uebernommeneDateien = const [],
@@ -114,6 +124,7 @@ class StackFrage {
     fragetext: fragetext,
     allgemeinesFeedback: allgemeinesFeedback,
     tests: tests,
+    abzug: abzug,
     ausgelasseneTests: ausgelasseneTests,
     dateien: dateien,
     uebernommeneDateien: elemente,
@@ -133,38 +144,23 @@ class StackFrage {
   /// Sachnummer und davor den Kommentar mit seiner Kennung, wie
   /// `fragen_version_importieren` es erwartet.
   String alsXml(String stackVersion, {Vorgaenger? vorgaenger}) {
-    String zahl(num x) => x.toStringAsFixed(7);
-    final testsXml = [
-      for (final (i, t) in tests.indexed)
-        '''    <qtest>
-      <testcase>${i + 1}</testcase>
-      <description>${_xml(t.beschreibung)}</description>
-${t.eingaben.entries.map((e) => '      <testinput><name>${e.key}</name><value>${_xml(e.value)}</value></testinput>').join('\n')}
-      <expected><name>prt1</name><expectedscore>${zahl(t.punkte)}</expectedscore><expectedpenalty>${zahl(t.abzug)}</expectedpenalty><expectedanswernote>${t.hinweis}</expectedanswernote></expected>
-    </qtest>''',
-    ].join('\n');
-    const eingaben = ['ans1', 'ans2', 'ans3'];
-    final verborgen = eingaben
-        .map((n) => '<div class="d-none">[[input:$n]] [[validation:$n]]</div>')
-        .join('\n');
-    // lk_text ist die Rückmeldung aus der Auswertung des Editors oder die Meldung
-    // der Abnahme (logo-abnahme.mac).
-    const trefferText =
-        '<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p><p>{@lk_text@}</p>';
-    final dateienXml = [
-      for (final d in dateien.entries)
-        '\n      <file name="${_xml(d.key)}" path="/" encoding="base64">'
-            '${base64.encode(utf8.encode(d.value))}</file>',
+    final dateienText = [
+      for (final d in dateienXml.values) '\n      $d',
       for (final d in uebernommeneDateien) '\n      $d',
     ].join();
-    return '''<?xml version="1.0" encoding="UTF-8"?>
-<quiz>
-${vorgaenger == null ? '' : '<!-- question: ${vorgaenger.frageId}  -->\n'}  <question type="stack">
+    String einstellung(String name) =>
+        '    <$name>${einstellungen[name]}</$name>';
+    return fragenAlsQuiz([
+      (
+        frageId: vorgaenger?.frageId,
+        xml:
+            '''
+<question type="stack">
     <name><text>${_xml(name)}</text></name>
-    <questiontext format="html"><text>${_cdata('$fragetext\n$verborgen')}</text>$dateienXml</questiontext>
+    <questiontext format="html"><text>${_cdata(vollerFragetext)}</text>$dateienText</questiontext>
     <generalfeedback format="html"><text>${_cdata(allgemeinesFeedback)}</text></generalfeedback>
     <defaultgrade>$punkte</defaultgrade>
-    <penalty>0.1</penalty>
+    <penalty>$abzug</penalty>
     <hidden>0</hidden>
     <idnumber>${_xml(vorgaenger?.idnummer ?? idnummer)}</idnumber>
     <stackversion><text>$stackVersion</text></stackversion>
@@ -172,25 +168,66 @@ ${vorgaenger == null ? '' : '<!-- question: ${vorgaenger.frageId}  -->\n'}  <que
     <specificfeedback format="html"><text>${_cdata('<p>[[feedback:prt1]]</p>')}</text></specificfeedback>
     <questionnote format="html"><text>${_cdata('')}</text></questionnote>
     <questiondescription format="html"><text>${_cdata(beschreibung)}</text></questiondescription>
-    <questionsimplify>1</questionsimplify>
-    <assumepositive>0</assumepositive>
-    <assumereal>0</assumereal>
+${['questionsimplify', 'assumepositive', 'assumereal'].map(einstellung).join('\n')}
     <prtcorrect format="html"><text>${_cdata('<p>Richtig.</p>')}</text></prtcorrect>
     <prtpartiallycorrect format="html"><text>${_cdata('<p>Teilweise richtig.</p>')}</text></prtpartiallycorrect>
     <prtincorrect format="html"><text>${_cdata('<p>Noch nicht richtig.</p>')}</text></prtincorrect>
-    <decimals>.</decimals>
-    <scientificnotation>*10</scientificnotation>
-    <multiplicationsign>dot</multiplicationsign>
-    <sqrtsign>1</sqrtsign>
-    <complexno>i</complexno>
-    <inversetrig>cos-1</inversetrig>
-    <logicsymbol>lang</logicsymbol>
-    <matrixparens>[</matrixparens>
+${['decimals', 'scientificnotation', 'multiplicationsign', 'sqrtsign', 'complexno', 'inversetrig', 'logicsymbol', 'matrixparens'].map(einstellung).join('\n')}
     <variantsselectionseed></variantsselectionseed>
-${_eingabeXml('ans1', 'algebraic', 'lk_muster')}
-${_eingabeXml('ans2', 'string', '"{}"')}
-${_eingabeXml('ans3', 'string', '"{}"')}
-    <prt>
+${eingabenXml.values.map((e) => '    $e').join('\n')}
+    $rueckmeldebaumXml
+${testsXml.map((t) => '    $t').join('\n')}
+  </question>''',
+      ),
+    ]);
+  }
+
+  /// Die Einstellungen von STACK, mit denen Eingaben, Rückmeldebaum und Editor
+  /// rechnen, je mit ihrem Element in der XML.
+  static const einstellungen = {
+    'questionsimplify': '1',
+    'assumepositive': '0',
+    'assumereal': '0',
+    'decimals': '.',
+    'scientificnotation': '*10',
+    'multiplicationsign': 'dot',
+    'sqrtsign': '1',
+    'complexno': 'i',
+    'inversetrig': 'cos-1',
+    'logicsymbol': 'lang',
+    'matrixparens': '[',
+  };
+
+  /// Der [fragetext] mit den versteckten Eingaben, wie er in der XML steht.
+  String get vollerFragetext => [
+    fragetext,
+    for (final n in eingabenXml.keys)
+      '<div class="d-none">[[input:$n]] [[validation:$n]]</div>',
+  ].join('\n');
+
+  /// Die `<file>`-Elemente der eigenen [dateien], je mit ihrem Namen.
+  Map<String, String> get dateienXml => {
+    for (final d in dateien.entries)
+      d.key:
+          '<file name="${_xml(d.key)}" path="/" encoding="base64">'
+          '${base64.encode(utf8.encode(d.value))}</file>',
+  };
+
+  /// Die `<input>`-Elemente, je mit dem Namen der Eingabe.
+  Map<String, String> get eingabenXml => {
+    'ans1': _eingabeXml('ans1', 'algebraic', 'lk_muster'),
+    'ans2': _eingabeXml('ans2', 'string', '"{}"'),
+    'ans3': _eingabeXml('ans3', 'string', '"{}"'),
+  };
+
+  /// Das `<prt>`-Element.
+  String get rueckmeldebaumXml {
+    // lk_text ist die Rückmeldung aus der Auswertung des Editors oder die Meldung
+    // der Abnahme (logo-abnahme.mac).
+    const trefferText =
+        '<p>{@lk_punkte@} von {@lk_hoechst@} Punkten.</p><p>{@lk_text@}</p>';
+    return '''
+<prt>
       <name>prt1</name>
       <value>1.0000000</value>
       <autosimplify>1</autosimplify>
@@ -217,13 +254,39 @@ ${_eingabeXml('ans3', 'string', '"{}"')}
         <falseanswernote>prt1-1-F</falseanswernote>
         <falsefeedback format="html"><text>${_cdata(trefferText)}</text></falsefeedback>
       </node>
-    </prt>
-$testsXml
-  </question>
-</quiz>
-''';
+    </prt>''';
+  }
+
+  /// Die `<qtest>`-Elemente der [tests].
+  List<String> get testsXml {
+    String zahl(num x) => x.toStringAsFixed(7);
+    return [
+      for (final (i, t) in tests.indexed)
+        '''
+<qtest>
+      <testcase>${i + 1}</testcase>
+      <description>${_xml(t.beschreibung)}</description>
+${t.eingaben.entries.map((e) => '      <testinput><name>${e.key}</name><value>${_xml(e.value)}</value></testinput>').join('\n')}
+      <expected><name>prt1</name><expectedscore>${zahl(t.punkte)}</expectedscore><expectedpenalty>${zahl(t.abzug)}</expectedpenalty><expectedanswernote>${t.hinweis}</expectedanswernote></expected>
+    </qtest>''',
+    ];
   }
 }
+
+/// Eine Datei für den Import nach Moodle aus den `<question>`-Elementen
+/// [fragen]. Vor einer Frage, die es dort schon gibt, steht der Kommentar mit
+/// ihrer Kennung, wie im Export: `fragen_version_importieren` erkennt daran, von
+/// welcher Version die Datei ausgeht.
+String fragenAlsQuiz(Iterable<({int? frageId, String xml})> fragen) => [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<quiz>',
+  for (final f in fragen) ...[
+    if (f.frageId case final id?) '<!-- question: $id  -->',
+    '  ${f.xml}',
+  ],
+  '</quiz>',
+  '',
+].join('\n');
 
 /// Maxima rechnet nicht selbst: `lk_abnahme` prüft, dass die Auswertung in
 /// `ans3` zu `ans1` und zu dieser Frage gehört, und übernimmt Punkte und
@@ -247,7 +310,8 @@ String _cdata(String s) {
 }
 
 String _eingabeXml(String name, String typ, String tans) =>
-    '''    <input>
+    '''
+<input>
       <name>$name</name>
       <type>$typ</type>
       <tans>${_xml(tans)}</tans>
@@ -346,13 +410,11 @@ String fragenvariablenAusStackXml(
   String xml, {
   required String mehrzahl,
 }) {
-  final variablen = _xmlTexte(xml, 'questionvariables').toList();
+  final variablen = [for (final f in _fragen(xml)) ?f.variablen];
   if (variablen.isEmpty) {
     throw const FormatFehler('Die XML enthält keine Fragenvariablen.');
   }
-  final eigene = variablen
-      .where((v) => v.trimLeft().startsWith('/* $marke '))
-      .toList();
+  final eigene = variablen.where((v) => _traegtMarke(v, marke)).toList();
   if (eigene.length > 1) {
     throw FormatFehler(
       'Die XML enthält ${eigene.length} $mehrzahl. Lies die gewünschte '
@@ -392,7 +454,7 @@ Vorgaenger? vorgaengerAusStackXml(
   required String einzahl,
   required String mehrzahl,
 }) {
-  final fragen = _eigeneFragen(marke, xml);
+  final fragen = eigeneFragenAusXml(marke, xml);
   if (fragen.isEmpty) return null;
   if (fragen.length > 1) {
     throw FormatFehler(
@@ -400,11 +462,8 @@ Vorgaenger? vorgaengerAusStackXml(
       'ersetzt werden soll, einzeln mit frage_lesen.',
     );
   }
-  final m = fragen.single;
-  final id = m[1];
+  final StackFrageExport(frageId: id, :idnummer) = fragen.single;
   if (id == null) return null;
-  final idnummer = RegExp(r'<idnumber>([^<]+)</idnumber>')
-      .firstMatch(m[0]!)?[1];
   if (idnummer == null) {
     throw FormatFehler(
       'Die Frage in Moodle hat keine Sachnummer; fragen_version_importieren '
@@ -412,18 +471,88 @@ Vorgaenger? vorgaengerAusStackXml(
       'Moodle, oder die $einzahl kommt als neue Frage.',
     );
   }
-  return Vorgaenger(int.parse(id), idnummer.trim());
+  return Vorgaenger(id, idnummer);
 }
 
-/// Die `<question>`-Elemente dieses Plugins mit der Kennung [marke] in [xml];
-/// Gruppe 1 ist die Kennung der Frage in Moodle aus dem Kommentar davor.
-List<RegExpMatch> _eigeneFragen(String marke, String xml) =>
-    RegExp(
-      r'(?:<!--\s*question:\s*(\d+)\s*-->\s*)?<question\b[\s\S]*?</question>',
-    ).allMatches(xml).where((m) {
-      final vars = _xmlTexte(m[0]!, 'questionvariables');
-      return vars.isNotEmpty && vars.first.trimLeft().startsWith('/* $marke ');
-    }).toList();
+/// Ein Testfall, wie er in Moodle steht: Beschreibung und erwarteter Anteil der
+/// Höchstpunkte (`null`, wenn er keine Zahl trägt).
+typedef GespeicherterTestfall = ({String beschreibung, double? anteil});
+
+/// Eine Frage dieses Plugins in einer exportierten XML.
+final class StackFrageExport {
+  /// Die Kennung der Aufgabenart am Anfang der Fragenvariablen.
+  final String marke;
+
+  /// questionid aus dem Kommentar davor; `null`, wenn er fehlt.
+  final int? frageId;
+
+  /// Das `<question>`-Element.
+  final XmlTeil frage;
+
+  StackFrageExport._(this.marke, this.frageId, this.frage);
+
+  /// Sachnummer; `null`, wenn die Frage keine hat.
+  String? get idnummer {
+    final text = frage.element('idnumber')?.text.trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+
+  /// Der Name der Frage in Moodle.
+  String get name =>
+      (frage.element('name')?.element('text')?.text ?? '').trim();
+
+  /// Der Text der Fragenvariablen.
+  String get variablen => _variablenVon(frage) ?? '';
+
+  /// Die Testfälle in ihrer Reihenfolge.
+  List<GespeicherterTestfall> get tests => [
+    for (final t in frage.elemente('qtest'))
+      (
+        beschreibung: (t.element('description')?.text ?? '').trim(),
+        anteil: double.tryParse(
+          t.element('expected')?.element('expectedscore')?.text.trim() ?? '',
+        ),
+      ),
+  ];
+}
+
+/// Alle Fragen dieses Plugins mit der Kennung [marke] in [xml], dem Export
+/// einer Frage oder einer ganzen Kategorie. Wirft [FormatFehler], wenn die XML
+/// nicht lesbar ist.
+List<StackFrageExport> eigeneFragenAusXml(String marke, String xml) => [
+  for (final (:id, :frage, :variablen) in _fragen(xml))
+    if (variablen != null && _traegtMarke(variablen, marke))
+      StackFrageExport._(marke, id, frage),
+];
+
+bool _traegtMarke(String variablen, String marke) =>
+    variablen.trimLeft().startsWith('/* $marke ');
+
+String? _variablenVon(XmlTeil frage) =>
+    frage.element('questionvariables')?.element('text')?.text;
+
+/// Alle `<question>`-Elemente in [xml], auch ohne `<quiz>` darum, mit der
+/// Kennung aus dem Kommentar davor.
+Iterable<({int? id, XmlTeil frage, String? variablen})> _fragen(
+  String xml,
+) sync* {
+  int? id;
+  for (final teil in [
+    for (final t in xmlTeile(xml))
+      if (t.name == 'quiz') ...t.kinder else t,
+  ]) {
+    if (teil.name == null) {
+      final m = RegExp(r'^<!--\s*question:\s*(\d+)\s*-->$')
+          .firstMatch(teil.roh);
+      id = m == null ? null : int.parse(m[1]!);
+      continue;
+    }
+    if (teil.name == 'question') {
+      yield (id: id, frage: teil, variablen: _variablenVon(teil));
+    }
+    id = null;
+  }
+}
 
 /// Der Text über dem Editor, wie er in einer Frage aus Moodle steht.
 typedef FrageText = ({
@@ -442,18 +571,13 @@ typedef FrageText = ({
 /// Der [FrageText] der einzigen Frage dieses Plugins in [xml]; `null`, wenn
 /// keine (oder mehr als eine) oder keine mit Fragetext darin steht.
 FrageText? frageTextAusXml(String marke, String xml) {
-  final fragen = _eigeneFragen(marke, xml);
+  final fragen = eigeneFragenAusXml(marke, xml);
   if (fragen.length != 1) return null;
-  final block = RegExp(r'<questiontext\b[\s\S]*?</questiontext>')
-      .firstMatch(fragen.single[0]!)?[0];
-  if (block == null) return null;
-  final text = _xmlTexte(block, 'questiontext').firstOrNull;
-  if (text == null) return null;
+  final block = fragen.single.frage.element('questiontext');
+  final text = block?.element('text')?.text;
+  if (block == null || text == null) return null;
   final dateien = {
-    for (final m in RegExp(
-      r'<file\b[^>]*\bname="([^"]*)"[^>]*>[\s\S]*?</file>',
-    ).allMatches(block))
-      _entschluesselt(m[1]!): m[0]!,
+    for (final d in block.elemente('file')) d.attribut('name') ?? '': d.roh,
   };
   final editor = text.indexOf('[[jsxgraph');
   if (editor < 0) return (html: null, uebriges: '', dateien: dateien);
@@ -479,33 +603,4 @@ FrageText? frageTextAusXml(String marke, String xml) {
     uebriges: htmlAlsLesetext(uebriges).isEmpty ? '' : uebriges,
     dateien: dateien,
   );
-}
-
-/// Alle Texte der Elemente `<name><text>…</text></name>` in [xml], mit
-/// aufgelösten Entitäten bzw. CDATA.
-Iterable<String> _xmlTexte(String xml, String name) =>
-    RegExp('<$name\\b[^>]*>\\s*<text>([\\s\\S]*?)</text>')
-        .allMatches(xml)
-        .map((m) => _entschluesselt(m[1]!));
-
-String _entschluesselt(String inhalt) {
-  final cdata = RegExp(r'^\s*<!\[CDATA\[([\s\S]*)\]\]>\s*$').firstMatch(inhalt);
-  if (cdata != null) return cdata[1]!;
-  return inhalt.replaceAllMapped(RegExp(r'&(#x[0-9a-fA-F]+|#\d+|\w+);'), (e) {
-    final n = e[1]!;
-    if (n.startsWith('#x')) {
-      return String.fromCharCode(int.parse(n.substring(2), radix: 16));
-    }
-    if (n.startsWith('#')) {
-      return String.fromCharCode(int.parse(n.substring(1)));
-    }
-    return switch (n) {
-      'amp' => '&',
-      'lt' => '<',
-      'gt' => '>',
-      'quot' => '"',
-      'apos' => "'",
-      _ => e[0]!,
-    };
-  });
 }
