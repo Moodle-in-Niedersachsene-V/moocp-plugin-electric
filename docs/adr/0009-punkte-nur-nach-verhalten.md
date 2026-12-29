@@ -6,7 +6,7 @@ Status: gilt.
 
 **Punkte.** Eine Lösung bekommt Punkte allein für das, was die abgegebene Schaltung tut: Jede Anforderung, die sie erfüllt (und deren Voraussetzungen und Bedingung erfüllt sind), zählt, sonst nichts. Keine Regel schreibt einer Lösung Punkte für eine Anforderung gut, die sie verletzt. Das Feld `betrifft` der Anforderungen, der Fehlerort und die Gutschrift über eine Korrektur entfallen.
 
-**Einzelfehler.** Eine Lösung hat einen Einzelfehler, wenn eine einzige Ein-Schritt-Änderung (eine Negation umschalten, einen Bausteintyp tauschen, die Quelle eines Pins ändern) sie zu einer Schaltung macht, die die volle Punktzahl erreicht. Diese Änderung heißt Korrektur. Der JS-Kern sucht sie für jede Lösung unter der vollen Punktzahl und nennt die erste in fester Reihenfolge. Gibt es keine solche Änderung, nennt er nichts. Die Korrektur ändert nie die Punkte; sie steht im Bericht und in der Rückmeldung („Nur ein Fehler: …“).
+**Einzelfehler.** Eine Lösung hat einen Einzelfehler, wenn eine einzige Ein-Schritt-Änderung (eine Negation umschalten, einen Bausteintyp tauschen, die Quelle eines Pins ändern) sie zu einer Schaltung macht, die die volle Punktzahl erreicht. Diese Änderung heißt Korrektur. Der JS-Kern sucht sie für jede Lösung unter der vollen Punktzahl und nennt die erste in fester Reihenfolge. Gibt es keine solche Änderung, nennt er nichts. Die Korrektur ändert nie die Punkte; sie steht im Bericht und in der Rückmeldung („Nur ein Fehler: …“). In Aufgaben mit Zeitbausteinen entfällt die Suche ([ADR 0029](0029-zeitbausteine-und-zeitablauf.md)).
 
 **Urteil über Teilpunkte.** Ob eine Lösung mit einem Einzelfehler mehr Punkte verdient, als ihr Verhalten hergibt, ist ein Urteil über den Aufbau und die Schwere des Fehlers. Es liegt bei der Lehrkraft:
 
@@ -18,7 +18,7 @@ Status: gilt.
 
 **Schema an konkreten Lösungen.** Wie die Lehrkraft sieht, was das Schema konkreten Lösungen gibt, regelt [ADR 0011](0011-bewertung-ausprobieren-statt-beurteilen.md). Ein Wunsch der Lehrkraft, der mehr Punkte verlangt, als die Schaltung an Verhalten zeigt, kann kein Schema erfüllen; der Skill ändert dafür kein Schema.
 
-**Zwei Prüfkerne.** Der Maxima-Kern rechnet weiter dieselbe Bewertung nach Verhalten wie der JS-Kern, bitgleich. Die Suche nach dem Einzelfehler gibt es nur im JS-Kern, wie den Vergleich zweier Schaltungen.
+**Zwei Prüfkerne.** Der Maxima-Kern rechnet weiter dieselbe Bewertung nach Verhalten wie der JS-Kern, bitgleich. Die Suche nach dem Einzelfehler gibt es nur im JS-Kern, wie den Vergleich zweier Schaltungen und alles, was Zeit rechnet ([ADR 0029](0029-zeitbausteine-und-zeitablauf.md)).
 
 [ADR 0008](0008-bewertung-im-browser.md) gilt weiter: Schon die Bewertung allein ist in Maxima für große Aufgaben zu langsam. Die Punkte stehen jetzt aber sofort fest; es gibt keine Auswertung mehr, die wegen einer laufenden Suche 0 Punkte bekommt.
 
