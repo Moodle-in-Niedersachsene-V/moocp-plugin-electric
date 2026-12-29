@@ -539,6 +539,15 @@ List<StackFrageExport> eigeneFragenAusXml(String marke, String xml) => [
       StackFrageExport._(marke, id, frage),
 ];
 
+/// questionid (`null`, wenn der Kommentar davor fehlt) und Fragetyp aller Fragen
+/// in [xml], auch der fremden; die Einträge der Kategorien gehören nicht dazu.
+/// Wirft [FormatFehler], wenn die XML nicht lesbar ist.
+List<({int? id, String? typ})> fragenInXml(String xml) => [
+  for (final (:id, :frage, variablen: _) in _fragen(xml))
+    if (frage.attribut('type') case final typ when typ != 'category')
+      (id: id, typ: typ),
+];
+
 bool _traegtMarke(String variablen, String marke) =>
     variablen.trimLeft().startsWith('/* $marke ');
 
