@@ -2,7 +2,7 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
-## Unveröffentlicht
+## 0.10.0
 
 - Zeitfunktionen der LOGO! (sieben Zeitbausteine) in Logikaufgabe und Programm der LOGO!, mit Bewertung der Zeit (`immer` und die Anforderungsart `zeitablauf`) und Hinweisen auf unbemerkte Zeiten in der Aufgabenprüfung ([ADR 0029](docs/adr/0029-zeitbausteine-und-zeitablauf.md))
 - Uhr in der Simulation, die man stellen kann, und eine Zeitbasis für Zeitrelais und Zeitbausteine ([ADR 0030](docs/adr/0030-eine-zeitbasis.md))
