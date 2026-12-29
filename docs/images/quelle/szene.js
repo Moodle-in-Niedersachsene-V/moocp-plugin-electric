@@ -25,6 +25,20 @@
         ziel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 10 + i }));
       });
     });
+  } else if (szene === 'zeit') {
+    // Treppenhaus an einem Montag kurz nach 18 Uhr: Die Schaltuhr ist ein, S1 war kurz gedrückt, S2 ist ein, zwei Zeiten laufen.
+    let jetzt = 0;
+    const T = window.ZEIT_BILD_DATEN;
+    const editor = LogoEditor.starte(behaelter, T, { fuellen: true, beginn: ElektroKalender.ausText('2026-03-02T18:00:05'), jetzt: () => jetzt });
+    editor.lade(T.musterloesung);
+    editor.einpassen();
+    editor.modus('simulation');
+    const zeiger = (art, i) => behaelter.querySelector('[data-eingang="' + i + '"]').dispatchEvent(new PointerEvent(art, { bubbles: true, pointerId: 10 + i }));
+    zeiger('pointerdown', 0);
+    zeiger('pointerup', 0);
+    zeiger('pointerdown', 1);
+    zeiger('pointerup', 1);
+    jetzt = 4000;
   } else if (szene === 'erstellen') {
     LogoEditor.starte(behaelter, D.aufgabe, { modus: 'erstellen', fuellen: true, warnungBeimVerlassen: true, beiFertig: async () => {}, beiAbbruch: async () => {} });
   } else if (szene === 'ausprobieren') {

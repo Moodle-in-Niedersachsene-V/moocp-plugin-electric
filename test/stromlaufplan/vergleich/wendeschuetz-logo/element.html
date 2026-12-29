@@ -209,6 +209,11 @@ touch-action: none;                 /* Ziehen auf der Fläche soll nicht die Sei
 .le-fb-grundlink { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; color: #0D47A1; text-decoration: underline; cursor: pointer; }
 .le-fb-grundlink:hover { color: #1976D2; }
 .le-fb-pkt { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+.le-uhr { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.le-uhr-zeit { font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-uhr-zeile { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.le-uhr-zeile label { flex: 0 0 5em; }
+.le-uhr-fehler { margin: -4px 0 8px calc(5em + 8px); font-size: 12px; color: #B00020; }
 .sp-wurzel {
 --sp-strich: #1B1B1B;
 --sp-flaeche: #FFFFFF;
@@ -555,6 +560,25 @@ background: #fff;
 .le-kontakt line { stroke: #222; stroke-width: 2; fill: none; stroke-linecap: round; }
 .le-kontakt .le-hebel { stroke-width: 2.6; }
 .le-pol, .le-knauf { fill: #222; }
+.le-zeitgruppe { display: contents; }
+.le-par { font-size: 10px; }
+.le-wurzel svg text.le-restzeit { font-size: 11px; font-weight: 700; fill: #BF360C; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.le-zeitform .le-formzeile { display: grid; grid-template-columns: 170px minmax(0, 1fr) 64px; }
+.le-zeitform .le-formzeile label { overflow-wrap: anywhere; }
+.le-zeitform .le-formzeile input { width: 100%; }
+.le-zeitform .le-formzeile input[type="date"] { grid-column: 2 / -1; }
+.le-zeitform .le-form-knoepfe { position: sticky; bottom: -16px; padding: 8px 0; background: #fff; }
+.le-zeitform input, .le-zeitform select { scroll-margin-bottom: 60px; }
+.le-feld-fehler { margin: -4px 0 8px; font-size: 12px; color: #B00020; }
+.le-feld[aria-invalid="true"] { border-color: #B00020; }
+.le-haken { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; cursor: pointer; }
+.le-zeitform > .le-haken { display: flex; margin-bottom: 8px; }
+.le-nocke { margin: 0 0 10px; padding: 6px 8px; border: 1px solid #C8CCD2; border-radius: 4px; }
+.le-tage { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.le-tage .le-haken { gap: 2px; margin: 0; }
+.le-tage input { margin: 0; }
+.le-uhrzeit { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.le-uhrzeit .le-haken { flex: 0 0 13em; }
 .le-fb-ablauf { align-self: flex-start; padding: 4px 10px; border: 1px solid #B23C00; border-radius: 3px; background: #fff; color: #B23C00; font: inherit; font-weight: 700; cursor: pointer; }
 .le-fb-ablauf:hover:not(:disabled) { background: #FFE0C2; }
 .le-fb-ablauf:disabled { opacity: .5; cursor: default; }
@@ -1867,6 +1891,7 @@ aus.forEach((z) => z.bauteile.sort(vergleiche));
 return aus;
 }
 const INNERES = new Map();
+const FREIWILLIG = ['pruefform', 'zeitAenderungen', 'klemmen', 'umfang', 'werte', 'laeuftAb', 'uhren', 'naechsterSchaltpunkt', 'uhrGraph'];
 function kopiereJson(wert) {
 return wert === undefined ? undefined : JSON.parse(JSON.stringify(wert));
 }
@@ -1882,7 +1907,7 @@ if (!verhalten || typeof verhalten[f] !== 'function') {
 throw new Error('PlanSim: Dem Innenleben „' + name + '“ fehlt die Funktion „' + f + '“.');
 }
 });
-['pruefform', 'klemmen', 'umfang', 'werte'].forEach((f) => {
+FREIWILLIG.forEach((f) => {
 if (verhalten[f] !== undefined && typeof verhalten[f] !== 'function') {
 throw new Error('PlanSim: „' + f + '“ des Innenlebens „' + name + '“ muss eine Funktion sein.');
 }
@@ -1893,10 +1918,7 @@ erzeuge: verhalten.erzeuge,
 schritt: verhalten.schritt,
 schluessel: verhalten.schluessel,
 ereignisse: verhalten.ereignisse,
-pruefform: verhalten.pruefform,
-klemmen: verhalten.klemmen,
-umfang: verhalten.umfang,
-werte: verhalten.werte,
+...Object.fromEntries(FREIWILLIG.map((f) => [f, verhalten[f] ])),
 });
 }
 function angemeldetesVerhalten(bauteil) {
@@ -1916,6 +1938,10 @@ return v.werte(kopiereJson(bauteil.inneres), kopiereJson(anzeige.inneres[bauteil
 function pruefformInneres(bauteil) {
 const v = angemeldetesVerhalten(bauteil);
 return v === undefined || v.pruefform === undefined ? bauteil.inneres : v.pruefform(kopiereJson(bauteil.inneres));
+}
+function zeitAenderungenInneres(bauteil) {
+const v = angemeldetesVerhalten(bauteil);
+return v === undefined || v.zeitAenderungen === undefined ? [] : v.zeitAenderungen(kopiereJson(bauteil.inneres));
 }
 function pruefformZuordnung(bauteil) {
 const e = PlanBibliothek.eintrag(bauteil.typ);
@@ -2035,6 +2061,11 @@ return;
 const r = erzeugeInneres(v, b, name, fehler);
 if (r === null) return;
 const c = innenlebenDerAnlage(b, e, r.zustand, erster, anlage, zweigeDesPlans);
+if (r.zeit === true) {
+if (v.laeuftAb === undefined) throw new Error('PlanSim: Dem Innenleben „' + e.inneres + '“ mit Zeit fehlt „laeuftAb“.');
+c.zeit = true;
+c.lage = [b.x, b.y];
+}
 beschreibeKlemmen(v, c, anlage);
 programmHinweise(c).forEach((s) => anlage.hinweise.push(s.text));
 anlage.inneres.push(c);
@@ -2696,7 +2727,14 @@ const e = z.inneres[c.id];
 return !istObjekt(e) || e.zustand === undefined || !istNullEins(e.aus, c.ausgaenge.length);
 });
 if (fehlt) return 'Dem Zustand fehlt das Innenleben von ' + fehlt.bezeichnung + '.';
+if (hatZeit(anlage) && !istUmwelt(z.umwelt)) return 'Dem Zustand fehlt das Feld umwelt mit zeit, keim und uhr.';
 return null;
+}
+function istUhrWerte(uhr) {
+return istObjekt(uhr) && Object.keys(uhr).every((id) => Array.isArray(uhr[id]) && uhr[id].every((x) => x === 0 || x === 1));
+}
+function istUmwelt(u) {
+return istObjekt(u) && Number.isInteger(u.zeit) && Number.isInteger(u.keim) && istUhrWerte(u.uhr);
 }
 function auswerten(anlage, stellung) {
 const f = anlageFehler(anlage) || stellungFehler(anlage, stellung);
@@ -2723,8 +2761,28 @@ inneres[c.id] = { zustand: kopiereJson(e.zustand), aus: e.aus.slice() };
 });
 return inneres;
 }
+function hatZeit(anlage) {
+return anlage.inneres.some((c) => c.zeit === true);
+}
+function kopiereUhr(anlage, uhr) {
+const aus = ohnePrototyp();
+anlage.inneres.forEach((c) => {
+if (c.zeit === true) aus[c.id] = hat(uhr, c.id) ? uhr[c.id].slice() : [];
+});
+return aus;
+}
 function kopiere(anlage, z) {
-return { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: kopiereInneres(anlage, z) };
+const kopie = { bet: z.bet.slice(), ausg: z.ausg.slice(), an: z.an.slice(), ks: z.ks, inneres: kopiereInneres(anlage, z) };
+if (hatZeit(anlage)) kopie.umwelt = { zeit: z.umwelt.zeit, keim: z.umwelt.keim, uhr: kopiereUhr(anlage, z.umwelt.uhr) };
+return kopie;
+}
+function umweltVon(anlage, z, i) {
+const id = anlage.inneres[i].id;
+return {
+zeit: z.umwelt.zeit,
+keim: (z.umwelt.keim + i) >>> 0,
+uhr: hat(z.umwelt.uhr, id) ? z.umwelt.uhr[id].slice() : [],
+};
 }
 function relaisRegel(art, erregt, ist) {
 if (art === 'zeitrelais_anzug') return { soll: erregt ? ist : 0, ausstehend: erregt && ist === 0 ? 'anzug' : null };
@@ -2740,7 +2798,9 @@ let zustand;
 let aus;
 let unruhig = false;
 if (info.versorgt === 1) {
-const r = v.schritt(kopiereJson(alt.zustand), info.ein.slice());
+const r = c.zeit === true
+? v.schritt(kopiereJson(alt.zustand), info.ein.slice(), umweltVon(anlage, z, i))
+: v.schritt(kopiereJson(alt.zustand), info.ein.slice());
 pruefeSchrittErgebnis(c, r);
 zustand = r.zustand;
 aus = r.aus.map((x) => (x ? 1 : 0));
@@ -3157,7 +3217,7 @@ const knoten = [];
 const nummern = new Map();
 const nummerFuer = (zustand, tiefe) => {
 if (auswertenRoh(anlage, stellungVon(anlage, zustand)).ungeschuetzt) zustand.ks = 1;
-const schluessel = schluesselVon(anlage, zustand) + '|' + zustand.ks;
+const schluessel = schrittSchluessel(anlage, zustand);
 if (nummern.has(schluessel)) return nummern.get(schluessel);
 nummern.set(schluessel, knoten.length);
 knoten.push({ zustand: zustand, tiefe: tiefe, offen: [], folgen: [] });
@@ -3398,6 +3458,7 @@ ordnung: s.ordnung, durchlaeufe: s.durchlaeufe,
 });
 }
 const a = r.endstaende[0];
+if (a.zwischen !== undefined) fest.zwischen = a.zwischen;
 const beteiligte = r.endstaende.length < 2 ? [] : a.weg.reduce((summe, x) => summe.concat(x.wettlauf === null ? [] : x.wettlauf.beteiligte), []);
 return Object.assign(fest, { zustand: a.zustand, stabil: true, durchlaeufe: a.durchlaeufe, wettlauf: einmalJeGeraet(beteiligte) });
 }
@@ -3418,9 +3479,17 @@ const inneres = ohnePrototyp();
 anlage.inneres.forEach((c) => {
 inneres[c.id] = { zustand: kopiereJson(c.start), aus: nullen(c.ausgaenge.length) };
 });
-return {
-zustand: { bet: bet, ausg: anlage.ausg.map(() => 0), an: anlage.an.map(() => 0), ks: 0, inneres: inneres },
-};
+const zustand = { bet: bet, ausg: anlage.ausg.map(() => 0), an: anlage.an.map(() => 0), ks: 0, inneres: inneres };
+if (hatZeit(anlage)) {
+const u = start && start.umwelt !== undefined ? start.umwelt : {};
+if (!istObjekt(u)) return { fehler: 'Die Umwelt des Starts muss ein Objekt sein.' };
+const aus = uhrenVon(anlage, 0);
+Object.keys(aus).forEach((id) => { aus[id] = aus[id].map(() => 0); });
+const umwelt = Object.assign({ zeit: 0, keim: 0, uhr: aus }, u);
+if (!istUmwelt(umwelt)) return { fehler: 'Die Umwelt des Starts braucht ganze Zahlen bei zeit und keim und Pegel bei uhr.' };
+zustand.umwelt = { zeit: umwelt.zeit, keim: umwelt.keim, uhr: kopiereUhr(anlage, umwelt.uhr) };
+}
+return { zustand: zustand };
 }
 function einschaltenAlle(anlage, start) {
 const s = startZustand(anlage, start);
@@ -3464,7 +3533,86 @@ return liste;
 function ereignisse(anlage, zustand) {
 const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
 if (f !== null) return { fehler: f };
-return zeitEreignisse(anlage, zustand);
+return zeitEreignisse(anlage, zustand).concat(innenEreignisse(anlage, zustand));
+}
+function innenEreignisse(anlage, zustand) {
+const liste = [];
+anlage.inneres.forEach((c, i) => {
+if (c.zeit !== true) return;
+verhaltenVon(c).ereignisse(kopiereJson(zustand.inneres[c.id].zustand)).forEach((e) => {
+liste.push({
+art: 'innen', c: i, b: e.b, id: c.id, kennzeichen: c.bezeichnung, kennung: e.kennung, frist: e.frist, was: e.art,
+});
+});
+});
+const lage = (e) => anlage.inneres[e.c].lage;
+return liste.sort((x, y) => lage(x)[0] - lage(y)[0] || lage(x)[1] - lage(y)[1] || x.c - y.c || x.b - y.b);
+}
+const istZeitpunkt = (ms) => Number.isInteger(ms);
+const ZEITPUNKT_FEHLER = 'Die Kalenderzeit muss eine ganze Zahl von Millisekunden sein.';
+function mitUhren(anlage) {
+return anlage.inneres.filter((c) => c.zeit === true && verhaltenVon(c).uhren !== undefined);
+}
+function uhrenVon(anlage, kalenderMs) {
+const werte = ohnePrototyp();
+anlage.inneres.forEach((c) => {
+if (c.zeit !== true) return;
+const v = verhaltenVon(c);
+werte[c.id] = v.uhren === undefined ? [] : v.uhren(kopiereJson(c.start), kalenderMs);
+});
+return werte;
+}
+function uhren(anlage, kalenderMs) {
+const f = anlageFehler(anlage) || (istZeitpunkt(kalenderMs) ? null : ZEITPUNKT_FEHLER);
+return f !== null ? { fehler: f } : uhrenVon(anlage, kalenderMs);
+}
+function naechsterSchaltpunkt(anlage, kalenderMs) {
+const f = anlageFehler(anlage) || (istZeitpunkt(kalenderMs) ? null : ZEITPUNKT_FEHLER);
+if (f !== null) return { fehler: f };
+const punkte = mitUhren(anlage)
+.map((c) => ({ id: c.id, p: verhaltenVon(c).naechsterSchaltpunkt(kopiereJson(c.start), kalenderMs) }))
+.filter((x) => x.p !== null);
+if (punkte.length === 0) return null;
+const bei = Math.min.apply(null, punkte.map((x) => x.p.bei));
+const werte = uhrenVon(anlage, bei);
+const impuls = ohnePrototyp();
+Object.keys(werte).forEach((id) => { impuls[id] = werte[id].map(() => 0); });
+punkte.filter((x) => x.p.bei === bei).forEach((x) => { impuls[x.id] = x.p.impuls.slice(); });
+return { bei: bei, werte: werte, impuls: impuls };
+}
+function uhrSchluesselVon(anlage, werte) {
+return anlage.inneres.filter((c) => c.zeit === true)
+.map((c) => (hat(werte, c.id) ? werte[c.id].join('') : '')).join(',');
+}
+function uhrSchluessel(anlage, werte) {
+const f = anlageFehler(anlage) || (istUhrWerte(werte) ? null : 'Die Werte der Schaltuhren sind nicht lesbar.');
+return f !== null ? { fehler: f } : uhrSchluesselVon(anlage, werte);
+}
+function uhrGraph(anlage) {
+const f = anlageFehler(anlage);
+if (f !== null) return { fehler: f };
+const dabei = mitUhren(anlage);
+const alsWerte = (listen) => {
+const werte = ohnePrototyp();
+anlage.inneres.forEach((c) => { if (c.zeit === true) werte[c.id] = []; });
+dabei.forEach((c, i) => { werte[c.id] = listen[i].slice(); });
+return werte;
+};
+if (dabei.length === 0) {
+const leer = alsWerte([]);
+return { starts: [leer], folgen: { [uhrSchluesselVon(anlage, leer)]: [] } };
+}
+if (dabei.some((c) => c.verhalten !== dabei[0].verhalten)) {
+throw new Error('PlanSim: Schaltuhren verschiedener Verhalten lassen sich nicht gemeinsam schalten.');
+}
+const g = verhaltenVon(dabei[0]).uhrGraph(dabei.map((c) => kopiereJson(c.start)));
+const folgen = {};
+g.starts.forEach((start) => {
+const eigener = start.map((liste) => liste.join('')).join(',');
+folgen[uhrSchluesselVon(anlage, alsWerte(start))] = g.folgen[eigener].map((x) => (
+{ werte: alsWerte(x.werte), impuls: alsWerte(x.impuls) }));
+});
+return { starts: g.starts.map(alsWerte), folgen: folgen };
 }
 function wendeEingangAn(z, ereignis) {
 if (ereignis.liste !== 'bet' && ereignis.liste !== 'ausg') {
@@ -3490,13 +3638,66 @@ return { fehler: 'Ein Zeitablauf mit der Nummer ' + k + ' gibt es nicht.' };
 z.an[offen.k] = offen.verzoegerung === 'anzug' ? 1 : 0;
 return null;
 }
+function wendeInnenAn(anlage, zustand, z, ereignis) {
+const offen = innenEreignisse(anlage, zustand).find((e) => e.c === ereignis.c && e.b === ereignis.b);
+if (!offen) return { fehler: 'Für diesen Baustein steht kein Zeitablauf aus.' };
+const c = anlage.inneres[offen.c];
+const r = verhaltenVon(c).laeuftAb(z.inneres[c.id].zustand, offen.b, umweltVon(anlage, z, offen.c));
+z.inneres[c.id].zustand = r.zustand;
+return null;
+}
+function wendeUhrAn(anlage, z, ereignis) {
+const impuls = ereignis.impuls === undefined ? {} : ereignis.impuls;
+if (!istUhrWerte(ereignis.werte) || !istUhrWerte(impuls)) return { fehler: 'Die Werte der Schaltuhren sind nicht lesbar.' };
+const werte = kopiereUhr(anlage, ereignis.werte);
+if (!Object.keys(impuls).some((id) => impuls[id].indexOf(1) >= 0)) {
+z.umwelt.uhr = werte;
+return { dann: null };
+}
+const mitImpuls = kopiereUhr(anlage, werte);
+Object.keys(mitImpuls).forEach((id) => {
+if (hat(impuls, id)) mitImpuls[id] = mitImpuls[id].map((w, k) => w | (impuls[id][k] || 0));
+});
+z.umwelt.uhr = mitImpuls;
+return { dann: werte };
+}
+function einschwingenMitImpuls(anlage, anfang, dann) {
+const erst = einschwingen(anlage, anfang);
+if (erst.zuGross || erst.schwingen !== null) return erst;
+const zuGross = { endstaende: [], schwingen: null, zuGross: true };
+const gesehen = new Set();
+const endstaende = [];
+for (const a of erst.endstaende) {
+const z = kopiere(anlage, a.zustand);
+z.umwelt.uhr = kopiereUhr(anlage, dann);
+const zurueck = einschwingen(anlage, z);
+if (zurueck.zuGross || zurueck.schwingen !== null) return zurueck;
+for (const b of zurueck.endstaende) {
+if (a.zustand.ks === 1) b.zustand.ks = 1;
+const schluessel = schrittSchluessel(anlage, b.zustand);
+if (gesehen.has(schluessel)) continue;
+gesehen.add(schluessel);
+endstaende.push({
+zustand: b.zustand, durchlaeufe: a.durchlaeufe + b.durchlaeufe, weg: a.weg.concat(b.weg.slice(1)), zwischen: a.zustand,
+});
+}
+if (endstaende.length > MAX_ZUSTAENDE) return zuGross;
+}
+return { endstaende: endstaende, schwingen: null, zuGross: false };
+}
+function einschwingenNachEreignis(anlage, zustand, dann) {
+return dann === null ? einschwingen(anlage, zustand) : einschwingenMitImpuls(anlage, zustand, dann);
+}
 function schrittAlle(anlage, zustand, ereignis) {
 const s = nachEreignis(anlage, zustand, ereignis);
-return s.fehler !== undefined ? s : einschwingen(anlage, s.zustand);
+return s.fehler !== undefined ? s : einschwingenNachEreignis(anlage, s.zustand, s.dann);
 }
 function schritt(anlage, zustand, ereignis) {
 const s = nachEreignis(anlage, zustand, ereignis);
-return s.fehler !== undefined ? s : einErgebnis(einschwingen(anlage, kopiere(anlage, s.zustand)), s.zustand);
+if (s.fehler !== undefined) return s;
+const r = einschwingenNachEreignis(anlage, kopiere(anlage, s.zustand), s.dann);
+if (s.dann !== null) s.zustand.umwelt.uhr = s.dann;
+return einErgebnis(r, s.zustand);
 }
 function nachEreignis(anlage, zustand, ereignis) {
 const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
@@ -3505,12 +3706,25 @@ if (!eingeschwungen(anlage, zustand)) {
 return { fehler: 'Der Zustand ist nicht eingeschwungen; ein Schritt geht nur von einem stabilen Zustand aus.' };
 }
 if (!istObjekt(ereignis)) return { fehler: 'Das Ereignis muss ein Objekt mit art sein.' };
+const mitZeit = hatZeit(anlage);
 const z = kopiere(anlage, zustand);
+if (mitZeit && ereignis.zeitpunkt !== undefined) {
+if (!istZeitpunkt(ereignis.zeitpunkt)) return { fehler: 'Der Zeitpunkt muss eine ganze Zahl von Millisekunden sein.' };
+z.umwelt.zeit = ereignis.zeitpunkt;
+}
 let abgelehnt;
+let dann = null;
 if (ereignis.art === 'eingang') abgelehnt = wendeEingangAn(z, ereignis);
 else if (ereignis.art === 'zeit') abgelehnt = wendeZeitAn(anlage, zustand, z, ereignis);
-else abgelehnt = { fehler: 'Die Art des Ereignisses muss „eingang“ oder „zeit“ sein.' };
-return abgelehnt !== null ? abgelehnt : { zustand: z };
+else if (mitZeit && ereignis.art === 'innen') abgelehnt = wendeInnenAn(anlage, zustand, z, ereignis);
+else if (mitZeit && ereignis.art === 'uhr') {
+const r = wendeUhrAn(anlage, z, ereignis);
+abgelehnt = r.fehler !== undefined ? r : null;
+if (abgelehnt === null) dann = r.dann;
+} else {
+abgelehnt = { fehler: 'Die Art des Ereignisses muss ' + (mitZeit ? '„eingang“, „zeit“, „innen“ oder „uhr“' : '„eingang“ oder „zeit“') + ' sein.' };
+}
+return abgelehnt !== null ? abgelehnt : { zustand: z, dann: dann };
 }
 function kontakteDerAnzeige(anlage, st) {
 const kontakte = ohnePrototyp();
@@ -3573,7 +3787,12 @@ const teile = [stellungsSchluessel(stellungVon(anlage, z))];
 anlage.inneres.forEach((c) => {
 teile.push(JSON.stringify(verhaltenVon(c).schluessel(kopiereJson(z.inneres[c.id].zustand))));
 });
+if (hatZeit(anlage)) teile.push(uhrSchluesselVon(anlage, z.umwelt.uhr));
 return teile.join('|');
+}
+function schrittSchluessel(anlage, z) {
+const fristen = innenEreignisse(anlage, z).map((e) => e.c + '.' + e.b + ':' + e.frist);
+return schluesselVon(anlage, z) + '|' + z.ks + '|' + fristen.join();
 }
 function zustandsSchluessel(anlage, zustand) {
 const f = anlageFehler(anlage) || zustandFehler(anlage, zustand);
@@ -3583,8 +3802,8 @@ return schluesselVon(anlage, zustand);
 return {
 PHASEN, MAX_ZUSTAENDE, istKurzschluss, punktAufStrecke, ueberlappen, streckeVon,
 lies, netze, zweige, artName, undListe, oderListe, zulaessigeArten, uebersetze, auswerten, diagnosen, diagnoseSatz, einschaltenAlle, schrittAlle, einschalten, schritt, bedingungText,
-ereignisse, anzeige, zustandsSchluessel,
-registriereInneres, pruefformInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
+ereignisse, anzeige, zustandsSchluessel, uhren, naechsterSchaltpunkt, uhrGraph, uhrSchluessel,
+registriereInneres, pruefformInneres, zeitAenderungenInneres, umfangInneres, werteInneres, pruefformZuordnung, programmHinweise, istAngeschlossen,
 };
 });
 ;
@@ -3605,6 +3824,12 @@ RS:   { code: 7, eingaenge: 2, offen: 0, speichernd: true },
 Q:    { code: 8, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
 M:    { code: 9, eingaenge: 1, offen: 0, f: (e) => e[0] === 1 },
 };
+function ergaenzeTypen(typen) {
+for (const [name, typ] of Object.entries(typen)) {
+if (name in TYPEN || Object.values(TYPEN).some((t) => t.code === typ.code)) throw new Error(`LogoSim: Bausteintyp ${name} (Code ${typ.code}) gibt es schon.`);
+TYPEN[name] = typ;
+}
+}
 const MERKER_NUMMERN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
 function kreiseOhneMerker(quellen, durchlass) {
 const m = quellen.length;
@@ -3710,7 +3935,12 @@ fehler.push(`${b.id}: Eingang ${k + 1} ist mit unbekanntem ${q} verbunden.`);
 quellen.push(null);
 }
 }
-return { id: b.id, typ: b.typ, quellen, negEin, negAus };
+const baustein = { id: b.id, typ: b.typ, quellen, negEin, negAus };
+if (typ.pruefePar) {
+for (const satz of typ.pruefePar(b.par)) fehler.push(`${b.id}: ${satz}`);
+baustein.par = b.par;
+}
+return baustein;
 });
 for (const k of rueckfuehrungenOhneMerker(bloecke)) fehler.push(rueckfuehrungText(k));
 const ausgaenge = (aufgabe.ausgaenge || []).map((a) => ({ ...a, block: bIndex.get(a.id) }));
@@ -3720,7 +3950,9 @@ function antwortAusNetz(netz) {
 const fremd = -(netz.eingaenge.length + 1);
 const bl = netz.plan.map((b) => {
 const neg = b.negEin.reduce((m, x, k) => m + (x << k), 0) + (b.negAus << b.negEin.length);
-return [TYPEN[b.typ].code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg]);
+const typ = TYPEN[b.typ];
+return [typ.code].concat(b.quellen.map((s) => (s === null ? 0 : s.art === 'x' ? fremd : s.art === 'e' ? -(s.i + 1) : s.i + 1)), [neg],
+typ.parZuZahlen ? typ.parZuZahlen(b.par) : []);
 });
 return [bl, netz.ausgaenge.map((a) => a.block + 1)];
 }
@@ -3778,15 +4010,16 @@ const setze = (n, v) => { if (n) namen.set(n, v); };
 return namen;
 }
 return {
-TYPEN, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
+TYPEN, ergaenzeTypen, ARTEN, MERKER_NUMMERN, kreiseOhneMerker, rueckfuehrungenOhneMerker, rueckfuehrungText, uebersetze, antwortAusNetz, antwortListe, signale, einschwingen, einschalten, schritt,
 startMasken, namensraum, parse: ElektroAusdruck.parse, werte: ElektroAusdruck.werte,
 };
 });
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
-module.exports = fabrik(require('./plan-bibliothek.js'), require('./plan-sim.js'), require('../../logik/kern/logo-sim.js'));
-} else wurzel.PlanLogo = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.LogoSim);
-})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, LogoSim) {
+module.exports = fabrik(require('./plan-bibliothek.js'), require('./plan-sim.js'), require('../../logik/kern/logo-sim.js'),
+require('../../logik/kern/logo-zeit.js'));
+} else wurzel.PlanLogo = fabrik(wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.LogoSim, wurzel.LogoZeit);
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, LogoSim, LogoZeit) {
 'use strict';
 if (!PlanBibliothek) throw new Error('PlanLogo: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
 if (!PlanSim) throw new Error('PlanLogo: PlanSim (kern/plan-sim.js) muss vorher geladen sein.');
@@ -3835,21 +4068,30 @@ function quelle(q) {
 if (q === 0) return null;
 return q < 0 ? { art: 'e', i: -q - 1 } : { art: 'b', i: q - 1 };
 }
+const istZeitTyp = (typ) => LogoZeit !== undefined && hat(LogoZeit.TYPEN, typ);
+const istUhr = (typ) => istZeitTyp(typ) && LogoZeit.TYPEN[typ].eingaenge === 0;
 function bausteinAus(zeile) {
-const quellen = zeile.slice(1, -1).map(quelle);
-const neg = zeile[zeile.length - 1];
-return {
-typ: TYP_ZU_CODE.get(zeile[0]),
+const typ = TYP_ZU_CODE.get(zeile[0]);
+const pins = LogoSim.TYPEN[typ].eingaenge;
+const quellen = zeile.slice(1, 1 + pins).map(quelle);
+const neg = zeile[1 + pins];
+const baustein = {
+typ: typ,
 quellen: quellen,
 negEin: quellen.map((q, i) => (neg >> i) & 1),
 negAus: (neg >> quellen.length) & 1,
 };
+if (istZeitTyp(typ)) baustein.par = LogoZeit.zahlenZuPar(typ, zeile.slice(2 + pins));
+return baustein;
 }
 function netzZu(k) {
 let netz = NETZE.get(k);
 if (netz === undefined) {
 const liste = JSON.parse(k);
-netz = { plan: liste[0].map(bausteinAus), ausgaenge: liste[1].map((j) => j - 1) };
+const zeit = liste.length > 2;
+const plan = liste[0].map(bausteinAus);
+if (zeit) plan.forEach((b, j) => { b.id = liste[2][j]; });
+netz = { plan: plan, ausgaenge: liste[1].map((j) => j - 1), zeit: zeit };
 if (NETZE.size >= MAX_NETZE) NETZE.clear();
 NETZE.set(k, netz);
 }
@@ -3871,15 +4113,61 @@ const programm = programmAus(daten);
 if (programm === null) return { fehler: ['Das Programm ist nicht lesbar.'] };
 const netz = LogoSim.uebersetze(aufgabe(), programm, false);
 if (netz.fehler.length > 0) return { fehler: netz.fehler };
+const zeit = netz.plan.some((b) => istZeitTyp(b.typ));
+const liste = LogoSim.antwortAusNetz(netz);
 return {
 fehler: [],
-zustand: { k: JSON.stringify(LogoSim.antwortAusNetz(netz)), w: netz.plan.map((b) => b.negAus) },
+zeit: zeit,
+zustand: {
+k: JSON.stringify(zeit ? liste.concat([netz.plan.map((b) => b.id)]) : liste),
+w: netz.plan.map((b) => b.negAus),
+},
 };
 }
-function schritt(z, ein) {
+function schritt(z, ein, umwelt) {
 const netz = netzZu(z.k);
+if (!netz.zeit) {
 const r = LogoSim.einschwingen(netz.plan, ein, z.w);
 return { zustand: { k: z.k, w: r.werte }, aus: netz.ausgaenge.map((i) => r.werte[i]), stabil: r.stabil };
+}
+const r = z.p === undefined
+? LogoZeit.einschalten(netz, ein, { zeit: umwelt.zeit, uhr: umwelt.uhr, keim: (umwelt.keim + umwelt.zeit) >>> 0 })
+: LogoZeit.rechne(netz, { w: z.w, p: z.p, keim: z.keim }, ein, umwelt);
+return {
+zustand: { k: z.k, w: r.zustand.w, p: r.zustand.p, keim: r.zustand.keim },
+aus: netz.ausgaenge.map((i) => r.werte[i]),
+stabil: r.stabil,
+};
+}
+function schluessel(z) {
+return z.p === undefined ? z.w.join('') : LogoZeit.schluessel(netzZu(z.k), z);
+}
+function ereignisse(z) {
+return z.p === undefined ? [] : LogoZeit.ausstehend(netzZu(z.k), z);
+}
+function laeuftAb(z, b) {
+const r = LogoZeit.laeuftAb(netzZu(z.k), { w: z.w, p: z.p, keim: z.keim }, b);
+return { zustand: { k: z.k, w: r.zustand.w, p: r.zustand.p, keim: r.zustand.keim } };
+}
+function uhren(z, kalenderMs) {
+return LogoZeit.uhren(netzZu(z.k), kalenderMs);
+}
+function naechsterSchaltpunkt(z, kalenderMs) {
+return LogoZeit.naechsterSchaltpunkt(netzZu(z.k), kalenderMs);
+}
+function uhrGraph(zustaende) {
+const je = zustaende.map((z) => netzZu(z.k).plan.filter((b) => istUhr(b.typ)));
+const g = LogoZeit.uhrGraph({ plan: je.reduce((alle, liste) => alle.concat(liste), []) });
+const teile = (werte) => {
+let ab = 0;
+return je.map((liste) => werte.slice(ab, (ab += liste.length)));
+};
+const folgen = {};
+g.starts.forEach((start) => {
+folgen[teile(start).map((liste) => liste.join('')).join(',')] = g.folgen[start.join('')].map((x) => (
+{ werte: teile(x.werte), impuls: teile(x.impuls) }));
+});
+return { starts: g.starts.map(teile), folgen: folgen };
 }
 function pruefform(daten) {
 const programm = programmAus(daten);
@@ -3913,12 +4201,30 @@ ADRESSEN.eingaenge.forEach((name, i) => { aus[name] = ein[i]; });
 LogoSim.uebersetze(aufgabe(), programmAus(daten), false).plan.forEach((b, i) => { aus[b.id] = z.w[i]; });
 return aus;
 }
+function zeitAenderungen(daten) {
+if (!istObjekt(daten) || !Array.isArray(daten.bloecke)) return [];
+const liste = [];
+daten.bloecke.forEach((block, j) => {
+if (!istObjekt(block) || !istObjekt(block.par) || !istZeitTyp(block.typ)) return;
+const mit = (par) => Object.assign({}, daten, { bloecke: daten.bloecke.map((y, i) => (i === j ? Object.assign({}, y, { par: par }) : y)) });
+LogoZeit.zeitAenderungen(block.typ, block.par).forEach((x) => liste.push({
+id: block.id, meldung: x.meldung, wo: x.wo,
+varianten: x.varianten.map((v) => ({ inneres: mit(v.par), name: v.name })),
+}));
+});
+return liste;
+}
 PlanSim.registriereInneres(TYP, {
 erzeuge: erzeuge,
 schritt: schritt,
-schluessel: (z) => z.w.join(''),
-ereignisse: () => [],
+schluessel: schluessel,
+ereignisse: ereignisse,
+laeuftAb: laeuftAb,
+uhren: uhren,
+naechsterSchaltpunkt: naechsterSchaltpunkt,
+uhrGraph: uhrGraph,
 pruefform: pruefform,
+zeitAenderungen: zeitAenderungen,
 klemmen: klemmen,
 umfang: umfang,
 werte: werte,
@@ -3933,14 +4239,19 @@ require('./plan-bibliothek.js'),
 require('./plan-sim.js'),
 require('../../gemeinsam/kern/erkundung.js'),
 require('../../gemeinsam/kern/ausdruck.js'),
-require('../../gemeinsam/kern/auswertung.js')
+require('../../gemeinsam/kern/auswertung.js'),
+{
+zeitablauf: () => require('../../gemeinsam/kern/zeitablauf.js'),
+kalender: () => require('../../gemeinsam/kern/kalender.js'),
+}
 );
 } else {
 wurzel.PlanPruef = fabrik(
-wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.ElektroErkundung, wurzel.ElektroAusdruck, wurzel.ElektroAuswertung
+wurzel.PlanBibliothek, wurzel.PlanSim, wurzel.ElektroErkundung, wurzel.ElektroAusdruck, wurzel.ElektroAuswertung,
+{ zeitablauf: () => wurzel.ElektroZeitablauf, kalender: () => wurzel.ElektroKalender }
 );
 }
-})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, ElektroErkundung, ElektroAusdruck, ElektroAuswertung) {
+})(typeof self !== 'undefined' ? self : this, function (PlanBibliothek, PlanSim, ElektroErkundung, ElektroAusdruck, ElektroAuswertung, zeitKerne) {
 'use strict';
 if (!PlanBibliothek) throw new Error('PlanPruef: PlanBibliothek (kern/plan-bibliothek.js) muss vorher geladen sein.');
 if (!PlanSim) throw new Error('PlanPruef: PlanSim (kern/plan-sim.js) muss vorher geladen sein.');
@@ -3948,10 +4259,20 @@ if (!ElektroErkundung) throw new Error('PlanPruef: ElektroErkundung (gemeinsam/k
 if (!ElektroAusdruck) throw new Error('PlanPruef: ElektroAusdruck (gemeinsam/kern/ausdruck.js) muss vorher geladen sein.');
 if (!ElektroAuswertung) throw new Error('PlanPruef: ElektroAuswertung (gemeinsam/kern/auswertung.js) muss vorher geladen sein.');
 const huelle = ElektroAuswertung.huelle;
+function zeitKern(name, datei) {
+const kern = zeitKerne[name]();
+if (!kern) throw new Error('PlanPruef: gemeinsam/kern/' + datei + ' muss geladen sein.');
+return kern;
+}
+const zeitablaufKern = () => zeitKern('zeitablauf', 'zeitablauf.js');
+const kalenderKern = () => zeitKern('kalender', 'kalender.js');
 const GRENZE = 100000;
 const MAX_QUELLEN = 10;
 const KURZSCHLUSS = 'kurzschluss';
+const ZWEIGE_BEIM_BETAETIGEN = 1000;
 const SCHALTEND = ['schalter', 'not_halt', 'grenztaster', 'naeherungsschalter'];
+const EREIGNISSE_JE_BERICHT = 12000;
+const GRUND_OFFEN = 'Dieser Ablauf wird noch nachgerechnet.';
 const NAMENMUSTER = '[0-9]*[A-Za-z][A-Za-z0-9_]*';
 const MAX_DIAGNOSESTELLUNGEN = 200;
 const MELDUNG_ZU_VIELE_QUELLEN = 'Mehr als ' + MAX_QUELLEN + ' Betätigungen und Schutzorgane: Die Prüfung wird zu langsam.';
@@ -4161,10 +4482,37 @@ return ' Gültig sind ' + Object.keys(FUNKTIONEN).map((f) => f + '(…)').join('
 }
 return '';
 }
-function liesZeile(a, nr, raum, fehler) {
+function namenDesAblaufs(a) {
+const namen = [];
+const nimm = (liste) => (liste || []).forEach((n) => { if (namen.indexOf(n) < 0) namen.push(n); });
+nimm(a.ein);
+(a.ablauf || []).forEach((s) => {
+nimm(s.ein);
+nimm(s.aus);
+});
+return namen;
+}
+function liesAblauf(zeile, a, name, raum, kontext, fehler) {
+if (kontext.zeitbausteine && (a.beginn === undefined || a.beginn === null)) {
+fehler.push(name + ': beginn fehlt (Datum und Uhrzeit beim Einschalten, etwa 2026-03-02T08:00:00).');
+}
+const saetze = zeitablaufKern().pruefeForm(a, { bedienbar: kontext.bedienbar, groessen: raum.namen, optionen: raum.optionen });
+saetze.forEach((s) => fehler.push(name + ': ' + s));
+if (saetze.length > 0) return;
+zeile.ablauf = a;
+const genannt = namenDesAblaufs(a);
+a.erwartet.forEach((e) => {
+betriebsmittelIn(parseAusdruck(e.gilt, raum).baum, raum.slots).forEach((n) => { if (genannt.indexOf(n) < 0) genannt.push(n); });
+});
+zeile.genannt = genannt;
+}
+function liesZeile(a, nr, raum, kontext, fehler) {
 const name = zeilenName(a, nr);
 if (!istText(a.id)) fehler.push(name + ': Es fehlt die Kennung (id).');
-if (['immer', 'erreichbar', 'form'].indexOf(a.art) < 0) fehler.push(name + ': Die Art „' + a.art + '“ gibt es nicht.');
+if (['immer', 'erreichbar', 'form', 'zeitablauf'].indexOf(a.art) < 0) fehler.push(name + ': Die Art „' + a.art + '“ gibt es nicht.');
+if (a.art === 'erreichbar' && kontext.zeitbausteine) {
+fehler.push(name + ': „erreichbar“ gibt es in Aufgaben mit Zeitbausteinen nicht; dafür ist „zeitablauf“ da.');
+}
 pruefePunkte(a, name, fehler);
 const zeile = {
 id: a.id,
@@ -4177,7 +4525,9 @@ baum: null,
 bedingung: null,
 genannt: [],
 voraus: [],
+ablauf: null,
 };
+if (a.art === 'zeitablauf') liesAblauf(zeile, a, name, raum, kontext, fehler);
 if (a.art === 'form' && !istText(a.regel)) fehler.push(name + ': Es fehlt die Regel.');
 if (a.art === 'immer' || a.art === 'erreichbar') {
 zeile.baum = liesAusdruck(a, name, raum, fehler);
@@ -4209,7 +4559,7 @@ fehler.push(name + ': Die Voraussetzung ' + v + ' ist eine Formregel; Formregeln
 });
 });
 }
-function liesAnforderungen(aufgabe, raum, umfeld, fehler) {
+function liesAnforderungen(aufgabe, raum, umfeld, kontext, fehler) {
 const roh = Array.isArray(aufgabe.anforderungen) ? aufgabe.anforderungen : [];
 if (roh.length === 0) {
 fehler.push('Die Aufgabe hat keine Anforderungen.');
@@ -4219,7 +4569,7 @@ if (!roh.every(istObjekt)) {
 fehler.push('Jede Anforderung muss ein Objekt sein.');
 return [];
 }
-const zeilen = roh.map((a, k) => liesZeile(a, k + 1, raum, fehler));
+const zeilen = roh.map((a, k) => liesZeile(a, k + 1, raum, kontext, fehler));
 roh.forEach((a, k) => {
 if (a.art === 'form') pruefeFormzeile(a, zeilenName(a, k + 1), umfeld, fehler);
 });
@@ -4259,7 +4609,9 @@ pruefeKennzeichen(betriebsmittel, raum, fehler);
 const quellen = quellenAus(betriebsmittel);
 if (quellen.length > MAX_QUELLEN) fehler.push(MELDUNG_ZU_VIELE_QUELLEN);
 const umfeld = formUmfeld(aufgabe);
-const zeilen = liesAnforderungen(aufgabe, raum, umfeld, fehler);
+const zeitbausteine = aufgabe.zeitbausteine === true;
+const bedienbar = new Set(quellen.filter((q) => q.ort !== 'zeit').map((q) => q.kennzeichen));
+const zeilen = liesAnforderungen(aufgabe, raum, umfeld, { zeitbausteine: zeitbausteine, bedienbar: bedienbar }, fehler);
 if (fehler.length > 0) return { fehler: fehler, daten: null };
 const such = baueSuchpruefungen(zeilen);
 return {
@@ -4268,6 +4620,8 @@ daten: {
 betriebsmittel: betriebsmittel,
 quellen: quellen,
 slots: raum.slots,
+raum: raum,
+zeitbausteine: zeitbausteine,
 zeilen: zeilen,
 pruefungen: such.pruefungen,
 stelle: such.stelle,
@@ -4454,8 +4808,45 @@ liste.push({ q: q.nr, art: 'eingang', liste: q.ort, i: q.bm.platz, wert: 1 - z[q
 });
 return liste;
 }
-function simEreignis(e) {
-return e.art === 'zeit' ? { art: 'zeit', k: e.k } : { art: 'eingang', liste: e.liste, i: e.i };
+function simEreignis(z, e) {
+if (e.art === 'zeit') return { art: 'zeit', k: e.k };
+if (e.art === 'innen') return { art: 'innen', c: e.c, b: e.b };
+if (e.art === 'uhr') return { art: 'uhr', werte: e.werte };
+if (e.art === 'pulsende') return { art: 'uhr', werte: z.puls };
+return { art: 'eingang', liste: e.liste, i: e.i };
+}
+const hatInnereZeit = (anlage) => anlage.inneres.some((c) => c.zeit === true);
+const hatImpuls = (impuls) => Object.keys(impuls).some((id) => impuls[id].indexOf(1) >= 0);
+function mitImpuls(werte, impuls) {
+const aus = {};
+Object.keys(werte).forEach((id) => { aus[id] = werte[id].map((w, k) => w | impuls[id][k]); });
+return aus;
+}
+function uhrStarts(graph) {
+const starts = graph.starts.map((werte) => ({ uhr: werte, puls: null, impuls: null }));
+const bekannt = new Set();
+Object.keys(graph.folgen).forEach((von) => graph.folgen[von].forEach((f) => {
+const schluessel = ElektroErkundung.kanonisch([f.werte, f.impuls]);
+if (!hatImpuls(f.impuls) || bekannt.has(schluessel)) return;
+bekannt.add(schluessel);
+starts.push({ uhr: mitImpuls(f.werte, f.impuls), puls: f.werte, impuls: f.impuls });
+}));
+return starts;
+}
+function mitPuls(zustand, puls) {
+return puls ? Object.assign({}, zustand, { puls: puls }) : zustand;
+}
+function uhrText(anlage, davor, werte, impuls) {
+const teile = [];
+anlage.inneres.forEach((c) => {
+if (c.zeit !== true) return;
+werte[c.id].forEach((w, k) => {
+const was = impuls[c.id][k] === 1 ? 'gibt einen Impuls' : w === davor[c.id][k] ? null : w === 1 ? 'schaltet ein' : 'schaltet aus';
+const satz = 'Die Schaltuhr in ' + c.bezeichnung + ' ' + was;
+if (was !== null && teile.indexOf(satz) < 0) teile.push(satz);
+});
+});
+return teile.length > 0 ? teile.join(', ') : 'Die Schaltuhren schalten';
 }
 function startSchalter(quellen) {
 return quellen.filter((q) => q.vorhanden && SCHALTEND.indexOf(q.art) >= 0);
@@ -4468,10 +4859,12 @@ const bet = anlage.bet.map(() => 0);
 eingeschalteteQuellen(schalter, k).forEach((q) => { bet[q.bm.platz] = 1; });
 return bet;
 }
-function startErgebnisse(anlage, schalter) {
+function startErgebnisse(anlage, schalter, uhr) {
 const liste = [];
 for (let k = 0; k < Math.pow(2, schalter.length) && !(k > 0 && liste[k - 1].zuGross); k++) {
-liste.push(ohneFehler(PlanSim.einschaltenAlle(anlage, { bet: startBet(anlage, schalter, k) })));
+const start = { bet: startBet(anlage, schalter, k) };
+if (uhr) start.umwelt = { uhr: uhr.uhr };
+liste.push(ohneFehler(PlanSim.einschaltenAlle(anlage, start)));
 }
 return liste;
 }
@@ -4550,17 +4943,58 @@ diagnosen: () => diagnosen,
 };
 }
 function maschine(daten, anlage) {
-const quellenListe = quellenDerAnlage(daten, anlage);
-const schalter = startSchalter(quellenListe);
+const echte = quellenDerAnlage(daten, anlage);
+const quellenListe = echte.slice();
+const zeit = hatInnereZeit(anlage);
+const graph = zeit ? ohneFehler(PlanSim.uhrGraph(anlage)) : null;
+const uhren = zeit ? uhrStarts(graph) : [null];
+const zusatz = new Map();
+const zusatzQuelle = (schluessel, quelle) => {
+if (!zusatz.has(schluessel)) {
+const nr = quellenListe.length + 1;
+quellenListe.push(Object.assign({ nr: nr, fremd: false }, quelle));
+zusatz.set(schluessel, nr);
+}
+return zusatz.get(schluessel);
+};
+const uhrQuelle = () => zusatzQuelle('uhr', { kennzeichen: '', name: 'Schaltuhr', bauteil: null, art: 'uhr', ort: 'uhr' });
+const zeitEreignisse = (z, betaetigt) => {
+const ablaeufe = ohneFehler(PlanSim.ereignisse(anlage, z)).filter((e) => e.art === 'innen').map((e) => ({
+q: zusatzQuelle(e.c + '.' + e.b, { kennzeichen: e.kennzeichen, name: e.kennung, bauteil: e.id, art: 'logo', ort: 'innen' }),
+art: 'innen', c: e.c, b: e.b, wert: 1, text: 'Bei ' + e.kennung + ' in ' + e.kennzeichen + ' läuft die Zeit ab',
+}));
+if (z.puls) {
+const ende = { q: uhrQuelle(), art: 'pulsende', wert: 0, text: 'Der Impuls ist vorbei' };
+return [ende].concat(betaetigt.filter((e) => e.art === 'zeit'), ablaeufe);
+}
+const uhr = (graph.folgen[ohneFehler(PlanSim.uhrSchluessel(anlage, z.umwelt.uhr))] || []).map((f, i) => {
+const impuls = hatImpuls(f.impuls);
+return {
+q: uhrQuelle(), art: 'uhr', wert: i + 1, werte: impuls ? mitImpuls(f.werte, f.impuls) : f.werte,
+puls: impuls ? f.werte : null, text: uhrText(anlage, z.umwelt.uhr, f.werte, f.impuls),
+};
+});
+return betaetigt.concat(ablaeufe, uhr);
+};
+const ereignisseVon = (z) => {
+const betaetigt = moeglicheEreignisse(anlage, echte, z);
+return zeit ? zeitEreignisse(z, betaetigt) : betaetigt;
+};
+const schalter = startSchalter(echte);
 const leser = leserDerSlots(daten, anlage);
 const beobachter = neuerBeobachter(daten, anlage);
 let starts = null;
 const startFaelle = () => {
 if (starts === null) {
 starts = [];
-startErgebnisse(anlage, schalter).forEach((r, k) => {
+let zuGrossesEnde = false;
+uhren.forEach((uhr) => {
+if (zuGrossesEnde) return;
+startErgebnisse(anlage, schalter, uhr).forEach((r, k) => {
+zuGrossesEnde = zuGrossesEnde || r.zuGross;
 const faelle = faelleVon(r);
-faelle.forEach((nr) => starts.push({ k: k, endstand: faelle.length > 1 ? nr : undefined, ergebnis: r }));
+faelle.forEach((nr) => starts.push({ k: k, endstand: faelle.length > 1 ? nr : undefined, ergebnis: r, uhr: uhr }));
+});
 });
 }
 return starts;
@@ -4568,39 +5002,45 @@ return starts;
 let gemerkt = { z: null, ergebnisse: null };
 let zuGross = false;
 const merkeZuGross = (r) => { zuGross = zuGross || r.zuGross; };
-const zustandDesFalls = (r, endstand) => {
+const zustandDesFalls = (r, endstand, puls) => {
 merkeZuGross(r);
 beobachter.innere.schritt(r);
-return r.schwingen !== null || r.zuGross ? null : r.endstaende[endstand || 0].zustand;
+return r.schwingen !== null || r.zuGross ? null : mitPuls(r.endstaende[endstand || 0].zustand, puls);
 };
 const ergebnis = (z, e) => {
 if (gemerkt.z !== z) gemerkt = { z: z, ergebnisse: new Map() };
-if (!gemerkt.ergebnisse.has(e.q)) gemerkt.ergebnisse.set(e.q, ohneFehler(PlanSim.schrittAlle(anlage, z, simEreignis(e))));
-return gemerkt.ergebnisse.get(e.q);
+const schluessel = e.q + ':' + e.wert;
+if (!gemerkt.ergebnisse.has(schluessel)) {
+gemerkt.ergebnisse.set(schluessel, ohneFehler(PlanSim.schrittAlle(anlage, z, simEreignis(z, e))));
+}
+return gemerkt.ergebnisse.get(schluessel);
 };
+const pulsNach = (z, e) => (e.art === 'uhr' ? e.puls : e.art === 'pulsende' ? null : z.puls);
 return {
 quellenListe: quellenListe,
 beobachter: beobachter,
 startQuellen: (nr) => eingeschalteteQuellen(schalter, startFaelle()[nr].k),
 startFall: (nr) => startFaelle()[nr],
-betaetigungen: (z) => moeglicheEreignisse(anlage, quellenListe, z),
+startZusatz: (nr) => (zeit ? uhrStandTeile(anlage, startFaelle()[nr].uhr) : []),
+betaetigungen: ereignisseVon,
 ergebnis: ergebnis,
 merkeZuGross: merkeZuGross,
+pulsNach: pulsNach,
 zuGross: () => zuGross,
-starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.endstand)),
+starts: () => startFaelle().map((s) => zustandDesFalls(s.ergebnis, s.endstand, s.uhr === null ? null : s.uhr.puls)),
 moegliche: (z) => {
 const liste = [];
-moeglicheEreignisse(anlage, quellenListe, z).forEach((e) => {
+ereignisseVon(z).forEach((e) => {
 const faelle = faelleVon(ergebnis(z, e));
 faelle.forEach((nr) => liste.push(faelle.length > 1 ? Object.assign({ endstand: nr }, e) : e));
 });
 return liste;
 },
-schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.endstand),
+schritt: (z, e) => zustandDesFalls(ergebnis(z, e), e.endstand, pulsNach(z, e)),
 schluessel: (z) => {
 const s = ohneFehler(PlanSim.zustandsSchluessel(anlage, z));
 beobachter.stellung(s, z);
-return s + '|' + z.ks;
+return s + '|' + z.ks + (z.puls ? '*' + ohneFehler(PlanSim.uhrSchluessel(anlage, z.puls)) : '');
 },
 beobachte: (z) => {
 const a = ohneFehler(PlanSim.auswerten(anlage, stellungVon(anlage, z)));
@@ -4610,7 +5050,18 @@ return vektor;
 },
 };
 }
+function uhrStandTeile(anlage, start) {
+const teile = [];
+anlage.inneres.forEach((c) => {
+if (c.zeit !== true) return;
+const impuls = start.impuls !== null && start.impuls[c.id].indexOf(1) >= 0;
+if (impuls) teile.push('die Schaltuhr in ' + c.bezeichnung + ' gibt einen Impuls');
+else if (start.uhr[c.id].indexOf(1) >= 0) teile.push('die Schaltuhr in ' + c.bezeichnung + ' ist ein');
+});
+return teile;
+}
 function ereignisText(q, e) {
+if (e.text !== undefined) return e.text;
 if (e.art === 'zeit') return 'Die Zeit von ' + q.name + ' läuft ab';
 if (q.ort === 'ausg') return q.name + (e.wert === 1 ? ' auslösen' : ' zurücksetzen');
 if (q.art === 'schalter') return q.name + (e.wert === 1 ? ' einschalten' : ' ausschalten');
@@ -4822,7 +5273,7 @@ gruppen.get(wort).push(q.name);
 const teile = Array.from(gruppen.keys()).map((wort) => {
 const namen = gruppen.get(wort);
 return aufzaehlung(namen) + (namen.length === 1 ? ' ist ' : ' sind ') + wort;
-});
+}).concat(m.startZusatz === undefined ? [] : m.startZusatz(k));
 return 'Einschalten' + (teile.length > 0 ? ' (' + teile.join(', ') + ')' : '');
 }
 function wirdLosgelassen(ablauf, i) {
@@ -4886,11 +5337,234 @@ return fall.zustand;
 };
 const start = m.startFall(spur.startNr);
 let z = buche(einschaltenText(m, spur.startNr), start.ergebnis, start.endstand, null);
+if (z !== null && start.uhr !== null) z = mitPuls(z, start.uhr.puls);
 for (let i = 0; i < spur.ablauf.length && z !== null; i++) {
 const e = spur.ablauf[i];
+const puls = m.pulsNach(z, e);
 z = buche(schrittText(m, spur.ablauf, i, gedrueckt), m.ergebnis(z, e), e.endstand, e);
+if (z !== null) z = mitPuls(z, puls);
 }
 return { zeilen: zeilen, schwingen: schwingen };
+}
+function relaisZeit(anlage, bm) {
+const haupt = anlage.bauteile.find((b) => b.id === bm.haupt[0]);
+if (haupt && typeof haupt.zeit === 'number') return haupt.zeit;
+return typeof bm.zeit === 'number' ? bm.zeit : null;
+}
+function zufallGezogen(anlage, z) {
+return anlage.inneres.some((c) => {
+const p = z.inneres[c.id].zustand.p;
+return c.zeit === true && Array.isArray(p) && p.some((x) => x.d !== undefined);
+});
+}
+function ablaufMaschine(daten, anlage, leser, zaehle) {
+const zeitInnen = hatInnereZeit(anlage);
+const zufall = {
+satz: 'Das Programm zieht eine Zufallszeit; im Stromlaufplan lässt sich ein solcher Ablauf nicht nachrechnen.',
+};
+function nachher(fristenDavor, z, zeit, rest, ohne) {
+if (zeitInnen && zufallGezogen(anlage, z)) throw zufall;
+const fristen = {};
+ohneFehler(PlanSim.ereignisse(anlage, z)).forEach((e) => {
+if (e.art !== 'zeit') return;
+const alt = fristenDavor[e.k];
+if (alt !== undefined && e.k !== ohne && alt.verzoegerung === e.verzoegerung) fristen[e.k] = alt;
+else if (e.zeit === null) throw { satz: 'Für ' + e.kennzeichen + ' nennen weder Plan noch Aufgabe eine Zeit.' };
+else fristen[e.k] = { frist: zeit + Math.round(e.zeit * 1000), verzoegerung: e.verzoegerung };
+});
+const ksBei = z.ks === 1 || rest.ksBei === zeit ? zeit : null;
+return { z: z, fristen: fristen, puls: rest.puls, uhrBis: rest.uhrBis, versatz: rest.versatz, ksBei: ksBei, herkunft: rest.herkunft };
+}
+function zustaende(r, fristen, zeit, rest, ohne) {
+if (r.zuGross) throw { satz: SCHRITT_ZU_GROSS };
+if (r.schwingen !== null) return [];
+return r.endstaende.map((e) => {
+const rennen = istOffen(r) ? entscheidungenVon(r, e).filter((x) => x !== null) : [];
+const herkunft = rennen.length > 0 ? { fremd: rest.herkunft.fremd, rennen: rennen } : rest.herkunft;
+return nachher(fristen, e.zustand, zeit, Object.assign({}, rest, { herkunft: herkunft }), ohne);
+});
+}
+function schritt(s, ereignis, zeit, rest, ohne) {
+zaehle();
+const r = ohneFehler(PlanSim.schrittAlle(anlage, s.z, Object.assign({ zeitpunkt: zeit }, ereignis)));
+return zustaende(r, s.fristen, zeit, rest, ohne);
+}
+const alle = (liste, tue) => {
+const teile = liste.map(tue);
+return teile.some((x) => x.length === 0) ? [] : [].concat(...teile);
+};
+const impulsEnde = (s, zeit) => (s.puls ? schritt(s, { art: 'uhr', werte: s.puls }, zeit, Object.assign({}, s, { puls: null })) : [s]);
+const bmVon = (name) => anlage.betriebsmittel[bmIndexDerAufgabe(anlage, name)];
+const kippe = (s, bm, zeit) => schritt(s, { art: 'eingang', liste: bm.liste, i: bm.platz }, zeit, s);
+function stelleAlle(s, bms, wert, zeit) {
+let stufe = [{ s: s, offen: bms.filter((bm) => s.z[bm.liste][bm.platz] !== wert) }];
+const fertig = [];
+let schwingt = false;
+while (stufe.length > 0 && !schwingt) {
+const weiter = new Map();
+stufe.forEach((x) => {
+if (x.offen.length === 0) fertig.push(x.s);
+x.offen.forEach((bm) => {
+const offen = x.offen.filter((y) => y !== bm);
+const folge = kippe(x.s, bm, zeit);
+if (folge.length === 0) schwingt = true;
+folge.forEach((n) => {
+weiter.set(schluessel(n) + '|' + offen.map((y) => y.kennzeichen).join(), { s: n, offen: offen });
+});
+});
+});
+stufe = Array.from(weiter.values());
+if (stufe.length > ZWEIGE_BEIM_BETAETIGEN) throw { satz: 'Beim gleichzeitigen Betätigen gibt es mehr als 1000 mögliche Verläufe.' };
+}
+return schwingt ? [] : fertig;
+}
+function uhrPegel(uhr) {
+const werte = ohneFehler(PlanSim.uhren(anlage, uhr));
+const n = ohneFehler(PlanSim.naechsterSchaltpunkt(anlage, uhr - 1));
+return n !== null && n.bei === uhr && hatImpuls(n.impuls) ? { jetzt: mitImpuls(werte, n.impuls), danach: werte } : { jetzt: werte, danach: null };
+}
+function schluessel(s) {
+const innen = ohneFehler(PlanSim.ereignisse(anlage, s.z)).filter((e) => e.art === 'innen').map((e) => e.c + '.' + e.b + ':' + e.frist);
+const relais = Object.keys(s.fristen).map((k) => k + ':' + s.fristen[k].frist);
+return [ohneFehler(PlanSim.zustandsSchluessel(anlage, s.z)), s.ksBei, innen.join(), relais.join(), s.versatz, s.uhrBis,
+s.puls ? ohneFehler(PlanSim.uhrSchluessel(anlage, s.puls)) : ''].join('|');
+}
+return {
+einschalten(betaetigt, uhr) {
+const bet = anlage.bet.map(() => 0);
+const spaeter = [];
+Array.from(new Set(betaetigt)).map(bmVon).forEach((bm) => {
+if (bm.liste === 'bet') bet[bm.platz] = 1;
+else spaeter.push(bm);
+});
+const pegel = zeitInnen && uhr !== null ? uhrPegel(uhr) : { jetzt: {}, danach: null };
+const rest = { puls: pegel.danach, uhrBis: uhr, versatz: uhr };
+const fremde = quellenDerAnlage(daten, anlage).filter((q) => q.fremd && q.ort === 'bet' && SCHALTEND.indexOf(q.art) >= 0);
+let liste = [];
+for (let k = 0; k < Math.pow(2, fremde.length); k++) {
+const start = { bet: bet.slice(), umwelt: { zeit: 0, keim: 1, uhr: pegel.jetzt } };
+const stellungen = fremde.map((q, j) => {
+const an = Math.floor(k / Math.pow(2, j)) % 2 === 1;
+if (an) start.bet[q.bm.platz] = 1;
+const wort = startZustandWort(q);
+return q.name + ' ist ' + (an ? wort : wort === 'eingeschaltet' ? 'ausgeschaltet' : 'nicht ' + wort);
+});
+zaehle();
+const r = ohneFehler(PlanSim.einschaltenAlle(anlage, start));
+const n = zustaende(r, {}, 0, Object.assign({}, rest, { herkunft: { fremd: stellungen, rennen: [] } }));
+if (n.length === 0) return [];
+liste = liste.concat(n);
+}
+return spaeter.length > 0 ? alle(liste, (s) => stelleAlle(s, spaeter, 1, 0)) : liste;
+},
+stelle: (s, namen, wert, zeit) => alle(impulsEnde(s, zeit), (x) => stelleAlle(x, Array.from(new Set(namen)).map(bmVon), wert, zeit)),
+stelleUhr(s, uhr, zeit) {
+return alle(impulsEnde(s, zeit), (x) => {
+const rest = { puls: null, uhrBis: uhr, versatz: uhr - zeit, ksBei: x.ksBei, herkunft: x.herkunft };
+if (!zeitInnen) return [Object.assign({}, x, rest)];
+const pegel = uhrPegel(uhr);
+return schritt(x, { art: 'uhr', werte: pegel.jetzt }, zeit, Object.assign(rest, { puls: pegel.danach }));
+});
+},
+naechste(s, zeit) {
+const faellig = Object.keys(s.fristen).map((k) => ({ frist: s.fristen[k].frist, ereignis: { art: 'zeit', k: Number(k) } }));
+ohneFehler(PlanSim.ereignisse(anlage, s.z)).forEach((e) => {
+if (e.art === 'innen') faellig.push({ frist: e.frist, ereignis: { art: 'innen', c: e.c, b: e.b } });
+});
+if (zeitInnen && s.uhrBis !== null) {
+const n = ohneFehler(PlanSim.naechsterSchaltpunkt(anlage, s.uhrBis));
+if (n !== null) faellig.push({ frist: n.bei - s.versatz, ereignis: { art: 'uhr', punkt: n } });
+}
+if (s.puls) faellig.push({ frist: zeit, ereignis: { art: 'pulsende' } });
+if (faellig.length === 0) return null;
+const frist = Math.min.apply(null, faellig.map((f) => f.frist));
+return { frist: frist, ereignisse: faellig.filter((f) => f.frist === frist).map((f) => f.ereignis) };
+},
+fuehreAus(s, e, zeit) {
+if (e.art === 'pulsende') return impulsEnde(s, zeit);
+if (e.art === 'uhr') {
+const impuls = hatImpuls(e.punkt.impuls);
+const werte = impuls ? mitImpuls(e.punkt.werte, e.punkt.impuls) : e.punkt.werte;
+const rest = Object.assign({}, s, { puls: impuls ? e.punkt.werte : null, uhrBis: e.punkt.bei });
+return schritt(s, { art: 'uhr', werte: werte }, zeit, rest);
+}
+return schritt(s, e, zeit, s, e.art === 'zeit' ? e.k : undefined);
+},
+wert(s, ausdruck, zeit) {
+const a = ohneFehler(PlanSim.auswerten(anlage, stellungVon(anlage, s.z)));
+const z = Object.assign({}, s.z, { ks: s.ksBei === zeit || a.ungeschuetzt ? 1 : 0 });
+const vektor = leser.map((l) => l(z, a));
+return ElektroAusdruck.werte(parseAusdruck(ausdruck, daten.raum).baum, { aus: vektor }, { aus: vektor });
+},
+zusatz: (s) => s.herkunft.fremd.concat(s.herkunft.rennen).join(', ') || null,
+schluessel: schluessel,
+};
+}
+function ablaufOptionen(daten) {
+const anzahl = daten.zeilen.filter((z) => z.art === 'zeitablauf').length;
+return { ereignisse: Math.floor(EREIGNISSE_JE_BERICHT / Math.max(1, anzahl)) };
+}
+const PRUEF_SCHRITTE = 40000;
+const ANDERE_ZEIT = 'Keine Anforderung bemerkt eine andere Zeit bei';
+function zeitAenderungen(anlage, muster) {
+const liste = [];
+const mit = (id, aendere) => Object.assign({}, muster, {
+bauteile: muster.bauteile.map((b) => (b.id === id ? aendere(b) : b)),
+});
+anlage.betriebsmittel.forEach((bm) => {
+if (bm.abwesend || ortDerArt(bm.art) !== 'zeit') return;
+const zeit = relaisZeit(anlage, bm);
+if (zeit === null) return;
+const zeiten = [1.2, 0.8].map((f) => {
+const x = Math.round(zeit * f * 100) / 100;
+return x !== zeit ? x : Math.round(zeit * 100 + Math.sign(f - 1)) / 100;
+}).filter((x) => x > 0 && x !== zeit);
+liste.push({ meldung: ANDERE_ZEIT, kennung: bm.name, wo: 'Zeit',
+varianten: zeiten.map((x) => ({ plan: mit(bm.haupt[0], (b) => Object.assign({}, b, { zeit: x })), name: null })) });
+});
+muster.bauteile.forEach((teil) => {
+PlanSim.zeitAenderungenInneres(teil).forEach((x) => liste.push({
+meldung: x.meldung, wo: x.wo, kennung: x.id + ' in ' + PlanBibliothek.kennzeichenSchluessel(teil.bmk),
+varianten: x.varianten.map((v) => ({ plan: mit(teil.id, (b) => Object.assign({}, b, { inneres: v.inneres })), name: v.name })),
+}));
+});
+return liste;
+}
+function zeitmutationen(aufgabe) {
+const g = liesAufgabe(aufgabe);
+const muster = istObjekt(aufgabe) ? aufgabe.musterloesung : null;
+if (g.fehler.length > 0 || !istObjekt(muster)) return [];
+const daten = g.daten;
+if (!daten.zeitbausteine && !daten.zeilen.some((z) => z.art === 'zeitablauf')) return [];
+const anlage = PlanSim.uebersetze(aufgabe, muster);
+if (anlage.fehler.length > 0) return [];
+const voraus = daten.zeilen.map((z) => z.voraus);
+const zaehlt = new Set();
+daten.zeilen.forEach((z, k) => { if (z.punkte > 0) [k].concat(huelle(k, voraus)).forEach((x) => zaehlt.add(x)); });
+const relevant = daten.zeilen.filter((z, k) => z.art === 'zeitablauf' && zaehlt.has(k));
+let rest = PRUEF_SCHRITTE;
+const zaehle = () => {
+if (--rest < 0) throw { satz: 'Grenze der Prüfung' };
+};
+const unbemerkt = (variante) => {
+const geaendert = PlanSim.uebersetze(aufgabe, variante.plan);
+if (geaendert.fehler.length > 0) return false;
+const leser = leserDerSlots(daten, geaendert);
+const optionen = ablaufOptionen(daten);
+const k = relevant.findIndex((z) => !zeitablaufKern()
+.pruefe(z.ablauf, ablaufMaschine(daten, geaendert, leser, zaehle), optionen).erfuellt);
+if (k > 0) relevant.unshift(relevant.splice(k, 1)[0]);
+return k < 0;
+};
+const saetze = [];
+for (const x of zeitAenderungen(anlage, muster)) {
+const satz = zeitablaufKern().unbemerktSatz(x, x.kennung, unbemerkt);
+if (rest < 0) {
+return saetze.concat('Die Zeiten ließen sich nicht vollständig prüfen (ab ' + x.kennung + '): Die Abläufe haben zu viele Ereignisse.');
+}
+if (satz !== null) saetze.push(satz);
+}
+return saetze;
 }
 const FORMREGELN = ['kennzeichen', 'anschluesse', 'strompfade', 'absicherung', 'motorschutz', 'zeitrelais', 'geraeteart', 'zuordnung'];
 const REGELNAMEN = {
@@ -5602,8 +6276,46 @@ if (zeile.art === 'erreichbar') return haupt ? 1 : 0;
 if (!haupt) return 0;
 return stelle.bedingung !== null && !ergebnis.pruefungen[stelle.bedingung].erfuellt ? 2 : 1;
 }
-function urteile(daten, anlage, ergebnis) {
-return daten.zeilen.map((z, k) => (daten.stelle[k] === null ? 0 : urteilVon(z, daten.stelle[k], ergebnis, anlage)));
+function urteile(daten, anlage, ergebnis, ablaeufe) {
+return daten.zeilen.map((z, k) => {
+if (z.art === 'zeitablauf') return ablaeufe[k] !== null && ablaeufe[k].erfuellt ? 1 : 0;
+return daten.stelle[k] === null ? 0 : urteilVon(z, daten.stelle[k], ergebnis, anlage);
+});
+}
+const OFFEN = { erfuellt: false, offen: true };
+function ablaeufeInStuecken(daten, anlage, rechnen) {
+const ergebnisse = daten.zeilen.map((z) => (
+rechnen && z.art === 'zeitablauf' && fehlendeBetriebsmittel(z, anlage).length === 0 ? OFFEN : null
+));
+function* lauf() {
+const leser = leserDerSlots(daten, anlage);
+const optionen = ablaufOptionen(daten);
+for (let k = 0; k < ergebnisse.length; k++) {
+if (ergebnisse[k] !== OFFEN) continue;
+const maschine = ablaufMaschine(daten, anlage, leser, () => {});
+ergebnisse[k] = yield* zeitablaufKern().schritte(daten.zeilen[k].ablauf, maschine, optionen);
+}
+}
+const offene = ergebnisse.indexOf(OFFEN) >= 0 ? lauf() : null;
+const stand = {
+ergebnisse: ergebnisse,
+fertig: offene === null,
+weiter(halt) {
+while (!stand.fertig) {
+stand.fertig = offene.next().done === true;
+if (halt()) break;
+}
+return stand.fertig;
+},
+};
+return stand;
+}
+function ablaufZeilen(ergebnis) {
+const zeitText = (s) => 'Bei ' + String(s.bei).replace('.', ',') + ' s' +
+(s.uhr === null ? '' : ' (' + kalenderKern().anzeige(s.uhr) + ')');
+const zeilen = ergebnis.spur.map((s, i) => (i === 0 || s.text === ergebnis.grund ? s.text : zeitText(s) + ': ' + s.text));
+if (!ergebnis.spur.some((s) => s.text === ergebnis.grund)) zeilen.push(ergebnis.grund);
+return zeilen;
 }
 function anfName(zeile) {
 return zeile.text || zeile.id;
@@ -5800,6 +6512,13 @@ const r = basisZeile(zeile);
 r.erfuellt = erfl[k] !== 0;
 const ohne = rechneAn(r, daten, k, urteil, erfl[k] === 1 ? zeile.punkte : 0);
 const spur = daten.stelle[k] === null ? null : ergebnis.pruefungen[daten.stelle[k].haupt].spur;
+const ablauf = urteil.ablaeufe[k];
+if (ablauf === OFFEN) {
+r.offen = true;
+r.grund = GRUND_OFFEN;
+} else if (ablauf !== null && erfl[k] === 0) {
+r.gegenbeispiel = ablaufZeilen(ablauf);
+}
 if (zeile.art === 'immer' && erfl[k] === 0 && spur !== null) {
 const feste = festeGroessen(zeile.baum, daten.slots);
 if (feste !== null) r.gegenbeispiel = feste.map((slot) => kontaktSatz(anlage, slot));
@@ -5839,10 +6558,13 @@ else Object.assign(r, grundOhnePunkte(daten, k, urteil.erfl));
 }
 return r;
 }
-function gesamtUrteil(daten, anlage, ergebnis) {
+function gesamtUrteil(daten, anlage, ergebnis, nachgerechnet) {
 const schwingt = ergebnis.status === 'schwingt' ? ergebnis.schwingt : null;
-const erfl = schwingt === null ? urteile(daten, anlage, ergebnis) : daten.zeilen.map((z) => (z.art === 'form' ? 0 : 1));
-return { schwingt: schwingt, erfl: erfl };
+const ablaeufe = schwingt === null ? nachgerechnet : daten.zeilen.map(() => null);
+const erfl = schwingt === null
+? urteile(daten, anlage, ergebnis, ablaeufe)
+: daten.zeilen.map((z) => (z.art === 'form' ? 0 : 1));
+return { schwingt: schwingt, erfl: erfl, ablaeufe: ablaeufe };
 }
 function hinweiseVon(anlage, m, vollstaendig) {
 const texte = anlage.hinweise.slice();
@@ -5887,8 +6609,8 @@ fehlende: [],
 ergebnisse: [],
 };
 }
-function berichtAusErgebnis(daten, anlage, m, ergebnis, formen) {
-const urteil = gesamtUrteil(daten, anlage, ergebnis);
+function berichtAusErgebnis(daten, anlage, m, ergebnis, formen, ablaeufe) {
+const urteil = gesamtUrteil(daten, anlage, ergebnis, ablaeufe);
 const stabil = stabilZeile(anlage, m, urteil.schwingt);
 urteil.grund = stabil.grund;
 const zeilen = daten.zeilen.map((z, k) => (
@@ -5925,27 +6647,42 @@ return {
 fertig: true,
 laufe: () => true,
 laufeSchritte: () => true,
+laufeOhneAblaeufe: () => {},
+vorlaeufig: () => bericht,
 bericht: bericht,
 };
 }
 function laufendeSuche(daten, grenze, anlage, m, formen) {
 const s = ElektroErkundung.erkunde(m, daten.pruefungen, grenze);
+let ablaeufe = null;
+const dieAblaeufe = () => {
+if (ablaeufe === null) ablaeufe = ablaeufeInStuecken(daten, anlage, !m.zuGross() && s.ergebnis.status === 'fertig');
+return ablaeufe;
+};
+const baueBericht = () => {
+const ergebnis = s.ergebnis;
+if (m.zuGross()) return berichtZuGrosse(daten, SCHRITT_ZU_GROSS, ergebnis.zustaende + PlanSim.MAX_ZUSTAENDE, m);
+if (ergebnis.status === 'grenze') {
+return berichtZuGrosse(daten, 'Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.', ergebnis.zustaende, m);
+}
+return berichtAusErgebnis(daten, anlage, m, ergebnis, formen, dieAblaeufe().ergebnisse);
+};
 const suche = {
-laufe: (bisMs, jetzt) => s.laufe(bisMs, jetzt),
-laufeSchritte: (anzahl) => s.laufeSchritte(anzahl),
+laufe(bisMs, jetzt) {
+if (!s.laufe(bisMs, jetzt)) return false;
+const befristet = typeof jetzt === 'function' && typeof bisMs === 'number';
+return dieAblaeufe().weiter(() => befristet && jetzt() >= bisMs);
+},
+laufeSchritte: (anzahl) => s.laufeSchritte(anzahl) && dieAblaeufe().weiter(() => false),
+laufeOhneAblaeufe: () => { s.laufe(); },
+vorlaeufig: () => baueBericht(),
 };
 let bericht = null;
-Object.defineProperty(suche, 'fertig', { get: () => s.fertig });
+Object.defineProperty(suche, 'fertig', { get: () => s.fertig && dieAblaeufe().fertig });
 Object.defineProperty(suche, 'bericht', {
 get: () => {
-if (!s.fertig) return null;
-if (bericht === null) {
-const ergebnis = s.ergebnis;
-if (m.zuGross()) bericht = berichtZuGrosse(daten, SCHRITT_ZU_GROSS, ergebnis.zustaende + PlanSim.MAX_ZUSTAENDE, m);
-else if (ergebnis.status === 'grenze') {
-bericht = berichtZuGrosse(daten, 'Die Schaltung hat mehr als ' + grenze + ' Zustände und lässt sich nicht prüfen.', ergebnis.zustaende, m);
-} else bericht = berichtAusErgebnis(daten, anlage, m, ergebnis, formen);
-}
+if (!suche.fertig) return null;
+if (bericht === null) bericht = baueBericht();
 return bericht;
 },
 });
@@ -5957,6 +6694,9 @@ if (daten.fehler !== undefined) return { fehler: daten.fehler };
 const grenze = optionen && Number.isInteger(optionen.grenze) ? optionen.grenze : GRENZE;
 const anlage = PlanSim.uebersetze(aufgabe, schaltung);
 if (anlage.fehler.length > 0) return fertigeSuche(berichtUngueltig(daten, anlage.fehler, 0, []));
+const gesperrt = daten.zeitbausteine ? [] : anlage.inneres.filter((c) => c.zeit === true)
+.map((c) => c.bezeichnung + ': Das Programm enthält Zeitbausteine, die diese Aufgabe nicht anbietet.');
+if (gesperrt.length > 0) return fertigeSuche(berichtUngueltig(daten, gesperrt, 0, []));
 const m = maschine(daten, anlage);
 if (m.quellenListe.length > MAX_QUELLEN) {
 return fertigeSuche(berichtUngueltig(daten, [meldungZuVieleQuellen(m.quellenListe)], 0, quellenDesBerichts(m.quellenListe)));
@@ -6228,7 +6968,8 @@ return texte.join(' ');
 }
 function rueckmeldungsSaetze(b) {
 const gebraucht = new Set(b.ergebnisse.map((r) => r.grund_id).filter((id) => id !== undefined));
-const verletzt = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && (r.punkte > 0 || gebraucht.has(r.id)));
+const zaehlend = b.ergebnisse.filter((r, k) => k > 0 && !r.erfuellt && (r.punkte > 0 || gebraucht.has(r.id)));
+const verletzt = zaehlend.filter((r) => !r.offen);
 const mitVerstoss = (r) => r.art === 'form' && r.verstoesse.length > 0;
 const verstoesseDer = (gehoertDazu) => [].concat(...verletzt.filter((r) => mitVerstoss(r) && gehoertDazu(r.regel))
 .map((r) => r.verstoesse.map((v) => mitPunkt(v.text))));
@@ -6238,6 +6979,7 @@ const genannt = (liste) => liste.map((r) => '„' + ohnePunkt(r) + '“');
 const beispiel = verletzt.filter((r) => Array.isArray(r.gegenbeispiel) && !unpruefbar(r))[0];
 const gruende = verletzt.filter((r) => r.art === 'erreichbar' && r.grund !== undefined).map((r) => r.grund);
 const saetze = [
+{ anfang: 'Noch nicht nachgerechnet, dafür gibt es noch keine Punkte: ', teile: genannt(zaehlend.filter((r) => r.offen)), trenner: ', ', ende: '.' },
 { anfang: 'Nicht prüfbar, weil dafür im Plan etwas fehlt: ', teile: genannt(verletzt.filter(unpruefbar)), trenner: ', ', ende: '.' },
 { anfang: 'Nicht erfüllt: ', teile: genannt(verletzt.filter((r) => !mitVerstoss(r) && !unpruefbar(r))), trenner: ', ', ende: '.' },
 { anfang: '', teile: gruende.filter((g, i) => gruende.indexOf(g) === i), trenner: ' ', ende: '' },
@@ -6272,15 +7014,40 @@ return ElektroAuswertung.formatiere(
 punkte, ElektroAuswertung.kennzeichen(schluessel, kennung, fingerabdruck, punkte, text), text
 );
 }
-function auswerter(aufgabe, kennung, schluessel) {
+const browserUhr = typeof performance !== 'undefined' && performance.now ? () => performance.now() : null;
+function auswerter(aufgabe, kennung, schluessel, optionen) {
 const daten = aufgabeDaten(aufgabe);
 if (daten.fehler !== undefined) return { fehler: daten.fehler };
+const o = optionen || {};
+const budget = o.budgetMs !== undefined ? o.budgetMs : 150;
+const stueck = o.stueckMs || 20;
+const jetzt = o.jetzt || browserUhr;
+const warte = o.warte || (typeof setTimeout === 'function' ? (f) => setTimeout(f, 0) : null);
+let lauf = 0;
 return {
 aendere(schaltung, schreibe) {
 const abdruck = fingerabdruck(schaltung);
 if (!Array.isArray(abdruck)) return abdruck;
-const b = bericht(aufgabe, schaltung, { daten: daten });
-schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
+const meins = ++lauf;
+const suche = starteBewertung(aufgabe, schaltung, { daten: daten });
+const gib = (b) => schreibe(JSON.stringify(abdruck), auswertungText(aufgabe, b, abdruck, kennung, schluessel));
+if (jetzt === null || warte === null) {
+suche.laufe();
+gib(suche.bericht);
+return null;
+}
+suche.laufeOhneAblaeufe();
+if (suche.laufe(jetzt() + budget, jetzt)) {
+gib(suche.bericht);
+return null;
+}
+gib(suche.vorlaeufig());
+const weiter = () => {
+if (meins !== lauf) return;
+if (suche.laufe(jetzt() + stueck, jetzt)) gib(suche.bericht);
+else warte(weiter);
+};
+warte(weiter);
 return null;
 },
 };
@@ -6433,6 +7200,42 @@ folge.push(schrittText({ quellenListe: quellenListe }, spur.ablauf, i, gedrueckt
 });
 return folge;
 }
+function relaisZeiten(anlage) {
+return ElektroErkundung.kanonisch(anlage.betriebsmittel
+.filter((bm) => !bm.abwesend && ortDerArt(bm.art) === 'zeit')
+.map((bm) => bm.name + '=' + relaisZeit(anlage, bm))
+.sort());
+}
+function fingerabdruckOhneLage(schaltung) {
+const ohne = (liste, felder) => liste.map((e) => {
+const kopie = Object.assign({}, e);
+felder.forEach((f) => delete kopie[f]);
+return kopie;
+});
+return fingerabdruck({
+bauteile: ohne(schaltung.bauteile, ['x', 'y', 'dreh', 'lage']),
+leitungen: ohne(schaltung.leitungen, ['punkte']),
+}).join();
+}
+function netzBild(schaltung) {
+const n = PlanSim.netze(schaltung);
+const netze = new Map();
+const sammle = (art, feld) => Object.keys(feld).forEach((k) => {
+if (!netze.has(feld[k])) netze.set(feld[k], []);
+netze.get(feld[k]).push(art + k);
+});
+sammle('A', n.anschluss);
+sammle('S', n.schiene);
+return ElektroErkundung.kanonisch(Array.from(netze.values()).map((netz) => netz.sort()).sort());
+}
+function zeitHindernis(daten, aufgabe, schaltungA, schaltungB) {
+const a = PlanSim.uebersetze(aufgabe, schaltungA);
+const b = PlanSim.uebersetze(aufgabe, schaltungB);
+if (hatInnereZeit(a) || hatInnereZeit(b)) return 'Mit Zeitbausteinen lässt sich das Verhalten zweier Pläne nicht vergleichen.';
+const mitDauer = daten.zeitbausteine || daten.zeilen.some((z) => z.art === 'zeitablauf');
+return mitDauer && relaisZeiten(a) !== relaisZeiten(b)
+? 'Die Zeitrelais haben verschiedene Zeiten, und der Vergleich rechnet keine Dauern.' : null;
+}
 function vergleiche(aufgabe, schaltungA, schaltungB, optionen) {
 const gelesen = aufgabeDaten(aufgabe);
 if (gelesen.fehler !== undefined) return { fehler: gelesen.fehler };
@@ -6443,6 +7246,12 @@ const fehlerA = PlanSim.uebersetze(aufgabe, schaltungA).fehler;
 const fehlerB = PlanSim.uebersetze(aufgabe, schaltungB).fehler;
 if (fehlerA.length > 0) return unbestimmt('Der bisherige Plan ist ungültig: ' + fehlerA.join(' '));
 if (fehlerB.length > 0) return unbestimmt('Der neue Plan ist ungültig: ' + fehlerB.join(' '));
+const hindernis = zeitHindernis(gelesen, aufgabe, schaltungA, schaltungB);
+if (hindernis !== null) {
+const gleich = fingerabdruckOhneLage(schaltungA) === fingerabdruckOhneLage(schaltungB) &&
+netzBild(schaltungA) === netzBild(schaltungB);
+return gleich ? { ergebnis: 'gleich', zustaende: 0 } : unbestimmt(hindernis);
+}
 const a = vergleichsSeite(daten, aufgabe, schaltungA);
 const b = vergleichsSeite(daten, aufgabe, schaltungB);
 if (a.m.zuGross() || b.m.zuGross()) return unbestimmt(SCHRITT_ZU_GROSS);
@@ -6501,9 +7310,15 @@ start: an,
 ablauf: spur.ablauf.filter((e) => e.wahl === undefined).map((e) => [e.q, e.wert]),
 };
 }
+function alleAblaeufe(aufgabe, schaltung) {
+const stand = ablaeufeInStuecken(aufgabeDaten(aufgabe), PlanSim.uebersetze(aufgabe, schaltung), true);
+stand.weiter(() => false);
+return stand.ergebnisse.filter((x) => x !== null);
+}
 return {
+intern: { ablaeufe: alleAblaeufe },
 GRENZE, MAX_QUELLEN, pruefeAufgabe, offeneEntscheidungen, quellen, aufgabeDaten, steigende, starteBewertung, bericht, teilloesungen, formregeln,
-zuordnung, musterregeln, kombinierbareArten, fingerabdruck,
+zuordnung, musterregeln, kombinierbareArten, fingerabdruck, zeitmutationen,
 fehlBefund, auswertungText, auswerter, vergleiche,
 };
 });
@@ -7875,6 +8690,228 @@ zeige();
 return { rahmen, inhalt, titel, oeffne() { zu = false; }, zeige, beiKlick, zeile };
 }
 EditorTeile.pruefrahmen = { VERALTET, zeitplanung, spalte };
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (wurzel, fabrik) {
+if (typeof module === 'object' && module.exports) module.exports = fabrik();
+else wurzel.ElektroKalender = fabrik();
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
+const NULLPUNKT = Date.UTC(2000, 0, 1);
+const MIN = 0;
+const MAX = Date.UTC(2100, 0, 1) - NULLPUNKT - 1;
+const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const FELDER = ['jahr', 'monat', 'tag', 'stunde', 'minute', 'sekunde'];
+const zwei = (n) => String(n).padStart(2, '0');
+const uhrzeit = (t) => zwei(t.stunde) + ':' + zwei(t.minute) + ':' + zwei(t.sekunde);
+function teile(ms) {
+const d = new Date(NULLPUNKT + ms);
+return {
+jahr: d.getUTCFullYear(), monat: d.getUTCMonth() + 1, tag: d.getUTCDate(),
+stunde: d.getUTCHours(), minute: d.getUTCMinutes(), sekunde: d.getUTCSeconds(),
+wochentag: ((d.getUTCDay() + 6) % 7) + 1,
+};
+}
+function ausTeilen(t) {
+if (!t || !FELDER.every((f) => Number.isInteger(t[f]))) return null;
+const ms = Date.UTC(t.jahr, t.monat - 1, t.tag, t.stunde, t.minute, t.sekunde) - NULLPUNKT;
+if (!(ms >= MIN && ms <= MAX)) return null;
+const zurueck = teile(ms);
+return FELDER.every((f) => zurueck[f] === t[f]) ? ms : null;
+}
+function ausText(text) {
+const m = typeof text === 'string' && /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)$/.exec(text);
+if (!m) return null;
+const [jahr, monat, tag, stunde, minute, sekunde] = m.slice(1).map(Number);
+return ausTeilen({ jahr, monat, tag, stunde, minute, sekunde });
+}
+function alsText(ms) {
+const t = teile(ms);
+return t.jahr + '-' + zwei(t.monat) + '-' + zwei(t.tag) + 'T' + uhrzeit(t);
+}
+function anzeige(ms) {
+const t = teile(ms);
+return TAGE[t.wochentag - 1] + ' ' + zwei(t.tag) + '.' + zwei(t.monat) + '.' + t.jahr + ' ' + uhrzeit(t);
+}
+function vonOrtszeit(date) {
+const ms = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(),
+date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()) - NULLPUNKT;
+return Math.min(MAX, Math.max(MIN, ms));
+}
+return { MIN, MAX, ausText, alsText, teile, ausTeilen, anzeige, vonOrtszeit };
+});
+(function (global) {
+'use strict';
+const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+const EREIGNISSE_JE_TAKT = 1000;
+const TAKT_MS = 100;
+function standardTakt() {
+if (typeof global.setInterval !== 'function' || typeof global.clearInterval !== 'function') return null;
+return {
+starte: (f, ms) => global.setInterval(f, ms),
+stoppe: (kennung) => global.clearInterval(kennung),
+};
+}
+function vergleiche(a, b) {
+if (a.frist !== b.frist) return a.frist < b.frist ? -1 : 1;
+const x = [].concat(a.rang);
+const y = [].concat(b.rang);
+for (let i = 0; i < x.length && i < y.length; i++) {
+if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+}
+return x.length - y.length;
+}
+class Zeitbasis {
+constructor(optionen) {
+const o = optionen || {};
+this._jetzt = typeof o.jetzt === 'function' ? o.jetzt : () => Date.now();
+this._naechstes = o.naechstes;
+this._fuehreAus = o.fuehreAus;
+this._melde = o.melde || (() => {});
+this._laufzeit = 0;
+this._zuletzt = this._jetzt();
+this._versatz = o.beginn || 0;
+this._gestoppt = false;
+this._takt = o.takt === undefined ? standardTakt() : o.takt;
+this._taktKennung = null;
+if (this._takt) this._taktKennung = this._takt.starte(() => this.tick(), TAKT_MS);
+}
+static frueheste(ereignisse) {
+return ereignisse.reduce((beste, e) => (beste === null || vergleiche(e, beste) < 0 ? e : beste), null);
+}
+laufzeit() {
+const jetzt = this._jetzt();
+if (jetzt > this._zuletzt) this._laufzeit += jetzt - this._zuletzt;
+this._zuletzt = jetzt;
+return this._laufzeit;
+}
+kalender() {
+return this.laufzeit() + this._versatz;
+}
+versatz() {
+return this._versatz;
+}
+stelleUhr(kalenderMs) {
+this.holeNach();
+this._versatz = kalenderMs - this.laufzeit();
+}
+holeNach() {
+if (this._gestoppt) return false;
+const bis = this.laufzeit();
+let geschaltet = false;
+for (let n = 0; n < EREIGNISSE_JE_TAKT && !this._gestoppt; n++) {
+const e = this._naechstes();
+if (!e || e.frist > bis) break;
+this._fuehreAus(e.kennung, e.frist);
+geschaltet = true;
+}
+return geschaltet;
+}
+tick() {
+if (this._gestoppt) return;
+const geschaltet = this.holeNach();
+if (!this._gestoppt) this._melde(geschaltet ? 'schritt' : 'takt');
+}
+stoppe() {
+if (this._gestoppt) return;
+this._gestoppt = true;
+if (this._takt && this._taktKennung !== null) this._takt.stoppe(this._taktKennung);
+this._taktKennung = null;
+}
+}
+EditorTeile.Zeitbasis = Zeitbasis;
+})(typeof window !== 'undefined' ? window : globalThis);
+(function (global) {
+'use strict';
+const EditorTeile = global.EditorTeile || (global.EditorTeile = {});
+const { h } = EditorTeile.dom;
+function liesDatum(text) {
+const m = /^(\d+)-(\d\d)-(\d\d)$/.exec(text);
+if (!m) return { fehler: 'Gib ein vollständiges Datum ein, das es gibt.' };
+const [jahr, monat, tag] = m.slice(1).map(Number);
+if (jahr < 2000 || jahr > 2099) return { fehler: 'Das Jahr muss zwischen 2000 und 2099 liegen.' };
+if (global.ElektroKalender.ausTeilen({ jahr, monat, tag, stunde: 0, minute: 0, sekunde: 0 }) === null) {
+return { fehler: 'Dieses Datum gibt es nicht.' };
+}
+return { datum: { jahr, monat, tag } };
+}
+function liesZeit(text) {
+const m = /^(\d\d):(\d\d)(?::(\d\d))?$/.exec(text);
+const [stunde, minute, sekunde] = m ? [Number(m[1]), Number(m[2]), Number(m[3] || 0)] : [];
+if (!m || stunde > 23 || minute > 59 || sekunde > 59) return { fehler: 'Gib eine vollständige Uhrzeit ein.' };
+return { zeit: { stunde, minute, sekunde } };
+}
+class Uhr {
+constructor({ dialog, kennung, lies, stelle }) {
+this._dialog = dialog;
+this._kennung = kennung;
+this._lies = lies;
+this._stelle = stelle;
+this._anzeige = h('span', { class: 'le-uhr-zeit', title: 'Datum und Uhrzeit der Simulation' });
+this._knopf = h('button', { type: 'button', class: 'le-knopf le-uhr-knopf', text: 'Uhr stellen' });
+this._knopf.addEventListener('click', () => this._oeffne());
+this.element = h('span', { class: 'le-uhr' }, this._anzeige, this._knopf);
+this.zeichne();
+}
+zeichne() {
+const text = global.ElektroKalender.anzeige(this._lies());
+if (this._anzeige.textContent !== text) this._anzeige.textContent = text;
+}
+_schliesse() {
+this._dialog.schliesse();
+this._knopf.focus({ preventScroll: true });
+}
+_oeffne() {
+const jetzt = global.ElektroKalender.alsText(this._lies());
+const feld = (name, beschriftung, attribute, wert) => {
+const id = 'le-uhr-' + name + '-' + this._kennung;
+const eingabe = h('input', Object.assign({ id, class: 'le-feld' }, attribute));
+eingabe.value = wert;
+const fehler = h('p', { class: 'le-uhr-fehler' });
+fehler.hidden = true;
+const zeile = h('div', { class: 'le-uhr-zeile' }, h('label', { for: id, text: beschriftung }), eingabe);
+const zeige = (satz) => {
+fehler.textContent = satz || '';
+fehler.hidden = !satz;
+eingabe.setAttribute('aria-invalid', satz ? 'true' : 'false');
+};
+return { eingabe, zeige, teile: [zeile, fehler] };
+};
+const datum = feld('datum', 'Datum', { type: 'date', min: '2000-01-01', max: '2099-12-31' }, jetzt.slice(0, 10));
+const zeit = feld('zeit', 'Uhrzeit', { type: 'time', step: '1' }, jetzt.slice(11));
+const abbrechen = h('button', { type: 'button', class: 'le-knopf', text: 'Abbrechen' });
+abbrechen.addEventListener('click', () => this._schliesse());
+const form = h('form', { class: 'le-form', novalidate: true }, ...datum.teile, ...zeit.teile,
+h('div', { class: 'le-form-knoepfe' }, h('button', { type: 'submit', class: 'le-knopf le-knopf-ok', text: 'OK' }), abbrechen));
+const uebernimm = () => {
+const d = liesDatum(datum.eingabe.value);
+const z = liesZeit(zeit.eingabe.value);
+datum.zeige(d.fehler);
+zeit.zeige(z.fehler);
+if (d.fehler || z.fehler) {
+(d.fehler ? datum : zeit).eingabe.focus({ preventScroll: true });
+return;
+}
+this._stelle(global.ElektroKalender.ausTeilen(Object.assign({}, d.datum, z.zeit)));
+this._schliesse();
+this.zeichne();
+};
+form.addEventListener('submit', (ev) => { ev.preventDefault(); uebernimm(); });
+form.addEventListener('keydown', (ev) => {
+if (ev.key === 'Escape') {
+ev.preventDefault();
+ev.stopPropagation();
+this._schliesse();
+} else if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') {
+ev.preventDefault();
+ev.stopPropagation();
+uebernimm();
+}
+});
+this._dialog.oeffne('Uhr stellen', form, false);
+datum.eingabe.focus({ preventScroll: true });
+}
+}
+EditorTeile.Uhr = Uhr;
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (wurzel, fabrik) {
 if (typeof module === 'object' && module.exports) {
@@ -10970,16 +12007,10 @@ global.PlanEntwurf = { leererPlan, neuesModell, standErzeugen, standLesen };
 })(typeof window !== 'undefined' ? window : globalThis);
 (function (global) {
 'use strict';
-const ABLAEUFE_JE_TAKT = 1000;
 const STANDARD_ZEIT = 5;
-const TAKT_MS = 100;
-function standardTakt() {
-if (typeof global.setInterval !== 'function' || typeof global.clearInterval !== 'function') return null;
-return {
-starte: (f, ms) => global.setInterval(f, ms),
-stoppe: (kennung) => global.clearInterval(kennung),
-};
-}
+const RANG_UHR = 0;
+const RANG_RELAIS = 1;
+const RANG_BAUSTEIN = 2;
 class SimSteuerung {
 constructor(anlage, optionen) {
 const o = optionen || {};
@@ -10988,11 +12019,14 @@ if (!this._sim) throw new Error('SimSteuerung: PlanSim (kern/plan-sim.js) muss v
 if (anlage && Array.isArray(anlage.fehler) && anlage.fehler.length) {
 throw new Error('SimSteuerung: Die Anlage hat Fehler: ' + anlage.fehler.join(' '));
 }
+const Zeitbasis = global.EditorTeile && global.EditorTeile.Zeitbasis;
+if (!Zeitbasis) throw new Error('SimSteuerung: EditorTeile.Zeitbasis (gemeinsam/editor/zeitbasis.js) muss vorher geladen sein.');
 this._anlage = anlage;
-this._jetzt = typeof o.jetzt === 'function' ? o.jetzt : () => Date.now();
 this._beiAenderung = typeof o.beiAenderung === 'function' ? o.beiAenderung : null;
 this._fristen = new Map();
 this._gestoppt = false;
+this._quelle = typeof o.jetzt === 'function' ? o.jetzt : () => Date.now();
+this._fest = null;
 this._zustand = null;
 this._schwingend = false;
 this._schwingendNamen = [];
@@ -11003,13 +12037,51 @@ this._ausgeloest = [];
 this._kurzschlussAusloeser = [];
 this._kurzschlussNetze = [];
 this._wettlauf = { einheiten: [], stand: '' };
-this._nimm(this._sim.einschalten(anlage, null), this._jetzt());
-this._takt = o.takt === undefined ? standardTakt() : o.takt;
-this._taktKennung = null;
-if (this._takt) this._taktKennung = this._takt.starte(() => this.tick(), TAKT_MS);
+this._innen = [];
+this._mitZeit = anlage.inneres.some((c) => c.zeit === true);
+const kalender = global.ElektroKalender;
+const beginn = typeof o.beginn === 'number' ? o.beginn : kalender ? kalender.vonOrtszeit(new Date()) : 0;
+this._keim = typeof o.keim === 'number' ? o.keim : Math.floor(Math.random() * 4294967296);
+this._uhrBis = beginn;
+this._nimm(this._sim.einschalten(anlage, this._start(0, beginn)), 0);
+if (this._mitZeit) {
+const p = this._punktAuf(beginn);
+if (p !== null && Object.keys(p.impuls).some((id) => p.impuls[id].indexOf(1) >= 0)) this._gibUhr(p.werte, p.impuls, 0);
+}
+this._basis = new Zeitbasis({
+jetzt: () => (this._fest === null ? this._quelle() : this._fest),
+takt: o.takt,
+beginn: beginn,
+naechstes: () => this._naechstes(),
+fuehreAus: (ereignis, frist) => this._laufeAb(ereignis, frist),
+melde: (art) => { if (art === 'schritt' || this._fristen.size || anlage.inneres.length) this._melde(art); },
+});
+}
+_start(zeit, kalenderMs) {
+if (!this._mitZeit) return null;
+return { umwelt: { zeit: zeit, keim: this._keim, uhr: this._pruefe(this._sim.uhren(this._anlage, kalenderMs)) } };
+}
+_zuEinemZeitpunkt(tu) {
+if (this._fest !== null) return tu();
+this._fest = this._quelle();
+try {
+return tu();
+} finally {
+this._fest = null;
+}
+}
+_pruefe(wert) {
+if (wert && wert.fehler) throw new Error('SimSteuerung: ' + wert.fehler);
+return wert;
 }
 _nimm(ergebnis, zeitpunkt) {
-if (ergebnis.fehler) throw new Error('SimSteuerung: ' + ergebnis.fehler);
+this._pruefe(ergebnis);
+if (ergebnis.zwischen) {
+this._zustand = ergebnis.zwischen;
+this._schwingend = false;
+this._zuGross = false;
+this._gleicheFristenAb(zeitpunkt);
+}
 this._zustand = ergebnis.zustand;
 this._zuGross = ergebnis.zuGross;
 this._schwingend = !ergebnis.stabil && !ergebnis.zuGross;
@@ -11049,9 +12121,9 @@ return vorher.fehler ? [] : vorher.netze;
 }
 _gleicheFristenAb(zeitpunkt) {
 const neu = new Map();
-const offen = this._steht() ? [] : this._sim.ereignisse(this._anlage, this._zustand);
-if (offen.fehler) throw new Error('SimSteuerung: ' + offen.fehler);
-offen.forEach((e) => {
+const offen = this._steht() ? [] : this._pruefe(this._sim.ereignisse(this._anlage, this._zustand));
+this._innen = offen.filter((e) => e.art === 'innen');
+offen.filter((e) => e.art === 'zeit').forEach((e) => {
 const alt = this._fristen.get(e.k);
 if (alt && alt.verzoegerung === e.verzoegerung) {
 neu.set(e.k, alt);
@@ -11059,20 +12131,74 @@ return;
 }
 const ohneZeit = typeof e.zeit !== 'number';
 const sekunden = ohneZeit ? STANDARD_ZEIT : e.zeit;
-neu.set(e.k, { verzoegerung: e.verzoegerung, frist: zeitpunkt + sekunden * 1000, ohneZeit: ohneZeit });
+neu.set(e.k, { verzoegerung: e.verzoegerung, frist: zeitpunkt + Math.round(sekunden * 1000), ohneZeit: ohneZeit });
 });
 this._fristen = neu;
 }
 _melde(art) {
 if (this._beiAenderung) this._beiAenderung(art);
 }
+_holeNach() {
+if (this._basis.holeNach()) this._melde('schritt');
+}
+_punktAuf(kalenderMs) {
+const p = this._pruefe(this._sim.naechsterSchaltpunkt(this._anlage, kalenderMs - 1));
+return p !== null && p.bei === kalenderMs ? p : null;
+}
+_gibUhr(werte, impuls, zeitpunkt) {
+if (this._steht()) return;
+const uhr = { art: 'uhr', werte: werte, impuls: impuls, zeitpunkt: zeitpunkt };
+this._nimm(this._sim.schritt(this._anlage, this._zustand, uhr), zeitpunkt);
+}
 _fuehreAus(ereignis) {
 if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
 if (this._schwingend) return { fehler: 'Die Schaltung schwingt. Mit „Zurücksetzen“ beginnt die Simulation neu.' };
 if (this._zuGross) return { fehler: 'Die Simulation steht still. Mit „Zurücksetzen“ beginnt sie neu.' };
-const r = this._sim.schritt(this._anlage, this._zustand, ereignis);
+const zeitpunkt = this._basis.laufzeit();
+const r = this._sim.schritt(this._anlage, this._zustand, Object.assign({ zeitpunkt: zeitpunkt }, ereignis));
 if (r.fehler) return { fehler: r.fehler };
-this._nimm(r, this._jetzt());
+this._nimm(r, zeitpunkt);
+this._melde('schritt');
+return null;
+}
+_naechstes() {
+if (this._steht()) return null;
+const offen = [];
+this._fristen.forEach((f, k) => offen.push({ frist: f.frist, kennung: { art: 'zeit', k: k }, rang: [RANG_RELAIS, k] }));
+this._innen.forEach((e, n) => offen.push({ frist: e.frist, kennung: e, rang: [RANG_BAUSTEIN, n] }));
+if (this._mitZeit) {
+const p = this._pruefe(this._sim.naechsterSchaltpunkt(this._anlage, this._uhrBis));
+if (p !== null) {
+const uhr = { art: 'uhr', werte: p.werte, impuls: p.impuls, bei: p.bei };
+offen.push({ frist: p.bei - this._basis.versatz(), kennung: uhr, rang: [RANG_UHR] });
+}
+}
+return global.EditorTeile.Zeitbasis.frueheste(offen);
+}
+_laufeAb(ereignis, frist) {
+if (ereignis.art === 'uhr') this._uhrBis = ereignis.bei;
+this._nimm(this._sim.schritt(this._anlage, this._zustand, Object.assign({}, ereignis, { zeitpunkt: frist })), frist);
+}
+kalender() {
+return this._basis.kalender();
+}
+stelleUhr(kalenderMs) {
+return this._zuEinemZeitpunkt(() => this._stelleUhr(kalenderMs));
+}
+_stelleUhr(kalenderMs) {
+if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
+const kalender = global.ElektroKalender;
+if (!Number.isInteger(kalenderMs) || (kalender && (kalenderMs < kalender.MIN || kalenderMs > kalender.MAX))) {
+return { fehler: 'Die Uhr lässt sich nur von 2000 bis 2099 stellen.' };
+}
+this._holeNach();
+this._basis.stelleUhr(kalenderMs);
+this._uhrBis = kalenderMs;
+if (this._mitZeit) {
+const p = this._punktAuf(kalenderMs);
+const werte = this._pruefe(this._sim.uhren(this._anlage, kalenderMs));
+this._gibUhr(werte, p !== null ? p.impuls : {}, this._basis.laufzeit());
+}
 this._melde('schritt');
 return null;
 }
@@ -11100,11 +12226,13 @@ return this._wettlauf.einheiten.map((u) => u.name);
 restzeiten() {
 const rest = {};
 const ohneZeit = [];
+const sekundenBis = (frist) => Math.max(0, frist - this._basis.laufzeit()) / 1000;
 this._fristen.forEach((f, k) => {
-rest[k] = Math.max(0, f.frist - this._jetzt()) / 1000;
+rest[k] = sekundenBis(f.frist);
 if (f.ohneZeit) ohneZeit.push(k);
 });
-return { rest: rest, ohneZeit: ohneZeit };
+const innen = this._innen.map((e) => ({ id: e.id, c: e.c, b: e.b, kennung: e.kennung, was: e.was, rest: sekundenBis(e.frist) }));
+return { rest: rest, ohneZeit: ohneZeit, innen: innen };
 }
 anzeige() {
 const a = this._sim.anzeige(this._anlage, this._zustand);
@@ -11113,58 +12241,55 @@ const z = this.restzeiten();
 a.restzeiten = z.rest;
 a.ereignisse = a.ereignisse.filter((e) => z.rest[e.k] !== undefined);
 a.ohneZeit = z.ohneZeit;
+if (this._mitZeit) a.innenZeiten = z.innen;
 const namen = this._kurzschlussAusloeser.map((index) => this._anlage.betriebsmittel[index].name);
 a.kurzschlussAusloeser = namen.filter((name, i) => namen.indexOf(name) === i);
 a.kurzschlussNetze = this._kurzschlussNetze.map((potentiale) => potentiale.slice());
 return a;
 }
 kippe(liste, i) {
+return this._zuEinemZeitpunkt(() => {
+this._holeNach();
 return this._fuehreAus({ art: 'eingang', liste: liste, i: i });
+});
 }
 setze(liste, i, wert) {
+return this._zuEinemZeitpunkt(() => {
+this._holeNach();
 const feld = this._zustand && this._zustand[liste];
 if (!Array.isArray(feld) || i < 0 || i >= feld.length) return this.kippe(liste, i);
 return (feld[i] ? 1 : 0) === (wert ? 1 : 0) ? null : this.kippe(liste, i);
+});
 }
 tick() {
-if (this._gestoppt || this._steht()) return;
-const jetzt = this._jetzt();
-let geschaltet = false;
-for (let n = 0; n < ABLAEUFE_JE_TAKT; n++) {
-let faellig = null;
-this._fristen.forEach((f, k) => {
-if (f.frist > jetzt) return;
-if (faellig === null || f.frist < faellig.frist || (f.frist === faellig.frist && k < faellig.k)) faellig = { k: k, frist: f.frist };
-});
-if (faellig === null) break;
-const r = this._sim.schritt(this._anlage, this._zustand, { art: 'zeit', k: faellig.k });
-if (r.fehler) throw new Error('SimSteuerung: ' + r.fehler);
-this._nimm(r, faellig.frist);
-geschaltet = true;
-if (this._steht()) break;
-}
-if (geschaltet) this._melde('schritt');
-else if (this._fristen.size) this._melde('takt');
+this._basis.tick();
 }
 zuruecksetze() {
+return this._zuEinemZeitpunkt(() => this._zuruecksetze());
+}
+_zuruecksetze() {
 if (this._gestoppt) return { fehler: 'Die Simulation ist beendet.' };
-const r = this._sim.einschalten(this._anlage, null);
+this._holeNach();
+const zeitpunkt = this._basis.laufzeit();
+const kalenderMs = zeitpunkt + this._basis.versatz();
+const r = this._sim.einschalten(this._anlage, this._start(zeitpunkt, kalenderMs));
 if (r.fehler) return { fehler: r.fehler };
+if (this._steht()) this._uhrBis = kalenderMs;
 this._fristen = new Map();
 this._ausgeloest = [];
 this._kurzschlussAusloeser = [];
 this._kurzschlussNetze = [];
 this._wettlauf = { einheiten: [], stand: '' };
-this._nimm(r, this._jetzt());
+this._nimm(r, zeitpunkt);
 this._melde('schritt');
 return null;
 }
 stoppe() {
 if (this._gestoppt) return;
 this._gestoppt = true;
-if (this._takt && this._taktKennung !== null) this._takt.stoppe(this._taktKennung);
-this._taktKennung = null;
+this._basis.stoppe();
 this._fristen = new Map();
+this._innen = [];
 }
 }
 SimSteuerung.STANDARD_ZEIT = STANDARD_ZEIT;
@@ -11557,9 +12682,9 @@ const EditorTeile = global.EditorTeile;
 if (!EditorTeile || !EditorTeile.debug) throw new Error('PlanDebug: gemeinsam/editor/debug.js muss vorher geladen sein.');
 const debug = EditorTeile.debug;
 const KOPF = ['# Debug-Informationen Stromlaufplan-Editor', 'Jeder Abschnitt ist JSON. Pläne („schaltung“) stehen im Dateiformat des Editors (Bauteile, Leitungen, Strompfadnummern, Lage x/y); „antwort“ ist der Fingerabdruck, den die STACK-Frage als ans1 sendet.'];
-const FELDER = ['titel', 'aufgabentext', 'betriebsmittel', 'anforderungen', 'beschriftung', 'vorgabe_gesperrt', 'anzeige', 'ausgangsstellung'];
+const FELDER = ['titel', 'aufgabentext', 'betriebsmittel', 'anforderungen', 'zeitbausteine', 'beschriftung', 'vorgabe_gesperrt', 'anzeige', 'ausgangsstellung'];
 const BETRIEBSMITTEL = ['kennzeichen', 'art', 'auch_zulaessig', 'text', 'zeit'];
-const ANFORDERUNG = ['id', 'art', 'ausdruck', 'regel', 'punkte', 'kategorie', 'setzt_voraus'];
+const ANFORDERUNG = ['id', 'art', 'ausdruck', 'regel', 'punkte', 'kategorie', 'setzt_voraus', 'beginn', 'ein', 'ablauf', 'erwartet'];
 const BESCHRIFTUNG = ['kennzeichen', 'anschluesse', 'strompfade'];
 const ANZEIGE = ['feedback', 'musterloesung', 'export', 'zwischenablage', 'vollbild'];
 const PLAN = ['bauteile', 'leitungen', 'strompfade'];
@@ -12680,6 +13805,7 @@ function band(zuruecksetzen) {
 const eintrag = (klasse, text, titel) => h('span', { class: 'sp-legende-eintrag', title: titel }, h('span', { class: 'sp-legende-farbe ' + klasse }), text);
 const kurz = h('div', { class: 'sp-sim-kurz' });
 const info = h('div', { class: 'sp-sim-info' });
+const uhr = h('span', { class: 'sp-sim-uhr' });
 const element = h('div', { class: 'sp-simband', hidden: true },
 h('div', { class: 'sp-sim-zeile' },
 h('strong', { text: 'Simulation' }),
@@ -12689,9 +13815,9 @@ eintrag('sp-pot-n', 'N', 'Die Leitung führt den Neutralleiter N'),
 eintrag('sp-pot-pe', 'PE', 'Die Leitung führt den Schutzleiter PE'),
 eintrag('sp-pot-aus', 'ohne Spannung', 'Die Leitung ist mit keiner Schiene verbunden'),
 eintrag('sp-pot-kurz', 'Kurzschluss', 'Zwei verschiedene Leiter sind verbunden')),
-h('span', { class: 'le-abstand' }), zuruecksetzen),
+h('span', { class: 'le-abstand' }), uhr, zuruecksetzen),
 kurz, info);
-return { element, kurz, info };
+return { element, kurz, info, uhr };
 }
 const meldeFehlerFuer = (k) => (f) => { if (f) k.zeigeMeldung(f.fehler, true); };
 function zeichnungFuer(k) {
@@ -12785,13 +13911,29 @@ bandTeile.info.replaceChildren(...zeilen);
 }
 return { aktualisiereBand };
 }
-function ablaufFuer(k, zeichnung) {
+function ablaufFuer(k, zeichnung, bandTeile) {
 const { svg } = k;
 const { aktualisiereCountdown } = zeichnung;
+const meldeFehler = meldeFehlerFuer(k);
 function beiAenderung(art) {
 if (!k.sim) return;
 if (art === 'schritt') k.zeichne();
-else aktualisiereCountdown();
+else {
+aktualisiereCountdown();
+k.programmAnzeige.takt();
+}
+if (k.sim.uhr) k.sim.uhr.zeichne();
+}
+function baueUhr() {
+const sim = k.sim;
+if (!k.aufgabe || k.aufgabe.zeitbausteine !== true || !sim.anlage.inneres.length) return;
+sim.uhr = new EditorTeile.Uhr({
+dialog: k.dialoge,
+kennung: k.kennung,
+lies: () => sim.steuerung.kalender(),
+stelle: (kalenderMs) => { if (k.sim === sim) meldeFehler(sim.steuerung.stelleUhr(kalenderMs)); },
+});
+bandTeile.uhr.replaceChildren(sim.uhr.element);
 }
 function starte() {
 if (k.sim) return true;
@@ -12818,8 +13960,9 @@ k.sim = {
 steuerung: steuerung, anlage: anlage, eintrag: eintrag, bedienbar: bedienbar,
 reihenfolge: Anzeige.reihenfolge(bedienbar, (id) => k.bauteilMitId(id) || { x: 0, y: 0 }),
 scroll: { x: k.flaeche.scrollLeft, y: k.flaeche.scrollTop },
-halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(),
+halten: new Map(), zaehler: {}, fokus: null, hover: null, ueber: null, hinweis: '', letzte: null, countdown: [], kurzschlussFrueher: null, kurzNetze: new Map(), uhr: null,
 };
+baueUhr();
 k.programmAnzeige.beginne();
 k.zeichne();
 return true;
@@ -12830,6 +13973,10 @@ const alt = k.sim;
 k.sim = null;
 alt.steuerung.stoppe();
 alt.halten.clear();
+if (alt.uhr) {
+k.dialoge.schliesse();
+bandTeile.uhr.replaceChildren();
+}
 svg.style.cursor = '';
 if (k.wurzel.contains(document.activeElement) && document.activeElement !== k.wurzel) k.wurzel.focus({ preventScroll: true });
 }
@@ -12944,7 +14091,7 @@ const { svg } = k;
 const meldeFehler = meldeFehlerFuer(k);
 const zeichnung = zeichnungFuer(k);
 const { aktualisiereBand } = bandFuer(k, bandTeile);
-const { starte, stoppe, beende } = ablaufFuer(k, zeichnung);
+const { starte, stoppe, beende } = ablaufFuer(k, zeichnung, bandTeile);
 const { hover, hervorgehoben, zeigerRunter, lasse, pruefeHalten, taste } = bedienungFuer(k);
 const { beginneZeichnen } = zeichnung;
 const lasseTasten = () => Array.from(k.sim.halten.keys()).filter((x) => x.charAt(0) === 't').forEach(lasse);
@@ -13371,7 +14518,7 @@ LEISTE_PX: 44,
 };
 const OHNE_LOGO = {
 element: null, bauteile: () => [], hat: () => false, offen: () => null, hindernis: () => '',
-schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {}, beginne: () => {},
+schliesse: () => {}, uebernimm: () => {}, zeige: () => {}, schalte: () => {}, oeffne: () => {}, beginne: () => {}, takt: () => {},
 };
 const teilDerLogo = (name, k) => (global[name] ? global[name].baue(k) : OHNE_LOGO);
 const textKnopf = (klasse, titel, text, mehr) => h('button', Object.assign({ type: 'button', class: ('le-knopf ' + klasse).trim(), title: titel, text: text }, mehr));
@@ -14714,15 +15861,15 @@ bausteine: logik.druckBausteine(),
 geraete: (da.length ? da : [{ typ: typ }]).map((b) => ({
 bezug: bezugFuer(b),
 zeilen: global.PlanZuordnung.druckZeilen(b),
-programm: logik.druckVorlage(Object.assign(aufgabeMitNamen(b), { ausgangsstellung: b.inneres })),
+programm: logik.druckVorlage(Object.assign(aufgabeMitNamen(b), { ausgangsstellung: b.inneres, zeitbausteine: true })),
 })),
 };
 }
-function aufgabeFuer(b) {
-return Object.assign(aufgabeMitNamen(b), { titel: titelFuer(b), anzeige: {} });
+function aufgabeFuer(k, b) {
+return Object.assign(aufgabeMitNamen(b), { titel: titelFuer(b), anzeige: {}, zeitbausteine: k.aufgabe.zeitbausteine === true });
 }
 function starteProgrammeditor(k, behaelter, b, programm, zusatz) {
-return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(b), Object.assign({ fuellen: true, stand: programm, version: k.optionen.version }, zusatz));
+return global[global.PlanLogo.EDITOR].starte(behaelter, aufgabeFuer(k, b), Object.assign({ fuellen: true, stand: programm, version: k.optionen.version }, zusatz));
 }
 function baueBand(k, titel) {
 const knopf = (klasse, name, tipp) => h('button', { type: 'button', class: ('le-knopf ' + klasse).trim(), title: tipp, text: name });
@@ -14788,7 +15935,8 @@ if (Entwurf.standLesen(text).schaltung) {
 melde(wer + ' enthält einen Stromlaufplan, kein Programm. Gebraucht wird eine Datei, die in einer Logikaufgabe gespeichert wurde.', true);
 return;
 }
-const r = global[global.PlanLogo.EDITOR].standLesen(text, global.PlanLogo.aufgabe(), { andereAufgabe: true });
+const aufgabe = Object.assign(global.PlanLogo.aufgabe(), { zeitbausteine: k.aufgabe.zeitbausteine === true });
+const r = global[global.PlanLogo.EDITOR].standLesen(text, aufgabe, { andereAufgabe: true });
 if (r.fehler) { melde(wer + ' wurde nicht geladen: ' + r.fehler, true); return; }
 if (!PlanSim.umfangInneres({ typ: global.PlanLogo.TYP, inneres: r.schaltung }).lesbar) {
 melde(wer + ' wurde nicht geladen: Das Programm darin ist nicht lesbar.', true);
@@ -14887,6 +16035,7 @@ const halter = h('div', { class: 'sp-pa' }, programm);
 let logik = null;
 let vonHand = false;
 let gezeigt = '';
+let signale = null;
 let beobachter = null;
 const flaeche = () => programm.querySelector('.le-flaeche');
 function passeEin() {
@@ -14903,12 +16052,16 @@ passeEin();
 beobachter = new ResizeObserver(() => { if (!vonHand) logik.einpassen(); });
 beobachter.observe(halter);
 }
-function setze(werte) {
-const text = JSON.stringify(werte);
+function setze(werte, reste) {
+signale = werte;
+const text = JSON.stringify([werte, reste]);
 if (text === gezeigt) return;
 gezeigt = text;
 halter.classList.toggle('sp-pa-aus', werte === null);
-logik.setzeWerte(werte);
+logik.setzeWerte(werte, reste);
+}
+function setzeReste(reste) {
+if (signale !== null) setze(signale, reste);
 }
 function beende() {
 beobachter.disconnect();
@@ -14929,7 +16082,7 @@ else if (tasten[e.key]) tasten[e.key]();
 else return;
 e.preventDefault();
 }
-return { halter, starte, setze, beende, zoome, passeEin, beiTaste };
+return { halter, starte, setze, setzeReste, beende, zoome, passeEin, beiTaste };
 }
 function ortFeld(k, inhalt, titel, schliesse, verdraenge) {
 const hinweis = h('span', { class: 'sp-pa-hinweis' });
@@ -15005,6 +16158,13 @@ inhalt.starte();
 anzeige = { id: b.id, inhalt, ort };
 k.wurzel.classList.add('sp-mit-anzeige');
 }
+function reste(id) {
+const innen = k.sim.steuerung.restzeiten().innen.filter((e) => e.id === id);
+return Object.fromEntries(innen.map((e) => [e.kennung, Math.round(e.rest * 1000)]));
+}
+function takt() {
+if (anzeige && k.sim) anzeige.inhalt.setzeReste(reste(anzeige.id));
+}
 function zeige() {
 if (!k.sim) { baueAb(); return; }
 if (gewuenscht === null) return;
@@ -15016,7 +16176,7 @@ return;
 }
 if (!anzeige) baueAuf(b);
 const werte = PlanSim.werteInneres(b, k.sim.letzte);
-anzeige.inhalt.setze(werte);
+anzeige.inhalt.setze(werte, werte === null ? {} : reste(b.id));
 const hinweis = !b.inneres || b.inneres.bloecke.length === 0 ? OHNE_PROGRAMM : werte === null ? SimAnzeige.OHNE_VERSORGUNG : '';
 anzeige.ort.sage(hinweis || LEGENDE, hinweis !== '');
 anzeige.ort.lege();
@@ -15035,7 +16195,7 @@ function beginne() {
 if (!zugemacht && (gewuenscht === null || !k.programm.hat(gewuenscht))) gewuenscht = k.programm.bauteile()[0] || null;
 }
 k.aufraeumer.push(baueAb);
-return { beginne, schalte, offen: () => (anzeige ? anzeige.id : null), zeige };
+return { beginne, schalte, offen: () => (anzeige ? anzeige.id : null), zeige, takt };
 }
 global.PlanProgrammAnzeige = { baue };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -15099,6 +16259,41 @@ zeitdiagramm: [
 ],
 zeitdiagramm_text: 'S setzt, der Ausgang hält danach von selbst. R setzt zurück. Liegen S und R gleichzeitig an, ist der Ausgang 0; ist R wieder weg und S noch da, wird wieder gesetzt.',
 },
+EAV: {
+titel: 'Ein-/Ausschaltverzögerung',
+kurz: 'Bleibt Trg 1, wird der Ausgang nach der Zeit TH 1. Geht Trg auf 0 und bleibt dort, wird er nach der Zeit TL wieder 0. Wechselt Trg vor Ablauf einer Zeit zurück, bricht sie ab. Eine Zeit 0 wirkt sofort.',
+anschluesse: [['Trg', 'Auslöser'], ['Ausgang', 'verzögert ein und verzögert aus']],
+},
+WOCHE: {
+titel: 'Wochenschaltuhr',
+kurz: 'Schaltet an gewählten Wochentagen zur Einschaltzeit ein und zur Ausschaltzeit aus. Es gibt drei Nocken mit eigenen Tagen und Zeiten. Überlappen sich Nocken, schaltet die erste Ausschaltzeit aus: Bei Montag 8 bis 12 Uhr und Montag 9 bis 10 Uhr ist der Ausgang ab 10 Uhr 0. In derselben Minute gilt Nocken 3 vor 2 und 2 vor 1; hat ein Nocken dieselbe Ein- und Ausschaltzeit, gilt Aus. Ein- und Ausschalten gelten nur an den gewählten Tagen: Bei Montag bis Freitag, ein 22:00, aus 06:00, bleibt der Ausgang von Freitagabend bis Montag 06:00 eingeschaltet, weil Samstag und Sonntag nicht gewählt sind. Mit „Impulsausgabe“ ist der Ausgang zur Einschaltzeit nur kurz 1.',
+anschluesse: [['Ausgang', '1 zwischen Einschalt- und Ausschaltzeit']],
+},
+JAHR: {
+titel: 'Jahresschaltuhr',
+kurz: 'Schaltet um 00:00 Uhr am Ein-Datum ein und am Aus-Datum aus; am Aus-Datum ist der Ausgang schon aus. „jährlich“ wiederholt den Zeitraum in jedem Jahr von Ein- bis Aus-Jahr, „monatlich“ schaltet in jedem Monat des Zeitraums von Tag bis Tag. Mit „Impulsausgabe“ ist der Ausgang beim Einschalten nur kurz 1.',
+anschluesse: [['Ausgang', '1 im Zeitraum']],
+},
+KOMFORT: {
+titel: 'Komfortschalter',
+kurz: 'Ein Tipp auf Trg schaltet ein, nach der Zeit T wieder aus; ein weiterer Tipp schaltet früher aus. Bleibt Trg beim Einschalten mindestens die Zeit TL auf 1, bleibt das Licht dauerhaft an. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende).',
+anschluesse: [['Trg', 'Taster: ein, aus, Dauerlicht'], ['R', 'Rücksetzen: 1 schaltet aus, hat Vorrang'], ['Ausgang', 'Licht']],
+},
+TAKT: {
+titel: 'Asynchroner Impulsgeber',
+kurz: 'Solange En 1 ist, wechselt der Ausgang: TH lang 1, TL lang 0, und so fort, beginnend mit 1. Ist En 0, ist der Ausgang 0, und der Takt beginnt beim nächsten Mal von vorn. Inv kehrt den Takt um, solange En 1 ist.',
+anschluesse: [['En', 'Freigabe'], ['Inv', 'kehrt den Ausgang um'], ['Ausgang', 'Takt']],
+},
+ZUFALL: {
+titel: 'Zufallsgenerator',
+kurz: 'Wie die Ein-/Ausschaltverzögerung, aber die Zeit wird jedes Mal zufällig gewählt: zwischen 0 und TH beim Einschalten, zwischen 0 und TL beim Ausschalten.',
+anschluesse: [['En', 'Auslöser'], ['Ausgang', 'zufällig verzögert ein und aus']],
+},
+TREPPE: {
+titel: 'Treppenlichtschalter',
+kurz: 'Der Ausgang ist 1, sobald Trg 1 ist. Die Zeit T läuft ab dem Loslassen; danach geht das Licht aus. Kurz vor dem Ende kann es für die Dauer T!L ausgehen (Vorwarnung, T! vor dem Ende). Wird Trg während der Zeit erneut betätigt, beginnt sie beim Loslassen neu.',
+anschluesse: [['Trg', 'Taster'], ['Ausgang', 'Treppenlicht']],
+},
 };
 if (typeof module === 'object' && module.exports) module.exports = hilfe;
 else wurzel.LOGO_HILFE = hilfe;
@@ -15137,7 +16332,27 @@ RS:   { symbol: 'RS', w: 60, h: 60, ein: [10, 50], aus: 30, negiert: false, pinN
 const EINGANG = { w: 70, h: 60, aus: 40 };            // Eingang I (Kästchen mit Kontaktsymbol, Ausgang auf Höhe des Kontakts)
 const AUSGANG = { w: 50, h: 40, ein: 20, aus: 20 };   // Ausgang Q (Kästchen)
 const KOPF_MAX = 16;
-const kastenVon = (typ) => FORMEN[typ] || (typ === 'I' ? EINGANG : AUSGANG);
+const zeitDa = () => !!(global.LogoZeit && global.LogoZeitSteuerung && global.LogoZeitEigenschaften
+&& EditorTeile.Zeitbasis && EditorTeile.Uhr);
+const istZeitTyp = (typ) => zeitDa() && global.LogoZeitEigenschaften.TYPEN.includes(typ);
+const formVon = (typ) => FORMEN[typ] || (istZeitTyp(typ) ? global.LogoZeitEigenschaften.FORMEN[typ] : null);
+const kastenVon = (typ) => formVon(typ) || (typ === 'I' ? EINGANG : AUSGANG);
+const PAR_ZEILE = 12;
+function parZeilenVon(b) {
+if (!istZeitTyp(b.typ)) return [];
+return global.LogoZeit.pruefePar(b.typ, b.par).length ? ['Parameter fehlerhaft'] : global.LogoZeitEigenschaften.parZeilen(b.typ, b.par);
+}
+const zeilenUnter = (b) => parZeilenVon(b).length;
+const parKnoten = (b) => parZeilenVon(b).map((text, i) => {
+const f = formVon(b.typ);
+return s('text', { class: 'le-par', x: f.w / 2, y: f.h + 11 + i * PAR_ZEILE, 'text-anchor': 'middle', 'font-size': 10, text });
+});
+const nummerMitRest = (id, ms) => `${id} · ${global.LogoZeitEigenschaften.restText(ms)}`;
+function parSchluessel(b) {
+if (!istZeitTyp(b.typ) || global.LogoZeit.pruefePar(b.typ, b.par).length) return JSON.stringify(b.par || null);
+return JSON.stringify(global.LogoZeit.TYPEN[b.typ].parZuZahlen(b.par));
+}
+const ausdrueckeVon = (anf) => (anf.art === 'zeitablauf' ? (anf.erwartet || []).map((e) => e.gilt) : [anf.ausdruck]);
 Object.keys(FORMEN).forEach((typ) => {
 if (!LogoSim.TYPEN[typ] || LogoSim.TYPEN[typ].eingaenge !== FORMEN[typ].ein.length) {
 throw new Error(`LogoEditor: Form von ${typ} passt nicht zu LogoSim.TYPEN.`);
@@ -15149,6 +16364,7 @@ const GRUPPEN = [
 { name: 'Sonderfunktionen', typen: ['RS'] },
 ];
 const TYPNAMEN = { I: 'Eingang (I)', Q: 'Ausgang (Q)', M: 'Merker (M)', AND: 'AND', OR: 'OR', NOT: 'NOT', NAND: 'NAND', NOR: 'NOR', XOR: 'XOR', RS: 'RS-Flipflop' };
+const typName = (typ) => TYPNAMEN[typ] || (istZeitTyp(typ) ? global.LogoZeitEigenschaften.NAMEN[typ] : typ);
 const TYPINFO = {
 I: 'Eingang: Taster oder Schalter der Anlage',
 Q: 'Ausgang: Gerät der Anlage, zum Beispiel ein Motorschütz',
@@ -15388,7 +16604,7 @@ knotenName(b) {
 if (b.typ === 'I') return 'Eingang ' + b.eingang;
 if (b.typ === 'Q') return 'Ausgang ' + b.id;
 if (b.typ === 'M') return 'Merker ' + b.id;
-return `Baustein ${b.id} (${TYPNAMEN[b.typ] || b.typ})`;
+return `Baustein ${b.id} (${typName(b.typ)})`;
 }
 festSatz(ids, tat) {
 const fest = ids.filter((id) => this.istFest(id));
@@ -15418,6 +16634,7 @@ const g = da.get(id);
 if (!g) { fehlt.push(this.knotenName(v)); continue; }
 const gleich = g.typ === v.typ && g.eingang === v.eingang
 && JSON.stringify(g.negEin || null) === JSON.stringify(v.negEin || null) && !!g.negAus === !!v.negAus
+&& parSchluessel(g) === parSchluessel(v)
 && v.ein.every((q, i) => q === null || g.ein[i] === q);
 if (!gleich) anders.push(this.knotenName(v));
 }
@@ -15453,6 +16670,20 @@ for (;;) {
 const id = praefix === 'E' ? 'E' + (++this.zaehlerE) : 'B' + String(++this.zaehler).padStart(3, '0');
 if (!this.knoten(id) && !this.daten.has(id)) return id;
 }
+}
+hatZeit() {
+return zeitDa() && this.aufgabe.zeitbausteine === true;
+}
+_formVon(typ) {
+return FORMEN[typ] || (istZeitTyp(typ) && this.hatZeit() ? formVon(typ) : null);
+}
+setzeParameter(id, par) {
+if (this.nurLesen || this.istFest(id)) return false;
+const b = this.knoten(id);
+if (!b || !istZeitTyp(b.typ)) return false;
+const vorher = this.merke();
+b.par = klon(par);
+return this.verbuche(vorher);
 }
 _belegteEingaenge() {
 return new Set(this.bloecke.filter((b) => b.typ === 'I').map((b) => b.eingang));
@@ -15497,11 +16728,12 @@ const nr = this.freierMerker();
 if (!nr) return null;
 return this.buche(() => { this.bloecke.push({ id: nr, typ: 'M', ein: [null], ...pos }); return nr; });
 }
-const form = FORMEN[typ];
+const form = this._formVon(typ);
 if (!form) return null;
 return this.buche(() => {
 const id = this.neueId('B');
-this.bloecke.push({ id, typ, ein: form.ein.map(() => null), negEin: form.ein.map(() => 0), negAus: false, ...pos });
+const par = istZeitTyp(typ) ? { par: global.LogoZeitEigenschaften.vorgabePar(typ) } : null;
+this.bloecke.push({ id, typ, ein: form.ein.map(() => null), negEin: form.ein.map(() => 0), negAus: false, ...par, ...pos });
 return id;
 });
 }
@@ -15566,7 +16798,7 @@ return this.buche(() => { zv.ein[von.pin] = null; zn.ein[nach.pin] = quelle; ret
 negiere(id, art, pin) {
 if (this.nurLesen) return false;
 const b = this.bloecke.find((o) => o.id === id);
-if (!b || !FORMEN[b.typ] || this.istFest(id)) return false;
+if (!b || !formVon(b.typ) || this.istFest(id)) return false;
 if (art === 'aus') return this.buche(() => { b.negAus = !b.negAus; return true; });
 if (art !== 'ein' || !Number.isInteger(pin) || pin < 0 || pin >= b.ein.length) return false;
 return this.buche(() => { b.negEin[pin] = b.negEin[pin] ? 0 : 1; return true; });
@@ -15728,7 +16960,7 @@ sperr: [
 ],
 };
 }
-const f = FORMEN[b.typ];
+const f = formVon(b.typ);
 const doppelt = f.negiert && b.negAus;
 const mitte = b.x + f.w / 2;
 const sperr = [
@@ -15736,11 +16968,17 @@ const sperr = [
 { x0: mitte - 14, y0: b.y - 16, x1: mitte + 14, y1: b.y - 3 },           // Nummer über dem Baustein
 ];
 if (doppelt) sperr.push({ x0: b.x + f.w, y0: b.y + f.aus, x1: b.x + f.w + PIN, y1: b.y + f.aus });
+let unten = b.y + f.h;
+if (istZeitTyp(b.typ)) {
+const breite = Math.max(...parZeilenVon(b).map((text) => textBreite(text, 10)));
+unten += zeilenUnter(b) * PAR_ZEILE + 3;
+sperr.push({ x0: mitte - breite / 2, y0: b.y + f.h + 3, x1: mitte + breite / 2, y1: unten });
+}
 return {
 art: 'B', id, typ: b.typ, x: b.x, y: b.y, w: f.w, h: f.h,
 ein: f.ein.map((dy) => ({ x: b.x - PIN, y: b.y + dy })),
 aus: { x: b.x + f.w + PIN + (doppelt ? PIN : 0), y: b.y + f.aus },
-unten: b.y + f.h, sperr,
+unten, sperr,
 };
 }
 geometrien() {
@@ -15832,6 +17070,7 @@ const neg = [];
 b.negEin.forEach((n, k) => { if (n) neg.push(k + 1); });
 if (neg.length) o.neg_ein = neg;
 if (b.negAus) o.neg_aus = true;
+if (b.par !== undefined) o.par = klon(b.par);
 o.x = b.x; o.y = b.y;
 return o;
 });
@@ -15907,11 +17146,13 @@ k = { id: b.id, typ: 'Q', ein: [null], x: 0, y: 0 };
 } else if (b.typ === 'M') {
 if (!MERKER_NUMMERN.includes(b.id)) continue;
 k = { id: b.id, typ: 'M', ein: [null], x: 0, y: 0 };
-} else if (FORMEN[b.typ] && !ausg.has(b.id) && !MERKER_NUMMERN.includes(b.id)) {
+} else if (this._formVon(b.typ) && !ausg.has(b.id) && !MERKER_NUMMERN.includes(b.id)) {
 const negIn = Array.isArray(b.neg_ein) ? b.neg_ein : [];
+const pins = this._formVon(b.typ).ein;
 k = {
-id: b.id, typ: b.typ, ein: FORMEN[b.typ].ein.map(() => null),
-negEin: FORMEN[b.typ].ein.map((_, i) => (negIn.includes(i + 1) ? 1 : 0)), negAus: !!b.neg_aus, x: 0, y: 0,
+id: b.id, typ: b.typ, ein: pins.map(() => null),
+negEin: pins.map((_, i) => (negIn.includes(i + 1) ? 1 : 0)), negAus: !!b.neg_aus,
+...(istZeitTyp(b.typ) ? { par: b.par && typeof b.par === 'object' ? klon(b.par) : {} } : null), x: 0, y: 0,
 };
 } else continue;
 ids.add(b.id);
@@ -15954,7 +17195,7 @@ return { bloecke, pos, zaehler, zaehlerE };
 _kasten(o, p) {
 const f = kastenVon(o.typ);
 return {
-x0: p.x - PIN - RASTER, y0: p.y - 2 * RASTER - 4, x1: p.x + f.w + PIN + RASTER, y1: p.y + f.h + RASTER,
+x0: p.x - PIN - RASTER, y0: p.y - 2 * RASTER - 4, x1: p.x + f.w + PIN + RASTER, y1: p.y + f.h + zeilenUnter(o) * PAR_ZEILE + RASTER,
 ueberlappt(k) { return this.x0 < k.x1 && k.x0 < this.x1 && this.y0 < k.y1 && k.y0 < this.y1; },
 };
 }
@@ -15982,7 +17223,7 @@ const nachNummer = (nummern, nummerVon) => (a, c) => nummern.indexOf(nummerVon(a
 const eingaenge = this.bloecke.filter((b) => b.typ === 'I').map((b, k) => ({ b, k }))
 .sort(nachNummer(this.eingangIds, (b) => b.eingang)).map((o) => o.b);
 eingaenge.forEach((b, i) => { pos[b.id] = { x: L.eingangX, y: L.startY + i * L.eingangAbstand }; });
-const gatter = new Map(this.bloecke.filter((b) => FORMEN[b.typ] || b.typ === 'M').map((b) => [b.id, b]));
+const gatter = new Map(this.bloecke.filter((b) => formVon(b.typ) || b.typ === 'M').map((b) => [b.id, b]));
 const ausHoeheVon = (id) => {
 const b = this.knoten(id);
 return !b ? 0 : kastenVon(b.typ).aus;
@@ -16018,7 +17259,7 @@ for (const { b, wunsch } of eintraege) {
 const h = kastenVon(b.typ).h;
 const y = wunsch === null ? cursor : Math.max(cursor, raster(wunsch - h / 2));
 pos[b.id] = { x, y };
-cursor = y + h + L.zeilenLuecke;
+cursor = y + h + zeilenUnter(b) * PAR_ZEILE + L.zeilenLuecke;
 }
 });
 const qx = Math.max(L.ausgangX, L.spalteX + letzte * L.spaltenAbstand);
@@ -16167,11 +17408,12 @@ return o;
 }
 const sigKlasse = (w) => (w === 1 ? 'le-sig1' : w === 0 ? 'le-sig0' : '');
 function bausteinFigur(typ, o) {
-const f = FORMEN[typ];
+const f = formVon(typ);
 const negEin = o.negEin || [];
 const g = s('g', { class: 'le-figur' });
 g.append(s('rect', { class: 'le-koerper', x: 0, y: 0, width: f.w, height: f.h, rx: 2 }));
-g.append(s('text', { class: 'le-symbol le-symbol-' + typ.toLowerCase(), x: f.w / 2, y: f.h / 2, dy: '0.35em', text: f.symbol }));
+if (f.symbol) g.append(s('text', { class: 'le-symbol le-symbol-' + typ.toLowerCase(), x: f.w / 2, y: f.h / 2, dy: '0.35em', text: f.symbol }));
+else g.append(...global.LogoZeitEigenschaften.zeichen(typ));
 if (o.nummer) g.append(s('text', { class: 'le-nummer', x: f.w / 2, y: -6, text: o.nummer }));
 f.ein.forEach((y, k) => {
 const klasse = 'le-stub ' + ((o.ein && o.ein[k]) || '');
@@ -16272,7 +17514,8 @@ function vorlage(typ) {
 if (typ === 'I') return { figur: eingangKoerper('taster_schliesser', false), box: [-4, -4, EINGANG.w + PIN + 8, EINGANG.h + 8] };
 if (typ === 'Q') return { figur: ausgangKoerper(), box: [-PIN - 4, -4, AUSGANG.w + 2 * PIN + 8, AUSGANG.h + 8] };
 if (typ === 'M') return { figur: ausgangKoerper(null, null, null, true), box: [-PIN - 4, -4, AUSGANG.w + 2 * PIN + 8, AUSGANG.h + 8] };
-return { figur: bausteinFigur(typ, {}), box: [-12, -4, 84, FORMEN[typ].h + 8] };
+const f = formVon(typ);
+return { figur: bausteinFigur(typ, {}), box: [-12, -4, f.w + 24, f.h + 8] };
 }
 const DRUCK_STIL = [
 'text { font-family: Arial, Helvetica, sans-serif; fill: #000; }',
@@ -16335,7 +17578,7 @@ inhalt.push(ausgangFigur(b, { nummer: b.id, kopf: modell.beschriftung(b.id) }));
 inhalt.push(merkerFigur(b, { nummer: b.id }));
 } else {
 inhalt.push(s('g', { class: 'le-knoten le-baustein', transform: `translate(${b.x} ${b.y})` },
-bausteinFigur(b.typ, { nummer: b.id, negEin: b.negEin, negAus: b.negAus })));
+bausteinFigur(b.typ, { nummer: b.id, negEin: b.negEin, negAus: b.negAus }), ...parKnoten(b)));
 }
 }
 return druckSvg('Vorgegebene Schaltung', Math.ceil(groesse.x), Math.ceil(groesse.y), inhalt);
@@ -16376,7 +17619,7 @@ return svg;
 }
 const DEBUG_KOPF = ['# Debug-Informationen LOGO-Editor', 'Jeder Abschnitt ist JSON. Schaltungen stehen im Dateiformat des Editors (neg_ein, neg_aus, Lage x/y); „antwort“ ist die Zahlenliste [bl, aus], die an den Prüfkern geht.'];
 const debugText = (abschnitte) => debug.debugText(DEBUG_KOPF, abschnitte);
-const DEBUG_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anforderungen', 'anzeige', 'ausgangsstellung'];
+const DEBUG_FELDER = ['titel', 'aufgabentext', 'eingaenge', 'ausgaenge', 'anforderungen', 'anzeige', 'ausgangsstellung', 'zeitbausteine'];
 const debugAufgabe = (aufgabe) => debug.nurErlaubte(aufgabe, DEBUG_FELDER);
 function starte(container, aufgabe, optionen) {
 optionen = optionen || {};
@@ -16399,6 +17642,9 @@ const mitZwischenablage = !erstellen && anzeige.zwischenablage === true;
 const mitVollbild = !erstellen && optionen.vollbild === true && typeof document !== 'undefined' && document.fullscreenEnabled === true;
 const fremd = !erstellen && optionen.fremdeWerte === true;
 let fremdeWerte = null;      // was setzeWerte zuletzt bekam: Map(Eingangsnummer oder Baustein-Id → 0 | 1) oder null
+let fremdeReste = {};        // und die Restzeiten dazu: { Baustein-Id: ms }
+const mitZeit = zeitDa() && (erstellen || aufgabe.zeitbausteine === true);
+let restKnoten = new Map();  // Baustein-Id → Textknoten seiner Nummer mit Restzeit, für den Takt
 let lesen = !erstellen && (fremd || optionen.nurLesen === true);   // Lesemodus; editor.sperre() schaltet später dorthin um
 if (!erstellen && mitFeedback && !(global.LogoPruef && global.LogoPruef.bericht)) {
 throw new Error('LogoEditor: Für anzeige.feedback muss LogoPruef (kern/logo-pruef.js) vorher geladen sein.');
@@ -16463,6 +17709,22 @@ zurueck: h('button', { type: 'button', class: 'le-knopf', text: 'Zurück' }),
 weiter: h('button', { type: 'button', class: 'le-knopf', text: 'Weiter' }),
 beenden: h('button', { type: 'button', class: 'le-knopf', title: 'Zurück in den Bearbeitungsmodus', text: 'Beenden' }),
 };
+const uhr = mitZeit && !fremd ? new EditorTeile.Uhr({
+dialog: { oeffne: (...argumente) => dialoge.oeffne(...argumente), schliesse: () => dialoge.schliesse() },
+kennung,
+lies: () => uhrzeit() || 0,
+stelle: (ms) => {
+if (!sim || !sim.zeit) return;
+sim.zeit.stelleUhr(ms);
+sim.zustand = sim.zeit.zustand();
+zeichne();
+},
+}) : null;
+function uhrzeit() {
+if (!sim) return null;
+if (sim.zeit) return sim.zeit.kalender();
+return sim.zustand.uhr === undefined ? null : sim.zustand.uhr;
+}
 const schwingtHinweis = h('span', {
 class: 'le-schwingt-hinweis', role: 'alert', hidden: true,
 title: 'Die Simulation ist angehalten, bis ein Eingang wieder wechselt.', text: 'Die Schaltung schwingt',
@@ -16477,7 +17739,7 @@ erstellt ? erstellt.seitenwahl : null,
 (knoepfe.pruefen || knoepfe.muster) ? gruppe('Prüfen', knoepfe.pruefen, knoepfe.muster) : null,
 erstellt ? erstellt.pruefHinweis : null,
 h('span', { class: 'le-abstand' }),
-schwingtHinweis, knoepfe.zuruecksetzen, knoepfe.simulation);
+schwingtHinweis, uhr ? uhr.element : null, knoepfe.zuruecksetzen, knoepfe.simulation);
 const musterText = h('span', { class: 'le-seitenband-text' });
 const musterBand = mitMuster ? seitenband('', { hidden: true }, musterText, knoepfe.musterZurueck) : null;
 const lesenBand = seitenband('le-lesenband', { role: 'status', hidden: !lesen },
@@ -16491,15 +17753,23 @@ wdText);
 const leiste = h('div', { class: 'le-bausteine-innen' });
 const leisteRahmen = h('div', { class: 'le-bausteine' }, leiste);
 const leistenEintraege = new Map();
-for (const gruppe of GRUPPEN) {
-leiste.append(h('div', { class: 'le-gruppe', text: gruppe.name }));
-for (const typ of gruppe.typen) {
+const leistenName = (typ) => (istZeitTyp(typ) && global.LogoZeitEigenschaften.LEISTENNAMEN[typ]) || typName(typ);
+const baueGruppe = (ziel, name, typen) => {
+ziel.append(h('div', { class: 'le-gruppe', text: name }));
+for (const typ of typen) {
 const v = vorlage(typ);
 const mini = s('svg', { class: 'le-mini', viewBox: v.box.join(' '), width: 42, height: Math.round(42 * v.box[3] / v.box[2]) }, v.figur);
-const eintrag = EditorTeile.leistenzug.eintragsKnopf({ daten: { 'data-typ': typ }, titel: TYPINFO[typ], name: TYPNAMEN[typ], bild: mini });
+const titel = TYPINFO[typ] || global.LogoZeitEigenschaften.INFO[typ];
+const eintrag = EditorTeile.leistenzug.eintragsKnopf({ daten: { 'data-typ': typ }, titel, name: leistenName(typ), bild: mini });
 leistenEintraege.set(typ, eintrag);
-leiste.append(eintrag);
+ziel.append(eintrag);
 }
+};
+for (const gruppe of GRUPPEN) baueGruppe(leiste, gruppe.name, gruppe.typen);
+const zeitGruppe = mitZeit ? h('div', { class: 'le-zeitgruppe' }) : null;
+if (zeitGruppe) {
+baueGruppe(zeitGruppe, 'Zeitfunktionen', global.LogoZeitEigenschaften.TYPEN);
+leiste.append(zeitGruppe);
 }
 const rasterId = `le-raster-${kennung}`;
 const rasterMuster = rastermuster(rasterId, RASTER, 'le-rasterpunkt');
@@ -16600,6 +17870,8 @@ const markierte = markierteIds();
 const schwinger = schwingendeIds();
 const wd = sim && sim.replay;
 const letzterSchritt = !!wd && wd.schritt === wd.zustaende.length - 1;
+const reste = restzeiten();
+restKnoten = new Map();
 const knoten = [];
 for (const b of modell.bloecke) {
 const sig = signal(b.id);
@@ -16633,10 +17905,16 @@ class: 'le-knoten le-baustein' + (sig === 1 ? ' le-rot' : '') + (gewaehlt ? ' le
 'data-art': 'knoten', 'data-id': b.id, transform: `translate(${b.x} ${b.y})`,
 });
 if (gewaehlt) {
-const f = FORMEN[b.typ];
+const f = formVon(b.typ);
 g.append(s('rect', { class: 'le-halo', x: -4, y: -4, width: f.w + 8, height: f.h + 8 }));
 }
-g.append(fig);
+g.append(fig, ...parKnoten(b));
+if (istZeitTyp(b.typ) && reste[b.id] !== undefined) {
+const nummer = fig.querySelector('.le-nummer');
+nummer.classList.add('le-restzeit');
+nummer.textContent = nummerMitRest(b.id, reste[b.id]);
+restKnoten.set(b.id, nummer);
+}
 knoten.push(g);
 }
 }
@@ -16648,12 +17926,25 @@ if (!schwinger.has(id)) continue;
 const kasten = kastenVon(modell.knoten(id).typ);
 g.classList.add('le-schwingend');
 g.prepend(s('rect', { class: 'le-schwingmarke', x: -7, y: -7, width: kasten.w + 14, height: kasten.h + 14, rx: 5 }));
-g.append(s('text', { class: 'le-schwingtext', x: kasten.w / 2, y: kasten.h + 22, 'text-anchor': 'middle', text: 'schwingt' }));
+const unter = zeilenUnter(modell.knoten(id)) * PAR_ZEILE;
+g.append(s('text', { class: 'le-schwingtext', x: kasten.w / 2, y: kasten.h + 22 + unter, 'text-anchor': 'middle', text: 'schwingt' }));
 }
 }
 knotenEbene.replaceChildren(...knoten);
 zeichneVorschau();
 aktualisiereAnzeige();
+}
+function restzeiten() {
+if (fremd) return fremdeReste;
+if (!sim) return {};
+return sim.zeit ? sim.zeit.restzeiten() : sim.zustand.rest || {};
+}
+function zeichneZeit() {
+const reste = restzeiten();
+for (const [id, knoten] of restKnoten) {
+if (reste[id] !== undefined) knoten.textContent = nummerMitRest(id, reste[id]);
+}
+if (uhr) uhr.zeichne();
 }
 function zeichneVorschau() {
 const aktion = zug.aktion;
@@ -16695,6 +17986,13 @@ zeigeZoom({ knoepfe, ansicht });
 knoepfe.simulation.textContent = laeuft ? 'Simulation beenden' : 'Simulation starten';
 knoepfe.simulation.classList.toggle('le-laeuft', laeuft);
 knoepfe.zuruecksetzen.hidden = !laeuft || !!wd;
+if (zeitGruppe) zeitGruppe.hidden = !modell.hatZeit();
+if (istZeitTyp(platzTyp) && !modell.hatZeit()) platzTyp = null;      // die Freigabe wurde zurückgenommen
+if (uhr) {
+uhr.element.hidden = uhrzeit() === null;
+uhr.element.querySelector('.le-uhr-knopf').hidden = !!wd;      // beim Nachspielen steht die Uhr
+if (!uhr.element.hidden) uhr.zeichne();
+}
 if (knoepfe.pruefen) knoepfe.pruefen.disabled = laeuft;
 wurzel.classList.toggle('le-lesen', lesen);
 lesenBand.hidden = !lesen;
@@ -16748,13 +18046,14 @@ text = 'Taster mit gedrückter Maustaste betätigen (beim Loslassen springen sie
 } else if (lesen) {
 text = 'Nur Ansicht: Die Schaltung lässt sich nicht mehr ändern. Ziehen mit der Maus verschiebt die Ansicht, Strg+Mausrad zoomt, „Simulation starten“ probiert die Schaltung aus.';
 } else if (platzTyp) {
-text = `${TYPNAMEN[platzTyp]} platzieren: auf die Arbeitsfläche klicken (Esc bricht ab).`;
+text = `${typName(platzTyp)} platzieren: auf die Arbeitsfläche klicken (Esc bricht ab).`;
 } else if (aufgabenSeite()) {
 text = erstellt.statusText();
 } else {
 text = 'Bausteine, Ein- und Ausgänge aus der Leiste auf die Fläche ziehen. Verbinden: vom Ausgang (rechts) zu einem Eingang (links) ziehen oder umgekehrt. '
 + 'Ein Leitungsende am Eingang lässt sich umhängen oder ins Leere ziehen (löscht). Doppelklick auf einen Pin negiert ihn. '
 + (erstellen ? 'Doppelklick auf einen Ein- oder Ausgang öffnet Nummer, Name, Beschreibung und Schaltverhalten. ' : '')
++ (modell.hatZeit() ? 'Doppelklick auf eine Zeitfunktion (oder Enter) öffnet ihre Zeiten. ' : '')
 + 'Rechtsklick öffnet ein Menü (Eigenschaften, Hilfe, Löschen). Rahmen aufziehen, Umschalt+Klick oder Strg+A wählt mehrere Teile, Pfeiltasten verschieben, Entf löscht, Strg+Mausrad zoomt.';
 }
 statusZeile.textContent = text;
@@ -16798,7 +18097,7 @@ eintraege = [['Löschen', loescheAuswahl]];
 waehleKnoten([knotenId]);
 const typ = modell.knoten(knotenId).typ;
 eintraege = [['Hilfe', () => zeigeHilfe(typ)], ['Löschen', loescheAuswahl]];
-if (typ === 'I' || typ === 'Q' || typ === 'M') eintraege.unshift(['Eigenschaften', () => oeffneEigenschaften(knotenId)]);
+if (hatEigenschaften(typ)) eintraege.unshift(['Eigenschaften', () => oeffneEigenschaften(knotenId)]);
 }
 } else {
 const ziel = e.target.closest ? e.target.closest('[data-art="leitung"]') : null;
@@ -16810,6 +18109,7 @@ eintraege = [['Löschen', loescheAuswahl]];
 zeichne();
 if (eintraege) oeffneMenue(e, eintraege);
 }
+const hatEigenschaften = (typ) => typ === 'I' || typ === 'Q' || typ === 'M' || istZeitTyp(typ);
 function zeigeHilfe(typ) {
 const hilfe = (global.LOGO_HILFE || {})[typ];
 const inhalt = h('div', { class: 'le-dialog-inhalt' });
@@ -16831,8 +18131,9 @@ oeffneDialog(hilfe ? hilfe.titel : 'Hilfe', inhalt, true).focus({ preventScroll:
 }
 function oeffneEigenschaften(id) {
 const b = modell.knoten(id);
-if (!b || (b.typ !== 'I' && b.typ !== 'Q' && b.typ !== 'M')) return;
-if (modell.istFest(id)) { meldeFest(modell.festSatz([id], 'umbeschriften')); return; }
+if (!b || !hatEigenschaften(b.typ)) return;
+if (modell.istFest(id)) { meldeFest(modell.festSatz([id], istZeitTyp(b.typ) ? 'ändern' : 'umbeschriften')); return; }
+if (istZeitTyp(b.typ)) { oeffneZeiten(b); return; }
 const istEingang = b.typ === 'I';
 const istMerker = b.typ === 'M';
 const feld = (name) => `le-f-${kennung}-${name}`;
@@ -16910,6 +18211,20 @@ oeffneDialog(istEingang ? 'Eigenschaften – Eingang' : istMerker ? 'Eigenschaft
 if (istMerker) { wahlNummer.focus({ preventScroll: true }); return; }
 feldName.focus({ preventScroll: true });
 feldName.select();
+}
+function oeffneZeiten(b) {
+const eigenschaften = global.LogoZeitEigenschaften;
+const par = global.LogoZeit.pruefePar(b.typ, b.par).length ? eigenschaften.vorgabePar(b.typ) : b.par;
+const { form, fokus } = eigenschaften.formular(b.typ, par, kennung, {
+abbrechen: schliesseDialog,
+uebernimm: (neu) => {
+const anders = modell.setzeParameter(b.id, neu);
+schliesseDialog();
+if (anders) geaendert();
+},
+});
+oeffneDialog(`Eigenschaften – ${typName(b.typ)} ${b.id}`, form, false);
+fokus.focus({ preventScroll: true });
 }
 function pruefeLoesung() {
 if (!kannPruefen() || sim) return null;
@@ -16997,7 +18312,7 @@ const status = { ok: 'erfüllt', falsch: 'verletzt', offen: 'erfüllt, aber nich
 liste.append(spalte.zeile({
 k, art, text, grund: art === 'offen' ? grund : null, grundK,
 klassen: [rm.aktiv === k && !rm.veraltet ? 'aktiv' : null, rm.veraltet ? 'alt' : null].filter(Boolean),
-anhang: art === 'falsch' && klickbar ? [h('span', { class: 'le-fb-grund', text: r.ablauf ? 'Klicken zeigt Fehler und Ablauf' : 'Klicken zeigt die beteiligten Teile' })] : [],
+anhang: art === 'falsch' && klickbar ? [h('span', { class: 'le-fb-grund', text: r.ablauf || r.spur ? 'Klicken zeigt Fehler und Ablauf' : 'Klicken zeigt die beteiligten Teile' })] : [],
 punkte: r.punkte > 0 ? `${r.erreicht}/${r.punkte}` : null,
 tag: klickbar ? 'button' : 'div',
 attribute: Object.assign(klickbar ? { type: 'button', 'data-zeile': k } : { role: 'group' }, { 'aria-label': `${status}: ${text}` }),
@@ -17015,10 +18330,19 @@ const r = rm.bericht.ergebnisse[k];
 if (!r || r.erfuellt) return;
 const anf = k === 0 ? null : aufgabe.anforderungen[k - 1];
 let beteiligte = [];
-try { beteiligte = anf ? modell.beteiligte(anf.ausdruck) : []; } catch (_) { /* fehlerhafter Ausdruck: dann nichts hervorheben */ }
+try {
+beteiligte = anf ? [...new Set(ausdrueckeVon(anf).flatMap((ausdruck) => modell.beteiligte(ausdruck)))] : [];
+} catch (_) { /* fehlerhafter Ausdruck: dann nichts hervorheben */ }
 rm.aktiv = k;
 rm.markiert = beteiligte;
-if (r.ablauf) {
+if (Array.isArray(r.spur) && r.spur.length && zeitDa()) {
+const zeilen = r.gegenbeispiel || r.spur.map((e) => e.text);
+const letzter = r.spur.length - 1;
+starteWiedergabe({
+zeile: k, text: r.text, spur: r.spur, schwinger: r.schwingend,
+gegenbeispiel: zeilen.slice(0, letzter).concat(zeilen.slice(letzter).join(' ')),
+});
+} else if (r.ablauf) {
 starteWiedergabe({
 zeile: k, text: r.text, start: r.start, ablauf: r.ablauf, gegenbeispiel: r.gegenbeispiel || [],
 });
@@ -17063,6 +18387,7 @@ geaendert();
 }
 let abgebaut = false;
 function beende() {
+haltZeit();
 if (erstellt) erstellt.beende();
 abgebaut = true;
 aufraeumer.splice(0).forEach((aufraeumen) => aufraeumen());
@@ -17240,12 +18565,11 @@ quelle, ursprung: quelle ? { ziel: pin.id, pin: pin.pin } : null,
 zeichneVorschau();
 }
 function knotenGedrueckt(e, p, id) {
-if (erstellen && !e.shiftKey) {
+const art = modell.knoten(id) && modell.knoten(id).typ;
+if ((erstellen ? hatEigenschaften(art) : istZeitTyp(art)) && !e.shiftKey) {
 const l = letzterKnotenKlick;
-const k = modell.knoten(id);
 letzterKnotenKlick = { id, zeit: e.timeStamp, cx: e.clientX, cy: e.clientY };
-if (l && l.id === id && e.timeStamp - l.zeit <= DOPPELKLICK_MS && Math.hypot(e.clientX - l.cx, e.clientY - l.cy) <= 8
-&& k && (k.typ === 'I' || k.typ === 'Q' || k.typ === 'M')) {
+if (l && l.id === id && e.timeStamp - l.zeit <= DOPPELKLICK_MS && Math.hypot(e.clientX - l.cx, e.clientY - l.cy) <= 8) {
 letzterKnotenKlick = null;
 waehleKnoten([id]);
 zeichne();
@@ -17406,7 +18730,7 @@ verschiebe: verschiebeAuswahl,
 eigenschaften: () => {
 const ids = auswahl.ids();
 const b = ids.length === 1 ? modell.knoten(ids[0]) : null;
-return b && (b.typ === 'I' || b.typ === 'Q' || b.typ === 'M') ? () => oeffneEigenschaften(b.id) : null;
+return b && hatEigenschaften(b.typ) ? () => oeffneEigenschaften(b.id) : null;
 },
 esc: () => {
 if (platzTyp) platzTyp = null; else auswahl.leere();
@@ -17427,12 +18751,15 @@ statusZeile.textContent = 'Simulation nicht möglich: ' + netz.fehler.join(' ');
 return false;
 }
 eIndex = new Map(netz.eingaenge.map((e, i) => [e.id, i]));
-let zustand = LogoSim.einschalten(netz, replay ? [] : satz.schalterStart(seite.id, netz));
+let zustand = null, steuerung = null;
 if (replay) {
-replay.zustaende = spieleAblauf(netz, replay.start, replay.ablauf);
+replay.zustaende = wiedergabeZustaende(netz, replay);
 replay.schritt = 0;
 zustand = replay.zustaende[0];
-}
+} else if (modell.hatZeit()) {
+steuerung = baueSteuerung(netz, satz.schalterStart(seite.id, netz));
+zustand = steuerung.zustand();
+} else zustand = LogoSim.einschalten(netz, satz.schalterStart(seite.id, netz));
 sim = {
 netz,
 planIndex: new Map(netz.plan.map((b, j) => [b.id, j])),
@@ -17440,11 +18767,40 @@ zustand,
 gehalten: new Map(),
 halteZahl: netz.eingaenge.map(() => 0),
 replay: replay || null,
+zeit: steuerung,
 };
 return true;
 }
+function baueSteuerung(netz, schalter) {
+const steuerung = new global.LogoZeitSteuerung(netz, {
+maske: schalter.reduce((maske, i) => maske | (1 << (i - 1)), 0),
+beginn: typeof optionen.beginn === 'number' ? optionen.beginn : global.ElektroKalender.vonOrtszeit(new Date()),
+keim: optionen.keim, jetzt: optionen.jetzt, takt: optionen.takt,
+melde: (art) => {
+if (!sim || sim.zeit !== steuerung) return;
+if (art === 'schritt') { sim.zustand = steuerung.zustand(); zeichne(); } else zeichneZeit();
+},
+});
+return steuerung;
+}
+function wiedergabeZustaende(netz, replay) {
+const spur = replay.spur;
+if (!spur) return spieleAblauf(netz, replay.start, replay.ablauf);
+if (spur[0].bei !== undefined) return global.LogoZeitSteuerung.spiele(netz, spur, LogoSim.namensraum(aufgabe));
+return spur.map((e, i) => {
+const werte = netz.plan.map((b) => e.werte[b.id]);
+const schwingt = !!replay.schwinger && i === spur.length - 1;
+return { maske: e.maske, werte, aus: netz.ausgaenge.map((a) => werte[a.block]), stabil: !schwingt, schwinger: schwingt ? replay.schwinger : [] };
+});
+}
+function haltZeit() {
+if (sim && sim.zeit) sim.zeit.stoppe();
+}
 function wechsle(i) {
-sim.zustand = LogoSim.schritt(sim.netz, sim.zustand, i + 1);
+if (sim.zeit) {
+sim.zeit.kippe(i);
+sim.zustand = sim.zeit.zustand();
+} else sim.zustand = LogoSim.schritt(sim.netz, sim.zustand, i + 1);
 zeichne();
 }
 function simZeigerRunter(e) {
@@ -17475,9 +18831,12 @@ if (neu === 'simulation') {
 zug.aktion = null; platzTyp = null; auswahl.leere(); status.meldung = '';
 svg.style.cursor = ''; pinMarke.setAttribute('display', 'none');
 if (replay && sim && !sim.replay) satz.merkeSchalter(seite.id, sim.netz, sim.zustand.maske);   // läuft schon eine Simulation, wird sie ersetzt
+const vorher = sim;
 if (!simStarten(replay)) return;
+if (vorher && vorher.zeit) vorher.zeit.stoppe();
 } else {
 if (sim && !sim.replay) satz.merkeSchalter(seite.id, sim.netz, sim.zustand.maske);
+haltZeit();
 sim = null;
 }
 modusName = neu;
@@ -17501,7 +18860,10 @@ knoepfe.zurueck.addEventListener('click', () => geheZuSchritt(sim.replay.schritt
 knoepfe.weiter.addEventListener('click', () => geheZuSchritt(sim.replay.schritt + 1));
 knoepfe.zuruecksetzen.addEventListener('click', () => {
 if (!sim || sim.replay) return;
-sim.zustand = LogoSim.einschalten(sim.netz, []);
+if (sim.zeit) {
+sim.zeit.zuruecksetzen();
+sim.zustand = sim.zeit.zustand();
+} else sim.zustand = LogoSim.einschalten(sim.netz, []);
 satz.vergissSchalter(seite.id);
 sim.gehalten.clear();                         // später losgelassene Taster dürfen nichts mehr bewirken
 sim.halteZahl.fill(0);
@@ -17535,13 +18897,14 @@ laeuft: true,
 seite: seite.id,
 maske: z.maske,
 eingaenge: sim.netz.eingaenge.map((e, i) => ({ id: e.id, art: e.art, betaetigt: (z.maske >> i) & 1, signal: signale[i] })),
-bausteine: sim.netz.plan.map((b, j) => ({ id: b.id, typ: b.typ, quellen: b.quellen.map(quelleText), negEin: b.negEin, negAus: b.negAus, wert: z.werte[j] })),
+bausteine: sim.netz.plan.map((b, j) => ({ id: b.id, typ: b.typ, quellen: b.quellen.map(quelleText), negEin: b.negEin, negAus: b.negAus, par: b.par, wert: z.werte[j] })),
+uhr: uhrzeit(), restzeiten: restzeiten(),
 ausgaenge: sim.netz.ausgaenge.map((a) => ({ id: a.id, wert: z.werte[a.block] })),
 schwingt: !z.stabil,
 schwinger: z.schwinger,
 ablaufwiedergabe: sim.replay ? {
 zeile: sim.replay.zeile, text: sim.replay.text, schritt: sim.replay.schritt, start: sim.replay.start,
-ablauf: sim.replay.ablauf, gegenbeispiel: sim.replay.gegenbeispiel,
+ablauf: sim.replay.ablauf, spur: sim.replay.spur, gegenbeispiel: sim.replay.gegenbeispiel,
 } : null,
 };
 }
@@ -17625,8 +18988,9 @@ meldung: (text, fehler) => { if (erstellt) erstellt.meldung(text, fehler); },
 beende,
 };
 if (fremd) {
-editor.setzeWerte = (werte) => {
+editor.setzeWerte = (werte, reste) => {
 fremdeWerte = werte ? new Map(Object.entries(werte)) : null;
+fremdeReste = werte && reste ? { ...reste } : {};
 zeichne();
 };
 }
@@ -17646,8 +19010,8 @@ standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, dateiname
 druckBausteine, druckVorlage,
 _modell: {
 Modell, neu: (aufgabe) => new Modell(aufgabe), FORMEN, wegBerechnen, routeLeitungen, verzweigungen, raster, LAYOUT,
-Seiten, ausdruckGroessen, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
-dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN, MERKER_NUMMERN, ART_VORGABE,
+Seiten, ausdruckGroessen, ausdrueckeVon, spieleAblauf, zeitdiagramm, kastenVon, rueckmeldungAnzeige, standErzeugen, standLesen, standAlsText, standAlsSkript, seiteAlsHtml, STAND_ANFANG, STAND_ENDE,
+dateiname, formatiereJson, EINGANG_NUMMERN, AUSGANG_NUMMERN, MERKER_NUMMERN, ART_VORGABE, zeitDa, istZeitTyp,
 },
 };
 global.LogoEditor = LogoEditor;

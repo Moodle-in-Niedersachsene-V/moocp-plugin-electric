@@ -280,8 +280,10 @@ Wer nach Augenmaß bewerten will, trägt die Punkte beim Nachbewerten ein.
 
 Beide Aufgabenarten können die Zeitfunktionen der LOGO! anbieten: Ein-/Ausschaltverzögerung, Wochenschaltuhr, Jahresschaltuhr, Komfortschalter, asynchroner Impulsgeber, Zufallsgenerator und Treppenlichtschalter. Im Erstellmodus gibt das Häkchen „Zeitfunktionen“ sie frei (im Stromlaufplan, sobald die Aufgabe eine LOGO! anbietet); solange ein Zeitbaustein liegt, lässt es sich nicht abschalten. Ohne das Häkchen ändert sich für die Aufgabe nichts.
 
+![Der Editor in der Simulation mit Zeitfunktionen: oben Datum und Uhrzeit mit „Uhr stellen“, über den Bausteinen die Restzeiten](docs/images/editor-zeit.png)
+
 - **Bauen:** Die Bausteine stehen in der Leiste unter „Zeitfunktionen“. Doppelklick, Enter oder Rechtsklick öffnet die Eigenschaften mit Zeiten, Wochentagen, Schaltzeiten oder Daten; unter dem Baustein steht, was eingestellt ist.
-- **Simulieren:** Die Zeiten laufen in Echtzeit, im Baustein steht die Restzeit („noch 4,2 s“). Die Uhr zeigt Wochentag, Datum und Uhrzeit; mit „Uhr stellen“ springt man zu einer Schaltzeit, laufende Zeiten laufen davon ungestört weiter. „Zurücksetzen“ behält die gestellte Uhr. Zeitrelais im Stromlaufplan laufen auf derselben Zeit.
+- **Simulieren:** Die Zeiten laufen in Echtzeit, über dem Baustein steht die Restzeit („noch 4,2 s“). Die Uhr zeigt Wochentag, Datum und Uhrzeit; mit „Uhr stellen“ springt man zu einer Schaltzeit, laufende Zeiten laufen davon ungestört weiter. „Zurücksetzen“ behält die gestellte Uhr. Zeitrelais im Stromlaufplan laufen auf derselben Zeit.
 - **Bewertung:** Anforderungen können beschreiben, was wann betätigt wird und in welchen Zeitfenstern was gelten muss („leuchtet nach dem Loslassen noch 60 Sekunden“). Alle anderen Anforderungen prüfen jede Reihenfolge, in der Zeiten ablaufen können, ohne die Dauern zu kennen. Die KI formuliert beides mit Ihnen; bei der Prüfung der Aufgabe meldet das Plugin Zeiten der Musterlösung, die keine Anforderung bemerkt. Das Gegenbeispiel zu einer verletzten Zeitanforderung lässt sich im Logikeditor nachspielen; der Stromlaufplan zeigt es als Liste.
 - **Was fehlt:** Das Verhalten ist nach Handbuch und Hilfe nachgebaut, aber **nicht mit einer echten LOGO! verglichen**. **Remanenz** und **Parameterschutz** werden nicht simuliert, und der **Zufallsgenerator** ist nicht vorhersagbar. Bei Aufgaben mit Zeitfunktionen nennt die Rückmeldung keinen „einzigen Fehler“.
 
@@ -390,7 +392,7 @@ Für die Stromlaufplanaufgabe stehen Aufgaben- und Planformat, die Sprache der A
 powershell -ExecutionPolicy Bypass -File docs\images\quelle\bilder.ps1 [-Chrome <Pfad zur chrome.exe>]
 ```
 
-erzeugt die Bilder der README mit Chrome ohne Fenster: `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png` und `editor-ausprobieren.png` aus `docs/images/quelle/szene.html` (Logikeditor, Aufgabe aus `test/logik/beispiele/muehle-band`) und `stromlaufplan-editor.png`, `stromlaufplan-simulation.png`, `stromlaufplan-pruefen.png` und `stromlaufplan-erstellen.png` aus `plan-szene.html` (Stromlaufplan-Editor, Aufgabe aus `test/stromlaufplan/beispiele/selbsthaltung`). `szene.js` und `plan-szene.js` bringen den Editor in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
+erzeugt die Bilder der README mit Chrome ohne Fenster: `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png`, `editor-ausprobieren.png` und `editor-zeit.png` aus `docs/images/quelle/szene.html` (Logikeditor, Aufgaben aus `test/logik/beispiele/muehle-band` und `treppenhaus`) und `stromlaufplan-editor.png`, `stromlaufplan-simulation.png`, `stromlaufplan-pruefen.png` und `stromlaufplan-erstellen.png` aus `plan-szene.html` (Stromlaufplan-Editor, Aufgabe aus `test/stromlaufplan/beispiele/selbsthaltung`). `szene.js` und `plan-szene.js` bringen den Editor in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
 
 ## Entwicklerseiten
 
