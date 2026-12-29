@@ -1,0 +1,292 @@
+{
+  "titel": "Zeitrelais und LOGO!",
+  "aufgabentext": "Der Schalter S1 schaltet die Leuchte P1 nach 3 Sekunden über das Zeitrelais K1 und die Leuchte P2 nach 5 Sekunden über die LOGO!.",
+  "betriebsmittel": [
+    {
+      "kennzeichen": "S1",
+      "art": "schalter"
+    },
+    {
+      "kennzeichen": "K1",
+      "art": "zeitrelais_anzug"
+    },
+    {
+      "kennzeichen": "P1",
+      "art": "leuchte"
+    },
+    {
+      "kennzeichen": "P2",
+      "art": "leuchte"
+    },
+    {
+      "kennzeichen": "K9",
+      "art": "logo"
+    }
+  ],
+  "zeitbausteine": true,
+  "anforderungen": [
+    {
+      "id": "nacheinander",
+      "art": "zeitablauf",
+      "punkte": 2,
+      "text": "Erst leuchtet P1, dann P2.",
+      "beginn": "2026-03-02T07:59:50",
+      "ablauf": [
+        {
+          "bei": 1,
+          "ein": [
+            "S1"
+          ]
+        },
+        {
+          "bei": 10,
+          "aus": [
+            "S1"
+          ]
+        }
+      ],
+      "erwartet": [
+        {
+          "von": 1,
+          "bis": 3.9,
+          "gilt": "nicht P1 und nicht P2"
+        },
+        {
+          "von": 4,
+          "bis": 5.9,
+          "gilt": "P1 und nicht P2"
+        },
+        {
+          "von": 6,
+          "bis": 9.9,
+          "gilt": "P1 und P2"
+        }
+      ]
+    },
+    {
+      "id": "aus",
+      "art": "zeitablauf",
+      "punkte": 2,
+      "text": "Nach dem Ausschalten sind beide aus.",
+      "beginn": "2026-03-02T07:59:50",
+      "ablauf": [
+        {
+          "bei": 1,
+          "ein": [
+            "S1"
+          ]
+        },
+        {
+          "bei": 10,
+          "aus": [
+            "S1"
+          ]
+        }
+      ],
+      "erwartet": [
+        {
+          "von": 10.5,
+          "bis": 15,
+          "gilt": "nicht P1 und nicht P2"
+        }
+      ]
+    }
+  ],
+  "anzeige": {
+    "feedback": true,
+    "musterloesung": false,
+    "export": false
+  },
+  "ausgangsstellung": {
+    "bauteile": [],
+    "leitungen": []
+  },
+  "musterloesung": {
+    "bauteile": [
+      {
+        "id": "L1",
+        "typ": "schiene",
+        "leiter": "L1",
+        "x": 40,
+        "y": 40,
+        "laenge": 2000
+      },
+      {
+        "id": "L2",
+        "typ": "schiene",
+        "leiter": "L2",
+        "x": 40,
+        "y": 80,
+        "laenge": 2000
+      },
+      {
+        "id": "L3",
+        "typ": "schiene",
+        "leiter": "L3",
+        "x": 40,
+        "y": 120,
+        "laenge": 2000
+      },
+      {
+        "id": "N",
+        "typ": "schiene",
+        "leiter": "N",
+        "x": 40,
+        "y": 1120,
+        "laenge": 2000
+      },
+      {
+        "id": "PE",
+        "typ": "schiene",
+        "leiter": "PE",
+        "x": 40,
+        "y": 1160,
+        "laenge": 2000
+      },
+      {
+        "id": "S1",
+        "typ": "schalter_s",
+        "bmk": "S1",
+        "x": 160,
+        "y": 400
+      },
+      {
+        "id": "F1",
+        "typ": "ls1",
+        "bmk": "F1",
+        "x": 380,
+        "y": 400
+      },
+      {
+        "id": "A1",
+        "typ": "spule_anzug",
+        "bmk": "K1",
+        "x": 600,
+        "y": 640,
+        "zeit": 3
+      },
+      {
+        "id": "R1",
+        "typ": "schliesser_anzug",
+        "bmk": "K1",
+        "x": 820,
+        "y": 400
+      },
+      {
+        "id": "P1",
+        "typ": "leuchte",
+        "bmk": "P1",
+        "x": 1040,
+        "y": 640
+      },
+      {
+        "id": "P2",
+        "typ": "leuchte",
+        "bmk": "P2",
+        "x": 1260,
+        "y": 800
+      },
+      {
+        "id": "K",
+        "typ": "logo",
+        "bmk": "K9",
+        "x": 1480,
+        "y": 560,
+        "inneres": {
+          "bloecke": [
+            {
+              "id": "B1",
+              "typ": "EAV",
+              "ein": [
+                "I1"
+              ],
+              "par": {
+                "th": 5000,
+                "tl": 0
+              }
+            },
+            {
+              "id": "Q1",
+              "typ": "Q",
+              "ein": [
+                "B1"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "leitungen": [
+      {
+        "id": "W1",
+        "von": "L1",
+        "nach": "S1.o"
+      },
+      {
+        "id": "W2",
+        "von": "L1",
+        "nach": "F1.o1"
+      },
+      {
+        "id": "W3",
+        "von": "S1.u",
+        "nach": "A1.o"
+      },
+      {
+        "id": "W4",
+        "von": "A1.u",
+        "nach": "N"
+      },
+      {
+        "id": "W5",
+        "von": "P1.u",
+        "nach": "N"
+      },
+      {
+        "id": "W6",
+        "von": "P2.u",
+        "nach": "N"
+      },
+      {
+        "id": "W7",
+        "von": "F1.u1",
+        "nach": "K.l1"
+      },
+      {
+        "id": "W8",
+        "von": "K.n",
+        "nach": "N"
+      },
+      {
+        "id": "W9",
+        "von": "S1.u",
+        "nach": "K.i1"
+      },
+      {
+        "id": "W10",
+        "von": "L1",
+        "nach": "K.q11"
+      },
+      {
+        "id": "W11",
+        "von": "L1",
+        "nach": "K.q21"
+      },
+      {
+        "id": "W12",
+        "von": "L1",
+        "nach": "R1.o"
+      },
+      {
+        "id": "W13",
+        "von": "R1.u",
+        "nach": "P1.o"
+      },
+      {
+        "id": "W14",
+        "von": "K.q12",
+        "nach": "P2.o"
+      }
+    ]
+  }
+}

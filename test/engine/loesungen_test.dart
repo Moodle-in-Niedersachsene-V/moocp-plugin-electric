@@ -1,8 +1,8 @@
-// Die Musterlösungen je Engine-Nummer (`loesungen/<nummer>/`): Jede Engine,
-// deren Lösungen die aktuelle laut Liste öffnet, hat welche, und der Editor von
-// heute liest sie (`standLesen`) und bewertet sie mit der vollen Punktzahl. So
-// fällt auf, wenn eine neue Engine alte Lösungen nicht mehr öffnet. Die Ordner
-// freigegebener Engines ändert niemand. Kein Maxima nötig.
+// Die Musterlösungen je Engine-Nummer (`loesungen/<nummer>/<art>/<name>/`):
+// Jede Engine, deren Lösungen die aktuelle laut Liste öffnet, hat welche, und
+// der Editor von heute liest sie (`standLesen`) und bewertet sie mit der vollen
+// Punktzahl. So fällt auf, wenn eine neue Engine alte Lösungen nicht mehr
+// öffnet. Die Ordner freigegebener Engines ändert niemand. Kein Maxima nötig.
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,62 +24,107 @@ class _Editor extends JsZugriff {
   _Editor(super.engine);
 }
 
+const _arten = ['logik', 'stromlaufplan'];
 const _dateien = ['aufgabe.json', 'stand.json', 'abgabe.txt'];
 
 String _lies(String pfad) =>
     File(pfad).readAsStringSync().replaceAll('\r\n', '\n').trimRight();
+
+/// Die Namen der Musterlösungen der Engine [nummer] für die Aufgabenart [art].
+List<String> _namen(int nummer, String art) {
+  final ordner = Directory('test/engine/loesungen/$nummer/$art');
+  if (!ordner.existsSync()) return const [];
+  return [
+    for (final e in ordner.listSync().whereType<Directory>())
+      e.uri.pathSegments.lastWhere((t) => t.isNotEmpty),
+  ]..sort();
+}
 
 void main() {
   final nummern = [
     for (var n = engineListe.last.oeffnetLoesungenAb; n <= aktuelleEngine; n++)
       n,
   ];
-  late _Editor logik;
-  late _Editor plan;
+  // Ein Editor je Zusammenstellung der Quellen, wie das Element sie trägt: mit
+  // Zeitbausteinen kommen Kalender, Zeitkern und deren Oberfläche dazu.
+  final editoren = <String, _Editor>{};
+  late StackQuellen quellen;
+  late PlanStackQuellen planQuellen;
   late JsPruefkern kern;
   late JsStromlaufplanPruefkern planKern;
 
   setUpAll(() async {
-    final q = await StackQuellen.ausWebOrdner();
-    final p = await PlanStackQuellen.ausWebOrdner();
-    logik = _Editor(
-      await JsZugriff.ladeEngine(
-        [],
-        zusatz: '${q.logoSim}\n;${q.editorMitAbgabe}',
-      ),
-    );
-    plan = _Editor(
-      await JsZugriff.ladeEngine(
-        [],
-        zusatz:
-            '${p.kernGemeinsam}\n;${p.sim}\n;${p.logoKern}\n;${p.pruef}\n;'
-            '${p.editorMitAbgabe}\n;${p.logoEditor}',
-      ),
-    );
+    quellen = await StackQuellen.ausWebOrdner();
+    planQuellen = await PlanStackQuellen.ausWebOrdner();
     kern = await JsPruefkern.laden();
     planKern = await JsStromlaufplanPruefkern.laden();
   });
   tearDownAll(() {
-    logik.freigeben();
-    plan.freigeben();
+    for (final editor in editoren.values) {
+      editor.freigeben();
+    }
     kern.freigeben();
     planKern.freigeben();
   });
 
+  Future<_Editor> editor(String name, String Function() code) async =>
+      editoren[name] ??= _Editor(
+        await JsZugriff.ladeEngine([], zusatz: code()),
+      );
+
+  Future<_Editor> logikEditor(Logikaufgabe aufgabe) =>
+      editor('logik ${aufgabe.zeitbausteine}', () {
+        final q = quellen.fuer(aufgabe);
+        return '${q.logoSim}\n;${q.editorMitAbgabe}';
+      });
+
+  Future<_Editor> planEditor(Stromlaufplanaufgabe aufgabe) {
+    final zeit = aufgabe.enthaeltLogo && aufgabe.zeitbausteine;
+    return editor('plan $zeit', () {
+      final p = planQuellen;
+      return [
+        p.kernGemeinsam,
+        if (zeit) p.kalender,
+        p.sim,
+        zeit ? p.logoZeitKern : p.logoKern,
+        p.pruef,
+        zeit ? p.editorMitAbgabeOhneKalender : p.editorMitAbgabe,
+        p.logoEditor,
+        if (zeit) p.logoZeitEditor,
+      ].join('\n;');
+    });
+  }
+
   test('jede Nummer, deren Lösungen die aktuelle Engine öffnet, hat '
-      'Musterlösungen', () {
+      'vollständige Musterlösungen', () {
+    final oeffnet =
+        'Die Engine-Liste sagt, dass Engine $aktuelleEngine Lösungen ab Engine '
+        '${engineListe.last.oeffnetLoesungenAb} öffnet';
     for (final nummer in nummern) {
-      for (final art in ['logik', 'stromlaufplan']) {
-        for (final datei in _dateien) {
-          final pfad = 'test/engine/loesungen/$nummer/$art/$datei';
+      for (final art in _arten) {
+        final namen = _namen(nummer, art);
+        expect(
+          namen,
+          isNotEmpty,
+          reason:
+              'Unter test/engine/loesungen/$nummer/$art/ liegt keine '
+              'Musterlösung. $oeffnet, dazu braucht jede Nummer welche.',
+        );
+        for (final name in namen) {
+          for (final datei in _dateien) {
+            final pfad = 'test/engine/loesungen/$nummer/$art/$name/$datei';
+            expect(File(pfad).existsSync(), isTrue, reason: 'Es fehlt $pfad.');
+          }
+        }
+        if (nummer > nummern.first) {
+          final fehlend = _namen(nummer - 1, art).toSet()..removeAll(namen);
           expect(
-            File(pfad).existsSync(),
-            isTrue,
+            fehlend,
+            isEmpty,
             reason:
-                'Es fehlt $pfad: Die Engine-Liste sagt, dass Engine '
-                '$aktuelleEngine Lösungen ab Engine '
-                '${engineListe.last.oeffnetLoesungenAb} öffnet, dazu braucht '
-                'jede Nummer Musterlösungen.',
+                'Engine $nummer hat unter $art/ nicht alle Musterlösungen der '
+                'Engine ${nummer - 1}: $oeffnet, jede bisher geprüfte Art von '
+                'Lösung muss weiter geprüft werden.',
           );
         }
       }
@@ -97,11 +142,15 @@ void main() {
     return [stand, (abgabe as Map)['text'] as String];
   }
 
-  for (final nummer in nummern) {
-    test('Engine $nummer, Logikaufgabe', () {
-      final ordner = 'test/engine/loesungen/$nummer/logik';
+  for (final (nummer, name) in [
+    for (final n in nummern)
+      for (final name in _namen(n, 'logik')) (n, name),
+  ]) {
+    test('Engine $nummer, Logikaufgabe $name', () async {
+      final ordner = 'test/engine/loesungen/$nummer/logik/$name';
       final json = _lies('$ordner/aufgabe.json');
       final aufgabe = Logikaufgabe.ausJsonText(json);
+      final logik = await logikEditor(aufgabe);
       for (final stand in staende(logik, ordner)) {
         final gelesen = logik.wert(
           '(function(){ var a = $json; var r = LogoEditor.standLesen('
@@ -121,11 +170,17 @@ void main() {
         );
       }
     });
+  }
 
-    test('Engine $nummer, Stromlaufplanaufgabe', () {
-      final ordner = 'test/engine/loesungen/$nummer/stromlaufplan';
+  for (final (nummer, name) in [
+    for (final n in nummern)
+      for (final name in _namen(n, 'stromlaufplan')) (n, name),
+  ]) {
+    test('Engine $nummer, Stromlaufplanaufgabe $name', () async {
+      final ordner = 'test/engine/loesungen/$nummer/stromlaufplan/$name';
       final json = _lies('$ordner/aufgabe.json');
       final aufgabe = Stromlaufplanaufgabe.ausJsonText(json);
+      final plan = await planEditor(aufgabe);
       for (final stand in staende(plan, ordner)) {
         final gelesen = plan.wert(
           '(function(){ var a = $json; var r = PlanEditor.standLesen('
