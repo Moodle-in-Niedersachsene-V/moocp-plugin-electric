@@ -189,13 +189,23 @@
       ed.meldung(ed.veraendert() ? 'Dein letzter Stand ist wieder da. Strg+Z führt je Seite zurück zu der Zeichnung, mit der der Editor geöffnet wurde.' : 'Der Editor ist neu geladen.', false);
     }
 
+    // Die erste Nummer dieser Seite, für die nächste in diesem Tab: Bei zwei Tabs bekommt so jeder nach F5 oder Absturz seine eigene
+    // Arbeit wieder. In sessionStorage, weil history.state in manchen Browsern (Edge) keinen Absturz übersteht; mit dem Pfad, damit
+    // eine neue Sitzung im selben Tab sie nicht erbt. Ohne den Speicher macht die Seite mit dem Stand weiter, der gerade gilt.
+    const merkname = 'elektro-nummer:' + window.location.pathname;
+    function vorigeNummer() {
+      try { return window.sessionStorage.getItem(merkname); } catch (f) { return null; }
+    }
+    function merkeNummer() {
+      try { window.sessionStorage.setItem(merkname, String(nummer)); } catch (f) { /* gesperrt oder voll: siehe oben */ }
+    }
+
     async function start() {
       let entwurf = null;
       let stand = null;
       try {
-        // Der Verlaufseintrag übersteht F5 und Absturz und gehört nur diesem Tab: Bei zwei Tabs bekommt jeder seine eigene Arbeit wieder.
-        const vorher = window.history.state && window.history.state.nummer;
-        const antwort = await fetch(api('entwurf' + (Number.isInteger(vorher) ? '?nummer=' + vorher : '')));
+        const vorher = vorigeNummer();
+        const antwort = await fetch(api('entwurf' + (vorher === null ? '' : '?nummer=' + encodeURIComponent(vorher))));
         if (antwort.status === 410) { zeigeEnde('Dieser Editor ist beendet', 'Die KI hat ihn beendet oder einen neuen geöffnet, oder moocp hat ihn geschlossen. Das Fenster lässt sich schließen.'); return; }
         if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
         nummer = Number(antwort.headers.get('X-Elektro-Nummer')) || 0;
@@ -203,7 +213,7 @@
         const vorige = await fetch(api('weiter?nummer=' + nummer));
         if (!vorige.ok) throw new Error('Antwort ' + vorige.status);
         stand = await vorige.json();
-        window.history.replaceState({ nummer }, '');
+        merkeNummer();
       } catch (f) {
         zeigeEnde('Der Editor ist nicht erreichbar', 'Das Plugin hat den Editor beendet oder läuft nicht mehr (etwa weil moocp endet oder das Instanzprofil abgemeldet wurde). Das Fenster lässt sich schließen; die KI kann einen neuen Editor öffnen.');
         return;

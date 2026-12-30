@@ -49,6 +49,7 @@ Mit dem Häkchen „Zeitfunktionen“ im Erstellmodus oder einer Aufgabe mit Zei
 - „Lösung öffnen …“: Text einfügen und Datei wählen, auch während der Simulation; passend zur Aufgabe, fremd (öffnet ohne Aufgabe), beschädigt (Meldung, das Offene bleibt); Esc schließt das Feld.
 - Die KI öffnet eine neue Seite: Die alte zeigt das Band und bleibt bedienbar.
 - Mehrmals ändern, F5, ein anderes Beispiel wählen: Die KI liest das neue. Dasselbe mit zwei Tabs und mit zwei Fenstern nebeneinander: Es gilt das zuletzt benutzte.
-- Erstellmodus beider Arten: ändern, dann F5, ebenso Absturz (`chrome://crash`) und Adresse neu laden: Der Stand ist wieder da und die Meldung sagt es; Strg+Z führt zum Anfang; „Neu“, „Abbrechen“ und Schließen fragen nach. Zweiter Tab mit derselben Adresse: beginnt mit diesem Stand, beide behalten danach ihre eigene Arbeit, auch über F5.
+- Erstellmodus beider Arten: ändern, dann F5, ebenso Absturz (`chrome://crash`) und Adresse neu laden: Der Stand ist wieder da und die Meldung sagt es; Strg+Z führt zum Anfang; „Neu“, „Abbrechen“ und Schließen fragen nach. Zweiter Tab mit derselben Adresse: beginnt mit diesem Stand, beide behalten danach ihre eigene Arbeit, auch über F5 und Absturz.
+- Dasselbe in Edge und Chrome in dieser Reihenfolge: in A und B Verschiedenes ändern, B abstürzen lassen (`chrome://crash`), in A weiterarbeiten, B neu laden: B zeigt die Arbeit aus B. Auch mit „Tab duplizieren“.
 - F5 oder Schließen fragt nach, sobald etwas gebaut ist, sonst nicht (auch nicht nach „Musterlösung“ oder „Lösung öffnen …“).
 - Während ein Editor lädt, zurück zur Übersicht: kein leerer Platz darunter.
