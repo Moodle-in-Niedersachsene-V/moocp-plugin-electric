@@ -101,7 +101,7 @@ Beim Einrichten zeigt moocp ein rotes Fenster: In der Beschreibung der Aufgabe l
 
 **Eine Abgabe ansehen:** In Moodle steht ein Satz und darunter eine lange Zeichenfolge ab `MOOCP-STAND`. Kopieren Sie beides, öffnen Sie die Aufgabe (oder eine Seite des Editors, den die KI Ihnen öffnet) und wählen Sie „Datei“ → „Aus Zwischenablage laden“. In der Aufgabe braucht das den Schalter `zwischenablage`.
 
-Durchgespielt ist das mit dem Stromlaufplan-Editor an Moodle 5.1 mit dem Theme Boost. Spielen Sie es an Ihrer Instanz vor dem ersten Einsatz einmal mit einem Testlernenden durch, vom Abgeben bis zum Wiederkommen. In der Moodle-App erscheint der Knopf nicht.
+Durchgespielt ist das mit dem Stromlaufplan-Editor an Moodle 5.1 mit dem Theme Boost; mit der Logikaufgabe ist das Abgeben aus dem Editor erprobt, der Rest noch nicht. Spielen Sie es an Ihrer Instanz vor dem ersten Einsatz einmal mit einem Testlernenden durch, vom Abgeben bis zum Wiederkommen. In der Moodle-App erscheint der Knopf nicht.
 
 #### Was Lernende sehen dürfen: die Anzeige-Schalter
 
@@ -300,7 +300,7 @@ Statt eines Kurses geht auch eine einzelne Aktivität (Textseite, Textfeld, Aufg
 
 Ausgetauscht wird nur, was zum Plugin gehört. Anforderungen, Punkte, Musterlösung, Freigaben für Schüler, Ihr Text und Ihre Einstellungen bleiben. Eine Ausnahme sind Einstellungen von STACK, mit denen das Plugin rechnet (etwa das Dezimaltrennzeichen): Haben Sie sie in einer Frage geändert, setzt der Austausch sie zurück, und der Bericht nennt sie. Vorher rechnet das Plugin jede Aufgabe mit dem neuen Stand nach; Fragen bekommen eine neue Version, begonnene Versuche behalten die alte. Bewerten Sie einen Test in Moodle neu, nimmt Moodle auch für alte Versuche die neueste Version, außer am Platz im Test ist eine feste eingestellt; die Punkte bleiben dabei, weil die neue Version die gespeicherten Auswertungen der alten annimmt. Der Bericht sagt je Aufgabe, was geschehen ist:
 
-- **aktualisiert** (beim Prüfen: lässt sich aktualisieren) oder **schon aktuell**
+- **aktualisiert** (beim Prüfen: lässt sich aktualisieren) oder **schon aktuell**. Hält ein Schutzdienst vor Ihrem Moodle das Speichern einer Frage zur Probe an, steht dabei, dass dieses Speichern und die Testfälle in Moodle ungeprüft sind.
 - **braucht die KI:** etwa weil jemand sie in Moodle stark verändert hat oder sie mit dem neuen Stand andere Punkte gäbe. Die KI fragt Sie, ob sie sie umschreiben soll. Bewerten Sie einen Test nach dem Umschreiben einer Frage nicht neu, solange er alte Versuche enthält: Sie bekämen 0 Punkte, weil die umgeschriebene Version ihre Auswertungen nicht annimmt. Wer neu bewerten muss, stellt vorher am Platz im Test die bisherige Version fest ein.
 - **wartet wegen Abgaben:** Ein Element, in das Lernende schon abgegeben haben könnten, deren Lösungen sich danach eventuell nicht mehr öffnen. Besser erst nach Kursende; ordnen Sie es trotzdem an, geschieht es je Aktivität.
 - **nicht möglich:** mit Grund, zum Beispiel weil eine Frage keine Sachnummer hat.

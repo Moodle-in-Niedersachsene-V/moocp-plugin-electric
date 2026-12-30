@@ -2,6 +2,12 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## Unveröffentlicht
+
+- Behoben: Beim Aktualisieren zählt eine Frage als aktualisiert, wenn nur ein Schutzdienst vor Moodle das Speichern zur Probe angehalten hat; der Bericht nennt, was ungeprüft ist
+- Skills: Ob eine Testfrage „Lösung prüfen“ anbietet, wird ausdrücklich mit der Lehrkraft geklärt
+- Skills: Bewertungstyp „Kein“ und der Stand der Erprobung in Moodle berichtigt
+
 ## 0.11.0
 
 - Logikaufgaben: Aus einer Aufgabe mit Mängeln erzeugt das Plugin keine Frage und kein Element mehr; ein Element darf weiter ohne Musterlösung oder ohne Anforderungen sein, was es enthält, wird geprüft

@@ -36,7 +36,9 @@ final class Eintrag {
   Gruppe get gruppe => _einordnung.gruppe;
   List<String> get gruende => _einordnung.gruende;
 
-  void aktualisiert() => _einordnung = const Einordnung(Gruppe.aktualisiert);
+  /// [ungeprueft]: was sich an der neuen Fassung nicht prüfen ließ.
+  void aktualisiert([String? ungeprueft]) =>
+      _einordnung = Einordnung(Gruppe.aktualisiert, [?ungeprueft]);
 
   void nichtMoeglich(String grund) =>
       _einordnung = Einordnung(Gruppe.nichtMoeglich, [grund]);
