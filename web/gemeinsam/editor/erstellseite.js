@@ -1,9 +1,9 @@
 /*
  * Das Standnummer-Protokoll der lokalen Erstellseiten (global EditorTeile.erstellseite): Die Seite holt den Entwurf vom
- * Plugin (api/entwurf), meldet den Stand der Lehrkraft laufend (api/stand), gibt den fertigen Stand (api/fertig) oder den
+ * Plugin (api/entwurf) und nach dem Neuladen den Stand davor (api/weiter), meldet den Stand der Lehrkraft laufend (api/stand), gibt den fertigen Stand (api/fertig) oder den
  * Abbruch (api/abbrechen) zurück und holt Änderungen der KI über api/status ab. Welcher Editor läuft, weiß die Seite: Sie gibt
  * die Fabrik `erstelle(behaelter, entwurf, optionen)` mit, die ihn startet und seine Schnittstelle zurückgibt
- * (`entwurf()`, `zieht()`, `meldung(text, fehler)`, `uebernimmEntwurf(entwurf)`, `beende()`, Option `beiStart`).
+ * (`entwurf()`, `veraendert()`, `zieht()`, `meldung(text, fehler)`, `uebernimmEntwurf(entwurf)`, `beende()`, Option `beiStart`).
  *
  * Diese Datei steht bewusst nicht in gemeinsameEditorDateien (lib/core/web/gemeinsame_quellen.dart): Diese Liste wird in
  * Fragen und Elemente eingebettet, diese Datei dagegen darf nur eine lokale Seite laden, die mit dem Editor-Server des
@@ -179,21 +179,38 @@
       }, 1000);
     }
 
+    // Setzt nach F5, Absturz oder in einem zweiten Tab fort, was dem Plugin zuletzt gemeldet war. Als Änderung am ursprünglichen
+    // Entwurf, nicht an seiner Stelle: So gilt die Arbeit weiter als ungespeichert (Neu, Abbrechen und Verlassen fragen nach), und
+    // Strg+Z führt je Seite zum Anfang zurück.
+    function setzeFort(stand) {
+      const ed = window.logoEditor;
+      ed.uebernimmEntwurf(stand);
+      bekannt = standText();
+      ed.meldung(ed.veraendert() ? 'Dein letzter Stand ist wieder da. Strg+Z führt je Seite zurück zu der Zeichnung, mit der der Editor geöffnet wurde.' : 'Der Editor ist neu geladen.', false);
+    }
+
     async function start() {
       let entwurf = null;
+      let stand = null;
       try {
-        const antwort = await fetch(api('entwurf'));
+        // Der Verlaufseintrag übersteht F5 und Absturz und gehört nur diesem Tab: Bei zwei Tabs bekommt jeder seine eigene Arbeit wieder.
+        const vorher = window.history.state && window.history.state.nummer;
+        const antwort = await fetch(api('entwurf' + (Number.isInteger(vorher) ? '?nummer=' + vorher : '')));
         if (antwort.status === 410) { zeigeEnde('Dieser Editor ist beendet', 'Die KI hat ihn beendet oder einen neuen geöffnet, oder moocp hat ihn geschlossen. Das Fenster lässt sich schließen.'); return; }
         if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
         nummer = Number(antwort.headers.get('X-Elektro-Nummer')) || 0;
         entwurf = await antwort.json();
+        const vorige = await fetch(api('weiter?nummer=' + nummer));
+        if (!vorige.ok) throw new Error('Antwort ' + vorige.status);
+        stand = await vorige.json();
+        window.history.replaceState({ nummer }, '');
       } catch (f) {
         zeigeEnde('Der Editor ist nicht erreichbar', 'Das Plugin hat den Editor beendet oder läuft nicht mehr (etwa weil moocp endet oder das Instanzprofil abgemeldet wurde). Das Fenster lässt sich schließen; die KI kann einen neuen Editor öffnen.');
         return;
       }
       entwurf = entwurf && typeof entwurf === 'object' ? entwurf : null;
       try {
-        erstelle(behaelter, entwurf || {}, Object.assign({}, editorOptionen, {
+        erstelle(behaelter, entwurf || {}, Object.assign({}, editorOptionen, stand ? { einfuehrung: false } : {}, {
           startMeldung: entwurf ? 'Entwurf der KI geladen.' : '',
           beiStart: function (editor) { window.logoEditor = editor; if (bekannt === null) bekannt = standText(); },
           beiFertig: async function (stand) {
@@ -211,8 +228,19 @@
         fehler.hidden = false;
         return;
       }
-      // Bei zwei Tabs mit derselben Adresse liest die KI den, den die Lehrkraft zuletzt vor sich hatte.
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) gemeldet = -1; });
+      if (stand) {
+        try {
+          setzeFort(stand);
+        } catch (f) {
+          // Nichts melden: Der Entwurf, den der Editor jetzt zeigt, verdrängte sonst die Arbeit, die das Plugin noch hat.
+          zeigeEnde('Dein letzter Stand lässt sich hier nicht wieder öffnen', 'Er ist nicht verloren: Schreib der KI, dass sie ihn lesen und den Editor damit neu öffnen soll. Dieses Fenster kannst du schließen. (Grund: ' + f.message + ')');
+          return;
+        }
+      }
+      // Bei zwei Tabs oder Fenstern mit derselben Adresse liest die KI das, das die Lehrkraft zuletzt vor sich hatte.
+      const meldeNeu = function () { gemeldet = -1; };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) meldeNeu(); });
+      window.addEventListener('focus', meldeNeu);
       ueberwache();
     }
 

@@ -602,9 +602,123 @@ void main() {
         });
 
     /// Lädt die Seite; zurück kommt die Nummer, bei der sie zu zählen beginnt.
-    Future<int> lade(Uri adresse) async => int.parse(
-      (await _hole(_api(adresse, 'entwurf'))).kopf['x-elektro-nummer']!,
+    /// [vorher] ist eine Nummer der Seite, die vorher in diesem Tab stand.
+    Future<int> lade(Uri adresse, {int? vorher}) async => int.parse(
+      (await _hole(
+        _api(
+          adresse,
+          'entwurf',
+        ).replace(query: vorher == null ? null : 'nummer=$vorher'),
+      )).kopf['x-elektro-nummer']!,
     );
+
+    /// Der Stand, mit dem die Seite weitermacht, die bei [nummer] beginnt.
+    Future<Object?> weiter(Uri adresse, int nummer) async => jsonDecode(
+      (await _hole(_api(adresse, 'weiter').replace(query: 'nummer=$nummer')))
+          .text,
+    );
+
+    group('neu geladen, wenn der Stand ein Entwurf ist', () {
+      late Uri adresse;
+
+      EditorOffen lies() => dienst.lies()! as EditorOffen;
+
+      setUp(() async {
+        await dienst.oeffne(
+          seite: seite,
+          entwurf: {'v': 'Entwurf'},
+          standIstEntwurf: true,
+          pruefeStand: (s) => (s! as Map)['v'] == 'schlecht' ? 'Nein.' : null,
+        );
+        adresse = await browser.adresse(0);
+      });
+
+      test('bleibt die Arbeit nach F5 oder Absturz', () async {
+        final alt = await lade(adresse);
+        expect(await weiter(adresse, alt), isNull);
+        await melde(adresse, alt + 3, {'v': 'Arbeit'});
+
+        // Ein Absturz: Die Seite kann sich nicht verabschieden.
+        final neu = await lade(adresse, vorher: alt);
+        expect(neu, isNot(alt));
+        expect(jsonDecode((await _hole(_api(adresse, 'entwurf'))).text), {
+          'v': 'Entwurf',
+        });
+        expect(await weiter(adresse, neu), {'v': 'Arbeit'});
+        expect(lies().stand, {'v': 'Arbeit'});
+        expect(lies().seiteHatGemeldet, isTrue);
+      });
+
+      test('auch mehrmals und ohne neue Meldung dazwischen', () async {
+        var nummer = await lade(adresse);
+        await melde(adresse, nummer + 1, {'v': 'Arbeit'});
+        for (var i = 0; i < 3; i++) {
+          nummer = await lade(adresse, vorher: nummer);
+          expect(lies().nummer, nummer);
+        }
+        expect(await weiter(adresse, nummer), {'v': 'Arbeit'});
+      });
+
+      test('führt jeder von zwei Tabs seine eigene Arbeit fort', () async {
+        final a = await lade(adresse);
+        await melde(adresse, a + 1, {'v': 'A1'});
+        final b = await lade(adresse);
+        expect(await weiter(adresse, b), {'v': 'A1'});
+
+        await melde(adresse, b + 1, {'v': 'B1'});
+        await melde(adresse, a + 2, {'v': 'A2'});
+        expect(await weiter(adresse, b), {'v': 'B1'});
+
+        // B wird verworfen und neu geladen, während A gilt.
+        final b2 = await lade(adresse, vorher: b);
+        expect(await weiter(adresse, b2), {'v': 'B1'});
+        expect(lies().stand, {'v': 'B1'});
+        final a2 = await lade(adresse, vorher: a);
+        expect(await weiter(adresse, a2), {'v': 'A2'});
+      });
+
+      test('ist eine nicht abgeholte Änderung der KI überholt', () async {
+        final alt = await lade(adresse);
+        await melde(adresse, alt + 1, {'v': 'Arbeit'});
+        final ergebnis = dienst.aendere(
+          entwurf: {'v': 'KI'},
+          basisNummer: alt + 1,
+        );
+        final neu = await lade(adresse, vorher: alt);
+        expect(await ergebnis, isA<EditorAenderungVeraltet>());
+        expect(await weiter(adresse, neu), {'v': 'Arbeit'});
+      });
+
+      test('kommt ein unbrauchbarer Stand nicht zurück', () async {
+        final alt = await lade(adresse);
+        await melde(adresse, alt + 1, 'kaputt');
+        final neu = await lade(adresse, vorher: alt);
+        expect(await weiter(adresse, neu), isNull);
+        expect(lies().stand, {'v': 'Entwurf'});
+        expect(await weiter(adresse, 99000000), isNull);
+        final antwort = await _hole(
+          _api(adresse, 'weiter').replace(query: 'nummer=x'),
+        );
+        expect(antwort.text, 'null');
+      });
+
+      test('bleibt die Arbeit nach einem abgelehnten „Fertig“', () async {
+        final alt = await lade(adresse);
+        await melde(adresse, alt + 1, {'v': 'schlecht'});
+        await _anfrage('POST', _api(adresse, 'fertig'), {'v': 'schlecht'});
+        final neu = await lade(adresse, vorher: alt);
+        expect(await weiter(adresse, neu), {'v': 'schlecht'});
+      });
+
+      test('kommt nach „Fertig“ nichts zurück', () async {
+        final alt = await lade(adresse);
+        await melde(adresse, alt + 1, {'v': 'Arbeit'});
+        await _anfrage('POST', _api(adresse, 'fertig'), {'v': 'Ende'});
+        expect((dienst.lies()! as EditorFertig).stand, {'v': 'Ende'});
+        await _warteBis(() => !dienst.laeuft);
+        expect(dienst.laeuft, isFalse);
+      });
+    });
 
     group('neu geladen', () {
       late Uri adresse;
@@ -655,6 +769,27 @@ void main() {
         await melde(adresse, n + 2, {'v': 2});
         await melde(adresse, n + 1, {'v': 1});
         expect(lies().stand, {'v': 2});
+      });
+
+      test('gibt es keinen Stand zum Weitermachen', () async {
+        await melde(adresse, await lade(adresse) + 1, {'v': 'alt'});
+        final neu = await lade(adresse);
+        expect(await weiter(adresse, neu), isNull);
+      });
+
+      test('ist die geltende Seite zu, hilft ein anderer Tab nicht', () async {
+        final a = await lade(adresse);
+        await melde(adresse, a + 1, {'v': 'A'});
+        final b = await lade(adresse);
+        await melde(adresse, b, {'v': 'B'});
+        jetzt = jetzt.add(const Duration(seconds: 11));
+        await _hole(_api(adresse, 'status').replace(query: 'nummer=${a + 1}'));
+        expect(lies().seiteAktiv, isFalse);
+        // Der offene Tab bekommt den Fokus und meldet sich unter derselben
+        // Nummer noch einmal.
+        await melde(adresse, a + 1, {'v': 'A'});
+        expect(lies().stand, {'v': 'A'});
+        expect(lies().seiteAktiv, isTrue);
       });
 
       test('bekommt nur der gelesene Tab die Änderung der KI', () async {

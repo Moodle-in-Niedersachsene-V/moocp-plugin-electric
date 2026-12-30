@@ -75,6 +75,7 @@
     try {
       if (meiner !== wunsch) { rahmen.remove(); zeigePlatz(); return false; }
       const fenster = rahmen.contentWindow;
+      fenster.addEventListener('focus', meldeNeu);
       const Editor = fenster[EDITOR[eintrag.art]];
       if (!Editor) throw new Error('Das Plugin liefert den Editor nicht mehr.');
       editor = Editor.starte(fenster.document.getElementById('editor'), Logik.fuerEditor(eintrag.aufgabe, eintrag.pruefen), {
@@ -234,6 +235,9 @@
   let gemeldet = -1;
   let bekannt = '';
 
+  // Bei zwei Tabs oder Fenstern mit derselben Adresse liest die KI das, das die Lehrkraft zuletzt vor sich hatte.
+  function meldeNeu() { gemeldet = -1; }
+
   // Mehr nimmt das Plugin nicht an (EditorDienst). Erreichbar nur über „Öffnen …“ im Editor, das keine Grenze kennt.
   const HOECHST_BYTES = 8 * 1024 * 1024;
   /** Was das Plugin statt eines Stands bekommt, der ihm zu groß ist: Sonst läse die KI weiter den vorigen. */
@@ -276,7 +280,7 @@
         const jetzt = beobachte();
         const gesendet = nummer;
         let antwort;
-        if (gesendet === gemeldet) antwort = await fetch(api('status'));
+        if (gesendet === gemeldet) antwort = await fetch(api('status?nummer=' + nummer));
         else {
           const meldung = (stand) => new Blob([JSON.stringify({ nummer: gesendet, stand })], { type: 'application/json' });
           let inhalt = meldung(jetzt);
@@ -360,8 +364,8 @@
     verdrahte();
     if (erste) await wechsle(erste);
     else zeigeLeiste();
-    // Bei zwei Tabs mit derselben Adresse liest die KI den, den die Lehrkraft zuletzt vor sich hatte.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) gemeldet = -1; });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) meldeNeu(); });
+    window.addEventListener('focus', meldeNeu);
     window.addEventListener('beforeunload', (e) => {
       if (!gebaut()) return;
       e.preventDefault();

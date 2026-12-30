@@ -113,6 +113,7 @@ final class LogikEditor {
       seite: seite,
       entwurf: quelle,
       profil: profil,
+      standIstEntwurf: true,
       // „Fertig“ mit einer Aufgabe, die sich nicht lesen lässt, lehnt der
       // Server ab: Die Seite zeigt der Lehrkraft die Meldung und bleibt offen,
       // statt dass die KI später einen Stand bekommt, mit dem sie nichts tun
