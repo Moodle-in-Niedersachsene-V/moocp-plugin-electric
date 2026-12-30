@@ -2,6 +2,13 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## Nächste Version
+
+- Behoben: Ändert sich an einer Frage nichts, was zur Bewertung gehört (etwa nur der Titel oder die Freigabe der Musterlösung), behalten alte Versuche beim Neubewerten ihre Punkte
+- Bei allen anderen Änderungen sagt die KI vor dem Einspielen, dass alte Versuche beim Neubewerten 0 Punkte bekämen, und was zu tun ist
+- Behoben: Eine Kategorie mit einer Logik- und einer Stromlaufplanaufgabe lässt sich mit den Werkzeugen beider Aufgabenarten lesen und ändern
+- Skills: Angaben zum Aufgabentext in der Papierfassung und zur Anforderungsart `zeitablauf` berichtigt
+
 ## 0.12.0
 
 - Engine 2: Der Code von Testfragen ist verpackt, damit ihn das Speichern im Frageformular von Moodle nicht beschädigt; die Fragen sind weniger als halb so groß ([ADR 0032](docs/adr/0032-code-der-frage-verpackt.md))

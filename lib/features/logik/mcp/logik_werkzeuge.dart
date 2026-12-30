@@ -13,9 +13,11 @@ import '../../../core/mcp/moodle_text.dart';
 import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/mcp/werkzeug_geruest.dart';
+import '../../../core/stack/auswertung_text.dart' show Fragenkennung;
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
+import '../../engine/domain/naechste_version.dart';
 import '../data/element_datei.dart';
 import '../data/js_pruefkern.dart';
 import '../data/logik_editor.dart';
@@ -28,6 +30,7 @@ import '../domain/logikaufgabe.dart';
 import '../domain/pruefkern.dart';
 import '../domain/schaltung.dart';
 import '../domain/teilloesung.dart';
+import '../domain/trockenlauf.dart';
 import '../domain/zeitablauf.dart';
 import 'zeit_beschreibung.dart';
 
@@ -641,9 +644,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
         vorlagePfad = xmlDatei;
       }
       final vorlage = File(vorlagePfad).readAsStringSync();
-      if (vorlage.contains(_planMarke)) {
-        throw const Anleitung(_planHinweis);
-      }
+      _verlangeLogikfrage(vorlage);
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
@@ -669,13 +670,35 @@ final class LogikWerkzeuge implements Lebenszyklus {
             ? null
             : vorgaengerStand(() => engineStandAusStackXml(vorlage)),
       );
-      final stackFrage = await _mitKern(
-        (kern) => StackFrageErzeuger(kern, quellen).erzeuge(
+      final (frage: stackFrage, :neueZahlenWeil) = await _mitKern((kern) {
+        final erzeuger = StackFrageErzeuger(kern, quellen);
+        StackFrage erzeuge(Fragenkennung? fragenkennung) => erzeuger.erzeuge(
           aufgabe,
           aufgabentextHtml: wahl == null ? aufgabentext : wahl.html,
           engineStand: engineStand,
-        ),
-      );
+          fragenkennung: fragenkennung,
+        );
+        if (vorgaenger == null) {
+          return (frage: erzeuge(null), neueZahlenWeil: null);
+        }
+        final alt = logikFragenAusStackXml(vorlage).single;
+        return erzeugeNaechsteVersion(
+          alt: alt,
+          aufgabe: aufgabe.alsJson(),
+          erzeuge: erzeuge,
+          // Hängt nur an `zeitbausteine`, und das zählt schon als Änderung.
+          gleicherCode: () => true,
+          trockenlauf: () {
+            final daten = frageDatenAusFragenvariablen(alt.variablen);
+            return trockenlaufFrage(
+              kern,
+              daten.aufgabe,
+              alt.tests,
+              hoechst: daten.hoechst,
+            );
+          },
+        );
+      });
       return legeStackFrageAb(
         frage: stackFrage.mitDateien(wahl?.dateien ?? const []),
         textHinweis: wahl?.hinweis,
@@ -683,6 +706,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
         dateiStamm: dateinamenStammZu(aufgabe.titel),
         version: version,
         vorgaenger: vorgaenger,
+        neueZahlenWeil: neueZahlenWeil,
         vollbild: aufgabe.anzeige.vollbild == true,
       );
     }),
@@ -1109,6 +1133,14 @@ Map<String, Object?>? _keineStromlaufplanaufgabe(Map<String, Object?>? json) {
   return json;
 }
 
+/// Lehnt die Moodle-XML [xml] ab, wenn sie nur Stromlaufplanaufgaben enthält. Eine
+/// Kategorie darf beide Aufgabenarten enthalten, die eigene geht vor.
+void _verlangeLogikfrage(String xml) {
+  if (xml.contains(_planMarke) && logikFragenAusStackXml(xml).isEmpty) {
+    throw const Anleitung(_planHinweis);
+  }
+}
+
 /// Der Einsatzort, aus dem eine Logikaufgabe gelesen wurde.
 enum _Einsatzort {
   frage('STACK-Frage'),
@@ -1123,10 +1155,13 @@ enum _Einsatzort {
 /// eines Elements); wirft [LogikFormatFehler].
 (_Einsatzort, Logikaufgabe) _leseAufgabeDatei(String pfad) {
   final inhalt = File(pfad).readAsStringSync();
-  if (inhalt.contains(_planMarke) || inhalt.contains(_planBlock)) {
+  final endung = p.extension(pfad).toLowerCase();
+  if (endung == '.xml') {
+    _verlangeLogikfrage(inhalt);
+  } else if (inhalt.contains(_planMarke) || inhalt.contains(_planBlock)) {
     throw const Anleitung(_planHinweis);
   }
-  return switch (p.extension(pfad).toLowerCase()) {
+  return switch (endung) {
     '.xml' => (_Einsatzort.frage, aufgabeAusStackXml(inhalt)),
     '.html' || '.htm' => (_Einsatzort.element, aufgabeAusElement(inhalt)),
     _ => throw LogikFormatFehler(

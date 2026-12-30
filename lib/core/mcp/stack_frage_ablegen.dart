@@ -12,9 +12,30 @@ const keineStackVersion = Antwort.fehler(
   'stack_xml gebaut hat.',
 );
 
+/// Zu einer neuen Version, die Kennung und Schlüssel behält (ADR 0031).
+const alteVersucheBleiben =
+    'Alte Versuche: An der Bewertung hat sich nichts geändert. Die neue '
+    'Version nimmt die gespeicherten Auswertungen der bisherigen Version an; '
+    'auch wenn die Lehrkraft den Test in Moodle neu bewertet, behalten diese '
+    'Versuche Punkte und Rückmeldung. Versuche aus noch älteren Versionen, '
+    'deren Auswertungen schon die bisherige nicht annimmt, bekämen dabei '
+    'weiter 0 Punkte.';
+
+/// Zu einer neuen Version mit neuen Zahlen; [grund] sind ganze Sätze.
+String warnungAlteVersuche(String grund) =>
+    'Vor dem Einspielen: Alte Versuche bekämen bei dieser Frage 0 Punkte, wenn '
+    'die Lehrkraft den Test danach in Moodle neu bewertet, denn die neue '
+    'Version nimmt ihre gespeicherten Auswertungen nicht an. Grund: $grund '
+    'Gibt es im Test schon Versuche, sag das der Lehrkraft und warte auf ihr '
+    'Ja. Die Versuche behalten ihre Punkte, solange niemand neu bewertet: Also '
+    'nach dem Einspielen für vorhandene Versuche nicht „Neu bewerten“ drücken '
+    'oder vorher am Platz im Test die bisherige Version fest einstellen.';
+
 /// Schreibt [frage] als `<dateiStamm>.xml` in den Ordner des Plugins im
 /// [arbeitsordner] und antwortet mit dem Pfad und dem nächsten Schritt. Mit
-/// [vorgaenger] ist die Frage dessen nächste Version. [vollbild] sagt, dass die
+/// [vorgaenger] ist die Frage dessen nächste Version, und die Antwort sagt, was
+/// beim Neubewerten aus alten Versuchen wird: [neueZahlenWeil] ist der Grund,
+/// aus dem die Frage neue Zahlen trägt, `null`, wenn sie die bisherigen behält. [vollbild] sagt, dass die
 /// Aufgabe `anzeige.vollbild` freigibt, was in einer STACK-Frage nichts bewirkt.
 /// Eine Datei gleichen Namens wird ersetzt.
 Antwort legeStackFrageAb({
@@ -23,6 +44,7 @@ Antwort legeStackFrageAb({
   required String dateiStamm,
   required String version,
   required Vorgaenger? vorgaenger,
+  required String? neueZahlenWeil,
   required bool vollbild,
   String? textHinweis,
 }) {
@@ -34,7 +56,8 @@ Antwort legeStackFrageAb({
             'kategorie, datei) anlegen. Danach stack_testen.'
       : 'Sie ist die nächste Version der Frage ${vorgaenger.frageId}. Als '
             'Nächstes: fragen_version_importieren (sammlung, kategorie, '
-            'datei). Danach stack_testen.';
+            'datei). Danach stack_testen.\n'
+            '${neueZahlenWeil == null ? alteVersucheBleiben : warnungAlteVersuche(neueZahlenWeil)}';
   final vollbildHinweis = vollbild
       ? '\nHinweis: anzeige.vollbild wirkt nur im Element, nicht in der '
             'STACK-Frage: STACK legt den Rahmen selbst an, und der '

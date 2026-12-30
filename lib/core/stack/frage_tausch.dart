@@ -125,6 +125,71 @@ List<String> beschaedigterCode(
   ];
 }
 
+/// Kennung und Schlüssel von [frage]. Wirft [FormatFehler], wenn sie nicht
+/// sicher lesbar sind.
+Fragenkennung fragenkennungVon(StackFrageExport frage) {
+  try {
+    return _fragenkennung(zerlegeKommentar(frage.marke, frage.variablen).rest);
+  } on _Unklar catch (e) {
+    throw FormatFehler(e.grund);
+  }
+}
+
+/// Worin [neu] eine gespeicherte Antwort anders abnimmt oder wertet als [alt],
+/// ein Satz; `null`, wenn in nichts. [neu] ist mit der [fragenkennungVon] von
+/// [alt] erzeugt. Verglichen wird alles, womit STACK aus der Antwort Punkte
+/// macht: die Fragenvariablen hinter der Aufgabe (Abnahme, Kennung, Schlüssel,
+/// Höchstpunkte), Punkte und Abzug der Frage, Einstellungen, Eingaben und
+/// Rückmeldebaum. Die Musterlösung (`lk_muster`) zeigt STACK nur an, der
+/// Rückmeldebaum liest sie nicht. Die Aufgabe selbst und die Nummer der Engine
+/// vergleicht der Aufrufer.
+String? andereAbnahme(StackFrageExport alt, StackFrage neu) {
+  String rest(String variablen) => zerlegeKommentar(alt.marke, variablen).rest
+      .replaceAll('\r\n', '\n')
+      .replaceAll(
+        RegExp(r'^lk_(?:engine|abgaben_ab|muster)[ \t]*:.*$', multiLine: true),
+        '',
+      )
+      .trim();
+  try {
+    final frage = alt.frage;
+    if (rest(alt.variablen) != rest(neu.variablen)) {
+      return 'Die Fragenvariablen in Moodle sind anders als die, die das '
+          'Plugin dazu schreibt.';
+    }
+    double? zahl(String name) =>
+        double.tryParse(_einzig(frage, name).text.trim());
+    if (zahl('defaultgrade') != neu.punkte) {
+      return 'Die Frage hat in Moodle eine andere Punktzahl als die '
+          'Anforderungen zusammen (${neu.punkte}).';
+    }
+    if (zahl('penalty') != neu.abzug) {
+      return 'Der Abzug je weiterem Versuch ist in Moodle ein anderer als der, '
+          'den die neue Version bekommt (${neu.abzug}).';
+    }
+    for (final MapEntry(key: name, value: wert)
+        in StackFrage.einstellungen.entries) {
+      if (_norm(_einzig(frage, name).text) != _norm(wert)) {
+        return 'Eine Einstellung von STACK ist in Moodle geändert: '
+            '${_einstellungsnamen[name]}.';
+      }
+    }
+    final eingaben = _eingaben(frage);
+    for (final (was, teil, xml) in [
+      for (final e in neu.eingabenXml.entries)
+        ('Die Eingabe ${e.key}', eingaben[e.key]!, e.value),
+      ('Der Rückmeldebaum', _rueckmeldebaum(frage), neu.rueckmeldebaumXml),
+    ]) {
+      if (_abweichungen(teil, xmlTeile(xml).single).isNotEmpty) {
+        return '$was ist in Moodle geändert.';
+      }
+    }
+    return null;
+  } on _Unklar catch (e) {
+    return e.grund;
+  }
+}
+
 FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   final frage = alt.frage;
   if (frage.attribut('type') != 'stack') {

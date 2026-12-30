@@ -18,7 +18,15 @@ Eine Aufgabe in Moodle enthält alles, womit sie läuft: Editor, Simulation, Pr�
 
 **Jede Aufgabe trägt zwei Zahlen:** ihre Engine und die älteste, aus der noch Abgaben stammen können („Abgaben ab“). Die zweite bleibt beim Austausch stehen, denn eine Abgabe aus Engine 3 bleibt im Format von 3, auch wenn das Element inzwischen 5 hat. Sie entscheidet nur bei Elementen, die abgeben ([ADR 0026](0026-abgabe-ueber-den-abgabebaustein.md)): Öffnet die neue Engine Lösungen von dort nicht mehr, tauscht das Plugin nicht von selbst, sondern rät, bis Kursende zu warten. Ordnet die Lehrkraft es an, beginnt die Zahl neu. Eine STACK-Frage braucht das nicht: Ein begonnener Versuch behält seine Frageversion.
 
-**Beim Austausch einer STACK-Frage bleiben Kennung und Schlüssel.** Bewertet jemand einen Test neu, misst Moodle auch alte Versuche an der neuesten Version, außer der Platz im Test hält eine feste. Die gespeicherte Auswertung gilt nur mit den Zahlen der Frage, aus der sie stammt ([ADR 0008](0008-bewertung-im-browser.md)); mit neuen bekäme jeder alte Versuch 0 Punkte. Neu gerechnet wird dabei nichts: Der alte Versuch behält Punkte und Rückmeldung der Engine, mit der er entstand. Sind die Zahlen nicht lesbar, geht die Frage an die KI. Eine neu erzeugte Frage bekommt immer neue, auch als nächste Version einer vorhandenen, denn dort kann sich die Aufgabe geändert haben.
+**Beim Austausch einer STACK-Frage bleiben Kennung und Schlüssel.** Bewertet jemand einen Test neu, misst Moodle auch alte Versuche an der neuesten Version, außer der Platz im Test hält eine feste. Die gespeicherte Auswertung gilt nur mit den Zahlen der Frage, aus der sie stammt ([ADR 0008](0008-bewertung-im-browser.md)); mit neuen bekäme jeder alte Versuch 0 Punkte. Neu gerechnet wird dabei nichts: Der alte Versuch behält Punkte und Rückmeldung der Engine, mit der er entstand. Sind die Zahlen nicht lesbar, geht die Frage an die KI.
+
+**Die nächste Version einer Frage behält sie nur, wenn sich an der Bewertung nachweislich nichts geändert hat.** Neue Zahlen entwerten jede gespeicherte Auswertung; das ist richtig, wenn sie zur geänderten Aufgabe nicht mehr passt, und falsch, wenn die Lehrkraft nur einen Tippfehler im Aufgabentext berichtigt. Beide Aufgabenarten entscheiden es gleich:
+
+- Jedes Feld der Aufgabe zählt, auch eines, das das Plugin nicht kennt. Ausgenommen sind nur Titel, Aufgabentext, Musterlösung und die Freigaben für Musterlösung, Datei, Zwischenablage und Vollbild: Kein Prüfkern liest sie, wenn er eine Abgabe bewertet. Die Freigabe „Lösung prüfen“ und die Texte der Anforderungen zählen, denn sie bestimmen den gespeicherten Rückmeldetext. Die Einordnung „nur Form“ des Editors taugt dafür nicht: Sie übergeht geänderte Texte und unbekannte Felder.
+- Prüfkern (mit oder ohne LOGO!), Abnahme in den Fragenvariablen, Höchstpunkte, Punkte und Abzug der Frage, Eingaben, Rückmeldebaum und Einstellungen von STACK sind in Moodle genau die, die das Plugin wieder schreibt.
+- Trägt die Frage eine andere Engine, gelten die Bedingungen des Austauschs, auch der Trockenlauf.
+
+Sonst, auch bei unlesbaren Zahlen, bekommt sie neue, und das Werkzeug nennt den Grund und warnt vor dem Neubewerten. Eine Frage ohne Vorgänger bekommt immer neue.
 
 **Die Zahlen stehen neben der Aufgabe, nicht darin:** in der Frage als eigene Zeilen der Fragenvariablen, im Element als eigener JSON-Block. Das Aufgabenformat, ältere Fassungen des Plugins und die Bibliothek ([ADR 0012](0012-bewertung-als-bibliothek.md)) bleiben davon unberührt.
 
@@ -39,6 +47,7 @@ Eine Aufgabe in Moodle enthält alles, womit sie läuft: Editor, Simulation, Pr�
 
 - Der Trockenlauf kennt nur gespeicherte Lösungen. Eine andere Abgabe kann mit der neuen Engine andere Punkte bekommen als vorher.
 - Beim Neubewerten trifft eine gespeicherte Antwort auf die Abnahme der neuesten Version. Ändert eine Engine das Format von `ans1` oder `ans3`, die Prüfsumme oder die Abnahme, reichen gleiche Kennung und gleicher Schlüssel nicht mehr; das ist bei jeder neuen Engine zu prüfen.
+- Behält die nächste Version die Zahlen, gilt das für Versuche, deren Auswertungen auch die bisherige annimmt. Versuche von vor einer früheren Änderung der Bewertung bekommen beim Neubewerten weiter 0 Punkte.
 - „Abgaben ab“ sagt, was es geben kann, nicht, was es gibt.
 - Engine 0 ist kein einzelner Stand, sondern alles vor der Nummer. Ob eine solche Aufgabe passt, zeigt der Trockenlauf.
 - Erzeugt eine ältere Fassung des Plugins eine Aufgabe neu, fehlen die Zahlen, und sie gilt wieder als Engine 0. Das ist vorsichtig, nicht falsch: Sie wird geprüft wie jede alte.

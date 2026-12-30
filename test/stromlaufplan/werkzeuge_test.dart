@@ -12,6 +12,7 @@ import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/moodle/aufgabentext.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
+import 'package:elektro/core/mcp/stack_frage_ablegen.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/core/web/browser_oeffner.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart';
@@ -691,6 +692,7 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('fragen_importieren'));
       expect(a.text, isNot(contains('fragen_version_importieren')));
+      expect(a.text, isNot(contains('lte Versuche')));
       expect(a.text, contains('31 Punkte'));
       final datei = a.text.split('\n')[1];
       expect(datei, endsWith('.xml'));
@@ -777,12 +779,78 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('Sachnummer alte-nummer'));
       expect(a.text, contains('fragen_version_importieren'));
+      // Der Titel geht nicht in die Bewertung ein.
+      expect(a.text, contains(alteVersucheBleiben));
       expect(a.text, contains('18214'));
       final xml = File(p.join(wurzel, a.text.split('\n')[1]))
           .readAsStringSync();
       expect(xml, contains('<!-- question: 18214  -->'));
       expect(aufgabeAusStackXml(xml).titel, 'Neuer Titel');
+
+      final anders = await frage({
+        'aufgabe': {
+          ...aufgabe,
+          'anforderungen': [
+            for (final x in aufgabe['anforderungen']! as List)
+              {...x as Map<String, Object?>, 'text': 'Anders gesagt.'},
+          ],
+        },
+        'vorlage': vorlage(export).path,
+      });
+      expect(anders.fehler, isFalse, reason: anders.text);
+      expect(anders.text, isNot(contains(alteVersucheBleiben)));
+      expect(
+        anders.text,
+        contains(
+          warnungAlteVersuche(
+            'Geändert ist etwas, das zur Bewertung oder ihrer Rückmeldung '
+            'gehören kann: „anforderungen“.',
+          ),
+        ),
+      );
     });
+
+    for (final logikZuerst in [true, false]) {
+      test('Kategorie mit beiden Aufgabenarten, Logikaufgabe '
+          '${logikZuerst ? 'zuerst' : 'zuletzt'}', () async {
+        final aufgabe = _aufgabe('selbsthaltung');
+        final erste = await frage({
+          'aufgabe': aufgabe,
+          'vorlage': vorlage().path,
+        });
+        final wurzel = Directory(arbeit).resolveSymbolicLinksSync();
+        const logik =
+            '<!-- question: 7  -->\n<question type="stack">'
+            '<idnumber>logik</idnumber><questionvariables><text>'
+            '/* ELEKTRO_LOGIKAUFGABE {} */</text></questionvariables>'
+            '</question>\n';
+        final eigene = File(p.join(wurzel, erste.text.split('\n')[1]))
+            .readAsStringSync()
+            .replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n');
+        final kategorie = File(p.join(arbeit, 'kategorie-3.xml'))
+          ..writeAsStringSync(
+            logikZuerst
+                ? eigene.replaceFirst('<quiz>\n', '<quiz>\n$logik')
+                : eigene.replaceFirst('</quiz>', '$logik</quiz>'),
+          );
+
+        final gelesen = await rufe(werkzeuge.lesen, {
+          'datei': kategorie.path,
+        }, true);
+        expect(gelesen.fehler, isFalse, reason: gelesen.text);
+        expect(gelesen.text, contains(aufgabe['titel'] as String));
+
+        final a = await frage({'aufgabe': aufgabe, 'vorlage': kategorie.path});
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('nächste Version der Frage 18214'));
+
+        final offen = await rufe(werkzeuge.editor, {
+          'datei': kategorie.path,
+        }, true);
+        expect(offen.fehler, isFalse, reason: offen.text);
+        await seite.beendet.future;
+      });
+    }
 
     test('neue Version einer Frage ohne Engine-Nummer: Abgaben ab 0', () async {
       final aufgabe = _aufgabe('selbsthaltung');
