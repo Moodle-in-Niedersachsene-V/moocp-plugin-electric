@@ -86,6 +86,36 @@ void main() {
       erwarteAnzeige('Der Code (Musterloesung) in der Frage ist defekt.');
     });
 
+    test('ein Zeichen darin vertauscht ist: nie läuft veränderter Code', () {
+      final zufall = Random(3);
+      final code =
+          'window.ergebnis = ${jsonFuerCode(_zufallstext(zufall, 400))};';
+      final block = verpackterBlock(code, Blockart.muster);
+      final m = RegExp("(?<=nutzlast = ')[^']*").firstMatch(block)!;
+      final nutzlast = m[0]!;
+      final soll = (js..auswerten(code)).auswerten('ergebnis').text;
+      var angezeigt = 0;
+      for (var i = 0; i + 1 < nutzlast.length; i++) {
+        final anders = nutzlast[i] == 'A' ? 'B' : 'A';
+        for (final kaputt in [
+          nutzlast.replaceRange(i, i + 1, anders),
+          nutzlast.replaceRange(i, i + 2, nutzlast[i + 1] + nutzlast[i]),
+        ]) {
+          if (kaputt == nutzlast) continue;
+          lauf('ergebnis = null; kasten = knoten();');
+          lauf(block.replaceRange(m.start, m.end, kaputt));
+          final ergebnis = lauf("String(ergebnis === null ? '' : ergebnis)");
+          // Ohne Folgen bleiben nur Kopf und Füllbits.
+          if (ergebnis != soll) {
+            expect(ergebnis, isEmpty, reason: 'Stelle $i');
+            erwarteAnzeige('');
+            angezeigt++;
+          }
+        }
+      }
+      expect(angezeigt, greaterThan(nutzlast.length));
+    });
+
     test('ein fremdes Zeichen darin steht', () {
       final block = verpackterBlock('window.ergebnis = 1;', Blockart.muster);
       lauf(block.replaceFirst("nutzlast = '", "nutzlast = ' "));

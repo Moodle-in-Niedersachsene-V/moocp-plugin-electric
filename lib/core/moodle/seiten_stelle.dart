@@ -424,10 +424,8 @@ final class SeitenStelle {
     }
     final stamm = p.basenameWithoutExtension(_dateiname);
     final druck = _papier.drucktext(_html)!;
-    final doppelt = wirdDarueberGedruckt(
-      _html.substring(0, min(_rahmen.start, _papier.start)),
-      druck,
-    );
+    final darueber = _html.substring(0, min(_rahmen.start, _papier.start));
+    final doppelt = wirdDarueberGedruckt(darueber, druck);
     final neuesPapier = papierZu(neu.papierfassung, stamm).single;
     final papier = neu.papierfassung.replaceRange(
       neuesPapier.offen,
@@ -453,14 +451,28 @@ final class SeitenStelle {
                 'dort entfallen.',
             ausMoodle: null,
           )
-        else if (druck.isNotEmpty && !druckAusFeld(druck, feldText))
+        else if (druck.isNotEmpty) ...[
           (
-            satz:
-                'Der Aufgabentext der Papierfassung weicht vom Feld '
-                'aufgabentext ab und ist unverändert geblieben.',
+            satz: stehtDarueber(darueber, druck)
+                ? 'Der Aufgabentext der Papierfassung ist geblieben: Er steht '
+                      'auch über dem Element, aber es ist nicht sicher, dass er '
+                      'von dort gedruckt wird. Im Druck steht er vielleicht '
+                      'doppelt; dann kann er in der Papierfassung entfallen.'
+                : 'Der Aufgabentext der Papierfassung ist geblieben: Über dem '
+                      'Element steht er nicht oder nicht mit diesen Worten. '
+                      'Diese Fassung sehen Lernende nur im Druck. Besser steht er '
+                      'einmal über dem Element, für Bildschirm und Druck.',
             ausMoodle: null,
           ),
-        ..._ersetztes(
+          if (!druckAusFeld(druck, feldText))
+            (
+              satz:
+                  'Der Aufgabentext der Papierfassung weicht vom Feld '
+                  'aufgabentext ab und ist unverändert geblieben.',
+              ausMoodle: null,
+            ),
+        ],
+        ...ersetztePapierfassung(
           _html.substring(_papier._abBildern!, _papier.ende),
           neu.papierfassung.substring(neuesPapier._abBildern!),
         ),
@@ -480,33 +492,33 @@ final class SeitenStelle {
           ),
         },
   ];
+}
 
-  /// Was im ersetzten Teil der Papierfassung [alt] anders stand als in [neu]:
-  /// Text und Bildbeschreibungen, dazu der Platz zum Zeichnen.
-  static List<TauschHinweis> _ersetztes(String alt, String neu) {
-    String text(String html) => htmlAlsLesetext(html, hoechstens: html.length);
-    int felder(String html) => [
-      for (final m in _marken(html))
-        if (m.klassen.any((k) => k.startsWith(zeichenplatzKlasse))) m,
-    ].length;
-    final (alteFelder, neueFelder) = (felder(alt), felder(neu));
-    return [
-      if (text(alt) != text(neu))
-        (
-          satz:
-              'Die Papierfassung wich von der des Plugins ab und ist ersetzt. '
-              'Vorher stand dort:',
-          ausMoodle: htmlAlsLesetext(alt),
-        ),
-      if (alteFelder != neueFelder)
-        (
-          satz:
-              'Der Platz zum Zeichnen in der Papierfassung hat jetzt '
-              '$neueFelder statt $alteFelder Felder.',
-          ausMoodle: null,
-        ),
-    ];
-  }
+/// Was im ersetzten Teil der Papierfassung [alt] anders stand als in [neu]:
+/// Text und Bildbeschreibungen, dazu der Platz zum Zeichnen.
+List<TauschHinweis> ersetztePapierfassung(String alt, String neu) {
+  String text(String html) => htmlAlsLesetext(html, hoechstens: html.length);
+  int felder(String html) => [
+    for (final m in _marken(html))
+      if (m.klassen.any((k) => k.startsWith(zeichenplatzKlasse))) m,
+  ].length;
+  final (alteFelder, neueFelder) = (felder(alt), felder(neu));
+  return [
+    if (text(alt) != text(neu))
+      (
+        satz:
+            'Die Papierfassung wich von der des Plugins ab und ist ersetzt. '
+            'Vorher stand dort:',
+        ausMoodle: htmlAlsLesetext(alt),
+      ),
+    if (alteFelder != neueFelder)
+      (
+        satz:
+            'Der Platz zum Zeichnen in der Papierfassung hat jetzt '
+            '$neueFelder statt $alteFelder Felder.',
+        ausMoodle: null,
+      ),
+  ];
 }
 
 /// Die Attribute mit einer Adresse; dieselben, in denen moocp Dateien sucht.

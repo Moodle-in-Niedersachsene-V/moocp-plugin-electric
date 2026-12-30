@@ -36,9 +36,10 @@ const _nummerInDerAufgabe =
     'die ihnen seitdem fehlen.';
 
 const _codeVerpackt =
-    'Eine Testfrage geht nicht mehr kaputt, wenn sie im Frageformular von Moodle '
-    'gespeichert wird. Im Druck steht keine Überschrift der Papierfassung mehr '
-    'allein am Seitenende.';
+    'Der Code einer Testfrage steht verpackt in Moodle, damit ihn das Speichern '
+    'im Frageformular nicht mehr beschädigt. Auf einer Seite druckt Moodle den '
+    'Aufgabentext nur noch einmal, wenn er auch über dem Element steht. Im Druck '
+    'steht keine Überschrift der Papierfassung mehr allein am Seitenende.';
 
 /// Alle Engines seit der Einführung der Nummer, aufsteigend und lückenlos ab 1.
 /// Die Funktionen, die die Liste lesen, nehmen sie als Parameter, damit Tests

@@ -6,11 +6,11 @@ Editor und Musterlösung einer Frage sind JavaScript in zwei Blöcken `[[jsxgrap
 
 ## Entscheidung
 
-**Der Code beider Blöcke steht als Zeichenkette in einem kurzen Start** (`lib/core/stack/block_verpackung.dart`). Die Zeichenkette besteht nur aus Buchstaben, Ziffern, `_` und Kommas. Der Start hält dieselben Regeln ein: kein `<`, `>`, `&`, kein Kommentar, Semikolons überall, kein Leerraum mit Bedeutung und keine Zeichenfolge, die für STACK oder einen Filter von Moodle etwas heißt. Nach dem Speichern läuft deshalb derselbe Code.
+**Der Code beider Blöcke steht als Zeichenkette in einem kurzen Start** (`lib/core/stack/block_verpackung.dart`). Die Zeichenkette besteht nur aus Buchstaben, Ziffern, `_` und Kommas. Der Start hält dieselben Regeln ein: kein `<`, `>`, `&`, kein Kommentar, Semikolons überall, kein Leerraum mit Bedeutung und keine Zeichenfolge, die für STACK oder einen Filter von Moodle etwas heißt. So soll nach dem Speichern derselbe Code laufen.
 
 **Der Code ist komprimiert** (zlib, höchste Stufe). Eine Frage ist damit weniger als halb so groß; ausgepackt wird mit einem eigenen kleinen Auspacker im Start, synchron, bevor der Editor beginnt. Die Kosten sind klein: im größten Fall (Stromlaufplan mit LOGO!, 0,84 MB Code) rund 0,15 Sekunden auf einem Arbeitsplatzrechner.
 
-**Scheitert das Auspacken, steht das im Kasten** wie jeder andere Startfehler. Übersteht der Start selbst eine Bearbeitung nicht, kann er nichts mehr melden; solche Blöcke erkennt nur das Plugin.
+**Scheitert das Auspacken oder stimmt die Prüfsumme des Codes nicht, steht das im Kasten** wie jeder andere Startfehler; veränderter Code startet nie still. Übersteht der Start selbst eine Bearbeitung nicht, kann er nichts mehr melden; solche Blöcke erkennt nur das Plugin.
 
 **Die Prüfungen am Code laufen vor dem Verpacken** (`pruefeCode`: keine Adressen, kein Nachladen, keine verbotenen Wörter). Der Fingerabdruck der Engine rechnet über den ausgepackten Code und den Start: Eine andere Fassung von Dart darf anders komprimieren, ohne dass eine neue Engine entsteht.
 
@@ -22,12 +22,13 @@ Editor und Musterlösung einer Frage sind JavaScript in zwei Blöcken `[[jsxgrap
 - **Base64:** `+`, `/` und `=` trennen Wörter, und zwischen ihnen findet ein Filter ein Wort.
 - **`DecompressionStream` des Browsers:** Er arbeitet nur asynchron; der Editor begänne erst, nachdem der Block durchgelaufen ist, und ältere Browser haben ihn nicht.
 - **Ein Paket zum Komprimieren in Dart:** eine Abhängigkeit für etwas, das `dart:io` kann.
-- **Ein eingefügtes `<script>`-Element statt `Function`:** Seine Fehler lassen sich nicht abfangen; die Anzeige im Kasten bliebe leer.
+- **Ein eingefügtes `<script>`-Element statt `Function`:** Es liefe auch ohne `unsafe-eval`, und ein `error`-Listener am Fenster finge seine Fehler beim Einfügen sofort. Es sieht aber nur, was am Fenster hängt: Die Namen, die STACK nur im Block sichtbar macht (`divid`, `stack_js`, `ans1Ref` …), müssten über `window` gereicht werden. `Function` bekommt sie als Parameter, und Auspacken, Übersetzen und Starten stehen in demselben `try`. Der Preis ist, dass der Rahmen `unsafe-eval` erlauben muss.
 - **Den Code so schreiben, dass er das Speichern unverpackt übersteht:** Ohne `<`, `>` und `&` lässt sich ein Editor nicht vernünftig schreiben, und jede Zeile müsste die Regel einhalten.
 - **Der Lehrkraft verbieten, im Formular zu speichern:** Sie kennt den Grund nicht, und Moodle warnt nicht.
 
 ## Grenzen
 
+- **In Moodle noch nicht gemessen:** Dass eine Frage der Engine 2 das Speichern im Frageformular übersteht, zeigt bisher nur ein Test mit einer Nachbildung der Umformung, die an einer Frage der Engine 1 beobachtet wurde.
 - moocp sucht im Text einer Frage nach verbotenen Wörtern. Im verpackten Code findet diese Suche nichts mehr, auch nichts Verbotenes. Es bleiben die Prüfung des Plugins vor dem Verpacken und die Abschottung des Rahmens durch STACK; an beidem ändert sich nichts.
 - Der Code läuft über `Function`. Verbietet eine Instanz das im Rahmen von STACK (`unsafe-eval` in ihrer Policy), startet der Editor nicht und meldet es im Kasten.
 - Ein Eingriff in die Fragenvariablen macht auch die Aufgabe unlesbar; dann hilft nur die KI mit der Lehrkraft.

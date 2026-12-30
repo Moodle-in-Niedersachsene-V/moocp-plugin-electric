@@ -213,7 +213,7 @@ const _entpacker =
     '''
   function entpacke(text) {
     var zeichen = '$_zeichen';
-    var stelle = 0, rest = 0, offen = 0, aus = [];
+    var stelle = 0, rest = 0, offen = 0, gelesen = 0, aus = [];
     function defekt() {
       return new Error('Der Code (' + block + ') in der Frage ist defekt.');
     }
@@ -236,6 +236,7 @@ const _entpacker =
         rest = Math.floor(rest / 2);
         stufe *= 2;
         offen--;
+        gelesen++;
       }
       return wert;
     }
@@ -316,5 +317,16 @@ const _entpacker =
         while (n--) aus.push(aus[von++]);
       }
     } while (!letzter);
-    return aus.join('');
+    // Dahinter steht ab dem naechsten ganzen Byte die Pruefsumme (Adler-32).
+    bits((8 - gelesen % 8) % 8);
+    var a = 1, b = 0, i;
+    aus = aus.join('');
+    for (i = 0; i !== aus.length; i++) {
+      a = (a + aus.charCodeAt(i)) % 65521;
+      b = (b + a) % 65521;
+    }
+    for (i = 0; i !== 4; i++) {
+      if (bits(8) !== [Math.floor(b / 256), b % 256, Math.floor(a / 256), a % 256][i]) throw defekt();
+    }
+    return aus;
   }''';

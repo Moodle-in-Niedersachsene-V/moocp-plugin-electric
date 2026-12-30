@@ -109,9 +109,7 @@ final class AufgabenartAusTausch<A> implements Aufgabenart {
               probe: () => switch (_tauscheFrage(frage)) {
                 FrageGetauscht(:final hinweise) => (
                   grund: null,
-                  hinweise: [
-                    for (final h in hinweise) (satz: h, ausMoodle: null),
-                  ],
+                  hinweise: hinweise,
                 ),
                 FrageNichtTauschbar(:final grund) => (
                   grund: grund,

@@ -37,8 +37,10 @@ bool entsprichtFeld(String html, String? feld) {
 
 /// Was im Druck fehlen kann: ausgeblendete und zugeklappte Teile einer Seite.
 final _verborgen = RegExp(
-  r'\b(?:d-(?:\w+-)?none|ab-nicht-drucken|collapse|carousel|modal|tab-pane|'
-  r'sr-only|visually-hidden|hidden)\b|display\s*:\s*none|<(?:details|dialog)\b',
+  r'\b(?:d-(?:\w+-)?none|ab-nicht-drucken|no-?print|collapse|carousel|modal|'
+  r'offcanvas|dropdown-menu|tab-pane|sr-only|accesshide|visually-hidden|'
+  r'invisible|hidden)\b|display\s*:\s*none|'
+  r'<(?:details|dialog|template|textarea)\b',
   caseSensitive: false,
 );
 
@@ -49,22 +51,40 @@ final _verborgen = RegExp(
 bool wirdDarueberGedruckt(String darueber, String text) {
   final gesucht = _kanonisch(text);
   if (gesucht.isEmpty) return false;
+  final seite = _ohneAndereElemente(darueber);
+  return seite != null &&
+      !_verborgen.hasMatch(seite) &&
+      _kanonisch(seite).contains(gesucht);
+}
+
+/// Stehen die Worte von [text] in [darueber]? Sagt anders als
+/// [wirdDarueberGedruckt] nichts darüber, ob sie sichtbar sind und gedruckt
+/// werden.
+bool stehtDarueber(String darueber, String text) {
+  String worte(String html) =>
+      htmlAlsLesetext(html, hoechstens: html.length).replaceAll('\n', ' ');
+  final gesucht = worte(text);
+  return gesucht.isNotEmpty &&
+      worte(_ohneAndereElemente(darueber) ?? darueber).contains(gesucht);
+}
+
+/// [darueber] ohne die Rahmen und Papierfassungen anderer Elemente; `null`, wenn
+/// eine davon nicht geschlossen ist.
+String? _ohneAndereElemente(String darueber) {
   final seite = StringBuffer();
   var ab = 0;
   for (final m in divMitKlasse('ab-nur-drucken').allMatches(darueber)) {
     if (m.start < ab) continue;
     final ende = divEnde(darueber, m.start);
-    if (ende == null) return false;
+    if (ende == null) return null;
     seite.write(darueber.substring(ab, m.start));
     ab = ende;
   }
   seite.write(darueber.substring(ab));
-  final sichtbar = '$seite'.replaceAll(
+  return '$seite'.replaceAll(
     RegExp(r'<iframe\b[\s\S]*?</iframe\s*>', caseSensitive: false),
     '',
   );
-  return !_verborgen.hasMatch(sichtbar) &&
-      _kanonisch(sichtbar).contains(gesucht);
 }
 
 final _kommentar = RegExp(r'<!--[\s\S]*?-->');

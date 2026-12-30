@@ -28,6 +28,25 @@ String speichereImFormular(String html) {
   return aus.toString();
 }
 
+/// Die Felder einer Frage, die im Formular einen eigenen Texteditor haben, je
+/// als Name des Elements, das `<text>` enthält.
+const textfelderImFormular = [
+  'questiontext',
+  'generalfeedback',
+  'specificfeedback',
+  'questiondescription',
+  'prtcorrect',
+  'prtpartiallycorrect',
+  'prtincorrect',
+  'truefeedback',
+  'falsefeedback',
+];
+
+/// Ein Textfeld ohne Block: Absätze in eigenen Zeilen, bloßer Text als Absatz.
+String speichereTextfeld(String html) => html.isEmpty || html.startsWith('<')
+    ? html.replaceAll('</p><p>', '</p>\n<p>')
+    : '<p>$html</p>';
+
 final _tag = RegExp(
   // Ein `<` vor etwas anderem ist auch in HTML nur ein Zeichen.
   r'<(title|style)>[\s\S]*?</\1>|<(?=[A-Za-z/!])(/?)([A-Za-z][\w-]*)?[^>]*>',

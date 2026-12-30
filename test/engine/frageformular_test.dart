@@ -123,15 +123,27 @@ void main() {
       /// Frage einer anderen Engine.
       String gespeichert([String Function(String html)? vorher]) {
         final f = xmlTeile(export).single.elemente('question').single;
+        final felder = [
+          for (final name in textfelderImFormular)
+            for (final teil in [
+              ...f.elemente(name),
+              ...f.element('prt')!.element('node')!.elemente(name),
+            ])
+              teil.element('text')!,
+        ]..sort((a, b) => b.start.compareTo(a.start));
+        expect(felder, hasLength(textfelderImFormular.length));
         var xml = export;
-        for (final feld in ['questiontext', 'generalfeedback']) {
-          final teil = f.element(feld)!.element('text')!;
-          xml = xml.replaceFirst(
-            teil.roh,
-            '<text>${alsCdata(speichereImFormular((vorher ?? (h) => h)(teil.text)))}</text>',
+        for (final feld in felder) {
+          final neu = feld.text.contains('[[jsxgraph')
+              ? speichereImFormular((vorher ?? (h) => h)(feld.text))
+              : speichereTextfeld(feld.text);
+          xml = xml.replaceRange(
+            feld.start,
+            feld.ende,
+            '<text>${alsCdata(neu)}</text>',
           );
         }
-        expect(xml, isNot(export));
+        expect(xml, contains('Punkten.</p>\n<p>'));
         return xml;
       }
 
@@ -184,6 +196,7 @@ void main() {
         }
 
         final g = tausche(kaputt) as FrageGetauscht;
+        expect(g.hinweise, isEmpty);
         final neu = lies(fragenAlsQuiz([(frageId: 1, xml: g.xml)])).single;
         expect(beschaedigterCode(neu, aktuelleEngine: true), isEmpty);
         for (final feld in ['questiontext', 'generalfeedback']) {

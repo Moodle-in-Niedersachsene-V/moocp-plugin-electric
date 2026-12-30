@@ -97,6 +97,8 @@ FrageGetauscht _getauscht(String xml) => switch (_tausche(xml)) {
 String _text(String frage, String feld) =>
     xmlTeile(frage).single.element(feld)!.element('text')!.text;
 
+Iterable<String> _saetze(FrageGetauscht g) => g.hinweise.map((h) => h.satz);
+
 void main() {
   final export = moodleExport(_frage('alt'));
 
@@ -255,7 +257,8 @@ void main() {
             .replaceFirst('<truescore>1<', '<truescore>0.5<')
             .replaceFirst('<strong>Bausteine</strong>', 'Zeichne sauber!'),
       );
-      expect(g.hinweise, [
+      expect(g.hinweise.first.ausMoodle, contains('Zeichne sauber!'));
+      expect(_saetze(g), [
         contains('Papierfassung'),
         allOf(contains('ans1'), contains('boxsize')),
         allOf(contains('Rückmeldebaum'), contains('truescore')),
@@ -265,6 +268,29 @@ void main() {
       expect(g.xml, isNot(contains('Zeichne sauber!')));
     },
   );
+
+  test('Leerraum zwischen Absätzen im Rückmeldebaum ist keine Änderung, einer '
+      'im Text schon', () {
+    const text = 'Punkten.</p><p>{@lk_text@}';
+    expect(export, contains(text));
+    expect(
+      _getauscht(
+        export.replaceAll(text, text.replaceFirst('</p><p>', '</p>\r\n<p>')),
+      ).hinweise,
+      isEmpty,
+    );
+    for (final anders in [
+      'Punk ten.</p><p>{@lk_text@}',
+      'Punkten.</p> Gut. <p>{@lk_text@}',
+      'Punkten.</p><p></p><p>{@lk_text@}',
+      'Punkten.</p><p class="x">{@lk_text@}',
+      'Punkten. {@lk_text@}',
+    ]) {
+      expect(_saetze(_getauscht(export.replaceFirst(text, anders))), [
+        allOf(contains('Rückmeldebaum'), contains('truefeedback')),
+      ], reason: anders);
+    }
+  });
 
   test('andere Schreibweise von Zahlen und Zeilenenden ist keine Änderung', () {
     final g = _getauscht(
@@ -293,7 +319,7 @@ void main() {
           .replaceFirst('<decimals>.<', '<decimals>,<')
           .replaceFirst('<sqrtsign>1<', '<sqrtsign>0<'),
     );
-    expect(g.hinweise, [
+    expect(_saetze(g), [
       endsWith('zurückgesetzt: Dezimaltrennzeichen, Wurzelzeichen.'),
     ]);
   });
@@ -303,7 +329,7 @@ void main() {
       final g = _getauscht(
         export.replaceFirst(RegExp('<$name>[^<]*<'), '<$name>anders<'),
       );
-      expect(g.hinweise, [allOf(contains('STACK'), isNot(contains(name)))]);
+      expect(_saetze(g), [allOf(contains('STACK'), isNot(contains(name)))]);
     }
   });
 

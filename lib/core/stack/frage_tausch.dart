@@ -8,8 +8,8 @@ import 'dart:convert';
 
 import '../engine/engine_stand.dart';
 import '../json/json_lesen.dart';
-import '../moodle/aufgabentext.dart';
 import '../moodle/druck_fassung.dart';
+import '../moodle/seiten_stelle.dart' show TauschHinweis, ersetztePapierfassung;
 import '../text/zitat.dart';
 import 'auswertung_text.dart';
 import 'block_verpackung.dart';
@@ -30,7 +30,7 @@ final class FrageGetauscht extends FrageTausch {
 
   /// Was ersetzt wurde, obwohl es von dem abwich, was das Plugin schreibt; für
   /// den Bericht.
-  final List<String> hinweise;
+  final List<TauschHinweis> hinweise;
 
   const FrageGetauscht(this.xml, this.hinweise);
 }
@@ -162,7 +162,8 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   }
 
   final aenderungen = _Aenderungen(frage);
-  final hinweise = <String>[];
+  final hinweise = <TauschHinweis>[];
+  void nenne(String satz) => hinweise.add((satz: satz, ausMoodle: null));
 
   // Die Aufgabe gehört nicht zur Engine: Ihr JSON kommt aus Moodle, damit auch
   // ein Feld bleibt, das diese Fassung nicht kennt. Neu geschrieben wird nur der
@@ -191,12 +192,7 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
     papier: alterTeil.papier,
     neu: neu.dateienXml,
   );
-  if (_lesetext(alterTeil.papier) != _lesetext(neuerTeil.papier)) {
-    hinweise.add(
-      'Der Text der Papierfassung wich von dem ab, den das Plugin schreibt, '
-      'und ist ersetzt.',
-    );
-  }
+  hinweise.addAll(ersetztePapierfassung(alterTeil.papier, neuerTeil.papier));
 
   final neuerBlock = _musterBlock(neu.allgemeinesFeedback);
   aenderungen.inhalt(
@@ -227,7 +223,7 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
     }
   }
   if (geaendert.isNotEmpty) {
-    hinweise.add(
+    nenne(
       'Einstellungen von STACK in dieser Frage wichen von denen ab, mit denen '
       'das Plugin rechnet, und sind zurückgesetzt: ${geaendert.join(', ')}.',
     );
@@ -239,7 +235,7 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   void ersetze(XmlTeil teil, String xml, String was) {
     final felder = _abweichungen(teil, xmlTeile(xml).single);
     if (felder.isNotEmpty) {
-      hinweise.add(
+      nenne(
         '$was wich von dem ab, was das Plugin schreibt '
         '(${felder.map(zitat).join(', ')}), '
         'und ist ersetzt.',
@@ -431,8 +427,6 @@ Zeichenblock _musterBlock(String text) {
   );
 }
 
-String _lesetext(String html) => htmlAlsLesetext(html, hoechstens: html.length);
-
 /// Die Dateien, auf die [html] verweist.
 Set<String> _verwiesen(String html) => {
   for (final m in RegExp('@@PLUGINFILE@@/([^"\'?#\\s<>]+)').allMatches(html))
@@ -503,11 +497,24 @@ Map<String, String> _felder(XmlTeil teil, [String pfad = '']) => {
 };
 
 /// Moodle schreibt Zahlen mit anderen Nachkommastellen und Zeilenenden als
-/// `\r\n`; beides ist keine Änderung.
+/// `\r\n`, der Texteditor im Frageformular setzt zwischen Absätze einen
+/// Zeilenumbruch; nichts davon ist eine Änderung.
 String _norm(String s) {
-  final t = s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final t = s
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAllMapped(_zwischenBloecken, (m) => m[1]!)
+      .trim();
   return double.tryParse(t)?.toString() ?? t;
 }
+
+/// Ein Leerzeichen zwischen zwei Marken von Blockelementen; der Browser zeigt es
+/// nicht.
+final _zwischenBloecken = () {
+  const block =
+      r'</?(?:p|div|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th|blockquote|pre|hr)'
+      r'\b[^<>]*>';
+  return RegExp('($block) (?=$block)', caseSensitive: false);
+}();
 
 /// Sammelt Ersetzungen in einem Element und lässt alles dazwischen stehen.
 final class _Aenderungen {

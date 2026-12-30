@@ -4,7 +4,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Nächste Version
 
-- Engine 2: Testfragen überstehen das Speichern im Frageformular von Moodle und sind weniger als halb so groß ([ADR 0032](docs/adr/0032-code-der-frage-verpackt.md))
+- Engine 2: Der Code von Testfragen ist verpackt, damit ihn das Speichern im Frageformular von Moodle nicht beschädigt; die Fragen sind weniger als halb so groß ([ADR 0032](docs/adr/0032-code-der-frage-verpackt.md))
 - Neu: `elektro_engine_pruefen` und `elektro_engine_aktualisieren` erkennen Fragen, deren Editor oder Musterlösung durch das Speichern im Frageformular beschädigt ist, und reparieren sie
 - Behoben: Im Druck steht keine Überschrift der Papierfassung mehr allein am Seitenende
 - Behoben: Der Aufgabentext eines Elements steht im Druck nur noch einmal, über dem Editor
