@@ -6,6 +6,7 @@ import 'package:elektro/core/mcp/plugin_server.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/core/web/browser_oeffner.dart';
 import 'package:elektro/elektro.dart';
+import 'package:elektro/features/ausprobieren/mcp/ausprobier_werkzeuge.dart';
 import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
 import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
 import 'package:elektro/werkzeuge.dart';
@@ -70,6 +71,38 @@ void main() {
       );
     },
   );
+
+  test('die Werkzeugliste enthält die Werkzeuge zum Ausprobieren', () async {
+    final namen = (await verbindung.werkzeuge()).map((w) => w.name);
+    expect(
+      namen,
+      containsAll(['elektro_ausprobieren', 'elektro_ausprobieren_lesen']),
+    );
+  });
+
+  test('das Ausprobieren lässt einen offenen Erstellmodus offen', () async {
+    final logik = LogikWerkzeuge(
+      webOrdner: Directory('web'),
+      browser: _LeererBrowser(),
+    );
+    final ausprobieren = AusprobierWerkzeuge(
+      webOrdner: Directory('web'),
+      browser: _LeererBrowser(),
+    );
+    addTearDown(logik.appEndet);
+    addTearDown(ausprobieren.appEndet);
+    const aufruf = Werkzeugaufruf(
+      argumente: {},
+      profil: 'moodle',
+      appAdresse: null,
+      appZugang: null,
+    );
+    await logik.editor.aufruf(aufruf);
+    final a = await ausprobieren.ausprobieren.aufruf(aufruf);
+    expect(a.fehler, isFalse, reason: a.text);
+    final lage = await logik.editorLesen.aufruf(aufruf);
+    expect(lage.text, contains('noch offen'));
+  });
 
   test('nur die Werkzeuge der Engine nennen eine Zeitgrenze', () async {
     final werkzeuge = await verbindung.werkzeuge();
@@ -152,7 +185,7 @@ void main() {
 
   test('elektro_logik_pruefen nimmt die Aufgabe als Objekt über MCP', () async {
     final aufgabe = jsonDecode(
-      File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
     );
     final ergebnis = await verbindung.aufrufen(
       'elektro_logik_pruefen',

@@ -16,9 +16,9 @@ import '../support/steinmuehle.dart';
 Logikaufgabe _aufgabe(Map<String, Object?> j) =>
     Logikaufgabe.ausJson(JsonObjekt.von(j, 'Aufgabe'));
 
-Map<String, Object?> _muehleBand() => jsonDecode(
-  File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
-) as Map<String, Object?>;
+Map<String, Object?> _muehleBand() =>
+    jsonDecode(File('web/beispiele/logik/muehle-band.json').readAsStringSync())
+        as Map<String, Object?>;
 
 /// Die Musterlösung mit Positionen (Spalte je Baustein), wie der Editor sie
 /// schreibt.

@@ -3113,18 +3113,17 @@ T.sei = new EditorTeile.Seiten({}, true, {
       });
 
       final aufgaben =
-          Directory(p.join('test', 'stromlaufplan', 'beispiele'))
-              .listSync(recursive: true)
+          Directory(p.join('web', 'beispiele', 'stromlaufplan'))
+              .listSync()
               .whereType<File>()
-              .where((f) => p.basename(f.path) == 'aufgabe.json')
               .toList()
             ..sort((a, c) => a.path.compareTo(c.path));
       test('es gibt Aufgaben', () => expect(aufgaben, isNotEmpty));
 
       for (final datei in aufgaben) {
-        final name = p.basename(p.dirname(datei.path));
+        final name = p.basenameWithoutExtension(datei.path);
         for (final feld in ['ausgangsstellung', 'musterloesung']) {
-          test('aufgabe.json von $name: $feld hat nach dem Laden nur '
+          test('Aufgabe $name: $feld hat nach dem Laden nur '
               'Leitungen mit Punkten und dieselben Netze', () {
             final aufgabe = (jsonDecode(datei.readAsStringSync()) as Map)
                 .cast<String, Object?>();

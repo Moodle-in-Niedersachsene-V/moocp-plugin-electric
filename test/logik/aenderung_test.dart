@@ -9,7 +9,7 @@ import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:test/test.dart';
 
 Map<String, Object?> _json() => (jsonDecode(
-  File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+  File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
 ) as Map).cast<String, Object?>();
 
 Logikaufgabe _aufgabe(Map<String, Object?> j) =>

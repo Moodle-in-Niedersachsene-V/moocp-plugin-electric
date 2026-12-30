@@ -11,16 +11,13 @@ import 'package:elektro/features/logik/data/element_datei.dart';
 import 'package:elektro/features/logik/data/stack_frage.dart';
 import 'package:elektro/features/logik/domain/json_lesen.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
-import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-
-const _beispiele = 'test/logik/beispiele';
 
 String _lies(String pfad) =>
     File(pfad).readAsStringSync().replaceAll('\r\n', '\n');
 
 Logikaufgabe _aufgabe(String name) =>
-    Logikaufgabe.ausJsonText(_lies(p.join(_beispiele, name, 'aufgabe.json')));
+    Logikaufgabe.ausJsonText(_lies('web/beispiele/logik/$name.json'));
 
 Logikaufgabe _mit(
   Logikaufgabe a, {

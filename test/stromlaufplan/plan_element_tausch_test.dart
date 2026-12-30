@@ -48,7 +48,7 @@ void main() {
   tearDown(() => ordner.deleteSync(recursive: true));
 
   Stromlaufplanaufgabe aufgabe(String name) => Stromlaufplanaufgabe.ausJsonText(
-    _lies('test/stromlaufplan/beispiele/$name/aufgabe.json'),
+    _lies('web/beispiele/stromlaufplan/$name.json'),
   );
 
   String lege(ElementDatei element) {
@@ -63,10 +63,7 @@ void main() {
 
   test('die eigene Papierfassung gilt nie als fremd', () {
     final aufgaben = [
-      for (final o in Directory(
-        'test/stromlaufplan/beispiele',
-      ).listSync().whereType<Directory>())
-        File(p.join(o.path, 'aufgabe.json')),
+      ...Directory('web/beispiele/stromlaufplan').listSync().whereType<File>(),
       for (final f in Directory(
         'test/engine/beispiele',
       ).listSync().whereType<File>())
@@ -100,9 +97,7 @@ void main() {
   test('Logikaufgabe und Stromlaufplan auf einer Seite, je für sich', () {
     final plan = erzeuger.erzeuge(aufgabe('wendeschuetz-logo'), stamm: 'plan');
     final logo = logikErzeuger.erzeuge(
-      Logikaufgabe.ausJsonText(
-        _lies('test/logik/beispiele/treppenhaus/aufgabe.json'),
-      ),
+      Logikaufgabe.ausJsonText(_lies('web/beispiele/logik/treppenhaus.json')),
       stamm: 'logo',
     );
     final page = File(p.join(ordner.path, 'page.html'));

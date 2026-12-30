@@ -8,18 +8,20 @@ export '../../../core/stack/stack_xml.dart'
     show Vorgaenger, stackVersionAusVorlage;
 
 /// Kennung am Anfang des Kommentars in den Fragenvariablen.
-const _marke = 'ELEKTRO_STROMLAUFPLANAUFGABE';
+const planFrageMarke = 'ELEKTRO_STROMLAUFPLANAUFGABE';
 
 /// Die erste Zeile der Fragenvariablen: die vollständige Stromlaufplanaufgabe
 /// als JSON in einem Kommentar (ADR 0004).
 String aufgabeAlsKommentar(Stromlaufplanaufgabe aufgabe) =>
-    kern.jsonAlsKommentar(_marke, aufgabe.alsJson());
+    kern.jsonAlsKommentar(planFrageMarke, aufgabe.alsJson());
 
 /// Gewinnt die Stromlaufplanaufgabe aus dem Text der Fragenvariablen zurück
 /// (Umkehrung von [aufgabeAlsKommentar]). Wirft [FormatFehler], wenn der
 /// Kommentar fehlt oder kein gültiges JSON enthält.
 Stromlaufplanaufgabe aufgabeAusFragenvariablen(String text) =>
-    Stromlaufplanaufgabe.ausJsonText(kern.zerlegeKommentar(_marke, text).json);
+    Stromlaufplanaufgabe.ausJsonText(
+      kern.zerlegeKommentar(planFrageMarke, text).json,
+    );
 
 /// Gewinnt Aufgabe, Kennung, Schlüssel und Höchstpunkte aus dem Text der
 /// Fragenvariablen zurück: den Kommentar von [aufgabeAlsKommentar] und die
@@ -27,7 +29,7 @@ Stromlaufplanaufgabe aufgabeAusFragenvariablen(String text) =>
 /// `PlanStackFrageErzeuger` schreibt. Wirft [FormatFehler], wenn der Kommentar
 /// oder eine der drei Zeilen fehlt, mehrfach vorkommt oder keine ganze Zahl ist.
 FrageDaten frageDatenAusFragenvariablen(String text) {
-  final teile = kern.zerlegeKommentar(_marke, text);
+  final teile = kern.zerlegeKommentar(planFrageMarke, text);
   return FrageDaten(
     aufgabe: Stromlaufplanaufgabe.ausJsonText(teile.json),
     kennung: kern.frageZahl(teile.rest, 'kennung'),
@@ -43,7 +45,7 @@ FrageDaten frageDatenAusFragenvariablen(String text) {
 Stromlaufplanaufgabe aufgabeAusStackXml(String xml) =>
     aufgabeAusFragenvariablen(
       kern.fragenvariablenAusStackXml(
-        _marke,
+        planFrageMarke,
         xml,
         mehrzahl: 'Stromlaufplanaufgaben',
       ),
@@ -55,7 +57,7 @@ Stromlaufplanaufgabe aufgabeAusStackXml(String xml) =>
 /// Sachnummer fehlt.
 kern.Vorgaenger? vorgaengerAusStackXml(String xml) =>
     kern.vorgaengerAusStackXml(
-      _marke,
+      planFrageMarke,
       xml,
       einzahl: 'Stromlaufplanaufgabe',
       mehrzahl: 'Stromlaufplanaufgaben',
@@ -64,7 +66,7 @@ kern.Vorgaenger? vorgaengerAusStackXml(String xml) =>
 /// Der Text über dem Editor der Frage dieses Plugins in [xml] (siehe
 /// [kern.frageTextAusXml]).
 kern.FrageText? frageTextAusStackXml(String xml) =>
-    kern.frageTextAusXml(_marke, xml);
+    kern.frageTextAusXml(planFrageMarke, xml);
 
 /// Die Zahlen der Engine der einzigen Frage dieses Plugins in [xml]. Wirft
 /// [FormatFehler] wie `aufgabeAusStackXml`, oder wenn die Zahlen nicht lesbar
@@ -72,7 +74,7 @@ kern.FrageText? frageTextAusStackXml(String xml) =>
 EngineStand engineStandAusStackXml(String xml) =>
     EngineStand.ausFragenvariablen(
       kern.fragenvariablenAusStackXml(
-        _marke,
+        planFrageMarke,
         xml,
         mehrzahl: 'Stromlaufplanaufgaben',
       ),
@@ -81,4 +83,4 @@ EngineStand engineStandAusStackXml(String xml) =>
 /// Alle Stromlaufplanaufgaben in [xml], dem Export einer Frage oder einer ganzen
 /// Kategorie. Wirft [FormatFehler], wenn die XML nicht lesbar ist.
 List<kern.StackFrageExport> planFragenAusStackXml(String xml) =>
-    kern.eigeneFragenAusXml(_marke, xml);
+    kern.eigeneFragenAusXml(planFrageMarke, xml);

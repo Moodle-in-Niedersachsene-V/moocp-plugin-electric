@@ -27,7 +27,7 @@ Map<String, Object?> _lies(String pfad) =>
     (jsonDecode(File(pfad).readAsStringSync()) as Map).cast<String, Object?>();
 
 Map<String, Object?> _aufgabe(String name) =>
-    _lies('$_beispiele/$name/aufgabe.json');
+    _lies('web/beispiele/stromlaufplan/$name.json');
 
 Map<String, Object?> _loesung(String beispiel, String name) =>
     _lies('$_beispiele/$beispiel/loesungen/$name.json');
@@ -1745,7 +1745,7 @@ void main() {
     test(
       'eine Logikaufgabe bekommt den Hinweis auf die Logikwerkzeuge',
       () async {
-        final logik = _lies('test/logik/beispiele/muehle-band/aufgabe.json');
+        final logik = _lies('web/beispiele/logik/muehle-band.json');
         final vorlage = File(p.join(arbeit, 'vorlage.xml'))
           ..writeAsStringSync(vorlageText);
         final logikXml = File(p.join(arbeit, 'logik.xml'))

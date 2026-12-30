@@ -34,7 +34,7 @@ Vollbild und Dateiauswahl brauchen eine echte Eingabe (Klick oder Taste von Hand
 
 ## Zeitfunktionen und Uhr
 
-Mit dem Häkchen „Zeitfunktionen“ im Erstellmodus oder einer Aufgabe mit Zeitbausteinen (`test/logik/beispiele/treppenhaus`); für den Plan eine Aufgabe mit LOGO! und Zeitbausteinen.
+Mit dem Häkchen „Zeitfunktionen“ im Erstellmodus oder einer Aufgabe mit Zeitbausteinen (`web/beispiele/logik/treppenhaus.json`); für den Plan eine Aufgabe mit LOGO! und Zeitbausteinen.
 
 - Häkchen: Die Gruppe „Zeitfunktionen“ erscheint in der Leiste; solange ein Zeitbaustein liegt, lässt sich das Häkchen nicht abschalten, und die Meldung nennt die Bausteine. Ein Entwurf mit Zeitbausteinen gibt sie beim Laden frei.
 - Eigenschaften (Doppelklick, Enter, Kontextmenü): Zeiten mit jeder Einheit, Wochentage, Schaltzeiten mit „aktiv“, Daten; ein Fehler steht am Feld; „Abbrechen“ und Esc ändern nichts, Rückgängig nimmt „OK“ zurück; die Beschriftung unter dem Baustein folgt.
@@ -42,3 +42,9 @@ Mit dem Häkchen „Zeitfunktionen“ im Erstellmodus oder einer Aufgabe mit Zei
 - Restzeiten: Sie zählen in Echtzeit herunter, auch nach einem Wechsel des Tabs oder nach Minuten im Hintergrund stimmt der Stand.
 - Gegenbeispiel aus einem `zeitablauf` (Logikeditor, „Lösung prüfen“): Die Wiedergabe zeigt Zeitpunkte, Uhr und Zustände jedes Schritts; „Uhr stellen“ fehlt dabei.
 - Stromlaufplan mit LOGO! und Zeitbausteinen: Die Uhr steht im Band der Simulation, Relaiszeiten und Zeitbausteine laufen zusammen; das Programm lässt sich während der Simulation ansehen; die Simulation im Programmeditor hat ihre eigene Uhr.
+
+## Seite „Ausprobieren ohne Moodle“ (`elektro_ausprobieren`)
+
+- Beispiel jeder Art wählen, bauen, simulieren, prüfen; „Musterlösung“ und „Vorgabe“, danach Strg+Z im Editor; Aufgabe wechseln und zurück: Das Gebaute steht noch da. Die LOGO! steht nur in Aufgaben mit LOGO! in der Leiste.
+- „Lösung öffnen …“: Text einfügen und Datei wählen, auch während der Simulation; passend zur Aufgabe, fremd (öffnet ohne Aufgabe), beschädigt (Meldung, das Offene bleibt); Esc schließt das Feld.
+- Die KI öffnet eine neue Seite: Die alte zeigt das Band und bleibt bedienbar.

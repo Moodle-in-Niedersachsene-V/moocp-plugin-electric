@@ -49,7 +49,7 @@ List<Gegenprobe> _gegenproben(String name) {
 }
 
 Logikaufgabe _aufgabe(String name) =>
-    Logikaufgabe.ausJsonText(_lies(p.join(_beispiele, name, 'aufgabe.json')));
+    Logikaufgabe.ausJsonText(_lies('web/beispiele/logik/$name.json'));
 
 /// Die Aufgabe mit den Lösungen aus `loesungen/` als Gegenproben.
 Logikaufgabe _aufgabeMitGegenproben(String name) {

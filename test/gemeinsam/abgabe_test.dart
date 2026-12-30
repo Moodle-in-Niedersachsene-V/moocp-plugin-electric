@@ -388,7 +388,7 @@ void main() {
       rundweg(
         '${q.logoSim}\n${q.editorMitAbgabe}',
         'LogoEditor',
-        lies('$ordner/aufgabe.json'),
+        lies('web/beispiele/logik/muehle-band.json'),
         lies('$ordner/loesungen/richtig_selbsthaltung.json'),
       );
     });
@@ -399,7 +399,7 @@ void main() {
       rundweg(
         '${q.kernGemeinsam}\n${q.sim}\n${q.pruef}\n${q.editorMitAbgabe}',
         'PlanEditor',
-        lies('$ordner/aufgabe.json'),
+        lies('web/beispiele/stromlaufplan/stern-dreieck.json'),
         lies('$ordner/loesungen/muster.json'),
       );
     });

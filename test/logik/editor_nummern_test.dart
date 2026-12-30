@@ -10,8 +10,6 @@ import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/features/logik/data/stack_quellen.dart';
 import 'package:test/test.dart';
 
-const _beispiel = 'test/logik/beispiele/muehle-band';
-
 void main() {
   late JsEngine engine;
 
@@ -28,7 +26,8 @@ void main() {
   /// Wertet [rumpf] (Funktionsrumpf mit `return`) aus; `E` ist
   /// `LogoEditor._modell`, `M` ein neues Modell der Aufgabe, `aufgabe` die Aufgabe.
   String js(String rumpf) {
-    final aufgabe = File('$_beispiel/aufgabe.json').readAsStringSync();
+    final aufgabe = File('web/beispiele/logik/muehle-band.json')
+        .readAsStringSync();
     final r = engine.auswerten(
       '(function(){ var E = LogoEditor._modell;'
       ' var aufgabe = ${jsonEncode(jsonDecode(aufgabe))};'

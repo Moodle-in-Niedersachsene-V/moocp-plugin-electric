@@ -17,7 +17,7 @@ String _lies(String pfad) => File(pfad).readAsStringSync();
 
 Stromlaufplanaufgabe _aufgabe(String beispiel) =>
     Stromlaufplanaufgabe.ausJsonText(
-      _lies('test/stromlaufplan/beispiele/$beispiel/aufgabe.json'),
+      _lies('web/beispiele/stromlaufplan/$beispiel.json'),
     );
 
 Map<String, Object?> _json(String beispiel, String name) => (jsonDecode(

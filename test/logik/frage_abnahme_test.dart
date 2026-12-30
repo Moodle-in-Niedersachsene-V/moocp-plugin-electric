@@ -23,7 +23,7 @@ String _lies(String pfad) =>
 
 /// Die Aufgabe mit den Lösungen aus `loesungen/` als Gegenproben.
 Logikaufgabe _aufgabeMitGegenproben(String name) {
-  final j = (jsonDecode(_lies(p.join(_beispiele, name, 'aufgabe.json'))) as Map)
+  final j = (jsonDecode(_lies('web/beispiele/logik/$name.json')) as Map)
       .cast<String, Object?>();
   final dateien =
       Directory(p.join(_beispiele, name, 'loesungen'))

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ausprobieren ohne Moodle</title>
+  <link rel="stylesheet" href="../gemeinsam/editor/seite.css">
+  <link rel="stylesheet" href="ausprobieren.css">
+</head>
+<body class="seite ap">
+  <header class="seite-kopf">
+    <h1>Ausprobieren ohne Moodle</h1>
+    <label>Aufgabe <select id="aufgabe"></select></label>
+    <span class="ap-beginn" id="beginn" hidden>Beginnen mit
+      <button type="button" id="vorgabe" title="Ersetzt, was gerade im Editor steht; Strg+Z im Editor holt es zurück">Vorgabe</button>
+      <button type="button" id="muster" title="Ersetzt, was gerade im Editor steht; Strg+Z im Editor holt es zurück">Musterlösung</button>
+    </span>
+    <label id="pruefen-feld" hidden><input type="checkbox" id="pruefen"> „Lösung prüfen“ einschalten (für Lernende aus)</label>
+    <label id="ansicht-feld" hidden>Ansicht <select id="ansicht">
+      <option value="seite">wie auf einer Kursseite</option>
+      <option value="test">wie im Test (ohne Vollbild)</option>
+    </select></label>
+    <button type="button" id="oeffnen" aria-expanded="false" aria-controls="oeffnen-feld">Lösung öffnen …</button>
+  </header>
+  <p class="ap-hinweis">So sehen Lernende die Aufgabe im Editor. Moodle und STACK laufen hier nicht, und nichts wird gespeichert: Diese Seite ersetzt die Vorschau in Moodle nicht.</p>
+  <div class="ap-band" id="band" role="status" hidden></div>
+
+  <section class="seite-aufgabe" id="oeffnen-feld" hidden>
+    <h2>Lösung öffnen</h2>
+    <p>Eine Lösung, die im Editor gespeichert oder kopiert wurde, oder den Text einer Abgabe. Gehört sie zur gewählten Aufgabe, lässt sie sich dort prüfen; sonst öffnet sie sich ohne Aufgabe und ohne Bewertung. Die KI kann lesen, was offen ist: Öffne nichts, worin ein Name steht.</p>
+    <label for="text">Kopierten Text hier einfügen (Strg+V)</label>
+    <textarea id="text" rows="4" spellcheck="false"></textarea>
+    <button type="button" id="text-oeffnen">Text öffnen</button>
+    <button type="button" id="datei-waehlen">Datei wählen …</button>
+    <button type="button" id="oeffnen-schliessen">Schließen</button>
+    <input type="file" id="datei" accept=".json,.html,.htm,.txt" hidden>
+  </section>
+  <p class="ap-meldung" id="meldung" role="status" hidden></p>
+
+  <section id="auswahl" hidden>
+    <h2>Womit möchtest du anfangen?</h2>
+    <p>Wähle eine Beispielaufgabe, baue eine Lösung, probiere sie in der Simulation aus und drücke „Lösung prüfen“: Dann siehst du Punkte und Rückmeldung. Fehlt der Knopf in einer Aufgabe, schaltest du ihn oben ein.</p>
+    <div id="beispiele"></div>
+  </section>
+
+  <section class="seite-aufgabe" id="text-feld" hidden></section>
+  <div class="ap-editor" id="editor" hidden></div>
+
+  <!-- abgabe.js liest den Text einer Abgabe und baut auf den gemeinsamen Dateien davor auf. -->
+  <script src="../gemeinsam/editor/grund.js"></script>
+  <script src="../gemeinsam/editor/dom.js"></script>
+  <script src="../gemeinsam/editor/leiste.js"></script>
+  <script src="../gemeinsam/editor/ablage.js"></script>
+  <script src="../gemeinsam/editor/abgabe.js"></script>
+  <script src="ausprobier-logik.js"></script>
+  <script src="ausprobieren.js"></script>
+</body>
+</html>

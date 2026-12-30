@@ -52,8 +52,7 @@ void main() {
   setUpAll(() async {
     final kern = await ladePruefKern();
     final aufgabe = jsonDecode(
-      File('test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json')
-          .readAsStringSync(),
+      File('web/beispiele/stromlaufplan/selbsthaltung.json').readAsStringSync(),
     );
     planKopf = {};
     planZeile = {};

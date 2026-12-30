@@ -116,8 +116,7 @@ void main() {
       final aufgabe = Stromlaufplanaufgabe.ausJson(
         JsonObjekt.von(
           jsonDecode(
-            File('test/stromlaufplan/beispiele/$name/aufgabe.json')
-                .readAsStringSync(),
+            File('web/beispiele/stromlaufplan/$name.json').readAsStringSync(),
           ) as Map,
           'Aufgabe',
         ),
@@ -166,8 +165,7 @@ void main() {
       'wendeschuetz-logo',
     ]) {
       final j = (jsonDecode(
-        File('test/stromlaufplan/beispiele/$name/aufgabe.json')
-            .readAsStringSync(),
+        File('web/beispiele/stromlaufplan/$name.json').readAsStringSync(),
       ) as Map).cast<String, Object?>();
       for (final (feedback, vollbild) in [(true, true), (false, false)]) {
         final aufgabe = Stromlaufplanaufgabe.ausJson(

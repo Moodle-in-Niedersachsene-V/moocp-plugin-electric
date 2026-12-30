@@ -19,10 +19,10 @@ const _wende = 'test/engine/loesungen/0/stromlaufplan/wendeschuetz-logo/';
 /// Die Beispielaufgaben, die ihre Prüfung bestehen, auch mit LOGO!; die mit
 /// Zeitbausteinen folgt unten.
 const _beispiele = [
-  'test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json',
-  'test/stromlaufplan/beispiele/stern-dreieck/aufgabe.json',
-  'test/stromlaufplan/beispiele/wendeschuetz/aufgabe.json',
-  'test/stromlaufplan/beispiele/wendeschuetz-logo/aufgabe.json',
+  'web/beispiele/stromlaufplan/selbsthaltung.json',
+  'web/beispiele/stromlaufplan/stern-dreieck.json',
+  'web/beispiele/stromlaufplan/wendeschuetz.json',
+  'web/beispiele/stromlaufplan/wendeschuetz-logo.json',
   '${_wende}aufgabe.json',
 ];
 

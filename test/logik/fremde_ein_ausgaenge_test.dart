@@ -55,7 +55,7 @@ void main() {
     kern = await KernZugriff.laden();
     pruefkern = await JsPruefkern.laden();
     uebersetzung = MaximaUebersetzung(pruefkern);
-    aufgabe = _lies('$_beispiel/aufgabe.json');
+    aufgabe = _lies('web/beispiele/logik/muehle-band.json');
     basis = _lies('$_beispiel/loesungen/richtig_selbsthaltung.json');
     kern.ladeAufgabe(_schluessel, aufgabe);
   });

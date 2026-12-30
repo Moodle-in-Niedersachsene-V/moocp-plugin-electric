@@ -59,6 +59,16 @@ Das Handbuch beschreibt, was sich nicht von selbst erschließt. Wie moocp selbst
 
 Das Plugin bringt zwei Funktionen für Elektrotechnik und Mechatronik: Logikaufgaben (LOGO!) und Stromlaufplanaufgaben.
 
+### Ausprobieren ohne Moodle
+
+Zum Kennenlernen braucht es keinen Kurs. Sagen Sie der KI „Zeig mir die Editoren zum Ausprobieren“: Im Browser öffnet sich eine Seite mit Beispielaufgaben beider Arten, in der Ansicht der Lernenden, mit Simulation, Punkten und Rückmeldung. Auch eine eigene Aufgabe lässt sich dort ansehen, bevor sie in Moodle steht („Zeig mir die Aufgabe so, wie die Lernenden sie sehen“).
+
+![Die Seite „Ausprobieren ohne Moodle“ mit der Auswahl der Beispielaufgaben](docs/images/ausprobieren.png)
+
+- **Lösung öffnen:** Mit „Lösung öffnen …“ sehen Sie eine Lösung an, die im Editor gespeichert oder kopiert wurde, oder den Text einer Abgabe. Punkte gibt es nur zusammen mit der Aufgabe: Wählen Sie sie zuerst, oder bitten Sie die KI, sie zu öffnen. Ohne Aufgabe können Sie die Lösung ansehen, simulieren und weiterbauen.
+- **Mit der KI besprechen:** Auf Ihren Wunsch liest die KI, was auf der Seite offen ist. Öffnen Sie deshalb nichts, worin ein Name steht.
+- **Kein Ersatz für die Vorschau in Moodle:** Moodle und STACK laufen hier nicht, und gespeichert wird nichts; dafür gibt es im Editor das Menü „Datei“, wenn die Aufgabe es freigibt.
+
 ### Logikaufgaben (LOGO!)
 
 #### Was das ist
@@ -314,9 +324,9 @@ STACK-Fragen in Tests, die nicht aus diesem Kurs stammen oder deren Platz eine f
 ## Datenschutz und Datenwege
 
 - **Keine eigenen Server.** Das Plugin erreicht keinen Rechner im Netz. Es spricht nur mit moocp auf demselben Rechner (um seinen Unterordner im Arbeitsordner zu erfahren) und öffnet den Editor für die Lehrkraft auf einer Adresse des eigenen Rechners (`localhost`). Es hat keine Zusatzadressen und keinen eigenen Zugang zu Moodle: Alles läuft über die Werkzeuge von moocp, mit dessen Freigaben. Meist ruft die KI sie auf; nur beim Prüfen und Aktualisieren vorhandener Aufgaben ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md)) ruft das Plugin selbst Werkzeuge von moocp auf: Kursübersicht, Aktivitäten, Fragensammlungen, Fragen und Tests lesen, Aktivitäten ändern und neue Frageversionen einspielen ([ADR 0006](docs/adr/0006-kein-eigener-moodle-zugang.md)).
-- **Keine Daten von Lernenden.** Das Plugin verarbeitet Aufgaben, Musterlösungen und die Lösungen, die die Lehrkraft selbst zum Ausprobieren baut. Abgaben, Versuche, Bewertungen und Namen von Lernenden liest es nicht und bekommt es nicht.
+- **Keine Daten von Lernenden.** Das Plugin verarbeitet Aufgaben, Musterlösungen und die Lösungen, die die Lehrkraft selbst zum Ausprobieren baut oder [öffnet](#ausprobieren-ohne-moodle). Aus Moodle liest es keine Abgaben, Versuche, Bewertungen und Namen von Lernenden. Eine geöffnete Lösung geht nur an das Plugin auf demselben Rechner, ohne Dateinamen.
 - **Im Browser der Lernenden.** Editor, Simulation und Rückmeldung laufen ganz im Browser; der eingebettete Code stellt keine Netzanfragen. Was Lernende bauen, bleibt dort, bis sie es abgeben: in einem Test als Antwort der Frage, in einer Aufgabe mit „Abgeben“ als Text ihrer Abgabe, beides in Moodle und nirgends sonst. Speichern Lernende ihren Stand als Datei, liegt sie auf ihrem Gerät.
-- **An die KI** gehen Aufgabe, Musterlösung und die Prüfergebnisse dazu, die die Lehrkraft mit ihr erarbeitet; nichts über Lernende.
+- **An die KI** gehen Aufgabe, Musterlösung und die Prüfergebnisse dazu, die die Lehrkraft mit ihr erarbeitet, und eine beim Ausprobieren geöffnete Lösung, wenn die KI sie auf Wunsch liest; nichts darüber, von wem sie stammt.
 
 ## Voraussetzungen
 
@@ -350,7 +360,7 @@ powershell -ExecutionPolicy Bypass -File starte_debug_plugin.ps1 [-Moocp <Pfad z
 bash starte_debug_plugin.sh [<Pfad zum Programm von moocp>]
 ```
 
-Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `developmentPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach stehen `elektro_info` und die Werkzeuge der Logikaufgaben (`elektro_logik_…`) und der Stromlaufplanaufgaben (`elektro_stromlaufplan_…`, Übersicht in [docs/design.md](docs/design.md)) zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
+Das Skript erzeugt einen Schlüssel, startet das Plugin aus dem Quelltext auf dem `developmentPort` aus `plugin.json` (47902) und dann moocp mit `--plugin-entwicklung`. moocp muss vorher beendet sein; es fragt im Dialog „Entwicklungs-Plugin anhängen“. Danach stehen `elektro_info` und die Werkzeuge der Logikaufgaben (`elektro_logik_…`), der Stromlaufplanaufgaben (`elektro_stromlaufplan_…`) und zum Ausprobieren (`elektro_ausprobieren`, Übersicht in [docs/design.md](docs/design.md)) zur Verfügung. Enter im Skript startet das Plugin nach einer Änderung mit demselben Schlüssel neu.
 
 Die Version steht in `pubspec.yaml`, `plugin.json` und `lib/elektro.dart`; `test/plugin_json_test.dart` hält sie zusammen.
 
@@ -394,7 +404,7 @@ dart test
 
 Die Tests mit Maxima (Tag `maxima`) vergleichen die Bewertung des JS-Prüfkerns bitgleich mit der des Maxima-Kerns und spielen Zufallsschaltungen und Bedienfolgen gegen die Simulation durch (`test/logik/kern_vergleich_test.dart`, `test/logik/orakel_test.dart`); `test/logik/abnahme_test.dart` prüft die Abnahme der Auswertung in Maxima. Die Punkte nach Verhalten, die Suche nach dem Einzelfehler und die Auswertung des JS-Kerns testet `test/logik/korrektur_test.dart` ohne Maxima; die Bibliothek `logik.dart` und die Abnahme einer Antwort `test/logik/frage_abnahme_test.dart` und `bibliothek_test.dart`; Netzliste und Aufbauvergleich `test/logik/aufbau_test.dart` (ohne Prüfkern) und `aufbau_punkte_test.dart` (gleicher Aufbau, gleiche Punkte). Maxima 5.50 wird als Prozess gestartet; gefunden wird es unter `C:\maxima-5.50.0\bin\maxima.bat` oder über die Umgebungsvariable `MAXIMA` (Pfad zu `maxima.bat` bzw. `maxima`). Ohne Maxima werden diese Tests mit Hinweis übersprungen, nicht rot. Mit Maxima läuft `dart test` rund eine Minute; nur die Maxima-Tests laufen mit `dart test -t maxima`, alle anderen mit `dart test -x maxima`. Die Zeiten der Suche nach dem Einzelfehler in QuickJS und Node misst `dart test --run-skipped -t messung` (Tag `messung`, sonst übersprungen; Messwerte in [docs/design.md](docs/design.md)). Die Zufallsschaltungen haben feste Startwerte, die Tests sind deterministisch.
 
-Die Tests der Stromlaufplanaufgabe stehen unter `test/stromlaufplan/`: Simulationskern (Netze, Verbraucher, Kurzschluss, Motor, Einschwingen, Wettlauf, Zeit), Prüfkern (Verhalten, Formregeln, Fingerabdruck, Vergleich), die Teile des Editors ohne Oberfläche, die in QuickJS laufen (Modell, Leitungen, Beschriftung, Entwurf, Simulationsanzeige und -steuerung, Rückmeldung), Dart-Domäne, STACK-Frage, Element, Papierfassung und Werkzeuge. Die Beispielaufgaben Selbsthaltung, Wendeschütz, Stern-Dreieck und Wendeschaltung mit LOGO! (`wendeschuetz-logo`) mit Musterlösung und fehlerhaften Lösungen liegen unter `test/stromlaufplan/beispiele/`, die erzeugten Fragen, Elemente, Papierfassungen und Berichte zum Vergleich unter `test/stromlaufplan/vergleich/`. `test/stromlaufplan/plan_frage_abnahme_test.dart` prüft die Abnahme der Auswertung in Maxima (Tag `maxima`), `test/stromlaufplan/beispiele_berichte_test.dart` vergleicht die Berichte der Beispiele mit der Aufzeichnung, `test/stromlaufplan/messung_suche_test.dart` misst die Suche (Tag `messung`). Der gemeinsame Suchlauf hat `test/gemeinsam/erkundung_test.dart`.
+Die Tests der Stromlaufplanaufgabe stehen unter `test/stromlaufplan/`: Simulationskern (Netze, Verbraucher, Kurzschluss, Motor, Einschwingen, Wettlauf, Zeit), Prüfkern (Verhalten, Formregeln, Fingerabdruck, Vergleich), die Teile des Editors ohne Oberfläche, die in QuickJS laufen (Modell, Leitungen, Beschriftung, Entwurf, Simulationsanzeige und -steuerung, Rückmeldung), Dart-Domäne, STACK-Frage, Element, Papierfassung und Werkzeuge. Die Beispielaufgaben Selbsthaltung, Wendeschütz, Stern-Dreieck und Wendeschaltung mit LOGO! (`wendeschuetz-logo`) liegen unter `web/beispiele/stromlaufplan/`, fehlerhafte Lösungen dazu unter `test/stromlaufplan/beispiele/`, die erzeugten Fragen, Elemente, Papierfassungen und Berichte zum Vergleich unter `test/stromlaufplan/vergleich/`. `test/stromlaufplan/plan_frage_abnahme_test.dart` prüft die Abnahme der Auswertung in Maxima (Tag `maxima`), `test/stromlaufplan/beispiele_berichte_test.dart` vergleicht die Berichte der Beispiele mit der Aufzeichnung, `test/stromlaufplan/messung_suche_test.dart` misst die Suche (Tag `messung`). Der gemeinsame Suchlauf hat `test/gemeinsam/erkundung_test.dart`.
 
 Was kein Test abdeckt, prüft man von Hand im Browser: [docs/browser-pruefung.md](docs/browser-pruefung.md).
 
@@ -420,7 +430,7 @@ kern.freigeben();
 
 ## Aufgabenformat, Schaltungsformat und Ausdrücke
 
-Das JSON der Logikaufgabe (Felder, Anzeige-Schalter), das Schaltungsformat der Lösungen, die Ausdruckssprache der Anforderungen (`immer`, `erreichbar`, `vorher(…)`, `steigt(…)`) und das Simulationsmodell (Zeitbausteine und `zeitablauf` in [zeit.md](skills/gemeinsam/zeit.md)) stehen in [skills/elektro-logikaufgabe/references/format.md](skills/elektro-logikaufgabe/references/format.md), dem Format, das auch die KI liest. Das Ableiten von Anforderungen beschreibt [anforderungen.md](skills/elektro-logikaufgabe/references/anforderungen.md) im selben Ordner. Beispiele mit Musterlösung und Lösungen unterschiedlicher Güte liegen unter `test/logik/beispiele/`.
+Das JSON der Logikaufgabe (Felder, Anzeige-Schalter), das Schaltungsformat der Lösungen, die Ausdruckssprache der Anforderungen (`immer`, `erreichbar`, `vorher(…)`, `steigt(…)`) und das Simulationsmodell (Zeitbausteine und `zeitablauf` in [zeit.md](skills/gemeinsam/zeit.md)) stehen in [skills/elektro-logikaufgabe/references/format.md](skills/elektro-logikaufgabe/references/format.md), dem Format, das auch die KI liest. Das Ableiten von Anforderungen beschreibt [anforderungen.md](skills/elektro-logikaufgabe/references/anforderungen.md) im selben Ordner. Die Beispielaufgaben mit Musterlösung liegen unter `web/beispiele/`, Lösungen unterschiedlicher Güte dazu unter `test/logik/beispiele/`.
 
 Für die Stromlaufplanaufgabe stehen Aufgaben- und Planformat, die Sprache der Anforderungen mit den Formregeln und die Bauteile in [skills/elektro-stromlaufplanaufgabe/references/format.md](skills/elektro-stromlaufplanaufgabe/references/format.md), das Ableiten der Anforderungen in [anforderungen.md](skills/elektro-stromlaufplanaufgabe/references/anforderungen.md) im selben Ordner.
 
@@ -430,7 +440,7 @@ Für die Stromlaufplanaufgabe stehen Aufgaben- und Planformat, die Sprache der A
 powershell -ExecutionPolicy Bypass -File docs\images\quelle\bilder.ps1 [-Chrome <Pfad zur chrome.exe>]
 ```
 
-erzeugt die Bilder der README mit Chrome ohne Fenster: `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png`, `editor-ausprobieren.png` und `editor-zeit.png` aus `docs/images/quelle/szene.html` (Logikeditor, Aufgaben aus `test/logik/beispiele/muehle-band` und `treppenhaus`) und `stromlaufplan-editor.png`, `stromlaufplan-simulation.png`, `stromlaufplan-pruefen.png` und `stromlaufplan-erstellen.png` aus `plan-szene.html` (Stromlaufplan-Editor, Aufgabe aus `test/stromlaufplan/beispiele/selbsthaltung`). `szene.js` und `plan-szene.js` bringen den Editor in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
+erzeugt die Bilder der README mit Chrome ohne Fenster: `docs/images/editor-simulation.png`, `editor-pruefen.png`, `editor-erstellen.png`, `editor-ausprobieren.png` und `editor-zeit.png` aus `docs/images/quelle/szene.html` (Logikeditor, Aufgaben `muehle-band` und `treppenhaus` aus `web/beispiele/logik/`), `stromlaufplan-editor.png`, `stromlaufplan-simulation.png`, `stromlaufplan-pruefen.png` und `stromlaufplan-erstellen.png` aus `plan-szene.html` (Stromlaufplan-Editor, Aufgabe `selbsthaltung` aus `web/beispiele/stromlaufplan/`) und `ausprobieren.png` von der laufenden Seite (`ausprobieren.dart` startet sie wie das Plugin). `szene.js` und `plan-szene.js` bringen den Editor in den Zustand der Szene. Nach Änderungen an der Oberfläche neu erzeugen und die Bilder ansehen.
 
 ## Entwicklerseiten
 

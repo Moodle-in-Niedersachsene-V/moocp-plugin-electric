@@ -6,7 +6,8 @@ import 'package:elektro/features/logik/domain/json_lesen.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:elektro/features/logik/domain/schaltung.dart';
 
-/// Eine Logikaufgabe aus `test/logik/beispiele/` mit ihren Lösungen.
+/// Eine Logikaufgabe aus `web/beispiele/logik/` mit ihren Lösungen aus
+/// `test/logik/beispiele/`.
 class AufbauBeispiel {
   AufbauBeispiel(this.name, this.aufgabe, this.loesungen);
 
@@ -26,7 +27,7 @@ List<AufbauBeispiel> aufbauBeispiele() {
   for (final name in ['hauptschalter', 'muehle-band', 'steinmuehle']) {
     final ordner = 'test/logik/beispiele/$name';
     final json = jsonDecode(
-      File('$ordner/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/$name.json').readAsStringSync(),
     ) as Map<String, Object?>;
     final loesungen = <String, Map<String, Object?>>{
       'muster': json['musterloesung']! as Map<String, Object?>,

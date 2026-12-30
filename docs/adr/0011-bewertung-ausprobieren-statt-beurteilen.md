@@ -1,6 +1,6 @@
 # 0011 Bewertung ausprobieren statt beurteilen
 
-Status: gilt. Löst in [ADR 0009](0009-punkte-nur-nach-verhalten.md) den Absatz „Modus ‚Bewertung prüfen‘“ und den verworfenen Punkt „Den Modus ‚Bewertung prüfen‘ streichen“ ab; alles andere dort gilt weiter.
+Status: gilt. Löst in [ADR 0009](0009-punkte-nur-nach-verhalten.md) den Absatz „Modus ‚Bewertung prüfen‘“ und den verworfenen Punkt „Den Modus ‚Bewertung prüfen‘ streichen“ ab; alles andere dort gilt weiter. Der verworfene Punkt „Eine Vorschau der Schüleransicht“ ist durch [ADR 0033](0033-ausprobieren-ohne-moodle.md) teilweise abgelöst.
 
 ## Entscheidung
 
@@ -27,7 +27,7 @@ Status: gilt. Löst in [ADR 0009](0009-punkte-nur-nach-verhalten.md) den Absatz 
 ## Verworfen
 
 - **Den Modus verkleinert als eigene Seite behalten** (nur eigene Lösungen, ohne Urteile): eine zweite Seite, ein zweites Werkzeug und ein eigener Schritt im Ablauf für etwas, das im Erstellmodus eine weitere Seite ist. Dort stehen auch die Schalter für Lernende.
-- **Eine Vorschau der Schüleransicht vor dem Einspielen:** Sie wäre nicht das, was Lernende sehen (ohne STACK, Moodle-Rahmen, Fragenverhalten und Abgabe), und verdoppelt die Vorschau in Moodle. Wird die Runde über Moodle lästig, weil ein Schalter falsch steht, ist das eine eigene Entscheidung.
+- **Eine Vorschau der Schüleransicht vor dem Einspielen** (als Schritt im Ablauf weiter verworfen; die Ansicht selbst gibt es seit [ADR 0033](0033-ausprobieren-ohne-moodle.md) zum Kennenlernen und Ansehen)**:** Sie wäre nicht das, was Lernende sehen (ohne STACK, Moodle-Rahmen, Fragenverhalten und Abgabe), und verdoppelt die Vorschau in Moodle. Wird die Runde über Moodle lästig, weil ein Schalter falsch steht, ist das eine eigene Entscheidung.
 - **Die Probelösungen mit Einzelfehler weiter berechnen und der KI geben:** Sie kosten im Plugin bei großen Aufgaben rund 40 Sekunden, und ihre Punkte folgen aus dem Verhalten; was daran auffiele, wäre wieder ein Urteil über die Schwere eines Fehlers.
 - **Den Debug-Knopf Lernenden offen zeigen:** Er lenkt ab, und niemand außer der Lehrkraft braucht ihn. Verstecken ist kein Schutz; der Schutz ist, dass der Text nur enthält, was die Seite ohnehin zeigen darf.
 - **Die KI statt des Algorithmus bewerten lassen:** siehe den Versuch oben und ADR 0009 („Die KI bewertet Prüfungen allein“).
