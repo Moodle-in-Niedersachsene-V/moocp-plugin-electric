@@ -618,7 +618,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
     aufruf: (aufruf) => _melde(() async {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
-      await _verlangeGepruefte(aufgabe);
+      await _verlangeGepruefte(
+        aufgabe,
+        (bewertung) => bewertung.pruefeAufgabe(aufgabe),
+      );
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final vorlageArgument = textParameter(aufruf.argumente, 'vorlage');
       final aufgabentext = textParameter(aufruf.argumente, 'aufgabentext');
@@ -644,6 +647,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
+      final quellen = await StackQuellen.ausWebOrdner(await _web());
       // Nur eine Frage aus Moodle hat einen Text, den die neue Version
       // bewahren muss; eine Vorlage für die STACK-Version hat keinen.
       final bisher = vorgaenger == null ? null : frageTextAusStackXml(vorlage);
@@ -652,6 +656,12 @@ final class LogikWerkzeuge implements Lebenszyklus {
           : waehleFragetext(
               text: bisher,
               altesFeld: () => aufgabeAusStackXml(vorlage).aufgabentext,
+              altesPapier: () {
+                final alt = aufgabeAusStackXml(vorlage);
+                return DruckFassungErzeuger(quellen)
+                    .erzeuge(alt, dateinamenStammZu(alt.titel))
+                    .html;
+              },
               neu: aufgabentext,
             );
       final engineStand = neuerEngineStand(
@@ -659,7 +669,6 @@ final class LogikWerkzeuge implements Lebenszyklus {
             ? null
             : vorgaengerStand(() => engineStandAusStackXml(vorlage)),
       );
-      final quellen = await StackQuellen.ausWebOrdner(await _web());
       final stackFrage = await _mitKern(
         (kern) => StackFrageErzeuger(kern, quellen).erzeuge(
           aufgabe,
@@ -690,10 +699,11 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'beim Lesen angelegt hat oder den du für aktivitaet_anlegen oder '
         'aendern vorbereitet hast (er muss im Arbeitsordner liegen); ohne '
         '„ordner“ in den eigenen Ordner des Plugins. Vorher '
-        'elektro_logik_pruefen: Hat die Aufgabe Musterlösung und '
-        'Anforderungen, entsteht bei Mängeln kein Element; eine reine Übung '
-        'ohne eines von beiden geht ohne Prüfung. Ohne aufgabe nimmt es die '
-        'fertige Logikaufgabe aus dem Editor, wenn elektro_logik_editor_lesen sie nach '
+        'elektro_logik_pruefen: Aus einer Aufgabe mit Mängeln entsteht kein '
+        'Element. Musterlösung oder Anforderungen dürfen in einer Übung '
+        'fehlen; was da ist, wird trotzdem geprüft (Anforderungen, '
+        'Ausgangsstellung, Musterlösung). Ohne aufgabe nimmt es die fertige '
+        'Logikaufgabe aus dem Editor, wenn elektro_logik_editor_lesen sie nach '
         '„Fertig“ geprüft und für in Ordnung befunden hat; war die Quelle ein '
         'Element (datei in dateien/ eines Ordners), ist dessen Ordner dann das '
         'Ziel. Ein Element ist für Lernende lesbar, auch '
@@ -735,7 +745,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
     aufruf: (aufruf) => _melde(() async {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
-      if (aufgabe.bewertbar) await _verlangeGepruefte(aufgabe);
+      await _verlangeGepruefte(
+        aufgabe,
+        (bewertung) => bewertung.pruefeElement(aufgabe),
+      );
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final quellen = await StackQuellen.ausWebOrdner(await _web());
       final neu = textParameter(aufruf.argumente, 'aufgabentext');
@@ -857,11 +870,12 @@ final class LogikWerkzeuge implements Lebenszyklus {
   /// Lehnt eine Logikaufgabe mit Mängeln ab ([verlangeOhneMaengel]). Hat das
   /// Plugin genau diese nach „Fertig“ schon geprüft, entfällt die zweite
   /// Prüfung.
-  Future<void> _verlangeGepruefte(Logikaufgabe aufgabe) async {
+  Future<void> _verlangeGepruefte(
+    Logikaufgabe aufgabe,
+    List<String> Function(Bewertung bewertung) pruefe,
+  ) async {
     if (identical(aufgabe, _sitzung.gepruefteAufgabe)) return;
-    final meldungen = await _mitKern(
-      (kern) => Bewertung(kern).pruefeAufgabe(aufgabe),
-    );
+    final meldungen = await _mitKern((kern) => pruefe(Bewertung(kern)));
     verlangeOhneMaengel(meldungen, pruefwerkzeug: 'elektro_logik_pruefen');
   }
 

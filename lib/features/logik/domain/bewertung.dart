@@ -31,6 +31,15 @@ class Bewertung {
   /// Hinweis und kein Mangel: [pruefeMitHinweisen].
   List<String> pruefeAufgabe(Logikaufgabe aufgabe) => _pruefe(aufgabe, null);
 
+  /// Die Prüfung, bevor aus [aufgabe] ein Element entsteht. Mit Musterlösung
+  /// und Anforderungen ist es [pruefeAufgabe]. Fehlt eines davon
+  /// ([Logikaufgabe.bewertbar]), bleibt alles, was sich ohne das Fehlende
+  /// prüfen lässt; dass es fehlt, was nur daraus folgt und eine nicht
+  /// getroffene Entscheidung zu Ausgangsstellung oder Anzeige sind dann keine
+  /// Mängel.
+  List<String> pruefeElement(Logikaufgabe aufgabe) =>
+      _pruefe(aufgabe, null, unvollstaendigErlaubt: !aufgabe.bewertbar);
+
   /// [pruefeAufgabe] und dazu die Hinweise an die Lehrkraft
   /// ([Pruefkern.zeitMeldungen]), die weder Frage noch Element verhindern.
   ({List<String> maengel, List<String> hinweise}) pruefeMitHinweisen(
@@ -41,9 +50,17 @@ class Bewertung {
   }
 
   /// Die Prüfung der Zeiten rechnet nur, wenn jemand die [hinweise] will.
-  List<String> _pruefe(Logikaufgabe aufgabe, List<String>? hinweise) {
+  /// Mit [unvollstaendigErlaubt] gilt die Regel von [pruefeElement].
+  List<String> _pruefe(
+    Logikaufgabe aufgabe,
+    List<String>? hinweise, {
+    bool unvollstaendigErlaubt = false,
+  }) {
     final meldungen = <String>[];
     final anforderungen = aufgabe.anforderungen;
+    // Ohne Anforderungen bewertet das Element nichts: Was nur die Bewertung
+    // betrifft, entfällt.
+    final ohneBewertung = unvollstaendigErlaubt && anforderungen.isEmpty;
     final ids = <String>{};
     for (final a in anforderungen) {
       if (a.id == 'stabil') {
@@ -63,17 +80,17 @@ class Bewertung {
     }
     // Kreise in setzt_voraus sind erlaubt: Angerechnet wird über die Hülle der
     // Voraussetzungen.
-    if (aufgabe.eingaenge.length > hoechstzahlEingaenge) {
+    if (!ohneBewertung && aufgabe.eingaenge.length > hoechstzahlEingaenge) {
       meldungen.add(
         'Mehr als $hoechstzahlEingaenge Eingänge: Die Prüfung wird für STACK zu langsam.',
       );
     }
-    if (aufgabe.musterloesung == null) {
+    if (!unvollstaendigErlaubt && aufgabe.musterloesung == null) {
       meldungen.add('Keine Musterlösung hinterlegt.');
     }
     // Ausgangsstellung und Anzeige entscheidet die Lehrkraft beim Anlegen; es
     // gibt bewusst keine Vorgabewerte, damit niemand sie stillschweigend festlegt.
-    if (aufgabe.ausgangsstellung == null) {
+    if (!unvollstaendigErlaubt && aufgabe.ausgangsstellung == null) {
       meldungen.add(
         'Keine Ausgangsstellung hinterlegt (leer ist { "bloecke": [] }).',
       );
@@ -84,7 +101,7 @@ class Bewertung {
       ('musterloesung', anzeige.musterloesung),
       ('export', anzeige.export),
     ]) {
-      if (wert == null) {
+      if (!unvollstaendigErlaubt && wert == null) {
         meldungen.add(
           'anzeige.$name fehlt (true oder false – entscheidet die Lehrkraft).',
         );
@@ -102,7 +119,9 @@ class Bewertung {
       }
     }
     for (final (k, q) in aufgabe.ausgaenge.indexed) {
-      if (!geschuetzt.contains(k) && q.anlaufschutz != false) {
+      if (!ohneBewertung &&
+          !geschuetzt.contains(k) &&
+          q.anlaufschutz != false) {
         meldungen.add(
           'Ausgang ${q.anzeigename}: Keine Anforderung „läuft nur mit Befehl an“ '
           '(steigt(${q.anzeigename}) -> …). Die Lehrkraft fragen; fehlt sie '
@@ -129,20 +148,24 @@ class Bewertung {
     }
     final aufgabeFehler = _kern.aufgabeFehler(aufgabe);
     if (aufgabeFehler != null) meldungen.add(aufgabeFehler);
-    if (meldungen.isNotEmpty) return meldungen;
+    if (ohneBewertung) {
+      for (final g in aufgabe.gegenproben) {
+        final fehler = _kern.uebersetzungsfehler(aufgabe, g.schaltung);
+        if (fehler.isNotEmpty) meldungen.add(_ungueltig(g, fehler));
+      }
+    }
+    if (ohneBewertung || meldungen.isNotEmpty) return meldungen;
 
     // Wer nichts tut, bekommt nichts: weder eine leere Fläche noch die
-    // unveränderte Ausgangsstellung darf Punkte bringen. Beide Schaltungen sind
-    // hier gesetzt, sonst gäbe es oben eine Meldung.
-    final ausgangsstellung = aufgabe.ausgangsstellung;
+    // unveränderte Ausgangsstellung darf Punkte bringen.
     final musterloesung = aufgabe.musterloesung;
-    if (ausgangsstellung == null || musterloesung == null) return meldungen;
     final berichte = bewerte(aufgabe, [
       Schaltung.leer,
-      ausgangsstellung,
-      musterloesung,
+      // Fehlt sie, beginnt der Editor leer.
+      aufgabe.ausgangsstellung ?? Schaltung.leer,
+      ?musterloesung,
     ]);
-    final (leer, start, muster) = (berichte[0], berichte[1], berichte[2]);
+    final (leer, start) = (berichte[0], berichte[1]);
     if (leer.punkte > 0) {
       meldungen.add(
         'Die leere Schaltung (kein Baustein, alle Ausgänge offen) bekommt '
@@ -151,24 +174,27 @@ class Bewertung {
         'einmal“ (setzt_voraus auf eine Hilfsanforderung ohne Punkte).',
       );
     }
-    if (start.punkte > 0) {
+    if (aufgabe.ausgangsstellung != null && start.punkte > 0) {
       meldungen.add(
         'Die unveränderte Ausgangsstellung bekommt ${start.punkte} Punkte (${_ids(start.ergebnisse.where((r) => r.erreicht > 0))}). '
         'Ausgangsstellung kürzen oder Anforderungen anpassen.',
       );
     }
-    if (!muster.gueltig) {
-      meldungen.add('Musterlösung ungültig: ${muster.fehler.join(' ')}');
-    } else if (muster.punkte != muster.hoechstpunkte) {
-      final verletzt = muster.ergebnisse.where(
-        (r) => !r.erfuellt || r.nichtAngerechnet,
-      );
-      meldungen.add(
-        'Musterlösung erreicht nur ${muster.punkte}/${muster.hoechstpunkte} (${_ids(verletzt)}).',
-      );
-    }
-    if (muster.gueltig && muster.punkte == muster.hoechstpunkte) {
-      hinweise?.addAll(_kern.zeitMeldungen(aufgabe));
+    if (musterloesung != null) {
+      final muster = berichte[2];
+      if (!muster.gueltig) {
+        meldungen.add('Musterlösung ungültig: ${muster.fehler.join(' ')}');
+      } else if (muster.punkte != muster.hoechstpunkte) {
+        final verletzt = muster.ergebnisse.where(
+          (r) => !r.erfuellt || r.nichtAngerechnet,
+        );
+        meldungen.add(
+          'Musterlösung erreicht nur ${muster.punkte}/${muster.hoechstpunkte} (${_ids(verletzt)}).',
+        );
+      }
+      if (muster.gueltig && muster.punkte == muster.hoechstpunkte) {
+        hinweise?.addAll(_kern.zeitMeldungen(aufgabe));
+      }
     }
     meldungen.addAll(_abweichendeGegenproben(aufgabe));
     return meldungen;
@@ -190,9 +216,7 @@ class Bewertung {
       final bericht = berichte[i];
       if (soll == null) continue;
       if (!bericht.gueltig) {
-        meldungen.add(
-          'Die Gegenprobe „${g.name}“ ist ungültig: ${bericht.fehler.join(' ')}',
-        );
+        meldungen.add(_ungueltig(g, bericht.fehler));
       } else if (bericht.punkte != soll) {
         // Gegenproben mit Punkten stehen in bestehenden Aufgaben; ändert sich
         // das Schema, darf die Meldung das Ändern nicht ohne Ausweg sperren.
@@ -221,6 +245,9 @@ class Bewertung {
     }
     return _kern.teilloesungen(aufgabe);
   }
+
+  static String _ungueltig(Gegenprobe g, List<String> fehler) =>
+      'Die Gegenprobe „${g.name}“ ist ungültig: ${fehler.join(' ')}';
 
   static String _punkte(int n) => n == 1 ? '1 Punkt' : '$n Punkte';
 

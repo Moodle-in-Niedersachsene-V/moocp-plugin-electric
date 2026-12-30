@@ -20,6 +20,7 @@ import '../../../core/web/editor_dienst.dart';
 import '../../../core/stack/stack_text.dart'
     show StackFrageFehler, dateinamenStammZu;
 import '../../../core/web/editor_ergebnis.dart';
+import '../data/plan_druck_fassung.dart';
 import '../data/js_plan_pruefkern.dart';
 import '../data/plan_editor.dart';
 import '../data/plan_element_datei.dart';
@@ -653,6 +654,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
+      final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       // Nur eine Frage aus Moodle hat einen Text, den die neue Version
       // bewahren muss; eine Vorlage für die STACK-Version hat keinen.
       final bisher = vorgaenger == null ? null : frageTextAusStackXml(vorlage);
@@ -661,6 +663,12 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           : waehleFragetext(
               text: bisher,
               altesFeld: () => aufgabeAusStackXml(vorlage).aufgabentext,
+              altesPapier: () {
+                final alt = aufgabeAusStackXml(vorlage);
+                return PlanDruckFassungErzeuger(quellen)
+                    .erzeuge(alt, dateinamenStammZu(alt.titel))
+                    .html;
+              },
               neu: aufgabentext,
             );
       final engineStand = neuerEngineStand(
@@ -668,7 +676,6 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
             ? null
             : vorgaengerStand(() => engineStandAusStackXml(vorlage)),
       );
-      final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       final stackFrage = await _mitKern(
         (kern) => PlanStackFrageErzeuger(kern, quellen).erzeuge(
           aufgabe,

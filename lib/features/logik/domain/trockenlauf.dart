@@ -27,13 +27,12 @@ List<Gegenprobe> testfallLoesungen(Logikaufgabe aufgabe) => [
 int testfallPunkte(Gegenprobe fall, Bericht bericht) =>
     fall.punkte ?? (bericht.gueltig ? bericht.punkte : 0);
 
-/// Der Trockenlauf eines Elements. Eine reine Übung ([Logikaufgabe.bewertbar])
-/// hat keine Punkte zu vergleichen und entsteht auch ohne Aufgabenprüfung; ob
-/// sie sich erzeugen lässt, zeigt der Austausch selbst.
-List<String> trockenlaufElement(Pruefkern kern, Logikaufgabe aufgabe) {
-  if (!aufgabe.bewertbar) return const [];
-  return _rechne(() => _pruefe(kern, aufgabe));
-}
+/// Der Trockenlauf eines Elements: dieselbe Prüfung wie vor dem Erzeugen
+/// ([Bewertung.pruefeElement]), auch ohne Musterlösung oder Anforderungen.
+List<String> trockenlaufElement(Pruefkern kern, Logikaufgabe aufgabe) =>
+    _rechne(
+      () => _gruende(kern, aufgabe, Bewertung(kern).pruefeElement(aufgabe)),
+    );
 
 /// Der Trockenlauf einer Frage mit den in Moodle gespeicherten [tests] und den
 /// Höchstpunkten [hoechst] aus ihren Fragenvariablen (`lk_hoechst`).
@@ -43,7 +42,11 @@ List<String> trockenlaufFrage(
   List<GespeicherterTestfall> tests, {
   required int hoechst,
 }) => _rechne(() {
-  final maengel = _pruefe(kern, aufgabe);
+  final maengel = _gruende(
+    kern,
+    aufgabe,
+    Bewertung(kern).pruefeAufgabe(aufgabe),
+  );
   if (maengel.isNotEmpty) return maengel;
   final neu = aufgabe.anforderungen.fold(0, (s, a) => s + a.punkte);
   if (neu != hoechst) {
@@ -80,10 +83,16 @@ List<String> _rechne(List<String> Function() lauf) {
   }
 }
 
-/// Die Aufgabenprüfung mit Gründen für die Lehrkraft.
-List<String> _pruefe(Pruefkern kern, Logikaufgabe aufgabe) {
-  final maengel = Bewertung(kern).pruefeAufgabe(aufgabe);
-  if (maengel.isEmpty) return const [];
+/// Die [maengel] der Aufgabenprüfung als Gründe für die Lehrkraft.
+List<String> _gruende(
+  Pruefkern kern,
+  Logikaufgabe aufgabe,
+  List<String> maengel,
+) {
+  // Ohne Anforderungen gibt es keine Punkte, aus denen sich etwas sagen ließe.
+  if (maengel.isEmpty || aufgabe.anforderungen.isEmpty) {
+    return maengelGruende(maengel);
+  }
   final muster = aufgabe.musterloesung;
   final mitPunkten = [
     for (final g in aufgabe.gegenproben)
@@ -96,6 +105,10 @@ List<String> _pruefe(Pruefkern kern, Logikaufgabe aufgabe) {
       for (final g in mitPunkten) g.schaltung,
     ]);
   } on LogikFormatFehler {
+    return maengelGruende(maengel);
+  } on PruefkernFehler {
+    // An einer kaputten Anforderung scheitert auch das Nachrechnen; die Mängel
+    // nennen sie schon.
     return maengelGruende(maengel);
   }
   int? punkte(Bericht b) => b.gueltig ? b.punkte : null;

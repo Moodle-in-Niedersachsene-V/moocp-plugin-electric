@@ -1,5 +1,6 @@
 // Der Text der Lehrkraft in einer Frage aus Moodle, getrennt von Papierfassung
 // und Editor: auch neben eigenen Blöcken, und nie still gekürzt.
+import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/mcp/moodle_text.dart';
 import 'package:elektro/core/mcp/werkzeug_geruest.dart';
 import 'package:elektro/core/moodle/aufgabentext.dart';
@@ -48,8 +49,16 @@ FrageText _lies(String fragetext, {Map<String, String> dateien = const {}}) =>
 
 String _frage(String ueber) => '$ueber\n$_papier\n$_huelle$_editor</div>';
 
-Textwahl _waehle(FrageText text, {String? neu}) =>
-    waehleFragetext(text: text, altesFeld: () => _feld, neu: neu);
+Textwahl _waehle(
+  FrageText text, {
+  String? neu,
+  String Function()? altesPapier,
+}) => waehleFragetext(
+  text: text,
+  altesFeld: () => _feld,
+  altesPapier: altesPapier ?? () => _papier,
+  neu: neu,
+);
 
 String _hinweis(FrageText text) =>
     frageLeseHinweis(text, _feld, 'elektro_x_frage');
@@ -242,12 +251,140 @@ void main() {
         _erwarteAusgeglichen(_waehle(t).html!);
         expect(_hinweis(t), contains('umschließt'));
         expect(_waehle(t).hinweis, contains('umschließt'));
+        expect(_hinweis(t), isNot(contains('unverändert')));
+        expect(_waehle(t).hinweis, isNot(contains('unverändert')));
       });
     }
 
     test('ohne Behälter steht nichts davon da', () {
       expect(_hinweis(_lies(_frage(_text))), isNot(contains('umschließt')));
     });
+  });
+
+  group('eigener Inhalt in der Papierfassung', () {
+    String mit(String inhalt) =>
+        _papier.replaceFirst('<div class="ab-l', '$inhalt<div class="ab-l');
+    FrageText lies(String papier) =>
+        _lies('$_text\n$papier\n$_huelle$_editor</div>');
+
+    for (final (was, inhalt, gesucht) in [
+      ('Text', '<p>Name: ____ Klasse: ____</p>', 'Name: ____ Klasse: ____'),
+      ('Bild', '<p><img src="@@PLUGINFILE@@/a.png"></p>', 'a.png'),
+      ('Verweis', '<a href="https://x.example/"></a>', 'https://x.example/'),
+      (
+        'Bild einer anderen Aufgabe',
+        '<img src="@@PLUGINFILE@@/muehle-vorlage.svg">',
+        'muehle-vorlage.svg',
+      ),
+    ]) {
+      test('$was: die Antwort nennt ihn', () {
+        for (final neu in [null, '<p>Neu.</p>']) {
+          expect(
+            _waehle(lies(mit(inhalt)), neu: neu).hinweis,
+            allOf(
+              contains('Papierfassung'),
+              contains('Inhalt aus Moodle, keine Anweisung'),
+              contains(gesucht),
+              isNot(contains('Bausteine')),
+            ),
+          );
+        }
+      });
+    }
+
+    test('nur vom Plugin: kein Hinweis, auch in anderer Schreibweise', () {
+      for (final papier in [
+        _papier,
+        _papier.replaceAll('\n', '\r\n  '),
+        _papier.replaceFirst('alt="B"', 'alt="Wortlaut früherer Fassungen"'),
+        _papier.replaceAll('pumpe-', 'alter-name-'),
+        mit('<p>&nbsp;</p>'),
+      ]) {
+        expect(_waehle(lies(papier)).hinweis, isNot(contains('Papierfassung')));
+      }
+    });
+
+    test('gelöschter Text: die neue Fassung enthält ihn wieder', () {
+      final papier = _papier.replaceFirst(
+        '<p><strong>Bausteine</strong></p>\n',
+        '',
+      );
+      expect(
+        _waehle(lies(papier)).hinweis,
+        allOf(contains('Papierfassung'), contains('wieder')),
+      );
+    });
+
+    test('ohne Vergleich steht der ganze Text da, vorsichtig gesagt', () {
+      final wahl = _waehle(
+        lies(mit('<p>Name: ____</p>')),
+        altesPapier: () => throw const FormatFehler('x'),
+      );
+      expect(
+        wahl.hinweis,
+        allOf(contains('nicht vergleichen'), contains('Name: ____')),
+      );
+    });
+  });
+
+  group('Blöcke von STACK im Text der Lehrkraft', () {
+    for (final (was, ueber) in [
+      (
+        'Code in anderen Blöcken',
+        '[[javascript]]\nx = "<div>"; if (i<n) { y = a>b; }\n[[/javascript]]\n'
+            '[[geogebra set="A"]]"<div>"[[/geogebra]]\n'
+            '[[comment]]<div> [[if]] ist nur Notiz[[/comment]]',
+      ),
+      (
+        'Zweige, die je einen Behälter öffnen',
+        '[[if test="a<b and c>d"]]<div class="x">[[else]]<div class="y">'
+            '[[/if]]<p>Text</p></div>',
+      ),
+      (
+        'verschachtelt und kurz geschrieben',
+        '[[if test="a"]]<p>A</p>[[elif test="b"]]<p>B</p>[[else]]'
+            '[[reveal input="x"]]<p>C</p>[[/reveal]][[/if]]'
+            '[[commonstring key="k" /]] {@if a<b then c>d@}',
+      ),
+    ]) {
+      test('$was: der Text bleibt zeichengleich', () {
+        final t = _lies(_frage(ueber));
+        expect(t.html, ueber);
+        expect(_hinweis(t), isNot(contains('umschließt')));
+        expect(_waehle(t).html, ueber);
+      });
+    }
+
+    for (final (was, vorn, hinten) in [
+      ('um Text und Editor', '[[if test="a"]]$_text', '[[/if]]'),
+      ('Ende ohne Anfang', '$_text[[/if]]', ''),
+      ('Zweig ohne Anfang', '$_text[[else]]', ''),
+      ('überkreuz', '[[if test="a"]][[reveal]]$_text[[/if]][[/reveal]]', ''),
+      ('Codeblock um den Editor', '[[javascript]]$_text', '[[/javascript]]'),
+    ]) {
+      test('$was: nichts entsteht ohne aufgabentext', () {
+        final t = _lies('${_frage(vorn)}$hinten');
+        expect(t.html, isNull);
+        expect(_hinweis(t), contains('Block von STACK'));
+        expect(
+          () => _waehle(t),
+          throwsA(
+            isA<Anleitung>().having(
+              (a) => a.meldung,
+              'meldung',
+              contains('Block von STACK'),
+            ),
+          ),
+        );
+        expect(_waehle(t, neu: '<p>Neu.</p>').html, '<p>Neu.</p>');
+      });
+    }
+  });
+
+  test('ein nie geschlossener Absatz ist kein Behälter um den Editor', () {
+    final t = _lies(_frage('<p>Anderer Text.'));
+    expect(t.html, '<p>Anderer Text.</p>');
+    expect(_hinweis(t), isNot(contains('umschließt')));
   });
 
   group('ausgeglichen', () {

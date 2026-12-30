@@ -757,6 +757,37 @@ void main() {
         expect(f.text, contains('Die Prüfung meldet'), reason: fehlt);
       }
     });
+
+    test('eine Übung ohne Musterlösung mit kaputtem Ausdruck oder unbekanntem '
+        'Baustein in der Ausgangsstellung wird kein Element', () async {
+      Map<String, Object?> uebung() => _aufgabe('muehle-band')
+        ..remove('musterloesung')
+        ..['anzeige'] = {
+          'feedback': true,
+          'musterloesung': false,
+          'export': false,
+        };
+      final ausdruck = uebung();
+      ((ausdruck['anforderungen']! as List).first as Map)['ausdruck'] =
+          'gibtesnicht & (';
+      final baustein = uebung()
+        ..['ausgangsstellung'] = {
+          'bloecke': [
+            {'id': 'B1', 'typ': 'GIBTSNICHT'},
+          ],
+        };
+      for (final (aufgabe, satz) in [
+        (ausdruck, 'Unerwartetes Zeichen'),
+        (baustein, 'Ausgangsstellung ungültig'),
+      ]) {
+        final a = await rufe(werkzeuge.element, {'aufgabe': aufgabe});
+        expect(a.fehler, isTrue, reason: satz);
+        expect(a.text, contains(satz));
+        // Was der Übung absichtlich fehlt, ist kein Mangel.
+        expect(a.text, isNot(contains('Keine Musterlösung')));
+      }
+      expect(geschrieben(), isEmpty);
+    });
   });
 
   group('Rundwege', () {

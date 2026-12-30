@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../json/json_lesen.dart';
 import '../moodle/aufgabentext.dart';
+import 'block_marken.dart';
 import 'editor_stelle.dart';
 import 'stack_text.dart';
 import 'xml_teile.dart';
@@ -591,6 +592,9 @@ typedef FrageText = ({
   /// umschließt; in [html] endet er vor dem Editor.
   bool behaelter,
 
+  /// Die Papierfassung über dem Editor als HTML; `null`, wenn keine da ist.
+  String? papier,
+
   /// Was zwischen Papierfassung und Editor oder hinter dem Editor dazugekommen
   /// ist, als HTML; leer, wenn nichts.
   String uebriges,
@@ -614,6 +618,7 @@ FrageText? frageTextAusXml(String marke, String xml) {
     html: null,
     unklar: grund,
     behaelter: false,
+    papier: null,
     uebriges: '',
     dateien: dateien,
   );
@@ -633,12 +638,19 @@ FrageText? frageTextAusXml(String marke, String xml) {
   }
   final ende = papier?.start ?? _huelleUmEnde(davor) ?? davor.length;
   final ueber = davor.substring(0, ende).trim();
+  if (!bloeckeVollstaendig(ueber)) {
+    return unklar(
+      'Ein Block von STACK (etwa [[if]]) ist über dem Editor nicht vollständig, '
+      'er umschließt wohl auch den Editor.',
+    );
+  }
   final html = ausgeglichen(ueber);
   final uebriges = stelle.umEditor(text, papier?.ende ?? ende);
   return (
     html: html,
     unklar: null,
-    behaelter: html != ueber,
+    behaelter: html != ueber && schliesstFremdes(uebriges),
+    papier: papier == null ? null : text.substring(papier.start, papier.ende),
     uebriges: ohneInhalt(uebriges) ? '' : uebriges,
     dateien: dateien,
   );

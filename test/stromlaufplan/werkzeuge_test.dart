@@ -1257,6 +1257,47 @@ void main() {
       },
     );
 
+    test('eigener Inhalt in der Papierfassung wird genannt, eine geänderte '
+        'Aufgabe nicht', () async {
+      final neu = {
+        ...mitText(geaendert),
+        'titel': 'Ganz andere Anlage',
+        'betriebsmittel': [
+          for (final (i, b)
+              in (_aufgabe('selbsthaltung')['betriebsmittel'] as List)
+                  .cast<Map<String, Object?>>()
+                  .indexed)
+            if (i == 0) {...b, 'text': 'Neue Bedeutung'} else b,
+        ],
+      };
+      final ohne = await frage({
+        'aufgabe': neu,
+        'vorlage': await export(bisher),
+      });
+      expect(lies(ohne), contains('Neue Bedeutung'));
+      expect(ohne.text, isNot(contains('Papierfassung')));
+      final mit = await frage({
+        'aufgabe': neu,
+        'vorlage': await export(
+          bisher,
+          (x) => x.replaceFirst(
+            '<p><strong>Bauteile</strong></p>',
+            '<p>Name: ____</p><p><img src="@@PLUGINFILE@@/a.png"></p>'
+                '<p><strong>Bauteile</strong></p>',
+          ),
+        ),
+      });
+      expect(
+        mit.text,
+        allOf(
+          contains('Papierfassung'),
+          contains('Name: ____'),
+          contains('a.png'),
+          isNot(contains('Bauteile')),
+        ),
+      );
+    });
+
     test('Editor mit datei nennt den abweichenden Text', () async {
       final datei = await export(bisher, inMoodle);
       final a = await rufe(werkzeuge.editor, {'datei': datei}, true);

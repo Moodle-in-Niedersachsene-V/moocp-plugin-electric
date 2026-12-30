@@ -127,6 +127,66 @@ bool druckAusFeld(String druck, String? feld) =>
     (druck.isEmpty && (feld == null || feld.isEmpty)) ||
     (druck.isNotEmpty && entsprichtFeld(druck, feld));
 
+/// Zeigt [marke] in einer Papierfassung etwas anderes als ein Bild der Aufgabe
+/// mit dem Dateinamenstamm [stamm]?
+bool _verweistAufFremdes(_Marke marke, String? stamm) => _adressen.any((a) {
+  if (marke.wert(a) == null) return false;
+  final datei = a == 'src' ? marke.eigeneDatei(a) : null;
+  return stamm == null || !istPapierDatei(stamm, datei);
+});
+
+/// Was eine Papierfassung aus Moodle vom Plugin unterscheidet: die [zeilen] ihres
+/// Texts, die es nicht schreibt, die [verweise] (Marken im Quelltext) auf andere
+/// Dateien und Seiten, und ob Text des Plugins [fehlt].
+typedef PapierAbweichung = ({
+  List<String> zeilen,
+  List<String> verweise,
+  bool fehlt,
+});
+
+/// Vergleicht [papier] mit [erzeugt], der Papierfassung, die das Plugin zu
+/// derselben Aufgabe schreibt; ohne sie zählt der ganze Text als eigen. Die
+/// Bilder der Aufgabe zählen nicht, auch nicht ihre Beschreibung: Sie ist je
+/// nach Fassung des Plugins anders.
+PapierAbweichung papierAbweichung(String papier, String? erzeugt) {
+  final (:text, :verweise) = _papierInhalt(papier);
+  final soll = erzeugt == null ? <String>[] : _papierInhalt(erzeugt).text;
+  final eigene = [
+    for (final z in text)
+      if (!soll.remove(z)) z,
+  ];
+  return (zeilen: eigene, verweise: verweise, fehlt: soll.isNotEmpty);
+}
+
+({List<String> text, List<String> verweise}) _papierInhalt(String papier) {
+  final marken = _marken(papier);
+  final stamm = [
+    for (final m in marken)
+      ?RegExp(r'^(.+)-(?:bausteine|bauteile)\.svg$')
+          .firstMatch(m.eigeneDatei('src') ?? '')?[1],
+  ].firstOrNull;
+  final ohneBilder = StringBuffer();
+  var ab = 0;
+  final verweise = <String>[];
+  for (final m in marken) {
+    if (_verweistAufFremdes(m, stamm)) {
+      verweise.add(papier.substring(m.start, m.ende));
+    } else if (m.name == 'img') {
+      ohneBilder.write(papier.substring(ab, m.start));
+      ab = m.ende;
+    }
+  }
+  ohneBilder.write(papier.substring(ab));
+  final text = htmlAlsLesetext('$ohneBilder', hoechstens: papier.length);
+  return (
+    text: [
+      for (final z in text.split('\n'))
+        if (z.isNotEmpty) z,
+    ],
+    verweise: verweise,
+  );
+}
+
 /// Verweist eines der [felder] (Name zu Quelltext) auf die Datei [dateiname]
 /// oder zeigt es ihre Papierfassung? Sonst ist die Datei ein Rest früherer
 /// Fassungen.
@@ -260,13 +320,7 @@ final class SeitenStelle {
     // Ein Bild oder ein Verweis der Lehrkraft ginge mit dem Block verloren, und
     // eine Seite hat in Moodle keine alten Versionen.
     final fremd = papier._innen.any(
-      (m) =>
-          m.start >= papier._abBildern &&
-          _adressen.any(
-            (a) =>
-                m.wert(a) != null &&
-                !istPapierDatei(stamm, a == 'src' ? m.eigeneDatei(a) : null),
-          ),
+      (m) => m.start >= papier._abBildern && _verweistAufFremdes(m, stamm),
     );
     if (fremd) {
       throw const StelleUnklar(
