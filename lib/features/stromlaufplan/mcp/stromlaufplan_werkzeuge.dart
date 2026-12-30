@@ -15,11 +15,15 @@ import '../../../core/mcp/moodle_text.dart';
 import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/mcp/werkzeug_geruest.dart';
+import '../../../core/stack/auswertung_text.dart' show Fragenkennung;
+import '../../../core/stack/frage_tausch.dart' show abzugVon;
+import '../../../core/stack/stack_xml.dart' show standardAbzug;
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/stack/stack_text.dart'
     show StackFrageFehler, dateinamenStammZu;
 import '../../../core/web/editor_ergebnis.dart';
+import '../../engine/domain/naechste_version.dart';
 import '../data/plan_druck_fassung.dart';
 import '../data/js_plan_pruefkern.dart';
 import '../data/plan_editor.dart';
@@ -29,6 +33,7 @@ import '../data/plan_stack_frage.dart';
 import '../domain/plan_aenderung.dart';
 import '../domain/plan_bewertung.dart';
 import '../domain/plan_pruefkern.dart';
+import '../domain/plan_trockenlauf.dart';
 import '../domain/stromlaufplan.dart';
 import '../../logik/domain/bewertung.dart' show hinweisZeilen;
 import '../../logik/domain/zeitablauf.dart';
@@ -352,7 +357,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'elektro_stromlaufplan_editor_lesen, den du änderst) und die '
         'Standnummer, auf der er beruht. Die Lehrkraft sieht die Änderung '
         'nach etwa einer Sekunde; mit Strg+Z nimmt sie Änderungen an den Plänen '
-        'zurück, an Titel, Texten und Einstellungen nicht. Hat '
+        'zurück, an Titel, Texten und Einstellungen nicht. '
+        'Fehlt an einem Betriebsmittel anlaufschutz, gilt der bisherige Wert '
+        'weiter; zum Aufheben gib true an. Hat '
         'die Lehrkraft seit dieser Standnummer selbst etwas geändert, wird die '
         'Änderung abgewiesen und nichts überschrieben: Lies dann mit '
         'elektro_stromlaufplan_editor_lesen neu und ändere noch einmal. Ist '
@@ -650,7 +657,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         vorlagePfad = xmlDatei;
       }
       final vorlage = File(vorlagePfad).readAsStringSync();
-      if (vorlage.contains(_logikMarke)) throw const Anleitung(_logikHinweis);
+      _verlangeStromlaufplanfrage(vorlage);
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
@@ -676,13 +683,38 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
             ? null
             : vorgaengerStand(() => engineStandAusStackXml(vorlage)),
       );
-      final stackFrage = await _mitKern(
-        (kern) => PlanStackFrageErzeuger(kern, quellen).erzeuge(
+      final (frage: stackFrage, :neueZahlenWeil) = await _mitKern((kern) {
+        final erzeuger = PlanStackFrageErzeuger(kern, quellen);
+        final alt = vorgaenger == null
+            ? null
+            : planFragenAusStackXml(vorlage).single;
+        final abzug = alt == null ? null : abzugVon(alt);
+        StackFrage erzeuge(Fragenkennung? fragenkennung) => erzeuger.erzeuge(
           aufgabe,
           aufgabentextHtml: wahl == null ? aufgabentext : wahl.html,
           engineStand: engineStand,
-        ),
-      );
+          fragenkennung: fragenkennung,
+          abzug: abzug ?? standardAbzug,
+        );
+        if (alt == null) {
+          return (frage: erzeuge(null), neueZahlenWeil: null);
+        }
+        return erzeugeNaechsteVersion(
+          alt: alt,
+          aufgabe: aufgabe.alsJson(),
+          erzeuge: erzeuge,
+          editorcode: erzeuger.editorcode,
+          trockenlauf: () {
+            final daten = frageDatenAusFragenvariablen(alt.variablen);
+            return planTrockenlaufFrage(
+              kern,
+              daten.aufgabe,
+              alt.tests,
+              hoechst: daten.hoechst,
+            );
+          },
+        );
+      });
       return legeStackFrageAb(
         frage: stackFrage.mitDateien(wahl?.dateien ?? const []),
         textHinweis: wahl?.hinweis,
@@ -690,6 +722,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         dateiStamm: dateinamenStammZu(aufgabe.titel),
         version: version,
         vorgaenger: vorgaenger,
+        neueZahlenWeil: neueZahlenWeil,
         vollbild: aufgabe.anzeige.vollbild == true,
       );
     }),
@@ -1131,6 +1164,14 @@ Map<String, Object?>? _keineLogikaufgabe(Map<String, Object?>? json) {
   return json;
 }
 
+/// Lehnt die Moodle-XML [xml] ab, wenn sie nur Logikaufgaben enthält. Eine
+/// Kategorie darf beide Aufgabenarten enthalten, die eigene geht vor.
+void _verlangeStromlaufplanfrage(String xml) {
+  if (xml.contains(_logikMarke) && planFragenAusStackXml(xml).isEmpty) {
+    throw const Anleitung(_logikHinweis);
+  }
+}
+
 /// Der Einsatzort, aus dem eine Stromlaufplanaufgabe gelesen wurde.
 enum _Einsatzort {
   frage('STACK-Frage'),
@@ -1145,10 +1186,13 @@ enum _Einsatzort {
 /// Elements); wirft [FormatFehler].
 (_Einsatzort, Stromlaufplanaufgabe) _leseAufgabeDatei(String pfad) {
   final inhalt = File(pfad).readAsStringSync();
-  if (inhalt.contains(_logikMarke) || inhalt.contains(_logikBlock)) {
+  final endung = p.extension(pfad).toLowerCase();
+  if (endung == '.xml') {
+    _verlangeStromlaufplanfrage(inhalt);
+  } else if (inhalt.contains(_logikMarke) || inhalt.contains(_logikBlock)) {
     throw const Anleitung(_logikHinweis);
   }
-  return switch (p.extension(pfad).toLowerCase()) {
+  return switch (endung) {
     '.xml' => (_Einsatzort.frage, aufgabeAusStackXml(inhalt)),
     '.html' || '.htm' => (_Einsatzort.element, aufgabeAusElement(inhalt)),
     _ => throw FormatFehler(

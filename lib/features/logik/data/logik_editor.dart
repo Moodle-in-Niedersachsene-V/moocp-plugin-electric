@@ -1,3 +1,4 @@
+import '../../../core/web/anlaufschutz_erhalten.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
 import '../domain/aenderung.dart';
@@ -176,7 +177,8 @@ final class LogikEditor {
 
   /// Gibt dem offenen Editor [entwurf] (vollständig, im Aufbau der Eingabe von
   /// [oeffne]) als neuen Stand, wenn er noch auf Standnummer [basisNummer]
-  /// beruht.
+  /// beruht. Nennt er zu einem Ausgang `anlaufschutz` nicht, bleibt der
+  /// bisherige ([mitAnlaufschutz]).
   Future<EditorAenderung> aendere(
     Map<String, Object?> entwurf, {
     required int basisNummer,
@@ -189,7 +191,12 @@ final class LogikEditor {
     // mehr zieht.
     if (ergebnis is EditorAenderungUebernommen ||
         ergebnis is EditorAenderungAufgeschoben) {
-      _quelle = entwurf;
+      _quelle = mitAnlaufschutz(
+        entwurf,
+        _quelle,
+        liste: 'ausgaenge',
+        kennung: 'id',
+      );
     }
     return ergebnis;
   }

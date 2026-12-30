@@ -14,6 +14,7 @@ import '../text/zitat.dart';
 import 'auswertung_text.dart';
 import 'block_verpackung.dart';
 import 'editor_stelle.dart';
+import 'editorcode.dart';
 import 'stack_text.dart';
 import 'stack_xml.dart';
 import 'xml_teile.dart';
@@ -71,14 +72,21 @@ typedef FrageErzeugen = StackFrage Function(
 /// [FormatFehler], [StackFrageFehler] und [DruckFassungFehler] werfen; daraus
 /// wird ein Grund.
 ///
+/// Trägt der Code des Editors, den [alt] hat, nachweislich eine andere Aufgabe
+/// oder andere Zahlen als die Fragenvariablen, entsteht keine Frage: Welche
+/// gilt, weiß nur die Lehrkraft. [editorcode] ist der Code, den das Plugin dazu
+/// schreibt. Beschädigter Code belegt keinen Unterschied und wird ersetzt; ein
+/// Hinweis sagt, dass er nicht verglichen ist.
+///
 /// Ob ein Austausch angebracht ist (Nummer der Engine, Trockenlauf, Sachnummer),
 /// entscheidet der Aufrufer vorher.
 FrageTausch tauscheFrage(
   StackFrageExport alt, {
   required FrageErzeugen erzeuge,
+  required Editorcode editorcode,
 }) {
   try {
-    return _tausche(alt, erzeuge);
+    return _tausche(alt, erzeuge, editorcode);
   } on _Unklar catch (e) {
     return FrageNichtTauschbar(e.grund);
   } on FormatFehler catch (e) {
@@ -125,7 +133,102 @@ List<String> beschaedigterCode(
   ];
 }
 
-FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
+/// Kennung und Schlüssel von [frage]. Wirft [FormatFehler], wenn sie nicht
+/// sicher lesbar sind.
+Fragenkennung fragenkennungVon(StackFrageExport frage) {
+  try {
+    return _fragenkennung(zerlegeKommentar(frage.marke, frage.variablen).rest);
+  } on _Unklar catch (e) {
+    throw FormatFehler(e.grund);
+  }
+}
+
+/// Der Abzug je weiterem Versuch, wie er in Moodle an [frage] steht; `null`,
+/// wenn er nicht sicher lesbar ist.
+double? abzugVon(StackFrageExport frage) {
+  final werte = frage.frage.elemente('penalty');
+  return werte.length == 1 ? double.tryParse(werte.single.text.trim()) : null;
+}
+
+/// Der entpackte Code des Editors in [fragetext], mit dem Lernende bewertet
+/// werden. Wirft [FormatFehler], wenn er nicht eindeutig zu finden oder
+/// beschädigt ist; [aktuelleEngine] wie bei [beschaedigterCode].
+String editorcodeAus(String fragetext, {required bool aktuelleEngine}) {
+  final bloecke = zeichenbloecke(fragetext)?.where(istEditorblock).toList();
+  if (bloecke == null || bloecke.length != 1) {
+    throw const FormatFehler(
+      'Der Block des Editors ist im Fragetext nicht eindeutig zu erkennen.',
+    );
+  }
+  final block = bloecke.single.code;
+  if (istBeschaedigt(block, aktuelleEngine: aktuelleEngine)) {
+    throw const FormatFehler('Der Code des Editors ist beschädigt.');
+  }
+  return entpackterBlock(block) ?? block;
+}
+
+/// Worin [neu] eine gespeicherte Antwort anders abnimmt oder wertet als [alt],
+/// ein Satz; `null`, wenn in nichts. [neu] ist mit der [fragenkennungVon] von
+/// [alt] erzeugt. Verglichen wird alles, womit STACK aus der Antwort Punkte
+/// macht: die Fragenvariablen hinter der Aufgabe (Abnahme, Kennung, Schlüssel,
+/// Höchstpunkte), Punkte und Abzug der Frage, Einstellungen, Eingaben und
+/// Rückmeldebaum. Die Musterlösung (`lk_muster`) zeigt STACK nur an, der
+/// Rückmeldebaum liest sie nicht. Die Aufgabe selbst und die Nummer der Engine
+/// vergleicht der Aufrufer.
+String? andereAbnahme(StackFrageExport alt, StackFrage neu) {
+  String rest(String variablen) => zerlegeKommentar(alt.marke, variablen).rest
+      .replaceAll('\r\n', '\n')
+      .replaceAll(
+        RegExp(
+          r'^lk_(?:engine|abgaben_ab|muster)[ \t]*:[^;\n]*;[ \t]*$',
+          multiLine: true,
+        ),
+        '',
+      )
+      .trim();
+  try {
+    final frage = alt.frage;
+    if (rest(alt.variablen) != rest(neu.variablen)) {
+      return 'Die Fragenvariablen in Moodle sind anders als die, die das '
+          'Plugin dazu schreibt.';
+    }
+    if (double.tryParse(_einzig(frage, 'defaultgrade').text.trim()) !=
+        neu.punkte) {
+      return 'Die Frage hat in Moodle eine andere Punktzahl als die '
+          'Anforderungen zusammen (${neu.punkte}).';
+    }
+    if (abzugVon(alt) != neu.abzug) {
+      return 'Der Abzug je weiterem Versuch ist in Moodle ein anderer als der, '
+          'den die neue Version bekommt (${neu.abzug}).';
+    }
+    for (final MapEntry(key: name, value: wert)
+        in StackFrage.einstellungen.entries) {
+      if (_norm(_einzig(frage, name).text) != _norm(wert)) {
+        return 'Eine Einstellung von STACK ist in Moodle geändert: '
+            '${_einstellungsnamen[name]}.';
+      }
+    }
+    final eingaben = _eingaben(frage);
+    for (final (was, teil, xml) in [
+      for (final e in neu.eingabenXml.entries)
+        ('Die Eingabe ${e.key}', eingaben[e.key]!, e.value),
+      ('Der Rückmeldebaum', _rueckmeldebaum(frage), neu.rueckmeldebaumXml),
+    ]) {
+      if (_abweichungen(teil, xmlTeile(xml).single).isNotEmpty) {
+        return '$was ist in Moodle geändert.';
+      }
+    }
+    return null;
+  } on _Unklar catch (e) {
+    return e.grund;
+  }
+}
+
+FrageTausch _tausche(
+  StackFrageExport alt,
+  FrageErzeugen erzeuge,
+  Editorcode editorcode,
+) {
   final frage = alt.frage;
   if (frage.attribut('type') != 'stack') {
     throw const _Unklar('Die Frage ist keine STACK-Frage.');
@@ -147,10 +250,11 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
     throw const _Unklar('Der Abzug (penalty) der Frage ist keine Zahl.');
   }
 
+  final fragenkennung = _fragenkennung(kommentar.rest);
   final neu = erzeuge(
     kommentar.json,
     engineStand: neuerEngineStand(stand),
-    fragenkennung: _fragenkennung(kommentar.rest),
+    fragenkennung: fragenkennung,
     abzug: abzug,
   );
   final hoechst = frageZahl(kommentar.rest, 'hoechst');
@@ -164,6 +268,24 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   final aenderungen = _Aenderungen(frage);
   final hinweise = <TauschHinweis>[];
   void nenne(String satz) => hinweise.add((satz: satz, ausMoodle: null));
+
+  final imCode = _editoraufgabe(alterText.text);
+  if (imCode == null) {
+    nenne(
+      'Der bisherige Code des Editors war nicht lesbar. Ob er zur Aufgabe in den '
+      'Fragenvariablen gehörte, ist nicht geprüft; was alte Versuche beim '
+      'Neubewerten bekämen, ist deshalb nicht sicher.',
+    );
+  } else if (!imCode.gleicht(
+    Editoraufgabe.aus(
+      editorcode(
+        jsonDecode(kommentar.json) as Map<String, Object?>,
+        fragenkennung,
+      ),
+    ),
+  )) {
+    throw const _Unklar(codePasstNicht);
+  }
 
   // Die Aufgabe gehört nicht zur Engine: Ihr JSON kommt aus Moodle, damit auch
   // ein Feld bleibt, das diese Fassung nicht kennt. Neu geschrieben wird nur der
@@ -257,6 +379,17 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
     tests.skip(1).forEach(aenderungen.weg);
   }
   return FrageGetauscht(aenderungen.anwenden(), hinweise);
+}
+
+/// Womit der Editor in [fragetext] rechnet; `null`, wenn sein Code beschädigt ist
+/// oder es nicht sagt. Hier zählt nur, ob er sich lesen lässt, deshalb gilt die
+/// strengere Prüfung der aktuellen Engine nicht.
+Editoraufgabe? _editoraufgabe(String fragetext) {
+  try {
+    return Editoraufgabe.aus(editorcodeAus(fragetext, aktuelleEngine: false));
+  } on FormatFehler {
+    return null;
+  }
 }
 
 /// Wie die [StackFrage.einstellungen] im Bericht heißen.

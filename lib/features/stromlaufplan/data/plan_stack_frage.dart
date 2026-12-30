@@ -50,6 +50,18 @@ class PlanStackFrageErzeuger {
   }) : _zufall = zufall ?? Random.secure(),
        _druck = druck ?? PlanDruckFassungErzeuger(_quellen);
 
+  /// Der unverpackte Code des Editors zu [aufgabe] (ihrem JSON); siehe
+  /// `Editorcode`.
+  String editorcode(
+    Map<String, Object?> aufgabe,
+    Fragenkennung fragenkennung,
+  ) => planEditorCode(
+    _quellen,
+    Stromlaufplanaufgabe.ausJson(JsonObjekt.von(aufgabe, 'Aufgabe')),
+    kennung: fragenkennung.kennung,
+    schluessel: fragenkennung.schluessel,
+  );
+
   /// Erzeugt die Frage. [aufgabentextHtml] steht über dem Editor; ohne ihn
   /// steht dort das Feld `aufgabentext` in Absätzen ([aufgabentextAlsHtml]). Die Punkte der Testfälle (Musterlösung, leerer
   /// Plan, jede Gegenprobe der Aufgabe) kommen vom Prüfkern.

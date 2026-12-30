@@ -1310,6 +1310,33 @@ void main() {
     });
   });
 
+  test('passt der Code nicht zur Aufgabe in den Fragenvariablen, wird nichts '
+      'geschrieben, die KI klärt es', () async {
+    MoodleFrage bearbeitet(MoodleFrage f) {
+      // Der Text einer Anforderung: Der Trockenlauf bemerkt ihn nicht.
+      final ab = f.xml.indexOf('"text":', f.xml.indexOf('"anforderungen":'));
+      expect(ab, greaterThan(f.xml.indexOf('<questionvariables>')));
+      return MoodleFrage(
+        f.id,
+        f.idnummer,
+        f.xml.replaceFirst('"text":"', '"text":"Anders. ', ab),
+      );
+    }
+
+    moocp.sammlungen[20] = MoodleSammlung('A', {
+      201: MoodleKategorie('Logik', [bearbeitet(frage(1))]),
+    });
+    final bericht = await aktualisiere({'sammlung': 20});
+    expect(moocp.geschrieben, isEmpty);
+    expect(
+      gruppe(bericht, 'Braucht die KI'),
+      nenntAlle([
+        'questionid 1',
+        'passt nicht zur Aufgabe in den Fragenvariablen',
+      ]),
+    );
+  });
+
   group('im Frageformular beschädigt', () {
     /// [f] mit unverpacktem Code, danach im Formular gespeichert.
     MoodleFrage beschaedigt(MoodleFrage f) => MoodleFrage(
@@ -1355,7 +1382,7 @@ void main() {
         expect(nachher, contains('aktualisiert: 2;'));
         expect(
           gruppe(nachher, 'Aktualisiert'),
-          contains('Repariert: Code des'),
+          nenntAlle(['Repariert: Code des', 'ist nicht geprüft']),
         );
         for (final f in moocp.sammlungen[20]!.kategorien[201]!.fragen) {
           final gelesen = eigeneFragenAusXml(

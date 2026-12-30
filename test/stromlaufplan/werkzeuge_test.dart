@@ -12,6 +12,7 @@ import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/moodle/aufgabentext.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
+import 'package:elektro/core/mcp/stack_frage_ablegen.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/core/web/browser_oeffner.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart';
@@ -442,6 +443,57 @@ void main() {
       expect(seite.stand['aufgabentext'], 'Von der Lehrkraft');
     });
 
+    test(
+      'anlaufschutz: Fehlt er im Entwurf, gilt der bisherige weiter',
+      () async {
+        seite.offenLassen = true;
+        final aufgabe = _aufgabe('selbsthaltung');
+        List<Map<String, Object?>> betriebsmittel(Map<String, Object?> j) =>
+            (j['betriebsmittel']! as List).cast<Map<String, Object?>>();
+        final gesetzt = betriebsmittel(aufgabe).first..['anlaufschutz'] = false;
+        final kennzeichen = gesetzt['kennzeichen'];
+        await oeffne(aufgabe);
+
+        Future<Antwort> aendere(Map<String, Object?> felder, int nummer) {
+          final entwurf = _entwurf(aufgabe);
+          entwurf['betriebsmittel'] = [
+            for (final b in betriebsmittel(entwurf))
+              b['kennzeichen'] == kennzeichen
+                  ? ({...b}
+                      ..remove('anlaufschutz')
+                      ..addAll(felder))
+                  : b,
+          ];
+          return rufe(werkzeuge.editorAendern, {
+            'entwurf': entwurf,
+            'standnummer': nummer,
+          });
+        }
+
+        Map<String, Object?> jetzt() =>
+            betriebsmittel(seite.stand)
+                .singleWhere((b) => b['kennzeichen'] == kennzeichen);
+
+        final a = await aendere({'text': 'Von der KI'}, 0);
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(jetzt(), containsPair('text', 'Von der KI'));
+        expect(jetzt(), containsPair('anlaufschutz', false));
+        // Die übrigen Betriebsmittel bleiben, wie der Entwurf sie nennt.
+        List<Object?> uebrige(Map<String, Object?> j) => [
+          for (final b in betriebsmittel(j))
+            if (b['kennzeichen'] != kennzeichen) b,
+        ];
+        expect(uebrige(seite.stand), uebrige(aufgabe));
+        // Auch beim zweiten Mal, und ausdrücklich angegeben gilt der neue Wert.
+        final b = await aendere({'text': 'Noch einmal'}, 1);
+        expect(b.fehler, isFalse, reason: b.text);
+        expect(jetzt(), containsPair('anlaufschutz', false));
+        final c = await aendere({'anlaufschutz': true}, 2);
+        expect(c.fehler, isFalse, reason: c.text);
+        expect(jetzt(), containsPair('anlaufschutz', true));
+      },
+    );
+
     test('Ändern ohne standnummer oder ohne entwurf', () async {
       final ohneNummer = await rufe(werkzeuge.editorAendern, {
         'entwurf': <String, Object?>{},
@@ -691,6 +743,7 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('fragen_importieren'));
       expect(a.text, isNot(contains('fragen_version_importieren')));
+      expect(a.text, isNot(contains('lte Versuche')));
       expect(a.text, contains('31 Punkte'));
       final datei = a.text.split('\n')[1];
       expect(datei, endsWith('.xml'));
@@ -771,18 +824,90 @@ void main() {
           .replaceFirst(
             RegExp(r'<idnumber>[^<]*</idnumber>'),
             '<idnumber>alte-nummer</idnumber>',
+          )
+          // In Moodle geändert; die neue Version behält ihn.
+          .replaceFirst(
+            '<penalty>0.1</penalty>',
+            '<penalty>0.2500000</penalty>',
           );
       final neu = {...aufgabe, 'titel': 'Neuer Titel'};
       final a = await frage({'aufgabe': neu, 'vorlage': vorlage(export).path});
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('Sachnummer alte-nummer'));
       expect(a.text, contains('fragen_version_importieren'));
+      // Der Titel geht nicht in die Bewertung ein.
+      expect(a.text, contains(alteVersucheBleiben));
       expect(a.text, contains('18214'));
       final xml = File(p.join(wurzel, a.text.split('\n')[1]))
           .readAsStringSync();
       expect(xml, contains('<!-- question: 18214  -->'));
       expect(aufgabeAusStackXml(xml).titel, 'Neuer Titel');
+      expect(xml, contains('<penalty>0.25</penalty>'));
+
+      final anders = await frage({
+        'aufgabe': {
+          ...aufgabe,
+          'anforderungen': [
+            for (final x in aufgabe['anforderungen']! as List)
+              {...x as Map<String, Object?>, 'text': 'Anders gesagt.'},
+          ],
+        },
+        'vorlage': vorlage(export).path,
+      });
+      expect(anders.fehler, isFalse, reason: anders.text);
+      expect(anders.text, isNot(contains(alteVersucheBleiben)));
+      expect(
+        anders.text,
+        contains(
+          warnungAlteVersuche(
+            'Geändert ist etwas, das zur Bewertung oder ihrer Rückmeldung '
+            'gehören kann: „anforderungen“.',
+          ),
+        ),
+      );
     });
+
+    for (final logikZuerst in [true, false]) {
+      test('Kategorie mit beiden Aufgabenarten, Logikaufgabe '
+          '${logikZuerst ? 'zuerst' : 'zuletzt'}', () async {
+        final aufgabe = _aufgabe('selbsthaltung');
+        final erste = await frage({
+          'aufgabe': aufgabe,
+          'vorlage': vorlage().path,
+        });
+        final wurzel = Directory(arbeit).resolveSymbolicLinksSync();
+        const logik =
+            '<!-- question: 7  -->\n<question type="stack">'
+            '<idnumber>logik</idnumber><questionvariables><text>'
+            '/* ELEKTRO_LOGIKAUFGABE {} */</text></questionvariables>'
+            '</question>\n';
+        final eigene = File(p.join(wurzel, erste.text.split('\n')[1]))
+            .readAsStringSync()
+            .replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n');
+        final kategorie = File(p.join(arbeit, 'kategorie-3.xml'))
+          ..writeAsStringSync(
+            logikZuerst
+                ? eigene.replaceFirst('<quiz>\n', '<quiz>\n$logik')
+                : eigene.replaceFirst('</quiz>', '$logik</quiz>'),
+          );
+
+        final gelesen = await rufe(werkzeuge.lesen, {
+          'datei': kategorie.path,
+        }, true);
+        expect(gelesen.fehler, isFalse, reason: gelesen.text);
+        expect(gelesen.text, contains(aufgabe['titel'] as String));
+
+        final a = await frage({'aufgabe': aufgabe, 'vorlage': kategorie.path});
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('nächste Version der Frage 18214'));
+
+        final offen = await rufe(werkzeuge.editor, {
+          'datei': kategorie.path,
+        }, true);
+        expect(offen.fehler, isFalse, reason: offen.text);
+        await seite.beendet.future;
+      });
+    }
 
     test('neue Version einer Frage ohne Engine-Nummer: Abgaben ab 0', () async {
       final aufgabe = _aufgabe('selbsthaltung');

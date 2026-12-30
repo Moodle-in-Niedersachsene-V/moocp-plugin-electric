@@ -9,6 +9,7 @@ import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
+import 'package:elektro/core/mcp/stack_frage_ablegen.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
 import 'package:elektro/core/web/browser_oeffner.dart';
 import 'package:elektro/features/logik/data/stack_quellen.dart';
@@ -816,6 +817,7 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('fragen_importieren'));
       expect(a.text, isNot(contains('fragen_version_importieren')));
+      expect(a.text, isNot(contains('lte Versuche')));
       final datei = a.text.split('\n')[1];
       expect(datei, endsWith('.xml'));
       // Relativ zum Arbeitsordner: ein absoluter Pfad trüge den Benutzernamen.
@@ -1462,6 +1464,41 @@ void main() {
       },
     );
 
+    test(
+      'anlaufschutz: Fehlt er im Entwurf, gilt der bisherige weiter',
+      () async {
+        final erst = await oeffneOffen();
+        final entwurf = erst['entwurf']! as Map<String, Object?>;
+        Map<String, Object?> mit(Map<String, Object?> q1) => {
+          ...entwurf,
+          'ausgaenge': [
+            for (final a
+                in (entwurf['ausgaenge']! as List).cast<Map<String, Object?>>())
+              a['id'] == 'Q1'
+                  ? ({...a}
+                      ..remove('anlaufschutz')
+                      ..addAll(q1))
+                  : a,
+          ],
+        };
+        Future<Object?> stand() async {
+          final jetzt = (await lies())['entwurf']! as Map<String, Object?>;
+          return (jetzt['ausgaenge']! as List)
+              .cast<Map<String, Object?>>()
+              .singleWhere((a) => a['id'] == 'Q1')['anlaufschutz'];
+        }
+
+        expect(await stand(), isFalse);
+        final a = await aendere(mit({'name': 'Motor'}), 0);
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(await stand(), isFalse);
+        // Ausdrücklich angegeben, gilt der neue Wert.
+        final b = await aendere(mit({'anlaufschutz': true}), 1);
+        expect(b.fehler, isFalse, reason: b.text);
+        expect(await stand(), isTrue);
+      },
+    );
+
     test('ändert die KI nichts, bleibt die Nummer', () async {
       final erst = await oeffneOffen();
 
@@ -1873,6 +1910,112 @@ void main() {
       );
     });
 
+    for (final planZuerst in [true, false]) {
+      test('Kategorie mit beiden Aufgabenarten, Stromlaufplanaufgabe '
+          '${planZuerst ? 'zuerst' : 'zuletzt'}', () async {
+        final aufgabe = await normiert();
+        const plan =
+            '<!-- question: 7  -->\n<question type="stack">'
+            '<idnumber>plan</idnumber><questionvariables><text>'
+            '/* ELEKTRO_STROMLAUFPLANAUFGABE {} */</text></questionvariables>'
+            '</question>\n';
+        final eigene = File(await frageXml(aufgabe)).readAsStringSync();
+        final kategorie = File(p.join(arbeit, 'kategorie-3.xml'))
+          ..writeAsStringSync(
+            planZuerst
+                ? eigene.replaceFirst('<quiz>\n', '<quiz>\n$plan')
+                : eigene.replaceFirst('</quiz>', '$plan</quiz>'),
+          );
+
+        final gelesen = await rufe(werkzeuge.lesen, {'datei': kategorie.path});
+        expect(_ausAntwort(gelesen), _norm(aufgabe));
+
+        final a = await rufe(werkzeuge.frage, {
+          'aufgabe': aufgabe,
+          'vorlage': kategorie.path,
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains('nächste Version der Frage 18214'));
+        expect(a.text, contains('Sachnummer alte-nummer'));
+
+        final fertig = await bauen({'datei': kategorie.path});
+        expect(fertig.fehler, isFalse, reason: fertig.text);
+      });
+    }
+
+    test(
+      'eine Datei nur mit einer Stromlaufplanaufgabe nennt deren Werkzeuge',
+      () async {
+        final xml = File(p.join(arbeit, 'plan.xml'))
+          ..writeAsStringSync(
+            '<quiz><question><questionvariables><text>'
+            '/* ELEKTRO_STROMLAUFPLANAUFGABE {} */'
+            '</text></questionvariables></question></quiz>',
+          );
+        for (final (w, argumente) in [
+          (werkzeuge.lesen, {'datei': xml.path}),
+          (werkzeuge.frage, {'aufgabe': await normiert(), 'vorlage': xml.path}),
+        ]) {
+          final a = await rufe(w, argumente);
+          expect(a.fehler, isTrue, reason: '${w.name}: ${a.text}');
+          expect(a.text, contains('elektro_stromlaufplan_'), reason: w.name);
+        }
+      },
+    );
+
+    test('ein in Moodle geänderter Abzug bleibt', () async {
+      final aufgabe = await normiert();
+      final datei = File(await frageXml(aufgabe));
+      datei.writeAsStringSync(
+        datei.readAsStringSync().replaceFirst(
+          '<penalty>0.1</penalty>',
+          '<penalty>0.2500000</penalty>',
+        ),
+      );
+      for (final (neu, text) in [
+        ({...aufgabe, 'titel': 'Neuer Titel'}, alteVersucheBleiben),
+        ({...aufgabe, 'vorgabe_gesperrt': true}, 'Grund: Geändert ist'),
+      ]) {
+        final a = await rufe(werkzeuge.frage, {
+          'aufgabe': neu,
+          'vorlage': datei.path,
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains(text));
+        expect(
+          File(p.join(arbeit, a.text.split('\n')[1])).readAsStringSync(),
+          contains('<penalty>0.25</penalty>'),
+        );
+      }
+    });
+
+    test(
+      'neue Version mit anderer Bewertung warnt vor dem Neubewerten',
+      () async {
+        final aufgabe = await normiert();
+        final datei = await frageXml(aufgabe);
+        final anforderungen = [
+          for (final a in aufgabe['anforderungen']! as List)
+            {...a as Map<String, Object?>, 'text': 'Anders gesagt.'},
+        ];
+        final a = await rufe(werkzeuge.frage, {
+          'aufgabe': {...aufgabe, 'anforderungen': anforderungen},
+          'vorlage': datei,
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, isNot(contains(alteVersucheBleiben)));
+        expect(
+          a.text,
+          contains(
+            warnungAlteVersuche(
+              'Geändert ist etwas, das zur Bewertung oder ihrer Rückmeldung '
+              'gehören kann: „anforderungen“.',
+            ),
+          ),
+        );
+      },
+    );
+
     test('frage ohne aufgabe und vorlage: neue Version der Frage', () async {
       final datei = await frageXml(await normiert());
       seite.aenderung = "e.titel = 'Mühle, geändert'";
@@ -1883,6 +2026,8 @@ void main() {
 
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('fragen_version_importieren'));
+      // Der Titel geht nicht in die Bewertung ein.
+      expect(a.text, contains(alteVersucheBleiben));
       expect(a.text, contains('Sachnummer alte-nummer'));
       final xml = File(p.join(arbeit, a.text.split('\n')[1]))
           .readAsStringSync();

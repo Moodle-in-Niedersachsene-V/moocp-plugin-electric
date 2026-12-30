@@ -1,5 +1,7 @@
 // Der Austausch der Engine in der XML einer Frage, an einer kleinen Frage ohne
 // Prüfkern: was ersetzt wird, was zeichengleich bleibt und wann die KI ran muss.
+import 'dart:convert';
+
 import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/json/json_lesen.dart';
@@ -14,6 +16,12 @@ import 'package:test/test.dart';
 import '../../support/moodle_export.dart';
 
 const _marke = 'ELEKTRO_TESTAUFGABE';
+
+/// Der Code des Editors, soweit er die Aufgabe und die Zahlen der Frage trägt.
+String _code(Object aufgabe, Fragenkennung kennung) =>
+    'var AUFGABE = ${jsonEncode(aufgabe)};\n'
+    'var FRAGE_NR = ${kennung.kennung};\n'
+    'var FRAGE_ZAHL = ${kennung.schluessel};\n';
 
 /// Eine Frage mit der Engine [e]: Code, Papierfassung und Zeichnung nennen sie.
 StackFrage _frage(
@@ -48,6 +56,7 @@ StackFrage _frage(
       '${[for (final z in zeichnungen) '<p><img src="@@PLUGINFILE@@/$stamm-$z.svg" alt="$z"></p>'].join('\n')}\n'
       '</div>\n<div class="ab-nicht-drucken">'
       '[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" width="100%"]]\n'
+      '${_code(json, kennung)}'
       'var editor = "$e </text></questiontext></question><input><prt> <!-- <div>";\n'
       '[[/jsxgraph]]</div>',
   dateien: {for (final z in zeichnungen) '$stamm-$z.svg': '<svg>$e $z</svg>'},
@@ -87,6 +96,7 @@ FrageTausch _tausche(String xml, {StackFrage Function(StackFrage)? neu}) =>
             );
             return neu == null ? f : neu(f);
           },
+      editorcode: _code,
     );
 
 FrageGetauscht _getauscht(String xml) => switch (_tausche(xml)) {
@@ -305,13 +315,60 @@ void main() {
     final g = _getauscht(
       export
           .replaceFirst('lk_schluessel: 11;', 'lk_schluessel: 2147483646;')
-          .replaceFirst('lk_kennung: 12;', 'lk_kennung: 815;'),
+          .replaceFirst('lk_kennung: 12;', 'lk_kennung: 815;')
+          .replaceFirst('FRAGE_ZAHL = 11;', 'FRAGE_ZAHL = 2147483646;')
+          .replaceFirst('FRAGE_NR = 12;', 'FRAGE_NR = 815;'),
     );
     expect(
       _text(g.xml, 'questionvariables'),
       contains('lk_schluessel: 2147483646;\nlk_kennung: 815;\n'),
     );
   });
+
+  test('Aufgabe oder Zahlen im Code sind andere als in den Fragenvariablen: '
+      'braucht die KI', () {
+    for (final (alt, neu) in [
+      ('var AUFGABE = {', 'var AUFGABE = {"anforderungen":[],'),
+      ('FRAGE_NR = 12;', 'FRAGE_NR = 13;'),
+      ('FRAGE_ZAHL = 11;', 'FRAGE_ZAHL = 13;'),
+      ('lk_kennung: 12;', 'lk_kennung: 13;'),
+    ]) {
+      expect(export, contains(alt));
+      expect(
+        (_tausche(export.replaceFirst(alt, neu)) as FrageNichtTauschbar).grund,
+        startsWith('Der Code des Editors in Moodle passt nicht zur Aufgabe'),
+        reason: alt,
+      );
+    }
+    // Was nicht in die Bewertung eingeht, zählt nicht.
+    expect(
+      _getauscht(
+        export.replaceFirst(
+          'var AUFGABE = {',
+          'var AUFGABE = {"aufgabentext":"x",',
+        ),
+      ).hinweise,
+      isEmpty,
+    );
+  });
+
+  test(
+    'Code, der die Aufgabe nicht lesbar nennt, wird ersetzt, und ein Hinweis '
+    'sagt, dass nichts verglichen ist',
+    () {
+      for (final (alt, neu) in [
+        ('FRAGE_NR = 12;\n', 'FRAGE_NR = 13; '),
+        ('var AUFGABE = {', 'var AUFGABE = {,'),
+      ]) {
+        final g = _getauscht(export.replaceFirst(alt, neu));
+        expect(_saetze(g), [contains('ist nicht geprüft')], reason: alt);
+        expect(
+          _text(g.xml, 'questiontext'),
+          contains(_code({'titel': 'T'}, (kennung: 12, schluessel: 11))),
+        );
+      }
+    },
+  );
 
   test('geänderte Einstellungen von STACK nennt ein Hinweis', () {
     final g = _getauscht(

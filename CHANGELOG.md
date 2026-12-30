@@ -6,6 +6,13 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 - Neu: `elektro_ausprobieren` öffnet beide Editoren in der Ansicht der Lernenden ohne Moodle, mit bewerteten Beispielaufgaben, einer eigenen Aufgabe oder einer gespeicherten Lösung; `elektro_ausprobieren_lesen` zeigt der KI, was offen ist ([ADR 0033](docs/adr/0033-ausprobieren-ohne-moodle.md))
 - Behoben: Im Erstellmodus zeigt die Seite nach F5 oder einem Absturz wieder den letzten Stand der Lehrkraft, und die KI liest auch bei zwei Tabs, was die zuletzt benutzte Seite zeigt
+- Behoben: Ändert sich an einer Frage nichts, was zur Bewertung gehört (etwa nur der Titel oder die Freigabe der Musterlösung), nimmt die neue Version alte Auswertungen an; alte Versuche sollten beim Neubewerten ihre Punkte behalten (in Moodle noch nicht erprobt)
+- Ein in Moodle geänderter Abzug bleibt beim Ändern einer Frage erhalten
+- Behoben: Ändert die KI den offenen Logik- oder Stromlaufplaneditor, geht die Entscheidung zum Anlaufschutz nicht mehr verloren
+- Beim Aktualisieren bleibt eine Frage unverändert, deren Editor eine andere Aufgabe enthält als ihre Fragenvariablen; die KI klärt sie mit der Lehrkraft
+- Bei allen anderen Änderungen sagt die KI vor dem Einspielen, dass alte Versuche beim Neubewerten 0 Punkte bekämen, und was zu tun ist
+- Behoben: Eine Kategorie mit einer Logik- und einer Stromlaufplanaufgabe lässt sich mit den Werkzeugen beider Aufgabenarten lesen und ändern
+- Skills: Angaben zum Aufgabentext in der Papierfassung und zur Anforderungsart `zeitablauf` berichtigt
 
 ## 0.12.0
 

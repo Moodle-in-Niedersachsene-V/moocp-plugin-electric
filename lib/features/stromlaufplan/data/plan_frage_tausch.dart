@@ -28,6 +28,7 @@ FrageTausch tauschePlanFrage(
             fragenkennung: fragenkennung,
             abzug: abzug,
           ),
+      editorcode: erzeuger.editorcode,
     );
   } on PlanPruefkernFehler catch (e) {
     return FrageNichtTauschbar.wegen(e.meldung);

@@ -196,7 +196,9 @@ void main() {
         }
 
         final g = tausche(kaputt) as FrageGetauscht;
-        expect(g.hinweise, isEmpty);
+        expect(g.hinweise.map((h) => h.satz), [
+          startsWith('Der bisherige Code des Editors war nicht lesbar.'),
+        ]);
         final neu = lies(fragenAlsQuiz([(frageId: 1, xml: g.xml)])).single;
         expect(beschaedigterCode(neu, aktuelleEngine: true), isEmpty);
         for (final feld in ['questiontext', 'generalfeedback']) {
