@@ -601,6 +601,82 @@ void main() {
           'quittung': ?q,
         });
 
+    /// Lädt die Seite; zurück kommt die Nummer, bei der sie zu zählen beginnt.
+    Future<int> lade(Uri adresse) async => int.parse(
+      (await _hole(_api(adresse, 'entwurf'))).kopf['x-elektro-nummer']!,
+    );
+
+    group('neu geladen', () {
+      late Uri adresse;
+
+      EditorOffen lies() => dienst.lies()! as EditorOffen;
+
+      setUp(() async {
+        await dienst.oeffne(seite: seite, entwurf: {'v': 'Entwurf'});
+        adresse = await browser.adresse(0);
+      });
+
+      test('gilt nach F5 der Stand der neuen Seite', () async {
+        final alt = await lade(adresse);
+        for (var i = 1; i <= 5; i++) {
+          await melde(adresse, alt + i, {'v': 'alt $i'});
+        }
+        final neu = await lade(adresse);
+        expect(lies().seiteHatGemeldet, isFalse);
+        expect(lies().stand, {'v': 'Entwurf'});
+
+        await melde(adresse, neu, {'v': 'neu'});
+        expect(lies().stand, {'v': 'neu'});
+        expect(lies().nummer, neu);
+        final r = await dienst.aendere(entwurf: {}, basisNummer: alt + 5);
+        expect(r, isA<EditorAenderungVeraltet>());
+      });
+
+      test('gilt von zwei Tabs der zuletzt benutzte', () async {
+        final a = await lade(adresse);
+        await melde(adresse, a + 7, {'v': 'A7'});
+        final b = await lade(adresse);
+        await melde(adresse, b + 1, {'v': 'B1'});
+        await melde(adresse, a + 8, {'v': 'A8'});
+        expect(lies().stand, {'v': 'A8'});
+        await melde(adresse, b + 2, {'v': 'B2'});
+        expect(lies().stand, {'v': 'B2'});
+
+        // Auch nachdem wieder der ältere Tab galt, bekommt ein neuer Tab einen
+        // eigenen Bereich.
+        await melde(adresse, a + 9, {'v': 'A9'});
+        final c = await lade(adresse);
+        expect({a, b, c}, hasLength(3));
+      });
+
+      test('gilt eine überholte Meldung derselben Seite nicht', () async {
+        await lade(adresse);
+        final n = await lade(adresse);
+        await melde(adresse, n + 2, {'v': 2});
+        await melde(adresse, n + 1, {'v': 1});
+        expect(lies().stand, {'v': 2});
+      });
+
+      test('bekommt nur der gelesene Tab die Änderung der KI', () async {
+        final a = await lade(adresse);
+        final b = await lade(adresse);
+        await melde(adresse, b + 1, {'v': 'B1'});
+        final ergebnis = dienst.aendere(entwurf: {'v': 9}, basisNummer: b + 1);
+        Future<Object?> status(int nummer) async => jsonDecode(
+          (await _hole(
+            _api(adresse, 'status').replace(query: 'nummer=$nummer'),
+          )).text,
+        );
+        expect(await status(a), isNot(contains('aenderung')));
+        expect(await status(b + 1), contains('aenderung'));
+
+        // Lädt die Seite neu, ist die Änderung überholt, statt ins Leere zu
+        // laufen.
+        await lade(adresse);
+        expect(await ergebnis, isA<EditorAenderungVeraltet>());
+      });
+    });
+
     test('die Seite holt die Änderung ab und bestätigt sie', () async {
       final adresse = await oeffneEditor();
       final ergebnis = dienst.aendere(entwurf: {'titel': 'KI'}, basisNummer: 0);

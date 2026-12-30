@@ -38,6 +38,9 @@
   // Die Markierungen einer Lösung, die aus einem Test als HTML-Seite gespeichert wurde (web/logik/editor/editor.js).
   const SEITE_ANFANG = '/*LOGO-STAND-ANFANG*/';
   const SEITE_ENDE = '/*LOGO-STAND-ENDE*/';
+  // Weit über jeder echten Lösung und weit unter dem, was das Plugin als Meldung der Seite annimmt (8 MB).
+  const HOECHST_ZEICHEN = 1024 * 1024;
+  const ZU_GROSS = 'Die Lösung ist zu groß (mehr als 1 MB); sie stammt wohl nicht aus dem Editor. Sie wurde nicht geöffnet.';
   const UNBEKANNT = 'Darin steckt keine gespeicherte Lösung. Gebraucht wird eine Datei, die im Editor gespeichert wurde, der Text aus „In Zwischenablage kopieren“ oder der Text einer Abgabe.';
 
   /**
@@ -57,6 +60,7 @@
       if (bis < 0) return { fehler: 'Die Datei ist beschädigt: Das Ende der gespeicherten Lösung fehlt.' };
       json = json.slice(von + SEITE_ANFANG.length, bis);
     }
+    if (json.length > HOECHST_ZEICHEN) return { fehler: ZU_GROSS };
     let daten;
     try {
       daten = JSON.parse(json);
@@ -75,6 +79,13 @@
   function passt(aufgabe, loesung) {
     return artVon(aufgabe) === loesung.art && (loesung.titel === '' || loesung.titel === String(aufgabe.titel || ''))
       && (logos(loesung.schaltung).length === 0 || dateiliste(aufgabe) === 'stromlaufplanLogo');
+  }
+
+  /** Hat die Lösung einer Logikaufgabe andere Ein- oder Ausgänge als `aufgabe`? Dann lädt der Editor sie dort nicht. */
+  function andereAnschluesse(aufgabe, loesung) {
+    if (loesung.art !== 'logik' || !('logo_stand' in loesung.daten)) return false;
+    const gleich = (feld) => JSON.stringify(liste(aufgabe[feld]).map((e) => e.id).sort()) === JSON.stringify(liste(loesung.daten[feld]).slice().sort());
+    return !gleich('eingaenge') || !gleich('ausgaenge');
   }
 
   const OHNE_ZEIT = ['I', 'Q', 'M', 'AND', 'OR', 'NOT', 'XOR', 'NAND', 'NOR', 'RS'];
@@ -115,5 +126,5 @@
   /** Die Absätze des Aufgabentexts wie in Moodle (aufgabentextAlsHtml in lib/core/moodle/aufgabentext.dart): Eine Leerzeile beginnt einen neuen. */
   const absaetze = (text) => String(text || '').replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/).map((a) => a.replace(/^\n+|\n+$/g, '')).filter((a) => a.trim() !== '');
 
-  global.AusprobierLogik = { artVon, dateiliste, hatAnforderungen, schalter, fuerEditor, leseLoesung, passt, ohneAufgabe, absaetze };
+  global.AusprobierLogik = { artVon, dateiliste, hatAnforderungen, schalter, fuerEditor, leseLoesung, passt, andereAnschluesse, ohneAufgabe, ZU_GROSS, absaetze };
 })(typeof window !== 'undefined' ? window : globalThis);

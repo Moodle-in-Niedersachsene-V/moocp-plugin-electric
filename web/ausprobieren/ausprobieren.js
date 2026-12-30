@@ -14,9 +14,10 @@
   const el = (id) => document.getElementById(id);
   const web = (pfad) => new URL('../' + pfad, window.location.href);
   const EDITOR = { logik: 'LogoEditor', stromlaufplan: 'PlanEditor' };
+  const HOECHSTE_DATEI = 16 * 1024 * 1024;   // eine aus einem Test gespeicherte Seite trägt den ganzen Editor mit
   const ART_NAME = { logik: 'Logikaufgaben (LOGO!)', stromlaufplan: 'Stromlaufplanaufgaben' };
 
-  /** Was die Auswahl anbietet: { herkunft: 'beispiel' | 'eigene' | 'ohne', art, titel, text?, beispiel?, aufgabe?, schaltung?, pruefen, ansicht }. */
+  /** Was die Auswahl anbietet: { herkunft: 'beispiel' | 'eigene' | 'ohne', art, titel, text?, beispiel?, aufgabe?, schaltung?, ausgang?, pruefen, ansicht }; `ausgang` ist die Schaltung (Text), mit der die Lehrkraft begonnen hat. */
   const eintraege = [];
   let dateien = null;
   let offen = null;      // { eintrag, editor, rahmen }
@@ -45,7 +46,20 @@
     return fertig.then(() => rahmen);
   }
 
-  /** Startet den Editor für `eintrag` und zeigt ihn erst, wenn er steht; `loesung` lädt er dazu. Wirft, wenn etwas davon scheitert; dann bleibt, was offen war. */
+  /** Der Platz des Editors ist zu sehen, solange einer offen ist oder lädt (ein Editor in einem versteckten Rahmen kennt seine Größe nicht). */
+  function zeigePlatz() {
+    el('editor').hidden = !offen && !el('editor').querySelector('iframe');
+  }
+
+  /** Was jetzt im Editor steht, ist der Anfang: Erst was danach gebaut wird, ginge beim Verlassen verloren. */
+  function merkeAusgang() {
+    offen.eintrag.ausgang = JSON.stringify(offen.editor.schaltung());
+  }
+
+  const gebaut = () => eintraege.some((e) => e.ausgang !== undefined
+    && JSON.stringify(offen && offen.eintrag === e ? offen.editor.schaltung() : e.schaltung) !== e.ausgang);
+
+  /** Startet den Editor für `eintrag` und zeigt ihn erst, wenn er steht; `loesung` lädt er dazu. Gibt `false` zurück, wenn inzwischen etwas anderes gewählt wurde. Wirft, wenn etwas scheitert; dann bleibt, was offen war. */
   async function zeige(eintrag, loesung) {
     const meiner = ++wunsch;
     if (offen) offen.eintrag.schaltung = offen.editor.schaltung();
@@ -54,11 +68,12 @@
       if (!antwort.ok) throw new Error('Das Plugin liefert die Aufgabe nicht mehr.');
       eintrag.aufgabe = await antwort.json();
     }
+    if (meiner !== wunsch) return false;
     el('editor').hidden = false;
     const rahmen = await baueRahmen(Logik.dateiliste(eintrag.aufgabe));
     let editor;
     try {
-      if (meiner !== wunsch) { rahmen.remove(); return; }
+      if (meiner !== wunsch) { rahmen.remove(); zeigePlatz(); return false; }
       const fenster = rahmen.contentWindow;
       const Editor = fenster[EDITOR[eintrag.art]];
       if (!Editor) throw new Error('Das Plugin liefert den Editor nicht mehr.');
@@ -73,14 +88,16 @@
       }
     } catch (fehler) {
       rahmen.remove();
-      if (!offen) el('editor').hidden = true;
+      zeigePlatz();
       throw fehler;
     }
     schliesse();
     rahmen.classList.remove('ap-laedt');
     offen = { eintrag, editor, rahmen };
+    if (eintrag.ausgang === undefined) merkeAusgang();
     zeigeLeiste();
     beobachte();
+    return true;
   }
 
   function schliesse() {
@@ -108,10 +125,10 @@
     const mitAufgabe = !!eintrag && eintrag.herkunft !== 'ohne';
     el('aufgabe').value = eintrag ? String(eintraege.indexOf(eintrag)) : '';
     el('auswahl').hidden = !!eintrag;
-    el('editor').hidden = !eintrag;
+    zeigePlatz();
     el('beginn').hidden = !mitAufgabe;
     el('muster').disabled = !mitAufgabe || !aufgabe.musterloesung;
-    if (mitAufgabe && !aufgabe.musterloesung) el('muster').title = 'Diese Aufgabe hat keine Musterlösung.';
+    el('muster').title = mitAufgabe && !aufgabe.musterloesung ? 'Diese Aufgabe hat keine Musterlösung.' : el('vorgabe').title;
     el('pruefen-feld').hidden = !mitAufgabe || Logik.schalter(aufgabe, 'feedback') || !Logik.hatAnforderungen(aufgabe);
     el('pruefen').checked = !!eintrag && eintrag.pruefen;
     el('ansicht-feld').hidden = !mitAufgabe || !Logik.schalter(aufgabe, 'vollbild');
@@ -180,21 +197,23 @@
   async function oeffneLoesung(text) {
     const loesung = Logik.leseLoesung(text, window.EditorTeile.abgabe.leseAbgabe);
     if (loesung.fehler) { melde(loesung.fehler, true); return; }
+    const fremd = 'Die Lösung gehört nicht zur gewählten Aufgabe und ist deshalb ohne Aufgabe geöffnet. Was du vorher gebaut hast, findest du unter „Aufgabe“ wieder.';
     let grund = '';
     if (offen && offen.eintrag.herkunft !== 'ohne') {
-      if (Logik.passt(offen.eintrag.aufgabe, loesung)) {
-        offen.editor.modus('bearbeiten');
-        const geladen = offen.editor.ladeStand(loesung.text, null, 'aus der gespeicherten Lösung');
-        if (geladen.ok) { geoeffnet('Die Lösung ist geöffnet. Strg+Z im Editor holt zurück, was vorher da war.'); return; }
-        grund = geladen.meldung + ' Sie ist deshalb ohne Aufgabe geöffnet.';
+      if (!Logik.passt(offen.eintrag.aufgabe, loesung)) {
+        grund = fremd;
+      } else if (Logik.andereAnschluesse(offen.eintrag.aufgabe, loesung)) {
+        grund = 'Die Lösung hat andere Ein- und Ausgänge als die gewählte Aufgabe und ist deshalb ohne Aufgabe geöffnet. Wahrscheinlich wurde die Aufgabe geändert, nachdem die Lösung entstand. Was du vorher gebaut hast, findest du unter „Aufgabe“ wieder.';
       } else {
-        grund = 'Die Lösung gehört nicht zur gewählten Aufgabe und ist deshalb ohne Aufgabe geöffnet. Was du vorher gebaut hast, findest du unter „Aufgabe“ wieder.';
+        offen.editor.modus('bearbeiten');
+        if (offen.editor.ladeStand(loesung.text, null, 'aus der gespeicherten Lösung').ok) { merkeAusgang(); geoeffnet('Die Lösung ist geöffnet. Strg+Z im Editor holt zurück, was vorher da war.'); return; }
+        grund = fremd;
       }
     }
     const aufgabe = Logik.ohneAufgabe(loesung);
     const eintrag = { herkunft: 'ohne', art: loesung.art, titel: aufgabe.titel ? 'Lösung zu „' + aufgabe.titel + '“' : 'Lösung ohne Titel', aufgabe, pruefen: false };
     try {
-      await zeige(eintrag, loesung);
+      if (!await zeige(eintrag, loesung)) return;
     } catch (fehler) {
       melde('Die Lösung lässt sich nicht öffnen. ' + fehler.message, true);
       return;
@@ -214,6 +233,11 @@
   let nummer = 0;
   let gemeldet = -1;
   let bekannt = '';
+
+  // Mehr nimmt das Plugin nicht an (EditorDienst). Erreichbar nur über „Öffnen …“ im Editor, das keine Grenze kennt.
+  const HOECHST_BYTES = 8 * 1024 * 1024;
+  /** Was das Plugin statt eines Stands bekommt, der ihm zu groß ist: Sonst läse die KI weiter den vorigen. */
+  const ZU_GROSS = { herkunft: 'zuGross' };
 
   function stand() {
     if (!offen) return { herkunft: 'keine' };
@@ -251,9 +275,17 @@
       try {
         const jetzt = beobachte();
         const gesendet = nummer;
-        const antwort = gesendet === gemeldet
-          ? await fetch(api('status'))
-          : await fetch(api('stand'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nummer: gesendet, stand: jetzt }) });
+        let antwort;
+        if (gesendet === gemeldet) antwort = await fetch(api('status'));
+        else {
+          const meldung = (stand) => new Blob([JSON.stringify({ nummer: gesendet, stand })], { type: 'application/json' });
+          let inhalt = meldung(jetzt);
+          if (inhalt.size > HOECHST_BYTES) {
+            melde('Was hier offen ist, ist zu groß, um es an die KI zu geben. Du kannst weiterarbeiten, aber die KI kann es nicht lesen.', true);
+            inhalt = meldung(ZU_GROSS);
+          }
+          antwort = await fetch(api('stand'), { method: 'POST', body: inhalt });
+        }
         if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
         const inhalt = await antwort.json();
         fehlgeschlagen = 0;
@@ -276,11 +308,14 @@
       wunsch += 1;
       if (offen) offen.eintrag.schaltung = offen.editor.schaltung();
       schliesse();
+      // Auch ein Rahmen, der noch lädt: Die Übersicht stünde sonst über seinem leeren Platz.
+      el('editor').replaceChildren();
       melde('');
       zeigeLeiste();
     });
-    el('vorgabe').addEventListener('click', () => offen.editor.lade(offen.eintrag.aufgabe.ausgangsstellung || (offen.eintrag.art === 'logik' ? { bloecke: [] } : { bauteile: [], leitungen: [] })));
-    el('muster').addEventListener('click', () => offen.editor.lade(offen.eintrag.aufgabe.musterloesung));
+    const beginneMit = (schaltung) => { if (offen.editor.lade(schaltung)) merkeAusgang(); };
+    el('vorgabe').addEventListener('click', () => beginneMit(offen.eintrag.aufgabe.ausgangsstellung || (offen.eintrag.art === 'logik' ? { bloecke: [] } : { bauteile: [], leitungen: [] })));
+    el('muster').addEventListener('click', () => beginneMit(offen.eintrag.aufgabe.musterloesung));
     el('pruefen').addEventListener('change', () => { offen.eintrag.pruefen = el('pruefen').checked; wechsle(offen.eintrag); });
     el('ansicht').addEventListener('change', () => { offen.eintrag.ansicht = el('ansicht').value; wechsle(offen.eintrag); });
     el('oeffnen').addEventListener('click', () => zeigeOeffnen(el('oeffnen-feld').hidden));
@@ -291,6 +326,7 @@
     el('datei').addEventListener('change', async () => {
       const datei = el('datei').files[0];
       if (!datei) return;
+      if (datei.size > HOECHSTE_DATEI) { el('datei').value = ''; melde(Logik.ZU_GROSS, true); return; }
       let text;
       try { text = await datei.text(); } catch (fehler) { melde('Die Datei lässt sich nicht lesen.', true); return; } finally { el('datei').value = ''; }
       await oeffneLoesung(text);
@@ -302,6 +338,7 @@
     try {
       const antwort = await fetch(web('api/entwurf'));
       if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
+      nummer = Number(antwort.headers.get('X-Elektro-Nummer')) || 0;
       entwurf = await antwort.json();
     } catch (fehler) {
       melde('Diese Seite ist beendet. Die KI kann eine neue öffnen; dieses Fenster lässt sich schließen.', true);
@@ -323,6 +360,13 @@
     verdrahte();
     if (erste) await wechsle(erste);
     else zeigeLeiste();
+    // Bei zwei Tabs mit derselben Adresse liest die KI den, den die Lehrkraft zuletzt vor sich hatte.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) gemeldet = -1; });
+    window.addEventListener('beforeunload', (e) => {
+      if (!gebaut()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
     ueberwache();
   }
 

@@ -66,8 +66,8 @@ Zum Kennenlernen braucht es keinen Kurs. Sagen Sie der KI „Zeig mir die Editor
 ![Die Seite „Ausprobieren ohne Moodle“ mit der Auswahl der Beispielaufgaben](docs/images/ausprobieren.png)
 
 - **Lösung öffnen:** Mit „Lösung öffnen …“ sehen Sie eine Lösung an, die im Editor gespeichert oder kopiert wurde, oder den Text einer Abgabe. Punkte gibt es nur zusammen mit der Aufgabe: Wählen Sie sie zuerst, oder bitten Sie die KI, sie zu öffnen. Ohne Aufgabe können Sie die Lösung ansehen, simulieren und weiterbauen.
-- **Mit der KI besprechen:** Auf Ihren Wunsch liest die KI, was auf der Seite offen ist. Öffnen Sie deshalb nichts, worin ein Name steht.
-- **Kein Ersatz für die Vorschau in Moodle:** Moodle und STACK laufen hier nicht, und gespeichert wird nichts; dafür gibt es im Editor das Menü „Datei“, wenn die Aufgabe es freigibt.
+- **Mit der KI besprechen:** Auf Ihren Wunsch liest die KI, was auf der Seite offen ist. Öffnen Sie deshalb nichts, worin ein Name steht. Ist die Seite in zwei Tabs offen, liest sie den, den Sie zuletzt benutzt haben.
+- **Kein Ersatz für die Vorschau in Moodle:** Moodle und STACK laufen hier nicht, und gespeichert wird nichts (nach einem Neuladen ist die Seite leer; haben Sie etwas gebaut, fragt der Browser vorher); dafür gibt es im Editor das Menü „Datei“, wenn die Aufgabe es freigibt.
 
 ### Logikaufgaben (LOGO!)
 
@@ -324,9 +324,9 @@ STACK-Fragen in Tests, die nicht aus diesem Kurs stammen oder deren Platz eine f
 ## Datenschutz und Datenwege
 
 - **Keine eigenen Server.** Das Plugin erreicht keinen Rechner im Netz. Es spricht nur mit moocp auf demselben Rechner (um seinen Unterordner im Arbeitsordner zu erfahren) und öffnet den Editor für die Lehrkraft auf einer Adresse des eigenen Rechners (`localhost`). Es hat keine Zusatzadressen und keinen eigenen Zugang zu Moodle: Alles läuft über die Werkzeuge von moocp, mit dessen Freigaben. Meist ruft die KI sie auf; nur beim Prüfen und Aktualisieren vorhandener Aufgaben ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md)) ruft das Plugin selbst Werkzeuge von moocp auf: Kursübersicht, Aktivitäten, Fragensammlungen, Fragen und Tests lesen, Aktivitäten ändern und neue Frageversionen einspielen ([ADR 0006](docs/adr/0006-kein-eigener-moodle-zugang.md)).
-- **Keine Daten von Lernenden.** Das Plugin verarbeitet Aufgaben, Musterlösungen und die Lösungen, die die Lehrkraft selbst zum Ausprobieren baut oder [öffnet](#ausprobieren-ohne-moodle). Aus Moodle liest es keine Abgaben, Versuche, Bewertungen und Namen von Lernenden. Eine geöffnete Lösung geht nur an das Plugin auf demselben Rechner, ohne Dateinamen.
+- **Keine Daten von Lernenden aus Moodle.** Das Plugin verarbeitet Aufgaben, Musterlösungen und die Lösungen, die die Lehrkraft selbst zum Ausprobieren baut oder [öffnet](#ausprobieren-ohne-moodle). Aus Moodle liest es keine Abgaben, Versuche, Bewertungen und Namen von Lernenden. Eine geöffnete Lösung geht nur an das Plugin auf demselben Rechner, ohne Dateinamen; steht in ihr selbst ein Name, kann das Plugin das nicht erkennen.
 - **Im Browser der Lernenden.** Editor, Simulation und Rückmeldung laufen ganz im Browser; der eingebettete Code stellt keine Netzanfragen. Was Lernende bauen, bleibt dort, bis sie es abgeben: in einem Test als Antwort der Frage, in einer Aufgabe mit „Abgeben“ als Text ihrer Abgabe, beides in Moodle und nirgends sonst. Speichern Lernende ihren Stand als Datei, liegt sie auf ihrem Gerät.
-- **An die KI** gehen Aufgabe, Musterlösung und die Prüfergebnisse dazu, die die Lehrkraft mit ihr erarbeitet, und eine beim Ausprobieren geöffnete Lösung, wenn die KI sie auf Wunsch liest; nichts darüber, von wem sie stammt.
+- **An die KI** gehen Aufgabe, Musterlösung und die Prüfergebnisse dazu, die die Lehrkraft mit ihr erarbeitet, und eine beim Ausprobieren geöffnete Lösung, wenn die KI sie auf Wunsch liest. Was offen ist, kann die KI lesen: Die Seite bittet, nichts mit Namen zu öffnen; prüfen kann sie das nicht.
 
 ## Voraussetzungen
 

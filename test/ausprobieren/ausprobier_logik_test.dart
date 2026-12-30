@@ -40,6 +40,9 @@ class _Logik extends JsZugriff {
       (rufe('AusprobierLogik.ohneAufgabe', [lies(text)]) as Map)
           .cast<String, Object?>();
 
+  Object? andereAnschluesse(Map<String, Object?> aufgabe, String text) =>
+      rufe('AusprobierLogik.andereAnschluesse', [aufgabe, lies(text)]);
+
   Object? passt(Map<String, Object?> aufgabe, String text) =>
       rufe('AusprobierLogik.passt', [aufgabe, lies(text)]);
 }
@@ -144,6 +147,11 @@ void main() {
       });
     }
 
+    test('eine viel zu große Lösung wird abgelehnt', () {
+      final text = '{"bloecke":[],"x":"${'a' * (1024 * 1024)}"}';
+      expect(logik.lies(text), {'fehler': contains('zu groß')});
+    });
+
     test('eine beschädigte Abgabe wird abgelehnt', () {
       final text = _lies('$_stande/logik/muehle-band/abgabe.txt').trim();
       final kaputt = text.substring(0, text.length - 20);
@@ -161,6 +169,18 @@ void main() {
         logik.passt(_aufgabe('stromlaufplan', 'selbsthaltung'), stand),
         isFalse,
       );
+    });
+
+    test('erkennt andere Ein- und Ausgänge bei gleichem Titel', () {
+      final aufgabe = _aufgabe('logik', 'muehle-band');
+      expect(logik.andereAnschluesse(aufgabe, stand), isFalse);
+      final ausgaenge = aufgabe['ausgaenge']! as List;
+      final geaendert = {...aufgabe, 'ausgaenge': ausgaenge.sublist(1)};
+      expect(logik.passt(geaendert, stand), isTrue);
+      expect(logik.andereAnschluesse(geaendert, stand), isTrue);
+      // Eine bloße Schaltung nennt keine; dort entscheidet der Editor.
+      final schaltung = jsonEncode(aufgabe['musterloesung']);
+      expect(logik.andereAnschluesse(geaendert, schaltung), isFalse);
     });
 
     test('ohne Titel genügt die Art, aber die LOGO! muss es dort geben', () {

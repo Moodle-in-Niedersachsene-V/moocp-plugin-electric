@@ -78,6 +78,7 @@
     // Standnummer: zählt jede Änderung der Lehrkraft am Entwurf (auch Neu und Öffnen). Die KI nennt sie bei einer
     // Änderung; stimmt sie nicht mehr, hat die Lehrkraft inzwischen etwas geändert, und die Änderung wird nicht übernommen.
     // Die Seite zählt, nicht das Plugin: Nur sie weiß, was in der Sekunde seit der letzten Meldung geschah.
+    // Wo sie beginnt, sagt das Plugin mit dem Entwurf: Nach F5 oder in einem zweiten Tab bekäme sonst ein anderer Stand dieselbe Nummer.
     let nummer = 0;
     let bekannt = null;          // Stand (Text) bei der letzten Zählung; null, bis der Editor läuft
     let gemeldet = -1;           // Nummer, die das Plugin zuletzt bekommen hat
@@ -161,7 +162,7 @@
         try {
           beobachte();
           if (nummer !== gemeldet) await meldeStand();
-          const antwort = await fetch(api('status'));
+          const antwort = await fetch(api('status?nummer=' + nummer));
           const status = antwort.ok ? await antwort.json() : { zustand: 'beendet' };
           fehlgeschlagen = 0;
           if (status.zustand === 'ersetzt') sitzungEnde('Dieser Editor ist beendet: Die KI hat einen neuen Editor geöffnet. Was du hier machst, kommt nicht mehr bei der KI an. Das Fenster lässt sich schließen.');
@@ -184,6 +185,7 @@
         const antwort = await fetch(api('entwurf'));
         if (antwort.status === 410) { zeigeEnde('Dieser Editor ist beendet', 'Die KI hat ihn beendet oder einen neuen geöffnet, oder moocp hat ihn geschlossen. Das Fenster lässt sich schließen.'); return; }
         if (!antwort.ok) throw new Error('Antwort ' + antwort.status);
+        nummer = Number(antwort.headers.get('X-Elektro-Nummer')) || 0;
         entwurf = await antwort.json();
       } catch (f) {
         zeigeEnde('Der Editor ist nicht erreichbar', 'Das Plugin hat den Editor beendet oder läuft nicht mehr (etwa weil moocp endet oder das Instanzprofil abgemeldet wurde). Das Fenster lässt sich schließen; die KI kann einen neuen Editor öffnen.');
@@ -209,6 +211,8 @@
         fehler.hidden = false;
         return;
       }
+      // Bei zwei Tabs mit derselben Adresse liest die KI den, den die Lehrkraft zuletzt vor sich hatte.
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) gemeldet = -1; });
       ueberwache();
     }
 

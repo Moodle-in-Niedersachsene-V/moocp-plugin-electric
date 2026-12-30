@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../../../core/json/json_lesen.dart';
+import '../../../core/moodle/element_rahmen.dart' show jsonBlockInhalt;
 import '../../logik/data/element_datei.dart' as logik;
 import '../../logik/data/stack_ablage.dart' as logik;
 import '../../logik/domain/logikaufgabe.dart';
@@ -37,13 +38,33 @@ final class AusprobierAufgabe {
   }
 
   /// Die Aufgabe aus der Datei [pfad], die moocp gelesen hat (XML einer
-  /// STACK-Frage oder HTML eines Elements). Wirft [FormatFehler].
+  /// STACK-Frage oder HTML eines Elements). Wirft [FormatFehler], und
+  /// [BeideAufgabenarten], wenn eine XML beide enthält: Welche die Lehrkraft
+  /// meint, weiß nur sie.
   factory AusprobierAufgabe.ausDatei(String pfad) {
     final inhalt = File(pfad).readAsStringSync();
-    final istPlan =
-        inhalt.contains(plan.planFrageMarke) ||
-        inhalt.contains(plan.planElementBlock);
-    final json = switch ((p.extension(pfad).toLowerCase(), istPlan)) {
+    final endung = p.extension(pfad).toLowerCase();
+    var istPlan = false;
+    if (endung == '.xml') {
+      final plaene = plan.planFragenAusStackXml(inhalt);
+      final logikfragen = logik.logikFragenAusStackXml(inhalt);
+      if (plaene.isNotEmpty && logikfragen.isNotEmpty) {
+        throw BeideAufgabenarten(
+          logik: [for (final f in logikfragen) f.name],
+          stromlaufplan: [for (final f in plaene) f.name],
+        );
+      }
+      istPlan = plaene.isNotEmpty;
+    } else if (endung == '.html' || endung == '.htm') {
+      istPlan = jsonBlockInhalt(inhalt, plan.planElementBlock) != null;
+      if (istPlan && jsonBlockInhalt(inhalt, logik.logikElementBlock) != null) {
+        throw const FormatFehler(
+          'Die Datei enthält eine Logikaufgabe und eine Stromlaufplanaufgabe. '
+          'Gib die Datei eines einzelnen Elements an.',
+        );
+      }
+    }
+    final json = switch ((endung, istPlan)) {
       ('.xml', true) => plan.aufgabeAusStackXml(inhalt).alsJson(),
       ('.xml', false) => logik.aufgabeAusStackXml(inhalt).alsJson(),
       ('.html' || '.htm', true) => plan.aufgabeAusElement(inhalt).alsJson(),
@@ -66,6 +87,15 @@ final class AusprobierAufgabe {
   final String? beispiel;
 
   String get titel => json['titel'] as String? ?? '';
+}
+
+/// Eine XML enthält beide Aufgabenarten; die Listen nennen ihre Fragen beim
+/// Namen, wie er in Moodle steht.
+final class BeideAufgabenarten implements Exception {
+  const BeideAufgabenarten({required this.logik, required this.stromlaufplan});
+
+  final List<String> logik;
+  final List<String> stromlaufplan;
 }
 
 /// Die Aufgabenarten in der Reihenfolge, in der die Seite sie zeigt; der Name

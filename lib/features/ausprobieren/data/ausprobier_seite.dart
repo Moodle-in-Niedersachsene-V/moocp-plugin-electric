@@ -25,6 +25,11 @@ final class AusprobierOhneInhalt extends AusprobierLage {
   final bool laedt;
 }
 
+/// Was die Seite zeigt, ist zu groß, um es zu melden.
+final class AusprobierZuGross extends AusprobierLage {
+  const AusprobierZuGross();
+}
+
 /// Die Seite zeigt [schaltung], mit [aufgabe] oder als geöffnete Lösung ohne
 /// Aufgabe.
 final class AusprobierOffen extends AusprobierLage {
@@ -102,6 +107,11 @@ final class AusprobierSeite {
       return AusprobierKeine(beendet: ergebnis != null);
     }
     final stand = ergebnis.stand;
+    if (ergebnis.seiteHatGemeldet &&
+        stand is Map &&
+        stand['herkunft'] == 'zuGross') {
+      return const AusprobierZuGross();
+    }
     if (!ergebnis.seiteHatGemeldet ||
         stand is! Map ||
         stand['schaltung'] is! Map) {

@@ -48,3 +48,6 @@ Mit dem Häkchen „Zeitfunktionen“ im Erstellmodus oder einer Aufgabe mit Zei
 - Beispiel jeder Art wählen, bauen, simulieren, prüfen; „Musterlösung“ und „Vorgabe“, danach Strg+Z im Editor; Aufgabe wechseln und zurück: Das Gebaute steht noch da. Die LOGO! steht nur in Aufgaben mit LOGO! in der Leiste.
 - „Lösung öffnen …“: Text einfügen und Datei wählen, auch während der Simulation; passend zur Aufgabe, fremd (öffnet ohne Aufgabe), beschädigt (Meldung, das Offene bleibt); Esc schließt das Feld.
 - Die KI öffnet eine neue Seite: Die alte zeigt das Band und bleibt bedienbar.
+- Mehrmals ändern, F5, ein anderes Beispiel wählen: Die KI liest das neue. Dasselbe mit zwei Tabs derselben Adresse und im Erstellmodus beider Arten: Es gilt der zuletzt benutzte Tab.
+- F5 oder Schließen fragt nach, sobald etwas gebaut ist, sonst nicht (auch nicht nach „Musterlösung“ oder „Lösung öffnen …“).
+- Während ein Editor lädt, zurück zur Übersicht: kein leerer Platz darunter.

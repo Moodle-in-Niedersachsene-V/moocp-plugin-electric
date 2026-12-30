@@ -27,6 +27,10 @@ const _inhaltsrichtlinie =
 /// Fenster im Hintergrund auf etwa dasselbe, und Ruhezustände dauern länger.
 const _seiteInaktivNach = Duration(seconds: 10);
 
+/// Abstand der Standnummern zwischen zwei Ladevorgängen der Seite; so viele
+/// Änderungen macht niemand, ohne neu zu laden.
+const _nummernJeLaden = 1000000;
+
 /// Lokaler Webserver für die Editoren im Browser ([ADR 0002](../../../docs/adr/0002-editor-im-browser.md)).
 ///
 /// Er hört nur auf `127.0.0.1`, liefert Dateien aus `web/` aus und wickelt je
@@ -59,6 +63,11 @@ const _seiteInaktivNach = Duration(seconds: 10);
 /// Lehrkraft etwas ändert, auch in der Sekunde, die die Meldung unterwegs ist.
 /// Übernimmt sie eine Änderung der KI, prüft sie die Nummer deshalb noch einmal
 /// selbst und sagt dem Server, was daraus wurde.
+///
+/// Wo sie zu zählen beginnt, sagt ihr der Server mit dem Entwurf
+/// (`X-Elektro-Nummer`): Jedes Laden (F5, ein zweiter Tab mit derselben Adresse)
+/// bekommt einen eigenen Bereich. So gilt, was die zuletzt geladene oder benutzte
+/// Seite zeigt, und eine Nummer meint nie zwei verschiedene Stände.
 final class EditorDienst {
   EditorDienst({
     required this.webOrdner,
@@ -382,7 +391,12 @@ final class EditorDienst {
     }
     if (!sitzung.beendet) sitzung.zuletztGesehen = _jetzt();
     if (name == 'status') {
-      final aenderung = sitzung.aenderung;
+      // Eine Änderung der KI gilt nur der Seite, deren Stand sie gelesen hat; ein
+      // anderer Tab darf sie nicht an ihrer Stelle beantworten.
+      final frage = int.tryParse(anfrage.uri.queryParameters['nummer'] ?? '');
+      final aenderung = frage == null || sitzung.gleichesLaden(frage)
+          ? sitzung.aenderung
+          : null;
       await _json(anfrage, HttpStatus.ok, {
         'zustand': sitzung.zustand,
         if (aenderung != null)
@@ -402,6 +416,8 @@ final class EditorDienst {
     }
     switch (name) {
       case 'entwurf':
+        sitzung.beginneLaden();
+        anfrage.response.headers.set('X-Elektro-Nummer', '${sitzung.nummer}');
         await _json(anfrage, HttpStatus.ok, sitzung.entwurf);
       case 'stand':
         final Object? inhalt;
@@ -469,8 +485,9 @@ final class EditorDienst {
         if (antwort == null) return 'quittung.ergebnis unbekannt.';
       }
     }
-    // Zwei Meldungen können sich überholen; die mit der höheren Nummer gilt.
-    if (nummer >= sitzung.nummer) {
+    // Zwei Meldungen einer Seite können sich überholen; die mit der höheren
+    // Nummer gilt. Zwischen zwei Seiten gilt die, die sich zuletzt meldet.
+    if (nummer >= sitzung.nummer || !sitzung.gleichesLaden(nummer)) {
       sitzung
         ..stand = inhalt['stand']
         ..nummer = nummer
@@ -555,7 +572,8 @@ final class _Sitzung {
   String zustand = 'offen';
 
   /// Was die Seite zuletzt gemeldet hat; bis dahin der Entwurf, mit dem sie
-  /// geöffnet wurde. [nummer] zählt die Änderungen der Lehrkraft seitdem.
+  /// geöffnet wurde. [nummer] zählt die Änderungen der Lehrkraft seitdem, je
+  /// Laden in einem eigenen Bereich.
   Object? stand;
   int nummer = 0;
   bool seiteHatGemeldet = false;
@@ -564,6 +582,23 @@ final class _Sitzung {
   _Aenderung? aenderung;
 
   bool get beendet => zustand != 'offen';
+
+  var _geladen = 0;
+
+  /// Eine Seite beginnt mit dem Entwurf: Was eine frühere gemeldet hat, zeigt
+  /// sie nicht, und eine Änderung daran ist überholt. Beim ersten Laden gilt der
+  /// Entwurf schon, und eine Änderung daran wartet auf die Seite.
+  void beginneLaden() {
+    if (_geladen++ == 0) return;
+    nummer = (_geladen - 1) * _nummernJeLaden;
+    stand = entwurf;
+    seiteHatGemeldet = false;
+    beendeAenderung(EditorAenderungVeraltet(nummer));
+  }
+
+  /// Stammt [andere] von derselben geladenen Seite wie [nummer]?
+  bool gleichesLaden(int andere) =>
+      andere ~/ _nummernJeLaden == nummer ~/ _nummernJeLaden;
 
   /// Schließt die wartende Änderung mit [ergebnis] ab, falls es eine gibt.
   void beendeAenderung(EditorAenderung ergebnis) {
