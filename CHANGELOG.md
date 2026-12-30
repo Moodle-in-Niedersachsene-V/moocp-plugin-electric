@@ -2,7 +2,7 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
-## Unveröffentlicht
+## 0.11.0
 
 - Logikaufgaben: Aus einer Aufgabe mit Mängeln erzeugt das Plugin keine Frage und kein Element mehr; ein Element darf weiter ohne Musterlösung oder ohne Anforderungen sein, was es enthält, wird geprüft
 - Behoben: Eigene Blöcke der Lehrkraft über dem Editor bleiben beim Neuerzeugen einer Frage erhalten; was sich nicht übernehmen lässt, wird genannt
