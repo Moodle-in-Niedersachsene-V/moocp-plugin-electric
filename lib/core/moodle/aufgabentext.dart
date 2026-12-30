@@ -167,3 +167,55 @@ RegExp divMitKlasse(String klasse) => RegExp(
   '<div\\b[^>]*\\bclass\\s*=\\s*"[^"]*\\b$klasse\\b[^"]*"[^>]*>',
   caseSensitive: false,
 );
+
+/// Was in HTML wie eine Marke aussehen kann, aber Text ist: Kommentare, Elemente
+/// mit reinem Text und der Code eines Zeichenblocks von STACK.
+final _keineMarken = RegExp(
+  r'<!--[\s\S]*?-->|'
+  r'<(script|style|textarea|title|iframe|xmp)\b[\s\S]*?</\1\s*>|'
+  r'\[\[\s*jsxgraph\b[\s\S]*?\[\[\s*/\s*jsxgraph\s*\]\]',
+  caseSensitive: false,
+);
+
+/// Elemente ohne schließende Marke.
+const _ohneEnde = {
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', //
+  'meta', 'param', 'source', 'track', 'wbr',
+};
+
+/// Elemente, vor denen ein offener Absatz von selbst endet.
+final _beendetAbsatz = RegExp(
+  r'^(address|article|aside|blockquote|details|div|dl|fieldset|figure|footer|'
+  r'form|h[1-6]|header|hr|main|nav|ol|p|pre|section|table|ul)$',
+);
+
+/// [html], der Anfang eines längeren Texts, mit dem Ende der Elemente, die an
+/// der Schnittstelle noch offen sind. Ein offenes Element, in dem noch nichts
+/// steht, fällt weg: Es gehörte dem Teil dahinter. Ausgeglichenes HTML bleibt
+/// zeichengleich.
+String ausgeglichen(String html) {
+  final marken = html.replaceAllMapped(_keineMarken, (m) => ' ' * m[0]!.length);
+  final offen = <({String name, int start, int ende})>[];
+  for (final m in _marke.allMatches(marken)) {
+    final name = m[2]!.toLowerCase();
+    if (m[1] == '/') {
+      final i = offen.lastIndexWhere((o) => o.name == name);
+      if (i >= 0) offen.length = i;
+      continue;
+    }
+    if (offen.lastOrNull?.name == 'p' && _beendetAbsatz.hasMatch(name)) {
+      offen.removeLast();
+    }
+    if (!_ohneEnde.contains(name) && !m[3]!.trimRight().endsWith('/')) {
+      offen.add((name: name, start: m.start, ende: m.end));
+    }
+  }
+  if (offen.isEmpty) return html;
+  var bis = html.length;
+  while (offen.isNotEmpty &&
+      html.substring(offen.last.ende, bis).trim().isEmpty) {
+    bis = offen.removeLast().start;
+  }
+  return html.substring(0, bis).trimRight() +
+      [for (final o in offen.reversed) '</${o.name}>'].join();
+}

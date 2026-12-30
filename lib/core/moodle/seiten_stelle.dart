@@ -68,10 +68,11 @@ final class PapierStelle {
     this._innen,
   );
 
-  /// Der Aufgabentext aus [html], leer, wenn keiner darin steht; `null`, wenn er
-  /// sich nicht vom Rest trennen lässt.
-  String? drucktext(String html) =>
-      _abBildern == null ? null : html.substring(offen, _abBildern).trim();
+  /// Der Aufgabentext aus [html] als ausgeglichenes HTML, leer, wenn keiner darin
+  /// steht; `null`, wenn er sich nicht vom Rest trennen lässt.
+  String? drucktext(String html) => _abBildern == null
+      ? null
+      : ausgeglichen(html.substring(offen, _abBildern).trim());
 }
 
 final _ueberschrift = RegExp(
