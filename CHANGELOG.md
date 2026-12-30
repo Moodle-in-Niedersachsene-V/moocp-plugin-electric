@@ -2,7 +2,7 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
-## Nächste Version
+## 0.12.0
 
 - Engine 2: Der Code von Testfragen ist verpackt, damit ihn das Speichern im Frageformular von Moodle nicht beschädigt; die Fragen sind weniger als halb so groß ([ADR 0032](docs/adr/0032-code-der-frage-verpackt.md))
 - Neu: `elektro_engine_pruefen` und `elektro_engine_aktualisieren` erkennen Fragen, deren Editor oder Musterlösung durch das Speichern im Frageformular beschädigt ist, und reparieren sie
