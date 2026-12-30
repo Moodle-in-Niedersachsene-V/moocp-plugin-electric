@@ -2,6 +2,11 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## Unveröffentlicht
+
+- Logikaufgaben: Aus einer Aufgabe mit Mängeln erzeugt das Plugin keine Frage und kein Element mehr; reine Übungen ohne Musterlösung oder ohne Anforderungen gehen weiter
+- Behoben: Eigene Blöcke der Lehrkraft über dem Editor bleiben beim Neuerzeugen einer Frage erhalten; was sich nicht übernehmen lässt, wird genannt
+
 ## 0.10.2
 
 - Jede erzeugte Aufgabe trägt die Nummer ihrer Engine; mit dieser Version beginnt Engine 1 ([ADR 0031](docs/adr/0031-engine-nummer-und-austausch.md))
