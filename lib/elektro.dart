@@ -4,4 +4,4 @@
 /// `test/plugin_json_test.dart` hält die drei zusammen.
 const pluginName = 'moocp-plugin-electric';
 const pluginKurzname = 'elektro';
-const pluginVersion = '0.12.0';
+const pluginVersion = '0.12.2';

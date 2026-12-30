@@ -1,6 +1,6 @@
 name: elektro
 description: Plugin für moocp mit Erweiterungen für Elektrotechnik und Mechatronik.
-version: 0.12.0
+version: 0.12.2
 publish_to: none
 
 environment:

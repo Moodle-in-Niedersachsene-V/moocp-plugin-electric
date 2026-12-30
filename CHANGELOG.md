@@ -2,7 +2,7 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
-## Nächste Version
+## 0.12.2
 
 - Neu: `elektro_ausprobieren` öffnet beide Editoren in der Ansicht der Lernenden ohne Moodle, mit bewerteten Beispielaufgaben, einer eigenen Aufgabe oder einer gespeicherten Lösung; `elektro_ausprobieren_lesen` zeigt der KI, was offen ist ([ADR 0033](docs/adr/0033-ausprobieren-ohne-moodle.md))
 - Behoben: Im Erstellmodus zeigt die Seite nach F5 oder einem Absturz wieder den letzten Stand der Lehrkraft, und die KI liest auch bei zwei Tabs, was die zuletzt benutzte Seite zeigt
