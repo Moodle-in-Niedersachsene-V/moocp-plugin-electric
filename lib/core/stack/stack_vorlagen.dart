@@ -11,10 +11,13 @@ library;
 /// Kasten die Lernenden um den Hinweis an die Lehrkraft bitten, statt stumm
 /// leer zu bleiben; die technische Zeile ist für Lehrkraft und KI (Skill
 /// `elektro-logikaufgabe`, „Wenn eine Logikaufgabe nicht mehr geht“).
+///
+/// Sie steht auch im Start des verpackten Blocks und hält sich deshalb an dessen
+/// Regeln: kein `<`, `>` und `&`, Semikolon hinter jeder Anweisung.
 const startFehler = r'''
   function zeigeStartFehler(fehler) {
-    var text = fehler && fehler.message ? fehler.message : String(fehler);
-    if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+    var text = (fehler || {}).message || String(fehler);
+    if (window.console) window.console.error('Schaltungseditor:', fehler);
     var ziel = document.getElementById(divid) || document.body.appendChild(document.createElement('div'));
     ziel.textContent = '';
     ziel.style.cssText = 'height:auto;overflow:visible;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
@@ -26,7 +29,7 @@ const startFehler = r'''
     technik.textContent = 'Technische Angabe: ' + text;
     ziel.appendChild(hinweis);
     ziel.appendChild(technik);
-  }''';
+  };''';
 
 /// Start des Editors im Fragetext: Stil einbauen, `AUFGABE` setzen und den
 /// Editor entweder in der Frage (an die Eingaben gebunden) oder als

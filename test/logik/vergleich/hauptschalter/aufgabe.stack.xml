@@ -4169,8 +4169,8 @@ o.fuellen = true;
 return o;
 }
 function zeigeStartFehler(fehler) {
-var text = fehler && fehler.message ? fehler.message : String(fehler);
-if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+var text = (fehler || {}).message || String(fehler);
+if (window.console) window.console.error('Schaltungseditor:', fehler);
 var ziel = document.getElementById(divid) || document.body.appendChild(document.createElement('div'));
 ziel.textContent = '';
 ziel.style.cssText = 'height:auto;overflow:visible;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
@@ -4182,7 +4182,7 @@ technik.style.cssText = 'margin:0;font:12px/1.35 Consolas,monospace;color:#555';
 technik.textContent = 'Technische Angabe: ' + text;
 ziel.appendChild(hinweis);
 ziel.appendChild(technik);
-}
+};
 if (typeof divid === 'undefined') {
 var platzSeite = document.getElementById('logo-editor');
 if (!platzSeite) {
@@ -7353,8 +7353,8 @@ document.head.appendChild(stil);
 var AUFGABE = {"titel":"Pumpe mit Hauptschalter","eingaenge":[{"id":"I1","name":"S1","art":"schalter","text":"Hauptschalter"},{"id":"I2","name":"S2","art":"taster_schliesser","text":"Start"},{"id":"I3","name":"S3","art":"taster_oeffner","text":"Stopp"}],"ausgaenge":[{"id":"Q1","name":"M1","text":"Pumpe"}],"anzeige":{"feedback":false,"musterloesung":false,"export":false}};
 var MUSTER = {"beschreibung":"Ein RS-Flipflop. Es wird zurückgesetzt, sobald S1 aus ist oder S3 betätigt wird, und gesetzt nur durch S2 bei freigegebener Anlage.","bloecke":[{"id":"B001","typ":"AND","ein":["I1","I3"]},{"id":"B002","typ":"NOT","ein":["B001"]},{"id":"B003","typ":"AND","ein":["I2","B001"]},{"id":"B004","typ":"RS","ein":["B003","B002"]},{"id":"Q1","typ":"Q","ein":["B004"]}]};
 function zeigeStartFehler(fehler) {
-var text = fehler && fehler.message ? fehler.message : String(fehler);
-if (window.console && window.console.error) window.console.error('Schaltungseditor:', fehler);
+var text = (fehler || {}).message || String(fehler);
+if (window.console) window.console.error('Schaltungseditor:', fehler);
 var ziel = document.getElementById(divid) || document.body.appendChild(document.createElement('div'));
 ziel.textContent = '';
 ziel.style.cssText = 'height:auto;overflow:visible;padding:12px;border:1px solid #C0392B;background:#FDECEA;color:#333;font:14px/1.4 sans-serif';
@@ -7366,7 +7366,7 @@ technik.style.cssText = 'margin:0;font:12px/1.35 Consolas,monospace;color:#555';
 technik.textContent = 'Technische Angabe: ' + text;
 ziel.appendChild(hinweis);
 ziel.appendChild(technik);
-}
+};
 try {
 var kasten = document.getElementById(divid);
 kasten.style.overflow = 'visible';
@@ -7414,8 +7414,8 @@ lk_schluessel: 34849638;
 lk_kennung: 208736421;
 lk_hoechst: 7;
 lk_muster: [[[1,-1,-3,0,0,0],[6,1,0],[1,-2,1,0,0,0],[7,3,2,0],[8,4,0]],[5]];
-lk_engine: 1;
-lk_abgaben_ab: 1;</text></questionvariables>
+lk_engine: 2;
+lk_abgaben_ab: 2;</text></questionvariables>
     <specificfeedback format="html"><text><![CDATA[<p>[[feedback:prt1]]</p>]]></text></specificfeedback>
     <questionnote format="html"><text><![CDATA[]]></text></questionnote>
     <questiondescription format="html"><text><![CDATA[Logikaufgabe, erzeugt mit dem Plugin elektro.]]></text></questiondescription>

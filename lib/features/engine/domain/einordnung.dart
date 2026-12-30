@@ -38,7 +38,8 @@ final class Einordnung {
 /// von außen, weil ihn erst das Lesen und der Austausch kennen. [trockenlauf]
 /// (leer = bestanden) wird nur gerufen, wenn es auf ihn ankommt. [trotzAbgaben]
 /// ist die Anordnung der Lehrkraft, ein Element trotz vorhandener Abgaben zu
-/// tauschen.
+/// tauschen. [beschaedigt] heißt, dass der Code der Aufgabe in Moodle nicht mehr
+/// startet: Dann hilft der Austausch auch bei der neuesten Engine.
 Einordnung ordneEin({
   required EngineStand? stand,
   required List<String> Function() trockenlauf,
@@ -46,6 +47,7 @@ Einordnung ordneEin({
   bool frageOhneSachnummer = false,
   bool elementMitAbgabe = false,
   bool trotzAbgaben = false,
+  bool beschaedigt = false,
   List<EngineEintrag> liste = engineListe,
 }) {
   final aktuell = liste.last.nummer;
@@ -55,7 +57,7 @@ Einordnung ordneEin({
           'aktualisieren.',
     ]);
   }
-  if (stand != null && stand.engine == aktuell) {
+  if (stand != null && stand.engine == aktuell && !beschaedigt) {
     return const Einordnung(Gruppe.schonAktuell);
   }
   if (stand == null || grund != null) {

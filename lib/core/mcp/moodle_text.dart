@@ -236,16 +236,16 @@ String elementLeseHinweis(String datei, String? feld) {
           'Passen beide nicht mehr zusammen, kläre mit der Lehrkraft, was gilt, '
           'und ändere Feld und Seite im selben Schritt.\n${_feld(feld)}\n'
           '${seite.vorEditor.isEmpty ? 'Über dem Rahmen steht kein Text.' : _inMoodle(seite.vorEditor)}',
-    if (druck != null && !druckAusFeld(druck, feld))
+    if (druck != null && druck.isNotEmpty && !druckAusFeld(druck, feld))
       'Der Aufgabentext in der Druckfassung der Seite weicht vom Feld ab; ohne '
           'den Parameter aufgabentext bleibt er beim Erzeugen unverändert.\n'
-          '${druck.isEmpty ? 'Dort steht keiner.' : _inMoodle(druck)}',
+          '${_inMoodle(druck)}',
   ].join('\n');
 }
 
 /// Der Aufgabentext der Druckfassung eines neu erzeugten Elements: [html] ist
-/// `null`, wenn er aus dem Feld entsteht, leer, wenn keiner darin stehen soll;
-/// [hinweis] steht in der Antwort.
+/// `null`, wenn keiner darin stehen soll, weil er über dem Rahmen steht (ADR
+/// 0022); [hinweis] steht in der Antwort.
 typedef Druckwahl = ({String? html, String? hinweis});
 
 /// Entscheidet die Druckfassung beim Erzeugen eines Elements in [ordner].
@@ -275,30 +275,43 @@ Druckwahl waehleDrucktext({
       }
     }
     final druck = seite.druck;
+    final text = seite.vorEditor;
+    final doppelt = druck != null && wirdDarueberGedruckt(text, druck);
     final erzeugt =
         druck != null &&
         ((bekannt && druckAusFeld(druck, alt)) || druckAusFeld(druck, feld));
-    final behalten = neu == null && druck != null && !erzeugt;
-    final text = seite.vorEditor;
+    // Nur auf dem Papier: Was gedruckt wurde, verschwindet nicht.
+    final nurDruck = druck != null && druck.isNotEmpty && !doppelt;
     return (
-      html: neu ?? (behalten ? druck : null),
+      html:
+          neu ??
+          (!nurDruck
+              ? null
+              : erzeugt
+              ? aufgabentextAlsHtml(feld)
+              : druck),
       hinweis: [
         'Den Text der Seite über dem Editor schreibt das Plugin nicht: Ersetze '
             'nur Rahmen und Druckfassung und lass ihn stehen. '
             '${entsprichtFeld(text, feld) ? 'Er entspricht dem Feld aufgabentext.' : 'Er weicht vom Feld aufgabentext ab; passen beide nicht mehr zusammen, kläre mit der Lehrkraft, was gilt, und ändere Feld und Seite im selben Schritt.\n${text.isEmpty ? 'Über dem Rahmen steht kein Text.' : _inMoodle(text)}'}',
         if (druck == null)
           'Achtung: Die bisherige Druckfassung der Seite lässt sich nicht '
-              'erkennen; die neue trägt ${neu == null ? 'den Text aus dem Feld' : 'den Parameter aufgabentext'}. '
+              'erkennen; die neue trägt ${neu == null ? 'keinen Aufgabentext' : 'den Parameter aufgabentext'}. '
               'Vergleiche vor dem Ersetzen, ob in der alten etwas Gewolltes steht.'
-        else if (behalten)
-          'Achtung: Der Aufgabentext der Druckfassung weicht in Moodle vom '
-              'bisherigen Feld ab; er ist unverändert übernommen. Soll er sich '
-              'ändern, erzeuge mit dem Parameter aufgabentext (HTML) noch '
-              'einmal.\n${druck.isEmpty ? 'Dort steht keiner.' : _inMoodle(druck)}'
         else if (neu != null)
           'Der Aufgabentext der Druckfassung ist der Parameter aufgabentext.'
+        else if (nurDruck)
+          'Achtung: Der Aufgabentext steht in der Druckfassung, aber nicht '
+              'gleich über dem Rahmen. Er ist '
+              '${erzeugt ? 'dort aus dem Feld geschrieben' : 'unverändert übernommen, weicht aber vom bisherigen Feld ab'}. '
+              'Besser steht er einmal über dem Rahmen, für Bildschirm und '
+              'Druck: Kläre das mit der Lehrkraft, setz ihn in den Text der '
+              'Seite und erzeuge danach noch einmal.\n${_inMoodle(druck)}'
         else
-          'Der Aufgabentext der Druckfassung ist aus dem Feld geschrieben.',
+          'Den Aufgabentext druckt Moodle aus dem Text über dem Rahmen; in der '
+              'Druckfassung steht er nicht noch einmal.',
+        if (!wirdDarueberGedruckt(text, aufgabentextAlsHtml(feld)))
+          ?_gehoertDarueber(feld),
       ].join('\n'),
     );
   }
@@ -306,5 +319,15 @@ Druckwahl waehleDrucktext({
     dateiname,
     ?bisherigerName,
   ].any((n) => File(p.join(ordner, 'dateien', n)).existsSync());
-  return (html: neu, hinweis: vorhanden ? _nichtZuSehen : null);
+  final hinweise = [if (vorhanden) _nichtZuSehen, ?_gehoertDarueber(feld)];
+  return (html: neu, hinweis: hinweise.isEmpty ? null : hinweise.join('\n'));
 }
+
+/// Der Text, den die KI selbst auf die Seite schreibt; `null`, wenn das Feld
+/// leer ist.
+String? _gehoertDarueber(String? feld) => feld == null || feld.trim().isEmpty
+    ? null
+    : 'Über den Rahmen gehört der Aufgabentext; von dort lesen ihn Lernende am '
+          'Bildschirm und im Druck. In der Papierfassung steht er nicht. '
+          'Fehlt er auf der Seite, setz ihn vor den Rahmen:\n'
+          '${aufgabentextAlsHtml(feld)}';

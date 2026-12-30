@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../../core/engine/engine_stand.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
+import '../../../core/stack/block_verpackung.dart';
 import '../../../core/stack/stack_text.dart' show fuerStackText;
 import '../../../core/stack/stack_xml.dart';
 import '../../engine/domain/testfaelle_zuordnen.dart';
@@ -173,14 +174,14 @@ class StackFrageErzeuger {
       fragetext:
           '$text\n${papier.html}\n<div class="ab-nicht-drucken">'
           '[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" '
-          'width="100%" height="${hoeheEditor}px"]]\n$code\n[[/jsxgraph]]</div>',
+          'width="100%" height="${hoeheEditor}px"]]\n${verpackterBlock(code, Blockart.editor)}\n[[/jsxgraph]]</div>',
       dateien: papier.dateien,
       // Moodle zeigt das allgemeine Feedback je nach Überprüfungsoptionen des
       // Tests (z. B. erst nach Testende); deshalb steht die Musterlösung
       // immer darin.
       allgemeinesFeedback:
           '<h4>Musterlösung</h4>\n[[jsxgraph width="100%" '
-          'height="${hoeheMuster}px"]]\n$musterBlock\n[[/jsxgraph]]',
+          'height="${hoeheMuster}px"]]\n${verpackterBlock(musterBlock, Blockart.muster)}\n[[/jsxgraph]]',
       tests: tests,
       ausgelasseneTests: alle.length - tests.length,
     );

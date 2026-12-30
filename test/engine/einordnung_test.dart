@@ -47,6 +47,22 @@ void main() {
     expect(e.gruende, isEmpty);
   });
 
+  test('beschädigt ist auch mit der neuesten Engine nie aktuell', () {
+    for (final (grund, gruppe) in [
+      (null, Gruppe.aktualisierbar),
+      ('unlesbar', Gruppe.brauchtKi),
+    ]) {
+      final e = ordneEin(
+        stand: const EngineStand(7, 0),
+        grund: grund,
+        trockenlauf: _bestanden,
+        beschaedigt: true,
+        liste: _liste(7),
+      );
+      expect(e.gruppe, gruppe);
+    }
+  });
+
   test('nicht lesbar oder Stelle unklar braucht die KI mit dem Grund', () {
     final e = ordneEin(
       stand: EngineStand.ohneNummer,

@@ -164,9 +164,60 @@ void main() {
   group('Papierfassung', () {
     String mit(String block) => '${neu.rahmen}\n$block';
 
-    test('Aufgabentext aus dem Feld wird neu geschrieben', () {
+    test('Aufgabentext, der nur hier steht, bleibt', () {
       final alt = _element('a', text: '<p dir="ltr">Feld.</p>').papierfassung;
-      final (:html, :hinweise) = _suche(mit(alt))
+      for (final erzeugt in [neu, _element('a', text: null)]) {
+        final (:html, :hinweise) = _suche(mit(alt))
+            .ersetze(erzeugt, feldText: 'Feld.');
+        expect(html, mit(alt));
+        expect(hinweise, isEmpty);
+      }
+    });
+
+    test('Aufgabentext, der auch darüber gedruckt wird, entfällt', () {
+      final ohne = _element('a', text: null);
+      final anderes = _element('b').ausschnitt;
+      for (final darueber in [
+        '<h3>Auftrag</h3><p dir="ltr">Feld.</p>',
+        '<p>Feld.</p>\n$anderes\n',
+      ]) {
+        final (:html, :hinweise) = _suche('$darueber${mit(papier)}')
+            .ersetze(ohne, feldText: 'Feld.');
+        expect(html, '$darueber${mit(ohne.papierfassung)}');
+        expect(hinweise.single.satz, contains('ein zweites Mal'));
+      }
+      for (final darueber in [
+        '',
+        '<p>Feld. Und mehr.</p>',
+        '<div class="d-print-none"><p>Feld.</p></div>',
+        '<details><summary>Auftrag</summary><p>Feld.</p></details>',
+        '<div style="display: none"><p>Feld.</p></div>',
+        anderes,
+      ]) {
+        expect(
+          _suche('$darueber${mit(papier)}')
+              .ersetze(ohne, feldText: 'Feld.')
+              .html,
+          '$darueber${mit(papier)}',
+          reason: darueber,
+        );
+      }
+      // Darunter zählt nicht: Lernende lesen den Text dort nicht zuerst.
+      expect(
+        _suche('${mit(papier)}<p>Feld.</p>')
+            .ersetze(ohne, feldText: 'Feld.')
+            .html,
+        '${mit(papier)}<p>Feld.</p>',
+      );
+    });
+
+    test('Überschrift und Bild dürfen in einem Absatz stehen', () {
+      final zusammen = papier.replaceFirst(
+        '</strong></p>\n<p><img',
+        '</strong><br><img',
+      );
+      expect(zusammen, isNot(papier));
+      final (:html, :hinweise) = _suche(mit(zusammen))
           .ersetze(neu, feldText: 'Feld.');
       expect(html, mit(papier));
       expect(hinweise, isEmpty);
@@ -188,7 +239,7 @@ void main() {
       final (:html, :hinweise) = _suche(mit(alt))
           .ersetze(neu, feldText: 'Feld.');
       expect(html, mit(alt));
-      expect(hinweise, hasLength(1));
+      expect(hinweise, isEmpty);
     });
 
     test('sonst abweichender Inhalt ist ersetzt und wird genannt', () {
@@ -211,7 +262,10 @@ void main() {
           .replaceAll('@@PLUGINFILE@@/', _entwurf);
       final (:html, :hinweise) = _suche(mit(alt))
           .ersetze(neu, feldText: 'Feld.');
-      expect(html, mit(papier));
+      expect(
+        html,
+        mit(papier.replaceFirst('<p>Feld.</p>', '<p dir="ltr">Feld.</p>')),
+      );
       expect(hinweise, isEmpty);
     });
   });

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
@@ -1017,7 +1018,7 @@ void main() {
         'ordner': ordner.path,
       });
       expect(a.text, contains('Baue die Steuerung.'));
-      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+      expect(a.text, contains('druckt Moodle aus dem Text über dem Rahmen'));
     });
 
     test('element ohne Ordner schreibt in den eigenen Ordner', () async {
@@ -1844,7 +1845,7 @@ void main() {
     test('eine neue Version und ein neues Element führen den Stand eines '
         'Vorgängers ohne Engine-Nummer weiter', () async {
       final aufgabe = await normiert();
-      const zahlen = 'lk_engine: 1;\nlk_abgaben_ab: 1;';
+      final zahlen = neuerEngineStand(null).fragenvariablen;
       final frage = File(await frageXml(aufgabe));
       frage.writeAsStringSync(
         frage.readAsStringSync().replaceFirst('\n$zahlen', ''),
@@ -1856,20 +1857,20 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(
         File(p.join(arbeit, a.text.split('\n')[1])).readAsStringSync(),
-        contains('lk_engine: 1;\nlk_abgaben_ab: 0;'),
+        contains('lk_engine: $aktuelleEngine;\nlk_abgaben_ab: 0;'),
       );
 
       final element = File(await elementDatei(aufgabe));
       element.writeAsStringSync(
         element.readAsStringSync().replaceFirst(
-          '${const EngineStand(1, 1).elementBlock}\n',
+          '${neuerEngineStand(null).elementBlock}\n',
           '',
         ),
       );
       final neu = File(await elementDatei(aufgabe));
       expect(
         EngineStand.ausElement(neu.readAsStringSync()),
-        const EngineStand(1, 0),
+        EngineStand(aktuelleEngine, 0),
       );
     });
 

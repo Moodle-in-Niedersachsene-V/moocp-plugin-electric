@@ -1,5 +1,6 @@
 // Der Austausch der Engine in der XML einer Frage, an einer kleinen Frage ohne
 // Prüfkern: was ersetzt wird, was zeichengleich bleibt und wann die KI ran muss.
+import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/moodle/druck_fassung.dart';
@@ -103,7 +104,7 @@ void main() {
     final g = _getauscht(export);
     expect(g.hinweise, isEmpty);
     final erwartet = moodleExport(
-      _frage('neu', stand: const EngineStand(1, 0)),
+      _frage('neu', stand: EngineStand(aktuelleEngine, 0)),
     );
     expect(fragenAlsQuiz([(frageId: 18214, xml: g.xml)]), erwartet);
   });
@@ -188,7 +189,7 @@ void main() {
     );
     expect(
       _text(g.xml, 'questionvariables'),
-      endsWith('\nlk_engine: 1;\nlk_abgaben_ab: 1;'),
+      endsWith('\nlk_engine: $aktuelleEngine;\nlk_abgaben_ab: 1;'),
     );
   });
 

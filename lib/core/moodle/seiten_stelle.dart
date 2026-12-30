@@ -5,6 +5,8 @@
 /// Teil, und alles andere bleibt Zeichen für Zeichen (ADR 0031).
 library;
 
+import 'dart:math';
+
 import 'package:path/path.dart' as p;
 
 import '../text/zitat.dart';
@@ -75,8 +77,9 @@ final class PapierStelle {
       : ausgeglichen(html.substring(offen, _abBildern).trim());
 }
 
+/// Allein im Absatz oder mit dem Bild darunter.
 final _ueberschrift = RegExp(
-  r'<p\b[^>]*>\s*<(strong|b)\b[^>]*>\s*(Bausteine|Bauteile)\s*</\1>\s*</p>',
+  r'<p\b[^>]*>\s*<(strong|b)\b[^>]*>\s*(Bausteine|Bauteile)\s*</\1>\s*(?:</p>|<br\s*/?>)',
   caseSensitive: false,
 );
 
@@ -409,8 +412,9 @@ final class SeitenStelle {
 
   /// Der Quelltext des Felds mit Rahmen und Papierfassung von [neu]. Vom Rahmen
   /// bleibt, was die Lehrkraft einstellt (Höhe, Titel, `style` …). Der
-  /// Aufgabentext der Papierfassung bleibt, wenn er nicht dem Feld
-  /// `aufgabentext` der Aufgabe ([feldText]) entspricht.
+  /// Aufgabentext der Papierfassung bleibt, außer er steht auch über dem
+  /// Element ([wirdDarueberGedruckt]). [feldText] ist das Feld `aufgabentext`
+  /// der Aufgabe; ein Text, der davon abweicht, ist einen Hinweis wert.
   ({String html, List<TauschHinweis> hinweise}) ersetze(
     ElementDatei neu, {
     required String? feldText,
@@ -420,15 +424,16 @@ final class SeitenStelle {
     }
     final stamm = p.basenameWithoutExtension(_dateiname);
     final druck = _papier.drucktext(_html)!;
-    final bleibt = !druckAusFeld(druck, feldText);
+    final doppelt = wirdDarueberGedruckt(
+      _html.substring(0, min(_rahmen.start, _papier.start)),
+      druck,
+    );
     final neuesPapier = papierZu(neu.papierfassung, stamm).single;
-    final papier = bleibt
-        ? neu.papierfassung.replaceRange(
-            neuesPapier.offen,
-            neuesPapier._abBildern,
-            druck.isEmpty ? '\n' : '\n$druck\n',
-          )
-        : neu.papierfassung;
+    final papier = neu.papierfassung.replaceRange(
+      neuesPapier.offen,
+      neuesPapier._abBildern,
+      druck.isEmpty || doppelt ? '\n' : '\n$druck\n',
+    );
     final edits = [
       ..._rahmenEdits(_marken(neu.rahmen).first),
       (_papier.start, _papier.ende!, papier),
@@ -440,7 +445,15 @@ final class SeitenStelle {
     return (
       html: html,
       hinweise: [
-        if (bleibt)
+        if (doppelt)
+          (
+            satz:
+                'Der Aufgabentext steht über dem Element und wird von dort '
+                'gedruckt; in der Papierfassung stand er ein zweites Mal und ist '
+                'dort entfallen.',
+            ausMoodle: null,
+          )
+        else if (druck.isNotEmpty && !druckAusFeld(druck, feldText))
           (
             satz:
                 'Der Aufgabentext der Papierfassung weicht vom Feld '

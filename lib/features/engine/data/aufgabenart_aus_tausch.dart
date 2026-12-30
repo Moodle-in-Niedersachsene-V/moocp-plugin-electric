@@ -92,43 +92,50 @@ final class AufgabenartAusTausch<A> implements Aufgabenart {
   List<FrageFund> fragen(String xml) => [
     for (final frage in _fragen(xml))
       if (_stand(frage) case final stand)
-        FrageFund(
-          this,
-          titel: frage.name,
-          stand: stand,
-          frageId: frage.frageId,
-          idnummer: frage.idnummer,
-          pruefe: () => _pruefe(
-            stand,
-            probe: () => switch (_tauscheFrage(frage)) {
-              FrageGetauscht(:final hinweise) => (
-                grund: null,
-                hinweise: [
-                  for (final h in hinweise) (satz: h, ausMoodle: null),
-                ],
-              ),
-              FrageNichtTauschbar(:final grund) => (
-                grund: grund,
-                hinweise: const [],
-              ),
+        if (beschaedigterCode(
+              frage,
+              aktuelleEngine: stand?.engine == liste.last.nummer,
+            )
+            case final schaeden)
+          FrageFund(
+            this,
+            titel: frage.name,
+            stand: stand,
+            frageId: frage.frageId,
+            idnummer: frage.idnummer,
+            schaeden: schaeden,
+            pruefe: () => _pruefe(
+              stand,
+              probe: () => switch (_tauscheFrage(frage)) {
+                FrageGetauscht(:final hinweise) => (
+                  grund: null,
+                  hinweise: [
+                    for (final h in hinweise) (satz: h, ausMoodle: null),
+                  ],
+                ),
+                FrageNichtTauschbar(:final grund) => (
+                  grund: grund,
+                  hinweise: const [],
+                ),
+              },
+              trockenlauf: () {
+                try {
+                  return _trockenlaufFrage(frage);
+                } on FormatFehler catch (f) {
+                  return [
+                    'Die Frage ist nicht lesbar: '
+                        '${zitat(f.meldung, hoechstens: 400)}',
+                  ];
+                }
+              },
+              frageOhneSachnummer: frage.idnummer == null,
+              beschaedigt: schaeden.isNotEmpty,
+            ),
+            tausche: () => switch (_tauscheFrage(frage)) {
+              FrageGetauscht(:final xml) => (xml: xml, grund: null),
+              FrageNichtTauschbar(:final grund) => (xml: null, grund: grund),
             },
-            trockenlauf: () {
-              try {
-                return _trockenlaufFrage(frage);
-              } on FormatFehler catch (f) {
-                return [
-                  'Die Frage ist nicht lesbar: '
-                      '${zitat(f.meldung, hoechstens: 400)}',
-                ];
-              }
-            },
-            frageOhneSachnummer: frage.idnummer == null,
           ),
-          tausche: () => switch (_tauscheFrage(frage)) {
-            FrageGetauscht(:final xml) => (xml: xml, grund: null),
-            FrageNichtTauschbar(:final grund) => (xml: null, grund: grund),
-          },
-        ),
   ];
 
   static EngineStand? _stand(StackFrageExport frage) {
@@ -148,11 +155,12 @@ final class AufgabenartAusTausch<A> implements Aufgabenart {
     bool frageOhneSachnummer = false,
     bool elementMitAbgabe = false,
     bool trotzAbgaben = false,
+    bool beschaedigt = false,
   }) {
-    final (
-      :grund,
-      :hinweise,
-    ) = stand != null && stand.engine >= liste.last.nummer
+    final (:grund, :hinweise) =
+        stand != null &&
+            (stand.engine > liste.last.nummer ||
+                stand.engine == liste.last.nummer && !beschaedigt)
         ? (grund: null, hinweise: const <TauschHinweis>[])
         : probe();
     return (
@@ -163,6 +171,7 @@ final class AufgabenartAusTausch<A> implements Aufgabenart {
         frageOhneSachnummer: frageOhneSachnummer,
         elementMitAbgabe: elementMitAbgabe,
         trotzAbgaben: trotzAbgaben,
+        beschaedigt: beschaedigt,
         liste: liste,
       ),
       hinweise: hinweise,

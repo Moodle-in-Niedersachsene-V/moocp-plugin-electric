@@ -423,10 +423,17 @@ void main() {
         expect(z.first, '<div class="ab-nur-drucken d-none d-print-block">');
         expect(z.last, '</div>');
         expect(z[1], '<p>Zeichne den Plan.</p>');
-        expect(d.html, contains('<p><strong>Bauteile</strong></p>'));
-        expect(d.html, contains('src="@@PLUGINFILE@@/wende-bauteile.svg"'));
-        expect(d.html, contains('<p><strong>Vorgabe</strong></p>'));
-        expect(d.html, contains('src="@@PLUGINFILE@@/wende-vorlage.svg"'));
+        for (final (titel, datei) in [
+          ('Bauteile', 'wende-bauteile.svg'),
+          ('Vorgabe', 'wende-vorlage.svg'),
+        ]) {
+          expect(
+            d.html,
+            contains(
+              '<p><strong>$titel</strong><br><img src="@@PLUGINFILE@@/$datei"',
+            ),
+          );
+        }
         expect(
           RegExp('<div class="ab-loesungsplatz-2"></div>').allMatches(d.html),
           hasLength(6),
@@ -441,6 +448,29 @@ void main() {
         expect(RegExp('</table>').allMatches(d.html), hasLength(1));
       },
     );
+
+    test('keine Überschrift steht allein: mit ihrem Bild im Absatz oder mit '
+        'ihrer Tabelle in einem Block', () {
+      for (final name in _namen) {
+        final html = erzeuger.erzeuge(_aufgabe(name), 'a').html;
+        final ueberschriften = RegExp('<p><strong>[^<]*</strong>')
+            .allMatches(html);
+        expect(ueberschriften, isNotEmpty);
+        for (final m in ueberschriften) {
+          expect(
+            html.startsWith('<br><img ', m.end) ||
+                html
+                        .substring(0, m.start)
+                        .endsWith(
+                          '<div style="page-break-inside: avoid;">\n',
+                        ) &&
+                    html.startsWith('</p>\n<table ', m.end),
+            isTrue,
+            reason: '$name: ${m[0]}',
+          );
+        }
+      }
+    });
 
     test('die Betriebsmittel der Aufgabe stehen in einer Tabelle', () {
       final a = _aufgabe('stern-dreieck');
@@ -723,11 +753,7 @@ void main() {
     test('im Element steht dieselbe Papierfassung', () {
       final a = _aufgabe('selbsthaltung');
       final element = PlanElementErzeuger(quellen).erzeuge(a);
-      final d = erzeuger.erzeuge(
-        a,
-        'motorsteuerung-mit-selbsthaltung',
-        aufgabentextHtml: '<p>${a.aufgabentext}</p>',
-      );
+      final d = erzeuger.erzeuge(a, 'motorsteuerung-mit-selbsthaltung');
       expect(element.papierfassung, d.html);
       expect(element.dateien, d.dateien);
     });

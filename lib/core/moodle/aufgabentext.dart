@@ -35,6 +35,38 @@ bool entsprichtFeld(String html, String? feld) {
   ].any((soll) => _kanonisch(soll) == ist);
 }
 
+/// Was im Druck fehlen kann: ausgeblendete und zugeklappte Teile einer Seite.
+final _verborgen = RegExp(
+  r'\b(?:d-(?:\w+-)?none|ab-nicht-drucken|collapse|carousel|modal|tab-pane|'
+  r'sr-only|visually-hidden|hidden)\b|display\s*:\s*none|<(?:details|dialog)\b',
+  caseSensitive: false,
+);
+
+/// Druckt Moodle [text], den Aufgabentext einer Papierfassung, sicher schon aus
+/// [darueber], dem Teil der Seite über ihrem Element? Er muss dort als Ganzes
+/// stehen, und nichts darüber darf im Druck verborgen sein; im Zweifel nicht.
+/// Andere Elemente über diesem und ihre Papierfassungen zählen nicht mit.
+bool wirdDarueberGedruckt(String darueber, String text) {
+  final gesucht = _kanonisch(text);
+  if (gesucht.isEmpty) return false;
+  final seite = StringBuffer();
+  var ab = 0;
+  for (final m in divMitKlasse('ab-nur-drucken').allMatches(darueber)) {
+    if (m.start < ab) continue;
+    final ende = divEnde(darueber, m.start);
+    if (ende == null) return false;
+    seite.write(darueber.substring(ab, m.start));
+    ab = ende;
+  }
+  seite.write(darueber.substring(ab));
+  final sichtbar = '$seite'.replaceAll(
+    RegExp(r'<iframe\b[\s\S]*?</iframe\s*>', caseSensitive: false),
+    '',
+  );
+  return !_verborgen.hasMatch(sichtbar) &&
+      _kanonisch(sichtbar).contains(gesucht);
+}
+
 final _kommentar = RegExp(r'<!--[\s\S]*?-->');
 final _marke = RegExp(
   r'''<(/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>''',

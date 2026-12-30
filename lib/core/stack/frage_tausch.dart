@@ -12,6 +12,7 @@ import '../moodle/aufgabentext.dart';
 import '../moodle/druck_fassung.dart';
 import '../text/zitat.dart';
 import 'auswertung_text.dart';
+import 'block_verpackung.dart';
 import 'editor_stelle.dart';
 import 'stack_text.dart';
 import 'stack_xml.dart';
@@ -87,6 +88,41 @@ FrageTausch tauscheFrage(
   } on DruckFassungFehler catch (e) {
     return FrageNichtTauschbar.wegen(e.meldung);
   }
+}
+
+/// Was an [frage] nicht mehr startet, weil das Speichern im Frageformular den
+/// Code umgebaut hat, je als Name für den Bericht; leer, wenn nichts beschädigt
+/// ist. [aktuelleEngine] sagt, dass die Frage die Engine dieses Plugins nennt:
+/// Dann zählt auch als beschädigt, wessen Code nicht der dieser Engine oder nicht
+/// zu finden ist.
+List<String> beschaedigterCode(
+  StackFrageExport frage, {
+  required bool aktuelleEngine,
+}) {
+  List<String> pruefe(
+    String was,
+    String element,
+    bool Function(Zeichenblock) istGesucht,
+  ) {
+    final text = frage.frage.element(element)?.element('text')?.text ?? '';
+    final bloecke = zeichenbloecke(text)?.where(istGesucht).toList();
+    if (bloecke == null || bloecke.length != 1) {
+      return [if (aktuelleEngine) '$was (nicht zu finden)'];
+    }
+    return [
+      if (istBeschaedigt(bloecke.single.code, aktuelleEngine: aktuelleEngine))
+        was,
+    ];
+  }
+
+  return [
+    ...pruefe('Code des Editors', 'questiontext', istEditorblock),
+    ...pruefe(
+      'Code der Musterlösung im allgemeinen Feedback',
+      'generalfeedback',
+      (_) => true,
+    ),
+  ];
 }
 
 FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
@@ -359,7 +395,8 @@ Zeichenblock _musterBlock(String text) {
       'der Musterlösung.',
     );
   }
-  if (!bloecke.single.code.contains('var MUSTER =')) {
+  final code = bloecke.single.code;
+  if (blockartVon(code) != Blockart.muster && !code.contains('var MUSTER =')) {
     throw const _Unklar(
       'Der Block [[jsxgraph]] im allgemeinen Feedback ist nicht die '
       'Musterlösung des Plugins.',

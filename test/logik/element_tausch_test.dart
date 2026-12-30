@@ -265,7 +265,9 @@ void main() {
     }
 
     test('Zahlen der Engine nicht lesbar', () {
-      final e = mit((h) => h.replaceFirst('"engine":1', '"engine":"x"'));
+      final e = mit(
+        (h) => h.replaceFirst('"engine":$aktuelleEngine', '"engine":"x"'),
+      );
       expect(e.stand, isNull);
       expect(e.aufgabe, isNotNull);
       expect(e.grund, contains('Nummer der Engine'));
@@ -295,7 +297,9 @@ void main() {
       expect(element.dateien.keys, contains('a-vorlage.svg'));
       final ausschnitt = lege(element);
       datei('a-vorlage.svg').deleteSync();
-      final bild = RegExp(r'<p><img src="[^"]*a-vorlage\.svg"[^>]*></p>\n');
+      final bild = RegExp(
+        r'<p><strong>Vorgabe</strong><br><img src="[^"]*a-vorlage\.svg"[^>]*></p>\n',
+      );
       expect(ausschnitt, contains(bild));
       return ausschnitt.replaceFirst(bild, '');
     }

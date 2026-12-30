@@ -7,12 +7,15 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:elektro/core/json/json_lesen.dart';
+import 'package:elektro/core/stack/block_verpackung.dart';
 import 'package:elektro/core/stack/stack_text.dart';
 import 'package:elektro/features/stromlaufplan/data/js_plan_pruefkern.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_frage.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:test/test.dart';
+
+import '../support/block_code.dart';
 
 const _texte = [
   'siehe https://example.org und //cdn.example.org/x',
@@ -91,18 +94,15 @@ void main() {
       );
       // Die Blöcke bestehen die Prüfung, und der Text steht darin unverändert
       // (als JSON-Zeichenkette).
+      final editorCode = entpackterBlock(blockCode(frage.fragetext))!;
       for (final block in [
-        RegExp(r'\[\[jsxgraph [^\]]*\]\]\n([\s\S]*?)\n\[\[/jsxgraph\]\]')
-            .allMatches(frage.fragetext)
-            .single[1]!,
-        RegExp(r'\[\[jsxgraph [^\]]*\]\]\n([\s\S]*?)\n\[\[/jsxgraph\]\]')
-            .allMatches(frage.allgemeinesFeedback)
-            .single[1]!,
+        editorCode,
+        entpackterBlock(blockCode(frage.allgemeinesFeedback))!,
       ]) {
         expect(() => pruefeCode(block, 'Block'), returnsNormally);
       }
       final literal = RegExp(r'var AUFGABE = (.*);\nvar DIAGNOSE')
-          .firstMatch(frage.fragetext)![1]!;
+          .firstMatch(editorCode)![1]!;
       final editor = (jsonDecode(literal) as Map).cast<String, Object?>();
       expect(editor['aufgabentext'], text);
     });

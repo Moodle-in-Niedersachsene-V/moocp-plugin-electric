@@ -84,9 +84,17 @@ final class FrageFund extends Aufgabenfund {
   /// Die Sachnummer; sie bleibt über die Versionen gleich.
   final String? idnummer;
 
-  /// Ordnet ein; rechnet, wenn die Aufgabe eine ältere Engine hat.
+  /// Ordnet ein; rechnet, wenn die Aufgabe eine ältere Engine hat oder
+  /// beschädigt ist.
   final Pruefung Function() pruefe;
   final NeueFrage Function() tausche;
+
+  /// Was am Code der Frage beschädigt ist, je Stelle ihr Name (`beschaedigterCode`).
+  final List<String> schaeden;
+
+  /// Eine beschädigte Frage nennt zwar die Engine, trägt aber deren Code nicht.
+  @override
+  bool get traegtNeueEngine => super.traegtNeueEngine && schaeden.isEmpty;
 
   const FrageFund(
     super.art, {
@@ -96,5 +104,6 @@ final class FrageFund extends Aufgabenfund {
     required this.idnummer,
     required this.pruefe,
     required this.tausche,
+    this.schaeden = const [],
   });
 }

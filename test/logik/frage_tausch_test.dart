@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/moodle/aufgabentext.dart';
 import 'package:elektro/core/stack/auswertung_text.dart';
@@ -166,13 +167,13 @@ void main() {
     });
   }
 
-  test('eine Frage ohne Nummer bekommt Engine 1 und Abgaben ab 0', () {
+  test('eine Frage ohne Nummer bekommt die neue Engine und Abgaben ab 0', () {
     final frage = erzeuger(7).erzeuge(_aufgabe(_beispiele.first));
     final export = moodleExport(frage)
-        .replaceFirst('\n${const EngineStand(1, 1).fragenvariablen}', '');
+        .replaceFirst('\n${neuerEngineStand(null).fragenvariablen}', '');
     final neu = tausche(export);
     expect(engineStandAusStackXml(export), EngineStand.ohneNummer);
-    expect(engineStandAusStackXml(neu), const EngineStand(1, 0));
+    expect(engineStandAusStackXml(neu), EngineStand(aktuelleEngine, 0));
     expect(
       aufgabeAusStackXml(neu).alsJson(),
       _aufgabe(_beispiele.first).alsJson(),

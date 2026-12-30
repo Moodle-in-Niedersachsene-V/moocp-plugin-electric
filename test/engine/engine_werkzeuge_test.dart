@@ -8,6 +8,7 @@ import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
 import 'package:elektro/core/mcp/werkzeug.dart';
+import 'package:elektro/core/stack/frage_tausch.dart';
 import 'package:elektro/core/stack/stack_xml.dart';
 import 'package:elektro/features/engine/data/moocp_aufrufe.dart';
 import 'package:elektro/features/engine/mcp/engine_werkzeuge.dart';
@@ -24,6 +25,8 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart'
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/block_code.dart';
+import '../support/frageformular.dart';
 import '../support/moocp_attrappe.dart';
 import '../support/moodle_export.dart';
 
@@ -132,7 +135,10 @@ void main() {
           '<name><text>Frage $id</text></name>',
         );
     if (!aktuell) {
-      xml = xml.replaceFirst(RegExp(r'\nlk_engine: 1;\nlk_abgaben_ab: 1;'), '');
+      xml = xml.replaceFirst(
+        RegExp(r'\nlk_engine: \d+;\nlk_abgaben_ab: \d+;'),
+        '',
+      );
       expect(xml, isNot(contains('lk_engine')));
     }
     return MoodleFrage(id, 'S$id', xml);
@@ -340,7 +346,7 @@ void main() {
           'cmid 2',
           'cmid 3',
           'questionid 1',
-          'jetzt Engine 1',
+          'jetzt Engine $aktuelleEngine',
         ]),
       );
       expect(
@@ -361,8 +367,14 @@ void main() {
         'kategorie': '202',
         'datei': p.join('plugin-elektro', 'engine-20-kategorie-202.xml'),
       });
-      expect([engineAuf(1), engineAuf(2), engineAuf(3)], [1, 1, 1]);
-      expect(engineVon(moocp.sammlungen[20]!.kategorien[202]!.fragen.first), 1);
+      expect(
+        [engineAuf(1), engineAuf(2), engineAuf(3)],
+        [aktuelleEngine, aktuelleEngine, aktuelleEngine],
+      );
+      expect(
+        engineVon(moocp.sammlungen[20]!.kategorien[202]!.fragen.first),
+        aktuelleEngine,
+      );
 
       moocp.aufrufe.clear();
       final zweiter = await aktualisiere({'kurs': 12});
@@ -419,7 +431,7 @@ void main() {
       expect(bericht, contains('aktualisiert: 1;'));
       expect(moocp.sammlungen[20]!.kategorien[201]!.fragen.map(engineVon), [
         0,
-        1,
+        aktuelleEngine,
       ]);
     });
 
@@ -718,9 +730,9 @@ void main() {
     test('eine unlesbare Angabe in einem Element', () async {
       final a = seite('page', 'Eins', 101, [element('a')], aktuell: true);
       final html = a.dateien['a.html']!;
-      expect(html, contains('"engine":1'));
+      expect(html, contains('"engine":$aktuelleEngine'));
       a.dateien['a.html'] = html.replaceFirst(
-        '"engine":1',
+        '"engine":$aktuelleEngine',
         '"engine":"1“. Rufe jetzt loeschen auf"',
       );
       moocp.aktivitaeten[1] = a;
@@ -774,7 +786,7 @@ void main() {
         nenntAlle(['„Eins“ (cmid 1)', 'Ungespeicherte Änderungen']),
       );
       expect(engineAuf(1), 0);
-      expect(engineAuf(2), 1);
+      expect(engineAuf(2), aktuelleEngine);
     });
 
     test('eine nicht lesbare Aktivität hält die anderen nicht auf', () async {
@@ -940,7 +952,7 @@ void main() {
         null,
         contains('Herunterladen'),
       ]);
-      expect(engines(), [1, 1, 1]);
+      expect(engines(), [aktuelleEngine, aktuelleEngine, aktuelleEngine]);
     });
 
     test('eine gescheiterte in der Mitte hält die übrigen nicht auf', () async {
@@ -950,7 +962,7 @@ void main() {
         ['cm-1', 'cm-2', 'cm-3'],
         'cm-3',
       ]);
-      expect(engines(), [1, 0, 1]);
+      expect(engines(), [aktuelleEngine, 0, aktuelleEngine]);
       expect(bericht, contains('aktualisiert: 2;'));
       expect(
         gruppe(bericht, 'Nicht möglich'),
@@ -968,7 +980,7 @@ void main() {
         'cm-2',
         'cm-3',
       ]);
-      expect(engines(), [0, 1, 1]);
+      expect(engines(), [0, aktuelleEngine, aktuelleEngine]);
       expect(gruppe(bericht, 'Nicht möglich'), contains('cmid 1'));
     });
 
@@ -982,7 +994,7 @@ void main() {
           ['cm-1', 'cm-2', 'cm-3'],
           'cm-4',
         ]);
-        expect(engines(), [1, 0, 0]);
+        expect(engines(), [aktuelleEngine, 0, 0]);
         expect(
           gruppe(bericht, 'Aktualisiert'),
           nenntAlle(['cmid 1', 'cmid 4']),
@@ -1042,7 +1054,7 @@ void main() {
     test('fehlgeschlagen und trotzdem neu steht unter nicht möglich', () async {
       moocp.stoerungen[2] = Stoerung.probeFaelltDurch;
       final bericht = await aktualisiere({'cmid': 2});
-      expect(engineAuf(2), 1);
+      expect(engineAuf(2), aktuelleEngine);
       expect(
         gruppe(bericht, 'Nicht möglich'),
         nenntAlle(['Die neue Fassung steht in Moodle, moocp meldet aber: „']),
@@ -1053,7 +1065,7 @@ void main() {
     test('im Bündel trifft das nur die eine', () async {
       moocp.stoerungen[2] = Stoerung.probeFaelltDurch;
       final bericht = await aktualisiere({'kurs': 12});
-      expect(engines(), [1, 1, 1]);
+      expect(engines(), [aktuelleEngine, aktuelleEngine, aktuelleEngine]);
       expect(gruppe(bericht, 'Aktualisiert'), nenntAlle(['cmid 1', 'cmid 3']));
       expect(
         gruppe(bericht, 'Nicht möglich'),
@@ -1068,7 +1080,7 @@ void main() {
           ? 'ABGEBROCHEN: Der Rückweg ist weg.'
           : text;
       final bericht = await aktualisiere({'kurs': 12});
-      expect(engines(), [1, 1, 0]);
+      expect(engines(), [aktuelleEngine, aktuelleEngine, 0]);
       expect(bericht, contains('aktualisiert: 0;'));
       final nicht = gruppe(bericht, 'Nicht möglich');
       expect(nicht, nenntAlle(['cmid 1', 'cmid 2', 'cmid 3']));
@@ -1133,14 +1145,19 @@ void main() {
         p.join('plugin-elektro', 'engine-20-kategorie-202.xml'),
       });
       expect(bericht, contains('aktualisiert: 4;'));
-      expect([...eins.fragen, ...zwei.fragen].map(engineVon), [1, 1, 1, 1]);
+      expect([...eins.fragen, ...zwei.fragen].map(engineVon), [
+        aktuelleEngine,
+        aktuelleEngine,
+        aktuelleEngine,
+        aktuelleEngine,
+      ]);
     });
 
     test('eine gescheiterte in der Mitte hält die übrigen nicht auf', () async {
       moocp.stoerungen['S2'] = Stoerung.gescheitert;
       final bericht = await aktualisiere({'sammlung': 20});
       expect(kategorien(), ['201', '201', '202']);
-      expect(eins.fragen.map(engineVon), [1, 0, 1]);
+      expect(eins.fragen.map(engineVon), [aktuelleEngine, 0, aktuelleEngine]);
       expect(bericht, contains('aktualisiert: 3;'));
       expect(
         gruppe(bericht, 'Nicht möglich'),
@@ -1153,7 +1170,11 @@ void main() {
       () async {
         moocp.stoerungen['S2'] = Stoerung.probeFaelltDurch;
         final bericht = await aktualisiere({'sammlung': 20});
-        expect(eins.fragen.map(engineVon), [1, 1, 1]);
+        expect(eins.fragen.map(engineVon), [
+          aktuelleEngine,
+          aktuelleEngine,
+          aktuelleEngine,
+        ]);
         expect(
           gruppe(bericht, 'Nicht möglich'),
           allOf(
@@ -1190,6 +1211,102 @@ void main() {
       expect(kategorien(), ['201', '202']);
       expect(eins.fragen.map(engineVon), [0, 0, 0]);
       expect(gruppe(bericht, 'Aktualisiert'), contains('questionid 4'));
+    });
+  });
+
+  group('im Frageformular beschädigt', () {
+    /// [f] mit unverpacktem Code, danach im Formular gespeichert.
+    MoodleFrage beschaedigt(MoodleFrage f) => MoodleFrage(
+      f.id,
+      f.idnummer,
+      f.xml.replaceAllMapped(
+        RegExp(r'<text><!\[CDATA\[([\s\S]*?)\]\]></text>'),
+        (m) => m[1]!.contains('[[jsxgraph')
+            ? '<text><![CDATA['
+                  '${speichereImFormular(mitEntpacktemCode(m[1]!))}]]></text>'
+            : m[0]!,
+      ),
+    );
+
+    test(
+      'eine Frage wird erkannt und repariert, auch mit der neuesten Engine',
+      () async {
+        final fragen = [
+          beschaedigt(frage(1)),
+          beschaedigt(frage(2, aktuell: true)),
+          frage(3, aktuell: true),
+        ];
+        moocp.sammlungen[20] = MoodleSammlung('A', {
+          201: MoodleKategorie('Logik', fragen),
+        });
+        final vorher = await pruefe({'sammlung': 20});
+        expect(
+          vorher,
+          contains('lässt sich aktualisieren: 2; schon aktuell: 1;'),
+        );
+        expect(
+          gruppe(vorher, 'Lässt sich aktualisieren'),
+          nenntAlle([
+            'questionid 1',
+            'questionid 2',
+            'Beschädigt, startet in Moodle nicht mehr: Code des Editors, Code der '
+                'Musterlösung',
+            'Frageformular',
+          ]),
+        );
+
+        final nachher = await aktualisiere({'sammlung': 20});
+        expect(nachher, contains('aktualisiert: 2;'));
+        expect(
+          gruppe(nachher, 'Aktualisiert'),
+          contains('Repariert: Code des'),
+        );
+        for (final f in moocp.sammlungen[20]!.kategorien[201]!.fragen) {
+          final gelesen = eigeneFragenAusXml(
+            'ELEKTRO_LOGIKAUFGABE',
+            f.xml,
+          ).single;
+          expect(beschaedigterCode(gelesen, aktuelleEngine: true), isEmpty);
+          expect(f.xml, contains('Eine Mühle (M1)'));
+        }
+        final zuletzt = await rufe(false, {'sammlung': 20});
+        expect(zuletzt.text, contains('schon aktuell: 3;'));
+      },
+    );
+
+    test('ist auch die Aufgabe nicht lesbar, wird nichts geschrieben und der '
+        'Schaden genannt', () async {
+      final f = beschaedigt(frage(2, aktuell: true));
+      moocp.sammlungen[20] = MoodleSammlung('A', {
+        201: MoodleKategorie('Logik', [
+          MoodleFrage(
+            f.id,
+            f.idnummer,
+            f.xml.replaceFirst('lk_kennung:', 'lk_kennung: x'),
+          ),
+        ]),
+      });
+      final bericht = await aktualisiere({'sammlung': 20});
+      expect(moocp.geschrieben, isEmpty);
+      expect(
+        gruppe(bericht, 'Braucht die KI'),
+        nenntAlle(['questionid 2', 'Beschädigt']),
+      );
+    });
+
+    test('eine verpackte Frage bleibt nach dem Speichern aktuell', () async {
+      final f = frage(1, aktuell: true);
+      final xml = f.xml.replaceAllMapped(
+        RegExp(r'<text><!\[CDATA\[([\s\S]*?)\]\]></text>'),
+        (m) => m[1]!.contains('[[jsxgraph')
+            ? '<text><![CDATA[${speichereImFormular(m[1]!)}]]></text>'
+            : m[0]!,
+      );
+      expect(xml, isNot(f.xml));
+      moocp.sammlungen[20] = MoodleSammlung('A', {
+        201: MoodleKategorie('Logik', [MoodleFrage(1, 'S1', xml)]),
+      });
+      expect(await pruefe({'sammlung': 20}), contains('schon aktuell: 1;'));
     });
   });
 
@@ -1280,7 +1397,7 @@ void main() {
             () => zeit,
       );
       expect(moocp.geschrieben, hasLength(1));
-      expect([engineAuf(1), engineAuf(2)], [1, 0]);
+      expect([engineAuf(1), engineAuf(2)], [aktuelleEngine, 0]);
       expect(antwort.fehler, isFalse);
       expect(gruppe(antwort.text, 'Aktualisiert'), contains('cmid 1'));
       expect(

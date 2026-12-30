@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import '../../../core/js/js_engine.dart';
 import '../../../core/moodle/druck_fassung.dart';
-import '../../../core/moodle/element_rahmen.dart' show dateiAdresse;
 import '../domain/logikaufgabe.dart';
 import 'stack_quellen.dart';
 
@@ -28,8 +27,8 @@ class DruckFassungErzeuger {
   const DruckFassungErzeuger(this._quellen);
 
   /// [stamm] ist der Dateiname ohne Endung ([dateinamenStammZu]). Mit
-  /// [aufgabentextHtml] steht der Aufgabentext (HTML) vor den Bausteinen; die
-  /// STACK-Frage hat ihn schon im Fragetext und lässt ihn weg.
+  /// [aufgabentextHtml] steht der Aufgabentext (HTML) vor den Bausteinen, sonst
+  /// keiner: In der Regel steht er schon über dem Editor.
   DruckFassung erzeuge(
     Logikaufgabe aufgabe,
     String stamm, {
@@ -39,24 +38,20 @@ class DruckFassungErzeuger {
     final bausteinDatei = '$stamm-bausteine.svg';
     final vorlageDatei = '$stamm-vorlage.svg';
     final vorlage = svg.vorlage;
-    String bild(String datei, String alt) =>
-        '<p><img src="${dateiAdresse(datei)}" alt="${_html(alt)}" '
-        'class="img-fluid"></p>';
     final html = druckBlock([
-      '<p><strong>Bausteine</strong></p>',
-      bild(
+      druckBild(
         bausteinDatei,
         'Die Bausteine zum Zeichnen: Eingang, Ausgang, AND, OR, NOT, NAND, '
         'NOR, XOR und RS-Flipflop.',
+        titel: 'Bausteine',
       ),
       _tabelle(aufgabe),
-      if (vorlage != null) ...[
-        '<p><strong>Vorgabe</strong></p>',
-        bild(
+      if (vorlage != null)
+        druckBild(
           vorlageDatei,
           'Die vorgegebene Schaltung, in der die Lösung weitergezeichnet wird.',
+          titel: 'Vorgabe',
         ),
-      ],
     ], aufgabentextHtml: aufgabentextHtml);
     return DruckFassung(
       html: html,

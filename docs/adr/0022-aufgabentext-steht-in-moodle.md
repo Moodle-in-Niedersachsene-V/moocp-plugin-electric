@@ -14,11 +14,14 @@ Eine Aufgabe trägt in ihren Daten das Feld `aufgabentext`. Über dem Editor ste
 
 **Beim Austausch der Engine bleibt der Text in Moodle immer stehen** ([ADR 0031](0031-engine-nummer-und-austausch.md)), auch wenn er dem Feld entspricht: An der Aufgabe ändert sich dabei nichts, also gibt es nichts neu zu schreiben.
 
+**Beim Element steht der Text einmal: über dem Rahmen.** Von dort lesen ihn Lernende am Bildschirm, und von dort wird er gedruckt. Die Papierfassung wiederholt ihn nicht; das Werkzeug nennt der KI den Text, der über den Rahmen gehört. Steht er auf einer Seite nur in der Papierfassung oder dort anders als darüber, bleibt er beim Austausch der Engine und beim Ändern stehen: Was gedruckt wurde, verschwindet nicht. Entfernt wird er aus der Papierfassung nur, wenn derselbe Text sicher sichtbar darüber steht.
+
 Grund: Ein Bild oder eine Tabelle trägt das Feld nicht, also kann es nie die einzige Stelle sein; und ein in Moodle bearbeiteter Text darf beim nächsten Ändern nicht still verloren gehen.
 
 ## Verworfen
 
 - **Das Feld aus den Daten entfernen:** Beim Erstellen braucht die KI den Auftrag der Lehrkraft an einer Stelle, und ohne Feld hätte eine neu erzeugte Aufgabe keinen Text über dem Editor.
 - **Den Editor das Feld anzeigen lassen und in Moodle nichts schreiben:** Sobald über dem Editor ein Bild oder ein ausführlicher Text steht, stünde die Aufgabe zweimal untereinander.
+- **Den Text beim Element nur in die Papierfassung schreiben oder in beide:** Das eine ließe Lernende am Bildschirm ohne Aufgabe, das andere druckte sie doppelt.
 - **HTML oder Markdown im Feld:** Es stünde in Daten, die der Editor als Text behandelt, und müsste an jeder Stelle geprüft werden, die es ausgibt.
 - **Ein Zeichen im erzeugten HTML, das „erzeugt“ von „bearbeitet“ trennt:** Der Vergleich mit dem, was das Feld erzeugt, leistet dasselbe auch für Fragen, die es schon gibt.

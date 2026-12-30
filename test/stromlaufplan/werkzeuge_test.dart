@@ -7,6 +7,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elektro/core/engine/engine_liste.dart';
+import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/moodle/aufgabentext.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/mcp/app_zugang.dart';
@@ -792,7 +794,7 @@ void main() {
       final export = File(p.join(wurzel, erste.text.split('\n')[1]))
           .readAsStringSync()
           .replaceFirst('<quiz>\n', '<quiz>\n<!-- question: 18214  -->\n')
-          .replaceFirst('\nlk_engine: 1;\nlk_abgaben_ab: 1;', '');
+          .replaceFirst('\n${neuerEngineStand(null).fragenvariablen}', '');
       final a = await frage({
         'aufgabe': aufgabe,
         'vorlage': vorlage(export).path,
@@ -800,7 +802,7 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(
         File(p.join(wurzel, a.text.split('\n')[1])).readAsStringSync(),
-        contains('lk_engine: 1;\nlk_abgaben_ab: 0;'),
+        contains('lk_engine: $aktuelleEngine;\nlk_abgaben_ab: 0;'),
       );
     });
 
@@ -1281,9 +1283,9 @@ void main() {
         'vorlage': await export(
           bisher,
           (x) => x.replaceFirst(
-            '<p><strong>Bauteile</strong></p>',
+            '<p><strong>Bauteile</strong>',
             '<p>Name: ____</p><p><img src="@@PLUGINFILE@@/a.png"></p>'
-                '<p><strong>Bauteile</strong></p>',
+                '<p><strong>Bauteile</strong>',
           ),
         ),
       });
@@ -1336,7 +1338,7 @@ void main() {
         'ordner': ordner,
       }, true);
       expect(a.text, contains('schreibt das Plugin nicht'));
-      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+      expect(a.text, contains('druckt Moodle aus dem Text über dem Rahmen'));
       expect(a.text, contains('<p>Ein anderer zweiter Satz.</p>'));
     });
 
@@ -1360,7 +1362,7 @@ void main() {
         'ordner': ordner,
       }, true);
       expect(a.text, isNot(contains('sehe ich nicht')));
-      expect(a.text, contains('Druckfassung ist aus dem Feld geschrieben'));
+      expect(a.text, contains('druckt Moodle aus dem Text über dem Rahmen'));
     });
 
     test('Element: geänderte Druckfassung bleibt, Parameter ersetzt', () async {
@@ -1368,8 +1370,8 @@ void main() {
       final datei = File(p.join(ordner, 'page.html'));
       datei.writeAsStringSync(
         datei.readAsStringSync().replaceFirst(
-          'd-print-block">\n<p>Erster Satz.</p>',
-          'd-print-block">\n<p>Erster Satz für den Druck.</p>',
+          'd-print-block">\n',
+          'd-print-block">\n<p>Erster Satz für den Druck.</p>\n',
         ),
       );
       final a = await rufe(werkzeuge.element, {
@@ -1378,8 +1380,9 @@ void main() {
       }, true);
       expect(a.text, contains('Er weicht vom Feld aufgabentext ab'));
       expect(a.text, contains('unverändert übernommen'));
-      expect(a.text, contains('<p>Erster Satz für den Druck.</p>'));
-      expect(a.text, isNot(contains('<p>Ein anderer zweiter Satz.</p>')));
+      final ausschnitt = a.text.split('Der Rahmen im Text').first;
+      expect(ausschnitt, contains('<p>Erster Satz für den Druck.</p>'));
+      expect(ausschnitt, isNot(contains('<p>Ein anderer zweiter Satz.</p>')));
       final b = await rufe(werkzeuge.element, {
         'aufgabe': mitText(geaendert),
         'ordner': ordner,
@@ -1388,6 +1391,49 @@ void main() {
       expect(b.text, contains('<p>Neu gedruckt.</p>'));
       expect(b.text, isNot(contains('für den Druck.</p>\n<p><strong>')));
     });
+
+    test('Element: ein doppelt gedruckter Aufgabentext entfällt in der '
+        'Druckfassung', () async {
+      final text = aufgabentextAlsHtml(bisher);
+      final ordner = await legeSeite('<h4>Auftrag</h4>\n$text');
+      final page = File(p.join(ordner, 'page.html'));
+      // So schrieben es frühere Fassungen des Plugins.
+      page.writeAsStringSync(
+        page.readAsStringSync().replaceFirst(
+          'd-print-block">\n',
+          'd-print-block">\n$text\n',
+        ),
+      );
+      final a = await rufe(werkzeuge.element, {
+        'aufgabe': mitText(bisher),
+        'ordner': ordner,
+      }, true);
+      final ausschnitt = a.text.split('Der Rahmen im Text').first;
+      expect(ausschnitt, isNot(contains('Erster Satz.')));
+      expect(a.text, contains('druckt Moodle aus dem Text über dem Rahmen'));
+      expect(a.text, isNot(contains('Fehlt er auf der Seite')));
+    });
+
+    test(
+      'Element: steht der Aufgabentext nur im Druck, bleibt er dort',
+      () async {
+        final ordner = await legeSeite('');
+        final page = File(p.join(ordner, 'page.html'));
+        page.writeAsStringSync(
+          page.readAsStringSync().replaceFirst(
+            'd-print-block">\n',
+            'd-print-block">\n${aufgabentextAlsHtml(bisher)}\n',
+          ),
+        );
+        final a = await rufe(werkzeuge.element, {
+          'aufgabe': mitText(geaendert),
+          'ordner': ordner,
+        }, true);
+        final ausschnitt = a.text.split('Der Rahmen im Text').first;
+        expect(ausschnitt, contains('<p>Ein anderer zweiter Satz.</p>'));
+        expect(a.text, contains('nicht gleich über dem Rahmen'));
+      },
+    );
 
     test(
       'Element ohne Seite daneben: die Grenze steht in der Antwort',
@@ -1398,6 +1444,10 @@ void main() {
           'ordner': ordner.path,
         }, true);
         expect(neu.text, isNot(contains('sehe ich nicht')));
+        // Der Aufgabentext steht einmal da: als Text für die Seite.
+        final text = aufgabentextAlsHtml(bisher);
+        expect(text.allMatches(neu.text), hasLength(1));
+        expect(neu.text, contains('setz ihn vor den Rahmen:\n$text'));
         final a = await rufe(werkzeuge.lesen, {
           'datei': elementIn(ordner.path),
         }, true);

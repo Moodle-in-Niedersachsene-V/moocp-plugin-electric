@@ -24,13 +24,13 @@ import 'package:test/test.dart';
 
 const _version = '2026101500';
 
-/// Eine Liste, deren neueste Engine Lösungen erst ab Engine 2 öffnet.
+/// Eine Liste, deren neueste Engine Lösungen erst ab Engine 3 öffnet.
 const _liste = [
   ...engineListe,
   EngineEintrag(
-    nummer: 2,
+    nummer: 3,
     aufgabendatenUnvertraeglich: false,
-    oeffnetLoesungenAb: 2,
+    oeffnetLoesungenAb: 3,
     neuLogik: 'x',
   ),
 ];
@@ -40,13 +40,23 @@ String _lies(String pfad) =>
 
 void main() {
   test('die Liste beginnt mit dem Schritt von 0 auf 1', () {
-    final e = engineListe.single;
+    final e = engineListe.first;
     expect(e.nummer, 1);
     expect(e.aufgabendatenUnvertraeglich, isFalse);
     expect(e.oeffnetLoesungenAb, 0);
     expect(e.neuLogik, e.neuStromlaufplan);
     expect(e.neuLogik, startsWith('Die Aufgabe trägt jetzt die Nummer'));
-    expect(aktuelleEngine, 1);
+  });
+
+  test('Engine 2 verpackt den Code und nimmt Aufgaben und Lösungen von allen '
+      'davor', () {
+    final e = engineListe.last;
+    expect(e.nummer, 2);
+    expect(e.aufgabendatenUnvertraeglich, isFalse);
+    expect(e.oeffnetLoesungenAb, 0);
+    expect(e.neuLogik, contains('Frageformular'));
+    expect(e.neuStromlaufplan, e.neuLogik);
+    expect(aktuelleEngine, 2);
   });
 
   group('Lesen', () {
@@ -101,15 +111,15 @@ void main() {
 
   group('Stand einer neu erzeugten Aufgabe', () {
     test('ohne Vorgänger beide aktuell, mit Vorgänger bleibt abgaben_ab', () {
-      expect(neuerEngineStand(null), const EngineStand(1, 1));
-      expect(neuerEngineStand(EngineStand.ohneNummer), const EngineStand(1, 0));
+      expect(neuerEngineStand(null), const EngineStand(2, 2));
+      expect(neuerEngineStand(EngineStand.ohneNummer), const EngineStand(2, 0));
     });
 
     test('öffnet die neueste Engine die alten Lösungen nicht, beginnt '
         'abgaben_ab neu', () {
       expect(
         neuerEngineStand(const EngineStand(1, 1), liste: _liste),
-        const EngineStand(2, 2),
+        const EngineStand(3, 3),
       );
     });
 
@@ -150,7 +160,7 @@ void main() {
       planKern.freigeben();
     });
 
-    test('neue Frage und neues Element tragen 1 und 1, die Aufgabe bleibt '
+    test('neue Frage und neues Element tragen 2 und 2, die Aufgabe bleibt '
         'ohne Zahlen', () {
       final frage = logik_frage.StackFrageErzeuger(
         kern,
@@ -163,17 +173,17 @@ void main() {
         zufall: Random(7),
       ).erzeuge(planAufgabe);
       for (final f in [frage, planStackFrage]) {
-        expect(f.variablen, endsWith('\nlk_engine: 1;\nlk_abgaben_ab: 1;'));
+        expect(f.variablen, endsWith('\nlk_engine: 2;\nlk_abgaben_ab: 2;'));
         expect(
           f.alsXml(_version),
-          contains('lk_engine: 1;\nlk_abgaben_ab: 1;</text>'),
+          contains('lk_engine: 2;\nlk_abgaben_ab: 2;</text>'),
         );
       }
       for (final e in [
         element.erzeuge(aufgabe),
         planElement.erzeuge(planAufgabe),
       ]) {
-        expect(EngineStand.ausElement(e.html), const EngineStand(1, 1));
+        expect(EngineStand.ausElement(e.html), const EngineStand(2, 2));
       }
       expect(aufgabe.alsJson().keys, isNot(contains('engine')));
     });
@@ -185,7 +195,7 @@ void main() {
         zufall: Random(7),
       ).erzeuge(aufgabe);
       final ohne = frage.variablen.replaceAll(
-        '\nlk_engine: 1;\nlk_abgaben_ab: 1;',
+        '\nlk_engine: 2;\nlk_abgaben_ab: 2;',
         '',
       );
       for (final variablen in [frage.variablen, ohne]) {
@@ -201,7 +211,7 @@ void main() {
       final html = element.erzeuge(aufgabe).html;
       for (final datei in [
         html,
-        html.replaceFirst('${const EngineStand(1, 1).elementBlock}\n', ''),
+        html.replaceFirst('${const EngineStand(2, 2).elementBlock}\n', ''),
       ]) {
         expect(logik.aufgabeAusElement(datei).alsJson(), aufgabe.alsJson());
       }
@@ -219,7 +229,7 @@ void main() {
         ..createSync(recursive: true);
       final neu = element.erzeuge(aufgabe);
       File(p.join(dateien.path, neu.dateiname)).writeAsStringSync(
-        neu.html.replaceFirst('${const EngineStand(1, 1).elementBlock}\n', ''),
+        neu.html.replaceFirst('${const EngineStand(2, 2).elementBlock}\n', ''),
       );
 
       ({EngineStand stand, bool abgabenGefaehrdet}) waehle(
@@ -231,12 +241,12 @@ void main() {
         liste: liste,
       );
       expect(waehle(engineListe), (
-        stand: const EngineStand(1, 0),
+        stand: const EngineStand(2, 0),
         abgabenGefaehrdet: false,
       ));
       final mitListe = waehle(_liste);
       expect(mitListe, (
-        stand: const EngineStand(2, 2),
+        stand: const EngineStand(3, 3),
         abgabenGefaehrdet: true,
       ));
 
