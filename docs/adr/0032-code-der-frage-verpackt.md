@@ -28,7 +28,7 @@ Editor und Musterlösung einer Frage sind JavaScript in zwei Blöcken `[[jsxgrap
 
 ## Grenzen
 
-- **In Moodle noch nicht gemessen:** Dass eine Frage der Engine 2 das Speichern im Frageformular übersteht, zeigt bisher nur ein Test mit einer Nachbildung der Umformung, die an einer Frage der Engine 1 beobachtet wurde.
+- **In Moodle gemessen** an einer Logikfrage und einer Stromlaufplanfrage mit LOGO!: Nach zweimaligem Speichern im Frageformular ist der verpackte Code beider Blöcke Zeichen für Zeichen gleich, die Testfälle bestehen, und der Editor startet in der Vorschau. Der Texteditor fasst nur die Leerzeichen und Umbrüche im Starter zusammen. Nicht beobachtet ist dort der Start der Musterlösung nach dem Speichern; ihr Starter ist bis auf den Blocknamen derselbe.
 - moocp sucht im Text einer Frage nach verbotenen Wörtern. Im verpackten Code findet diese Suche nichts mehr, auch nichts Verbotenes. Es bleiben die Prüfung des Plugins vor dem Verpacken und die Abschottung des Rahmens durch STACK; an beidem ändert sich nichts.
 - Der Code läuft über `Function`. Verbietet eine Instanz das im Rahmen von STACK (`unsafe-eval` in ihrer Policy), startet der Editor nicht und meldet es im Kasten.
 - Ein Eingriff in die Fragenvariablen macht auch die Aufgabe unlesbar; dann hilft nur die KI mit der Lehrkraft.
