@@ -646,10 +646,17 @@ FrageText? frageTextAusXml(String marke, String xml) {
   }
   final html = ausgeglichen(ueber);
   final uebriges = stelle.umEditor(text, papier?.ende ?? ende);
+  final umschlossen = schliesstFremdes(uebriges);
+  if (umschlossen && haengtVonStackAb(ueber)) {
+    return unklar(
+      'Ein Block von STACK (etwa [[if]]) öffnet über dem Editor einen Behälter, '
+      'der erst hinter dem Editor endet.',
+    );
+  }
   return (
     html: html,
     unklar: null,
-    behaelter: html != ueber && schliesstFremdes(uebriges),
+    behaelter: html != ueber && umschlossen,
     papier: papier == null ? null : text.substring(papier.start, papier.ende),
     uebriges: ohneInhalt(uebriges) ? '' : uebriges,
     dateien: dateien,

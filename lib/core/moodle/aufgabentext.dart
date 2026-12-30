@@ -241,9 +241,14 @@ typedef _Offen = ({String name, int start, int ende});
   return (offen: offen, schliesstFremdes: schliesstFremdes);
 }
 
-/// Schließt [html] ein Element, das darin nicht beginnt?
+/// Hängt es von einem Block von STACK ab, welche Elemente am Ende von [html]
+/// offen sind?
+bool haengtVonStackAb(String html) => _offeneMarken(html) == null;
+
+/// Schließt [html] ein Element, das darin nicht beginnt, oder kann es das je nach
+/// Zweig eines Blocks von STACK?
 bool schliesstFremdes(String html) =>
-    _offeneMarken(html)?.schliesstFremdes ?? false;
+    _offeneMarken(html)?.schliesstFremdes ?? true;
 
 /// [html], der Anfang eines längeren Texts, mit dem Ende der Elemente, die an
 /// der Schnittstelle noch offen sind. Ein offenes Element, in dem noch nichts

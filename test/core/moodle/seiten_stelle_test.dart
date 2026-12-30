@@ -256,6 +256,10 @@ void main() {
       '<img src="${_entwurf}foto.png">',
       '<a href="https://example.org">x</a>',
       '<img src="${_entwurf}b-bauteile.svg">',
+      '<svg width="9"></svg>',
+      '<object data="x.pdf"></object>',
+      '<span style="background:url(${_entwurf}foto.png)"></span>',
+      '<img src="${_entwurf}a-bauteile.svg" srcset="${_entwurf}foto.png 2x">',
     ]) {
       fall(
         'fremder Inhalt $fremd',

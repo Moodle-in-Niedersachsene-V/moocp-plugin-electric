@@ -127,20 +127,59 @@ bool druckAusFeld(String druck, String? feld) =>
     (druck.isEmpty && (feld == null || feld.isEmpty)) ||
     (druck.isNotEmpty && entsprichtFeld(druck, feld));
 
-/// Zeigt [marke] in einer Papierfassung etwas anderes als ein Bild der Aufgabe
+/// Elemente mit eigenem Inhalt, die das Plugin in keiner Papierfassung schreibt.
+const _eingebettet = {
+  'audio', 'canvas', 'embed', 'iframe', 'math', 'object', 'svg', 'video', //
+};
+
+/// Weitere Attribute, deren Wert eine Adresse ist.
+const _bildAdressen = {'background', 'data', 'poster', 'srcset'};
+
+final _dateiverweis = RegExp(
+  r'(?:@@PLUGINFILE@@|/draftfile\.php|/pluginfile\.php)/[^\s"'
+  "'"
+  r'()<>,]*',
+);
+final _stilAdresse = RegExp(r'url\(\s*([^)]*)\)', caseSensitive: false);
+
+/// Bringt [marke] in eine Papierfassung etwas anderes als ein Bild der Aufgabe
 /// mit dem Dateinamenstamm [stamm]?
-bool _verweistAufFremdes(_Marke marke, String? stamm) => _adressen.any((a) {
-  if (marke.wert(a) == null) return false;
-  final datei = a == 'src' ? marke.eigeneDatei(a) : null;
-  return stamm == null || !istPapierDatei(stamm, datei);
-});
+bool _bringtFremdes(_Marke marke, String? stamm) {
+  if (marke.schliessend) return false;
+  if (_eingebettet.contains(marke.name)) return true;
+  bool eigenes(String adresse) =>
+      stamm != null &&
+      _eigeneAdresse.hasMatch(adresse) &&
+      istPapierDatei(stamm, _dateiname(adresse));
+  for (final (:name, start: _, ende: _, roh: _) in marke.attribute) {
+    final wert = marke.wert(name)!.trim();
+    if (name == 'src') {
+      if (!eigenes(wert)) return true;
+    } else if (name == 'href') {
+      return true;
+    } else {
+      final adressen = [
+        for (final m in _dateiverweis.allMatches(wert)) m[0]!,
+        if (name == 'style')
+          for (final m in _stilAdresse.allMatches(wert))
+            m[1]!.replaceAll(RegExp('["\']'), '').trim(),
+      ];
+      if (!adressen.every(eigenes) ||
+          adressen.isEmpty && _bildAdressen.contains(name) && wert != '') {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 /// Was eine Papierfassung aus Moodle vom Plugin unterscheidet: die [zeilen] ihres
-/// Texts, die es nicht schreibt, die [verweise] (Marken im Quelltext) auf andere
-/// Dateien und Seiten, und ob Text des Plugins [fehlt].
+/// Texts, die es nicht schreibt, das [fremde] ohne Text (Marken im Quelltext, die
+/// etwas einbetten oder auf andere Dateien und Seiten zeigen), und ob Text des
+/// Plugins [fehlt].
 typedef PapierAbweichung = ({
   List<String> zeilen,
-  List<String> verweise,
+  List<String> fremde,
   bool fehlt,
 });
 
@@ -149,16 +188,16 @@ typedef PapierAbweichung = ({
 /// Bilder der Aufgabe zählen nicht, auch nicht ihre Beschreibung: Sie ist je
 /// nach Fassung des Plugins anders.
 PapierAbweichung papierAbweichung(String papier, String? erzeugt) {
-  final (:text, :verweise) = _papierInhalt(papier);
+  final (:text, :fremde) = _papierInhalt(papier);
   final soll = erzeugt == null ? <String>[] : _papierInhalt(erzeugt).text;
   final eigene = [
     for (final z in text)
       if (!soll.remove(z)) z,
   ];
-  return (zeilen: eigene, verweise: verweise, fehlt: soll.isNotEmpty);
+  return (zeilen: eigene, fremde: fremde, fehlt: soll.isNotEmpty);
 }
 
-({List<String> text, List<String> verweise}) _papierInhalt(String papier) {
+({List<String> text, List<String> fremde}) _papierInhalt(String papier) {
   final marken = _marken(papier);
   final stamm = [
     for (final m in marken)
@@ -167,10 +206,10 @@ PapierAbweichung papierAbweichung(String papier, String? erzeugt) {
   ].firstOrNull;
   final ohneBilder = StringBuffer();
   var ab = 0;
-  final verweise = <String>[];
+  final fremde = <String>[];
   for (final m in marken) {
-    if (_verweistAufFremdes(m, stamm)) {
-      verweise.add(papier.substring(m.start, m.ende));
+    if (_bringtFremdes(m, stamm)) {
+      fremde.add(papier.substring(m.start, m.ende));
     } else if (m.name == 'img') {
       ohneBilder.write(papier.substring(ab, m.start));
       ab = m.ende;
@@ -183,7 +222,7 @@ PapierAbweichung papierAbweichung(String papier, String? erzeugt) {
       for (final z in text.split('\n'))
         if (z.isNotEmpty) z,
     ],
-    verweise: verweise,
+    fremde: fremde,
   );
 }
 
@@ -320,7 +359,7 @@ final class SeitenStelle {
     // Ein Bild oder ein Verweis der Lehrkraft ginge mit dem Block verloren, und
     // eine Seite hat in Moodle keine alten Versionen.
     final fremd = papier._innen.any(
-      (m) => m.start >= papier._abBildern && _verweistAufFremdes(m, stamm),
+      (m) => m.start >= papier._abBildern && _bringtFremdes(m, stamm),
     );
     if (fremd) {
       throw const StelleUnklar(
@@ -500,7 +539,7 @@ final class _Marke {
   String? datei(String attribut) {
     final adresse = wert(attribut)?.trim();
     if (adresse == null || !_dateiadresse.hasMatch(adresse)) return null;
-    return _dekodiert(adresse.split(RegExp('[?#]')).first.split('/').last);
+    return _dateiname(adresse);
   }
 
   /// Wo die Datei liegt, auf die das Attribut zeigt: gleich nur für dieselbe
@@ -521,6 +560,9 @@ final class _Marke {
       ? datei(attribut)
       : null;
 }
+
+String _dateiname(String adresse) =>
+    _dekodiert(adresse.split(RegExp('[?#]')).first.split('/').last);
 
 String _dekodiert(String adresse) {
   try {

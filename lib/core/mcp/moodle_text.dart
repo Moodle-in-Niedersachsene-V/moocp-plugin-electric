@@ -50,8 +50,8 @@ String _papierHinweis(String? papier, String Function() erzeugt) {
   } on Exception {
     soll = null;
   }
-  final (:zeilen, :verweise, :fehlt) = papierAbweichung(papier, soll);
-  final eigenes = [...zeilen, for (final v in verweise) gekuerzt(v, 300)];
+  final (:zeilen, :fremde, :fehlt) = papierAbweichung(papier, soll);
+  final eigenes = [...zeilen, for (final f in fremde) gekuerzt(f, 300)];
   if (eigenes.isEmpty) {
     return fehlt
         ? '\nAchtung: In der Papierfassung in Moodle fehlt Text, den das Plugin '

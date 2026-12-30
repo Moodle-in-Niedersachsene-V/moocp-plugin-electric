@@ -276,6 +276,28 @@ void main() {
         '<img src="@@PLUGINFILE@@/muehle-vorlage.svg">',
         'muehle-vorlage.svg',
       ),
+      ('Zeichnung ohne Text', '<svg width="9"><path d="M0"/></svg>', '<svg'),
+      ('Objekt', '<object data="x.pdf"></object>', 'x.pdf'),
+      (
+        'Hintergrundbild',
+        '<div style="background:url(&quot;@@PLUGINFILE@@/a.png&quot;)"></div>',
+        'a.png',
+      ),
+      (
+        'Hintergrundbild von außen',
+        '<div style="background: url(https://x.example/b)"></div>',
+        'x.example/b',
+      ),
+      (
+        'Vorschaubild',
+        '<video poster="@@PLUGINFILE@@/film.png"></video>',
+        'film.png',
+      ),
+      (
+        'Datei in einem anderen Attribut',
+        '<div data-x="https://m.example/pluginfile.php/1/f/a.png"></div>',
+        'pluginfile.php/1/f/a.png',
+      ),
     ]) {
       test('$was: die Antwort nennt ihn', () {
         for (final neu in [null, '<p>Neu.</p>']) {
@@ -298,6 +320,10 @@ void main() {
         _papier.replaceAll('\n', '\r\n  '),
         _papier.replaceFirst('alt="B"', 'alt="Wortlaut früherer Fassungen"'),
         _papier.replaceAll('pumpe-', 'alter-name-'),
+        _papier.replaceFirst(
+          'alt="B"',
+          'alt="B" data-y="@@PLUGINFILE@@/pumpe-bausteine.svg"',
+        ),
         mit('<p>&nbsp;</p>'),
       ]) {
         expect(_waehle(lies(papier)).hinweis, isNot(contains('Papierfassung')));
@@ -379,6 +405,29 @@ void main() {
         expect(_waehle(t, neu: '<p>Neu.</p>').html, '<p>Neu.</p>');
       });
     }
+  });
+
+  group('ein Behälter, den ein Zweig von STACK öffnet', () {
+    const zweige =
+        '[[if test="a"]]<div class="a">[[else]]<div class="b">[[/if]]';
+
+    for (final (was, hinten) in [
+      ('endet hinter dem Editor', '</div>'),
+      ('endet dort in einem Zweig', '[[if test="a"]]</div>[[/if]]'),
+    ]) {
+      test('$was: nichts entsteht ohne aufgabentext', () {
+        final t = _lies('${_frage('$zweige<p>Text</p>')}$hinten');
+        expect(t.html, isNull);
+        expect(_hinweis(t), contains('Block von STACK'));
+        expect(() => _waehle(t), throwsA(isA<Anleitung>()));
+        expect(_waehle(t, neu: '<p>Neu.</p>').html, '<p>Neu.</p>');
+      });
+    }
+
+    test('endet über dem Editor: der Text bleibt zeichengleich', () {
+      const ueber = '$zweige<p>Text</p></div>';
+      expect(_lies('${_frage(ueber)}<p>Darunter</p>').html, ueber);
+    });
   });
 
   test('ein nie geschlossener Absatz ist kein Behälter um den Editor', () {
