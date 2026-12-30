@@ -1056,6 +1056,7 @@ versorgung: null,
 eingaenge: null,
 ausgaenge: null,
 adressen: null,
+angeboten: true,
 };
 Object.assign(e, felder);
 EINTRAEGE[typ] = Object.freeze(e);
@@ -1106,17 +1107,17 @@ gruppe: 'Kontakte', verzoegerung: 'abfall', buchstaben: null, anschlussregel: 'h
 kontakt('oeffner_abfall', 'Öffner, abfallverzögert', 'oe', {
 gruppe: 'Kontakte', verzoegerung: 'abfall', buchstaben: null, anschlussregel: 'hilfs_verzoegert',
 });
-function bedienung(stamm, gruppe, nameStamm, antrieb, buchstabe) {
-kontakt(stamm + '_s', nameStamm + ' (Schließer)', 's', {
+function bedienung(stamm, gruppe, nameStamm, antrieb, buchstabe, schliesserFelder) {
+kontakt(stamm + '_s', nameStamm + ' (Schließer)', 's', Object.assign({
 gruppe: gruppe, antrieb: antrieb, buchstaben: [buchstabe], anschlussregel: 'hilfs',
-});
+}, schliesserFelder));
 kontakt(stamm + '_oe', nameStamm + ' (Öffner)', 'oe', {
 gruppe: gruppe, antrieb: antrieb, buchstaben: [buchstabe], anschlussregel: 'hilfs',
 });
 }
 bedienung('taster', 'Betätigung', 'Taster', 'taster', 'S');
 bedienung('schalter', 'Betätigung', 'Schalter', 'schalter', 'S');
-bedienung('nothalt', 'Betätigung', 'Not-Halt', 'not_halt', 'S');
+bedienung('nothalt', 'Betätigung', 'Not-Halt', 'not_halt', 'S', { angeboten: false });
 bedienung('grenztaster', 'Sensoren', 'Grenztaster', 'grenztaster', 'B');
 bedienung('naeherung', 'Sensoren', 'Näherungsschalter', 'naeherungsschalter', 'B');
 neu('spule', 'Spulen', 'Spule', {
@@ -1203,6 +1204,9 @@ return GRUPPEN.slice();
 function typenDerGruppe(gruppe) {
 return typen().filter((e) => e.gruppe === gruppe);
 }
+function angeboteneDerGruppe(gruppe) {
+return typenDerGruppe(gruppe).filter((e) => e.angeboten);
+}
 function schutzfunktionen(art) {
 const e = typen().find((x) => x.rolle === 'schutz' && x.antrieb === art);
 if (e === undefined) return [];
@@ -1253,7 +1257,7 @@ return v !== null && typeof v === 'object' && !Array.isArray(v);
 return {
 hat, istObjekt, BESCHRIFTUNG_STUFEN,
 RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, TEXT_ZEICHEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
-eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
+eintrag, typen, typenDerGruppe, angeboteneDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
 schutzfunktionen, entspricht,
 kennzeichenSchluessel, zerlegeKennzeichen, beschriftungsstufen,
 };
@@ -12709,7 +12713,7 @@ function baue(k) {
 const leiste = h('div', { class: 'le-bausteine-innen' });
 const eintraege = [];
 Bib.gruppen().forEach((name) => {
-const typen = Bib.typenDerGruppe(name);
+const typen = Bib.angeboteneDerGruppe(name);
 if (!typen.length) return;
 leiste.append(h('div', { class: 'le-gruppe', text: name }));
 eintraegeDerGruppe(typen).forEach((eintrag) => {
@@ -14789,7 +14793,7 @@ return dom.ohneBrowser(() => {
 const inhalt = [];
 let y = DRUCK_RAND;
 Bib.gruppen().forEach((gruppe) => {
-const typen = Bib.typenDerGruppe(gruppe);
+const typen = Bib.angeboteneDerGruppe(gruppe);
 if (!typen.length) return;
 inhalt.push(s('text', { class: 'sp-text sp-fett', x: DRUCK_RAND, y: y + 12, 'font-size': 14, text: gruppe }));
 y += 20;

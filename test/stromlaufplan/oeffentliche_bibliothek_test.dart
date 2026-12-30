@@ -18,20 +18,20 @@ import 'package:test/test.dart';
 import '../support/plan_frage_beispiel.dart';
 
 /// Die Punkte, die die Bewertung den Lösungen der Beispiele gibt (Höchstpunkte:
-/// selbsthaltung 25, sonst 30).
+/// selbsthaltung 31, sonst 30).
 const _erwartet = <String, Map<String, int>>{
   'selbsthaltung': {
-    'aus-als-schliesser': 6,
-    'beschriftung-falsch': 20,
+    'aus-als-schliesser': 12,
+    'beschriftung-falsch': 26,
     'flattert': 0,
-    'kurzschluss-taster': 10,
+    'kurzschluss-taster': 16,
     'leer': 0,
     'motor-am-netz': 22,
-    'muster': 25,
-    'ohne-selbsthaltung': 22,
-    'ohne-sicherung': 23,
+    'muster': 31,
+    'ohne-selbsthaltung': 28,
+    'ohne-sicherung': 29,
     'pol-ueberbrueckt': 23,
-    'schuetz-dauernd-erregt': 5,
+    'schuetz-dauernd-erregt': 11,
   },
   'wendeschuetz': {
     'beschriftung-falsch': 19,
@@ -191,8 +191,8 @@ void main() {
         expect(kern.aufgabeFehler(aufgabe), isEmpty);
         final [bericht] = kern.bewerte(aufgabe, [aufgabe.musterloesung!]);
         expect(bericht.gueltig, isTrue);
-        expect(bericht.punkte, 24);
-        expect(bericht.hoechstpunkte, 24);
+        expect(bericht.punkte, 30);
+        expect(bericht.hoechstpunkte, 30);
         expect(PlanBewertung(kern).teilloesungen(aufgabe), isNotEmpty);
       });
 
@@ -282,21 +282,21 @@ void main() {
           'selbsthaltung',
           ans1: a.ans1,
           ans2: a.ans2,
-          ans3: [25, ...teile.skip(1)].join(';'),
+          ans3: [31, ...teile.skip(1)].join(';'),
         ),
       );
       expect(g.bestaetigt, isFalse);
-      expect(g.auswertung!.punkte, 25);
+      expect(g.auswertung!.punkte, 31);
       expect(g.antwortPasst, isTrue);
-      expect(g.bericht.punkte, 22);
-      expect(g.neueAuswertung!.punkte, 22);
+      expect(g.bericht.punkte, 28);
+      expect(g.neueAuswertung!.punkte, 28);
     });
 
     test('Punkte über dem Höchstwert und geänderter Text: nicht bestätigt', () {
       final a = antwort('selbsthaltung', 'muster');
       final teile = a.ans3.split(';');
       for (final ans3 in [
-        [26, ...teile.skip(1)].join(';'),
+        [32, ...teile.skip(1)].join(';'),
         '${a.ans3} x',
         'Auswertung',
         '',
@@ -325,7 +325,7 @@ void main() {
       );
       expect(g.auswertung, isNull);
       expect(g.bestaetigt, isFalse);
-      expect(g.bericht.punkte, 25);
+      expect(g.bericht.punkte, 31);
     });
 
     test('ans2 eines anderen Plans: passt nicht zu ans1', () {
@@ -342,8 +342,8 @@ void main() {
       expect(g.antwortPasst, isFalse);
       // ans1 und ans3 gehören zusammen; die Frage nähme sie an.
       expect(g.bestaetigt, isTrue);
-      expect(g.auswertung!.punkte, 25);
-      expect(g.bericht.punkte, 22);
+      expect(g.auswertung!.punkte, 31);
+      expect(g.bericht.punkte, 28);
     });
 
     test('ans1 oder ans3 einer anderen Frage: nicht bestätigt', () {
@@ -478,7 +478,7 @@ void main() {
         expect(g.bestaetigt, isFalse);
         expect(g.auswertung, isNull);
         expect(g.antwortPasst, isTrue);
-        expect(g.bericht.punkte, 25);
+        expect(g.bericht.punkte, 31);
       });
     }
 

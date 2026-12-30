@@ -443,7 +443,7 @@ void main() {
           'gegenproben': [erste],
         }),
       );
-      expect(frage.tests[2].punkte, closeTo(7 / 25, 0.0001));
+      expect(frage.tests[2].punkte, closeTo(7 / 31, 0.0001));
     });
 
     test('ein zu langer Rückmeldetext wird gekürzt, der Hash passt dazu', () {

@@ -323,7 +323,7 @@ void main() {
         mitK1(beispielAufgabe('selbsthaltung')),
         selbsthaltungMitLogo(),
       );
-      expect([b['punkte'], b['hoechstpunkte'], b['zustaende']], [25, 25, 9]);
+      expect([b['punkte'], b['hoechstpunkte'], b['zustaende']], [31, 31, 9]);
       expect(b['hinweise'], isEmpty);
     });
 

@@ -165,6 +165,14 @@ void main() {
       }
     });
 
+    test('den Not-Halt gibt es nur als Öffner', () {
+      final texte = [
+        for (final k in svg.alle)
+          if (k.name == 'text') k.text.toString(),
+      ];
+      expect(texte.where((t) => t.contains('Not-Halt')), hasLength(1));
+    });
+
     test('die Symbole tragen keine Anschlussbezeichnungen', () {
       for (final klasse in [
         'sp-anschlusstext',

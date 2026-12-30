@@ -136,6 +136,26 @@ void main() {
       expect(eintrag('spule_anzug')['name'], 'Spule, anzugverzögert');
     });
 
+    test('nur der Not-Halt als Schließer wird nicht angeboten', () {
+      final alle = (kern.rufe('PlanBibliothek.typen') as List).cast<Map>();
+      expect(
+        [
+          for (final e in alle)
+            if (e['angeboten'] != true) e['typ'],
+        ],
+        ['nothalt_s'],
+      );
+      final betaetigung = kern.rufe('PlanBibliothek.angeboteneDerGruppe', [
+        'Betätigung',
+      ]) as List;
+      expect(
+        [for (final e in betaetigung) (e as Map)['typ']],
+        ['taster_s', 'taster_oe', 'schalter_s', 'schalter_oe', 'nothalt_oe'],
+      );
+      // Vorhandene Pläne kennt die Bibliothek weiter.
+      expect(eintrag('nothalt_s')['name'], 'Not-Halt (Schließer)');
+    });
+
     test('unbekannter Typ gibt null', () {
       expect(kern.rufe('PlanBibliothek.eintrag', ['gibtsnicht']), isNull);
       expect(kern.rufe('PlanBibliothek.eintrag', ['toString']), isNull);

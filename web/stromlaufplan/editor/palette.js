@@ -29,7 +29,7 @@
     throw new Error('PlanPalette: PlanBibliothek, PlanSymbole, PlanEinrasten, PlanBeschriftung und die gemeinsamen Editor-Dateien müssen vorher geladen sein.');
   }
   const { h, s } = EditorTeile.dom;
-  /** Die Einträge der Leiste: je Typ der Bibliothek einer, bei Schienen je Leiter einer (sie unterscheiden sich nur im Feld `leiter`). */
+  /** Die Einträge der Leiste: je angebotenem Typ der Bibliothek einer, bei Schienen je Leiter einer (sie unterscheiden sich nur im Feld `leiter`). */
   function eintraegeDerGruppe(typen) {
     const liste = [];
     typen.forEach((e) => {
@@ -54,7 +54,7 @@
     const leiste = h('div', { class: 'le-bausteine-innen' });
     const eintraege = [];
     Bib.gruppen().forEach((name) => {
-      const typen = Bib.typenDerGruppe(name);
+      const typen = Bib.angeboteneDerGruppe(name);
       if (!typen.length) return;
       leiste.append(h('div', { class: 'le-gruppe', text: name }));
       eintraegeDerGruppe(typen).forEach((eintrag) => {

@@ -6,6 +6,7 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 - Logikaufgaben: Aus einer Aufgabe mit Mängeln erzeugt das Plugin keine Frage und kein Element mehr; reine Übungen ohne Musterlösung oder ohne Anforderungen gehen weiter
 - Behoben: Eigene Blöcke der Lehrkraft über dem Editor bleiben beim Neuerzeugen einer Frage erhalten; was sich nicht übernehmen lässt, wird genannt
+- Stromlaufplan: Den Not-Halt gibt es nur noch als Öffner; vorhandene Pläne mit Not-Halt-Schließer bleiben wie bisher
 
 ## 0.10.2
 

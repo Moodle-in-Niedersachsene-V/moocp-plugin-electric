@@ -112,7 +112,7 @@ Eine vollständige Aufgabe (die Selbsthaltung mit Meldeleuchte; Leitungen mit `v
 |---|---|---|---|
 | `taster` | `taster_s`, `taster_oe` | S | betätigt (gedrückt) |
 | `schalter` | `schalter_s`, `schalter_oe` | S | betätigt (eingeschaltet, rastet) |
-| `not_halt` | `nothalt_s`, `nothalt_oe` | S | betätigt (gedrückt, rastet) |
+| `not_halt` | `nothalt_oe` (siehe unten) | S | betätigt (gedrückt, rastet) |
 | `grenztaster` | `grenztaster_s`, `grenztaster_oe` | B | betätigt |
 | `naeherungsschalter` | `naeherung_s`, `naeherung_oe` | B | betätigt |
 | `sicherung` | `sicherung1`, `sicherung3` | F | ausgelöst |
@@ -157,13 +157,15 @@ Ein Plan (`ausgangsstellung`, `musterloesung`, `gegenproben[].schaltung`) ist `{
 | `sicherung3`, `ls3`, `motorschutzschalter`, `motorschutzrelais`, `hauptkontakt3` | `o1`, `u1`, `o2`, `u2`, `o3`, `u3` (Pole im Abstand 20 nach rechts) | 1-2, 3-4, 5-6 |
 | `schliesser`, `oeffner` (Kontakt eines Schützes, Zeitrelais oder Schutzorgans) | `o`, `u` | Schließer x3-x4, Öffner x1-x2 mit Ordnungsziffer x, je Betriebsmittel eine andere (13-14 und 23-24); am Motorschutzrelais Öffner 95-96, Schließer 97-98 |
 | `schliesser_anzug`, `oeffner_anzug`, `schliesser_abfall`, `oeffner_abfall` | `o`, `u` | Schließer x7-x8, Öffner x5-x6 (17-18, 15-16) |
-| `taster_s`, `taster_oe`, `schalter_s`, `schalter_oe`, `nothalt_s`, `nothalt_oe`, `grenztaster_s`, `grenztaster_oe`, `naeherung_s`, `naeherung_oe` | `o`, `u` | wie Hilfskontakte; ohne Ordnungsziffer (3-4, 1-2) ist bei höchstens einem Symbol des Betriebsmittels auch richtig |
+| `taster_s`, `taster_oe`, `schalter_s`, `schalter_oe`, `nothalt_oe`, `grenztaster_s`, `grenztaster_oe`, `naeherung_s`, `naeherung_oe` | `o`, `u` | wie Hilfskontakte; ohne Ordnungsziffer (3-4, 1-2) ist bei höchstens einem Symbol des Betriebsmittels auch richtig |
 | `spule`, `spule_anzug`, `spule_abfall` | `o`, `u` | A1-A2 |
 | `leuchte` | `o`, `u` | wird nicht geprüft |
 | `motor3` | `u1`, `v1`, `w1` oben | fest am Symbol (U1 V1 W1) |
 | `motor6` | `u1`, `v1`, `w1` oben, `w2`, `u2`, `v2` 80 tiefer (Reihenfolge am Klemmbrett) | fest am Symbol |
 | `text` | keine | freier Hinweis („Rechtslauf“), wird nie bewertet |
 | `logo` | oben (`y` 0): `l1` (x 0), `n` (20), `i1` bis `i8` (60, 80 … 200); unten (`y` 140): `q11`, `q12` (0, 20), `q21`, `q22` (60, 80), `q31`, `q32` (120, 140), `q41`, `q42` (180, 200) | fest am Symbol (L1 N I1–I8, Q1–Q4 mit 1 und 2); kein `anschluesse`, kein `dreh` |
+
+Ein Not-Halt ist immer ein Öffner (`nothalt_oe`), damit ein Drahtbruch ihn auslöst; der Editor bietet keinen Schließer an, und du zeichnest keinen. Ein älterer Plan kann noch `nothalt_s` enthalten; er öffnet und wird bewertet wie bisher.
 
 Welcher Anschluss die kleinere Nummer trägt, prüft die Formregel nicht. Symbole mit `o`/`u` sind 40 Pixel hoch.
 

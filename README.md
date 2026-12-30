@@ -34,7 +34,7 @@ Eine Motorsteuerung mit Selbsthaltung in der Simulation, nachdem S1 einmal gedr�
 
 „Lösung prüfen“ zeigt Punkte je Anforderung und je Formregel; hier heißt die Meldeleuchte H1 statt P1:
 
-![Der Stromlaufplan-Editor mit der Rückmeldung rechts: 20 von 25 Punkten, die Leuchte P1 fehlt im Plan](docs/images/stromlaufplan-pruefen.png)
+![Der Stromlaufplan-Editor mit der Rückmeldung rechts: 26 von 31 Punkten, die Leuchte P1 fehlt im Plan](docs/images/stromlaufplan-pruefen.png)
 
 Im Erstellmodus legt die Lehrkraft im Kopf Titel, Aufgabentext, Freigaben und die Stufen der Beschriftung fest und baut Vorgabe und Musterlösung; rechts steht, ob die Musterlösung gegen eine Formregel verstößt:
 
@@ -269,10 +269,10 @@ Element und Testfrage tragen eine Papierfassung wie bei der Logikaufgabe (Abschn
 
 #### Wofür die Punkte taugen
 
-Es gilt, was für die Logikaufgabe steht (Abschnitt [Wofür die Punkte taugen und wofür nicht](#wofür-die-punkte-taugen-und-wofür-nicht)): Die Punkte sagen, was der Plan tut und ob seine Form den Normregeln folgt, nicht wie nah er an der Musterlösung ist. Zwei Beispiele aus der Beispielaufgabe „Motorsteuerung mit Selbsthaltung“ (25 Punkte):
+Es gilt, was für die Logikaufgabe steht (Abschnitt [Wofür die Punkte taugen und wofür nicht](#wofür-die-punkte-taugen-und-wofür-nicht)): Die Punkte sagen, was der Plan tut und ob seine Form den Normregeln folgt, nicht wie nah er an der Musterlösung ist. Zwei Beispiele aus der Beispielaufgabe „Motorsteuerung mit Selbsthaltung“ (31 Punkte):
 
-- **Zu mild:** Ein Plan, in dem der Motor ohne Schütz direkt am Netz hängt, bekommt 22 Punkte, ebenso einer ohne Selbsthaltung. Wie schwer das wiegt, steckt nur in den Gewichten der Anforderungen.
-- **Doppelt gezählt:** Heißt die Meldeleuchte H1 statt P1, fehlt P1 im Plan: Die Anforderung an die Leuchte ist verletzt, und die Formregel Kennzeichen zieht zusätzlich ab (20 Punkte).
+- **Zu mild:** Ein Plan, in dem der Motor ohne Schütz direkt am Netz hängt, bekommt noch 22 Punkte, obwohl „Der Motor hat nur bei angezogenem Q1 Spannung“ mit 8 Punkten die schwerste Anforderung ist; einer ohne Selbsthaltung bekommt 28. Wie schwer ein Mangel wiegt, steckt nur in den Gewichten der Anforderungen.
+- **Doppelt gezählt:** Heißt die Meldeleuchte H1 statt P1, fehlt P1 im Plan: Die Anforderung an die Leuchte ist verletzt, und die Formregel Kennzeichen zieht zusätzlich ab (26 Punkte).
 
 Wer nach Augenmaß bewerten will, trägt die Punkte beim Nachbewerten ein.
 

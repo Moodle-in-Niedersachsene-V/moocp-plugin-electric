@@ -18,14 +18,14 @@ _Fall _f(Set<String>? verletzt, int punkte) =>
 
 final _faelle = <String, Map<String, _Fall>>{
   'selbsthaltung': {
-    'muster': _f({}, 25),
+    'muster': _f({}, 31),
     // Ohne F1 sind Q1 und P1 nicht abgesichert: zwei Verstöße, die 2 Punkte
     // der Absicherung kosten.
-    'ohne-sicherung': _f({}, 23),
+    'ohne-sicherung': _f({}, 29),
     // Ein Fehler in der Leuchte kostet nur ihre Anforderung (P1 fehlt) und je
     // zwei Verstöße gegen Kennzeichen und Anschlüsse.
-    'beschriftung-falsch': _f({'meldung'}, 20),
-    'ohne-selbsthaltung': _f({'selbsthaltung'}, 22),
+    'beschriftung-falsch': _f({'meldung'}, 26),
+    'ohne-selbsthaltung': _f({'selbsthaltung'}, 28),
     // Der Motor am Netz erfüllt „Q1 -> M1“ trivial, nicht aber „M1 -> Q1“; dazu
     // fehlt ihm die Absicherung (ein Verstoß).
     'motor-am-netz': _f({'motor_nur_mit_schuetz'}, 22),
@@ -38,17 +38,17 @@ final _faelle = <String, Map<String, _Fall>>{
       'einschalten',
       'selbsthaltung',
       'kein_kurzschluss',
-    }, 10),
+    }, 16),
     // Ein dauernd erregtes Schütz erfüllt die einseitigen Anforderungen trivial;
     // „einschalten“ und „selbsthaltung“ zählen nicht ohne „ausschalten“, dazu
     // kommt „nur_auf_befehl“ und die Absicherung von Q1 und P1.
-    'schuetz-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 5),
+    'schuetz-dauernd-erregt': _f({'ausschalten', 'nur_auf_befehl'}, 11),
     'aus-als-schliesser': _f({
       'einschalten',
       'selbsthaltung',
       'ausschalten',
       'aus_oeffner',
-    }, 6),
+    }, 12),
     'leer': _f(null, 0),
     'flattert': _f(null, 0),
   },
@@ -310,7 +310,28 @@ void main() {
       expect(verletzt(bericht), {'meldung'});
       // meldung (1 Punkt) und die Absicherung: Q1 und P1 hängen jetzt ohne
       // Schutzorgan an L1, zwei Verstöße bei 2 Punkten.
-      expect(bericht['punkte'], 25 - 1 - 2);
+      expect(bericht['punkte'], 31 - 1 - 2);
+    });
+
+    test('ein vorhandener Plan mit Not-Halt als Schließer wird bewertet', () {
+      // Den Schließer bietet der Editor nicht mehr an; alte Pläne behalten ihn.
+      final aufgabe = kopie(beispielAufgabe('selbsthaltung'));
+      (aufgabe['betriebsmittel'] as List).cast<Map>().singleWhere(
+        (b) => b['kennzeichen'] == 'S0',
+      )['art'] = 'not_halt';
+      Map<String, Object?> mitTyp(String typ) {
+        final plan = kopie(beispielLoesung('selbsthaltung', 'muster'));
+        (plan['bauteile'] as List).cast<Map>().singleWhere(
+          (b) => b['bmk'] == 'S0',
+        )['typ'] = typ;
+        return plan;
+      }
+
+      final oeffner = kern.bericht(aufgabe, mitTyp('nothalt_oe'));
+      expect(oeffner['punkte'], 31);
+      final schliesser = kern.bericht(aufgabe, mitTyp('nothalt_s'));
+      expect(schliesser['gueltig'], isTrue);
+      expect(verletzt(schliesser), contains('aus_oeffner'));
     });
 
     test('ein dauernd erregtes Schütz bekommt höchstens die Hälfte', () {
@@ -360,7 +381,10 @@ void main() {
       final plan = beispielLoesung('selbsthaltung', 'schuetz-dauernd-erregt');
       // Es verliert nur „ausschalten“ (3) und die Absicherung (2).
       expect(kern.bericht(aufgabe, plan)['punkte'], gesamtpunkte(aufgabe) - 5);
-      expect(kern.bericht(beispielAufgabe('selbsthaltung'), plan)['punkte'], 5);
+      expect(
+        kern.bericht(beispielAufgabe('selbsthaltung'), plan)['punkte'],
+        11,
+      );
     });
 
     test(
