@@ -576,7 +576,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'Arbeitsordner von moocp (mit Editor, Rückmeldebaum und Testfällen: '
         'Musterlösung, leere Abgabe, jede Gegenprobe). Die Logikaufgabe steckt '
         'danach vollständig in der Frage und lässt sich mit elektro_logik_lesen '
-        'zurückgewinnen. Vorher elektro_logik_pruefen. Ohne aufgabe nimmt es die '
+        'zurückgewinnen. Vorher elektro_logik_pruefen: Aus einer Aufgabe mit '
+        'Mängeln entsteht keine Frage. Ohne aufgabe nimmt es die '
         'fertige Logikaufgabe aus dem Editor, wenn elektro_logik_editor_lesen '
         'sie nach „Fertig“ geprüft und für in Ordnung befunden hat; war die '
         'Quelle eine STACK-Frage (datei), ist sie dann auch die Vorlage und '
@@ -617,6 +618,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
     aufruf: (aufruf) => _melde(() async {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
+      await _verlangeGepruefte(aufgabe);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final vorlageArgument = textParameter(aufruf.argumente, 'vorlage');
       final aufgabentext = textParameter(aufruf.argumente, 'aufgabentext');
@@ -688,8 +690,10 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'beim Lesen angelegt hat oder den du für aktivitaet_anlegen oder '
         'aendern vorbereitet hast (er muss im Arbeitsordner liegen); ohne '
         '„ordner“ in den eigenen Ordner des Plugins. Vorher '
-        'elektro_logik_pruefen. Ohne aufgabe nimmt es die fertige '
-        'Logikaufgabe aus dem Editor, wenn elektro_logik_editor_lesen sie nach '
+        'elektro_logik_pruefen: Hat die Aufgabe Musterlösung und '
+        'Anforderungen, entsteht bei Mängeln kein Element; eine reine Übung '
+        'ohne eines von beiden geht ohne Prüfung. Ohne aufgabe nimmt es die '
+        'fertige Logikaufgabe aus dem Editor, wenn elektro_logik_editor_lesen sie nach '
         '„Fertig“ geprüft und für in Ordnung befunden hat; war die Quelle ein '
         'Element (datei in dateien/ eines Ordners), ist dessen Ordner dann das '
         'Ziel. Ein Element ist für Lernende lesbar, auch '
@@ -731,6 +735,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
     aufruf: (aufruf) => _melde(() async {
       final ausEditor = aufruf.argumente['aufgabe'] == null;
       final aufgabe = await _aufgabeOderFertige(aufruf);
+      if (aufgabe.bewertbar) await _verlangeGepruefte(aufgabe);
       final arbeitsordner = await Arbeitsordner.ermittle(aufruf.appZugang);
       final quellen = await StackQuellen.ausWebOrdner(await _web());
       final neu = textParameter(aufruf.argumente, 'aufgabentext');
@@ -847,6 +852,17 @@ final class LogikWerkzeuge implements Lebenszyklus {
             'Meldungen: Lies mit elektro_logik_editor_lesen (das Plugin prüft '
             'dabei) und behebe, was die Antwort nennt.$ausweg',
     });
+  }
+
+  /// Lehnt eine Logikaufgabe mit Mängeln ab ([verlangeOhneMaengel]). Hat das
+  /// Plugin genau diese nach „Fertig“ schon geprüft, entfällt die zweite
+  /// Prüfung.
+  Future<void> _verlangeGepruefte(Logikaufgabe aufgabe) async {
+    if (identical(aufgabe, _sitzung.gepruefteAufgabe)) return;
+    final meldungen = await _mitKern(
+      (kern) => Bewertung(kern).pruefeAufgabe(aufgabe),
+    );
+    verlangeOhneMaengel(meldungen, pruefwerkzeug: 'elektro_logik_pruefen');
   }
 
   /// Prüft [aufgabe] wie `elektro_logik_pruefen`: die Meldungen, die Hinweise

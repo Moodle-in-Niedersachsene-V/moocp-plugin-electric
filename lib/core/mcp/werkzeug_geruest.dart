@@ -7,6 +7,27 @@ final class Anleitung implements Exception {
   final String meldung;
 }
 
+/// Lehnt eine Aufgabe ab, zu der die Aufgabenprüfung [maengel] meldet, bevor
+/// Frage oder Element aus ihr entstehen ([Anleitung] mit den Meldungen): Eine
+/// Frage aus einer fehlerhaften Aufgabe kann Lernenden Punkte verwehren oder
+/// schenken. [pruefwerkzeug] ist das Werkzeug, mit dem die KI erneut prüft.
+void verlangeOhneMaengel(
+  List<String> maengel, {
+  required String pruefwerkzeug,
+}) {
+  if (maengel.isEmpty) return;
+  throw Anleitung(
+    [
+      'Die Prüfung meldet ${maengel.length} '
+          '${maengel.length == 1 ? 'Mangel' : 'Mängel'}; aus dieser '
+          'Aufgabe wird nichts erzeugt:',
+      for (final m in maengel) '- $m',
+      'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
+          'mit $pruefwerkzeug erneut.',
+    ].join('\n'),
+  );
+}
+
 /// [wert] als JSON-Objekt, sonst `null`.
 Map<String, Object?>? objektOderNull(Object? wert) =>
     wert is Map ? wert.cast<String, Object?>() : null;

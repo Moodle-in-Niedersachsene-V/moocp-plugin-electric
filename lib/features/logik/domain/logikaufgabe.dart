@@ -236,6 +236,11 @@ class Logikaufgabe {
     this.zeitbausteine = false,
   });
 
+  /// Ob es etwas zu bewerten gibt: Musterlösung und Anforderungen sind da. Ein
+  /// Element darf ohne eines von beiden entstehen (reine Übung), dann gibt es
+  /// keine Aufgabenprüfung zu bestehen; eine Frage braucht beides.
+  bool get bewertbar => musterloesung != null && anforderungen.isNotEmpty;
+
   /// Liest eine Aufgabe aus dem Text einer `aufgabe.json`. Wirft
   /// [LogikFormatFehler] mit Stellenangabe, wenn der Text keine Aufgabe ist.
   factory Logikaufgabe.ausJsonText(String text) => Logikaufgabe.ausJson(

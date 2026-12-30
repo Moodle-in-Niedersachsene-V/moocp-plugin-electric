@@ -909,26 +909,17 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     );
   }
 
-  /// Lehnt eine Aufgabe mit Mängeln ab ([Anleitung] mit den Meldungen der
-  /// Aufgabenprüfung), bevor Frage oder Element aus ihr entstehen: Eine Frage
-  /// aus einer ungeprüften Aufgabe kann Lernenden Punkte verwehren oder
-  /// schenken. Hat das Plugin genau diese Aufgabe nach „Fertig“ schon geprüft,
-  /// entfällt die zweite Prüfung.
+  /// Lehnt eine Aufgabe mit Mängeln ab ([verlangeOhneMaengel]). Hat das Plugin
+  /// genau diese Aufgabe nach „Fertig“ schon geprüft, entfällt die zweite
+  /// Prüfung.
   Future<void> _verlangeGepruefte(Stromlaufplanaufgabe aufgabe) async {
     if (identical(aufgabe, _sitzung.gepruefteAufgabe)) return;
     final meldungen = await _mitKern(
       (kern) => PlanBewertung(kern).pruefeAufgabe(aufgabe),
     );
-    if (meldungen.isEmpty) return;
-    throw Anleitung(
-      [
-        'Die Prüfung meldet ${meldungen.length} '
-            '${meldungen.length == 1 ? 'Mangel' : 'Mängel'}; aus dieser '
-            'Aufgabe wird nichts erzeugt:',
-        for (final m in meldungen) '- $m',
-        'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
-            'mit elektro_stromlaufplan_pruefen erneut.',
-      ].join('\n'),
+    verlangeOhneMaengel(
+      meldungen,
+      pruefwerkzeug: 'elektro_stromlaufplan_pruefen',
     );
   }
 

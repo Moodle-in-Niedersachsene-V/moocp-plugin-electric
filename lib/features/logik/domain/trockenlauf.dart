@@ -27,14 +27,11 @@ List<Gegenprobe> testfallLoesungen(Logikaufgabe aufgabe) => [
 int testfallPunkte(Gegenprobe fall, Bericht bericht) =>
     fall.punkte ?? (bericht.gueltig ? bericht.punkte : 0);
 
-/// Der Trockenlauf eines Elements. Fehlt Musterlösung oder Anforderungen, gibt
-/// es keine Punkte zu vergleichen, und ein Logikelement entsteht auch ohne
-/// bestandene Aufgabenprüfung; ob es sich erzeugen lässt, zeigt der Austausch
-/// selbst.
+/// Der Trockenlauf eines Elements. Eine reine Übung ([Logikaufgabe.bewertbar])
+/// hat keine Punkte zu vergleichen und entsteht auch ohne Aufgabenprüfung; ob
+/// sie sich erzeugen lässt, zeigt der Austausch selbst.
 List<String> trockenlaufElement(Pruefkern kern, Logikaufgabe aufgabe) {
-  if (aufgabe.musterloesung == null || aufgabe.anforderungen.isEmpty) {
-    return const [];
-  }
+  if (!aufgabe.bewertbar) return const [];
   return _rechne(() => _pruefe(kern, aufgabe));
 }
 

@@ -96,23 +96,31 @@ class _Seite implements BrowserOeffner {
   var beendet = Completer<void>();
   var _halt = false;
   var _letzteAenderung = 0;
-  var _lauf = 0;
+  Future<void> _fragen = Future.value();
 
   Uri _api(String name) => adresse!.replace(
     pathSegments: [adresse!.pathSegments.first, 'api', name],
   );
 
-  void halte() => _halt = true;
+  /// Hält die Statusabfrage an und wartet, bis ihre letzte Anfrage beantwortet
+  /// ist. Nötig vor allem, was den Server beendet: Er bricht dabei offene
+  /// Verbindungen ab.
+  Future<void> halte() {
+    _halt = true;
+    return _fragen;
+  }
 
   @override
   Future<void> oeffne(Uri adresse) async {
     // Jeder Aufruf ist eine neue Seite mit eigenem Stand.
+    await halte();
+    _halt = false;
     this.adresse = adresse;
     geoeffnet = Completer<void>();
     beendet = Completer<void>();
     nummer = 0;
     _letzteAenderung = 0;
-    unawaited(_spiele(++_lauf));
+    unawaited(_spiele());
   }
 
   String _js(String js) {
@@ -156,6 +164,7 @@ class _Seite implements BrowserOeffner {
 
   /// Die Lehrkraft drückt „Fertig“.
   Future<void> fertigDruecken() async {
+    await halte();
     final stand = (_stand() as Map).cast<String, Object?>();
     await _sende('fertig', standAendern?.call(stand) ?? stand);
     if (!beendet.isCompleted) beendet.complete();
@@ -177,11 +186,12 @@ class _Seite implements BrowserOeffner {
   }
 
   Future<void> abbrechenDruecken() async {
+    await halte();
     await _sende('abbrechen', null);
     if (!beendet.isCompleted) beendet.complete();
   }
 
-  Future<void> _spiele(int lauf) async {
+  Future<void> _spiele() async {
     if (hinhalten) return;
     final client = HttpClient();
     try {
@@ -193,7 +203,7 @@ class _Seite implements BrowserOeffner {
       await meldeStand();
       if (!geoeffnet.isCompleted) geoeffnet.complete();
       if (offenLassen) {
-        unawaited(_frageNachAenderungen(client, lauf));
+        _fragen = _frageNachAenderungen(client);
         return;
       }
       final js = aenderung;
@@ -211,29 +221,25 @@ class _Seite implements BrowserOeffner {
   /// Wie die Seite: fragt den Status und übernimmt eine Änderung der KI mit
   /// `Entwurf.uebernimm`; die Nummer zählt einen Schritt weiter, wenn sich etwas
   /// geändert hat.
-  Future<void> _frageNachAenderungen(HttpClient client, int lauf) async {
-    while (!_halt && lauf == _lauf && !beendet.isCompleted) {
+  Future<void> _frageNachAenderungen(HttpClient client) async {
+    while (!_halt) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      if (_halt || lauf != _lauf) break;
-      try {
-        final antwort = await (await client.getUrl(_api('status'))).close();
-        final status = jsonDecode(await utf8.decodeStream(antwort)) as Map;
-        final a = status['aenderung'];
-        if (a is Map && (a['id'] as int) != _letzteAenderung) {
-          _letzteAenderung = a['id'] as int;
-          if (a['basis'] != nummer) {
-            await meldeStand({'id': a['id'], 'ergebnis': 'veraltet'});
-            continue;
-          }
-          final vorher = jsonEncode(_stand());
-          _engine.auswerten(
-            'globalThis.__e.uebernimm(${jsonEncode(a['entwurf'])});',
-          );
-          if (jsonEncode(_stand()) != vorher) nummer++;
-          await meldeStand({'id': a['id'], 'ergebnis': 'uebernommen'});
+      if (_halt) break;
+      final antwort = await (await client.getUrl(_api('status'))).close();
+      final status = jsonDecode(await utf8.decodeStream(antwort)) as Map;
+      final a = status['aenderung'];
+      if (a is Map && (a['id'] as int) != _letzteAenderung) {
+        _letzteAenderung = a['id'] as int;
+        if (a['basis'] != nummer) {
+          await meldeStand({'id': a['id'], 'ergebnis': 'veraltet'});
+          continue;
         }
-      } on SocketException {
-        break; // Der Server ist aus: Der Editor ist zu Ende.
+        final vorher = jsonEncode(_stand());
+        _engine.auswerten(
+          'globalThis.__e.uebernimm(${jsonEncode(a['entwurf'])});',
+        );
+        if (jsonEncode(_stand()) != vorher) nummer++;
+        await meldeStand({'id': a['id'], 'ergebnis': 'uebernommen'});
       }
     }
     client.close(force: true);
@@ -266,8 +272,8 @@ void main() {
     werkzeuge = LogikWerkzeuge(webOrdner: Directory('web'), browser: seite);
   });
 
-  tearDown(() {
-    seite.halte();
+  tearDown(() async {
+    await seite.halte();
     temp.deleteSync(recursive: true);
   });
 
@@ -690,6 +696,66 @@ void main() {
       });
       expect(a.fehler, isTrue);
       expect(a.text, contains('außerhalb'));
+    });
+  });
+
+  group('Prüfung vor dem Erzeugen', () {
+    late String vorlage;
+
+    setUp(() {
+      vorlage =
+          (File(p.join(arbeit, 'vorlage.xml'))..writeAsStringSync(
+                '<quiz><question type="stack"><stackversion><text>2026101500'
+                '</text></stackversion></question></quiz>',
+              ))
+              .path;
+    });
+
+    /// Eine Aufgabe, deren Musterlösung nicht die volle Punktzahl bekommt.
+    Map<String, Object?> mitMangel() => _aufgabe('muehle-band')
+      ..['musterloesung'] = _loesung('muehle-band', 'fehler_negation_fehlt');
+
+    List<String> geschrieben() => [
+      for (final f in Directory(
+        p.join(arbeit, 'plugin-elektro'),
+      ).listSync(recursive: true))
+        p.basename(f.path),
+    ];
+
+    test('aus einer Aufgabe mit Mängeln entsteht weder Frage noch Element, '
+        'und die Antwort nennt sie', () async {
+      for (final (w, argumente) in [
+        (werkzeuge.frage, {'vorlage': vorlage}),
+        (werkzeuge.element, <String, Object?>{}),
+      ]) {
+        final a = await rufe(w, {'aufgabe': mitMangel(), ...argumente});
+        expect(a.fehler, isTrue, reason: w.name);
+        expect(a.text, contains('Die Prüfung meldet 1 Mangel'));
+        expect(a.text, contains('Musterlösung erreicht nur'));
+        expect(a.text, contains('elektro_logik_pruefen'));
+      }
+      expect(geschrieben(), isEmpty);
+    });
+
+    test('eine reine Übung ohne Musterlösung oder ohne Anforderungen wird ein '
+        'Element, aber keine Frage', () async {
+      for (final fehlt in ['musterloesung', 'anforderungen']) {
+        final aufgabe = _aufgabe('muehle-band')
+          ..remove(fehlt)
+          ..['anzeige'] = {
+            'feedback': false,
+            'musterloesung': false,
+            'export': false,
+          };
+        final e = await rufe(werkzeuge.element, {'aufgabe': aufgabe});
+        expect(e.fehler, isFalse, reason: '$fehlt: ${e.text}');
+        final f = await rufe(werkzeuge.frage, {
+          'aufgabe': aufgabe,
+          'vorlage': vorlage,
+        });
+        expect(f.fehler, isTrue, reason: fehlt);
+        expect(f.text, contains('Die Prüfung meldet'), reason: fehlt);
+      }
     });
   });
 
@@ -1448,7 +1514,7 @@ void main() {
         final erst = await lies();
 
         // Eine Änderung der KI wartet auf die Seite, die nicht mehr fragt.
-        seite.halte();
+        await seite.halte();
         final wartende = aendere(erst['entwurf']! as Map<String, Object?>, 0);
         await werkzeuge.profilEndet('a');
 
@@ -1475,6 +1541,7 @@ void main() {
           contains('noch offen'),
         );
 
+        await seite.halte();
         await werkzeuge.appEndet();
         expect(
           (await rufe(werkzeuge.editorLesen, {})).text,
@@ -1538,8 +1605,8 @@ void main() {
         '<quiz><question type="stack"><stackversion><text>2026101500'
         '</text></stackversion></question></quiz>';
 
-    void neueSeite() {
-      seite.halte();
+    Future<void> neueSeite() async {
+      await seite.halte();
       seite = _Seite(engine);
       werkzeuge = LogikWerkzeuge(webOrdner: Directory('web'), browser: seite);
     }
@@ -1564,7 +1631,7 @@ void main() {
         },
       ];
       final aufgabe = _ausAntwort(await bauen({'entwurf': j}));
-      neueSeite();
+      await neueSeite();
       return aufgabe;
     }
 
@@ -1841,7 +1908,7 @@ void main() {
         expect(ungelesen.fehler, isTrue);
         expect(ungelesen.text, contains('elektro_logik_editor_lesen'));
 
-        neueSeite();
+        await neueSeite();
         seite.aenderung = "e.setzeDefinition('Q1', {name: 'Motor'})";
         await bauen({'datei': datei});
         final meldung = await rufe(werkzeuge.frage, {});
