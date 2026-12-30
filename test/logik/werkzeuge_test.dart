@@ -1465,6 +1465,41 @@ void main() {
       },
     );
 
+    test(
+      'anlaufschutz: Fehlt er im Entwurf, gilt der bisherige weiter',
+      () async {
+        final erst = await oeffneOffen();
+        final entwurf = erst['entwurf']! as Map<String, Object?>;
+        Map<String, Object?> mit(Map<String, Object?> q1) => {
+          ...entwurf,
+          'ausgaenge': [
+            for (final a
+                in (entwurf['ausgaenge']! as List).cast<Map<String, Object?>>())
+              a['id'] == 'Q1'
+                  ? ({...a}
+                      ..remove('anlaufschutz')
+                      ..addAll(q1))
+                  : a,
+          ],
+        };
+        Future<Object?> stand() async {
+          final jetzt = (await lies())['entwurf']! as Map<String, Object?>;
+          return (jetzt['ausgaenge']! as List)
+              .cast<Map<String, Object?>>()
+              .singleWhere((a) => a['id'] == 'Q1')['anlaufschutz'];
+        }
+
+        expect(await stand(), isFalse);
+        final a = await aendere(mit({'name': 'Motor'}), 0);
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(await stand(), isFalse);
+        // Ausdrücklich angegeben, gilt der neue Wert.
+        final b = await aendere(mit({'anlaufschutz': true}), 1);
+        expect(b.fehler, isFalse, reason: b.text);
+        expect(await stand(), isTrue);
+      },
+    );
+
     test('ändert die KI nichts, bleibt die Nummer', () async {
       final erst = await oeffneOffen();
 
@@ -1928,6 +1963,32 @@ void main() {
         }
       },
     );
+
+    test('ein in Moodle geänderter Abzug bleibt', () async {
+      final aufgabe = await normiert();
+      final datei = File(await frageXml(aufgabe));
+      datei.writeAsStringSync(
+        datei.readAsStringSync().replaceFirst(
+          '<penalty>0.1</penalty>',
+          '<penalty>0.2500000</penalty>',
+        ),
+      );
+      for (final (neu, text) in [
+        ({...aufgabe, 'titel': 'Neuer Titel'}, alteVersucheBleiben),
+        ({...aufgabe, 'vorgabe_gesperrt': true}, 'Grund: Geändert ist'),
+      ]) {
+        final a = await rufe(werkzeuge.frage, {
+          'aufgabe': neu,
+          'vorlage': datei.path,
+        });
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(a.text, contains(text));
+        expect(
+          File(p.join(arbeit, a.text.split('\n')[1])).readAsStringSync(),
+          contains('<penalty>0.25</penalty>'),
+        );
+      }
+    });
 
     test(
       'neue Version mit anderer Bewertung warnt vor dem Neubewerten',

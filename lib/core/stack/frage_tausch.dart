@@ -135,6 +135,30 @@ Fragenkennung fragenkennungVon(StackFrageExport frage) {
   }
 }
 
+/// Der Abzug je weiterem Versuch, wie er in Moodle an [frage] steht; `null`,
+/// wenn er nicht sicher lesbar ist.
+double? abzugVon(StackFrageExport frage) {
+  final werte = frage.frage.elemente('penalty');
+  return werte.length == 1 ? double.tryParse(werte.single.text.trim()) : null;
+}
+
+/// Der entpackte Code des Editors in [fragetext], mit dem Lernende bewertet
+/// werden. Wirft [FormatFehler], wenn er nicht eindeutig zu finden oder
+/// beschädigt ist; [aktuelleEngine] wie bei [beschaedigterCode].
+String editorcodeAus(String fragetext, {required bool aktuelleEngine}) {
+  final bloecke = zeichenbloecke(fragetext)?.where(istEditorblock).toList();
+  if (bloecke == null || bloecke.length != 1) {
+    throw const FormatFehler(
+      'Der Block des Editors ist im Fragetext nicht eindeutig zu erkennen.',
+    );
+  }
+  final block = bloecke.single.code;
+  if (istBeschaedigt(block, aktuelleEngine: aktuelleEngine)) {
+    throw const FormatFehler('Der Code des Editors ist beschädigt.');
+  }
+  return entpackterBlock(block) ?? block;
+}
+
 /// Worin [neu] eine gespeicherte Antwort anders abnimmt oder wertet als [alt],
 /// ein Satz; `null`, wenn in nichts. [neu] ist mit der [fragenkennungVon] von
 /// [alt] erzeugt. Verglichen wird alles, womit STACK aus der Antwort Punkte
@@ -147,7 +171,10 @@ String? andereAbnahme(StackFrageExport alt, StackFrage neu) {
   String rest(String variablen) => zerlegeKommentar(alt.marke, variablen).rest
       .replaceAll('\r\n', '\n')
       .replaceAll(
-        RegExp(r'^lk_(?:engine|abgaben_ab|muster)[ \t]*:.*$', multiLine: true),
+        RegExp(
+          r'^lk_(?:engine|abgaben_ab|muster)[ \t]*:[^;\n]*;[ \t]*$',
+          multiLine: true,
+        ),
         '',
       )
       .trim();
@@ -157,13 +184,12 @@ String? andereAbnahme(StackFrageExport alt, StackFrage neu) {
       return 'Die Fragenvariablen in Moodle sind anders als die, die das '
           'Plugin dazu schreibt.';
     }
-    double? zahl(String name) =>
-        double.tryParse(_einzig(frage, name).text.trim());
-    if (zahl('defaultgrade') != neu.punkte) {
+    if (double.tryParse(_einzig(frage, 'defaultgrade').text.trim()) !=
+        neu.punkte) {
       return 'Die Frage hat in Moodle eine andere Punktzahl als die '
           'Anforderungen zusammen (${neu.punkte}).';
     }
-    if (zahl('penalty') != neu.abzug) {
+    if (abzugVon(alt) != neu.abzug) {
       return 'Der Abzug je weiterem Versuch ist in Moodle ein anderer als der, '
           'den die neue Version bekommt (${neu.abzug}).';
     }

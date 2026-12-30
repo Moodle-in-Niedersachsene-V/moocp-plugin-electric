@@ -14,12 +14,12 @@ const keineStackVersion = Antwort.fehler(
 
 /// Zu einer neuen Version, die Kennung und Schlüssel behält (ADR 0031).
 const alteVersucheBleiben =
-    'Alte Versuche: An der Bewertung hat sich nichts geändert. Die neue '
-    'Version nimmt die gespeicherten Auswertungen der bisherigen Version an; '
-    'auch wenn die Lehrkraft den Test in Moodle neu bewertet, behalten diese '
-    'Versuche Punkte und Rückmeldung. Versuche aus noch älteren Versionen, '
-    'deren Auswertungen schon die bisherige nicht annimmt, bekämen dabei '
-    'weiter 0 Punkte.';
+    'Alte Versuche: An der Bewertung hat sich nichts geändert. Bewertet die '
+    'Lehrkraft den Test in Moodle neu, sollten Versuche mit der bisherigen '
+    'Version Punkte und Rückmeldung behalten. Das ist nachgerechnet, in '
+    'Moodle selbst aber noch nicht erprobt. Versuche mit noch älteren '
+    'Versionen, deren Auswertungen schon die bisherige nicht annimmt, bekämen '
+    'dabei weiter 0 Punkte.';
 
 /// Zu einer neuen Version mit neuen Zahlen; [grund] sind ganze Sätze.
 String warnungAlteVersuche(String grund) =>
@@ -35,9 +35,9 @@ String warnungAlteVersuche(String grund) =>
 /// [arbeitsordner] und antwortet mit dem Pfad und dem nächsten Schritt. Mit
 /// [vorgaenger] ist die Frage dessen nächste Version, und die Antwort sagt, was
 /// beim Neubewerten aus alten Versuchen wird: [neueZahlenWeil] ist der Grund,
-/// aus dem die Frage neue Zahlen trägt, `null`, wenn sie die bisherigen behält. [vollbild] sagt, dass die
-/// Aufgabe `anzeige.vollbild` freigibt, was in einer STACK-Frage nichts bewirkt.
-/// Eine Datei gleichen Namens wird ersetzt.
+/// aus dem die Frage neue Zahlen trägt, `null`, wenn sie die bisherigen behält.
+/// [vollbild] sagt, dass die Aufgabe `anzeige.vollbild` freigibt, was in einer
+/// STACK-Frage nichts bewirkt. Eine Datei gleichen Namens wird ersetzt.
 Antwort legeStackFrageAb({
   required StackFrage frage,
   required Arbeitsordner arbeitsordner,

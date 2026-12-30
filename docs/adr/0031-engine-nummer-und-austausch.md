@@ -23,7 +23,10 @@ Eine Aufgabe in Moodle enthält alles, womit sie läuft: Editor, Simulation, Pr�
 **Die nächste Version einer Frage behält sie nur, wenn sich an der Bewertung nachweislich nichts geändert hat.** Neue Zahlen entwerten jede gespeicherte Auswertung; das ist richtig, wenn sie zur geänderten Aufgabe nicht mehr passt, und falsch, wenn die Lehrkraft nur einen Tippfehler im Aufgabentext berichtigt. Beide Aufgabenarten entscheiden es gleich:
 
 - Jedes Feld der Aufgabe zählt, auch eines, das das Plugin nicht kennt. Ausgenommen sind nur Titel, Aufgabentext, Musterlösung und die Freigaben für Musterlösung, Datei, Zwischenablage und Vollbild: Kein Prüfkern liest sie, wenn er eine Abgabe bewertet. Die Freigabe „Lösung prüfen“ und die Texte der Anforderungen zählen, denn sie bestimmen den gespeicherten Rückmeldetext. Die Einordnung „nur Form“ des Editors taugt dafür nicht: Sie übergeht geänderte Texte und unbekannte Felder.
-- Prüfkern (mit oder ohne LOGO!), Abnahme in den Fragenvariablen, Höchstpunkte, Punkte und Abzug der Frage, Eingaben, Rückmeldebaum und Einstellungen von STACK sind in Moodle genau die, die das Plugin wieder schreibt.
+- Als gleich gelten fehlend und leer nur dort, wo Kerne und Editoren beides gleich behandeln und der Editor das Leere von selbst ergänzt: `ausgangsstellung`, `text` an Ein- und Ausgängen der Logikaufgabe und `anzeige.feedback` (fehlend oder `false`).
+- Bewertet wurden die alten Versuche mit der Aufgabe im Code des Fragetexts, verglichen wird die im Kommentar der Fragenvariablen. Beide müssen nachweislich zusammengehören. Bei der aktuellen Engine ist der entpackte Code zeichengleich mit dem, den das Plugin zu Kommentar und Zahlen schreibt. Bei einer älteren kann das Plugin den Code nicht mehr erzeugen; es liest daraus die Aufgabe und die beiden Zahlen und vergleicht sie. Beschädigter Code belegt nichts, dann gibt es neue Zahlen.
+- Der Prüfkern, den die neue Version trägt, ist der, den das Plugin auch zur bisherigen Aufgabe schriebe (mit oder ohne LOGO!).
+- Abnahme in den Fragenvariablen, Höchstpunkte, Punkte der Frage, Eingaben, Rückmeldebaum und Einstellungen von STACK sind in Moodle genau die, die das Plugin wieder schreibt. Einen in Moodle geänderten Abzug übernimmt die neue Version.
 - Trägt die Frage eine andere Engine, gelten die Bedingungen des Austauschs, auch der Trockenlauf.
 
 Sonst, auch bei unlesbaren Zahlen, bekommt sie neue, und das Werkzeug nennt den Grund und warnt vor dem Neubewerten. Eine Frage ohne Vorgänger bekommt immer neue.
@@ -47,6 +50,9 @@ Sonst, auch bei unlesbaren Zahlen, bekommt sie neue, und das Werkzeug nennt den 
 
 - Der Trockenlauf kennt nur gespeicherte Lösungen. Eine andere Abgabe kann mit der neuen Engine andere Punkte bekommen als vorher.
 - Beim Neubewerten trifft eine gespeicherte Antwort auf die Abnahme der neuesten Version. Ändert eine Engine das Format von `ans1` oder `ans3`, die Prüfsumme oder die Abnahme, reichen gleiche Kennung und gleicher Schlüssel nicht mehr; das ist bei jeder neuen Engine zu prüfen.
+- Dass alte Versuche beim Neubewerten ihre Punkte behalten, ist im Plugin nachgerechnet (die Abnahme der neuen Version nimmt die alte Auswertung an), in Moodle aber nicht beobachtet.
+- Ob jemand im Code einer älteren Engine etwas anderes als Aufgabe und Zahlen geändert hat, erkennt die nächste Version nicht.
+- Der Austausch der Engine vergleicht Kommentar und Code nicht. Hat jemand den Kommentar in Moodle bearbeitet, gilt danach die bearbeitete Aufgabe mit den alten Zahlen.
 - Behält die nächste Version die Zahlen, gilt das für Versuche, deren Auswertungen auch die bisherige annimmt. Versuche von vor einer früheren Änderung der Bewertung bekommen beim Neubewerten weiter 0 Punkte.
 - „Abgaben ab“ sagt, was es geben kann, nicht, was es gibt.
 - Engine 0 ist kein einzelner Stand, sondern alles vor der Nummer. Ob eine solche Aufgabe passt, zeigt der Trockenlauf.

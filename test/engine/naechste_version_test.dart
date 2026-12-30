@@ -8,6 +8,7 @@ import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/stack/auswertung_text.dart';
+import 'package:elektro/core/stack/block_verpackung.dart';
 import 'package:elektro/core/stack/stack_xml.dart';
 import 'package:elektro/features/engine/domain/naechste_version.dart';
 import 'package:elektro/features/logik/data/js_pruefkern.dart';
@@ -43,8 +44,11 @@ abstract class _Art {
   StackFrage erzeuge(Json aufgabe, [Fragenkennung? kennung]);
   Json normiert(Json aufgabe);
   StackFrageExport lies(String xml);
-  bool gleicherCode(StackFrageExport alt, Json aufgabe) => true;
+  String editorcode(Json aufgabe, Fragenkennung zahlen);
   List<String> trockenlauf(StackFrageExport alt);
+
+  /// Die Listen, aus denen ein leerer Plan besteht.
+  List<String> get planfelder;
 
   /// Ändert nur die Musterlösung, samt ihrem Verhalten.
   void aendereMuster(Json aufgabe);
@@ -65,9 +69,13 @@ abstract class _Art {
 class _Logik extends _Art {
   late JsPruefkern _kern;
   late logik.StackFrageErzeuger _erzeuger;
+  late logik.StackQuellen _quellen;
 
   @override
   String get beispiel => 'logik';
+
+  @override
+  List<String> get planfelder => ['bloecke'];
 
   @override
   Map<String, void Function(Json)> get eigeneAenderungen => {
@@ -82,6 +90,14 @@ class _Logik extends _Art {
       },
     ],
   };
+
+  @override
+  String editorcode(Json aufgabe, Fragenkennung zahlen) => logik.editorCode(
+    _quellen,
+    _lies(aufgabe),
+    kennung: zahlen.kennung,
+    schluessel: zahlen.schluessel,
+  );
 
   @override
   void aendereMuster(Json aufgabe) => aufgabe['musterloesung'] = {
@@ -100,10 +116,8 @@ class _Logik extends _Art {
   @override
   Future<void> lade() async {
     _kern = await JsPruefkern.laden();
-    _erzeuger = logik.StackFrageErzeuger(
-      _kern,
-      await logik.StackQuellen.ausWebOrdner(),
-    );
+    _quellen = await logik.StackQuellen.ausWebOrdner();
+    _erzeuger = logik.StackFrageErzeuger(_kern, _quellen);
   }
 
   @override
@@ -175,9 +189,13 @@ class _Logik extends _Art {
 class _Plan extends _Art {
   late JsStromlaufplanPruefkern _kern;
   late plan.PlanStackFrageErzeuger _erzeuger;
+  late plan.PlanStackQuellen _quellen;
 
   @override
   String get beispiel => 'stromlaufplan';
+
+  @override
+  List<String> get planfelder => ['bauteile', 'leitungen'];
 
   @override
   Map<String, void Function(Json)> get eigeneAenderungen => {
@@ -205,17 +223,18 @@ class _Plan extends _Art {
           'neu';
 
   @override
-  bool gleicherCode(StackFrageExport alt, Json aufgabe) =>
-      plan.frageDatenAusFragenvariablen(alt.variablen).aufgabe.enthaeltLogo ==
-      _lies(aufgabe).enthaeltLogo;
+  String editorcode(Json aufgabe, Fragenkennung zahlen) => plan.planEditorCode(
+    _quellen,
+    _lies(aufgabe),
+    kennung: zahlen.kennung,
+    schluessel: zahlen.schluessel,
+  );
 
   @override
   Future<void> lade() async {
     _kern = await JsStromlaufplanPruefkern.laden();
-    _erzeuger = plan.PlanStackFrageErzeuger(
-      _kern,
-      await plan.PlanStackQuellen.ausWebOrdner(),
-    );
+    _quellen = await plan.PlanStackQuellen.ausWebOrdner();
+    _erzeuger = plan.PlanStackFrageErzeuger(_kern, _quellen);
   }
 
   @override
@@ -341,15 +360,16 @@ void main() {
         String xml,
         Json aufgabe, {
         List<EngineEintrag> liste = engineListe,
-        bool Function()? gleicherCode,
+        Editorcode? editorcode,
+        List<String> Function()? trockenlauf,
       }) {
         final alt = art.lies(xml);
         return erzeugeNaechsteVersion(
           alt: alt,
           aufgabe: art.normiert(aufgabe),
           erzeuge: (kennung) => art.erzeuge(aufgabe, kennung),
-          gleicherCode: gleicherCode ?? () => art.gleicherCode(alt, aufgabe),
-          trockenlauf: () => art.trockenlauf(alt),
+          editorcode: editorcode ?? art.editorcode,
+          trockenlauf: trockenlauf ?? () => art.trockenlauf(alt),
           liste: liste,
         );
       }
@@ -402,9 +422,172 @@ void main() {
       test('anderer Prüfkern in der Frage: neue Zahlen', () {
         neueZahlen(
           export,
-          naechste(export, art.aufgabe, gleicherCode: () => false),
+          naechste(
+            export,
+            _kopie(art.aufgabe)..['titel'] = 'Neuer Titel',
+            editorcode: (aufgabe, zahlen) =>
+                art.editorcode(aufgabe, zahlen) +
+                (aufgabe['titel'] == 'Neuer Titel' ? '\n;mehr();' : ''),
+          ),
           'anderen Prüfkern',
         );
+      });
+
+      test(
+        'Felder, die der Editor leer ergänzt, zählen nicht als geändert',
+        () {
+          final ohne = _kopie(art.aufgabe)..remove('ausgangsstellung');
+          _anzeige(ohne).remove('feedback');
+          for (final liste in ['eingaenge', 'ausgaenge']) {
+            if (ohne[liste] == null) continue;
+            for (final e in _objekte(ohne, liste)) {
+              e.remove('text');
+            }
+          }
+          final mit = _kopie(ohne)
+            ..['ausgangsstellung'] = {
+              for (final feld in art.planfelder) feld: <Object?>[],
+            };
+          _anzeige(mit)['feedback'] = false;
+          for (final liste in ['eingaenge', 'ausgaenge']) {
+            if (mit[liste] == null) continue;
+            for (final e in _objekte(mit, liste)) {
+              e['text'] = '';
+            }
+          }
+          for (final (vorher, nachher) in [(ohne, mit), (mit, ohne)]) {
+            final xml = moodleExport(art.erzeuge(vorher));
+            bleibt(xml, naechste(xml, nachher));
+          }
+          // Ein leerer Text an anderer Stelle ist nicht dasselbe wie keiner.
+          final leer = _kopie(ohne);
+          _mitPunkten(leer)['text'] = '';
+          neueZahlen(export, naechste(export, leer), 'anforderungen');
+        },
+      );
+
+      group('Aufgabe in den Fragenvariablen und im Code des Editors', () {
+        final zahlen = neuerEngineStand(null).fragenvariablen;
+        const passtNicht = 'passt nicht zur Aufgabe in den Fragenvariablen';
+
+        /// Punkte im Kommentar verschoben, die Summe bleibt.
+        (String, Json) kommentarBearbeitet(String xml) {
+          final j = _kopie(art.aufgabe);
+          final meiste = _objekte(j, 'anforderungen').reduce(
+            (a, b) => (b['punkte']! as int) > (a['punkte']! as int) ? b : a,
+          );
+          final andere = _objekte(
+            j,
+            'anforderungen',
+          ).firstWhere((a) => a != meiste && (a['punkte']! as int) > 0);
+          meiste['punkte'] = (meiste['punkte']! as int) - 1;
+          andere['punkte'] = (andere['punkte']! as int) + 1;
+          final alt = jsonEncode(art.aufgabe['anforderungen']);
+          final ab = xml.indexOf('<questionvariables>');
+          expect(xml.indexOf(alt, ab), isNonNegative);
+          return (xml.replaceFirst(alt, jsonEncode(j['anforderungen']), ab), j);
+        }
+
+        String mitCode(String xml, String Function(String code) aendere) =>
+            xml.replaceFirstMapped(
+              RegExp(
+                r'(\[\[jsxgraph[^\]]*input-ref-ans1[^\]]*\]\])([\s\S]*?)(\[\[/jsxgraph\]\])',
+              ),
+              (m) => '${m[1]}${aendere(m[2]!)}${m[3]}',
+            );
+
+        String aelter(String xml, String stand) =>
+            xml.replaceFirst(zahlen, stand);
+        final engine1 = EngineStand(1, 1).fragenvariablen;
+
+        test('der Kommentar ist in Moodle bearbeitet: neue Zahlen', () {
+          for (final xml in [
+            export,
+            aelter(export, engine1),
+            export.replaceFirst('\n$zahlen', ''),
+            aelter(mitCode(export, (c) => entpackterBlock(c)!), engine1),
+          ]) {
+            final (bearbeitet, j) = kommentarBearbeitet(xml);
+            // Der Trockenlauf bemerkt es nur, wenn ein Testfall die Punkte trifft.
+            neueZahlen(
+              bearbeitet,
+              naechste(bearbeitet, j, trockenlauf: () => const []),
+              passtNicht,
+            );
+          }
+        });
+
+        test('der Code ist in Moodle bearbeitet: neue Zahlen', () {
+          final xml = mitCode(
+            export,
+            (c) => verpackterBlock(
+              entpackterBlock(c)!.replaceFirst("'use strict';", ''),
+              Blockart.editor,
+            ),
+          );
+          neueZahlen(xml, naechste(xml, art.aufgabe), passtNicht);
+        });
+
+        test('andere Zahlen im Code einer älteren Engine: neue', () {
+          final xml = aelter(
+            mitCode(
+              export,
+              (c) => entpackterBlock(c)!.replaceFirst(
+                RegExp(r'var FRAGE_NR = \d+;'),
+                'var FRAGE_NR = 5;',
+              ),
+            ),
+            engine1,
+          );
+          neueZahlen(xml, naechste(xml, art.aufgabe), passtNicht);
+        });
+
+        test('unverpackter Code einer älteren Engine: Zahlen bleiben', () {
+          final xml = aelter(
+            mitCode(export, (c) => entpackterBlock(c)!),
+            engine1,
+          );
+          bleibt(xml, naechste(xml, art.aufgabe));
+        });
+
+        test('beschädigter Code: neue Zahlen, auch bei älterer Engine', () {
+          for (final xml in [
+            mitCode(
+              export,
+              (c) => c.replaceFirst("var nutzlast = '", "var nutzlast = 'A"),
+            ),
+            mitCode(export, (c) => entpackterBlock(c)!),
+            aelter(
+              mitCode(
+                export,
+                (c) =>
+                    entpackterBlock(c)!
+                        .replaceAll('&', '&amp;')
+                        .replaceAll('>', '&gt;')
+                        .replaceAll('\n', ' '),
+              ),
+              engine1,
+            ),
+          ]) {
+            neueZahlen(
+              xml,
+              naechste(xml, art.aufgabe),
+              'Der Code des Editors ist beschädigt',
+            );
+          }
+        });
+      });
+
+      test('von der Zeile lk_muster zählt nur die Zuweisung selbst nicht', () {
+        final zeile = RegExp(r'^lk_muster:.*;$', multiLine: true);
+        expect(zeile.allMatches(export), hasLength(1));
+        for (final zusatz in [
+          ' lk_hoechst: 1;',
+          ' lk_abnahme(a, b, c) := 1;',
+        ]) {
+          final xml = export.replaceFirstMapped(zeile, (m) => '${m[0]}$zusatz');
+          neueZahlen(xml, naechste(xml, art.aufgabe), 'Die Fragenvariablen');
+        }
       });
 
       test('ein Feld in Moodle, das diese Fassung nicht kennt, zählt', () {

@@ -4,7 +4,9 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 
 ## Nächste Version
 
-- Behoben: Ändert sich an einer Frage nichts, was zur Bewertung gehört (etwa nur der Titel oder die Freigabe der Musterlösung), behalten alte Versuche beim Neubewerten ihre Punkte
+- Behoben: Ändert sich an einer Frage nichts, was zur Bewertung gehört (etwa nur der Titel oder die Freigabe der Musterlösung), nimmt die neue Version alte Auswertungen an; alte Versuche sollten beim Neubewerten ihre Punkte behalten (in Moodle noch nicht erprobt)
+- Ein in Moodle geänderter Abzug bleibt beim Ändern einer Frage erhalten
+- Behoben: Ändert die KI den offenen Logikeditor, geht die Entscheidung zum Anlaufschutz nicht mehr verloren
 - Bei allen anderen Änderungen sagt die KI vor dem Einspielen, dass alte Versuche beim Neubewerten 0 Punkte bekämen, und was zu tun ist
 - Behoben: Eine Kategorie mit einer Logik- und einer Stromlaufplanaufgabe lässt sich mit den Werkzeugen beider Aufgabenarten lesen und ändern
 - Skills: Angaben zum Aufgabentext in der Papierfassung und zur Anforderungsart `zeitablauf` berichtigt

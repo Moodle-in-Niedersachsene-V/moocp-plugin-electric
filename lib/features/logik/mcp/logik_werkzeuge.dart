@@ -14,6 +14,8 @@ import '../../../core/mcp/stack_frage_ablegen.dart';
 import '../../../core/mcp/werkzeug.dart';
 import '../../../core/mcp/werkzeug_geruest.dart';
 import '../../../core/stack/auswertung_text.dart' show Fragenkennung;
+import '../../../core/stack/frage_tausch.dart' show abzugVon;
+import '../../../core/stack/stack_xml.dart' show standardAbzug;
 import '../../../core/web/browser_oeffner.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
@@ -348,6 +350,8 @@ final class LogikWerkzeuge implements Lebenszyklus {
         'die Änderung nach etwa einer Sekunde, neue und geänderte Bausteine '
         'sind kurz hervorgehoben, und mit Strg+Z nimmt sie alles zurück. '
         'Bausteine ohne Position (x, y) legt der Editor an eine freie Stelle. '
+        'Fehlt an einem Ausgang anlaufschutz, gilt der bisherige Wert weiter; '
+        'zum Aufheben gib true an. '
         'Hat die Lehrkraft seit dieser Standnummer selbst etwas geändert, wird '
         'die Änderung abgewiesen und nichts überschrieben: Lies dann mit '
         'elektro_logik_editor_lesen neu und ändere noch einmal. Ist kein '
@@ -672,22 +676,30 @@ final class LogikWerkzeuge implements Lebenszyklus {
       );
       final (frage: stackFrage, :neueZahlenWeil) = await _mitKern((kern) {
         final erzeuger = StackFrageErzeuger(kern, quellen);
+        final alt = vorgaenger == null
+            ? null
+            : logikFragenAusStackXml(vorlage).single;
+        final abzug = alt == null ? null : abzugVon(alt);
         StackFrage erzeuge(Fragenkennung? fragenkennung) => erzeuger.erzeuge(
           aufgabe,
           aufgabentextHtml: wahl == null ? aufgabentext : wahl.html,
           engineStand: engineStand,
           fragenkennung: fragenkennung,
+          abzug: abzug ?? standardAbzug,
         );
-        if (vorgaenger == null) {
+        if (alt == null) {
           return (frage: erzeuge(null), neueZahlenWeil: null);
         }
-        final alt = logikFragenAusStackXml(vorlage).single;
         return erzeugeNaechsteVersion(
           alt: alt,
           aufgabe: aufgabe.alsJson(),
           erzeuge: erzeuge,
-          // Hängt nur an `zeitbausteine`, und das zählt schon als Änderung.
-          gleicherCode: () => true,
+          editorcode: (json, zahlen) => editorCode(
+            quellen,
+            Logikaufgabe.ausJson(JsonObjekt.von(json, 'Aufgabe')),
+            kennung: zahlen.kennung,
+            schluessel: zahlen.schluessel,
+          ),
           trockenlauf: () {
             final daten = frageDatenAusFragenvariablen(alt.variablen);
             return trockenlaufFrage(

@@ -175,7 +175,9 @@ final class LogikEditor {
 
   /// Gibt dem offenen Editor [entwurf] (vollständig, im Aufbau der Eingabe von
   /// [oeffne]) als neuen Stand, wenn er noch auf Standnummer [basisNummer]
-  /// beruht.
+  /// beruht. Nennt er zu einem Ausgang `anlaufschutz` nicht, bleibt der
+  /// bisherige: Der Editor zeigt das Feld nicht, und die Entscheidung der
+  /// Lehrkraft ginge sonst unbemerkt verloren.
   Future<EditorAenderung> aendere(
     Map<String, Object?> entwurf, {
     required int basisNummer,
@@ -188,10 +190,27 @@ final class LogikEditor {
     // mehr zieht.
     if (ergebnis is EditorAenderungUebernommen ||
         ergebnis is EditorAenderungAufgeschoben) {
-      _quelle = entwurf;
+      _quelle = _mitAnlaufschutz(entwurf, _quelle);
     }
     return ergebnis;
   }
+}
+
+Map<String, Object?> _mitAnlaufschutz(
+  Map<String, Object?> entwurf,
+  Map<String, Object?> bisher,
+) {
+  final alt = {
+    for (final a in _objekte(bisher['ausgaenge'])) a['id']: ?a['anlaufschutz'],
+  };
+  if (alt.isEmpty) return entwurf;
+  return {
+    ...entwurf,
+    'ausgaenge': [
+      for (final a in _objekte(entwurf['ausgaenge']))
+        {'anlaufschutz': ?alt[a['id']], ...a},
+    ],
+  };
 }
 
 /// Schaltverhalten eines Eingangs ohne Angabe, wie in `editor.js`.

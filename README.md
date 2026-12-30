@@ -134,10 +134,10 @@ Zum Ändern liest die KI den Einsatzort mit moocp, und der Editor öffnet sich m
 
 **Alte Versuche nach einer Änderung.** Begonnene und abgegebene Versuche behalten ihre Punkte, auch wenn eine neue Version der Frage dazukommt. Drücken Sie danach im Test aber „Neu bewerten“, nimmt Moodle auch für alte Versuche die neueste Version. Was dann geschieht, hängt von der Änderung ab, und die KI sagt es Ihnen vor dem Einspielen; das gilt für beide Aufgabenarten:
 
-- **Nichts an der Bewertung geändert**, etwa nur Titel, Aufgabentext, Musterlösung oder die Freigaben für Musterlösung, Datei, Zwischenablage und Vollbild: Die neue Version nimmt die gespeicherten Auswertungen der bisherigen an, alte Versuche behalten Punkte und Rückmeldung.
+- **Nichts an der Bewertung geändert**, etwa nur Titel, Aufgabentext, Musterlösung oder die Freigaben für Musterlösung, Datei, Zwischenablage und Vollbild: Die neue Version nimmt die gespeicherten Auswertungen der bisherigen an, alte Versuche sollten Punkte und Rückmeldung behalten. Das ist nachgerechnet, in Moodle selbst aber noch nicht erprobt.
 - **Alles andere**, etwa Anforderungen und ihre Texte, Punkte, Vorgabe, Ein- und Ausgänge, Betriebsmittel oder die Freigabe „Lösung prüfen“: Alte Versuche bekommen beim Neubewerten für diese Frage 0 Punkte, auch mit richtiger Lösung. Bewerten Sie sie nicht neu. Müssen Sie es doch, stellen Sie vorher am Platz im Test die bisherige Version fest ein; solange sie dort steht, bekommen auch neue Versuche die bisherige.
 
-Das Plugin ist dabei streng: Im Zweifel gilt der zweite Fall. Das [Aktualisieren](#aufgaben-auf-den-neuen-stand-bringen) erhält die Punkte.
+Das Plugin ist dabei streng: Im Zweifel gilt der zweite Fall, auch wenn jemand die Frage im Frageformular von Moodle bearbeitet hat. Beim [Aktualisieren](#aufgaben-auf-den-neuen-stand-bringen) nimmt die neue Version die alten Auswertungen an.
 
 **Fragen ändern Sie über die KI, nicht im Frageformular von Moodle.** Dort sehen Sie nur einen langen, unlesbaren Text, denn der ganze Editor steckt in der Frage. Wer eine ältere Frage dort trotzdem speichert, zerstört ihren Editor und ihre Musterlösung, ohne dass Moodle es meldet: Der Kasten bleibt leer. Ab Engine 2 ist der Code so verpackt, dass ihn Moodles Texteditor nicht verändern soll. Bleibt ein Kasten leer, lassen Sie die KI die Aufgaben [auf den neuen Stand bringen](#aufgaben-auf-den-neuen-stand-bringen); das repariert sie, und Ihr Text bleibt.
 

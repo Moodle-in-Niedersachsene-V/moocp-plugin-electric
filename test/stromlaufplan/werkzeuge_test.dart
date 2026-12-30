@@ -773,6 +773,11 @@ void main() {
           .replaceFirst(
             RegExp(r'<idnumber>[^<]*</idnumber>'),
             '<idnumber>alte-nummer</idnumber>',
+          )
+          // In Moodle geändert; die neue Version behält ihn.
+          .replaceFirst(
+            '<penalty>0.1</penalty>',
+            '<penalty>0.2500000</penalty>',
           );
       final neu = {...aufgabe, 'titel': 'Neuer Titel'};
       final a = await frage({'aufgabe': neu, 'vorlage': vorlage(export).path});
@@ -786,6 +791,7 @@ void main() {
           .readAsStringSync();
       expect(xml, contains('<!-- question: 18214  -->'));
       expect(aufgabeAusStackXml(xml).titel, 'Neuer Titel');
+      expect(xml, contains('<penalty>0.25</penalty>'));
 
       final anders = await frage({
         'aufgabe': {
