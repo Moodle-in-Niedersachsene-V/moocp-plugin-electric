@@ -12,13 +12,10 @@ import 'package:elektro/features/logik/data/stack_quellen.dart';
 import 'package:elektro/features/logik/domain/aenderung.dart';
 import 'package:elektro/features/logik/domain/json_lesen.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
-import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-const _beispiel = 'test/logik/beispiele/muehle-band';
-
 Map<String, Object?> _json() => (jsonDecode(
-  File(p.join(_beispiel, 'aufgabe.json'))
+  File('web/beispiele/logik/muehle-band.json')
       .readAsStringSync()
       .replaceAll('\r\n', '\n'),
 ) as Map).cast<String, Object?>();

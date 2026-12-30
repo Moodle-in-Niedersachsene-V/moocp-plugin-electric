@@ -288,14 +288,12 @@ void main() {
   group('Aufgabe', () {
     test('die Beispiele ohne Zeit schreiben kein neues Feld', () {
       final ohneZeit = <String>{};
-      for (final ordner in Directory(
-        'test/logik/beispiele',
-      ).listSync().whereType<Directory>()) {
-        final datei = File('${ordner.path}/aufgabe.json');
-        if (!datei.existsSync()) continue;
+      for (final datei in Directory(
+        'web/beispiele/logik',
+      ).listSync().whereType<File>()) {
         final aufgabe = Logikaufgabe.ausJsonText(datei.readAsStringSync());
         if (aufgabe.zeitbausteine) continue;
-        ohneZeit.add(ordner.uri.pathSegments.lastWhere((s) => s.isNotEmpty));
+        ohneZeit.add(datei.uri.pathSegments.last.replaceFirst('.json', ''));
         final text = jsonEncode(aufgabe.alsJson());
         expect(text, isNot(contains('zeitbausteine')));
         expect(text, isNot(contains('"par"')));
@@ -304,7 +302,7 @@ void main() {
     });
 
     test('das Beispiel mit Zeit übersteht Lesen und Schreiben', () {
-      final text = File('test/logik/beispiele/treppenhaus/aufgabe.json')
+      final text = File('web/beispiele/logik/treppenhaus.json')
           .readAsStringSync();
       final geschrieben = Logikaufgabe.ausJsonText(text).alsJson();
       expect(geschrieben['zeitbausteine'], true);

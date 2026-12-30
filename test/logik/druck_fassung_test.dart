@@ -21,7 +21,7 @@ String _lies(String pfad) =>
 
 Logikaufgabe _aufgabe(String name, {String? ausgangsstellung}) {
   final j = jsonDecode(
-    _lies(p.join(_beispiele, name, 'aufgabe.json')),
+    _lies('web/beispiele/logik/$name.json'),
   ) as Map<String, Object?>;
   if (ausgangsstellung != null) {
     j['ausgangsstellung'] = jsonDecode(

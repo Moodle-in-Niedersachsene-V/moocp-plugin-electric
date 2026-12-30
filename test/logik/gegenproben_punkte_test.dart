@@ -9,7 +9,7 @@ import 'package:elektro/features/logik/domain/json_lesen.dart';
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:test/test.dart';
 
-const _aufgabePfad = 'test/logik/beispiele/hauptschalter/aufgabe.json';
+const _aufgabePfad = 'web/beispiele/logik/hauptschalter.json';
 
 Logikaufgabe _mitGegenprobe(Map<String, Object?> gegenprobe) {
   final j = Logikaufgabe.ausJsonText(File(_aufgabePfad).readAsStringSync())

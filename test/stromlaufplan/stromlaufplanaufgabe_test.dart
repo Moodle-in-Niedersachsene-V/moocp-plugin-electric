@@ -16,8 +16,12 @@ const _beispiele = [
   'wendeschuetz-logo',
 ];
 
-String _lies(String beispiel, String datei) =>
-    File('test/stromlaufplan/beispiele/$beispiel/$datei').readAsStringSync();
+String _lies(String beispiel) =>
+    File('web/beispiele/stromlaufplan/$beispiel.json').readAsStringSync();
+
+String _loesung(String beispiel, String datei) =>
+    File('test/stromlaufplan/beispiele/$beispiel/loesungen/$datei')
+        .readAsStringSync();
 
 Object? _json(String text) => jsonDecode(text);
 
@@ -29,7 +33,7 @@ void main() {
   group('Aufgabe', () {
     for (final beispiel in _beispiele) {
       test('$beispiel: lesen und schreiben ergibt dieselbe Aufgabe', () {
-        final text = _lies(beispiel, 'aufgabe.json');
+        final text = _lies(beispiel);
         final aufgabe = Stromlaufplanaufgabe.ausJsonText(text);
         expect(aufgabe.alsJson(), _json(text));
         expect(aufgabe.betriebsmittel, isNotEmpty);
@@ -39,9 +43,7 @@ void main() {
     }
 
     test('die Felder der Beispielaufgabe selbsthaltung', () {
-      final aufgabe = Stromlaufplanaufgabe.ausJsonText(
-        _lies('selbsthaltung', 'aufgabe.json'),
-      );
+      final aufgabe = Stromlaufplanaufgabe.ausJsonText(_lies('selbsthaltung'));
       expect(aufgabe.titel, isNotEmpty);
       final q1 = aufgabe.betriebsmittel.singleWhere(
         (b) => b.kennzeichen == 'Q1',
@@ -59,7 +61,7 @@ void main() {
     });
 
     test('unbekannte Felder gehen auf jeder Ebene mit', () {
-      final roh = _kopie(_json(_lies('selbsthaltung', 'aufgabe.json')));
+      final roh = _kopie(_json(_lies('selbsthaltung')));
       roh['entwurf'] = true;
       roh['neu'] = {
         'a': [1, 2],
@@ -183,7 +185,7 @@ void main() {
         'test/stromlaufplan/beispiele/$beispiel/loesungen',
       ).listSync().whereType<File>().map((f) => f.uri.pathSegments.last)) {
         test('$beispiel/$datei: lesen und schreiben ergibt denselben Plan', () {
-          final text = _lies(beispiel, 'loesungen/$datei');
+          final text = _loesung(beispiel, datei);
           expect(Stromlaufplan.ausJsonText(text).alsJson(), _json(text));
         });
       }
@@ -233,7 +235,7 @@ void main() {
 
     test('ist unveränderlich, die Ausgabe eine Kopie', () {
       final plan = Stromlaufplan.ausJsonText(
-        _lies('selbsthaltung', 'loesungen/muster.json'),
+        _loesung('selbsthaltung', 'muster.json'),
       );
       expect(() => plan.bauteile.add({}), throwsUnsupportedError);
       expect(() => plan.bauteile.first['id'] = 'x', throwsUnsupportedError);
@@ -252,9 +254,7 @@ void main() {
     });
 
     test('eine Änderung der Eingabe nach dem Lesen ändert ihn nicht', () {
-      final roh = _kopie(
-        _json(_lies('selbsthaltung', 'loesungen/muster.json')),
-      );
+      final roh = _kopie(_json(_loesung('selbsthaltung', 'muster.json')));
       final plan = Stromlaufplan.ausJson(JsonObjekt.von(roh, 'Plan'));
       final vorher = jsonEncode(plan.alsJson());
       (roh['bauteile'] as List).first['id'] = 'geaendert';

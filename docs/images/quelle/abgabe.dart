@@ -49,7 +49,7 @@ Future<void> main(List<String> argumente) async {
     'logik.html': logik.ElementErzeuger(await StackQuellen.ausWebOrdner())
         .erzeuge(
           Logikaufgabe.ausJsonText(
-            _aufgabe('test/logik/beispiele/muehle-band/aufgabe.json'),
+            _aufgabe('web/beispiele/logik/muehle-band.json'),
           ),
           abgabe: true,
         )
@@ -61,7 +61,7 @@ Future<void> main(List<String> argumente) async {
       datei: PlanElementErzeuger(await PlanStackQuellen.ausWebOrdner())
           .erzeuge(
             Stromlaufplanaufgabe.ausJsonText(
-              _aufgabe('test/stromlaufplan/beispiele/$beispiel/aufgabe.json'),
+              _aufgabe('web/beispiele/stromlaufplan/$beispiel.json'),
             ),
             abgabe: true,
           )

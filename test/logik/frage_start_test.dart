@@ -50,7 +50,7 @@ void main() {
   setUpAll(() async {
     kern = await JsPruefkern.laden();
     final aufgabe = Logikaufgabe.ausJsonText(
-      File('$_beispiel/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
     );
     frage = StackFrageErzeuger(
       kern,

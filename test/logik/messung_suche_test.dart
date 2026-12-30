@@ -67,7 +67,7 @@ function messeSuche(LogoSim, P, faelle) {
 
 List<Map<String, Object?>> _faelle() {
   final muehle = jsonDecode(
-    File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+    File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
   ) as Map<String, Object?>;
   return [
     for (final extra in [0, 10, 20])

@@ -33,7 +33,7 @@ void main() {
   /// Wertet [ausdruck] aus; die Aufgabe steht als `aufgabe`, eine Lösung als
   /// `schaltung`, `E` ist `LogoEditor._modell`.
   String js(String name, String ausdruck) {
-    final aufgabe = lies(p.join(_beispiel, 'aufgabe.json'));
+    final aufgabe = lies('web/beispiele/logik/muehle-band.json');
     final schaltung = lies(p.join(_beispiel, 'loesungen', '$name.json'));
     final r = engine.auswerten(
       '(function(){ var E = LogoEditor._modell;'

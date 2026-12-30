@@ -29,7 +29,7 @@ String _lies(String pfad) =>
     File(pfad).readAsStringSync().replaceAll('\r\n', '\n');
 
 Map<String, Object?> _aufgabe(String name) =>
-    (jsonDecode(_lies(p.join(_beispiele, name, 'aufgabe.json'))) as Map)
+    (jsonDecode(_lies('web/beispiele/logik/$name.json')) as Map)
         .cast<String, Object?>();
 
 Map<String, Object?> _loesung(String beispiel, String name) => (jsonDecode(
@@ -354,8 +354,7 @@ void main() {
     test('unbemerkte Zeiten stehen als Hinweise in einer Aufgabe, die in '
         'Ordnung ist', () async {
       final aufgabe = (jsonDecode(
-        File('test/logik/beispiele/treppenhaus/aufgabe.json')
-            .readAsStringSync(),
+        File('web/beispiele/logik/treppenhaus.json').readAsStringSync(),
       ) as Map).cast<String, Object?>();
       (aufgabe['anforderungen'] as List).removeWhere(
         (a) => (a as Map)['id'] == 'luefter',

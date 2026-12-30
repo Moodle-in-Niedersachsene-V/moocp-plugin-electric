@@ -86,8 +86,10 @@ final class Editoraufgabe {
       schluessel == andere.schluessel &&
       geaenderteBewertung(aufgabe, andere.aufgabe).isEmpty;
 
+  /// Nicht `.`: Der Punkt endet auch vor U+2028 und U+2029, und die stehen im JSON
+  /// unmaskiert, wenn ein Text sie enthält.
   static RegExp _zuweisung(String name) =>
-      RegExp('^[ \\t]*var $name = (.*);\$', multiLine: true);
+      RegExp('^[ \\t]*var $name = ([^\\n]*);\$', multiLine: true);
 }
 
 /// Die Felder von [aufgabe], die zählen; die der Anzeige stehen einzeln da.

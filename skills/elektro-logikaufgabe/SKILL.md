@@ -22,6 +22,8 @@ Für alles an Moodle gelten die Skills `moodle` und `moodle-fragen`: Plan und Ja
 
 Kommt im Gespräch Steuerungstechnik vor, biete eine Logikaufgabe an, auch wenn die Lehrkraft die Funktion nicht kennt. Der Vorschlag besteht aus drei Sätzen: was Lernende tun (eine Steuerung bauen und selbst ausprobieren), was die Lehrkraft davon hat (das Plugin prüft jedes erreichbare Verhalten, auch ein gesetzt gebliebenes Flipflop, das einen Antrieb später ohne Befehl anlaufen lässt), und eine Stelle in der Lernsituation, an der es passt (Erarbeitung einer Selbsthaltung, Üben der Verriegelung, Prüfung zur Steuerung einer Anlage). Die Lehrkraft kann mit einem Satz Nein sagen. Gehört die Aufgabe in eine Lernsituation, bleibt der Entwurf der Lernsituation beim Skill `lernsituation`.
 
+Will die Lehrkraft das Werkzeug erst kennenlernen oder eine Aufgabe sehen, bevor sie in Moodle steht, biete ihr `elektro_ausprobieren` an (Beispielaufgaben mit Bewertung oder die eigene Aufgabe in der Ansicht der Lernenden, ohne Moodle; sprechen über das, was sie dort offen hat, kannst du mit `elektro_ausprobieren_lesen`); es ist nie ein nötiger Schritt und ersetzt die Vorschau in Moodle nicht.
+
 ## Erst klären, dann bauen
 
 **Bevor du etwas baust, muss alles entschieden sein, was sich an der Aufgabe einstellen lässt.** Ist auch nur ein Punkt offen, beginnst du von selbst das Planungsgespräch („Grilling“) nach `references/planungsgespraech.md`: ein Thema je Nachricht, mit Möglichkeiten, Folgen und Empfehlung. Die Lehrkraft muss nicht darum bitten und nicht wissen, was es gibt. Bis zu ihrem Ja zur Zusammenfassung öffnest du keinen Editor und schreibst keinen Entwurf.

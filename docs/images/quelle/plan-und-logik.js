@@ -4,7 +4,7 @@
   'use strict';
   const D = window.BILD_DATEN;
   const Z = window.HoererZaehler;
-  const PLAN = '../../../test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json';
+  const PLAN = '../../../web/beispiele/stromlaufplan/selbsthaltung.json';
   const editoren = {};
   let planAufgabe = null;
   Z.merke('vor dem Start');

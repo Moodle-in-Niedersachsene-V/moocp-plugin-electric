@@ -364,10 +364,9 @@ class Lauf {
   }
 }
 
-/// Die Aufgabe eines Beispiels unter `test/stromlaufplan/beispiele/`.
+/// Die Aufgabe eines Beispiels unter `web/beispiele/stromlaufplan/`.
 Map<String, Object?> beispielAufgabe(String beispiel) => (jsonDecode(
-  File('test/stromlaufplan/beispiele/$beispiel/aufgabe.json')
-      .readAsStringSync(),
+  File('web/beispiele/stromlaufplan/$beispiel.json').readAsStringSync(),
 ) as Map).cast();
 
 /// Eine Lösungsdatei (`muster`, `flattert`, …) eines Beispiels.

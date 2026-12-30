@@ -17,7 +17,7 @@ void main() {
   setUpAll(() async {
     kern = await JsPruefkern.laden();
     aufgabe = Logikaufgabe.ausJsonText(
-      File('$_beispiel/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
     );
   });
   tearDownAll(() => kern.freigeben());

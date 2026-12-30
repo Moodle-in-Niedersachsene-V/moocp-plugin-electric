@@ -26,7 +26,6 @@ import 'package:test/test.dart';
 
 import '../support/block_umgebung.dart';
 
-const _beispiele = 'test/stromlaufplan/beispiele';
 const _vergleich = 'test/stromlaufplan/vergleich';
 const _namen = [
   'selbsthaltung',
@@ -40,7 +39,7 @@ String _lies(String pfad) =>
     File(pfad).readAsStringSync().replaceAll('\r\n', '\n');
 
 Map<String, Object?> _json(String name) =>
-    (jsonDecode(_lies(p.join(_beispiele, name, 'aufgabe.json'))) as Map)
+    (jsonDecode(_lies('web/beispiele/stromlaufplan/$name.json')) as Map)
         .cast<String, Object?>();
 
 Stromlaufplanaufgabe _ausJson(Map<String, Object?> j) =>
@@ -525,7 +524,7 @@ void main() {
     test('ein Plan-Element und ein Logik-Element: eigene Kennungen', () async {
       final logikQuellen = await StackQuellen.ausWebOrdner();
       final logikAufgabe = Logikaufgabe.ausJsonText(
-        _lies('test/logik/beispiele/hauptschalter/aufgabe.json'),
+        _lies('web/beispiele/logik/hauptschalter.json'),
       );
       final logikDatei = logik.ElementErzeuger(logikQuellen)
           .erzeuge(logikAufgabe);

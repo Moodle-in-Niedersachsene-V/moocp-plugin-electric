@@ -18,9 +18,9 @@
   const CMID = 4711;
   const BAU = '../../../build/abgabe/';
   const BEISPIEL = {
-    logik: { titel: 'Mühle mit Zuführband', aufgabe: 'test/logik/beispiele/muehle-band/aufgabe.json', loesung: 'test/logik/beispiele/muehle-band/loesungen/fehler_negation_fehlt.json' },
-    stromlaufplan: { titel: 'Motorsteuerung mit Selbsthaltung', aufgabe: 'test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json', loesung: 'test/stromlaufplan/beispiele/selbsthaltung/loesungen/ohne-selbsthaltung.json' },
-    logo: { titel: 'Wendeschaltung mit LOGO!', aufgabe: 'test/stromlaufplan/beispiele/wendeschuetz-logo/aufgabe.json', loesung: 'test/stromlaufplan/beispiele/wendeschuetz-logo/loesungen/ohne-selbsthaltung.json' },
+    logik: { titel: 'Mühle mit Zuführband', aufgabe: 'web/beispiele/logik/muehle-band.json', loesung: 'test/logik/beispiele/muehle-band/loesungen/fehler_negation_fehlt.json' },
+    stromlaufplan: { titel: 'Motorsteuerung mit Selbsthaltung', aufgabe: 'web/beispiele/stromlaufplan/selbsthaltung.json', loesung: 'test/stromlaufplan/beispiele/selbsthaltung/loesungen/ohne-selbsthaltung.json' },
+    logo: { titel: 'Wendeschaltung mit LOGO!', aufgabe: 'web/beispiele/stromlaufplan/wendeschuetz-logo.json', loesung: 'test/stromlaufplan/beispiele/wendeschuetz-logo/loesungen/ohne-selbsthaltung.json' },
   };
   const q = new URLSearchParams(location.search);
 

@@ -1,4 +1,4 @@
-// Prüft die Beispielaufgaben unter test/stromlaufplan/beispiele/: Aufbau der
+// Prüft die Beispielaufgaben unter web/beispiele/stromlaufplan/: Aufbau der
 // Aufgaben, Lesbarkeit aller Pläne durch den Kern und die Anschlussadressen der
 // Musterlösungen (diese aus der Testtabelle, nicht aus dem Kern).
 import 'dart:io';

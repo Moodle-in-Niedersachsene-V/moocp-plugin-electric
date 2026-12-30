@@ -49,7 +49,7 @@ void main() {
     addTearDown(kern.freigeben);
     final logikQuellen = await StackQuellen.ausWebOrdner();
     final logik = Logikaufgabe.ausJsonText(
-      File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
     );
     final frage = StackFrageErzeuger(
       kern,

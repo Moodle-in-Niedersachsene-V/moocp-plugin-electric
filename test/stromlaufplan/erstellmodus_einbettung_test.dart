@@ -56,7 +56,7 @@ void main() {
     final logikQuellen = await StackQuellen.ausWebOrdner();
     final planQuellen = await PlanStackQuellen.ausWebOrdner();
     final logik = Logikaufgabe.ausJsonText(
-      File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
     );
     final beispiel = beispielAufgabe('wendeschuetz');
     final mitLogo = _plan({

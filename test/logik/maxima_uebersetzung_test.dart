@@ -49,7 +49,7 @@ void main() {
           .map((d) => p.basename(d.path))
           .where(
             (name) => !Logikaufgabe.ausJsonText(
-              _lies(p.join(_beispiele, name, 'aufgabe.json')),
+              _lies('web/beispiele/logik/$name.json'),
             ).zeitbausteine,
           )
           .toList()
@@ -69,7 +69,7 @@ void main() {
 
       setUpAll(() {
         aufgabe = Logikaufgabe.ausJsonText(
-          _lies(p.join(_beispiele, name, 'aufgabe.json')),
+          _lies('web/beispiele/logik/$name.json'),
         );
       });
 
@@ -307,7 +307,7 @@ void main() {
       const name = 'hauptschalter';
       const loesung = 'richtig_selbsthaltung';
       final aufgabe = Logikaufgabe.ausJsonText(
-        _lies(p.join(_beispiele, name, 'aufgabe.json')),
+        _lies('web/beispiele/logik/$name.json'),
       );
       final schaltung = Schaltung.ausJsonText(
         _lies(p.join(_beispiele, name, 'loesungen', '$loesung.json')),

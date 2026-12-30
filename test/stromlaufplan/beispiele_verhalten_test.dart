@@ -1,4 +1,4 @@
-// Das Verhalten der Beispielaufgaben unter test/stromlaufplan/beispiele/ im
+// Das Verhalten der Beispielaufgaben unter web/beispiele/stromlaufplan/ im
 // echten Kern: Aufgabe und Lösung übersetzen, einschalten, Ereignisse nach
 // Kennzeichen, beobachtet wird nach Kennzeichen.
 import 'package:test/test.dart';

@@ -32,7 +32,7 @@ void main() {
   /// Wertet [ausdruck] aus; `E` ist `LogoEditor`, die Aufgabe steht als
   /// `aufgabe`, eine Lösung als `schaltung`.
   String js(String ausdruck) {
-    final aufgabe = lies(p.join(_beispiel, 'aufgabe.json'));
+    final aufgabe = lies('web/beispiele/logik/muehle-band.json');
     final schaltung = lies(
       p.join(_beispiel, 'loesungen', 'richtig_selbsthaltung.json'),
     );

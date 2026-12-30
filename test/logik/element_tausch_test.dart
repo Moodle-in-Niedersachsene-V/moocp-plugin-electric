@@ -26,7 +26,7 @@ String _lies(String pfad) =>
 
 Logikaufgabe _aufgabe({bool export = false, bool vollbild = false}) {
   final j = Logikaufgabe.ausJsonText(
-    _lies('test/logik/beispiele/hauptschalter/aufgabe.json'),
+    _lies('web/beispiele/logik/hauptschalter.json'),
   ).alsJson();
   j['anzeige'] = {'feedback': true, 'export': export, 'vollbild': vollbild};
   return Logikaufgabe.ausJson(JsonObjekt.von(j, 'Aufgabe'));
@@ -88,10 +88,7 @@ void main() {
 
   test('die eigene Papierfassung gilt nie als fremd', () {
     final aufgaben = [
-      for (final o in Directory(
-        'test/logik/beispiele',
-      ).listSync().whereType<Directory>())
-        File(p.join(o.path, 'aufgabe.json')),
+      ...Directory('web/beispiele/logik').listSync().whereType<File>(),
       for (final f in Directory(
         'test/engine/beispiele',
       ).listSync().whereType<File>())
@@ -498,9 +495,7 @@ void main() {
   test('die Bilder jeder Papierfassung sind an ihren Namen zu erkennen', () {
     for (final name in ['hauptschalter', 'muehle-band', 'treppenhaus']) {
       final element = erzeuger.erzeuge(
-        Logikaufgabe.ausJsonText(
-          _lies('test/logik/beispiele/$name/aufgabe.json'),
-        ),
+        Logikaufgabe.ausJsonText(_lies('web/beispiele/logik/$name.json')),
         stamm: 'x-2',
       );
       for (final svg in element.dateien.keys) {

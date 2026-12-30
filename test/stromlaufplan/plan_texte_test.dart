@@ -30,8 +30,7 @@ const _texte = [
 ];
 
 Map<String, Object?> _json() => (jsonDecode(
-  File('test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json')
-      .readAsStringSync(),
+  File('web/beispiele/stromlaufplan/selbsthaltung.json').readAsStringSync(),
 ) as Map).cast<String, Object?>();
 
 /// Die Aufgabe mit [text] an allen Stellen, an denen die Lehrkraft freien

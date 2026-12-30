@@ -18,7 +18,6 @@ import 'package:test/test.dart';
 
 import '../support/maxima.dart';
 
-const _beispiele = 'test/stromlaufplan/beispiele';
 const _namen = [
   'selbsthaltung',
   'wendeschuetz',
@@ -38,7 +37,7 @@ String _ohneAnfuehrungszeichen(String s) => s.substring(1, s.length - 1);
 Stromlaufplanaufgabe _aufgabe(String name) => Stromlaufplanaufgabe.ausJson(
   JsonObjekt.von(
     jsonDecode(
-      File(p.join(_beispiele, name, 'aufgabe.json')).readAsStringSync(),
+      File('web/beispiele/stromlaufplan/$name.json').readAsStringSync(),
     ) as Map,
     'Aufgabe',
   ),
@@ -291,7 +290,7 @@ void main() {
     () async {
       final j = {
         ...(jsonDecode(
-          File(p.join(_beispiele, 'selbsthaltung', 'aufgabe.json'))
+          File('web/beispiele/stromlaufplan/selbsthaltung.json')
               .readAsStringSync(),
         ) as Map).cast<String, Object?>(),
         'anzeige': {'feedback': true},

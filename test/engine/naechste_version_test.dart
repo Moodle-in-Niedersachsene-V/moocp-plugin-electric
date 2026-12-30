@@ -573,6 +573,17 @@ void main() {
           bleibt(xml, naechste(xml, art.aufgabe));
         });
 
+        test('Zeilentrenner im Text stören das Lesen des Codes nicht', () {
+          final j = _kopie(art.aufgabe);
+          _objekte(j, 'anforderungen')[0]['text'] = 'Eins\u2028Zwei\u2029Drei';
+          final xml = aelter(moodleExport(art.erzeuge(j)), engine1);
+          expect(naechste(xml, j).neueZahlenWeil, isNull);
+          expect(
+            art.tausche(art.lies(xml)),
+            isA<FrageGetauscht>().having((g) => g.hinweise, '', isEmpty),
+          );
+        });
+
         test('beschädigter Code: neue Zahlen, auch bei älterer Engine', () {
           for (final xml in [
             mitCode(
