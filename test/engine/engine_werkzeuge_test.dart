@@ -1186,6 +1186,102 @@ void main() {
       },
     );
 
+    // lib/moodle/moodle_antwort.dart:243 und rundlaufprobe.dart:354
+    const angehalten =
+        '  Befund: Speichern des Bearbeitungsformulars abgelehnt: Der '
+        'Schutzdienst vor Moodle hat das Formular angehalten: Er verlangt eine '
+        'Prüfung, die nur ein Mensch im Browser bestehen kann. Nichts '
+        'gespeichert. Ein neuer Versuch hilft nicht. Meist löst Code im Text das '
+        'aus, etwa ein Ereignis-Attribut wie onclick= in einem Code-Beispiel.';
+    const anderer =
+        '  Befund: Die Vorschau der Frage zeigt einen Fehler: HTTP 500';
+    const ungeprueft = 'Nicht geprüft ist das Speichern des';
+
+    void probe(String sachnummer, List<String> zeilen) {
+      moocp.stoerungen[sachnummer] = Stoerung.probeFaelltDurch;
+      moocp.probezeilen[sachnummer] = zeilen;
+    }
+
+    test(
+      'hält nur der Schutzdienst das Speichern an, ist sie aktualisiert',
+      () async {
+        probe('S4', [angehalten]);
+        final bericht = await aktualisiere({'sammlung': 20});
+        expect(bericht, contains('aktualisiert: 4;'));
+        expect(gruppe(bericht, 'Nicht möglich'), isEmpty);
+        expect(
+          gruppe(bericht, 'Aktualisiert'),
+          nenntAlle([ungeprueft, 'stack_testen']),
+        );
+        expect(ungeprueft.allMatches(bericht), hasLength(1));
+      },
+    );
+
+    test('auch wenn das jede Frage eines Aufrufs trifft', () async {
+      for (final s in ['S1', 'S2', 'S3', 'S4']) {
+        probe(s, [angehalten]);
+      }
+      final bericht = await aktualisiere({'sammlung': 20});
+      expect(kategorien(), ['201', '201', '201', '202']);
+      expect(bericht, contains('aktualisiert: 4;'));
+      expect(ungeprueft.allMatches(bericht), hasLength(4));
+    });
+
+    test('der Hinweis von moocp zu den Freigaben stört nicht', () async {
+      probe('S4', [angehalten]);
+      moocp.verfaelscht = (a, text) => a.name == 'fragen_version_importieren'
+          ? '$text\n\nOhne Freigabe ausgeführt (1 Vorgang): Die Lehrkraft hat die '
+                'Bestätigungen in der App abgestellt.'
+          : text;
+      final bericht = await aktualisiere({'sammlung': 20});
+      expect(bericht, contains('aktualisiert: 4;'));
+    });
+
+    for (final (was, zeilen) in [
+      ('dazu ein anderer Befund', [angehalten, anderer]),
+      ('davor ein anderer Befund', [anderer, angehalten]),
+      ('ein anderer Befund allein', [anderer]),
+      (
+        'dazu ein Hinweis auf eine Probeversion',
+        [angehalten, '  Hinweis: Die Probeversion 7 ließ sich nicht löschen.'],
+      ),
+      (
+        'dazu etwas nicht Geprüftes',
+        [angehalten, '  nicht geprüft: Vorschau.'],
+      ),
+      (
+        'eine Abweisung statt der Prüfung',
+        [
+          '  Befund: Speichern des Bearbeitungsformulars abgelehnt: Der '
+              'Schutzdienst vor Moodle hat das Formular abgewiesen. Nichts '
+              'gespeichert.',
+        ],
+      ),
+    ]) {
+      test('$was bleibt nicht möglich', () async {
+        probe('S4', zeilen);
+        final bericht = await aktualisiere({'sammlung': 20});
+        expect(bericht, contains('aktualisiert: 3;'));
+        expect(
+          gruppe(bericht, 'Nicht möglich'),
+          nenntAlle(['questionid 4', 'Die neue Fassung steht in Moodle']),
+        );
+        expect(bericht, isNot(contains(ungeprueft)));
+      });
+    }
+
+    test('von zwei Fragen eines Aufrufs zählt nur die angehaltene', () async {
+      probe('S1', [angehalten]);
+      probe('S2', [anderer]);
+      final bericht = await aktualisiere({'sammlung': 20});
+      expect(bericht, contains('aktualisiert: 3;'));
+      expect(
+        gruppe(bericht, 'Nicht möglich'),
+        allOf(contains('questionid 2'), isNot(contains('questionid 1,'))),
+      );
+      expect(ungeprueft.allMatches(bericht), hasLength(1));
+    });
+
     test('ohne das Plugin für Versionen laufen nur die Seiten weiter', () async {
       moocp.aktivitaeten[1] = seite('page', 'Eins', 101, [element('a')]);
       // lib/moodle/fragen_version.dart:50

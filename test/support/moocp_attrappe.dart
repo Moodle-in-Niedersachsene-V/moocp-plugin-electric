@@ -98,6 +98,10 @@ final class MoocpAttrappe implements AppZugang {
   /// Störungen je cmid oder Sachnummer.
   final Map<Object, Stoerung> stoerungen = {};
 
+  /// Je Sachnummer die Zeilen der Rundlaufprobe unter einer Frage mit
+  /// [Stoerung.probeFaelltDurch].
+  final Map<String, List<String>> probezeilen = {};
+
   /// Antwortet statt des Werkzeugs, wenn es nicht `null` liefert; darf werfen.
   Werkzeugantwort? Function(Aufruf aufruf)? stattdessen;
 
@@ -406,8 +410,14 @@ final class MoocpAttrappe implements AppZugang {
       texte.add(switch (stoerung) {
         Stoerung.gescheitert => '$kopf: Moodle lehnt ab.',
         Stoerung.unklar => '$kopf: Ausgang unklar.',
-        Stoerung.probeFaelltDurch =>
-          '$kopf: Rundlaufprobe NICHT bestanden. Zurückgelesene Version ${alt.id}.',
+        // lib/moodle/fragen_version.dart:468
+        Stoerung.probeFaelltDurch => [
+          '$kopf: Rundlaufprobe NICHT bestanden. Zurückgelesene Version '
+              '${alt.id} wurde weder gelöscht noch auf Entwurf gesetzt: Das '
+              'Plugin bestätigt ihre Herkunft nicht direkt. Sie kann in Tests '
+              'aktiv sein; die Lehrkraft prüft sie in der Fragenbank.',
+          ...?probezeilen[f.idnummer],
+        ].join('\n'),
       });
       final rest = neu.length - i - 1;
       if (rest > 0) {

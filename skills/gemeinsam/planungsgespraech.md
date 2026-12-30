@@ -50,7 +50,7 @@ Frag zuerst, wenn es noch nicht gesagt ist, wozu die Aufgabe da ist: Prüfung od
 - **Übung:** Frag, ob die Ergebnisse gespeichert werden sollen, sodass Schüler später weitermachen und die Lehrkraft sieht, wer geübt hat.
   - *Ja, mit automatischen Punkten oder allen Versuchen zum Nachsehen:* der Test, mit beliebig vielen Versuchen. Frag dann, ob er unbewertet bleibt oder der beste Versuch zählt.
   - *Ja, und es genügt der letzte Stand:* die Aktivität Aufgabe mit Abgabe aus dem Editor.
-  - *Ja, und beides passt:* Empfiehl den Test, unbewertet. Er gibt Punkte und Rückmeldung von selbst, und die Lehrkraft kann alle Versuche nachsehen.
+  - *Ja, und beides passt:* Empfiehl die Aktivität Aufgabe: Schüler prüfen dort schon während der Arbeit und arbeiten weiter. Der Test lohnt sich, wenn Punkte von selbst entstehen oder alle Versuche erhalten bleiben sollen.
   - *Nein:* die Textseite, oder ein Textfeld, wenn der Editor gleich auf der Kursseite stehen soll.
 - **Arbeit, die die Lehrkraft selbst bewertet:** die Aktivität Aufgabe. Klär Abgabetermin, Punkte oder Notenstufen und was gilt, wenn jemand zu früh endgültig abgibt (`references/einsatzort.md`, „Aufgabe“). Sag, dass Schüler die Musterlösung aus der Seite auslesen können; für eine Klassenarbeit empfiehlst du den Test.
 - **Nur zeigen und ausprobieren:** die Textseite.
@@ -72,10 +72,12 @@ Die Lehrkraft entscheidet, was Schüler im Editor sehen und tun dürfen. Stell d
 | Ort und Zweck | „Lösung prüfen“ | „Musterlösung“ | „Speichern und Öffnen“ | „Zwischenablage“ | „Vollbild“ |
 |---|---|---|---|---|---|
 | Test, Prüfung | aus | aus | aus | aus | gibt es nicht |
-| Test, Übung | aus; die Rückmeldung kommt nach jeder Abgabe des Versuchs. An, wenn Schüler schon während der Arbeit prüfen sollen | aus | aus | aus; der Stand steht im Versuch | gibt es nicht |
+| Test, Übung | aus; die Rückmeldung kommt nach jeder Abgabe des Versuchs. An nur, wenn die Lehrkraft das ausdrücklich will | aus | aus | aus; der Stand steht im Versuch | gibt es nicht |
 | Aktivität Aufgabe, Üben | an | aus | geht nicht zusammen mit dem Abgeben aus dem Editor | an, der Weg von Hand, falls das Abgeben einmal nicht geht | geht nicht; „Großansicht“ gibt es ohne Einstellung |
 | Aktivität Aufgabe, bewertet | aus | aus | wie oben | an | wie oben |
 | Textseite, Textfeld, Aktivität Aufgabe ohne Abgabe | an, die einzige Rückmeldung dort | aus | aus | aus; an, wenn Schüler ihren Stand sichern sollen | aus |
+
+**„Lösung prüfen“ im Test klärst du ausdrücklich**, gleich zu welchem Zweck: Sollen Schüler es schon während der Arbeit haben? Sag die Folge: Sie sehen dann Punkte und verletzte Anforderungen vor der Abgabe, beliebig oft. Empfehlung: aus, denn die Rückmeldung gibt der Test nach der Abgabe des Versuchs. Will die Lehrkraft es zum Üben, biete die Aktivität Aufgabe oder eine Textseite als passenderen Ort an. Bleibt sie beim Test mit „Lösung prüfen“, gilt das.
 
 `export` und `vollbild` außerhalb des Tests empfiehlst du nie; du erklärst sie und ihren Preis und schaltest sie nur ein, wenn die Lehrkraft sie will (`references/einsatzort.md`, „Herunterladen und Vollbild im Element“). Sag dazu, dass sie die Häkchen im Editor noch ändern kann; was dort am Ende steht, gilt. Nur Vollbild hat kein Häkchen und wird allein hier entschieden.
 

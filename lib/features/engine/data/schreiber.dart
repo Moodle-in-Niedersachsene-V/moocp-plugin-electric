@@ -89,6 +89,14 @@ final class Schreiber {
     }
   }
 
+  /// Nennt auch die Testfragen: moocp lässt sie nach einer durchgefallenen
+  /// Probe aus.
+  static const _speichernUngeprueft =
+      'Die neue Fassung steht in Moodle. Nicht geprüft ist das Speichern des '
+      'Bearbeitungsformulars: Ein Schutzdienst vor Moodle hat es in der '
+      'Rundlaufprobe von moocp angehalten. Die Testfälle der Frage hat moocp '
+      'danach nicht mehr laufen lassen (nachholen mit stack_testen).';
+
   /// Trägt ein, was feststeht, und gibt die Aufrufe zurück, die noch folgen.
   List<List<E>> _werteAus<E>(
     _Weg<E> weg,
@@ -129,8 +137,24 @@ final class Schreiber {
           // Nicht zu erkennen, wen der Mangel betrifft: Er steht bei allen.
           ...bereit,
     };
+    // Die eine Frage, an der moocp nur dieses Speichern bemängelt; im Zweifel
+    // keine.
+    final sachnummer = fehlgeschlagen || unklar || text.abgelehnt
+        ? null
+        : text.nurSpeichernAngehalten;
+    final stelle = bereit.length == 1 ? 0 : gescheitert;
+    final nurSpeichern =
+        sachnummer != null &&
+            stelle != null &&
+            weg.sachnummer(bereit[stelle]) == sachnummer
+        ? bereit[stelle]
+        : null;
     for (final e in neu) {
-      if (bemaengelt.contains(e)) {
+      if (e == nurSpeichern) {
+        for (final eintrag in weg.eintraege(e)) {
+          eintrag.aktualisiert(_speichernUngeprueft);
+        }
+      } else if (bemaengelt.contains(e)) {
         melde([
           e,
         ], 'Die neue Fassung steht in Moodle, moocp meldet aber: $meldung');
@@ -225,6 +249,9 @@ abstract interface class _Weg<E> {
 
   Iterable<Eintrag> eintraege(E einheit);
 
+  /// Die Sachnummer, unter der moocp die Einheit nennt; nur Fragen haben eine.
+  String? sachnummer(E einheit);
+
   /// Tauscht die Engine auf der Platte und gibt zurück, was sich schreiben
   /// lässt; bei den übrigen steht der Grund am Eintrag.
   List<E> bereiteVor(List<E> einheiten);
@@ -253,6 +280,9 @@ final class _Seitenweg implements _Weg<Seite> {
   @override
   Iterable<Eintrag> eintraege(Seite einheit) =>
       einheit.aufgaben.map((a) => a.$2);
+
+  @override
+  String? sachnummer(Seite einheit) => null;
 
   @override
   List<Seite> bereiteVor(List<Seite> einheiten) => [
@@ -375,6 +405,9 @@ final class _Fragenweg implements _Weg<Frage> {
 
   @override
   Iterable<Eintrag> eintraege(Frage einheit) => [einheit.eintrag];
+
+  @override
+  String? sachnummer(Frage einheit) => einheit.fund.idnummer;
 
   File get _datei => File(
     p.join(

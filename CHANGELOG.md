@@ -8,6 +8,9 @@ Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details 
 - Neu: `elektro_engine_pruefen` und `elektro_engine_aktualisieren` erkennen Fragen, deren Editor oder Musterlösung durch das Speichern im Frageformular beschädigt ist, und reparieren sie
 - Behoben: Im Druck steht keine Überschrift der Papierfassung mehr allein am Seitenende
 - Behoben: Der Aufgabentext eines Elements steht im Druck nur noch einmal, über dem Editor
+- Behoben: Beim Aktualisieren zählt eine Frage als aktualisiert, wenn nur ein Schutzdienst vor Moodle das Speichern zur Probe angehalten hat; der Bericht nennt, was ungeprüft ist
+- Skills: Ob eine Testfrage „Lösung prüfen“ anbietet, wird ausdrücklich mit der Lehrkraft geklärt
+- Skills: Bewertungstyp „Kein“ und der Stand der Erprobung in Moodle berichtigt
 
 ## 0.11.0
 
