@@ -6,7 +6,8 @@ sealed class EditorErgebnis {
 /// Der Editor ist offen. [stand] ist, was die Seite zuletzt gemeldet hat (JSON);
 /// solange sie sich noch nicht gemeldet hat ([seiteHatGemeldet] ist `false`), ist
 /// es der Entwurf, mit dem der Editor geöffnet wurde. [nummer] zählt jede
-/// Änderung der Lehrkraft und dient `EditorDienst.aendere` als Beleg dafür,
+/// Änderung der Lehrkraft (nach einem Neuladen der Seite in einem neuen
+/// Bereich, die Folge hat also Lücken) und dient `EditorDienst.aendere` als Beleg dafür,
 /// worauf eine Änderung beruht.
 final class EditorOffen extends EditorErgebnis {
   const EditorOffen({

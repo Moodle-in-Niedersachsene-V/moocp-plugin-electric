@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elektro/core/mcp/werkzeug.dart';
+import 'package:elektro/features/ausprobieren/mcp/ausprobier_werkzeuge.dart';
 import 'package:elektro/features/engine/mcp/engine_werkzeuge.dart';
 import 'package:elektro/features/logik/mcp/logik_werkzeuge.dart';
 import 'package:elektro/features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
@@ -112,6 +113,12 @@ void main() {
           File('skills/$skill/SKILL.md').readAsStringSync(),
           contains('references/planungsgespraech.md'),
         );
+      });
+
+      test('das Ausprobieren ohne Moodle bieten beide Skills an', () {
+        expect(_genannt(skill, 'elektro_a'), {
+          for (final w in AusprobierWerkzeuge().alle) w.name,
+        });
       });
 
       test('das Aktualisieren gehört zum Skill', () {

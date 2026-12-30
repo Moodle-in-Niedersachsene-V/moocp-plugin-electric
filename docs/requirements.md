@@ -149,6 +149,16 @@ Das Plugin ist so aufgebaut, dass Funktionen nebeneinander entstehen, ohne einan
 - Die Prüfung der Aufgabe meldet Zeitparameter und Relaiszeiten der Musterlösung, deren Änderung keine Anforderung `zeitablauf` mit Punkten bemerkt.
 - Eine Suche nach dem Einzelfehler gibt es mit Zeitbausteinen nicht.
 
+### P1 Ausprobieren ohne Moodle
+
+Gilt für beide Aufgabenarten ([ADR 0033](adr/0033-ausprobieren-ohne-moodle.md)).
+
+- Die Lehrkraft arbeitet im Editor in der Ansicht der Lernenden, ohne dass etwas in Moodle steht: bauen oder zeichnen, simulieren, „Lösung prüfen“ mit Punkten und Rückmeldung. Der Aufgabentext steht wie in Moodle darüber.
+- Sie wählt eine mitgelieferte Beispielaufgabe mit Anforderungen und Punkten oder bekommt von der KI eine Aufgabe geöffnet, auch aus der Datei einer Frage oder eines Elements. Sie beginnt mit der Vorgabe oder der Musterlösung. „Lösung prüfen“ gilt, wie die Aufgabe es festlegt, und lässt sich zum Ausprobieren einschalten.
+- Sie öffnet dort eine gespeicherte oder kopierte Lösung oder den Text einer Abgabe, auch ohne die Aufgabe; dann gibt es keine Bewertung, und die Seite sagt das. Beschädigtes wird mit dem Grund abgelehnt, und was offen war, bleibt.
+- Auf ihren Wunsch liest die KI, was offen ist, und bespricht es mit ihr.
+- Die Seite sagt immer, dass Moodle und STACK hier nicht laufen und dass sie die Vorschau in Moodle nicht ersetzt. Sie ist nie ein nötiger Schritt. Lernende bekommen sie nie.
+
 ### A1 Vorhandene Aufgaben auf den neuen Stand bringen
 
 Jede Aufgabe in Moodle enthält die Engine, mit der sie erzeugt wurde (Editor, Simulation, Prüfkern, Papierfassung), und trägt deren Nummer. Gilt für beide Aufgabenarten zugleich ([ADR 0031](adr/0031-engine-nummer-und-austausch.md)).
@@ -166,6 +176,6 @@ Jede Aufgabe in Moodle enthält die Engine, mit der sie erzeugt wurde (Editor, S
 - **Plattform:** Windows; Linux und macOS, soweit Dart und moocp es ohne Mehraufwand tragen.
 - **Keine Laufzeit-Voraussetzungen** beim Lehrer außer moocp und einem Browser: kein Node.js, kein Maxima.
 - **Wartbarkeit:** Dart mit wenigen, stabilen Paketen. Fremder C-Code (QuickJS) liegt als Quelltext im Repository und wird nur bewusst von Hand aktualisiert.
-- **Datenschutz:** Das Plugin liest keine personenbezogenen Daten, keine Abgaben, keine Versuche.
+- **Datenschutz:** Das Plugin liest aus Moodle keine personenbezogenen Daten, keine Abgaben, keine Versuche. Öffnet die Lehrkraft beim Ausprobieren (P1) selbst eine Lösung, bleibt sie auf ihrem Rechner, bis die KI sie auf ihren Wunsch liest; einen Dateinamen bekommt das Plugin nicht. Die Seite bittet, nichts mit Namen zu öffnen; prüfen kann sie das nicht.
 - **Lernende:** Editor und Elemente laden nichts nach (kein CDN, keine fremde Adresse) und laufen in den abgeschotteten Rahmen von moocp und STACK.
 - **Sprache:** Deutsch.

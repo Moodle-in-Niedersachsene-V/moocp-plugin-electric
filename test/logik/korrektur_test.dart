@@ -322,8 +322,9 @@ void main() {
     test('eine Korrektur, die nichts mehr laufen lässt, gibt es nicht', () {
       // gefaehrlich_notaus_fehlt: Das Abklemmen der Mühle ließe „Not-Aus
       // schaltet ab“ leer erfüllen, erreicht aber nicht die volle Punktzahl.
-      final j =
-          jsonDecode(_lies('$ordner/aufgabe.json')) as Map<String, Object?>;
+      final j = jsonDecode(
+        _lies('web/beispiele/logik/muehle-band.json'),
+      ) as Map<String, Object?>;
       final s = jsonDecode(
         _lies('$ordner/loesungen/gefaehrlich_notaus_fehlt.json'),
       ) as Map<String, Object?>;
@@ -335,8 +336,9 @@ void main() {
     test(
       'fehler_negation_fehlt: die fehlende Negation am Ausgang von B001',
       () {
-        final j =
-            jsonDecode(_lies('$ordner/aufgabe.json')) as Map<String, Object?>;
+        final j = jsonDecode(
+          _lies('web/beispiele/logik/muehle-band.json'),
+        ) as Map<String, Object?>;
         final s = jsonDecode(
           _lies('$ordner/loesungen/fehler_negation_fehlt.json'),
         ) as Map<String, Object?>;
@@ -349,8 +351,9 @@ void main() {
     );
 
     test('jede Ein-Schritt-Änderung der Musterlösung, die nicht schwingt und Punkte kostet, hat eine Korrektur', () {
-      final j =
-          jsonDecode(_lies('$ordner/aufgabe.json')) as Map<String, Object?>;
+      final j = jsonDecode(
+        _lies('web/beispiele/logik/muehle-band.json'),
+      ) as Map<String, Object?>;
       kern.ladeAufgabe('muehle-band', j);
       final antwort = kern.antwortListe(
         'muehle-band',
@@ -380,8 +383,9 @@ void main() {
     test('jede gefundene Korrektur der Beispiellösungen führt zur vollen Punktzahl', () {
       // Es gibt keine Sonderregel für offene Pins: Eine Änderung zählt als
       // Korrektur, wenn die Schaltung danach die volle Punktzahl erreicht.
-      final j =
-          jsonDecode(_lies('$ordner/aufgabe.json')) as Map<String, Object?>;
+      final j = jsonDecode(
+        _lies('web/beispiele/logik/muehle-band.json'),
+      ) as Map<String, Object?>;
       kern.ladeAufgabe('muehle-band', j);
       final voll = kern.hoechstpunkte('muehle-band');
       for (final s in _loesungen(ordner)) {
@@ -466,7 +470,7 @@ void main() {
     test('Beispiele: dieselbe Korrektur mit und ohne Abkürzungen', () {
       for (final name in ['muehle-band', 'hauptschalter']) {
         final j = jsonDecode(
-          _lies('test/logik/beispiele/$name/aufgabe.json'),
+          _lies('web/beispiele/logik/$name.json'),
         ) as Map<String, Object?>;
         kern.ladeAufgabe(name, j);
         for (final s in _loesungen('test/logik/beispiele/$name')) {

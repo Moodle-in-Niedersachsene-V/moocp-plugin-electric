@@ -60,7 +60,7 @@ typedef _Beispiel = ({
 _Json _liesJson(String pfad) =>
     (jsonDecode(File(pfad).readAsStringSync()) as Map).cast();
 
-/// Alle Aufgaben unter `test/logik/beispiele` mit Musterlösung,
+/// Alle Beispielaufgaben der Logik mit Musterlösung,
 /// Ausgangsstellung und allen Lösungen.
 List<_Beispiel> _beispielLoesungen() {
   final namen =
@@ -71,7 +71,7 @@ List<_Beispiel> _beispielLoesungen() {
           .toList()
         ..sort();
   _Beispiel lade(String name) {
-    final aufgabe = _liesJson(p.join(_beispiele, name, 'aufgabe.json'));
+    final aufgabe = _liesJson('web/beispiele/logik/$name.json');
     final dateien =
         Directory(p.join(_beispiele, name, 'loesungen'))
             .listSync()
@@ -655,9 +655,7 @@ void main() {
     'ungültige und manipulierte Antworten liefern in beiden Kernen false, '
     'extreme gültige dasselbe',
     () async {
-      final aufgabe = _liesJson(
-        p.join(_beispiele, 'muehle-band', 'aufgabe.json'),
-      );
+      final aufgabe = _liesJson('web/beispiele/logik/muehle-band.json');
       const schluessel = 'manipuliert';
       kern.ladeAufgabe(schluessel, aufgabe);
       final basis = kern.antwortListe(

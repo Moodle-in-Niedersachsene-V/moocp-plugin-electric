@@ -3,6 +3,7 @@ import 'package:mcp_dart/mcp_dart.dart' show JsonObject;
 import 'core/mcp/lebenszyklus.dart';
 import 'core/mcp/werkzeug.dart';
 import 'elektro.dart';
+import 'features/ausprobieren/mcp/ausprobier_werkzeuge.dart';
 import 'features/engine/mcp/engine_werkzeuge.dart';
 import 'features/logik/data/logik_aufgabenart.dart';
 import 'features/logik/mcp/logik_werkzeuge.dart';
@@ -19,10 +20,17 @@ import 'features/stromlaufplan/mcp/stromlaufplan_werkzeuge.dart';
 ({List<Werkzeug> werkzeuge, Lebenszyklus lebenszyklus}) ausgeliefertesPlugin() {
   final logik = LogikWerkzeuge();
   final plan = StromlaufplanWerkzeuge();
+  final ausprobieren = AusprobierWerkzeuge();
   final engine = EngineWerkzeuge([logikAufgabenart, planAufgabenart]);
   return (
-    werkzeuge: [elektroInfo, ...logik.alle, ...plan.alle, ...engine.alle],
-    lebenszyklus: MehrereLebenszyklen([logik, plan]),
+    werkzeuge: [
+      elektroInfo,
+      ...logik.alle,
+      ...plan.alle,
+      ...ausprobieren.alle,
+      ...engine.alle,
+    ],
+    lebenszyklus: MehrereLebenszyklen([logik, plan, ausprobieren]),
   );
 }
 

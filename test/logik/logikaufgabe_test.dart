@@ -11,7 +11,7 @@ void main() {
   test('betrifft einer Anforderung (Altbestand) wird ohne Fehler gelesen und '
       'nicht wieder geschrieben', () {
     final j = (jsonDecode(
-      File('test/logik/beispiele/muehle-band/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
     ) as Map).cast<String, Object?>();
     final ohne = jsonEncode(
       Logikaufgabe.ausJson(JsonObjekt.von(j, 'Aufgabe')).alsJson(),

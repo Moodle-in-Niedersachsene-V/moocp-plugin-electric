@@ -29,7 +29,7 @@ const _feindlich =
     r'<!-- --> <div> <iframe <style a & b "x"';
 
 Map<String, Object?> _json(String name) => (jsonDecode(
-  File('test/stromlaufplan/beispiele/$name/aufgabe.json').readAsStringSync(),
+  File('web/beispiele/stromlaufplan/$name.json').readAsStringSync(),
 ) as Map).cast<String, Object?>();
 
 void main() {

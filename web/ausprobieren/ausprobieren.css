@@ -1,0 +1,25 @@
+/* Die Seite zum Ausprobieren, nach gemeinsam/editor/seite.css. Der Editor läuft in einem Rahmen mit seinen eigenen Stilen. */
+
+.ap { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100vh; padding: 0 12px 12px; }
+.ap [hidden] { display: none; }
+.ap button:focus-visible, .ap select:focus-visible, .ap textarea:focus-visible, .ap input:focus-visible { outline: 2px solid #0D47A1; outline-offset: 1px; }
+.ap-hinweis { margin: 0 0 10px; color: #444; }
+.ap-beginn { display: flex; align-items: center; gap: 6px; }
+.ap-band, .ap-meldung { margin: 0 0 10px; padding: 8px 14px; border: 1px solid #9DB8E0; border-radius: 4px; background: #E8F1FB; color: #0D3B73; }
+.ap-band, .ap-meldung.ap-fehler { border-color: #C62828; background: #FFE9E9; color: #8E0000; }
+#text-feld p { white-space: pre-line; }
+#text-feld p + p { margin-top: 8px; }
+#oeffnen-feld label { display: block; margin-top: 8px; }
+#oeffnen-feld textarea { display: block; box-sizing: border-box; width: 100%; margin: 4px 0 8px; font: 12px/1.4 Consolas, "Courier New", monospace; }
+#oeffnen-feld button { font: inherit; padding: 4px 10px; }
+#auswahl h2 { margin: 12px 0 4px; font-size: 18px; }
+#auswahl p { margin: 0 0 8px; }
+#auswahl h3 { margin: 16px 0 6px; font-size: 15px; }
+.ap-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.ap-karte { padding: 10px 14px; border: 1px solid #C8CCD2; border-radius: 4px; background: #fff; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ap-karte:hover { border-color: #0D47A1; background: #F3F8FE; }
+.ap-karte strong { display: block; margin-bottom: 2px; }
+.ap-karte span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.ap-editor { position: relative; flex: 1 0 620px; }
+.ap-editor iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ap-editor iframe.ap-laedt { visibility: hidden; }

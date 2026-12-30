@@ -26,9 +26,9 @@ const _beispiele = [
 
 String _lies(String pfad) => File(pfad).readAsStringSync();
 
-Map<String, Object?> _json(String beispiel) => (jsonDecode(
-  _lies('test/stromlaufplan/beispiele/$beispiel/aufgabe.json'),
-) as Map).cast<String, Object?>();
+Map<String, Object?> _json(String beispiel) =>
+    (jsonDecode(_lies('web/beispiele/stromlaufplan/$beispiel.json')) as Map)
+        .cast<String, Object?>();
 
 Map<String, Object?> _loesung(String beispiel, String name) => (jsonDecode(
   _lies('test/stromlaufplan/beispiele/$beispiel/loesungen/$name.json'),

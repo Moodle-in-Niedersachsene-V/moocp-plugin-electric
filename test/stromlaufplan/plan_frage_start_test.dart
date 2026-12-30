@@ -39,7 +39,7 @@ void main() {
     'des Plans an',
     () async {
       final json = (jsonDecode(
-        File('test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json')
+        File('web/beispiele/stromlaufplan/selbsthaltung.json')
             .readAsStringSync(),
       ) as Map).cast<String, Object?>();
       final aufgabe = Stromlaufplanaufgabe.ausJson(
@@ -108,7 +108,7 @@ void main() {
 
     setUpAll(() {
       final json = (jsonDecode(
-        File('test/stromlaufplan/beispiele/selbsthaltung/aufgabe.json')
+        File('web/beispiele/stromlaufplan/selbsthaltung.json')
             .readAsStringSync(),
       ) as Map).cast<String, Object?>();
       aufgabe = Stromlaufplanaufgabe.ausJson(JsonObjekt.von(json, 'Aufgabe'));

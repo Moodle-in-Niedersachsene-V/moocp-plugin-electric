@@ -21,7 +21,7 @@ class _Zugriff extends JsZugriff {
 }
 
 Map<String, Object?> _aufgabe(String name) => (jsonDecode(
-  File('test/stromlaufplan/beispiele/$name/aufgabe.json').readAsStringSync(),
+  File('web/beispiele/stromlaufplan/$name.json').readAsStringSync(),
 ) as Map).cast();
 
 /// Die Aufgabe, wie ein Element sie trägt: mit allem, was Lernende nicht

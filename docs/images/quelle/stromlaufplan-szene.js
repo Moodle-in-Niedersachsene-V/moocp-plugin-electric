@@ -1,5 +1,5 @@
-// Entwicklerseite des Stromlaufplan-Editors. Lädt ein Beispiel aus test/stromlaufplan/beispiele/ und, wenn gewählt, eine
-// Lösung daraus. Aufruf: stromlaufplan-szene.html?aufgabe=selbsthaltung&loesung=muster&modus=loesen|erstellen (im Lösungsmodus mit &lesen=1 im Lesemodus)
+// Entwicklerseite des Stromlaufplan-Editors. Lädt ein Beispiel aus web/beispiele/stromlaufplan/ und, wenn gewählt, eine
+// Lösung dazu aus test/stromlaufplan/beispiele/. Aufruf: stromlaufplan-szene.html?aufgabe=selbsthaltung&loesung=muster&modus=loesen|erstellen (im Lösungsmodus mit &lesen=1 im Lesemodus)
 // Rückmeldung und Zustand (Lösungsmodus): &feedback=an|aus ersetzt anzeige.feedback der Aufgabe, &lesen=1 startet im Lesemodus,
 // &gesperrt=1 ruft nach dem Start editor.sperre() auf (Abgabe: Nachbewerten).
 // Vorgabe sperren (Lösungsmodus): &sperren=1 setzt vorgabe_gesperrt; &vorgabe=muster nimmt die genannte Lösung als Vorgabe der
@@ -150,7 +150,7 @@
 
   const behaelter = document.getElementById('editor');
   Promise.all([
-    laden(BASIS + aufgabeName + '/aufgabe.json'),
+    laden('../../../web/beispiele/stromlaufplan/' + aufgabeName + '.json'),
     loesungName ? laden(BASIS + aufgabeName + '/loesungen/' + loesungName + '.json') : Promise.resolve(null),
     q.get('vorgabe') ? laden(BASIS + aufgabeName + '/loesungen/' + q.get('vorgabe') + '.json') : Promise.resolve(null),
     q.get('logo') === '1' ? laden('../../../test/support/logo_plan_editor.json') : Promise.resolve(null),

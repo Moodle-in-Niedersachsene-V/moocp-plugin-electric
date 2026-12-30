@@ -36,7 +36,7 @@ const _ordner = 'test/logik/beispiele';
 _Json _liesJson(String pfad) =>
     (jsonDecode(File(pfad).readAsStringSync()) as Map).cast();
 
-_Json _treppenhaus() => _liesJson('$_ordner/treppenhaus/aufgabe.json');
+_Json _treppenhaus() => _liesJson('web/beispiele/logik/treppenhaus.json');
 
 _Json _loesung(String name) =>
     _liesJson('$_ordner/treppenhaus/loesungen/$name.json');
@@ -286,7 +286,8 @@ void main() {
       for (final ordner in Directory(
         _ordner,
       ).listSync().whereType<Directory>()) {
-        final aufgabe = _liesJson('${ordner.path}/aufgabe.json');
+        final name = ordner.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+        final aufgabe = _liesJson('web/beispiele/logik/$name.json');
         if (aufgabe['zeitbausteine'] == true) continue;
         vergleiche(ordner.path, aufgabe, aufgabe['musterloesung']);
         vergleiche(ordner.path, aufgabe, aufgabe['ausgangsstellung']);
@@ -843,7 +844,7 @@ void main() {
     const zeitKerne = ['LogoZeit', 'ElektroKalender', 'ElektroZeitablauf'];
     final mitZeit = lies(_treppenhaus());
     final ohneZeit = Logikaufgabe.ausJsonText(
-      File('$_ordner/muehle-band/aufgabe.json').readAsStringSync(),
+      File('web/beispiele/logik/muehle-band.json').readAsStringSync(),
     );
     final frage = StackFrageErzeuger(kern, quellen, zufall: Random(1));
     for (final text in [

@@ -8,7 +8,7 @@
 // Die Seite muss von einem Server am Wurzelordner des Projekts kommen.
 (function () {
   'use strict';
-  const BASIS = '../../../test/stromlaufplan/beispiele/selbsthaltung/';
+  const BASIS = '../../../';
   const q = new URLSearchParams(location.search);
   const wahl = (name, werte, vorgabe) => (werte.indexOf(q.get(name)) >= 0 ? q.get(name) : vorgabe);
   const breite = Number(wahl('breite', ['800', '1000', '1200'], '800'));
@@ -93,7 +93,7 @@
   if (ansicht === 'programm') {
     const behaelter = element('div', { className: 'halter' });
     kasten.append(behaelter);
-    laden('aufgabe.json').then((aufgabe) => {
+    laden('web/beispiele/stromlaufplan/selbsthaltung.json').then((aufgabe) => {
       window.plan = starte(behaelter, aufgabe, { bauteile: [{ id: 'B1', typ: 'logo', x: 200, y: 200, bmk: 'K1', inneres: PROGRAMM }], leitungen: [] });
       kasten.querySelector('.sp-knopf-programm').click();
       beobachte();
@@ -106,7 +106,7 @@
     const rechts = element('div', { className: 'halter' });
     kasten.append(links, rechts);
     window.logik = starteLogik(rechts);
-    Promise.all([laden('aufgabe.json'), laden('loesungen/muster.json')]).then((teile) => {
+    Promise.all([laden('web/beispiele/stromlaufplan/selbsthaltung.json'), laden('test/stromlaufplan/beispiele/selbsthaltung/loesungen/muster.json')]).then((teile) => {
       window.plan = starte(links, teile[0], teile[1]);
       beobachte();
     }).catch((f) => {

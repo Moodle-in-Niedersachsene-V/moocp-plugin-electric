@@ -24,6 +24,8 @@ Kommt im Gespräch eine Schützsteuerung vor, die Lernende als Stromlaufplan zei
 
 **Stromlaufplan oder Logikaufgabe:** Soll die Steuerung nur programmiert werden (LOGO!, SPS, Funktionsplan), ist es eine Logikaufgabe (Skill `elektro-logikaufgabe`). Soll sie verdrahtet werden (Stromlaufplan, Schütze, Hauptstromkreis), auch mit einer LOGO!, an der Taster und Schütze angeschlossen und die programmiert wird, ist es eine Stromlaufplanaufgabe. Ist es aus dem Gespräch nicht klar („eine Selbsthaltung mit Schütz“), frag in einem Satz, ob die Lernenden den Stromlaufplan zeichnen, die Steuerung programmieren oder beides tun sollen.
 
+Will die Lehrkraft das Werkzeug erst kennenlernen oder eine Aufgabe sehen, bevor sie in Moodle steht, biete ihr `elektro_ausprobieren` an (Beispielaufgaben mit Bewertung oder die eigene Aufgabe in der Ansicht der Lernenden, ohne Moodle; sprechen über das, was sie dort offen hat, kannst du mit `elektro_ausprobieren_lesen`); es ist nie ein nötiger Schritt und ersetzt die Vorschau in Moodle nicht.
+
 ## Erst klären, dann bauen
 
 **Bevor du etwas baust, muss alles entschieden sein, was sich an der Aufgabe einstellen lässt.** Ist auch nur ein Punkt offen, beginnst du von selbst das Planungsgespräch („Grilling“) nach `references/planungsgespraech.md`: ein Thema je Nachricht, mit Möglichkeiten, Folgen und Empfehlung. Die Lehrkraft muss nicht darum bitten und nicht wissen, was es gibt. Bis zu ihrem Ja zur Zusammenfassung öffnest du keinen Editor und schreibst keinen Entwurf.

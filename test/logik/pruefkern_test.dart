@@ -57,12 +57,12 @@ void main() {
       // Die Vergleichsdaten halten den Stand ohne Zeit fest; Aufgaben mit
       // Zeitbausteinen haben keine.
       final mitZeit = Logikaufgabe.ausJsonText(
-        _lies(p.join(_beispiele, name, 'aufgabe.json')),
+        _lies('web/beispiele/logik/$name.json'),
       ).zeitbausteine;
 
       setUpAll(() {
         aufgabe = Logikaufgabe.ausJsonText(
-          _lies(p.join(_beispiele, name, 'aufgabe.json')),
+          _lies('web/beispiele/logik/$name.json'),
         );
       });
 
@@ -245,7 +245,7 @@ void main() {
       'Schaltung mit unbekanntem Baustein gibt einen ungültigen Bericht',
       () {
         final aufgabe = Logikaufgabe.ausJsonText(
-          _lies(p.join(_beispiele, beispiele.first, 'aufgabe.json')),
+          _lies('web/beispiele/logik/${beispiele.first}.json'),
         );
         final bericht = bewertung.bewerte(aufgabe, [
           Schaltung.ausJsonText(
@@ -272,7 +272,7 @@ void main() {
       );
       expect(kern.aufgabeFehler(aufgabe), isNotNull);
       final ok = Logikaufgabe.ausJsonText(
-        _lies(p.join(_beispiele, beispiele.first, 'aufgabe.json')),
+        _lies('web/beispiele/logik/${beispiele.first}.json'),
       );
       expect(kern.bewerte(ok, [Schaltung.leer]), hasLength(1));
     });

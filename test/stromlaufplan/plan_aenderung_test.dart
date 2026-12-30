@@ -12,7 +12,7 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart'
 import 'package:test/test.dart';
 
 Map<String, Object?> _beispiel(String name) => (jsonDecode(
-  File('test/stromlaufplan/beispiele/$name/aufgabe.json').readAsStringSync(),
+  File('web/beispiele/stromlaufplan/$name.json').readAsStringSync(),
 ) as Map).cast();
 
 T _kopie<T>(T wert) => jsonDecode(jsonEncode(wert)) as T;

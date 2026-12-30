@@ -7,7 +7,7 @@ import 'package:elektro/features/stromlaufplan/data/plan_stack_frage.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:path/path.dart' as p;
 
-/// Die Beispielaufgaben unter `test/stromlaufplan/beispiele/`.
+/// Die Beispielaufgaben unter `web/beispiele/stromlaufplan/`.
 const planBeispiele = [
   'selbsthaltung',
   'wendeschuetz',
@@ -37,7 +37,7 @@ Future<String> planBeispielVariablen(
   final aufgabe = Stromlaufplanaufgabe.ausJson(
     JsonObjekt.von(
       jsonDecodeOderFehler(
-        File(p.join(_ordner, beispiel, 'aufgabe.json')).readAsStringSync(),
+        File('web/beispiele/stromlaufplan/$beispiel.json').readAsStringSync(),
       ),
       'Aufgabe',
     ),

@@ -16,15 +16,15 @@ import 'package:test/test.dart';
 
 import '../support/moodle_export.dart';
 
-const _muehle = 'test/logik/beispiele/muehle-band/aufgabe.json';
+const _muehle = 'web/beispiele/logik/muehle-band.json';
 
 /// Alle Beispielaufgaben, die ihre Prüfung bestehen, auch die mit
 /// Zeitbausteinen.
 const _beispiele = [
-  'test/logik/beispiele/hauptschalter/aufgabe.json',
+  'web/beispiele/logik/hauptschalter.json',
   _muehle,
-  'test/logik/beispiele/steinmuehle/aufgabe.json',
-  'test/logik/beispiele/treppenhaus/aufgabe.json',
+  'web/beispiele/logik/steinmuehle.json',
+  'web/beispiele/logik/treppenhaus.json',
   'test/engine/loesungen/0/logik/muehle-band/aufgabe.json',
   'test/engine/loesungen/0/logik/treppenhaus/aufgabe.json',
 ];
