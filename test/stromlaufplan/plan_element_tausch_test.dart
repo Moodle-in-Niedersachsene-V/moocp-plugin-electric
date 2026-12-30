@@ -8,6 +8,7 @@ import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/moodle/druck_fassung.dart' show istPapierDatei;
 import 'package:elektro/core/moodle/element_rahmen.dart' show jsonBlockInhalt;
+import 'package:elektro/core/moodle/seiten_stelle.dart';
 import 'package:elektro/features/logik/data/element_datei.dart' as logik;
 import 'package:elektro/features/logik/data/element_tausch.dart'
     show logikElementTausch;
@@ -59,6 +60,42 @@ void main() {
     }
     return element.ausschnitt.replaceAll('@@PLUGINFILE@@/', _entwurf);
   }
+
+  test('die eigene Papierfassung gilt nie als fremd', () {
+    final aufgaben = [
+      for (final o in Directory(
+        'test/stromlaufplan/beispiele',
+      ).listSync().whereType<Directory>())
+        File(p.join(o.path, 'aufgabe.json')),
+      for (final f in Directory(
+        'test/engine/beispiele',
+      ).listSync().whereType<File>())
+        if (p.basename(f.path).startsWith('stromlaufplan')) f,
+    ];
+    expect(aufgaben, hasLength(7));
+    for (final datei in aufgaben) {
+      final element = erzeuger.erzeuge(
+        Stromlaufplanaufgabe.ausJsonText(_lies(datei.path)),
+        stamm: 'Mühle 1',
+      );
+      for (final html in [
+        element.ausschnitt,
+        element.ausschnitt.replaceAll('@@PLUGINFILE@@/', _entwurf),
+      ]) {
+        SeitenStelle.suche(
+          {'page': html},
+          element.dateiname,
+          herunterladen: element.herunterladen,
+          vollbild: element.vollbild,
+        );
+      }
+      expect(
+        papierAbweichung(element.papierfassung, null).fremde,
+        isEmpty,
+        reason: datei.path,
+      );
+    }
+  });
 
   test('Logikaufgabe und Stromlaufplan auf einer Seite, je für sich', () {
     final plan = erzeuger.erzeuge(aufgabe('wendeschuetz-logo'), stamm: 'plan');

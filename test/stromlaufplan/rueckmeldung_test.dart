@@ -58,7 +58,7 @@ function scheiben(a, p, abbrechenNach) {
     test('die Musterlösung erfüllt alles, in Gruppen nach Kategorie', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'muster');
       expect(an['gueltig'], isTrue);
-      expect(an['summe'], 'Punkte: 25 von 25');
+      expect(an['summe'], 'Punkte: 31 von 31');
       expect(nichtOk(an), isEmpty);
       expect(an['hinweise'], isEmpty);
       expect(
@@ -79,7 +79,7 @@ function scheiben(a, p, abbrechenNach) {
 
     test('ein Verhaltensfehler zeigt das Gegenbeispiel als Schritte', () {
       final an = ansicht(aufgabe, 'selbsthaltung', 'ohne-selbsthaltung');
-      expect(an['summe'], 'Punkte: 22 von 25');
+      expect(an['summe'], 'Punkte: 28 von 31');
       final falsch = nichtOk(an).single;
       expect(falsch['id'], 'selbsthaltung');
       expect(falsch['art'], 'falsch');
@@ -154,7 +154,7 @@ function scheiben(a, p, abbrechenNach) {
       expect(leer['fehlt'], startsWith('Im Plan fehlen: '));
       expect(leer['fehlt'], contains(' und '));
       expect(leer['fehlt'], endsWith('(so nennt die Aufgabe sie).'));
-      expect(leer['summe'], 'Punkte: 0 von 25');
+      expect(leer['summe'], 'Punkte: 0 von 31');
       expect(ansicht(aufgabe, 'selbsthaltung', 'muster')['fehlt'], isNull);
     });
 

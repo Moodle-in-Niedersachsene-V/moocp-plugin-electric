@@ -4,6 +4,7 @@
 /// entschieden, ob ein Text in Moodle noch dieser erzeugte ist.
 library;
 
+import '../stack/block_marken.dart';
 import 'element_rahmen.dart';
 
 /// Das Feld [text] (reiner Text) als HTML: Eine Leerzeile beginnt einen neuen
@@ -167,3 +168,100 @@ RegExp divMitKlasse(String klasse) => RegExp(
   '<div\\b[^>]*\\bclass\\s*=\\s*"[^"]*\\b$klasse\\b[^"]*"[^>]*>',
   caseSensitive: false,
 );
+
+/// Was in HTML wie eine Marke aussehen kann, aber Text ist: Kommentare und
+/// Elemente mit reinem Text.
+final _keineMarken = RegExp(
+  r'<!--[\s\S]*?-->|'
+  r'<(script|style|textarea|title|iframe|xmp)\b[\s\S]*?</\1\s*>',
+  caseSensitive: false,
+);
+
+/// Elemente ohne schließende Marke.
+const _ohneEnde = {
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', //
+  'meta', 'param', 'source', 'track', 'wbr',
+};
+
+/// Elemente, vor denen ein offener Absatz von selbst endet.
+final _beendetAbsatz = RegExp(
+  r'^(address|article|aside|blockquote|details|div|dl|fieldset|figure|footer|'
+  r'form|h[1-6]|header|hr|main|nav|ol|p|pre|section|table|ul)$',
+);
+
+typedef _Offen = ({String name, int start, int ende});
+
+/// Die Elemente, die am Ende von [html] offen sind, und ob [html] eines
+/// schließt, das darin nicht beginnt; `null`, wenn ein Block von STACK oder ein
+/// Zweig darin für sich nicht ausgeglichen ist: Welches HTML daraus wird,
+/// entscheidet erst STACK.
+({List<_Offen> offen, bool schliesstFremdes})? _offeneMarken(String html) {
+  final marken = ohneStack(html)
+      .replaceAllMapped(_keineMarken, (m) => ' ' * m[0]!.length);
+  final offen = <_Offen>[];
+  var schliesstFremdes = false;
+  final beginn = <(int, _Offen?)>[];
+  final bloecke = blockMarken(html);
+  var b = 0;
+  bool ausgeglichenBis(int stelle) {
+    for (; b < bloecke.length && bloecke[b].start < stelle; b++) {
+      final jetzt = (offen.length, offen.lastOrNull);
+      if (bloecke[b].art == BlockArt.anfang) {
+        beginn.add(jetzt);
+      } else if (beginn.isNotEmpty) {
+        final anfang = bloecke[b].art == BlockArt.ende
+            ? beginn.removeLast()
+            : beginn.last;
+        if (anfang != jetzt) return false;
+      }
+    }
+    return true;
+  }
+
+  for (final m in _marke.allMatches(marken)) {
+    if (!ausgeglichenBis(m.start)) return null;
+    final name = m[2]!.toLowerCase();
+    if (m[1] == '/') {
+      final i = offen.lastIndexWhere((o) => o.name == name);
+      if (i >= 0) {
+        offen.length = i;
+      } else {
+        schliesstFremdes = true;
+      }
+      continue;
+    }
+    if (offen.lastOrNull?.name == 'p' && _beendetAbsatz.hasMatch(name)) {
+      offen.removeLast();
+    }
+    if (!_ohneEnde.contains(name) && !m[3]!.trimRight().endsWith('/')) {
+      offen.add((name: name, start: m.start, ende: m.end));
+    }
+  }
+  if (!ausgeglichenBis(html.length)) return null;
+  return (offen: offen, schliesstFremdes: schliesstFremdes);
+}
+
+/// Hängt es von einem Block von STACK ab, welche Elemente am Ende von [html]
+/// offen sind?
+bool haengtVonStackAb(String html) => _offeneMarken(html) == null;
+
+/// Schließt [html] ein Element, das darin nicht beginnt, oder kann es das je nach
+/// Zweig eines Blocks von STACK?
+bool schliesstFremdes(String html) =>
+    _offeneMarken(html)?.schliesstFremdes ?? true;
+
+/// [html], der Anfang eines längeren Texts, mit dem Ende der Elemente, die an
+/// der Schnittstelle noch offen sind. Ein offenes Element, in dem noch nichts
+/// steht, fällt weg: Es gehörte dem Teil dahinter. Ausgeglichenes HTML bleibt
+/// zeichengleich, ebenso eines, bei dem es von einem Block von STACK abhängt.
+String ausgeglichen(String html) {
+  final offen = _offeneMarken(html)?.offen;
+  if (offen == null || offen.isEmpty) return html;
+  var bis = html.length;
+  while (offen.isNotEmpty &&
+      html.substring(offen.last.ende, bis).trim().isEmpty) {
+    bis = offen.removeLast().start;
+  }
+  return html.substring(0, bis).trimRight() +
+      [for (final o in offen.reversed) '</${o.name}>'].join();
+}

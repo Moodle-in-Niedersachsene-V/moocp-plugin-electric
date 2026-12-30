@@ -10,6 +10,7 @@ import 'package:elektro/core/moodle/druck_fassung.dart' show istPapierDatei;
 import 'package:elektro/core/moodle/element_rahmen.dart'
     show jsonBlockInhalt, jsonFuerSkriptelement;
 import 'package:elektro/core/moodle/element_regeln.dart' show gibtStandAb;
+import 'package:elektro/core/moodle/seiten_stelle.dart';
 import 'package:elektro/features/logik/data/element_datei.dart';
 import 'package:elektro/features/logik/data/element_tausch.dart';
 import 'package:elektro/features/logik/data/stack_quellen.dart';
@@ -84,6 +85,42 @@ void main() {
     for (final f in ordner.listSync(recursive: true).whereType<File>())
       p.relative(f.path, from: ordner.path): f.readAsStringSync(),
   };
+
+  test('die eigene Papierfassung gilt nie als fremd', () {
+    final aufgaben = [
+      for (final o in Directory(
+        'test/logik/beispiele',
+      ).listSync().whereType<Directory>())
+        File(p.join(o.path, 'aufgabe.json')),
+      for (final f in Directory(
+        'test/engine/beispiele',
+      ).listSync().whereType<File>())
+        if (p.basename(f.path).startsWith('logik')) f,
+    ];
+    expect(aufgaben, hasLength(6));
+    for (final datei in aufgaben) {
+      final element = erzeuger.erzeuge(
+        Logikaufgabe.ausJsonText(_lies(datei.path)),
+        stamm: 'Mühle 1',
+      );
+      for (final html in [
+        element.ausschnitt,
+        element.ausschnitt.replaceAll('@@PLUGINFILE@@/', _entwurf),
+      ]) {
+        SeitenStelle.suche(
+          {'page': html},
+          element.dateiname,
+          herunterladen: element.herunterladen,
+          vollbild: element.vollbild,
+        );
+      }
+      expect(
+        papierAbweichung(element.papierfassung, null).fremde,
+        isEmpty,
+        reason: datei.path,
+      );
+    }
+  });
 
   test('tauscht Datei, Rahmen und Papierfassung und behält den Namen', () {
     final alt = erzeuger.erzeuge(_aufgabe(), stamm: 'alter-name');

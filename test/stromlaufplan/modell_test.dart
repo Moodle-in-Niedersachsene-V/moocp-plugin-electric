@@ -98,6 +98,16 @@ globalThis.T = {
   List<Map<String, Object?>> leitungen() =>
       (plan()['leitungen'] as List).cast<Map<String, Object?>>();
 
+  test('ein Plan mit Not-Halt als Schließer lässt sich weiter öffnen', () {
+    lade({
+      'bauteile': [
+        {'id': 'B1', 'typ': 'nothalt_s', 'x': 100, 'y': 100, 'bmk': 'S0'},
+      ],
+      'leitungen': <Object?>[],
+    });
+    expect(bauteile().single['typ'], 'nothalt_s');
+  });
+
   Map<String, Object?> bauteil(String id) =>
       bauteile().singleWhere((b) => b['id'] == id);
 

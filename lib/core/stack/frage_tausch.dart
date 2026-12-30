@@ -12,6 +12,7 @@ import '../moodle/aufgabentext.dart';
 import '../moodle/druck_fassung.dart';
 import '../text/zitat.dart';
 import 'auswertung_text.dart';
+import 'editor_stelle.dart';
 import 'stack_text.dart';
 import 'stack_xml.dart';
 import 'xml_teile.dart';
@@ -348,40 +349,10 @@ void _pruefeRueckmeldung(XmlTeil frage) {
   }
 }
 
-final _blockAnfang = RegExp(r'\[\[\s*jsxgraph\b([^\]]*)\]\]');
-final _blockEnde = RegExp(r'\[\[\s*/\s*jsxgraph\s*\]\]');
-final _platzhalter = RegExp(
-  r'\[\[\s*(?:input|validation)\s*:\s*ans[1-3]\s*\]\]',
-);
-
-typedef _Block = ({int start, int ende, String attribute, String code});
-
-/// Die Zeichenblöcke in [text]; `null`, wenn Anfang und Ende nicht zueinander
-/// passen.
-List<_Block>? _bloecke(String text) {
-  final anfaenge = _blockAnfang.allMatches(text).toList();
-  final enden = _blockEnde.allMatches(text).toList();
-  if (anfaenge.length != enden.length) return null;
-  var ab = 0;
-  final aus = <_Block>[];
-  for (final (i, a) in anfaenge.indexed) {
-    final e = enden[i];
-    if (a.start < ab || e.start < a.end) return null;
-    aus.add((
-      start: a.start,
-      ende: e.end,
-      attribute: a[1]!,
-      code: text.substring(a.end, e.start),
-    ));
-    ab = e.end;
-  }
-  return aus;
-}
-
 /// Der Block der Musterlösung im allgemeinen Feedback. Ein anderer Block muss
 /// von der Lehrkraft stammen; dann ist nicht sicher, was sie damit wollte.
-_Block _musterBlock(String text) {
-  final bloecke = _bloecke(text);
+Zeichenblock _musterBlock(String text) {
+  final bloecke = zeichenbloecke(text);
   if (bloecke == null || bloecke.length != 1) {
     throw const _Unklar(
       'Im allgemeinen Feedback steht nicht genau ein Block [[jsxgraph]] mit '
@@ -397,50 +368,21 @@ _Block _musterBlock(String text) {
   return bloecke.single;
 }
 
-final _papierBild = RegExp(
-  r'@@PLUGINFILE@@/[^"<>\s]*-(?:bausteine|bauteile)\.svg',
-);
-
 /// Der Teil des Fragetexts, der der Engine gehört: die Papierfassung ab
 /// [start], dahinter der Editor und die Eingaben bis zum Ende. Wirft, wenn er
 /// sich nicht sicher vom Text der Lehrkraft trennen lässt.
-///
-/// Über dem Editor darf alles stehen, auch ein eigener Zeichenblock und ein
-/// eigener Abschnitt nur für den Druck: Den Editor kennzeichnen seine Eingaben,
-/// die Papierfassung ihre Zeichnung.
 ({int start, String papier}) _engineTeil(String text) {
-  final bloecke = _bloecke(text);
-  final editoren = bloecke
-      ?.where((b) => b.attribute.contains('input-ref-ans1'))
-      .toList();
-  if (editoren == null || editoren.length != 1) {
-    throw const _Unklar(
-      'Der Block des Editors ist im Fragetext nicht eindeutig zu erkennen.',
-    );
+  final EditorStelle stelle;
+  try {
+    stelle = EditorStelle.suche(text);
+  } on EditorStelleUnklar catch (e) {
+    throw _Unklar(e.grund);
   }
-  final editor = editoren.single;
-  final papiere = <({int start, int ende})>[];
-  for (final m in divMitKlasse('ab-nur-drucken').allMatches(text)) {
-    if (m.start >= editor.start) break;
-    final ende = divEnde(text, m.start);
-    if (ende == null || ende > editor.start) continue;
-    if (_papierBild.hasMatch(text.substring(m.start, ende))) {
-      papiere.add((start: m.start, ende: ende));
-    }
+  final papier = stelle.papier;
+  if (papier == null) {
+    throw const _Unklar('Die Papierfassung fehlt über dem Editor.');
   }
-  if (papiere.length != 1) {
-    throw _Unklar(
-      'Die Papierfassung ${papiere.isEmpty ? 'fehlt über dem Editor' : 'steht mehrfach über dem Editor'}.',
-    );
-  }
-  final papier = papiere.single;
-  if (_platzhalter.hasMatch(text.substring(0, editor.start))) {
-    throw const _Unklar('Eine Eingabe steht über dem Editor.');
-  }
-  final huelle =
-      text.substring(papier.ende, editor.start) +
-      text.substring(editor.ende).replaceAll(_platzhalter, '');
-  if (!_nurHuelle(huelle)) {
+  if (!nurLeereHuelle(stelle.umEditor(text, papier.ende))) {
     throw const _Unklar(
       'Zwischen Papierfassung und Editor oder hinter dem Editor steht etwas, '
       'das nicht vom Plugin stammt.',
@@ -450,30 +392,6 @@ final _papierBild = RegExp(
     start: papier.start,
     papier: text.substring(papier.start, papier.ende),
   );
-}
-
-/// Ob [html] nur leere, in sich geschlossene Behälter enthält: Alles andere,
-/// auch ein Bild, ein Kommentar oder das Ende eines Behälters, der über der
-/// Papierfassung beginnt, ginge beim Ersetzen verloren.
-bool _nurHuelle(String html) {
-  final offen = <String>[];
-  var geschlossen = true;
-  final rest = html.replaceAllMapped(
-    RegExp(r'<(/?)(div|p|span)\b[^>]*>|<br\s*/?>', caseSensitive: false),
-    (m) {
-      final name = m[2]?.toLowerCase();
-      if (name == null) return '';
-      if (m[1] != '/') {
-        offen.add(name);
-      } else if (offen.isEmpty || offen.removeLast() != name) {
-        geschlossen = false;
-      }
-      return '';
-    },
-  );
-  return geschlossen &&
-      offen.isEmpty &&
-      rest.replaceAll(RegExp('&nbsp;|&#160;|\u00a0'), '').trim().isEmpty;
 }
 
 String _lesetext(String html) => htmlAlsLesetext(html, hoechstens: html.length);

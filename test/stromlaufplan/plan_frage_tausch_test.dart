@@ -6,7 +6,9 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:elektro/core/engine/engine_stand.dart';
+import 'package:elektro/core/moodle/aufgabentext.dart';
 import 'package:elektro/core/stack/auswertung_text.dart';
+import 'package:elektro/core/stack/stack_text.dart';
 import 'package:elektro/core/stack/stack_xml.dart';
 import 'package:elektro/core/stack/xml_teile.dart';
 import 'package:elektro/features/engine/domain/testfaelle_zuordnen.dart';
@@ -63,6 +65,29 @@ void main() {
       expect(tausche(export) == export, isTrue);
       // Auch Kennung und Schlüssel sind die der vorhandenen Frage.
       expect(tausche(export, zufall: 8) == export, isTrue);
+    });
+
+    test('$name: der Text über dem Editor, auch mit eigenen Blöcken', () {
+      final aufgabe = _aufgabe(name);
+      final erzeugt = frageTextAusStackXml(
+        moodleExport(erzeuger(7).erzeuge(aufgabe)),
+      )!;
+      expect(
+        erzeugt.html,
+        fuerStackText(aufgabentextAlsHtml(aufgabe.aufgabentext)),
+      );
+      expect(
+        (erzeugt.unklar, erzeugt.behaelter, erzeugt.uebriges),
+        (null, false, ''),
+      );
+      const eigener =
+          '<p>Davor</p>\n<div class="ab-nur-drucken"><p>Name: ____</p></div>\n'
+          '[[jsxgraph width="1px"]]\nvar b = 1;\n[[/jsxgraph]]\n<p>Dahinter</p>';
+      final gelesen = frageTextAusStackXml(
+        moodleExport(erzeuger(7).erzeuge(aufgabe, aufgabentextHtml: eigener)),
+      )!;
+      expect(gelesen.html, eigener);
+      expect(gelesen.uebriges, '');
     });
 
     // Moodle bewertet einen Versuch mit der neuesten Version neu, wenn der Platz

@@ -20,6 +20,7 @@ import '../../../core/web/editor_dienst.dart';
 import '../../../core/stack/stack_text.dart'
     show StackFrageFehler, dateinamenStammZu;
 import '../../../core/web/editor_ergebnis.dart';
+import '../data/plan_druck_fassung.dart';
 import '../data/js_plan_pruefkern.dart';
 import '../data/plan_editor.dart';
 import '../data/plan_element_datei.dart';
@@ -653,6 +654,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
       final version = stackVersionAusVorlage(vorlage);
       if (version == null) return keineStackVersion;
       final vorgaenger = vorgaengerAusStackXml(vorlage);
+      final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       // Nur eine Frage aus Moodle hat einen Text, den die neue Version
       // bewahren muss; eine Vorlage für die STACK-Version hat keinen.
       final bisher = vorgaenger == null ? null : frageTextAusStackXml(vorlage);
@@ -661,6 +663,12 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           : waehleFragetext(
               text: bisher,
               altesFeld: () => aufgabeAusStackXml(vorlage).aufgabentext,
+              altesPapier: () {
+                final alt = aufgabeAusStackXml(vorlage);
+                return PlanDruckFassungErzeuger(quellen)
+                    .erzeuge(alt, dateinamenStammZu(alt.titel))
+                    .html;
+              },
               neu: aufgabentext,
             );
       final engineStand = neuerEngineStand(
@@ -668,7 +676,6 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
             ? null
             : vorgaengerStand(() => engineStandAusStackXml(vorlage)),
       );
-      final quellen = await PlanStackQuellen.ausWebOrdner(await _web());
       final stackFrage = await _mitKern(
         (kern) => PlanStackFrageErzeuger(kern, quellen).erzeuge(
           aufgabe,
@@ -909,26 +916,17 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
     );
   }
 
-  /// Lehnt eine Aufgabe mit Mängeln ab ([Anleitung] mit den Meldungen der
-  /// Aufgabenprüfung), bevor Frage oder Element aus ihr entstehen: Eine Frage
-  /// aus einer ungeprüften Aufgabe kann Lernenden Punkte verwehren oder
-  /// schenken. Hat das Plugin genau diese Aufgabe nach „Fertig“ schon geprüft,
-  /// entfällt die zweite Prüfung.
+  /// Lehnt eine Aufgabe mit Mängeln ab ([verlangeOhneMaengel]). Hat das Plugin
+  /// genau diese Aufgabe nach „Fertig“ schon geprüft, entfällt die zweite
+  /// Prüfung.
   Future<void> _verlangeGepruefte(Stromlaufplanaufgabe aufgabe) async {
     if (identical(aufgabe, _sitzung.gepruefteAufgabe)) return;
     final meldungen = await _mitKern(
       (kern) => PlanBewertung(kern).pruefeAufgabe(aufgabe),
     );
-    if (meldungen.isEmpty) return;
-    throw Anleitung(
-      [
-        'Die Prüfung meldet ${meldungen.length} '
-            '${meldungen.length == 1 ? 'Mangel' : 'Mängel'}; aus dieser '
-            'Aufgabe wird nichts erzeugt:',
-        for (final m in meldungen) '- $m',
-        'Behebe sie (bei fachlichen Fragen die Lehrkraft fragen) und prüfe '
-            'mit elektro_stromlaufplan_pruefen erneut.',
-      ].join('\n'),
+    verlangeOhneMaengel(
+      meldungen,
+      pruefwerkzeug: 'elektro_stromlaufplan_pruefen',
     );
   }
 

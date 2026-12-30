@@ -69,7 +69,7 @@
       "id": "motor_nur_mit_schuetz",
       "art": "immer",
       "ausdruck": "spannung(M1) -> Q1",
-      "punkte": 2,
+      "punkte": 8,
       "kategorie": "sicherheit",
       "setzt_voraus": ["laeuft"],
       "text": "Der Motor hat nur bei angezogenem Q1 Spannung."

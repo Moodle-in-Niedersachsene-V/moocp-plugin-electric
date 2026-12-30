@@ -68,10 +68,11 @@ final class PapierStelle {
     this._innen,
   );
 
-  /// Der Aufgabentext aus [html], leer, wenn keiner darin steht; `null`, wenn er
-  /// sich nicht vom Rest trennen lässt.
-  String? drucktext(String html) =>
-      _abBildern == null ? null : html.substring(offen, _abBildern).trim();
+  /// Der Aufgabentext aus [html] als ausgeglichenes HTML, leer, wenn keiner darin
+  /// steht; `null`, wenn er sich nicht vom Rest trennen lässt.
+  String? drucktext(String html) => _abBildern == null
+      ? null
+      : ausgeglichen(html.substring(offen, _abBildern).trim());
 }
 
 final _ueberschrift = RegExp(
@@ -125,6 +126,105 @@ const _druckKlasse = 'ab-nur-drucken';
 bool druckAusFeld(String druck, String? feld) =>
     (druck.isEmpty && (feld == null || feld.isEmpty)) ||
     (druck.isNotEmpty && entsprichtFeld(druck, feld));
+
+/// Elemente mit eigenem Inhalt, die das Plugin in keiner Papierfassung schreibt.
+const _eingebettet = {
+  'audio', 'canvas', 'embed', 'iframe', 'math', 'object', 'svg', 'video', //
+};
+
+/// Weitere Attribute, deren Wert eine Adresse ist.
+const _bildAdressen = {'background', 'data', 'poster', 'srcset'};
+
+final _dateiverweis = RegExp(
+  r'(?:@@PLUGINFILE@@|/draftfile\.php|/pluginfile\.php)/[^\s"'
+  "'"
+  r'()<>,]*',
+);
+final _stilAdresse = RegExp(r'url\(\s*([^)]*)\)', caseSensitive: false);
+
+/// Bringt [marke] in eine Papierfassung etwas anderes als ein Bild der Aufgabe
+/// mit dem Dateinamenstamm [stamm]?
+bool _bringtFremdes(_Marke marke, String? stamm) {
+  if (marke.schliessend) return false;
+  if (_eingebettet.contains(marke.name)) return true;
+  bool eigenes(String adresse) =>
+      stamm != null &&
+      _eigeneAdresse.hasMatch(adresse) &&
+      istPapierDatei(stamm, _dateiname(adresse));
+  for (final (:name, start: _, ende: _, roh: _) in marke.attribute) {
+    final wert = marke.wert(name)!.trim();
+    if (name == 'src') {
+      if (!eigenes(wert)) return true;
+    } else if (name == 'href') {
+      return true;
+    } else {
+      final adressen = [
+        for (final m in _dateiverweis.allMatches(wert)) m[0]!,
+        if (name == 'style')
+          for (final m in _stilAdresse.allMatches(wert))
+            m[1]!.replaceAll(RegExp('["\']'), '').trim(),
+      ];
+      if (!adressen.every(eigenes) ||
+          adressen.isEmpty && _bildAdressen.contains(name) && wert != '') {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/// Was eine Papierfassung aus Moodle vom Plugin unterscheidet: die [zeilen] ihres
+/// Texts, die es nicht schreibt, das [fremde] ohne Text (Marken im Quelltext, die
+/// etwas einbetten oder auf andere Dateien und Seiten zeigen), und ob Text des
+/// Plugins [fehlt].
+typedef PapierAbweichung = ({
+  List<String> zeilen,
+  List<String> fremde,
+  bool fehlt,
+});
+
+/// Vergleicht [papier] mit [erzeugt], der Papierfassung, die das Plugin zu
+/// derselben Aufgabe schreibt; ohne sie zählt der ganze Text als eigen. Die
+/// Bilder der Aufgabe zählen nicht, auch nicht ihre Beschreibung: Sie ist je
+/// nach Fassung des Plugins anders.
+PapierAbweichung papierAbweichung(String papier, String? erzeugt) {
+  final (:text, :fremde) = _papierInhalt(papier);
+  final soll = erzeugt == null ? <String>[] : _papierInhalt(erzeugt).text;
+  final eigene = [
+    for (final z in text)
+      if (!soll.remove(z)) z,
+  ];
+  return (zeilen: eigene, fremde: fremde, fehlt: soll.isNotEmpty);
+}
+
+({List<String> text, List<String> fremde}) _papierInhalt(String papier) {
+  final marken = _marken(papier);
+  final stamm = [
+    for (final m in marken)
+      ?RegExp(r'^(.+)-(?:bausteine|bauteile)\.svg$')
+          .firstMatch(m.eigeneDatei('src') ?? '')?[1],
+  ].firstOrNull;
+  final ohneBilder = StringBuffer();
+  var ab = 0;
+  final fremde = <String>[];
+  for (final m in marken) {
+    if (_bringtFremdes(m, stamm)) {
+      fremde.add(papier.substring(m.start, m.ende));
+    } else if (m.name == 'img') {
+      ohneBilder.write(papier.substring(ab, m.start));
+      ab = m.ende;
+    }
+  }
+  ohneBilder.write(papier.substring(ab));
+  final text = htmlAlsLesetext('$ohneBilder', hoechstens: papier.length);
+  return (
+    text: [
+      for (final z in text.split('\n'))
+        if (z.isNotEmpty) z,
+    ],
+    fremde: fremde,
+  );
+}
 
 /// Verweist eines der [felder] (Name zu Quelltext) auf die Datei [dateiname]
 /// oder zeigt es ihre Papierfassung? Sonst ist die Datei ein Rest früherer
@@ -259,13 +359,7 @@ final class SeitenStelle {
     // Ein Bild oder ein Verweis der Lehrkraft ginge mit dem Block verloren, und
     // eine Seite hat in Moodle keine alten Versionen.
     final fremd = papier._innen.any(
-      (m) =>
-          m.start >= papier._abBildern &&
-          _adressen.any(
-            (a) =>
-                m.wert(a) != null &&
-                !istPapierDatei(stamm, a == 'src' ? m.eigeneDatei(a) : null),
-          ),
+      (m) => m.start >= papier._abBildern && _bringtFremdes(m, stamm),
     );
     if (fremd) {
       throw const StelleUnklar(
@@ -445,7 +539,7 @@ final class _Marke {
   String? datei(String attribut) {
     final adresse = wert(attribut)?.trim();
     if (adresse == null || !_dateiadresse.hasMatch(adresse)) return null;
-    return _dekodiert(adresse.split(RegExp('[?#]')).first.split('/').last);
+    return _dateiname(adresse);
   }
 
   /// Wo die Datei liegt, auf die das Attribut zeigt: gleich nur für dieselbe
@@ -466,6 +560,9 @@ final class _Marke {
       ? datei(attribut)
       : null;
 }
+
+String _dateiname(String adresse) =>
+    _dekodiert(adresse.split(RegExp('[?#]')).first.split('/').last);
 
 String _dekodiert(String adresse) {
   try {

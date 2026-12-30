@@ -118,6 +118,19 @@ void main() {
     });
   });
 
+  test('ein Behälter um die Papierfassung lässt keine offene Marke zurück', () {
+    final alt =
+        '${neu.rahmen}<div class="ab-nur-drucken"><div class="box">'
+        '<p>Eigener Text.</p><p><strong>Bauteile</strong></p>'
+        '<img src="@@PLUGINFILE@@/a-bauteile.svg"></div></div><p>nach</p>';
+    final html = _suche(alt).ersetze(neu, feldText: 'Feld.').html;
+    expect(html, contains('<div class="box"><p>Eigener Text.</p></div>'));
+    expect(
+      RegExp(r'<div\b').allMatches(html).length,
+      '</div>'.allMatches(html).length,
+    );
+  });
+
   test('alles Übrige bleibt Zeichen für Zeichen', () {
     const rahmen =
         '<iframe style="border:0" height="1200" title="Mein &bdquo;Titel&ldquo;" '
@@ -243,6 +256,10 @@ void main() {
       '<img src="${_entwurf}foto.png">',
       '<a href="https://example.org">x</a>',
       '<img src="${_entwurf}b-bauteile.svg">',
+      '<svg width="9"></svg>',
+      '<object data="x.pdf"></object>',
+      '<span style="background:url(${_entwurf}foto.png)"></span>',
+      '<img src="${_entwurf}a-bauteile.svg" srcset="${_entwurf}foto.png 2x">',
     ]) {
       fall(
         'fremder Inhalt $fremd',

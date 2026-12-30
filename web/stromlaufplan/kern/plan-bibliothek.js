@@ -17,6 +17,8 @@
  *   eintrag(typ)                  der Tabelleneintrag oder null
  *   typen()                       alle Einträge in der Reihenfolge der Tabelle
  *   typenDerGruppe(gruppe)        die Einträge einer Gruppe
+ *   angeboteneDerGruppe(gruppe)   die Einträge einer Gruppe, die man neu setzen kann; die Leiste und der Bauteilbogen
+ *                                 zeigen nur diese
  *   gruppen()                     die Gruppen in der Reihenfolge der Leiste; eine Gruppe darf leer sein (Steuergeräte, solange
  *                                 keine Datei ein solches Bauteil einträgt)
  *   anschlussLagen(bauteil)       absolute Lage [{key, x, y}] der Anschlüsse eines gesetzten Bauteils, in der Reihenfolge
@@ -43,7 +45,7 @@
  *
  * Eintrag: { typ, gruppe, name, symbol, pole, anschluesse: [{key, x, y}], rolle, ruhe, verzoegerung, antrieb,
  *            buchstaben, anschlussregel, hilfskontakte, kurzschlussschutz, ueberlastschutz, inneres,
- *            versorgung, eingaenge, ausgaenge, adressen }
+ *            versorgung, eingaenge, ausgaenge, adressen, angeboten }
  *   pole           1 oder 3 bei Schutzorganen und Kontakten, sonst null
  *   rolle          quelle, schutz, kontakt, spule, verbraucher, inneres oder text
  *   ruhe           bei Kontakten 's' (Schließer) oder 'oe' (Öffner), sonst null
@@ -76,6 +78,8 @@
  *                  heißen, in derselben Reihenfolge; jeder Name nur einmal. Darf fehlen (null): Dann hat das Bauteil keine
  *                  Zuordnungsliste.
  *                  Ohne Innenleben sind `inneres`, `versorgung`, `eingaenge`, `ausgaenge` und `adressen` null.
+ *   angeboten      false bei einem Bauteil, das man nicht neu setzen soll: Pläne, die es enthalten, werden weiter
+ *                  gelesen, gezeichnet, simuliert und bewertet
  */
 (function (wurzel, fabrik) {
   if (typeof module === 'object' && module.exports) module.exports = fabrik();
@@ -271,6 +275,7 @@
       eingaenge: null,
       ausgaenge: null,
       adressen: null,
+      angeboten: true,
     };
     Object.assign(e, felder);
     EINTRAEGE[typ] = Object.freeze(e);
@@ -325,17 +330,18 @@
     gruppe: 'Kontakte', verzoegerung: 'abfall', buchstaben: null, anschlussregel: 'hilfs_verzoegert',
   });
 
-  function bedienung(stamm, gruppe, nameStamm, antrieb, buchstabe) {
-    kontakt(stamm + '_s', nameStamm + ' (Schließer)', 's', {
+  function bedienung(stamm, gruppe, nameStamm, antrieb, buchstabe, schliesserFelder) {
+    kontakt(stamm + '_s', nameStamm + ' (Schließer)', 's', Object.assign({
       gruppe: gruppe, antrieb: antrieb, buchstaben: [buchstabe], anschlussregel: 'hilfs',
-    });
+    }, schliesserFelder));
     kontakt(stamm + '_oe', nameStamm + ' (Öffner)', 'oe', {
       gruppe: gruppe, antrieb: antrieb, buchstaben: [buchstabe], anschlussregel: 'hilfs',
     });
   }
   bedienung('taster', 'Betätigung', 'Taster', 'taster', 'S');
   bedienung('schalter', 'Betätigung', 'Schalter', 'schalter', 'S');
-  bedienung('nothalt', 'Betätigung', 'Not-Halt', 'not_halt', 'S');
+  // Ein Not-Halt muss öffnen, sonst bliebe ein Drahtbruch unbemerkt. Den Schließer gibt es nur noch für vorhandene Pläne.
+  bedienung('nothalt', 'Betätigung', 'Not-Halt', 'not_halt', 'S', { angeboten: false });
   bedienung('grenztaster', 'Sensoren', 'Grenztaster', 'grenztaster', 'B');
   bedienung('naeherung', 'Sensoren', 'Näherungsschalter', 'naeherungsschalter', 'B');
 
@@ -439,6 +445,10 @@
     return typen().filter((e) => e.gruppe === gruppe);
   }
 
+  function angeboteneDerGruppe(gruppe) {
+    return typenDerGruppe(gruppe).filter((e) => e.angeboten);
+  }
+
   function schutzfunktionen(art) {
     const e = typen().find((x) => x.rolle === 'schutz' && x.antrieb === art);
     if (e === undefined) return [];
@@ -502,7 +512,7 @@
   return {
     hat, istObjekt, BESCHRIFTUNG_STUFEN,
     RASTER, POL_ABSTAND, ANSCHLUSS_HOEHE, MOTOR6_HOEHE, LEITER, DREHUNGEN, TEXT_ZEICHEN, HAND_UND_SENSOR, ANSCHLUSSREGELN,
-    eintrag, typen, typenDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
+    eintrag, typen, typenDerGruppe, angeboteneDerGruppe, gruppen, anschlussLagen, schienenLinie, drehe, paarRichtig, ergaenze, polPaare,
     schutzfunktionen, entspricht,
     kennzeichenSchluessel, zerlegeKennzeichen, beschriftungsstufen,
   };

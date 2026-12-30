@@ -182,6 +182,93 @@ void main() {
     expect(trockenlaufElement(kern, nurAnforderungen), isEmpty);
   });
 
+  group('ein Element ohne Musterlösung oder ohne Anforderungen', () {
+    Map<String, Object?> erste(Map<String, Object?> j) =>
+        ((j['anforderungen']! as List).first as Map).cast();
+    const unbekannt = {
+      'bloecke': [
+        {'id': 'B1', 'typ': 'GIBTSNICHT'},
+      ],
+    };
+
+    /// Was ohne das Fehlende prüfbar ist: Änderung und Teil der Meldung.
+    final ohneMuster = <String, (void Function(Map<String, Object?>), String)>{
+      'kaputter Ausdruck': (
+        (j) => erste(j)['ausdruck'] = 'gibtesnicht & (',
+        'Unerwartetes Zeichen',
+      ),
+      'reservierte Id': (
+        (j) => (j['anforderungen']! as List).add({...erste(j), 'id': 'stabil'}),
+        'reserviert',
+      ),
+      'doppelte Id': (
+        (j) => (j['anforderungen']! as List).add({...erste(j)}),
+        'doppelt',
+      ),
+      'unbekannte Voraussetzung': (
+        (j) => erste(j)['setzt_voraus'] = ['fehlt'],
+        'setzt unbekanntes fehlt voraus',
+      ),
+      'unbekannter Baustein': (
+        (j) => j['ausgangsstellung'] = unbekannt,
+        'Ausgangsstellung ungültig',
+      ),
+      'Punkte für die leere Schaltung': (
+        (j) => (j['anforderungen']! as List).add({
+          'id': 'geschenkt',
+          'art': 'immer',
+          'ausdruck': 'nicht Q1',
+          'punkte': 1,
+        }),
+        'Die leere Schaltung',
+      ),
+    };
+    for (final MapEntry(key: name, value: (aendere, satz))
+        in ohneMuster.entries) {
+      test('ohne Musterlösung: $name', () {
+        final gruende = trockenlaufElement(
+          kern,
+          muehle((j) {
+            j.remove('musterloesung');
+            aendere(j);
+          }),
+        );
+        expect(gruende.join('\n'), contains(satz));
+        expect(gruende.join('\n'), isNot(contains('Keine Musterlösung')));
+      });
+    }
+
+    for (final (feld, satz) in [
+      ('ausgangsstellung', 'Ausgangsstellung ungültig'),
+      ('musterloesung', 'Musterlösung ungültig'),
+    ]) {
+      test('ohne Anforderungen: unbekannter Baustein in $feld', () {
+        final gruende = trockenlaufElement(
+          kern,
+          muehle((j) {
+            j['anforderungen'] = [];
+            j[feld] = unbekannt;
+          }),
+        );
+        expect(gruende.single, contains(satz));
+      });
+    }
+
+    test('nicht getroffene Entscheidungen und Punkte ohne Anforderungen sind '
+        'kein Grund', () {
+      final aufgabe = muehle((j) {
+        j['gegenproben'] = [
+          {'name': 'fertig', 'schaltung': j['musterloesung'], 'punkte': 3},
+        ];
+        j['anforderungen'] = [];
+        j.remove('musterloesung');
+        j.remove('ausgangsstellung');
+        j.remove('anzeige');
+      });
+      expect(trockenlaufElement(kern, aufgabe), isEmpty);
+    });
+  });
+
   test('ein anderer Mangel wird mit seiner Meldung genannt', () {
     final aufgabe = muehle((j) => j.remove('anzeige'));
     expect(

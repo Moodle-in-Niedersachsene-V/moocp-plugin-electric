@@ -106,7 +106,7 @@ void main() {
       final plan = mitS9();
       final b = kern.bericht(aufgabe, plan);
       expect(verletzt(b), contains('ausschalten'));
-      expect(b['punkte'] as int, lessThan(22));
+      expect(b['punkte'] as int, lessThan(28));
       pruefeGegenbeispiel(kern, aufgabe, plan, b, 'ausschalten');
       final text = (zeile(b, 'ausschalten')['gegenbeispiel'] as List).join(' ');
       expect(text, contains('S9'));
@@ -174,7 +174,7 @@ void main() {
       }
       final b = kern.bericht(aufgabe, p);
       expect(b['gueltig'], isTrue);
-      expect(b['punkte'], 25);
+      expect(b['punkte'], 31);
       expect((b['quellen'] as List), hasLength(3));
     });
 

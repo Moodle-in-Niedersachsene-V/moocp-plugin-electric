@@ -1153,7 +1153,7 @@ void main() {
       final z = zeile(bericht, 'form_kennzeichen');
       expect(z['verstoesse'], hasLength(7));
       expect(z['erreicht'], 0);
-      expect(bericht['punkte'], 25 - 3);
+      expect(bericht['punkte'], 31 - 3);
     });
 
     test('mit einem Punkt ist die Zeile alles oder nichts', () {

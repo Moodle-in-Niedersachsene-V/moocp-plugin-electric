@@ -68,23 +68,32 @@ class _Seite implements BrowserOeffner {
   var geoeffnet = Completer<void>();
   var beendet = Completer<void>();
   var _halt = false;
-  var _lauf = 0;
+  Future<void> _fragen = Future.value();
   var _letzteAenderung = 0;
 
   Uri _api(String name) => adresse!.replace(
     pathSegments: [adresse!.pathSegments.first, 'api', name],
   );
 
-  void halte() => _halt = true;
+  /// Hält die Statusabfrage an und wartet, bis ihre letzte Anfrage beantwortet
+  /// ist. Nötig vor allem, was den Server beendet: Er bricht dabei offene
+  /// Verbindungen ab.
+  Future<void> halte() {
+    _halt = true;
+    return _fragen;
+  }
 
   @override
   Future<void> oeffne(Uri adresse) async {
+    // Jeder Aufruf ist eine neue Seite mit eigenem Stand.
+    await halte();
+    _halt = false;
     this.adresse = adresse;
     geoeffnet = Completer<void>();
     beendet = Completer<void>();
     nummer = 0;
     _letzteAenderung = 0;
-    unawaited(_spiele(++_lauf));
+    unawaited(_spiele());
   }
 
   Future<Object?> _sende(String name, Object? inhalt) async {
@@ -132,7 +141,7 @@ class _Seite implements BrowserOeffner {
     }
   }
 
-  Future<void> _spiele(int lauf) async {
+  Future<void> _spiele() async {
     final client = HttpClient();
     try {
       final holen = await (await client.getUrl(_api('entwurf'))).close();
@@ -143,7 +152,7 @@ class _Seite implements BrowserOeffner {
       await meldeStand();
       if (!geoeffnet.isCompleted) geoeffnet.complete();
       if (offenLassen) {
-        unawaited(_frageNachAenderungen(client, lauf));
+        _fragen = _frageNachAenderungen(client);
         return;
       }
       final tu = aenderung;
@@ -158,27 +167,23 @@ class _Seite implements BrowserOeffner {
     }
   }
 
-  Future<void> _frageNachAenderungen(HttpClient client, int lauf) async {
-    while (!_halt && lauf == _lauf && !beendet.isCompleted) {
+  Future<void> _frageNachAenderungen(HttpClient client) async {
+    while (!_halt) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      if (_halt || lauf != _lauf) break;
-      try {
-        final antwort = await (await client.getUrl(_api('status'))).close();
-        final status = jsonDecode(await utf8.decodeStream(antwort)) as Map;
-        final a = status['aenderung'];
-        if (a is Map && (a['id'] as int) != _letzteAenderung) {
-          _letzteAenderung = a['id'] as int;
-          if (a['basis'] != nummer) {
-            await meldeStand({'id': a['id'], 'ergebnis': 'veraltet'});
-            continue;
-          }
-          final neu = (a['entwurf'] as Map).cast<String, Object?>();
-          if (jsonEncode(neu) != jsonEncode(stand)) nummer++;
-          stand = neu;
-          await meldeStand({'id': a['id'], 'ergebnis': 'uebernommen'});
+      if (_halt) break;
+      final antwort = await (await client.getUrl(_api('status'))).close();
+      final status = jsonDecode(await utf8.decodeStream(antwort)) as Map;
+      final a = status['aenderung'];
+      if (a is Map && (a['id'] as int) != _letzteAenderung) {
+        _letzteAenderung = a['id'] as int;
+        if (a['basis'] != nummer) {
+          await meldeStand({'id': a['id'], 'ergebnis': 'veraltet'});
+          continue;
         }
-      } on SocketException {
-        break;
+        final neu = (a['entwurf'] as Map).cast<String, Object?>();
+        if (jsonEncode(neu) != jsonEncode(stand)) nummer++;
+        stand = neu;
+        await meldeStand({'id': a['id'], 'ergebnis': 'uebernommen'});
       }
     }
     client.close(force: true);
@@ -203,7 +208,7 @@ void main() {
   });
 
   tearDown(() async {
-    seite.halte();
+    await seite.halte();
     await werkzeuge.appEndet();
     temp.deleteSync(recursive: true);
   });
@@ -462,6 +467,7 @@ void main() {
     test('das Ende des Profils schließt den Editor ohne Stand', () async {
       seite.offenLassen = true;
       await oeffne(null);
+      await seite.halte();
       await werkzeuge.profilEndet('moodle');
       final a = await rufe(werkzeuge.editorLesen);
       expect(a.fehler, isFalse);
@@ -683,7 +689,7 @@ void main() {
       expect(a.fehler, isFalse, reason: a.text);
       expect(a.text, contains('fragen_importieren'));
       expect(a.text, isNot(contains('fragen_version_importieren')));
-      expect(a.text, contains('25 Punkte'));
+      expect(a.text, contains('31 Punkte'));
       final datei = a.text.split('\n')[1];
       expect(datei, endsWith('.xml'));
       // Relativ zum Arbeitsordner: ein absoluter Pfad trüge den Benutzernamen.
@@ -1250,6 +1256,47 @@ void main() {
         );
       },
     );
+
+    test('eigener Inhalt in der Papierfassung wird genannt, eine geänderte '
+        'Aufgabe nicht', () async {
+      final neu = {
+        ...mitText(geaendert),
+        'titel': 'Ganz andere Anlage',
+        'betriebsmittel': [
+          for (final (i, b)
+              in (_aufgabe('selbsthaltung')['betriebsmittel'] as List)
+                  .cast<Map<String, Object?>>()
+                  .indexed)
+            if (i == 0) {...b, 'text': 'Neue Bedeutung'} else b,
+        ],
+      };
+      final ohne = await frage({
+        'aufgabe': neu,
+        'vorlage': await export(bisher),
+      });
+      expect(lies(ohne), contains('Neue Bedeutung'));
+      expect(ohne.text, isNot(contains('Papierfassung')));
+      final mit = await frage({
+        'aufgabe': neu,
+        'vorlage': await export(
+          bisher,
+          (x) => x.replaceFirst(
+            '<p><strong>Bauteile</strong></p>',
+            '<p>Name: ____</p><p><img src="@@PLUGINFILE@@/a.png"></p>'
+                '<p><strong>Bauteile</strong></p>',
+          ),
+        ),
+      });
+      expect(
+        mit.text,
+        allOf(
+          contains('Papierfassung'),
+          contains('Name: ____'),
+          contains('a.png'),
+          isNot(contains('Bauteile')),
+        ),
+      );
+    });
 
     test('Editor mit datei nennt den abweichenden Text', () async {
       final datei = await export(bisher, inMoodle);

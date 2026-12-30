@@ -1116,7 +1116,7 @@
       const inhalt = [];
       let y = DRUCK_RAND;
       Bib.gruppen().forEach((gruppe) => {
-        const typen = Bib.typenDerGruppe(gruppe);
+        const typen = Bib.angeboteneDerGruppe(gruppe);
         if (!typen.length) return;
         inhalt.push(s('text', { class: 'sp-text sp-fett', x: DRUCK_RAND, y: y + 12, 'font-size': 14, text: gruppe }));
         y += 20;

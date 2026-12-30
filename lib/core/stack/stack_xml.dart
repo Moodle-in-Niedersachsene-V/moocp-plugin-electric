@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import '../json/json_lesen.dart';
 import '../moodle/aufgabentext.dart';
+import 'block_marken.dart';
+import 'editor_stelle.dart';
 import 'stack_text.dart';
 import 'xml_teile.dart';
 
@@ -579,9 +581,19 @@ Iterable<({int? id, XmlTeil frage, String? variablen})> _fragen(
 
 /// Der Text über dem Editor, wie er in einer Frage aus Moodle steht.
 typedef FrageText = ({
-  /// Alles vor Papierfassung und Editor; `null`, wenn sich die Grenze nicht
-  /// finden lässt, weil der Block des Editors fehlt.
+  /// Alles vor Papierfassung und Editor, auch eigene Blöcke der Lehrkraft, als
+  /// ausgeglichenes HTML; `null`, wenn sich die Grenze nicht sicher finden lässt.
   String? html,
+
+  /// Warum [html] fehlt, ein Satz ohne Inhalt aus Moodle; sonst `null`.
+  String? unklar,
+
+  /// Der Text steht in einem Behälter (Kasten, Spalte), der auch den Editor
+  /// umschließt; in [html] endet er vor dem Editor.
+  bool behaelter,
+
+  /// Die Papierfassung über dem Editor als HTML; `null`, wenn keine da ist.
+  String? papier,
 
   /// Was zwischen Papierfassung und Editor oder hinter dem Editor dazugekommen
   /// ist, als HTML; leer, wenn nichts.
@@ -602,28 +614,61 @@ FrageText? frageTextAusXml(String marke, String xml) {
   final dateien = {
     for (final d in block.elemente('file')) d.attribut('name') ?? '': d.roh,
   };
-  final editor = text.indexOf('[[jsxgraph');
-  if (editor < 0) return (html: null, uebriges: '', dateien: dateien);
-  final davor = text.substring(0, editor);
-  final papier = divMitKlasse('ab-nur-drucken').firstMatch(davor)?.start;
-  final huelle = divMitKlasse('ab-nicht-drucken')
-      .allMatches(davor)
-      .lastOrNull
-      ?.start;
-  final papierEnde = papier == null ? null : divEnde(davor, papier);
-  final ende = text.indexOf('[[/jsxgraph]]', editor);
-  final dahinter = ende < 0
-      ? ''
-      : text
-            .substring(ende + '[[/jsxgraph]]'.length)
-            .replaceAll(RegExp(r'\[\[(input|validation):ans\d\]\]'), '');
-  final uebriges = [
-    if (papierEnde != null) davor.substring(papierEnde, huelle ?? davor.length),
-    dahinter,
-  ].join('\n');
+  FrageText unklar(String grund) => (
+    html: null,
+    unklar: grund,
+    behaelter: false,
+    papier: null,
+    uebriges: '',
+    dateien: dateien,
+  );
+  final EditorStelle stelle;
+  try {
+    stelle = EditorStelle.suche(text);
+  } on EditorStelleUnklar catch (e) {
+    return unklar(e.grund);
+  }
+  final davor = text.substring(0, stelle.editorStart);
+  final papier = stelle.papier;
+  if (papier == null && divMitKlasse('ab-nur-drucken').hasMatch(davor)) {
+    return unklar(
+      'Über dem Editor steht ein Abschnitt nur für den Druck, der sich nicht '
+      'als Papierfassung des Plugins erkennen lässt.',
+    );
+  }
+  final ende = papier?.start ?? _huelleUmEnde(davor) ?? davor.length;
+  final ueber = davor.substring(0, ende).trim();
+  if (!bloeckeVollstaendig(ueber)) {
+    return unklar(
+      'Ein Block von STACK (etwa [[if]]) ist über dem Editor nicht vollständig, '
+      'er umschließt wohl auch den Editor.',
+    );
+  }
+  final html = ausgeglichen(ueber);
+  final uebriges = stelle.umEditor(text, papier?.ende ?? ende);
+  final umschlossen = schliesstFremdes(uebriges);
+  if (umschlossen && haengtVonStackAb(ueber)) {
+    return unklar(
+      'Ein Block von STACK (etwa [[if]]) öffnet über dem Editor einen Behälter, '
+      'der erst hinter dem Editor endet.',
+    );
+  }
   return (
-    html: davor.substring(0, papier ?? huelle ?? editor).trim(),
-    uebriges: htmlAlsLesetext(uebriges).isEmpty ? '' : uebriges,
+    html: html,
+    unklar: null,
+    behaelter: html != ueber && umschlossen,
+    papier: papier == null ? null : text.substring(papier.start, papier.ende),
+    uebriges: ohneInhalt(uebriges) ? '' : uebriges,
     dateien: dateien,
   );
 }
+
+/// Anfang der Hülle `ab-nicht-drucken`, die am Ende von [davor] noch offen ist;
+/// `null`, wenn dort keine offen ist. Ein geschlossener Abschnitt dieser Klasse
+/// gehört der Lehrkraft.
+int? _huelleUmEnde(String davor) =>
+    divMitKlasse('ab-nicht-drucken')
+        .allMatches(davor)
+        .where((m) => divEnde(davor, m.start) == null)
+        .lastOrNull
+        ?.start;

@@ -1,6 +1,6 @@
 {
  "aus-als-schliesser": {
-  "punkte": "6 von 25",
+  "punkte": "12 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -82,7 +82,7 @@
      "S0 ist im Plan als Schließer gezeichnet."
     ]
    },
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": {
     "text": "Es entsteht kein Kurzschluss.",
@@ -145,7 +145,7 @@
   }
  },
  "beschriftung-falsch": {
-  "punkte": "20 von 25",
+  "punkte": "26 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -178,7 +178,7 @@
     ]
    },
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": 2,
@@ -228,7 +228,7 @@
   }
  },
  "flattert": {
-  "punkte": "0 von 25",
+  "punkte": "0 von 31",
   "zustaende": 2,
   "zeilen": {
    "stabil": {
@@ -308,7 +308,7 @@
    },
    "motor_nur_mit_schuetz": {
     "text": "Der Motor hat nur bei angezogenem Q1 Spannung.",
-    "punkte": 2,
+    "punkte": 8,
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
@@ -387,7 +387,7 @@
   }
  },
  "kurzschluss-taster": {
-  "punkte": "10 von 25",
+  "punkte": "16 von 31",
   "zustaende": 17,
   "zeilen": {
    "stabil": 0,
@@ -440,7 +440,7 @@
    "motor": 1,
    "meldung": 1,
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": {
     "text": "Es entsteht kein Kurzschluss.",
@@ -510,7 +510,7 @@
   }
  },
  "leer": {
-  "punkte": "0 von 25",
+  "punkte": "0 von 31",
   "zustaende": 1,
   "zeilen": {
    "stabil": 0,
@@ -621,7 +621,7 @@
    },
    "motor_nur_mit_schuetz": {
     "text": "Der Motor hat nur bei angezogenem Q1 Spannung.",
-    "punkte": 2,
+    "punkte": 8,
     "erfuellt": false,
     "erreicht": 0,
     "fehlt": [
@@ -696,7 +696,7 @@
   }
  },
  "motor-am-netz": {
-  "punkte": "22 von 25",
+  "punkte": "22 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -709,7 +709,7 @@
    "aus_oeffner": 1,
    "motor_nur_mit_schuetz": {
     "text": "Der Motor hat nur bei angezogenem Q1 Spannung.",
-    "punkte": 2,
+    "punkte": 8,
     "erfuellt": false,
     "erreicht": 0,
     "start": [],
@@ -741,7 +741,7 @@
   }
  },
  "muster": {
-  "punkte": "25 von 25",
+  "punkte": "31 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -752,7 +752,7 @@
    "motor": 1,
    "meldung": 1,
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": 2,
@@ -762,7 +762,7 @@
   }
  },
  "ohne-selbsthaltung": {
-  "punkte": "22 von 25",
+  "punkte": "28 von 31",
   "zustaende": 8,
   "zeilen": {
    "stabil": 0,
@@ -794,7 +794,7 @@
    "motor": 1,
    "meldung": 1,
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": 2,
@@ -804,7 +804,7 @@
   }
  },
  "ohne-sicherung": {
-  "punkte": "23 von 25",
+  "punkte": "29 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -815,7 +815,7 @@
    "motor": 1,
    "meldung": 1,
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": {
@@ -845,7 +845,7 @@
   }
  },
  "pol-ueberbrueckt": {
-  "punkte": "23 von 25",
+  "punkte": "23 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -858,7 +858,7 @@
    "aus_oeffner": 1,
    "motor_nur_mit_schuetz": {
     "text": "Der Motor hat nur bei angezogenem Q1 Spannung.",
-    "punkte": 2,
+    "punkte": 8,
     "erfuellt": false,
     "erreicht": 0,
     "start": [],
@@ -876,7 +876,7 @@
   }
  },
  "schuetz-dauernd-erregt": {
-  "punkte": "5 von 25",
+  "punkte": "11 von 31",
   "zustaende": 8,
   "zeilen": {
    "stabil": 0,
@@ -921,7 +921,7 @@
    "motor": 1,
    "meldung": 1,
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": {
     "text": "Q1 zieht nur auf Befehl von S1 an und bleibt nur durch seine Selbsthaltung angezogen.",
     "punkte": 2,
@@ -1003,7 +1003,7 @@
   }
  },
  "Gegenprobe ohne Selbsthaltung": {
-  "punkte": "22 von 25",
+  "punkte": "28 von 31",
   "zustaende": 8,
   "zeilen": {
    "stabil": 0,
@@ -1035,7 +1035,7 @@
    "motor": 1,
    "meldung": 1,
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": 2,
@@ -1045,7 +1045,7 @@
   }
  },
  "Gegenprobe Aus-Taster als Schließer": {
-  "punkte": "6 von 25",
+  "punkte": "12 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -1127,7 +1127,7 @@
      "S0 ist im Plan als Schließer gezeichnet."
     ]
    },
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": {
     "text": "Es entsteht kein Kurzschluss.",
@@ -1190,7 +1190,7 @@
   }
  },
  "Gegenprobe Schütz flattert": {
-  "punkte": "0 von 25",
+  "punkte": "0 von 31",
   "zustaende": 2,
   "zeilen": {
    "stabil": {
@@ -1270,7 +1270,7 @@
    },
    "motor_nur_mit_schuetz": {
     "text": "Der Motor hat nur bei angezogenem Q1 Spannung.",
-    "punkte": 2,
+    "punkte": 8,
     "erfuellt": true,
     "erreicht": 0,
     "nicht_angerechnet": true,
@@ -1349,7 +1349,7 @@
   }
  },
  "Gegenprobe Steuerstromkreis ohne Sicherung": {
-  "punkte": "23 von 25",
+  "punkte": "29 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -1360,7 +1360,7 @@
    "motor": 1,
    "meldung": 1,
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": {
@@ -1390,7 +1390,7 @@
   }
  },
  "Gegenprobe falsche Beschriftung": {
-  "punkte": "20 von 25",
+  "punkte": "26 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -1423,7 +1423,7 @@
     ]
    },
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": 2,
@@ -1473,7 +1473,7 @@
   }
  },
  "ohne Q1": {
-  "punkte": "0 von 25",
+  "punkte": "0 von 31",
   "zustaende": 8,
   "zeilen": {
    "stabil": 0,
@@ -1567,7 +1567,7 @@
    },
    "motor_nur_mit_schuetz": {
     "text": "Der Motor hat nur bei angezogenem Q1 Spannung.",
-    "punkte": 2,
+    "punkte": 8,
     "erfuellt": false,
     "erreicht": 0,
     "fehlt": [
@@ -1665,7 +1665,7 @@
   }
  },
  "ohne P1": {
-  "punkte": "24 von 25",
+  "punkte": "30 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -1698,7 +1698,7 @@
     ]
    },
    "aus_oeffner": 1,
-   "motor_nur_mit_schuetz": 2,
+   "motor_nur_mit_schuetz": 8,
    "nur_auf_befehl": 2,
    "kein_kurzschluss": 1,
    "form_absicherung": 2,
@@ -1708,7 +1708,7 @@
   }
  },
  "ohne M1": {
-  "punkte": "0 von 25",
+  "punkte": "0 von 31",
   "zustaende": 9,
   "zeilen": {
    "stabil": 0,
@@ -1799,7 +1799,7 @@
    },
    "motor_nur_mit_schuetz": {
     "text": "Der Motor hat nur bei angezogenem Q1 Spannung.",
-    "punkte": 2,
+    "punkte": 8,
     "erfuellt": false,
     "erreicht": 0,
     "fehlt": [

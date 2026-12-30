@@ -8,6 +8,9 @@
 /// Stand ab), `auswertungWirft` (die Auswertung wirft), `editorWirft` (jeder
 /// Start wirft), `abgegeben` (der Editor ist im Lesemodus). Der Ersatz merkt sich `meldungen` und die `optionen` des
 /// letzten Starts.
+///
+/// Diese Fassung ist die des Stromlaufplans, [logikBlockUmgebung] die der
+/// Logikaufgabe.
 const blockUmgebung = r'''
 var self = globalThis, window = globalThis;
 var divid = 'kasten', ans1Ref = 'ans1', ans2Ref = 'ans2', ans3Ref = 'ans3';
@@ -81,3 +84,9 @@ Object.defineProperty(globalThis, 'PlanPruef', {
 });
 function ladePlan(neu) { plan = neu; optionen.beiAenderung(editorErsatz); }
 ''';
+
+/// [blockUmgebung] mit den Namen und dem leeren Stand der Logikaufgabe.
+final logikBlockUmgebung = blockUmgebung
+    .replaceAll('PlanEditor', 'LogoEditor')
+    .replaceAll('PlanPruef', 'LogoPruef')
+    .replaceAll('{ bauteile: [], leitungen: [] }', '{ bloecke: [] }');
