@@ -357,7 +357,9 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         'elektro_stromlaufplan_editor_lesen, den du änderst) und die '
         'Standnummer, auf der er beruht. Die Lehrkraft sieht die Änderung '
         'nach etwa einer Sekunde; mit Strg+Z nimmt sie Änderungen an den Plänen '
-        'zurück, an Titel, Texten und Einstellungen nicht. Hat '
+        'zurück, an Titel, Texten und Einstellungen nicht. '
+        'Fehlt an einem Betriebsmittel anlaufschutz, gilt der bisherige Wert '
+        'weiter; zum Aufheben gib true an. Hat '
         'die Lehrkraft seit dieser Standnummer selbst etwas geändert, wird die '
         'Änderung abgewiesen und nichts überschrieben: Lies dann mit '
         'elektro_stromlaufplan_editor_lesen neu und ändere noch einmal. Ist '
@@ -701,12 +703,7 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
           alt: alt,
           aufgabe: aufgabe.alsJson(),
           erzeuge: erzeuge,
-          editorcode: (json, zahlen) => planEditorCode(
-            quellen,
-            Stromlaufplanaufgabe.ausJson(JsonObjekt.von(json, 'Aufgabe')),
-            kennung: zahlen.kennung,
-            schluessel: zahlen.schluessel,
-          ),
+          editorcode: erzeuger.editorcode,
           trockenlauf: () {
             final daten = frageDatenAusFragenvariablen(alt.variablen);
             return planTrockenlaufFrage(

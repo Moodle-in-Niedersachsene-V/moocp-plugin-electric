@@ -443,6 +443,57 @@ void main() {
       expect(seite.stand['aufgabentext'], 'Von der Lehrkraft');
     });
 
+    test(
+      'anlaufschutz: Fehlt er im Entwurf, gilt der bisherige weiter',
+      () async {
+        seite.offenLassen = true;
+        final aufgabe = _aufgabe('selbsthaltung');
+        List<Map<String, Object?>> betriebsmittel(Map<String, Object?> j) =>
+            (j['betriebsmittel']! as List).cast<Map<String, Object?>>();
+        final gesetzt = betriebsmittel(aufgabe).first..['anlaufschutz'] = false;
+        final kennzeichen = gesetzt['kennzeichen'];
+        await oeffne(aufgabe);
+
+        Future<Antwort> aendere(Map<String, Object?> felder, int nummer) {
+          final entwurf = _entwurf(aufgabe);
+          entwurf['betriebsmittel'] = [
+            for (final b in betriebsmittel(entwurf))
+              b['kennzeichen'] == kennzeichen
+                  ? ({...b}
+                      ..remove('anlaufschutz')
+                      ..addAll(felder))
+                  : b,
+          ];
+          return rufe(werkzeuge.editorAendern, {
+            'entwurf': entwurf,
+            'standnummer': nummer,
+          });
+        }
+
+        Map<String, Object?> jetzt() =>
+            betriebsmittel(seite.stand)
+                .singleWhere((b) => b['kennzeichen'] == kennzeichen);
+
+        final a = await aendere({'text': 'Von der KI'}, 0);
+        expect(a.fehler, isFalse, reason: a.text);
+        expect(jetzt(), containsPair('text', 'Von der KI'));
+        expect(jetzt(), containsPair('anlaufschutz', false));
+        // Die übrigen Betriebsmittel bleiben, wie der Entwurf sie nennt.
+        List<Object?> uebrige(Map<String, Object?> j) => [
+          for (final b in betriebsmittel(j))
+            if (b['kennzeichen'] != kennzeichen) b,
+        ];
+        expect(uebrige(seite.stand), uebrige(aufgabe));
+        // Auch beim zweiten Mal, und ausdrücklich angegeben gilt der neue Wert.
+        final b = await aendere({'text': 'Noch einmal'}, 1);
+        expect(b.fehler, isFalse, reason: b.text);
+        expect(jetzt(), containsPair('anlaufschutz', false));
+        final c = await aendere({'anlaufschutz': true}, 2);
+        expect(c.fehler, isFalse, reason: c.text);
+        expect(jetzt(), containsPair('anlaufschutz', true));
+      },
+    );
+
     test('Ändern ohne standnummer oder ohne entwurf', () async {
       final ohneNummer = await rufe(werkzeuge.editorAendern, {
         'entwurf': <String, Object?>{},

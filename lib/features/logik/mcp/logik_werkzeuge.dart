@@ -694,12 +694,7 @@ final class LogikWerkzeuge implements Lebenszyklus {
           alt: alt,
           aufgabe: aufgabe.alsJson(),
           erzeuge: erzeuge,
-          editorcode: (json, zahlen) => editorCode(
-            quellen,
-            Logikaufgabe.ausJson(JsonObjekt.von(json, 'Aufgabe')),
-            kennung: zahlen.kennung,
-            schluessel: zahlen.schluessel,
-          ),
+          editorcode: erzeuger.editorcode,
           trockenlauf: () {
             final daten = frageDatenAusFragenvariablen(alt.variablen);
             return trockenlaufFrage(

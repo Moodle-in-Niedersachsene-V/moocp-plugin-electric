@@ -14,6 +14,7 @@ import '../text/zitat.dart';
 import 'auswertung_text.dart';
 import 'block_verpackung.dart';
 import 'editor_stelle.dart';
+import 'editorcode.dart';
 import 'stack_text.dart';
 import 'stack_xml.dart';
 import 'xml_teile.dart';
@@ -71,14 +72,21 @@ typedef FrageErzeugen = StackFrage Function(
 /// [FormatFehler], [StackFrageFehler] und [DruckFassungFehler] werfen; daraus
 /// wird ein Grund.
 ///
+/// Trägt der Code des Editors, den [alt] hat, nachweislich eine andere Aufgabe
+/// oder andere Zahlen als die Fragenvariablen, entsteht keine Frage: Welche
+/// gilt, weiß nur die Lehrkraft. [editorcode] ist der Code, den das Plugin dazu
+/// schreibt. Beschädigter Code belegt keinen Unterschied und wird ersetzt; ein
+/// Hinweis sagt, dass er nicht verglichen ist.
+///
 /// Ob ein Austausch angebracht ist (Nummer der Engine, Trockenlauf, Sachnummer),
 /// entscheidet der Aufrufer vorher.
 FrageTausch tauscheFrage(
   StackFrageExport alt, {
   required FrageErzeugen erzeuge,
+  required Editorcode editorcode,
 }) {
   try {
-    return _tausche(alt, erzeuge);
+    return _tausche(alt, erzeuge, editorcode);
   } on _Unklar catch (e) {
     return FrageNichtTauschbar(e.grund);
   } on FormatFehler catch (e) {
@@ -216,7 +224,11 @@ String? andereAbnahme(StackFrageExport alt, StackFrage neu) {
   }
 }
 
-FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
+FrageTausch _tausche(
+  StackFrageExport alt,
+  FrageErzeugen erzeuge,
+  Editorcode editorcode,
+) {
   final frage = alt.frage;
   if (frage.attribut('type') != 'stack') {
     throw const _Unklar('Die Frage ist keine STACK-Frage.');
@@ -238,10 +250,11 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
     throw const _Unklar('Der Abzug (penalty) der Frage ist keine Zahl.');
   }
 
+  final fragenkennung = _fragenkennung(kommentar.rest);
   final neu = erzeuge(
     kommentar.json,
     engineStand: neuerEngineStand(stand),
-    fragenkennung: _fragenkennung(kommentar.rest),
+    fragenkennung: fragenkennung,
     abzug: abzug,
   );
   final hoechst = frageZahl(kommentar.rest, 'hoechst');
@@ -255,6 +268,24 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
   final aenderungen = _Aenderungen(frage);
   final hinweise = <TauschHinweis>[];
   void nenne(String satz) => hinweise.add((satz: satz, ausMoodle: null));
+
+  final imCode = _editoraufgabe(alterText.text);
+  if (imCode == null) {
+    nenne(
+      'Der bisherige Code des Editors war nicht lesbar. Ob er zur Aufgabe in den '
+      'Fragenvariablen gehörte, ist nicht geprüft; was alte Versuche beim '
+      'Neubewerten bekämen, ist deshalb nicht sicher.',
+    );
+  } else if (!imCode.gleicht(
+    Editoraufgabe.aus(
+      editorcode(
+        jsonDecode(kommentar.json) as Map<String, Object?>,
+        fragenkennung,
+      ),
+    ),
+  )) {
+    throw const _Unklar(codePasstNicht);
+  }
 
   // Die Aufgabe gehört nicht zur Engine: Ihr JSON kommt aus Moodle, damit auch
   // ein Feld bleibt, das diese Fassung nicht kennt. Neu geschrieben wird nur der
@@ -348,6 +379,17 @@ FrageTausch _tausche(StackFrageExport alt, FrageErzeugen erzeuge) {
     tests.skip(1).forEach(aenderungen.weg);
   }
   return FrageGetauscht(aenderungen.anwenden(), hinweise);
+}
+
+/// Womit der Editor in [fragetext] rechnet; `null`, wenn sein Code beschädigt ist
+/// oder es nicht sagt. Hier zählt nur, ob er sich lesen lässt, deshalb gilt die
+/// strengere Prüfung der aktuellen Engine nicht.
+Editoraufgabe? _editoraufgabe(String fragetext) {
+  try {
+    return Editoraufgabe.aus(editorcodeAus(fragetext, aktuelleEngine: false));
+  } on FormatFehler {
+    return null;
+  }
 }
 
 /// Wie die [StackFrage.einstellungen] im Bericht heißen.

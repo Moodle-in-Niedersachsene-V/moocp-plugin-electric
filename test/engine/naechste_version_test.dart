@@ -9,14 +9,17 @@ import 'package:elektro/core/engine/engine_stand.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/stack/auswertung_text.dart';
 import 'package:elektro/core/stack/block_verpackung.dart';
+import 'package:elektro/core/stack/editorcode.dart';
 import 'package:elektro/core/stack/stack_xml.dart';
 import 'package:elektro/features/engine/domain/naechste_version.dart';
+import 'package:elektro/features/logik/data/frage_tausch.dart';
 import 'package:elektro/features/logik/data/js_pruefkern.dart';
 import 'package:elektro/features/logik/data/stack_frage.dart' as logik;
 import 'package:elektro/features/logik/domain/abnahme.dart' as logik;
 import 'package:elektro/features/logik/domain/logikaufgabe.dart';
 import 'package:elektro/features/logik/domain/trockenlauf.dart';
 import 'package:elektro/features/stromlaufplan/data/js_plan_pruefkern.dart';
+import 'package:elektro/features/stromlaufplan/data/plan_frage_tausch.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_frage.dart'
     as plan;
 import 'package:elektro/features/stromlaufplan/domain/plan_abnahme.dart'
@@ -45,6 +48,7 @@ abstract class _Art {
   Json normiert(Json aufgabe);
   StackFrageExport lies(String xml);
   String editorcode(Json aufgabe, Fragenkennung zahlen);
+  FrageTausch tausche(StackFrageExport alt);
   List<String> trockenlauf(StackFrageExport alt);
 
   /// Die Listen, aus denen ein leerer Plan besteht.
@@ -90,6 +94,10 @@ class _Logik extends _Art {
       },
     ],
   };
+
+  @override
+  FrageTausch tausche(StackFrageExport alt) =>
+      tauscheLogikFrage(_erzeuger, alt);
 
   @override
   String editorcode(Json aufgabe, Fragenkennung zahlen) => logik.editorCode(
@@ -221,6 +229,9 @@ class _Plan extends _Art {
   void aendereMuster(Json aufgabe) =>
       _objekte(aufgabe['musterloesung']! as Json, 'bauteile')[4]['text'] =
           'neu';
+
+  @override
+  FrageTausch tausche(StackFrageExport alt) => tauschePlanFrage(_erzeuger, alt);
 
   @override
   String editorcode(Json aufgabe, Fragenkennung zahlen) => plan.planEditorCode(
@@ -500,13 +511,25 @@ void main() {
             xml.replaceFirst(zahlen, stand);
         final engine1 = EngineStand(1, 1).fragenvariablen;
 
+        List<String> unbeschaedigte() => [
+          export,
+          aelter(export, engine1),
+          export.replaceFirst('\n$zahlen', ''),
+          aelter(mitCode(export, (c) => entpackterBlock(c)!), engine1),
+        ];
+
+        /// Wie nach dem Speichern im Frageformular.
+        String beschaedigt(String xml) => mitCode(
+          xml,
+          (c) =>
+              entpackterBlock(c)!
+                  .replaceAll('&', '&amp;')
+                  .replaceAll('>', '&gt;')
+                  .replaceAll('\n', ' '),
+        );
+
         test('der Kommentar ist in Moodle bearbeitet: neue Zahlen', () {
-          for (final xml in [
-            export,
-            aelter(export, engine1),
-            export.replaceFirst('\n$zahlen', ''),
-            aelter(mitCode(export, (c) => entpackterBlock(c)!), engine1),
-          ]) {
+          for (final xml in unbeschaedigte()) {
             final (bearbeitet, j) = kommentarBearbeitet(xml);
             // Der Trockenlauf bemerkt es nur, wenn ein Testfall die Punkte trifft.
             neueZahlen(
@@ -557,17 +580,7 @@ void main() {
               (c) => c.replaceFirst("var nutzlast = '", "var nutzlast = 'A"),
             ),
             mitCode(export, (c) => entpackterBlock(c)!),
-            aelter(
-              mitCode(
-                export,
-                (c) =>
-                    entpackterBlock(c)!
-                        .replaceAll('&', '&amp;')
-                        .replaceAll('>', '&gt;')
-                        .replaceAll('\n', ' '),
-              ),
-              engine1,
-            ),
+            aelter(beschaedigt(export), engine1),
           ]) {
             neueZahlen(
               xml,
@@ -576,6 +589,40 @@ void main() {
             );
           }
         });
+
+        test('Austausch der Engine: nur, wenn beide zusammenpassen', () {
+          for (final xml in unbeschaedigte()) {
+            expect(
+              art.tausche(art.lies(xml)),
+              isA<FrageGetauscht>().having((g) => g.hinweise, '', isEmpty),
+            );
+            expect(
+              art.tausche(art.lies(kommentarBearbeitet(xml).$1)),
+              isA<FrageNichtTauschbar>().having(
+                (g) => g.grund,
+                'grund',
+                contains(passtNicht),
+              ),
+            );
+          }
+        });
+
+        test(
+          'Austausch der Engine: Beschädigter Code wird ersetzt, der Bericht '
+          'nennt ihn nicht verglichen',
+          () {
+            for (final xml in [
+              aelter(beschaedigt(export), engine1),
+              beschaedigt(export),
+              beschaedigt(kommentarBearbeitet(export).$1),
+            ]) {
+              final g = art.tausche(art.lies(xml)) as FrageGetauscht;
+              expect(g.hinweise.map((h) => h.satz), [
+                contains('ist nicht geprüft'),
+              ]);
+            }
+          },
+        );
       });
 
       test('von der Zeile lk_muster zählt nur die Zuweisung selbst nicht', () {

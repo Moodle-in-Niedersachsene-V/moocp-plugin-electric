@@ -1,4 +1,5 @@
 import '../../../core/json/json_lesen.dart';
+import '../../../core/web/anlaufschutz_erhalten.dart';
 import '../../../core/web/editor_dienst.dart';
 import '../../../core/web/editor_ergebnis.dart';
 import '../domain/stromlaufplanaufgabe.dart';
@@ -63,7 +64,8 @@ final class PlanEditorGeschlossen extends PlanEditorLage {
 ///
 /// Anders als beim Logikeditor hält die Seite alle Felder, die sie nicht
 /// bearbeitet (Anforderungen, Gegenproben, unbekannte Felder), und exportiert
-/// sie mit; hier gibt es deshalb nichts zusammenzuführen.
+/// sie mit; zusammenzuführen gibt es hier nur, was ein Entwurf der KI auslässt
+/// ([PlanEditor.aendere]).
 final class PlanEditor {
   PlanEditor(this._dienst);
 
@@ -154,11 +156,27 @@ final class PlanEditor {
 
   /// Gibt dem offenen Editor [entwurf] (vollständig, im Aufbau der Eingabe von
   /// [oeffne]) als neuen Stand, wenn er noch auf Standnummer [basisNummer]
-  /// beruht.
+  /// beruht. Nennt er zu einem Betriebsmittel `anlaufschutz` nicht, bleibt der
+  /// des bisherigen Stands ([mitAnlaufschutz]).
   Future<EditorAenderung> aendere(
     Map<String, Object?> entwurf, {
     required int basisNummer,
-  }) => _dienst.aendere(entwurf: entwurf, basisNummer: basisNummer);
+  }) {
+    final bisher = switch (_dienst.lies()) {
+      EditorOffen(:final Map<Object?, Object?> stand) =>
+        stand.cast<String, Object?>(),
+      _ => const <String, Object?>{},
+    };
+    return _dienst.aendere(
+      entwurf: mitAnlaufschutz(
+        entwurf,
+        bisher,
+        liste: 'betriebsmittel',
+        kennung: 'kennzeichen',
+      ),
+      basisNummer: basisNummer,
+    );
+  }
 }
 
 /// Die Aufgabe aus dem Stand des Editors ([stand], die Entwurfsdatei): ohne die

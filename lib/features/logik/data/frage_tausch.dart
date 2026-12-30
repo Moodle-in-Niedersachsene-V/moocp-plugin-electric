@@ -28,6 +28,7 @@ FrageTausch tauscheLogikFrage(
             fragenkennung: fragenkennung,
             abzug: abzug,
           ),
+      editorcode: erzeuger.editorcode,
     );
   } on PruefkernFehler catch (e) {
     return FrageNichtTauschbar.wegen(e.meldung);
