@@ -4,6 +4,7 @@ import '../../../core/engine/engine_stand.dart';
 import '../../../core/json/json_lesen.dart';
 import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/stack/auswertung_text.dart';
+import '../../../core/stack/block_verpackung.dart';
 import '../../../core/stack/stack_text.dart';
 import '../../../core/stack/stack_xml.dart';
 import '../../engine/domain/testfaelle_zuordnen.dart';
@@ -164,14 +165,14 @@ class PlanStackFrageErzeuger {
       fragetext:
           '$text\n${fuerStackText(papier.html)}\n<div class="ab-nicht-drucken">'
           '[[jsxgraph input-ref-ans1="ans1Ref" input-ref-ans2="ans2Ref" input-ref-ans3="ans3Ref" '
-          'width="100%" height="${planHoeheEditor}px"]]\n$code\n[[/jsxgraph]]</div>',
+          'width="100%" height="${planHoeheEditor}px"]]\n${verpackterBlock(code, Blockart.editor)}\n[[/jsxgraph]]</div>',
       dateien: papier.dateien,
       // Moodle zeigt das allgemeine Feedback je nach Überprüfungsoptionen des
       // Tests (z. B. erst nach Testende); deshalb steht die Musterlösung
       // immer darin.
       allgemeinesFeedback:
           '<h4>Musterlösung</h4>\n[[jsxgraph width="100%" '
-          'height="${planHoeheMuster}px"]]\n$musterBlock\n[[/jsxgraph]]',
+          'height="${planHoeheMuster}px"]]\n${verpackterBlock(musterBlock, Blockart.muster)}\n[[/jsxgraph]]',
       tests: tests,
     );
   }

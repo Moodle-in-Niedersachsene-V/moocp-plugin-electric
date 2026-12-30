@@ -151,7 +151,7 @@ void main() {
       'sandbox="allow-scripts" class="w-100 border-0 ab-nicht-drucken" '
       'data-x="1"></iframe>$zwischen$papier$nach',
     );
-    expect(hinweise, isEmpty);
+    expect(hinweise.single.satz, contains('nur im Druck'));
   });
 
   test('die Papierfassung darf auch vor dem Rahmen stehen', () {
@@ -164,12 +164,81 @@ void main() {
   group('Papierfassung', () {
     String mit(String block) => '${neu.rahmen}\n$block';
 
-    test('Aufgabentext aus dem Feld wird neu geschrieben', () {
+    test('Aufgabentext, der nur hier steht, bleibt', () {
       final alt = _element('a', text: '<p dir="ltr">Feld.</p>').papierfassung;
-      final (:html, :hinweise) = _suche(mit(alt))
+      for (final erzeugt in [neu, _element('a', text: null)]) {
+        final (:html, :hinweise) = _suche(mit(alt))
+            .ersetze(erzeugt, feldText: 'Feld.');
+        expect(html, mit(alt));
+        expect(hinweise.single.satz, contains('nur im Druck'));
+      }
+    });
+
+    test('Aufgabentext, der auch darüber gedruckt wird, entfällt', () {
+      final ohne = _element('a', text: null);
+      final anderes = _element('b').ausschnitt;
+      for (final darueber in [
+        '<h3>Auftrag</h3><p dir="ltr">Feld.</p>',
+        '<p>Feld.</p>\n$anderes\n',
+      ]) {
+        final (:html, :hinweise) = _suche('$darueber${mit(papier)}')
+            .ersetze(ohne, feldText: 'Feld.');
+        expect(html, '$darueber${mit(ohne.papierfassung)}');
+        expect(hinweise.single.satz, contains('ein zweites Mal'));
+      }
+      for (final darueber in [
+        '',
+        '<p>Feld. Und mehr.</p>',
+        '<div class="d-print-none"><p>Feld.</p></div>',
+        '<details><summary>Auftrag</summary><p>Feld.</p></details>',
+        '<div style="display: none"><p>Feld.</p></div>',
+        '<details><summary>Hilfe</summary>Ja.</details><p>Feld.</p>',
+        '<p class="lead">Feld.</p>',
+        for (final klasse in [
+          'accesshide',
+          'invisible',
+          'noprint',
+          'no-print',
+          'offcanvas offcanvas-end',
+          'dropdown-menu',
+        ])
+          '<div class="$klasse"><p>Feld.</p></div>',
+        '<template><p>Feld.</p></template>',
+        '<textarea><p>Feld.</p></textarea>',
+        anderes,
+      ]) {
+        final (:html, :hinweise) = _suche('$darueber${mit(papier)}')
+            .ersetze(ohne, feldText: 'Feld.');
+        expect(html, '$darueber${mit(papier)}', reason: darueber);
+        expect(
+          hinweise.single.satz,
+          contains(
+            darueber.isEmpty || darueber == anderes
+                ? 'nur im Druck'
+                : 'vielleicht doppelt',
+          ),
+          reason: darueber,
+        );
+      }
+      // Darunter zählt nicht: Lernende lesen den Text dort nicht zuerst.
+      expect(
+        _suche('${mit(papier)}<p>Feld.</p>')
+            .ersetze(ohne, feldText: 'Feld.')
+            .html,
+        '${mit(papier)}<p>Feld.</p>',
+      );
+    });
+
+    test('Überschrift und Bild dürfen in einem Absatz stehen', () {
+      final zusammen = papier.replaceFirst(
+        '</strong></p>\n<p><img',
+        '</strong><br><img',
+      );
+      expect(zusammen, isNot(papier));
+      final (:html, :hinweise) = _suche(mit(zusammen))
           .ersetze(neu, feldText: 'Feld.');
       expect(html, mit(papier));
-      expect(hinweise, isEmpty);
+      expect(hinweise.single.satz, contains('nur im Druck'));
     });
 
     test('abweichender Aufgabentext bleibt', () {
@@ -180,7 +249,9 @@ void main() {
       final (:html, :hinweise) = _suche(mit(alt))
           .ersetze(neu, feldText: 'Feld.');
       expect(html, mit(alt));
-      expect(hinweise.single.satz, contains('unverändert geblieben'));
+      expect(hinweise, hasLength(2));
+      expect(hinweise.first.satz, contains('nur im Druck'));
+      expect(hinweise.last.satz, contains('unverändert geblieben'));
     });
 
     test('entfernter Aufgabentext bleibt entfernt', () {
@@ -188,7 +259,7 @@ void main() {
       final (:html, :hinweise) = _suche(mit(alt))
           .ersetze(neu, feldText: 'Feld.');
       expect(html, mit(alt));
-      expect(hinweise, hasLength(1));
+      expect(hinweise, isEmpty);
     });
 
     test('sonst abweichender Inhalt ist ersetzt und wird genannt', () {
@@ -198,8 +269,8 @@ void main() {
       final (:html, :hinweise) = _suche(mit(alt))
           .ersetze(neu, feldText: 'Feld.');
       expect(html, mit(papier));
-      expect(hinweise, hasLength(2));
-      expect(hinweise.first.ausMoodle, contains('von mir ergänzt'));
+      expect(hinweise, hasLength(3));
+      expect(hinweise[1].ausMoodle, contains('von mir ergänzt'));
       expect(hinweise.last.satz, contains('6 statt 5'));
     });
 
@@ -211,8 +282,11 @@ void main() {
           .replaceAll('@@PLUGINFILE@@/', _entwurf);
       final (:html, :hinweise) = _suche(mit(alt))
           .ersetze(neu, feldText: 'Feld.');
-      expect(html, mit(papier));
-      expect(hinweise, isEmpty);
+      expect(
+        html,
+        mit(papier.replaceFirst('<p>Feld.</p>', '<p dir="ltr">Feld.</p>')),
+      );
+      expect(hinweise.single.satz, contains('nur im Druck'));
     });
   });
 

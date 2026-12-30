@@ -736,9 +736,11 @@ final class StromlaufplanWerkzeuge implements Lebenszyklus {
         ),
         'aufgabentext': JsonSchema.string(
           description:
-              'Optional: Aufgabentext als HTML in der Druckfassung der Seite. '
-              'Ohne Angabe das Feld aufgabentext in Absätzen; ein in Moodle '
-              'abweichender Text der Druckfassung bleibt.',
+              'Optional und selten nötig: Aufgabentext als HTML, der nur in der '
+              'Druckfassung steht. Der Aufgabentext gehört über den Rahmen und '
+              'wird von dort gedruckt; hier angegeben stünde er zweimal auf dem '
+              'Papier. Steht er in Moodle bisher nur in der Druckfassung, '
+              'bleibt er dort.',
         ),
         'ordner': JsonSchema.string(
           description:

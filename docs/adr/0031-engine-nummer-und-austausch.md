@@ -22,7 +22,7 @@ Eine Aufgabe in Moodle enth채lt alles, womit sie l채uft: Editor, Simulation, Pr�
 
 **Die Zahlen stehen neben der Aufgabe, nicht darin:** in der Frage als eigene Zeilen der Fragenvariablen, im Element als eigener JSON-Block. Das Aufgabenformat, 채ltere Fassungen des Plugins und die Bibliothek ([ADR 0012](0012-bewertung-als-bibliothek.md)) bleiben davon unber체hrt.
 
-**Im Zweifel nicht schreiben.** Ausgangspunkt ist immer, was in Moodle steht. L채sst sich die Stelle von Rahmen, Papierfassung oder Editor nicht eindeutig erkennen, weil jemand sie bearbeitet hat, meldet das Plugin es.
+**Im Zweifel nicht schreiben.** Ausgangspunkt ist immer, was in Moodle steht. L채sst sich die Stelle von Rahmen, Papierfassung oder Editor nicht eindeutig erkennen, weil jemand sie bearbeitet hat, meldet das Plugin es. Code, den das Speichern im Frageformular besch채digt hat, ist kein Zweifel: Er wird erkannt und ersetzt ([ADR 0032](0032-code-der-frage-verpackt.md)).
 
 ## Verworfen
 

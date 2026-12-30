@@ -1,3 +1,4 @@
 [
-  { "engine": 1, "sha256": "d774d4642825e370cc63aa45fb399d118a3758cad7965996a681bd06b00e24d8", "freigegeben": true }
+  { "engine": 1, "sha256": "d774d4642825e370cc63aa45fb399d118a3758cad7965996a681bd06b00e24d8", "freigegeben": true },
+  { "engine": 2, "sha256": "2197249427a0ba6f5a7b73c8ea040eb9e073f005aee6a04d9e98c1696068c807", "freigegeben": false }
 ]

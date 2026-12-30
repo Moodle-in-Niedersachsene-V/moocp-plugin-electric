@@ -1,5 +1,4 @@
 import '../../../core/engine/engine_stand.dart';
-import '../../../core/moodle/aufgabentext.dart';
 import '../../../core/moodle/element_datei.dart';
 import '../../../core/moodle/element_rahmen.dart';
 import '../domain/json_lesen.dart';
@@ -42,8 +41,8 @@ class ElementErzeuger {
 
   const ElementErzeuger(this._quellen);
 
-  /// In der Papierfassung steht [aufgabentextHtml], ohne ihn das Feld
-  /// `aufgabentext` in Absätzen. Mit [abgabe] ist das Element für die
+  /// Der Aufgabentext gehört über den Rahmen und fehlt deshalb im Element; nur
+  /// [aufgabentextHtml] steht zusätzlich in der Papierfassung (ADR 0022). Mit [abgabe] ist das Element für die
   /// Beschreibung einer Aktivität Aufgabe: Lernende geben ihren Stand daraus ab
   /// und finden ihn wieder (ADR 0026). [engineStand] sind die Zahlen der Engine;
   /// ohne Angabe die einer Aufgabe ohne Vorgänger. [stamm] ist der Dateiname
@@ -84,12 +83,6 @@ class ElementErzeuger {
     final start = ohneKommentareUndEinzug(
       _start(vollbild: vollbild, abgabe: abgabe),
     );
-    final aufgabentext = aufgabe.aufgabentext;
-    final drucktext =
-        aufgabentextHtml ??
-        (aufgabentext == null || aufgabentext.isEmpty
-            ? null
-            : aufgabentextAlsHtml(aufgabentext));
     return baueElement(
       titel: titel,
       behaelterId: 'logo-editor',
@@ -102,7 +95,7 @@ class ElementErzeuger {
       ),
       papier: (stamm) =>
           DruckFassungErzeuger(_quellen)
-              .erzeuge(aufgabe, stamm, aufgabentextHtml: drucktext),
+              .erzeuge(aufgabe, stamm, aufgabentextHtml: aufgabentextHtml),
       herunterladen: herunterladen,
       vollbild: vollbild,
       abgabe: abgabe,

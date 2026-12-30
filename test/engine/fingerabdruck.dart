@@ -18,6 +18,8 @@ import 'package:elektro/features/stromlaufplan/data/plan_element_datei.dart';
 import 'package:elektro/features/stromlaufplan/data/plan_stack_frage.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 
+import '../support/block_code.dart';
+
 /// Ein benannter Teil dessen, was gehasht wird.
 typedef Teil = (String name, String inhalt);
 
@@ -109,8 +111,11 @@ Map<String, Object?> _beispiel(String name, Map<String, bool> anzeige) => {
   'anzeige': anzeige,
 };
 
+/// Die Nutzlast der Blöcke zählt ausgepackt: Eine andere Fassung von zlib im SDK
+/// packt denselben Code eventuell in andere Bytes, und das ist keine neue
+/// Engine. Der Start um sie zählt, wie er ist.
 List<Teil> _frageTeile(String name, StackFrage frage) => [
-  ('$name.xml', frage.alsXml(_version)),
+  ('$name.xml', mitLesbarerNutzlast(frage.alsXml(_version))),
 ];
 
 List<Teil> _elementTeile(String name, ElementDatei element) => [

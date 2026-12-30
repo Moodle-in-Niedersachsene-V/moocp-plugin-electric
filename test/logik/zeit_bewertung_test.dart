@@ -22,6 +22,7 @@ import 'package:elektro/features/logik/domain/zeitablauf.dart';
 import 'package:elektro/features/logik/domain/zeitbaustein.dart';
 import 'package:test/test.dart';
 
+import '../support/block_code.dart';
 import '../support/befunde.dart';
 import '../support/js_zugriff.dart';
 import '../support/maxima.dart';
@@ -846,7 +847,7 @@ void main() {
     );
     final frage = StackFrageErzeuger(kern, quellen, zufall: Random(1));
     for (final text in [
-      frage.erzeuge(mitZeit).fragetext,
+      mitEntpacktemCode(frage.erzeuge(mitZeit).fragetext),
       ElementErzeuger(quellen).erzeuge(mitZeit).html,
     ]) {
       for (final name in [...zeitKerne, 'LogoZeitPruef']) {
@@ -854,7 +855,7 @@ void main() {
       }
     }
     for (final text in [
-      frage.erzeuge(ohneZeit).fragetext,
+      mitEntpacktemCode(frage.erzeuge(ohneZeit).fragetext),
       ElementErzeuger(quellen).erzeuge(ohneZeit).html,
     ]) {
       for (final name in [...zeitKerne, 'ElektroErkundung']) {

@@ -1,0 +1,65 @@
+{
+  "titel": "Mühle mit Zuführband",
+  "aufgabentext": "Eine Mühle (M1) wird über ein Zuführband (M2) mit Material beschickt. S1 schaltet die Mühle ein, S2 das Band. Das Band darf nur laufen, solange die Mühle läuft, sonst verstopft die Mühle. S3 schaltet die Anlage aus. Der Not-Aus S0 schaltet sofort alles ab. Nach jedem Abschalten darf kein Antrieb von selbst wieder anlaufen. S3 und S0 sind Öffner.",
+  "eingaenge": [
+    { "id": "I1", "name": "S1", "art": "taster_schliesser", "text": "Mühle Ein" },
+    { "id": "I2", "name": "S2", "art": "taster_schliesser", "text": "Band Ein" },
+    { "id": "I3", "name": "S3", "art": "taster_oeffner", "text": "Aus" },
+    { "id": "I4", "name": "S0", "art": "taster_oeffner", "text": "Not-Aus" }
+  ],
+  "ausgaenge": [
+    { "id": "Q1", "name": "M1", "text": "Mühle" },
+    { "id": "Q2", "name": "M2", "text": "Zuführband" }
+  ],
+  "anforderungen": [
+    { "id": "muehle_laeuft", "art": "erreichbar", "ausdruck": "M1", "punkte": 0,
+      "text": "Die Mühle läuft überhaupt einmal (Hilfsanforderung, damit eine leere Schaltung keine Sicherheitspunkte bekommt)." },
+    { "id": "band_laeuft", "art": "erreichbar", "ausdruck": "M2", "punkte": 0,
+      "text": "Das Band läuft überhaupt einmal (Hilfsanforderung)." },
+    { "id": "muehle_ein", "art": "immer", "ausdruck": "S1 und nicht S3 und nicht S0 -> M1", "punkte": 1, "setzt_voraus": ["kein_wiederanlauf_muehle"],
+      "text": "S1 schaltet die Mühle ein." },
+    { "id": "muehle_haelt", "art": "immer", "ausdruck": "vorher(M1) und nicht S3 und nicht S0 -> M1", "punkte": 1, "setzt_voraus": ["muehle_ein"],
+      "text": "Die Mühle läuft nach dem Loslassen von S1 weiter (Selbsthaltung)." },
+    { "id": "band_ein", "art": "immer", "ausdruck": "S2 und M1 -> M2", "punkte": 1, "setzt_voraus": ["muehle_laeuft", "kein_wiederanlauf_band"],
+      "text": "S2 schaltet das Band ein, wenn die Mühle läuft." },
+    { "id": "band_haelt", "art": "immer", "ausdruck": "vorher(M2) und M1 -> M2", "punkte": 1, "setzt_voraus": ["band_ein"],
+      "text": "Das Band läuft nach dem Loslassen von S2 weiter, solange die Mühle läuft." },
+    { "id": "aus", "art": "immer", "ausdruck": "S3 -> nicht M1 und nicht M2", "punkte": 1, "setzt_voraus": ["muehle_laeuft", "band_laeuft"],
+      "text": "S3 schaltet Mühle und Band ab." },
+    { "id": "notaus", "art": "immer", "ausdruck": "S0 -> nicht M1 und nicht M2", "punkte": 2, "setzt_voraus": ["muehle_laeuft", "band_laeuft"],
+      "text": "Not-Aus schaltet Mühle und Band sofort ab." },
+    { "id": "band_nur_mit_muehle", "art": "immer", "ausdruck": "M2 -> M1", "punkte": 2, "setzt_voraus": ["band_laeuft"],
+      "text": "Das Band läuft nie ohne die Mühle." },
+    { "id": "kein_wiederanlauf_muehle", "art": "immer", "ausdruck": "steigt(M1) -> S1", "punkte": 1, "setzt_voraus": ["muehle_laeuft"],
+      "text": "Die Mühle läuft nur an, wenn S1 betätigt wird." },
+    { "id": "kein_wiederanlauf_band", "art": "immer", "ausdruck": "steigt(M2) -> S2", "punkte": 2, "setzt_voraus": ["band_laeuft"],
+      "text": "Das Band läuft nur an, wenn S2 betätigt wird." }
+  ],
+  "anzeige": { "feedback": true, "musterloesung": true, "export": true },
+  "ausgangsstellung": {
+    "beschreibung": "Ein- und Ausgänge liegen schon auf der Fläche, ohne Verbindungen.",
+    "bloecke": [
+      { "id": "E1", "typ": "I", "eingang": "I1", "x": 30, "y": 40 },
+      { "id": "E2", "typ": "I", "eingang": "I2", "x": 30, "y": 140 },
+      { "id": "E3", "typ": "I", "eingang": "I3", "x": 30, "y": 240 },
+      { "id": "E4", "typ": "I", "eingang": "I4", "x": 30, "y": 340 },
+      { "id": "Q1", "typ": "Q", "ein": [null], "x": 760, "y": 120 },
+      { "id": "Q2", "typ": "Q", "ein": [null], "x": 760, "y": 230 }
+    ]
+  },
+  "musterloesung": {
+    "beschreibung": "Zwei RS-Flipflops. Das Band-Flipflop wird zurückgesetzt, sobald die Mühle nicht läuft.",
+    "bloecke": [
+      { "id": "B001", "typ": "NOT", "ein": ["I3"] },
+      { "id": "B002", "typ": "NOT", "ein": ["I4"] },
+      { "id": "B003", "typ": "OR",  "ein": ["B001", "B002"] },
+      { "id": "B004", "typ": "RS",  "ein": ["I1", "B003"] },
+      { "id": "B005", "typ": "AND", "ein": ["I2", "B004"] },
+      { "id": "B006", "typ": "NOT", "ein": ["B004"] },
+      { "id": "B007", "typ": "OR",  "ein": ["B003", "B006"] },
+      { "id": "B008", "typ": "RS",  "ein": ["B005", "B007"] },
+      { "id": "Q1",   "typ": "Q",   "ein": ["B004"] },
+      { "id": "Q2",   "typ": "Q",   "ein": ["B008"] }
+    ]
+  }
+}

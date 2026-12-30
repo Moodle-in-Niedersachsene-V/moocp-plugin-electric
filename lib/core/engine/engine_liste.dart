@@ -35,6 +35,12 @@ const _nummerInDerAufgabe =
     'Version des Plugins stammen und bekommen dabei auch die Verbesserungen, '
     'die ihnen seitdem fehlen.';
 
+const _codeVerpackt =
+    'Der Code einer Testfrage steht verpackt in Moodle, damit ihn das Speichern '
+    'im Frageformular nicht mehr beschädigt. Auf einer Seite druckt Moodle den '
+    'Aufgabentext nur noch einmal, wenn er auch über dem Element steht. Im Druck '
+    'steht keine Überschrift der Papierfassung mehr allein am Seitenende.';
+
 /// Alle Engines seit der Einführung der Nummer, aufsteigend und lückenlos ab 1.
 /// Die Funktionen, die die Liste lesen, nehmen sie als Parameter, damit Tests
 /// andere Listen übergeben können.
@@ -45,6 +51,13 @@ const engineListe = <EngineEintrag>[
     oeffnetLoesungenAb: 0,
     neuLogik: _nummerInDerAufgabe,
     neuStromlaufplan: _nummerInDerAufgabe,
+  ),
+  EngineEintrag(
+    nummer: 2,
+    aufgabendatenUnvertraeglich: false,
+    oeffnetLoesungenAb: 0,
+    neuLogik: _codeVerpackt,
+    neuStromlaufplan: _codeVerpackt,
   ),
 ];
 

@@ -5,6 +5,8 @@
 /// Teil, und alles andere bleibt Zeichen für Zeichen (ADR 0031).
 library;
 
+import 'dart:math';
+
 import 'package:path/path.dart' as p;
 
 import '../text/zitat.dart';
@@ -75,8 +77,9 @@ final class PapierStelle {
       : ausgeglichen(html.substring(offen, _abBildern).trim());
 }
 
+/// Allein im Absatz oder mit dem Bild darunter.
 final _ueberschrift = RegExp(
-  r'<p\b[^>]*>\s*<(strong|b)\b[^>]*>\s*(Bausteine|Bauteile)\s*</\1>\s*</p>',
+  r'<p\b[^>]*>\s*<(strong|b)\b[^>]*>\s*(Bausteine|Bauteile)\s*</\1>\s*(?:</p>|<br\s*/?>)',
   caseSensitive: false,
 );
 
@@ -409,8 +412,9 @@ final class SeitenStelle {
 
   /// Der Quelltext des Felds mit Rahmen und Papierfassung von [neu]. Vom Rahmen
   /// bleibt, was die Lehrkraft einstellt (Höhe, Titel, `style` …). Der
-  /// Aufgabentext der Papierfassung bleibt, wenn er nicht dem Feld
-  /// `aufgabentext` der Aufgabe ([feldText]) entspricht.
+  /// Aufgabentext der Papierfassung bleibt, außer er steht auch über dem
+  /// Element ([wirdDarueberGedruckt]). [feldText] ist das Feld `aufgabentext`
+  /// der Aufgabe; ein Text, der davon abweicht, ist einen Hinweis wert.
   ({String html, List<TauschHinweis> hinweise}) ersetze(
     ElementDatei neu, {
     required String? feldText,
@@ -420,15 +424,14 @@ final class SeitenStelle {
     }
     final stamm = p.basenameWithoutExtension(_dateiname);
     final druck = _papier.drucktext(_html)!;
-    final bleibt = !druckAusFeld(druck, feldText);
+    final darueber = _html.substring(0, min(_rahmen.start, _papier.start));
+    final doppelt = wirdDarueberGedruckt(darueber, druck);
     final neuesPapier = papierZu(neu.papierfassung, stamm).single;
-    final papier = bleibt
-        ? neu.papierfassung.replaceRange(
-            neuesPapier.offen,
-            neuesPapier._abBildern,
-            druck.isEmpty ? '\n' : '\n$druck\n',
-          )
-        : neu.papierfassung;
+    final papier = neu.papierfassung.replaceRange(
+      neuesPapier.offen,
+      neuesPapier._abBildern,
+      druck.isEmpty || doppelt ? '\n' : '\n$druck\n',
+    );
     final edits = [
       ..._rahmenEdits(_marken(neu.rahmen).first),
       (_papier.start, _papier.ende!, papier),
@@ -440,14 +443,36 @@ final class SeitenStelle {
     return (
       html: html,
       hinweise: [
-        if (bleibt)
+        if (doppelt)
           (
             satz:
-                'Der Aufgabentext der Papierfassung weicht vom Feld '
-                'aufgabentext ab und ist unverändert geblieben.',
+                'Der Aufgabentext steht über dem Element und wird von dort '
+                'gedruckt; in der Papierfassung stand er ein zweites Mal und ist '
+                'dort entfallen.',
+            ausMoodle: null,
+          )
+        else if (druck.isNotEmpty) ...[
+          (
+            satz: stehtDarueber(darueber, druck)
+                ? 'Der Aufgabentext der Papierfassung ist geblieben: Er steht '
+                      'auch über dem Element, aber es ist nicht sicher, dass er '
+                      'von dort gedruckt wird. Im Druck steht er vielleicht '
+                      'doppelt; dann kann er in der Papierfassung entfallen.'
+                : 'Der Aufgabentext der Papierfassung ist geblieben: Über dem '
+                      'Element steht er nicht oder nicht mit diesen Worten. '
+                      'Diese Fassung sehen Lernende nur im Druck. Besser steht er '
+                      'einmal über dem Element, für Bildschirm und Druck.',
             ausMoodle: null,
           ),
-        ..._ersetztes(
+          if (!druckAusFeld(druck, feldText))
+            (
+              satz:
+                  'Der Aufgabentext der Papierfassung weicht vom Feld '
+                  'aufgabentext ab und ist unverändert geblieben.',
+              ausMoodle: null,
+            ),
+        ],
+        ...ersetztePapierfassung(
           _html.substring(_papier._abBildern!, _papier.ende),
           neu.papierfassung.substring(neuesPapier._abBildern!),
         ),
@@ -467,33 +492,33 @@ final class SeitenStelle {
           ),
         },
   ];
+}
 
-  /// Was im ersetzten Teil der Papierfassung [alt] anders stand als in [neu]:
-  /// Text und Bildbeschreibungen, dazu der Platz zum Zeichnen.
-  static List<TauschHinweis> _ersetztes(String alt, String neu) {
-    String text(String html) => htmlAlsLesetext(html, hoechstens: html.length);
-    int felder(String html) => [
-      for (final m in _marken(html))
-        if (m.klassen.any((k) => k.startsWith(zeichenplatzKlasse))) m,
-    ].length;
-    final (alteFelder, neueFelder) = (felder(alt), felder(neu));
-    return [
-      if (text(alt) != text(neu))
-        (
-          satz:
-              'Die Papierfassung wich von der des Plugins ab und ist ersetzt. '
-              'Vorher stand dort:',
-          ausMoodle: htmlAlsLesetext(alt),
-        ),
-      if (alteFelder != neueFelder)
-        (
-          satz:
-              'Der Platz zum Zeichnen in der Papierfassung hat jetzt '
-              '$neueFelder statt $alteFelder Felder.',
-          ausMoodle: null,
-        ),
-    ];
-  }
+/// Was im ersetzten Teil der Papierfassung [alt] anders stand als in [neu]:
+/// Text und Bildbeschreibungen, dazu der Platz zum Zeichnen.
+List<TauschHinweis> ersetztePapierfassung(String alt, String neu) {
+  String text(String html) => htmlAlsLesetext(html, hoechstens: html.length);
+  int felder(String html) => [
+    for (final m in _marken(html))
+      if (m.klassen.any((k) => k.startsWith(zeichenplatzKlasse))) m,
+  ].length;
+  final (alteFelder, neueFelder) = (felder(alt), felder(neu));
+  return [
+    if (text(alt) != text(neu))
+      (
+        satz:
+            'Die Papierfassung wich von der des Plugins ab und ist ersetzt. '
+            'Vorher stand dort:',
+        ausMoodle: htmlAlsLesetext(alt),
+      ),
+    if (alteFelder != neueFelder)
+      (
+        satz:
+            'Der Platz zum Zeichnen in der Papierfassung hat jetzt '
+            '$neueFelder statt $alteFelder Felder.',
+        ausMoodle: null,
+      ),
+  ];
 }
 
 /// Die Attribute mit einer Adresse; dieselben, in denen moocp Dateien sucht.

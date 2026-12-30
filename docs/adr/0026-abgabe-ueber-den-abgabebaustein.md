@@ -1,6 +1,6 @@
 # 0026 Abgabe aus dem Editor über den Abgabebaustein von moocp
 
-Status: gilt. Durchgespielt mit dem Stromlaufplan-Editor an Moodle 5.1 mit dem Theme Boost, mit dem Logikeditor noch nicht; moocp führt den Abgabebaustein als Erprobung (moocp E52).
+Status: gilt. Durchgespielt mit dem Stromlaufplan-Editor an Moodle 5.1 mit dem Theme Boost; mit dem Logikeditor ist das Abgeben erprobt, der Rest des Ablaufs noch nicht; moocp führt den Abgabebaustein als Erprobung (moocp E52).
 
 In einer Aktivität Aufgabe sollen Lernende den Stand des Editors direkt abgeben und beim nächsten Öffnen dort weiterarbeiten. Der abgeschottete Rahmen kommt nicht an die Moodle-Sitzung ([ADR 0005](0005-einsatzorte.md)), und das bleibt so. moocp liefert die Gegenseite: den **Abgabebaustein**, ein festes Skript in der Beschreibung der Aufgabe, das den Stand ins Abgabefeld einträgt und den gespeicherten zurückgibt. Mit ihm spricht ein Element nur über Nachrichten; welche das sind, beschreibt moocp (`docs/plugins/abgabe-aus-elementen.md` dort).
 

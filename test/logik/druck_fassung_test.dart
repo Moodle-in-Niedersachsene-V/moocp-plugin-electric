@@ -181,11 +181,11 @@ void main() {
       expect(h, endsWith('</div>'));
       final reihe = [
         '<p>Text</p>',
-        '<p><strong>Bausteine</strong></p>',
-        '@@PLUGINFILE@@/mm-bausteine.svg',
+        // Überschrift und Bild in einem Absatz, damit keine Seite dazwischen
+        // endet.
+        '<p><strong>Bausteine</strong><br><img src="@@PLUGINFILE@@/mm-bausteine.svg"',
         '<table class="table table-sm">',
-        '<p><strong>Vorgabe</strong></p>',
-        '@@PLUGINFILE@@/mm-vorlage.svg',
+        '<p><strong>Vorgabe</strong><br><img src="@@PLUGINFILE@@/mm-vorlage.svg"',
         '<div class="ab-loesungsplatz-2"></div>',
       ];
       var pos = 0;
@@ -251,9 +251,13 @@ void main() {
       expect(d.rahmen, contains('sandbox="allow-scripts allow-downloads"'));
       expect(d.ausschnitt, '${d.rahmen}\n${d.papierfassung}');
       expect(d.papierfassung, contains('ab-nur-drucken d-none d-print-block'));
+      // Der Aufgabentext gehört über den Rahmen und wird von dort gedruckt.
+      expect(d.ausschnitt, isNot(contains('Eine Mühle (M1)')));
       expect(
-        d.papierfassung,
-        contains('<p>${a.aufgabentext}</p>'.replaceAll('"', '&quot;')),
+        ElementErzeuger(quellen)
+            .erzeuge(a, aufgabentextHtml: '<p>Nur hier.</p>')
+            .papierfassung,
+        contains('d-print-block">\n<p>Nur hier.</p>\n'),
       );
       expect(d.dateien.keys, [
         'muehle-mit-zufuehrband-bausteine.svg',

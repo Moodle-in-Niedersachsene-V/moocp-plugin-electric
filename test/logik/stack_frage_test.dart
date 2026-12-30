@@ -20,6 +20,7 @@ import 'package:elektro/features/logik/domain/schaltung.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/block_code.dart';
 import '../support/kern_zugriff.dart';
 
 const _beispiele = 'test/logik/beispiele';
@@ -126,7 +127,10 @@ void main() {
           druck: DruckFassungErzeuger(quellen),
         ).erzeuge(aufgabe);
         final vorlage = _lies(p.join(_vergleich, name, 'aufgabe.stack.xml'));
-        expect(_ohnePapierfassung(frage.alsXml(_version)), vorlage);
+        expect(
+          _ohnePapierfassung(mitEntpacktemCode(frage.alsXml(_version))),
+          vorlage,
+        );
       });
     }
   });
@@ -261,7 +265,8 @@ void main() {
           test('$name, feedback=$feedback, musterloesung=$muster', () {
             final a = _mit(basis, feedback: feedback, muster: muster);
             final frage = erzeuger.erzeuge(a);
-            final text = frage.fragetext;
+            final text = mitEntpacktemCode(frage.fragetext);
+            final feedbackText = mitEntpacktemCode(frage.allgemeinesFeedback);
             final musterJson = jsonEncode(basis.musterloesung!.alsJson());
             expect(text.contains(musterJson), muster);
             expect(
@@ -296,12 +301,9 @@ void main() {
             expect(text.contains(pruefZeile), isTrue);
             // Das allgemeine Feedback zeigt Moodle nach den
             // Überprüfungsoptionen: Die Musterlösung steht immer darin.
-            expect(frage.allgemeinesFeedback, contains(musterJson));
-            expect(
-              frage.allgemeinesFeedback.contains('"anforderungen"'),
-              isFalse,
-            );
-            expect(frage.allgemeinesFeedback.contains('anlaufschutz'), isFalse);
+            expect(feedbackText, contains(musterJson));
+            expect(feedbackText.contains('"anforderungen"'), isFalse);
+            expect(feedbackText.contains('anlaufschutz'), isFalse);
           });
         }
       }
@@ -317,7 +319,10 @@ void main() {
             false;
         final a = Logikaufgabe.ausJson(JsonObjekt.von(j, 'Aufgabe'));
         final frage = erzeuger.erzeuge(a);
-        expect(frage.fragetext.contains('anlaufschutz'), isFalse);
+        expect(
+          mitEntpacktemCode(frage.fragetext).contains('anlaufschutz'),
+          isFalse,
+        );
         expect(
           aufgabeAusStackXml(frage.alsXml(_version))
               .ausgaenge
@@ -334,7 +339,10 @@ void main() {
         weitere: {'zwischenablage': true, 'neu': 'x'},
       );
       final frage = erzeuger.erzeuge(a);
-      expect(frage.fragetext, contains('"zwischenablage":true,"neu":"x"'));
+      expect(
+        mitEntpacktemCode(frage.fragetext),
+        contains('"zwischenablage":true,"neu":"x"'),
+      );
       final zurueck = aufgabeAusStackXml(frage.alsXml(_version));
       expect(zurueck.anzeige.weitere, {'zwischenablage': true, 'neu': 'x'});
     });
@@ -349,10 +357,11 @@ void main() {
       );
       final frage = erzeuger.erzeuge(a);
       // Der Schalter steht nur in den Daten der Aufgabe.
-      expect(frage.fragetext, contains('"vollbild":true'));
+      final text = mitEntpacktemCode(frage.fragetext);
+      expect(text, contains('"vollbild":true'));
       // Der Code des Editors kennt die Option; der Start der Frage setzt sie nie.
       expect(
-        frage.fragetext,
+        text,
         isNot(matches(RegExp(r'\bo\d?\.vollbild|vollbild:\s*true'))),
       );
       expect(aufgabeAusStackXml(frage.alsXml(_version)).anzeige.vollbild, true);

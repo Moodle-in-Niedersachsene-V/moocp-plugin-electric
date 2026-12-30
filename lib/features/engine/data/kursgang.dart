@@ -389,6 +389,7 @@ final class Kursgang {
       stand: fund.stand,
       einordnung: einordnung,
       hinweise: hinweise,
+      schaeden: fund is FrageFund ? fund.schaeden : const [],
     );
     _bericht.eintraege.add(eintrag);
     return eintrag;

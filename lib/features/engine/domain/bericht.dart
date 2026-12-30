@@ -22,6 +22,9 @@ final class Eintrag {
   final EngineStand? stand;
   final List<TauschHinweis> hinweise;
 
+  /// Was am Code beschädigt ist oder vor dem Austausch war.
+  final List<String> schaeden;
+
   Einordnung _einordnung;
 
   Eintrag({
@@ -31,12 +34,15 @@ final class Eintrag {
     required this.stand,
     required this._einordnung,
     this.hinweise = const [],
+    this.schaeden = const [],
   });
 
   Gruppe get gruppe => _einordnung.gruppe;
   List<String> get gruende => _einordnung.gruende;
 
-  void aktualisiert() => _einordnung = const Einordnung(Gruppe.aktualisiert);
+  /// [ungeprueft]: was sich an der neuen Fassung nicht prüfen ließ.
+  void aktualisiert([String? ungeprueft]) =>
+      _einordnung = Einordnung(Gruppe.aktualisiert, [?ungeprueft]);
 
   void nichtMoeglich(String grund) =>
       _einordnung = Einordnung(Gruppe.nichtMoeglich, [grund]);
@@ -228,6 +234,10 @@ final class Bericht {
           '${e.ort}; $alt$neu',
       for (final g in e.gruende)
         '  ${gekuerzt(g.replaceAll(RegExp(r'\s+'), ' '), 900)}',
+      if (e.schaeden.isNotEmpty)
+        '  ${e.gruppe == Gruppe.aktualisiert ? 'Repariert' : 'Beschädigt, startet in Moodle nicht mehr'}: '
+            '${e.schaeden.join(', ')}. Das geschieht, wenn eine Frage im '
+            'Frageformular von Moodle gespeichert wird.',
       if (e.gruppe case Gruppe.aktualisierbar || Gruppe.aktualisiert)
         for (final (:satz, :ausMoodle) in e.hinweise)
           '  Hinweis: $satz'

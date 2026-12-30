@@ -1,3 +1,5 @@
+import 'element_rahmen.dart';
+
 /// Die Papierfassung lässt sich nicht erzeugen, weil der Editor die Zeichnung
 /// nicht liefert.
 class DruckFassungFehler implements Exception {
@@ -26,6 +28,23 @@ class DruckFassung {
 /// Fragen ab); den SVG-Namensraum, den `<img>` braucht, setzt dieser Schritt.
 String svgMitNamensraum(String svg) =>
     svg.replaceFirst('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+
+/// Ein Bild wird auf die Breite der Seite verkleinert (`img-fluid`) und darf
+/// nicht höher werden als eine Seite, auch wenn die Zeichnung hoch ist: Beides
+/// verkleinert, schneidet nie ab.
+const _bildStil = 'max-height: 23cm; width: auto;';
+
+/// Das Bild [datei] mit der Beschreibung [alt]. Die Überschrift [titel] steht im
+/// selben Absatz: Seine zwei Zeilen trennt kein Seitenumbruch.
+String druckBild(String datei, String alt, {String? titel}) =>
+    '<p>${titel == null ? '' : '<strong>${htmlMaskiert(titel)}</strong><br>'}'
+    '<img src="${dateiAdresse(datei)}" alt="${htmlMaskiert(alt)}" '
+    'class="img-fluid" style="$_bildStil"></p>';
+
+/// Eine Tabelle mit der Überschrift [titel], die kein Seitenumbruch trennt.
+String druckTabelle(String tabelle, {required String titel}) =>
+    '<div style="page-break-inside: avoid;">\n'
+    '<p><strong>${htmlMaskiert(titel)}</strong></p>\n$tabelle\n</div>';
 
 /// Raum zum Zeichnen: so viele Karofelder von 2 cm (12 cm).
 const _loesungsplatz = 6;

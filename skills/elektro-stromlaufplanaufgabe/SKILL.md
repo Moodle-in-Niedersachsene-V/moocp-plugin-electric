@@ -93,7 +93,7 @@ Der Plan kann eine LOGO! 230RCE enthalten (höchstens eine): versorgt an L1 und 
 3. **Eine Verriegelung nur im Programm gilt als unsicher.** Die Ausgänge schalten mit den Schützen, und beim Umschalten kann das neue Schütz schon zu sein, bevor das alte offen ist. Sollen Schütze nie zugleich angezogen sein, muss die Verriegelung auch in der Verdrahtung liegen, in Musterlösung und Aufgabentext („verriegeln Sie die Schütze auch in der Verdrahtung“). Verlangt die Lehrkraft ausdrücklich eine reine Programmverriegelung, sag ihr, dass die Bewertung sie als Fehler zählt, und dass das nicht abzuschalten ist.
 4. **Zuordnungsliste:** ob sie bewertet wird (Formregel `zuordnung`), und wenn ja, was Lernende vorfinden: **leer** (sie füllen alles aus), **vorbelegt** (Zeilen in der Vorgabe, änderbar) oder **vorgegeben** (Zeilen in der Vorgabe und `vorgabe_gesperrt`; Lernende füllen nur die leer gelassenen Felder und dürfen Zeilen ergänzen). Die Musterlösung braucht eine stimmige Liste, wenn die Regel bewertet wird; im Editor füllt „Aus der Verdrahtung füllen“ sie.
 5. **Zeitfunktionen:** Braucht das Programm Zeiten oder Schaltuhren, trägt die Aufgabe `zeitbausteine: true` (`references/zeit.md`); die Simulation zeigt dann im Plan eine Uhr, die man stellen kann.
-6. **Folgen nennen:** Die Frage ist groß (rund 1,6 MB) und mit einer LOGO! in Moodle noch nicht erprobt; auf Papier stehen in Zuordnungsliste und Programm nur die Einträge der Vorgabe, den Rest füllen und zeichnen Lernende von Hand.
+6. **Folgen nennen:** Mit einer LOGO! ist die Frage groß (rund 0,7 MB); auf Papier stehen in Zuordnungsliste und Programm nur die Einträge der Vorgabe, den Rest füllen und zeichnen Lernende von Hand.
 
 ### Kennzeichnung nach DIN EN 81346-2
 

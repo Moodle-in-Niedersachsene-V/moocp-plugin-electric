@@ -54,7 +54,8 @@ final class EngineWerkzeuge {
         'Sucht in Moodle Logik- und Stromlaufplanaufgaben mit einer älteren '
         'Engine (dem Code des Plugins, der in jeder Aufgabe steckt) und sagt '
         'je Aufgabe, ob sie sich automatisch aktualisieren lässt, dazu was neu '
-        'ist. Schreibt nichts nach Moodle. $_umfang Kann bei einem großen Kurs '
+        'ist. Findet auch Fragen, deren Code durch Speichern im Frageformular '
+        'von Moodle beschädigt ist. Schreibt nichts nach Moodle. $_umfang Kann bei einem großen Kurs '
         'viele Minuten dauern.',
     // Der Arbeitsordner von moocp wird neu gefüllt; in Moodle ändert sich nichts.
     wirkung: Wirkung.schreibend,
@@ -68,8 +69,9 @@ final class EngineWerkzeuge {
     titel: 'Engine der Aufgaben aktualisieren',
     beschreibung:
         'Tauscht in Moodle die Engine der Logik- und Stromlaufplanaufgaben aus, '
-        'bei denen das ohne inhaltliche Änderung geht, und berichtet je '
-        'Aufgabe. Nur im Auftrag der Lehrkraft aufrufen, dann ohne weitere '
+        'bei denen das ohne inhaltliche Änderung geht, repariert damit auch '
+        'Fragen, deren Code durch Speichern im Frageformular beschädigt ist, '
+        'und berichtet je Aufgabe. Nur im Auftrag der Lehrkraft aufrufen, dann ohne weitere '
         'Rückfrage; die Freigaben holt moocp selbst ein. $_umfang Aufgaben, die '
         'schon aktuell sind, bleiben unberührt; ein zweiter Aufruf macht '
         'weiter, wo der erste aufhörte.',

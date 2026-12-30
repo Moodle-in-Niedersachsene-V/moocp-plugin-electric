@@ -2,6 +2,16 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## Nächste Version
+
+- Engine 2: Der Code von Testfragen ist verpackt, damit ihn das Speichern im Frageformular von Moodle nicht beschädigt; die Fragen sind weniger als halb so groß ([ADR 0032](docs/adr/0032-code-der-frage-verpackt.md))
+- Neu: `elektro_engine_pruefen` und `elektro_engine_aktualisieren` erkennen Fragen, deren Editor oder Musterlösung durch das Speichern im Frageformular beschädigt ist, und reparieren sie
+- Behoben: Im Druck steht keine Überschrift der Papierfassung mehr allein am Seitenende
+- Behoben: Der Aufgabentext eines Elements steht im Druck nur noch einmal, über dem Editor
+- Behoben: Beim Aktualisieren zählt eine Frage als aktualisiert, wenn nur ein Schutzdienst vor Moodle das Speichern zur Probe angehalten hat; der Bericht nennt, was ungeprüft ist
+- Skills: Ob eine Testfrage „Lösung prüfen“ anbietet, wird ausdrücklich mit der Lehrkraft geklärt
+- Skills: Bewertungstyp „Kein“ und der Stand der Erprobung in Moodle berichtigt
+
 ## 0.11.0
 
 - Logikaufgaben: Aus einer Aufgabe mit Mängeln erzeugt das Plugin keine Frage und kein Element mehr; ein Element darf weiter ohne Musterlösung oder ohne Anforderungen sein, was es enthält, wird geprüft

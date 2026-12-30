@@ -81,7 +81,7 @@ void main() {
     expect(lies(ohne), contains('<td>Neue Bedeutung</td>'));
     expect(ohne.text, isNot(contains('Papierfassung')));
 
-    const ueberschrift = '<p><strong>Bausteine</strong></p>';
+    const ueberschrift = '<p><strong>Bausteine</strong>';
     expect(alt, contains(ueberschrift));
     final mit = await frage(
       neu,

@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:elektro/core/engine/engine_liste.dart';
 import 'package:elektro/core/js/js_engine.dart';
 import 'package:elektro/core/json/json_lesen.dart';
 import 'package:elektro/core/stack/stack_text.dart';
@@ -24,6 +25,7 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart'
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/block_code.dart';
 import '../support/logo_plaene.dart';
 
 const _beispiele = 'test/stromlaufplan/beispiele';
@@ -156,11 +158,13 @@ void main() {
   group('Vergleich mit der aufgezeichneten Frage', () {
     for (final name in _namen) {
       test(name, () {
-        final xml = PlanStackFrageErzeuger(
-          kern,
-          quellen,
-          zufall: Random(7),
-        ).erzeuge(_aufgabe(name)).alsXml(_version);
+        final xml = mitEntpacktemCode(
+          PlanStackFrageErzeuger(
+            kern,
+            quellen,
+            zufall: Random(7),
+          ).erzeuge(_aufgabe(name)).alsXml(_version),
+        );
         final datei = File(p.join(_vergleich, name, 'aufgabe.stack.xml'));
         if (Platform.environment['VERGLEICH_NEU'] == '1') {
           datei.createSync(recursive: true);
@@ -212,8 +216,8 @@ void main() {
         matches(RegExp(r'^lk_kennung: \d+;$')),
         matches(RegExp(r'^lk_hoechst: 30;$')),
         matches(RegExp(r'^lk_muster: \[2,\d+,\d+,\d+,\d+\];$')),
-        'lk_engine: 1;',
-        'lk_abgaben_ab: 1;',
+        'lk_engine: $aktuelleEngine;',
+        'lk_abgaben_ab: $aktuelleEngine;',
       ]);
       final muster = kern.fingerabdruck(
         _aufgabe('wendeschuetz').musterloesung!,
@@ -284,7 +288,7 @@ void main() {
     );
 
     test('der Start gehört dem Plan-Editor und lebt nur in STACK', () {
-      final t = frage.fragetext;
+      final t = mitEntpacktemCode(frage.fragetext);
       expect(t, contains('window.PlanEditor'));
       expect(t, contains('window.PlanPruef.auswerter(AUFGABE'));
       expect(t, contains('Array.isArray(d.bauteile)'));
@@ -307,7 +311,7 @@ void main() {
     });
 
     test('der Block trägt alle Dateien des Editors in Ladereihenfolge', () {
-      _erwarteInReihenfolge(frage.fragetext, [
+      _erwarteInReihenfolge(mitEntpacktemCode(frage.fragetext), [
         for (final d in _kernDateien)
           if (!planLogoKernDateien.contains(d)) d,
         ...planEditorDateien,
@@ -325,19 +329,21 @@ void main() {
             'gegenproben': <Object?>[],
           }),
         );
-        _erwarteInReihenfolge(mitLogo.fragetext, [
+        final text = mitEntpacktemCode(mitLogo.fragetext);
+        final feedback = mitEntpacktemCode(mitLogo.allgemeinesFeedback);
+        _erwarteInReihenfolge(text, [
           ..._kernDateien,
           ...planEditorDateien,
           ...planLogoEditorDateien,
         ]);
         // Die Musterlösung zeigt das Programm, aber nur im Lesemodus: ohne die
         // Hilfetexte zu den Bausteinen.
-        _erwarteInReihenfolge(mitLogo.allgemeinesFeedback, [
+        _erwarteInReihenfolge(feedback, [
           for (final d in planLogoEditorDateien)
             if (d != logikHilfeDatei) d,
         ]);
-        expect(mitLogo.fragetext, contains('LOGO_HILFE = '));
-        expect(mitLogo.allgemeinesFeedback, isNot(contains('LOGO_HILFE = ')));
+        expect(text, contains('LOGO_HILFE = '));
+        expect(feedback, isNot(contains('LOGO_HILFE = ')));
       },
     );
 
@@ -496,8 +502,9 @@ void main() {
               }),
             );
             final frage = erzeuger.erzeuge(a);
-            final text = frage.fragetext;
-            final xml = frage.alsXml(_version);
+            final text = mitEntpacktemCode(frage.fragetext);
+            final feedbackText = mitEntpacktemCode(frage.allgemeinesFeedback);
+            final xml = mitEntpacktemCode(frage.alsXml(_version));
             final lernende = _fuerLernende(xml);
 
             // Nichts Unbekanntes, keine Entscheidung der Lehrkraft und keine
@@ -532,13 +539,9 @@ void main() {
             // Das allgemeine Feedback zeigt Moodle nach den
             // Überprüfungsoptionen: Die Musterlösung steht immer darin, sonst
             // nichts von der Aufgabe.
-            expect(frage.allgemeinesFeedback, contains(nurMuster));
+            expect(feedbackText, contains(nurMuster));
             for (final nicht in ['anforderungen', 'ausdruck', 'regel']) {
-              expect(
-                frage.allgemeinesFeedback.contains('"$nicht"'),
-                isFalse,
-                reason: nicht,
-              );
+              expect(feedbackText.contains('"$nicht"'), isFalse, reason: nicht);
             }
             // Die Vorgabe und die Beschriftungsstufen sind die der Lernenden.
             expect(text, contains('"ausgangsstellung":{"bauteile"'));
@@ -614,9 +617,10 @@ void main() {
           weitere: {'vollbild': true},
         );
         final frage = erzeuger.erzeuge(a);
-        expect(frage.fragetext, contains('"vollbild":true'));
+        final text = mitEntpacktemCode(frage.fragetext);
+        expect(text, contains('"vollbild":true'));
         expect(
-          frage.fragetext,
+          text,
           isNot(matches(RegExp(r'\bo\d?\.vollbild|vollbild:\s*true'))),
         );
       },

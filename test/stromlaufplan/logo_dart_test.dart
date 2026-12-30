@@ -20,6 +20,7 @@ import 'package:elektro/features/stromlaufplan/domain/stromlaufplan.dart';
 import 'package:elektro/features/stromlaufplan/domain/stromlaufplanaufgabe.dart';
 import 'package:test/test.dart';
 
+import '../support/block_code.dart';
 import '../support/logo_plaene.dart';
 import '../support/plan_kern_zugriff.dart';
 
@@ -90,7 +91,11 @@ void main() {
     test('ohne LOGO! tragen sie nichts von ihr', () {
       final f = frage(_ohneLogo());
       final element = PlanElementErzeuger(quellen).erzeuge(_ohneLogo()).html;
-      for (final block in [f.fragetext, f.allgemeinesFeedback, element]) {
+      for (final block in [
+        mitEntpacktemCode(f.fragetext),
+        mitEntpacktemCode(f.allgemeinesFeedback),
+        element,
+      ]) {
         expect(block, isNot(contains('LogoSim')));
         expect(block, isNot(contains('LogoEditor')));
       }
@@ -98,7 +103,10 @@ void main() {
 
     test('mit LOGO! tragen beide Blöcke Kern und Editor', () {
       final f = frage(_aufgabe());
-      for (final block in [f.fragetext, f.allgemeinesFeedback]) {
+      for (final block in [
+        mitEntpacktemCode(f.fragetext),
+        mitEntpacktemCode(f.allgemeinesFeedback),
+      ]) {
         expect(block, contains('LogoSim'));
         expect(block, contains('LogoEditor'));
       }

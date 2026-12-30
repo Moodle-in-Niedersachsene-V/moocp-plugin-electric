@@ -2,15 +2,10 @@ import 'dart:convert';
 
 import '../../../core/js/js_engine.dart';
 import '../../../core/moodle/druck_fassung.dart';
-import '../../../core/moodle/element_rahmen.dart';
+import '../../../core/moodle/element_rahmen.dart' show htmlMaskiert;
 import '../domain/stromlaufplanaufgabe.dart';
 import 'plan_stack_bloecke.dart';
 import 'plan_stack_quellen.dart';
-
-/// Ein Bild wird auf die Breite der Seite verkleinert (`img-fluid`) und darf
-/// nicht höher werden als eine Seite, auch wenn die Zeichnung hoch ist: Beides
-/// verkleinert, schneidet nie ab.
-const _bildStil = 'max-height: 23cm; width: auto;';
 
 /// Die Papierfassung einer Stromlaufplanaufgabe: Aufgabentext, der Bauteilbogen
 /// (alle Bauteile der Leiste mit Namen), die Betriebsmittel der Aufgabe, die
@@ -28,8 +23,8 @@ class PlanDruckFassungErzeuger {
   const PlanDruckFassungErzeuger(this._quellen);
 
   /// [stamm] ist der Dateiname ohne Endung (`dateinamenStammZu`). Mit
-  /// [aufgabentextHtml] steht der Aufgabentext (HTML) vor den Bauteilen; die
-  /// STACK-Frage hat ihn schon im Fragetext und lässt ihn weg.
+  /// [aufgabentextHtml] steht der Aufgabentext (HTML) vor den Bauteilen, sonst
+  /// keiner: In der Regel steht er schon über dem Editor.
   DruckFassung erzeuge(
     Stromlaufplanaufgabe aufgabe,
     String stamm, {
@@ -44,41 +39,36 @@ class PlanDruckFassungErzeuger {
     // Mehrere LOGO! kann nur eine geladene Vorgabe haben.
     String programmDatei(int i) =>
         '$stamm-programm${i == 0 ? '' : '-${i + 1}'}.svg';
-    // Mit [titel] steht die Überschrift im selben Absatz wie das Bild; so trennt
-    // kein Seitenumbruch die beiden.
-    String bild(String datei, String alt, {String? titel}) =>
-        '<p>${titel == null ? '' : '<strong>${htmlMaskiert(titel)}</strong><br>'}'
-        '<img src="${dateiAdresse(datei)}" '
-        'alt="${htmlMaskiert(alt)}" class="img-fluid" style="$_bildStil"></p>';
     final html = druckBlock([
-      '<p><strong>Bauteile</strong></p>',
-      bild(
+      druckBild(
         bauteileDatei,
         'Die Bauteile zum Zeichnen mit ihren Namen: Schienen, Schutzorgane, '
         'Kontakte, Taster und Schalter, Sensoren, Spulen, Verbraucher und '
         'freier Text.',
+        titel: 'Bauteile',
       ),
       if (aufgabe.betriebsmittel.isNotEmpty) _tabelle(aufgabe),
-      if (vorlage != null) ...[
-        '<p><strong>Vorgabe</strong></p>',
-        bild(
+      if (vorlage != null)
+        druckBild(
           vorlageDatei,
           'Der vorgegebene Stromlaufplan, in dem die Lösung weitergezeichnet wird.',
+          titel: 'Vorgabe',
         ),
-      ],
       if (logo != null)
         for (final (i, g) in logo.geraete.indexed) ...[
           zeichenplatz,
-          '<p><strong>Zuordnungsliste ${htmlMaskiert(g.bezug)}</strong></p>',
-          _zuordnungsliste(g.zeilen),
-          bild(
+          druckTabelle(
+            _zuordnungsliste(g.zeilen),
+            titel: 'Zuordnungsliste ${g.bezug}',
+          ),
+          druckBild(
             programmbausteineDatei,
             'Die Bausteine zum Zeichnen des Programms: Eingang, Ausgang, '
             'Merker und die Verknüpfungen mit ihren Namen.',
             titel: 'Programm ${g.bezug}',
           ),
           if (g.programm != null)
-            bild(
+            druckBild(
               programmDatei(i),
               'Das vorgegebene Programm, das weitergezeichnet wird.',
             ),

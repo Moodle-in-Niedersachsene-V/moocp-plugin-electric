@@ -186,6 +186,40 @@ extension type const Schreibtext(String text) {
 
   bool get nichtAlles => text.contains('NICHT alles eingespielt');
 
+  /// Die Sachnummer der Frage, deren Rundlaufprobe allein daran durchfiel, dass
+  /// ein Schutzdienst vor Moodle das Speichern des Bearbeitungsformulars
+  /// angehalten hat; `null`, sobald die Antwort noch irgendetwas anderes
+  /// bemängelt (moocp, `lib/moodle/fragen_version.dart` und
+  /// `lib/moodle/rundlaufprobe.dart`).
+  String? get nurSpeichernAngehalten {
+    final zeilen = text.replaceAll('\r\n', '\n').split('\n');
+    final befunde = [
+      for (final (i, z) in zeilen.indexed)
+        if (z.contains('Befund:')) i,
+    ];
+    if (befunde.length != 1) return null;
+    final befund = befunde.single;
+    if (befund == 0 || !zeilen[befund].startsWith(_speichernAngehalten)) {
+      return null;
+    }
+    // Hinter dem Befund stünden weitere Zeilen der Probe: was nicht geprüft
+    // ist oder eine stehen gebliebene Probeversion.
+    final danach = befund + 1 < zeilen.length ? zeilen[befund + 1] : '';
+    if (danach.isNotEmpty && !_uebrige.hasMatch(danach)) return null;
+    final frage = _probeGescheitert.firstMatch(zeilen[befund - 1]);
+    if (frage == null) return null;
+    final sonst = [
+      for (final (i, z) in zeilen.indexed)
+        if (i != befund &&
+            i != befund - 1 &&
+            !_kopfNichtAlles.hasMatch(z) &&
+            !z.startsWith('Aktion ') &&
+            !_uebrige.hasMatch(z))
+          z,
+    ].join('\n');
+    return Schreibtext(sonst).bemaengelt ? null : frage[1];
+  }
+
   /// Der Stand jeder der [anzahl] Aufgaben („ausgeführt“, „gescheitert“,
   /// „unklar“, „nicht versucht“) in der Reihenfolge des Aufrufs; `null`, wenn
   /// die Zeilen fehlen oder nicht zur Zahl passen.
@@ -200,6 +234,27 @@ extension type const Schreibtext(String text) {
         : null;
   }
 }
+
+const _speichernAngehalten =
+    '  Befund: Speichern des Bearbeitungsformulars abgelehnt: Der Schutzdienst '
+    'vor Moodle hat das Formular angehalten: Er verlangt eine Prüfung, die nur '
+    'ein Mensch im Browser bestehen kann. Nichts gespeichert.';
+
+final _probeGescheitert = RegExp(
+  r'^„.*" \(Sachnummer (.+)\): Rundlaufprobe NICHT bestanden\. Zurückgelesene '
+  r'Version \d+ wurde weder gelöscht noch auf Entwurf gesetzt: Das Plugin '
+  r'bestätigt ihre Herkunft nicht direkt\. Sie kann in Tests aktiv sein; die '
+  r'Lehrkraft prüft sie in der Fragenbank\.$',
+);
+
+final _kopfNichtAlles = RegExp(
+  r'^NICHT alles eingespielt: Sammlung cmid \d+, Kategorie „.*"\. '
+  r'verified: false$',
+);
+
+final _uebrige = RegExp(
+  r'^Abgebrochen: die übrigen \d+ Frage\(n\) wurden nicht angefasst\.$',
+);
 
 /// Der Anfang eines Pfads: Laufwerk, `file:`, eine Variable oder `~` davor, eine
 /// Freigabe im Netz oder ein Schrägstrich am Anfang eines Worts. Davor steht

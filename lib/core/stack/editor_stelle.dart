@@ -48,6 +48,10 @@ List<Zeichenblock>? zeichenbloecke(String text) {
   return aus;
 }
 
+/// Ob [block] der Editor des Plugins ist: Nur er hat Eingaben.
+bool istEditorblock(Zeichenblock block) =>
+    block.attribute.contains('input-ref-ans1');
+
 final _platzhalter = RegExp(
   r'\[\[\s*(?:input|validation)\s*:\s*ans[1-3]\s*\]\]',
 );
@@ -71,9 +75,7 @@ final class EditorStelle {
   /// Papierfassung nicht eindeutig sind oder eine Eingabe des Editors darüber
   /// steht.
   factory EditorStelle.suche(String text) {
-    final editoren = zeichenbloecke(text)
-        ?.where((b) => b.attribute.contains('input-ref-ans1'))
-        .toList();
+    final editoren = zeichenbloecke(text)?.where(istEditorblock).toList();
     if (editoren == null || editoren.length != 1) {
       throw const EditorStelleUnklar(
         'Der Block des Editors ist im Fragetext nicht eindeutig zu erkennen.',
