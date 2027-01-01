@@ -63,6 +63,12 @@ fi
 BUNDLE="${BUNDLES[0]}"
 if [[ "$PROGRAMM" == *.exe && -f "$BUNDLE/${PROGRAMM%.exe}" ]]; then
   mv -f "$BUNDLE/${PROGRAMM%.exe}" "$BUNDLE/$PROGRAMM"
+  # Unter Linux ist das Programm nur ein Starter: Den übersetzten Code lädt er
+  # aus lib/libdartaot<eigener Dateiname>.so und endet, wenn sie anders heißt.
+  NAME="$(basename "$PROGRAMM")"
+  if [[ -f "$BUNDLE/lib/libdartaot${NAME%.exe}.so" ]]; then
+    mv -f "$BUNDLE/lib/libdartaot${NAME%.exe}.so" "$BUNDLE/lib/libdartaot$NAME.so"
+  fi
 fi
 if [[ ! -f "$BUNDLE/$PROGRAMM" ]]; then
   echo "dart build cli hat $PROGRAMM nicht geliefert: $BUNDLE" >&2

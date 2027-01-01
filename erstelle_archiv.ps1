@@ -74,6 +74,10 @@ $jsonPfad = Join-Path $Plugin 'plugin.json'
 if (-not (Test-Path -LiteralPath $jsonPfad -PathType Leaf)) {
     Write-Error "Im Plugin-Ordner fehlt plugin.json (erst bauen.ps1 ausführen?): $Plugin"
 }
+# Get-ChildItem liefert lange Pfade, auch wenn der Ordner in der kurzen
+# Schreibweise angegeben ist (RUNNER~1). Die Namen im Archiv entstehen durch
+# Abschneiden des Ordners, deshalb muss auch er lang sein.
+$Plugin = (Get-Item -LiteralPath $Plugin).FullName.TrimEnd('\')
 $beschreibung = Get-Content -LiteralPath $jsonPfad -Raw -Encoding UTF8 | ConvertFrom-Json
 $kurzname = [string]$beschreibung.shortName
 $version = [string]$beschreibung.version
@@ -98,6 +102,7 @@ switch ($env:PROCESSOR_ARCHITECTURE) {
 }
 
 New-Item -ItemType Directory -Force -Path $Ausgabe | Out-Null
+$Ausgabe = (Get-Item -LiteralPath $Ausgabe).FullName.TrimEnd('\')
 $name = "${kurzname}_windows_${arch}_${version}.moocp"
 $zipPfad = Join-Path $Ausgabe $name
 $shaPfad = "$zipPfad.sha256"
