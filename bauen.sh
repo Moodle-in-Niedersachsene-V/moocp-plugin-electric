@@ -9,9 +9,8 @@
 # Vorgabe für den Zielordner ist build/elektro in diesem Projekt. bin/ und lib/
 # gehören zusammen (siehe bauen.ps1); web/ liegt daneben.
 #
-# plugin.json ist auf allen Systemen dieselbe und nennt als `program`
-# bin/elektro.exe. Unter diesem Namen legt das Skript das Programm auch auf dem
-# Mac und unter Linux ab, wo `dart build cli` es ohne Endung liefert.
+# Die plugin.json im Projekt nennt als `program` bin/elektro.exe, das Programm
+# für Windows. Die Fassung im Zielordner nennt es ohne diese Endung (ADR 0023).
 #
 # Läuft auch mit der bash 3.2 von macOS.
 #
@@ -28,6 +27,7 @@ if [[ -z "$PROGRAMM" ]]; then
   echo 'plugin.json nennt kein program.' >&2
   exit 2
 fi
+PROGRAMM="${PROGRAMM%.exe}"
 if [[ ! -f "$ORDNER/web/logik/kern/logo-sim.js" ]]; then
   echo "Im Projekt fehlt web/logik/kern/; ohne ihn läuft der Prüfkern nicht." >&2
   exit 2
@@ -61,15 +61,6 @@ if [[ ${#BUNDLES[@]} -ne 1 || ! -d "${BUNDLES[0]}" ]]; then
   exit 2
 fi
 BUNDLE="${BUNDLES[0]}"
-if [[ "$PROGRAMM" == *.exe && -f "$BUNDLE/${PROGRAMM%.exe}" ]]; then
-  mv -f "$BUNDLE/${PROGRAMM%.exe}" "$BUNDLE/$PROGRAMM"
-  # Unter Linux ist das Programm nur ein Starter: Den übersetzten Code lädt er
-  # aus lib/libdartaot<eigener Dateiname>.so und endet, wenn sie anders heißt.
-  NAME="$(basename "$PROGRAMM")"
-  if [[ -f "$BUNDLE/lib/libdartaot${NAME%.exe}.so" ]]; then
-    mv -f "$BUNDLE/lib/libdartaot${NAME%.exe}.so" "$BUNDLE/lib/libdartaot$NAME.so"
-  fi
-fi
 if [[ ! -f "$BUNDLE/$PROGRAMM" ]]; then
   echo "dart build cli hat $PROGRAMM nicht geliefert: $BUNDLE" >&2
   exit 2
@@ -83,7 +74,7 @@ for eintrag in "$BUNDLE"/*; do
   cp -R "$eintrag" "$ZIEL/"
 done
 rm -rf "${ZIEL:?}/plugin.json" "${ZIEL:?}/web" "${ZIEL:?}/skills" "${ZIEL:?}/LICENSE.md" "${ZIEL:?}/LIZENZEN.txt"
-cp "$ORDNER/plugin.json" "$ZIEL/plugin.json"
+sed 's/\("program"[[:space:]]*:[[:space:]]*"[^"]*\)\.exe"/\1"/' "$ORDNER/plugin.json" >"$ZIEL/plugin.json"
 cp -R "$ORDNER/web" "$ZIEL/web"
 cp "$ORDNER/LICENSE.md" "$ORDNER/LIZENZEN.txt" "$ZIEL/"
 if [[ -d "$ORDNER/skills" ]]; then

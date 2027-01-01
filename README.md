@@ -367,7 +367,7 @@ moocp startet das Plugin als eigenes Programm und spricht es über MCP an, nach 
 powershell -ExecutionPolicy Bypass -File bauen.ps1 [-Ziel <Ordner>]
 ```
 
-nach `build/elektro` (auf dem Mac und unter Linux `bash bauen.sh`). `plugin.json` ist auf allen Systemen dieselbe und nennt als Programm `bin/elektro.exe`; unter diesem Namen liegt es auch unter Linux und auf dem Mac. Beide Skripte holen die Pakete mit `--enforce-lockfile`: Nach einer Änderung an `pubspec.yaml` zuerst `dart pub get` ausführen. Installiert wird nicht der Ordner, sondern das daraus gepackte [Paket](#paket-und-release).
+nach `build/elektro` (auf dem Mac und unter Linux `bash bauen.sh`). Das Programm heißt unter Windows `bin/elektro.exe`, sonst `bin/elektro`; `bauen.sh` passt `program` in der `plugin.json` des Plugin-Ordners entsprechend an ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md)). Beide Skripte holen die Pakete mit `--enforce-lockfile`: Nach einer Änderung an `pubspec.yaml` zuerst `dart pub get` ausführen. Installiert wird nicht der Ordner, sondern das daraus gepackte [Paket](#paket-und-release).
 
 Zum Entwickeln hängt sich die installierte moocp (ab 0.16; ohne `-Moocp` die unter `%LOCALAPPDATA%\Programs\moocp\moocp.exe`) an das laufende Plugin an, ohne dass es installiert sein muss:
 
