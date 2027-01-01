@@ -2,6 +2,11 @@
 
 Eine Überschrift je nennenswerter Änderung, nach Versionen gruppiert. Details stehen in der Git-Historie.
 
+## 0.12.3
+
+- Neu: Das Plugin gibt es jetzt auch als Paket für Linux (x64) und macOS (Apple Silicon); unter macOS ist es bisher nur automatisch geprüft, nicht auf einem Mac erprobt
+- Releases entstehen automatisch: Ein Versionstag baut, prüft und veröffentlicht die Pakete für alle drei Systeme ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md))
+
 ## 0.12.2
 
 - Neu: `elektro_ausprobieren` öffnet beide Editoren in der Ansicht der Lernenden ohne Moodle, mit bewerteten Beispielaufgaben, einer eigenen Aufgabe oder einer gespeicherten Lösung; `elektro_ausprobieren_lesen` zeigt der KI, was offen ist ([ADR 0033](docs/adr/0033-ausprobieren-ohne-moodle.md))

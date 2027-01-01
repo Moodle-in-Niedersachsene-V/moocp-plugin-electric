@@ -175,7 +175,7 @@ Jede Aufgabe in Moodle enthält die Engine, mit der sie erzeugt wurde (Editor, S
 
 ## Nicht-funktionale Anforderungen
 
-- **Plattform:** Windows; Linux und macOS, soweit Dart und moocp es ohne Mehraufwand tragen.
+- **Plattform:** Windows x64, Linux x64 und macOS arm64, je als Paket im Release.
 - **Keine Laufzeit-Voraussetzungen** beim Lehrer außer moocp und einem Browser: kein Node.js, kein Maxima.
 - **Wartbarkeit:** Dart mit wenigen, stabilen Paketen. Fremder C-Code (QuickJS) liegt als Quelltext im Repository und wird nur bewusst von Hand aktualisiert.
 - **Datenschutz:** Das Plugin liest aus Moodle keine personenbezogenen Daten, keine Abgaben, keine Versuche. Öffnet die Lehrkraft beim Ausprobieren (P1) selbst eine Lösung, bleibt sie auf ihrem Rechner, bis die KI sie auf ihren Wunsch liest; einen Dateinamen bekommt das Plugin nicht. Die Seite bittet, nichts mit Namen zu öffnen; prüfen kann sie das nicht.

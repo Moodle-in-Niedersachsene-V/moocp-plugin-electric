@@ -57,7 +57,9 @@ third_party/quickjs/          QuickJS-ng als Quelltext
 hook/build.dart               übersetzt QuickJS beim Bauen
 update_quickjs.sh             holt QuickJS neu, nur von Hand
 bauen.ps1, bauen.sh           bauen den Plugin-Ordner (dart build cli: bin/ und lib/ gehören zusammen), dazu LICENSE.md und LIZENZEN.txt (Hinweise auf fremden Code)
-erstelle_archiv.ps1           baut den Plugin-Ordner und daraus release/ mit dem Paket elektro_windows_<arch>_<Version>.moocp, seiner .sha256 und plugin.json (ADR 0023)
+erstelle_archiv.ps1, .sh      bauen den Plugin-Ordner und daraus release/ mit dem Paket elektro_<system>_<arch>_<Version>.moocp, seiner .sha256 und plugin.json (ADR 0023); .ps1 unter Windows, .sh unter Linux und macOS
+.github/workflows/release.yml baut, prüft und veröffentlicht die Pakete für alle drei Systeme bei einem Versionstag
+tool/smoke.dart               prüft ein entpacktes Paket: Start wie durch moocp, Werkzeuge, Bewertung mit dem Prüfkern, Ende
 starte_debug_plugin.ps1, .sh  starten das Plugin zum Entwickeln und hängen moocp daran
 test/                         Tests je Bereich (`core/`, `gemeinsam/`, `logik/`, `stromlaufplan/`, `engine/` mit Fingerabdruck, Musterlösungen je Engine und dem Kursgang gegen eine Attrappe von moocp, `support/` mit Hilfen für Tests), Lösungen zu den Beispielaufgaben unter test/logik/beispiele/ und test/stromlaufplan/beispiele/
 docs/images/                  Bilder der README; docs/images/quelle/ erzeugt sie mit Chrome (bilder.ps1, szene.html und plan-szene.html) und hat die Entwicklerseiten (stromlaufplan-szene.html, symbole.html, zwei-editoren.html, plan-und-logik.html, abgabe.html mit abgabe.dart)

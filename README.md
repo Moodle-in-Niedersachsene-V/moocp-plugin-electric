@@ -42,9 +42,17 @@ Im Erstellmodus legt die Lehrkraft im Kopf Titel, Aufgabentext, Freigaben und di
 
 ## Quickstart
 
-Für Lehrkräfte, die moocp schon benutzen (Windows x64, moocp ab Version 0.16):
+Für Lehrkräfte, die moocp schon benutzen (moocp ab Version 0.16):
 
-1. `elektro_windows_x64_<Version>.moocp` und `elektro_windows_x64_<Version>.moocp.sha256` aus dem Release in denselben Ordner herunterladen. Es gibt das Paket nur für Windows x64.
+1. Aus dem Release das Paket für den eigenen Rechner und seine Prüfsumme in denselben Ordner herunterladen:
+
+   | System | Paket | Prüfsumme |
+   |---|---|---|
+   | Windows (x64) | `elektro_windows_x64_<Version>.moocp` | `elektro_windows_x64_<Version>.moocp.sha256` |
+   | Linux (x64) | `elektro_linux_x64_<Version>.moocp` | `elektro_linux_x64_<Version>.moocp.sha256` |
+   | macOS (Apple Silicon) | `elektro_macos_arm64_<Version>.moocp` | `elektro_macos_arm64_<Version>.moocp.sha256` |
+
+   Für Macs mit Intel-Prozessor gibt es kein Paket. Die Linux-Fassung wird unter Ubuntu 24.04 gebaut. Die macOS-Fassung ist bisher nur automatisch geprüft, nicht auf einem Mac erprobt.
 2. In moocp in den Einstellungen unter „Plugins“ „Plugin aus Datei installieren“ wählen und die `.moocp`-Datei angeben.
 3. moocp fragt, ob das Plugin „moocp-plugin-electric“ verwendet werden darf, und bietet an, seine Skills „elektro-logikaufgabe“ und „elektro-stromlaufplanaufgabe“ in den KI-Werkzeugen einzurichten („KI-Werkzeuge einrichten“). Beidem zustimmen.
 4. Mit der KI sprechen, zum Beispiel: „Ich möchte für meine Klasse eine Übung zur Selbsthaltung mit einer Mühle und einem Zuführband.“ oder „Meine Klasse soll den Stromlaufplan einer Wendeschützschaltung zeichnen.“ Die KI fragt nach, was sie wissen muss, öffnet den Editor im Browser und bleibt mit dir im Gespräch, während du baust; sobald du dort „Fertig – an die KI geben“ gedrückt und ihr im Chat Bescheid gegeben hast, legt sie die Aufgabe in Moodle an.
@@ -338,7 +346,8 @@ STACK-Fragen in Tests, die nicht aus diesem Kurs stammen oder deren Platz eine f
 ## Voraussetzungen
 
 - [Dart SDK](https://dart.dev/get-dart) 3.14 oder neuer; das Dart aus einer Flutter-Installation genügt.
-- Unter Windows die Visual Studio Build Tools mit der Arbeitsauslastung „Desktopentwicklung mit C++“: Beim Bauen wird QuickJS aus dem C-Quelltext übersetzt ([ADR 0001](docs/adr/0001-dart-mit-quickjs.md)).
+- Ein C-Compiler, weil beim Bauen QuickJS aus dem C-Quelltext übersetzt wird ([ADR 0001](docs/adr/0001-dart-mit-quickjs.md)): unter Windows Visual Studio 2022 oder die Build Tools mit der Arbeitsauslastung „Desktopentwicklung mit C++“, unter Linux clang, auf dem Mac die Command Line Tools von Xcode.
+- Zum Packen unter Linux und auf dem Mac `zip` und `unzip`; `dart test` braucht sie dort auch.
 
 ## Bauen und Starten
 
@@ -358,7 +367,7 @@ moocp startet das Plugin als eigenes Programm und spricht es über MCP an, nach 
 powershell -ExecutionPolicy Bypass -File bauen.ps1 [-Ziel <Ordner>]
 ```
 
-nach `build/elektro` (auf dem Mac und unter Linux `bash bauen.sh`; `plugin.json` nennt bisher nur das Programm für Windows, `bin/elektro.exe`). Installiert wird nicht der Ordner, sondern das daraus gepackte [Paket](#paket-und-release).
+nach `build/elektro` (auf dem Mac und unter Linux `bash bauen.sh`). `plugin.json` ist auf allen Systemen dieselbe und nennt als Programm `bin/elektro.exe`; unter diesem Namen liegt es auch unter Linux und auf dem Mac. Beide Skripte holen die Pakete mit `--enforce-lockfile`: Nach einer Änderung an `pubspec.yaml` zuerst `dart pub get` ausführen. Installiert wird nicht der Ordner, sondern das daraus gepackte [Paket](#paket-und-release).
 
 Zum Entwickeln hängt sich die installierte moocp (ab 0.16; ohne `-Moocp` die unter `%LOCALAPPDATA%\Programs\moocp\moocp.exe`) an das laufende Plugin an, ohne dass es installiert sein muss:
 
@@ -375,11 +384,32 @@ QuickJS aktualisiert man von Hand mit `./update_quickjs.sh` (lädt den neuesten 
 
 ## Paket und Release
 
+Ein Release entsteht automatisch: Ein Tag `v<Version>` startet in GitHub Actions den Workflow [release.yml](.github/workflows/release.yml). Er prüft, dass `plugin.json`, `pubspec.yaml`, `lib/elektro.dart`, der Abschnitt in `CHANGELOG.md` und der Tag dieselbe Version nennen, baut unter Linux x64, Windows x64 und macOS arm64, führt auf allen drei Systemen `dart test` aus, packt, prüft jedes entpackte Paket mit [tool/smoke.dart](tool/smoke.dart) und veröffentlicht erst, wenn alle drei durchgelaufen sind. Das Release enthält sieben Dateien: je System `elektro_<System>_<Arch>_<Version>.moocp` (ein Zip mit `plugin.json` an der Wurzel) und seine Prüfsumme `….moocp.sha256`, dazu einmal `plugin.json`. Ein eigener Installer wird nicht gebaut ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md)).
+
+So entsteht eine neue Version:
+
+1. Die Version in `plugin.json`, `pubspec.yaml` und `lib/elektro.dart` erhöhen.
+2. In `CHANGELOG.md` den Abschnitt `## <Version>` schreiben.
+3. Bei der letzten Engine in `test/engine/fingerabdruecke.json` `freigegeben: true` eintragen ([Engine-Nummer](#engine-nummer)).
+4. Committen, pushen und den Tag pushen:
+
+   ```
+   git tag v<Version>
+   git push origin main v<Version>
+   ```
+
+Der Text des Releases ist der Abschnitt der Version aus `CHANGELOG.md`; relative Links darin zeigen dann auf die Dateien beim Tag. Er lässt sich nach der Veröffentlichung auf GitHub ändern. Wer ihn vorher selbst schreiben will, legt vor dem Push des Tags einen Entwurf (Draft) mit diesem Tag an: Der Workflow lädt die Dateien hinein, lässt den Text, wie er ist, und veröffentlicht ihn. „Publish release“ auf GitHub selbst nicht drücken: Ein veröffentlichtes Release ändert der Workflow nicht, er bricht ab, und die Pakete fehlen.
+
+Zum Probelauf ohne Veröffentlichung den Workflow „Release“ auf GitHub unter „Actions“ mit „Run workflow“ starten (oder `gh workflow run release.yml --ref <Branch>`): Er baut und prüft alle drei Systeme und hängt die Pakete als Artefakte an den Lauf.
+
+Von Hand packen lässt sich für das System, auf dem man arbeitet:
+
 ```
 powershell -ExecutionPolicy Bypass -File erstelle_archiv.ps1
+bash erstelle_archiv.sh
 ```
 
-baut das Plugin mit `bauen.ps1` neu nach `build\elektro` und legt in `release\` die drei Dateien eines Releases an: `elektro_windows_x64_<Version>.moocp` (ein Zip mit `plugin.json` an der Wurzel), die Prüfsumme `elektro_windows_x64_<Version>.moocp.sha256` und `plugin.json` einzeln. Alle drei gehören in das Release; die Version steht in `plugin.json`, das Release trägt sie als Tag `v<Version>`. Ein Paket gibt es nur für Windows x64. Ein eigener Installer wird nicht gebaut ([ADR 0023](docs/adr/0023-auslieferung-als-paket.md)).
+Beide bauen das Plugin neu nach `build/elektro` und legen Paket, Prüfsumme und `plugin.json` in `release/` ab.
 
 ## Engine-Nummer
 
@@ -395,7 +425,7 @@ Eine neue Engine:
 3. In `test/engine/fingerabdruecke.json` den Eintrag mit `freigegeben: false` anhängen und den Wert aus dem Test eintragen. Alle Einträge davor sind freigegeben.
 4. Musterlösungen der neuen Engine unter `test/engine/loesungen/<nummer>/logik/<name>/` und `.../stromlaufplan/<name>/` anlegen: `aufgabe.json`, `stand.json` (die Musterlösung als Stand des Editors) und `abgabe.txt` (derselbe Stand als Text einer Abgabe, `MOOCP-STAND:1:…`). Jede Engine hat mindestens die Namen der vorigen, darunter je Aufgabenart eine Lösung mit Zeit (`treppenhaus`, `zeitrelais-logo-zeit`); kommt ein Format dazu (ein neues Bauteil, ein neuer Baustein mit eigenen Daten), kommt ein Name dazu. `test/engine/loesungen_test.dart` verlangt das für jede Nummer, deren Lösungen die aktuelle Engine öffnet, und bewertet jede Lösung mit voller Punktzahl. Die Ordner freigegebener Engines ändert niemand.
 
-Beim Release wird bei der letzten Engine `freigegeben: true` eingetragen, wenn `dart test` grün ist. Vorher bricht `erstelle_archiv.ps1` ab, damit keine Engine ausgeliefert wird, die sich danach noch ohne neue Nummer ändern ließe.
+Beim Release wird bei der letzten Engine `freigegeben: true` eingetragen, wenn `dart test` grün ist. Vorher brechen `erstelle_archiv.ps1` und `erstelle_archiv.sh` ab, damit keine Engine ausgeliefert wird, die sich danach noch ohne neue Nummer ändern ließe.
 
 ## Fremder Code
 
