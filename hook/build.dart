@@ -25,6 +25,7 @@ const _nonWindowsWarningFlags = <String>[
 const _vsInstallRoots = <String>[
   r'C:\Program Files\Microsoft Visual Studio\2022\Community',
   r'C:\Program Files\Microsoft Visual Studio\2022\BuildTools',
+  r'C:\Program Files\Microsoft Visual Studio\2022\Enterprise',
 ];
 
 void main(List<String> args) async {

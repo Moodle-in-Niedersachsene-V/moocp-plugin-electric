@@ -74,7 +74,7 @@ if ((Test-Path -LiteralPath $Ziel -PathType Container) -and
 # Pakete.
 Push-Location $ordner
 try {
-    & $Dart pub get
+    & $Dart pub get --enforce-lockfile
     if ($LASTEXITCODE -ne 0) {
         Write-Error "dart pub get ist mit Exit-Code $LASTEXITCODE gescheitert."
     }

@@ -9,7 +9,7 @@
 #   (zwei Leerzeichen, Dateiname ohne Pfad, Zeilenende LF, UTF-8 ohne BOM).
 # - plugin.json einzeln: moocp liest sie im Release, ohne das Paket zu laden.
 #
-# Nur Windows; das Plugin läuft dort als bin/elektro.exe.
+# Nur Windows; unter Linux und auf dem Mac tut erstelle_archiv.sh dasselbe.
 #
 #   powershell -ExecutionPolicy Bypass -File erstelle_archiv.ps1 [-Plugin <Plugin-Ordner>] [-Ausgabe <Ausgabeordner>]
 #

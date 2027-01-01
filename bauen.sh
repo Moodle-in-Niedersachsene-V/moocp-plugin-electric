@@ -9,11 +9,11 @@
 # Vorgabe für den Zielordner ist build/elektro in diesem Projekt. bin/ und lib/
 # gehören zusammen (siehe bauen.ps1); web/ liegt daneben.
 #
-# plugin.json nennt als `program` bisher nur bin/elektro.exe, das Programm für
-# Windows. Auf dem Mac und unter Linux heißt es bin/elektro; das Skript baut
-# trotzdem und meldet danach mit Exit-Code 2, dass das Plugin so nicht von
-# moocp startet. Ein Programm je Plattform in plugin.json gibt es nicht; die
-# Mac- und Linux-Fassung steht aus.
+# plugin.json ist auf allen Systemen dieselbe und nennt als `program`
+# bin/elektro.exe. Unter diesem Namen legt das Skript das Programm auch auf dem
+# Mac und unter Linux ab, wo `dart build cli` es ohne Endung liefert.
+#
+# Läuft auch mit der bash 3.2 von macOS.
 #
 # Das dart kommt aus dem Suchpfad oder aus der Umgebungsvariablen DART.
 set -euo pipefail
@@ -53,7 +53,7 @@ esac
 # Im Projektordner: dart findet dort pubspec.yaml. Erst bauen, dann ersetzen:
 # Schlägt der Bau fehl, bleibt der Zielordner, wie er war.
 cd "$ORDNER"
-"$DART" pub get
+"$DART" pub get --enforce-lockfile
 "$DART" build cli
 BUNDLES=("$AUSGABE"/*/bundle)
 if [[ ${#BUNDLES[@]} -ne 1 || ! -d "${BUNDLES[0]}" ]]; then
@@ -61,6 +61,13 @@ if [[ ${#BUNDLES[@]} -ne 1 || ! -d "${BUNDLES[0]}" ]]; then
   exit 2
 fi
 BUNDLE="${BUNDLES[0]}"
+if [[ "$PROGRAMM" == *.exe && -f "$BUNDLE/${PROGRAMM%.exe}" ]]; then
+  mv -f "$BUNDLE/${PROGRAMM%.exe}" "$BUNDLE/$PROGRAMM"
+fi
+if [[ ! -f "$BUNDLE/$PROGRAMM" ]]; then
+  echo "dart build cli hat $PROGRAMM nicht geliefert: $BUNDLE" >&2
+  exit 2
+fi
 
 # Ersetzt wird, was der Ausgabeordner jetzt enthält, plus plugin.json, web/,
 # skills/, LICENSE.md und LIZENZEN.txt; alles andere im Ziel bleibt stehen.
@@ -81,9 +88,5 @@ if [[ -d "$ORDNER/skills" ]]; then
     cp "$ZIEL"/skills/gemeinsam/*.md "${skill}references/"
   done
   rm -rf "${ZIEL:?}/skills/gemeinsam"
-fi
-if [[ ! -f "$ZIEL/$PROGRAMM" ]]; then
-  echo "Gebaut nach $ZIEL, aber plugin.json nennt $PROGRAMM, und das gibt es hier nicht: Der Bau für diese Plattform steht aus." >&2
-  exit 2
 fi
 echo "moocp-plugin-electric liegt fertig in $ZIEL"
